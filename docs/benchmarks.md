@@ -1,8 +1,9 @@
 # Benchmarks
 
-How long mutate.net takes, what it allocates and how much CPU and memory it uses, for C# and for
-JavaScript/TypeScript (with the Babel engine and with the Rust engine) and Rust, next to each language's own tool
-(Stryker.NET, StrykerJS, cargo-mutants) on the same projects. The README has the summary; this page has every number.
+How long mutate.net takes, what it allocates and how much CPU and memory it uses, for C#, for
+JavaScript/TypeScript (with the Babel engine and with the Rust engine), for Rust and for Python, next to each
+language's own mutation tool (Stryker.NET, StrykerJS, cargo-mutants, mutmut) on the same projects. The README has
+the summary; this page has every number.
 
 ## Test machine
 
@@ -94,6 +95,38 @@ rustc 1.100.1 and cargo-mutants 27.1.0.
   errors), cargo-mutants caught 276 of 363 (80 missed, 3 unviable, 4 timeouts).
 - Other benchmarks were running on the machine during the first two measured cargo-mutants runs on strsim
   (395 s and 495 s); the other three took 256 to 271 s, so the median is affected little.
+
+## Python next to mutmut
+
+The `samples/python-calculator` sample (two modules, 8 pytest tests), whole runs from start to report, median of 5
+runs after one warm-up run, each in a fresh copy of the sample.
+
+| Project | Tool | Mutants | Killed | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| python-calculator sample | mutate.net (`dotnet mutate`), Windows | 65 | 44 | 2,327 ms | 6.1 s (sampled) | 394 MB | 12 |
+| python-calculator sample | mutmut 3.10.0, under WSL 2 | 60 | 40 | 1,337 ms | 3.4 s | 528 MB (RSS) | 9 |
+
+- **mutmut ran under WSL 2, not on Windows.** mutmut 3 needs `fork`, so it cannot run natively on Windows. It ran in
+  Ubuntu 24.04 under WSL 2 (kernel 6.18.58.1-microsoft-standard-WSL2, 8 logical processors visible) on the same
+  machine, with Python 3.14.4 and pytest 9.2.0, on a copy of the sample in the WSL home directory with
+  `[tool.mutmut] source_paths = ["calculator"]` appended to its `pyproject.toml`; the `mutants/` folder was
+  removed before each run. Its timings cross an OS boundary and its memory is measured differently, so read the
+  comparison as indicative.
+- **mutate.net** ran on Windows with Python 3.13.14 (the Microsoft Store build) and pytest 9.2.0, as
+  `dotnet-mutate.exe run --project <copy> --output <temp> --no-result-cache`, with 8 test hosts. The Store Python
+  starts through an app execution alias, which puts the test hosts outside `bench/Measure-Run.ps1`'s job object, so
+  peak memory here is a separate 20 ms sampler that sums the working sets of the tool, the `mutate-py-core` engine
+  and every Python process the run started; CPU time is the processor time those processes had reached at their last
+  sample, so it slightly under-counts. Wall time still comes from `Measure-Run.ps1`.
+- **mutmut's wall time** is `mutmut run` timed with `/usr/bin/time -v` (CPU time is its user plus system time,
+  children included). Its **peak memory** comes from separate runs that sampled the summed RSS of every process in
+  the run's process group every 20 ms (median 1,406 ms wall time with the sampler running). The forked workers share
+  pages copy-on-write, so summed RSS counts shared memory more than once; `/usr/bin/time` reports 69 MB for the
+  largest single process.
+- Scores: mutate.net 67.7 % (44 killed, 10 survived, 11 without coverage); mutmut 40 killed, 11 survived, 9 with
+  no tests. The mutator sets differ; mutate.net generates 5 more mutants.
+- On this small sample mutmut finishes first. Both run the same 8 tests; mutate.net spends about 0.8 s starting
+  its Python test hosts and measuring per-test coverage before it tests any mutant.
 
 ## Whole runs
 

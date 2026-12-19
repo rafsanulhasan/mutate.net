@@ -1,18 +1,19 @@
 # mutate.net
 
-A fast mutation testing tool for .NET, JavaScript/TypeScript, Rust and Go. It aims to finish a typical run several
+A fast mutation testing tool for .NET, JavaScript/TypeScript, Rust, Go and Python. It aims to finish a typical run several
 times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn; JavaScript and
-TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types.
-All of them sit behind the same language-neutral core and the same command.
+TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
+Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
-> **Status: milestone 8 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: milestone 9 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
-> See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md) and [m8](docs/milestones/m8.md).
+> Python projects run on warm pytest workers: point it at a `pyproject.toml`.
+> See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
 ## Quick start
 
@@ -64,6 +65,14 @@ For Go (Go 1.24 or later):
 
 ```powershell
 cd samples/go-calculator
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+```
+
+For Python (3.10 or later, with pytest in the project's `.venv` or in the `python` on the PATH; `MUTATE_PYTHON`
+picks another):
+
+```powershell
+cd samples/python-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
@@ -209,6 +218,18 @@ from go/types so every mutant compiles:
 | Unary | `-x` → `x` (also `-1` outside constant expressions), `!x` → `x` |
 | Statements | `x++` ↔ `x--`, `+=` ↔ `-=` and the other compound assignments, `x += y` → `x = y`, `break` → `continue` in a loop |
 
+The Python set (`dotnet mutate list-mutators --language python`) covers every mutant mutmut makes, plus the
+boundary negations and `break` → `continue`:
+
+| Group | Examples |
+| --- | --- |
+| Arithmetic and bitwise | `+` ↔ `-`, `*` ↔ `/`, `//` → `/`, `%` → `/`, `**` → `*`, `<<` ↔ `>>`, `&` ↔ `\|`, `^` → `&` |
+| Comparison | `<` → `<=` and `>=`, `>` → `>=` and `<=`, `==` ↔ `!=`, `is` ↔ `is not`, `in` ↔ `not in` |
+| Logic and unary | `and` ↔ `or`, `not x` → `x`, `~x` → `x`, `-x` ↔ `+x`, a conditional expression forced down each branch |
+| Literals | numbers + 1, strings to `"XX…XX"`, lower and upper case, `True` ↔ `False`, also in `case` patterns |
+| Calls | each argument to `None` and removed, `dict(a=…)` keywords renamed, `.lower()` ↔ `.upper()` and the other mirrored string methods, `deepcopy` → `copy` |
+| Statements | `a = b` → `a = None`, `+=` ↔ `-=` and the other augmented assignments, `a += b` → `a = b`, `break` → `return` and `continue`, `continue` → `break`, a `case` removed, `lambda: x` → `lambda: None` |
+
 ## Repository layout
 
 | Path | What it is |
@@ -224,11 +245,13 @@ from go/types so every mutant compiles:
 | `rust/mutate-rust-core` | The Rust engine (syn): finds the mutants of a Cargo package and writes them into its sources; shipped as `rust/native/<rid>/` |
 | `src/Mutate.Go` | Go language module and test runner: copies the module, builds each package's test binary with `go test -c` and runs them |
 | `go/mutate-go-core` | The Go engine (go/types, standard library only): finds the mutants of a Go module and writes them into its sources; shipped as `go/native/<rid>/` |
+| `src/Mutate.Python` | Python language module and test runner: copies the project, compiles the instrumented files and runs pytest workers with mutate.net's plugin |
+| `rust/mutate-py-core` | The Python engine (tree-sitter): finds the mutants of a Python project and writes them into its sources; shipped as `python/native/<rid>/` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a small TypeScript module tested with Vitest and with Jest, a small Rust crate and a small Go module, used for end-to-end runs |
+| `samples/` | A small C# library, a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module and a small Python package, used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends
@@ -244,23 +267,30 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 ## Benchmarks
 
 Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
-DDR4-3200, NVMe SSD, Windows 11 Pro. Each language is compared with its own mutation testing tool (Stryker.NET
-for C#, StrykerJS for TypeScript, cargo-mutants for Rust). The tools' mutator sets differ; mutate.net generates at
-least as many mutants as the comparison tool on each project.
+DDR4-3200, NVMe SSD, Windows 11 Pro (build 26300), each language next to its own established mutation tool:
+Stryker.NET for C#, StrykerJS for TypeScript, cargo-mutants for Rust, mutmut for Python. The tools' mutator sets
+differ; mutate.net generates at least as many mutants as the other tool on each project.
 
 | Project | mutate.net | Comparison tool |
 | --- | ---: | ---: |
-| C#, Calculator sample (Stryker.NET) | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
-| C#, Mutate.Core with its tests (Stryker.NET) | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
-| TypeScript on Vitest, Babel engine (StrykerJS) | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Vitest, Rust engine (StrykerJS) | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Jest, Babel engine (StrykerJS) | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
-| TypeScript on Jest, Rust engine (StrykerJS) | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
+| C#, Calculator sample (Stryker.NET 5.2.0) | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
+| C#, Mutate.Core with its tests (Stryker.NET 5.2.0) | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
+| TypeScript on Vitest, Babel engine (StrykerJS 10.2.0) | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Vitest, Rust engine (StrykerJS 10.2.0) | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Jest, Babel engine (StrykerJS 10.2.0) | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
+| TypeScript on Jest, Rust engine (StrykerJS 10.2.0) | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
 | Rust, rust-calculator sample (cargo-mutants 27.1.0) | 2.2 s, 59 mutants, 226 MB | 22.2 s, 58 mutants, 1.45 GB |
 | Rust, strsim 0.11.1 crate (cargo-mutants 27.1.0) | 16.4 s, 369 mutants, 269 MB | 270.8 s, 363 mutants, 5.83 GB |
+| Python, python-calculator sample (mutmut 3.10.0, under WSL) | 2.3 s, 65 mutants, 394 MB | 1.3 s, 60 mutants, 528 MB |
 
 cargo-mutants ran with `-j 8`, matching the 8 test hosts mutate.net starts; with its default of one job it took
-70.7 s on the rust-calculator sample.
+70.7 s on the rust-calculator sample. Details in [docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
+
+mutmut 3 needs `fork` and does not run natively on Windows, so it ran under WSL 2 (Ubuntu 24.04) on the same
+machine; its timings cross an OS boundary and its memory is the summed RSS of its processes, not the Windows
+working set. On this small sample mutmut finishes first: both run the same 8 tests, and mutate.net spends
+about 0.8 s starting its Python test hosts and measuring coverage. Details in
+[docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates; the
 engine only matters on large code bases:
@@ -290,8 +320,10 @@ test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.
   builds the tests once, and each mutant runs only the tests that reach it. See [docs/milestones/m7.md](docs/milestones/m7.md).
 - **M8: Go.** A Go language module: mutate-go-core (go/types) places every mutant in a typed closure, each
   package's test binary is built once, and each mutant runs only the tests that reach it. See [docs/milestones/m8.md](docs/milestones/m8.md).
-- **Next:** Python projects on the same core, and benchmarks for Rust, Go and Python next to those languages' own
-  mutation tools.
+- **M9: Python.** A Python language module: mutate-py-core (tree-sitter) places every mutant behind
+  `__mutate__(id)`, pytest workers collect the tests once and run mutant after mutant, and code that runs on
+  import gets a fresh process. See [docs/milestones/m9.md](docs/milestones/m9.md).
+- **Next:** benchmarks for Rust, Go and Python next to those languages' own mutation tools.
 
 ## License
 

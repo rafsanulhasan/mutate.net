@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Python</RootNamespace>
+    <Description>Python language module of mutate.net: drives the mutate-py-core engine (tree-sitter schemata) and pytest.</Description>
+    <PyCoreDirectory>$(MSBuildThisFileDirectory)..\..\rust\mutate-py-core\</PyCoreDirectory>
+    <PyCoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">mutate-py-core.exe</PyCoreName>
+    <PyCoreName Condition="'$(PyCoreName)' == ''">mutate-py-core</PyCoreName>
+    <PyCoreBinary>$(PyCoreDirectory)target\release\$(PyCoreName)</PyCoreBinary>
+    <Cargo Condition="Exists('$(UserProfile)\.cargo\bin\cargo.exe')">$(UserProfile)\.cargo\bin\cargo.exe</Cargo>
+    <Cargo Condition="'$(Cargo)' == '' and Exists('$(HOME)/.cargo/bin/cargo')">$(HOME)/.cargo/bin/cargo</Cargo>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Python\*.py" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Python.Tests" />
+  </ItemGroup>
+
+  <!--
+    The engine (rust/mutate-py-core) ships as python/native/<rid>/mutate-py-core for the platform it was built
+    on. Without cargo the build goes on, and Python projects then need MUTATE_PY_CORE.
+  -->
+  <ItemGroup>
+    <PyCoreSource Include="$(PyCoreDirectory)src\*.rs;$(PyCoreDirectory)Cargo.toml;$(PyCoreDirectory)Cargo.lock" />
+  </ItemGroup>
+  <Target Name="BuildPyCore"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(Cargo)' != '' and Exists('$(PyCoreDirectory)Cargo.toml')"
+          Inputs="@(PyCoreSource)"
+          Outputs="$(PyCoreBinary)">
+    <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(PyCoreDirectory)" />
+    <Touch Files="$(PyCoreBinary)" />
+  </Target>
+  <Target Name="IncludePyCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildPyCore">
+    <ItemGroup>
+      <None Include="$(PyCoreBinary)" Condition="Exists('$(PyCoreBinary)')"
+            Link="python\native\$(NETCoreSdkRuntimeIdentifier)\$(PyCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>
