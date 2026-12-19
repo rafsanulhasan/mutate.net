@@ -13,6 +13,18 @@ public sealed class SchedulerOptions
 
     /// <summary>Added to every mutant's limit, to absorb start-up and scheduling noise.</summary>
     public TimeSpan TimeoutBase { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>Earlier verdicts to reuse, and to update with this run's; null runs every mutant.</summary>
+    public ResultCache? Cache { get; init; }
+
+    /// <summary>
+    /// Mutants to test when no cached verdict applies, given the tests that cover them; the rest become
+    /// <see cref="MutantStatus.Ignored"/> with <see cref="OutOfScopeReason"/>. Null tests every mutant. Used by <c>--since</c>.
+    /// </summary>
+    public Func<Mutant, IReadOnlyList<TestCoverage>, bool>? InScope { get; init; }
+
+    /// <summary>The status reason given to mutants <see cref="InScope"/> leaves out.</summary>
+    public string OutOfScopeReason { get; init; } = "Out of scope for this run.";
 }
 
 /// <summary>Progress after each tested mutant.</summary>
@@ -26,7 +38,9 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant Last);
 /// <param name="CoverageTime">Time spent on the coverage pass.</param>
 /// <param name="MutantTime">Time spent running tests against mutants.</param>
 /// <param name="Tested">Mutants that had tests run against them.</param>
-public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan MutantTime, int Tested);
+/// <param name="Reused">Mutants whose verdict came from the result cache.</param>
+/// <param name="OutOfScope">Mutants skipped because they were out of scope (for example unchanged since a git ref).</param>
+public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan MutantTime, int Tested, int Reused = 0, int OutOfScope = 0);
 
 /// <summary>Thrown when tests fail with no mutant active: mutation results would mean nothing.</summary>
 public sealed class BaselineFailedException(IReadOnlyList<string> failingTests)
@@ -65,7 +79,8 @@ public static class MutantScheduler
             throw new BaselineFailedException(failing);
         }
 
-        List<Job> jobs = Plan(mutants, coverage);
+        Dictionary<string, string> names = coverage.Tests.ToDictionary(t => t.TestId, t => t.DisplayName, StringComparer.Ordinal);
+        (List<Job> jobs, int reused, int outOfScope) = Plan(mutants, coverage, options);
         start = Stopwatch.GetTimestamp();
         int done = 0;
         await Parallel.ForEachAsync(
@@ -76,7 +91,7 @@ public static class MutantScheduler
                 TimeSpan limit = TimeSpan.FromTicks((long)(job.BaselineTime.Ticks * options.TimeoutFactor)) + options.TimeoutBase;
                 MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.Mutant.RunsOncePerProcess, token).ConfigureAwait(false);
                 job.Mutant.Status = result.Status;
-                job.Mutant.KillingTest = result.KillingTestId;
+                job.Mutant.KillingTest = result.KillingTestId is { } killer && names.TryGetValue(killer, out string? name) ? name : result.KillingTestId;
                 job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
                 job.Mutant.StatusReason = result.Status switch
                 {
@@ -84,10 +99,11 @@ public static class MutantScheduler
                     MutantStatus.RuntimeError => "The test host failed without reporting a test result.",
                     _ => null,
                 };
+                options.Cache?.Record(job.Mutant, job.Covering);
                 progress?.Report(new SchedulerProgress(Interlocked.Increment(ref done), jobs.Count, job.Mutant));
             }).ConfigureAwait(false);
 
-        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count);
+        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count, reused, outOfScope);
     }
 
     /// <summary>
@@ -96,8 +112,10 @@ public static class MutantScheduler
     /// first so a slow mutant does not finish the run alone. A mutant that runs once per process and was reached at
     /// all gets every test, in a fresh host.
     /// </summary>
-    internal static List<Job> Plan(IReadOnlyList<Mutant> mutants, CoverageResult coverage)
+    internal static (List<Job> Jobs, int Reused, int OutOfScope) Plan(IReadOnlyList<Mutant> mutants, CoverageResult coverage, SchedulerOptions options)
     {
+        int reused = 0;
+        int outOfScope = 0;
         var byMutant = new Dictionary<int, List<TestCoverage>>();
         foreach (TestCoverage test in coverage.Tests)
         {
@@ -128,6 +146,14 @@ public static class MutantScheduler
                 ? coverage.Tests
                 : byMutant.TryGetValue(mutant.Id, out List<TestCoverage>? covering) ? covering : [];
             mutant.CoveringTests = tests.Count;
+            if (tests.Count == 0 && options.InScope is { } scope && !scope(mutant, tests))
+            {
+                mutant.Status = MutantStatus.Ignored;
+                mutant.StatusReason = options.OutOfScopeReason;
+                outOfScope++;
+                continue;
+            }
+
             if (tests.Count == 0)
             {
                 mutant.Status = MutantStatus.NoCoverage;
@@ -135,13 +161,30 @@ public static class MutantScheduler
                 continue;
             }
 
+            if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest))
+            {
+                mutant.Status = status;
+                mutant.KillingTest = killingTest;
+                mutant.Reused = true;
+                reused++;
+                continue;
+            }
+
+            if (options.InScope is { } inScope && !inScope(mutant, tests))
+            {
+                mutant.Status = MutantStatus.Ignored;
+                mutant.StatusReason = options.OutOfScopeReason;
+                outOfScope++;
+                continue;
+            }
+
             TestCoverage[] ordered = [.. tests.OrderBy(t => t.Duration).ThenBy(t => t.TestId, StringComparer.Ordinal)];
-            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration)));
+            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered));
         }
 
         jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
-        return jobs;
+        return (jobs, reused, outOfScope);
     }
 
-    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime);
+    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering);
 }

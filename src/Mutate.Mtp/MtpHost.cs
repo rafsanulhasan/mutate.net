@@ -7,7 +7,10 @@ namespace MutateNet.Mtp;
 /// <summary>A test discovered in a host.</summary>
 /// <param name="Id">The test node uid, used to run the test on its own.</param>
 /// <param name="DisplayName">The name shown in reports.</param>
-public sealed record DiscoveredTest(string Id, string DisplayName);
+/// <param name="FilePath">The test's source file, when the framework reports it.</param>
+/// <param name="LineStart">The first line of the test, when reported.</param>
+/// <param name="LineEnd">The last line of the test, when reported.</param>
+public sealed record DiscoveredTest(string Id, string DisplayName, string? FilePath = null, int? LineStart = null, int? LineEnd = null);
 
 /// <summary>The final state of one test in a run.</summary>
 /// <param name="Id">The test node uid.</param>
@@ -137,7 +140,7 @@ public sealed class MtpHost : IAsyncDisposable
             {
                 if (change.Uid is { } uid && change.NodeType == "action" && change.ExecutionState == "discovered")
                 {
-                    tests[uid] = new DiscoveredTest(uid, change.DisplayName ?? uid);
+                    tests[uid] = new DiscoveredTest(uid, change.DisplayName ?? uid, change.FilePath, change.LineStart, change.LineEnd);
                 }
             }
         }

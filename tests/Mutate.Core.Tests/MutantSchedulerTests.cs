@@ -18,7 +18,7 @@ public sealed class MutantSchedulerTests
         Status = status,
     };
 
-    private static TestCoverage T(string id, int ms, params int[] mutants) => new(id, id, Passed: true, TimeSpan.FromMilliseconds(ms), mutants);
+    private static TestCoverage T(string id, int ms, params int[] mutants) => new(id, id, Passed: true, TimeSpan.FromMilliseconds(ms), mutants, Fingerprint: "f-" + id, SourceFile: id + ".cs");
 
     /// <summary>An in-memory runner: a mutant is killed by the tests listed for it, and everything is recorded.</summary>
     private sealed class FakeRunner(CoverageResult coverage, Dictionary<int, string> killers) : ITestRunner
@@ -122,5 +122,45 @@ public sealed class MutantSchedulerTests
         Assert.True(runner.Calls[1].FreshHost);
         Assert.Equal(MutantStatus.NoCoverage, mutants[1].Status);
         Assert.False(runner.Calls[3].FreshHost);
+    }
+
+    [Fact]
+    public async Task Cached_verdicts_are_reused_and_new_ones_recorded()
+    {
+        var cache = ResultCache.Empty();
+        Mutant earlier = M(1, MutantStatus.Killed);
+        earlier.KillingTest = "a";
+        TestCoverage a = T("a", 10, 1);
+        cache.Record(earlier, [a]);
+        Mutant[] mutants = [M(1), M(2)];
+        // Same key (default) for both: give mutant 2 a different one so only mutant 1 hits the cache.
+        mutants[1] = new Mutant { Id = 2, Key = new MutantKey(2), MutatorId = "x", Description = "x", FilePath = "a.cs", Location = default, OriginalText = "a", ReplacementText = "b" };
+        var runner = new FakeRunner(new CoverageResult([a, T("b", 20, 2)], []), new() { [2] = "b" });
+
+        SchedulerResult result = await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions { Cache = cache }, null, TestContext.Current.CancellationToken);
+
+        Assert.False(runner.Calls.ContainsKey(1));
+        Assert.True(mutants[0].Reused);
+        Assert.Equal((MutantStatus.Killed, "a"), (mutants[0].Status, mutants[0].KillingTest));
+        Assert.Equal((1, 1), (result.Reused, result.Tested));
+        Assert.True(cache.TryReuse(mutants[1], [T("b", 20, 2)], out MutantStatus status, out _));
+        Assert.Equal(MutantStatus.Killed, status);
+    }
+
+    [Fact]
+    public async Task Out_of_scope_mutants_are_ignored_unless_a_cached_verdict_applies()
+    {
+        Mutant inScope = M(1);
+        Mutant outOfScope = new() { Id = 2, Key = new MutantKey(2), MutatorId = "x", Description = "x", FilePath = "old.cs", Location = default, OriginalText = "a", ReplacementText = "b" };
+        Mutant uncovered = new() { Id = 3, Key = new MutantKey(3), MutatorId = "x", Description = "x", FilePath = "old.cs", Location = default, OriginalText = "a", ReplacementText = "b" };
+        var runner = new FakeRunner(new CoverageResult([T("t", 10, 1, 2)], []), []);
+        var options = new SchedulerOptions { InScope = (m, _) => m.FilePath == "a.cs", OutOfScopeReason = "unchanged" };
+
+        SchedulerResult result = await MutantScheduler.RunAsync([inScope, outOfScope, uncovered], runner, options, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal([1], runner.Calls.Keys);
+        Assert.Equal((MutantStatus.Ignored, "unchanged"), (outOfScope.Status, outOfScope.StatusReason));
+        Assert.Equal(MutantStatus.Ignored, uncovered.Status);
+        Assert.Equal(2, result.OutOfScope);
     }
 }

@@ -48,7 +48,10 @@ public sealed class Mutant
     /// <summary>Why the mutant has its status, when that needs explaining (for example the compiler error).</summary>
     public string? StatusReason { get; set; }
 
-    /// <summary>The test that killed the mutant, when one did.</summary>
+    /// <summary>True when the verdict came from the result cache instead of a test run.</summary>
+    public bool Reused { get; set; }
+
+    /// <summary>The test that killed the mutant (its full name), when one did.</summary>
     public string? KillingTest { get; set; }
 
     /// <summary>How many tests reach the mutant, once the coverage pass has run.</summary>

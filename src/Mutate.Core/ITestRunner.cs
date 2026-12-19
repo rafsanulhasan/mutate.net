@@ -30,7 +30,14 @@ public interface ITestRunner : IAsyncDisposable
 public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnlyList<int> StaticMutantIds);
 
 /// <summary>One test's baseline result and the mutants it reached.</summary>
-public sealed record TestCoverage(string TestId, string DisplayName, bool Passed, TimeSpan Duration, IReadOnlyList<int> CoveredMutantIds);
+/// <param name="TestId">The id to run the test by in this run.</param>
+/// <param name="DisplayName">The test's full name, stable across runs.</param>
+/// <param name="Passed">Whether the test passed with no mutant active.</param>
+/// <param name="Duration">The baseline duration.</param>
+/// <param name="CoveredMutantIds">The mutants the test reached.</param>
+/// <param name="Fingerprint">A hash of the test's source, when known; a cached result is reused only if it is unchanged.</param>
+/// <param name="SourceFile">The file that declares the test, when the framework reports it.</param>
+public sealed record TestCoverage(string TestId, string DisplayName, bool Passed, TimeSpan Duration, IReadOnlyList<int> CoveredMutantIds, string? Fingerprint = null, string? SourceFile = null);
 
 /// <summary>The outcome of running tests against one mutant.</summary>
 public sealed record MutantRunResult(MutantStatus Status, string? KillingTestId, TimeSpan Duration);
