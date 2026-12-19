@@ -1,0 +1,24 @@
+{
+  "name": "@mutate-net/js",
+  "version": "0.1.0-alpha",
+  "description": "JavaScript/TypeScript engine for mutate.net: instruments sources with mutant schemata and drives Vitest.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "bin": { "mutate-js": "./src/cli.mjs" },
+  "scripts": {
+    "build": "esbuild src/cli.mjs --bundle --platform=node --format=esm --target=node20 --outfile=dist/mutate-js.mjs --external:vitest --external:vitest/* --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@babel/generator": "8.1.9",
+    "@babel/parser": "8.1.9",
+    "@babel/traverse": "8.1.8",
+    "@babel/types": "8.1.8"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "vitest": "5.1.2"
+  },
+  "engines": { "node": ">=20" }
+}

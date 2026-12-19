@@ -62,3 +62,7 @@ StrykerOutput/
 
 # Visual Studio
 .vs/
+
+# JavaScript engine and samples
+node_modules/
+js/dist/

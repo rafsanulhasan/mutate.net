@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.JavaScript</RootNamespace>
+    <Description>JavaScript/TypeScript language module of mutate.net: drives the mutate-js engine (Babel schemata) and warm Vitest processes.</Description>
+    <JsEngineDirectory>$(MSBuildThisFileDirectory)..\..\js\</JsEngineDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.JavaScript.Tests" />
+  </ItemGroup>
+
+  <!--
+    The engine ships as one bundled file (js/dist/mutate-js.mjs) plus the Vitest setup file, copied to js/ next to
+    the tool. The bundle is rebuilt when the engine's sources change and its npm packages are installed; without
+    them (a .NET-only checkout) the build goes on, and the tool falls back to MUTATE_JS_ENGINE or the source tree.
+  -->
+  <ItemGroup>
+    <JsEngineSource Include="$(JsEngineDirectory)src\*.mjs" />
+  </ItemGroup>
+  <Target Name="BundleJsEngine"
+          BeforeTargets="AssignTargetPaths"
+          Condition="Exists('$(JsEngineDirectory)node_modules\esbuild')"
+          Inputs="@(JsEngineSource);$(JsEngineDirectory)package.json"
+          Outputs="$(JsEngineDirectory)dist\mutate-js.mjs">
+    <Exec Command="npm run build --silent" WorkingDirectory="$(JsEngineDirectory)" />
+  </Target>
+  <Target Name="IncludeJsEngine" BeforeTargets="AssignTargetPaths" AfterTargets="BundleJsEngine">
+    <ItemGroup>
+      <None Include="$(JsEngineDirectory)dist\mutate-js.mjs" Condition="Exists('$(JsEngineDirectory)dist\mutate-js.mjs')"
+            Link="js\mutate-js.mjs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+      <None Include="$(JsEngineDirectory)src\vitest-setup.mjs" Condition="Exists('$(JsEngineDirectory)dist\mutate-js.mjs')"
+            Link="js\vitest-setup.mjs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>
