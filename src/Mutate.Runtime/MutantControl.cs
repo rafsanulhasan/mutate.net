@@ -256,7 +256,7 @@ namespace MutateNet.Runtime
         }
     }
 
-    /// <summary>Helpers for the async.configure-await-capture mutant, outside MutantControl's unsafe context.</summary>
+    /// <summary>Helpers for the async.configure-await-* mutants, outside MutantControl's unsafe context.</summary>
     [global::System.Diagnostics.DebuggerNonUserCode]
     [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
@@ -308,5 +308,111 @@ namespace MutateNet.Runtime
             return new global::System.Threading.Tasks.ValueTask<T>(FailWhenResumed(task.AsTask())).ConfigureAwait(true);
         }
 #endif
+
+        // The async.configure-await-release mutant: x.ConfigureAwait(true) becomes ResumeOffCapturedContext(x).
+        // Flipping the flag only shows when the await captures a context (a SynchronizationContext other than the
+        // base class, or a TaskScheduler other than the default), and even then only when the task is still running
+        // at the await: a task that is already done continues inline, still on the context. So the mutant decides
+        // that race itself. With a context captured, the await waits for a task that is completed through that
+        // context: once x completes, its outcome is passed on by a callback posted to the context (or queued to
+        // the scheduler), which cannot run before the code holding the context has suspended at the await. The
+        // continuation is then queued to the thread pool, never inlined, so the code after the await runs off the
+        // context every time, with x's result or exception. Without a context there is nothing to leave and the
+        // flip changes nothing, so the mutant awaits x exactly as the original does: an equivalent mutant, which
+        // survives the same way on every run rather than flaking.
+
+        public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable ResumeOffCapturedContext(global::System.Threading.Tasks.Task task)
+        {
+            object context = CapturedContext();
+            return context == null ? task.ConfigureAwait(true) : ((global::System.Threading.Tasks.Task)ReleaseThrough(task, context)).ConfigureAwait(false);
+        }
+
+        public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable<T> ResumeOffCapturedContext<T>(global::System.Threading.Tasks.Task<T> task)
+        {
+            object context = CapturedContext();
+            return context == null ? task.ConfigureAwait(true) : ReleaseThrough(task, context).ConfigureAwait(false);
+        }
+
+#if NETCOREAPP || NETSTANDARD2_1_OR_GREATER
+        public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable ResumeOffCapturedContext(global::System.Threading.Tasks.ValueTask task)
+        {
+            object context = CapturedContext();
+            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask(ReleaseThrough(task.AsTask(), context)).ConfigureAwait(false);
+        }
+
+        public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable<T> ResumeOffCapturedContext<T>(global::System.Threading.Tasks.ValueTask<T> task)
+        {
+            object context = CapturedContext();
+            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask<T>(ReleaseThrough(task.AsTask(), context)).ConfigureAwait(false);
+        }
+#endif
+
+        /// <summary>What ConfigureAwait(true) would resume on, or null when it resumes anywhere.</summary>
+        private static object CapturedContext()
+        {
+            SynchronizationContext synchronizationContext = SynchronizationContext.Current;
+            if (synchronizationContext != null && synchronizationContext.GetType() != typeof(SynchronizationContext))
+            {
+                return synchronizationContext;
+            }
+
+            global::System.Threading.Tasks.TaskScheduler scheduler = global::System.Threading.Tasks.TaskScheduler.Current;
+            return scheduler != global::System.Threading.Tasks.TaskScheduler.Default ? scheduler : null;
+        }
+
+        private static global::System.Threading.Tasks.Task<bool> ReleaseThrough(global::System.Threading.Tasks.Task task, object context)
+        {
+            global::System.Threading.Tasks.TaskCompletionSource<bool> release =
+                new global::System.Threading.Tasks.TaskCompletionSource<bool>(global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            task.ContinueWith(
+                delegate(global::System.Threading.Tasks.Task done)
+                {
+                    Through(context, delegate
+                    {
+                        if (done.IsFaulted) release.TrySetException(done.Exception.InnerExceptions);
+                        else if (done.IsCanceled) release.TrySetCanceled();
+                        else release.TrySetResult(true);
+                    });
+                },
+                CancellationToken.None,
+                global::System.Threading.Tasks.TaskContinuationOptions.ExecuteSynchronously,
+                global::System.Threading.Tasks.TaskScheduler.Default);
+            return release.Task;
+        }
+
+        private static global::System.Threading.Tasks.Task<T> ReleaseThrough<T>(global::System.Threading.Tasks.Task<T> task, object context)
+        {
+            global::System.Threading.Tasks.TaskCompletionSource<T> release =
+                new global::System.Threading.Tasks.TaskCompletionSource<T>(global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            task.ContinueWith(
+                delegate(global::System.Threading.Tasks.Task<T> done)
+                {
+                    Through(context, delegate
+                    {
+                        if (done.IsFaulted) release.TrySetException(done.Exception.InnerExceptions);
+                        else if (done.IsCanceled) release.TrySetCanceled();
+                        else release.TrySetResult(done.Result);
+                    });
+                },
+                CancellationToken.None,
+                global::System.Threading.Tasks.TaskContinuationOptions.ExecuteSynchronously,
+                global::System.Threading.Tasks.TaskScheduler.Default);
+            return release.Task;
+        }
+
+        /// <summary>Runs the action on the context: after whatever holds it now, for a context that runs one thing at a time.</summary>
+        private static void Through(object context, Action action)
+        {
+            SynchronizationContext synchronizationContext = context as SynchronizationContext;
+            if (synchronizationContext != null)
+            {
+                synchronizationContext.Post(delegate(object state) { ((Action)state)(); }, action);
+            }
+            else
+            {
+                global::System.Threading.Tasks.Task.Factory.StartNew(
+                    action, CancellationToken.None, global::System.Threading.Tasks.TaskCreationOptions.None, (global::System.Threading.Tasks.TaskScheduler)context);
+            }
+        }
     }
 }
