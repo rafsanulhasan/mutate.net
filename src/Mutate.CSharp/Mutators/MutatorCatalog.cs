@@ -53,6 +53,7 @@ internal sealed class MutatorCatalog
         new PatternMutator(),
         new InitializerMutator(),
         new MethodSwapMutator(),
+        new AsyncMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

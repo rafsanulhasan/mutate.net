@@ -16,9 +16,9 @@ internal static class TestCompiler
             .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
             .Select(p => MetadataReference.CreateFromFile(p))]);
 
-    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs")
+    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs", string[]? preprocessorSymbols = null)
     {
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview), path);
+        SyntaxTree tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: preprocessorSymbols), path);
         var compilation = CSharpCompilation.Create(
             "Sample" + Guid.NewGuid().ToString("N"),
             [tree],
@@ -32,9 +32,9 @@ internal static class TestCompiler
     private static readonly ConditionalWeakTable<CSharpMutationResult, byte[]> s_assemblies = new();
 
     /// <summary>Mutates and emits (emitting is when compile errors are rolled back), keeping the assembly for <see cref="Load"/>.</summary>
-    public static CSharpMutationResult Mutate(string source, MutationFilter? filter = null)
+    public static CSharpMutationResult Mutate(string source, MutationFilter? filter = null, string[]? preprocessorSymbols = null)
     {
-        CSharpMutationResult result = MutationEngine.Mutate(Compile(source), new CSharpMutationOptions { ProjectDirectory = null, Filter = filter ?? MutationFilter.All }, cancellationToken: TestContext.Current.CancellationToken);
+        CSharpMutationResult result = MutationEngine.Mutate(Compile(source, preprocessorSymbols: preprocessorSymbols), new CSharpMutationOptions { ProjectDirectory = null, Filter = filter ?? MutationFilter.All }, cancellationToken: TestContext.Current.CancellationToken);
         using var pe = new MemoryStream();
         if (MutationEngine.Emit(result, pe, null, TestContext.Current.CancellationToken).Success)
         {
