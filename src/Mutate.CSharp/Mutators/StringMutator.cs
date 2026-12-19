@@ -48,12 +48,25 @@ internal sealed class StringMutator : IMutator
                 break;
 
             case InterpolatedStringExpressionSyntax interpolated:
-                // Interpolated strings can target handlers (loggers, StringBuilder.Append) or FormattableString;
-                // only plain strings can take "" instead.
-                if (model.GetTypeInfo(interpolated, cancellationToken).ConvertedType?.SpecialType == SpecialType.System_String)
+                // Interpolated strings can target handlers (loggers, StringBuilder.Append) or FormattableString:
+                // those take an empty interpolated string, plain strings take "".
+                if (interpolated.Contents.Count == 0)
                 {
-                    output.Add(new(node, Literal(string.Empty).AsExpression(), s_interpolatedToEmpty.Id, s_interpolatedToEmpty.Description));
+                    break;
                 }
+
+                ITypeSymbol? target = model.GetTypeInfo(interpolated, cancellationToken).ConvertedType;
+                if (target is null || IsHandler(target))
+                {
+                    // A handler (StringBuilder.Append, loggers) is built in place from the literal itself: inside a
+                    // conditional the string would no longer convert to it.
+                    break;
+                }
+
+                ExpressionSyntax empty = target.SpecialType == SpecialType.System_String
+                    ? Literal(string.Empty).AsExpression()
+                    : InterpolatedStringExpression(Token(SyntaxKind.InterpolatedStringStartToken), Token(SyntaxKind.InterpolatedStringEndToken));
+                output.Add(new(node, empty, s_interpolatedToEmpty.Id, s_interpolatedToEmpty.Description));
 
                 break;
 
@@ -66,6 +79,9 @@ internal sealed class StringMutator : IMutator
                 break;
         }
     }
+
+    private static bool IsHandler(ITypeSymbol type) =>
+        type.GetAttributes().Any(a => a.AttributeClass is { Name: "InterpolatedStringHandlerAttribute" });
 }
 
 internal static class LiteralExtensions

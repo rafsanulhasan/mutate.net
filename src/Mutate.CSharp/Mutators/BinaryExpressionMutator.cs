@@ -16,8 +16,9 @@ internal sealed class BinaryExpressionMutator : IMutator
 
     private static readonly MutatorDescriptor s_coalesceLeft = new("null.coalesce-left", "null", "a ?? b → a");
     private static readonly MutatorDescriptor s_coalesceRight = new("null.coalesce-right", "null", "a ?? b → b");
+    private static readonly MutatorDescriptor s_coalesceSwap = new("null.coalesce-swap", "null", "a ?? b → b ?? a");
 
-    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [.. s_descriptors, s_coalesceLeft, s_coalesceRight];
+    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [.. s_descriptors, s_coalesceLeft, s_coalesceRight, s_coalesceSwap];
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [.. s_rules.Keys, SyntaxKind.CoalesceExpression];
 
@@ -30,6 +31,14 @@ internal sealed class BinaryExpressionMutator : IMutator
         {
             output.Add(new(binary, binary.Left.WithoutTrivia(), s_coalesceLeft.Id, s_coalesceLeft.Description));
             output.Add(new(binary, binary.Right.WithoutTrivia(), s_coalesceRight.Id, s_coalesceRight.Description));
+            if (model.GetTypeInfo(binary.Right, cancellationToken).Type is { } right
+                && (right.IsReferenceType || right.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T))
+            {
+                // Only a nullable value can stand on the left of ??.
+                BinaryExpressionSyntax swapped = BinaryExpression(SyntaxKind.CoalesceExpression, binary.Right.WithoutTrivia(), binary.Left.WithoutTrivia());
+                output.Add(new(binary, swapped, s_coalesceSwap.Id, s_coalesceSwap.Description));
+            }
+
             return;
         }
 

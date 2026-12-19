@@ -109,20 +109,28 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 
 ## Mutators
 
-`dotnet mutate list-mutators` prints all of them. Groups in milestone 1:
+`dotnet mutate list-mutators` prints all of them. The C# set covers what Stryker.NET mutates, and more:
 
 | Group | Examples |
 | --- | --- |
 | Arithmetic | `+` ↔ `-`, `*` ↔ `/`, `%` → `*` |
 | Relational and equality | `<` → `<=` and `>=`, `==` ↔ `!=` |
 | Logical and bitwise | `&&` ↔ `\|\|`, `!x` → `x`, `&` ↔ `\|`, `<<` ↔ `>>` |
-| Unary | `++` ↔ `--`, `-x` → `x`, `~x` → `x` |
+| Conditions | the condition of `if`, `while`, `do`, `for` and `?:` → `true`, `false`, `!(condition)` |
+| Unary | `++` ↔ `--` (also in `for` incrementors), `-x` → `x`, `~x` → `x` |
 | Assignment | `+=` ↔ `-=`, `*=` ↔ `/=`, `??=` → `=` |
-| Null | `a ?? b` → `a` or `b` |
+| Null | `a ?? b` → `a`, `b` or `b ?? a` |
+| Patterns | `x is P` ↔ `x is not P`, `and` ↔ `or` |
 | Boolean | `true` ↔ `false` |
-| String | `"text"` → `""`, `""` → `"mutate.net"`, `$"..."` → `""`, `string.Empty` → `"mutate.net"` |
-| LINQ | `First` ↔ `Last`, `Any` ↔ `All`, `OrderBy` ↔ `OrderByDescending`, `Skip` ↔ `Take`, `Min` ↔ `Max`, ... |
-| Statement | remove a call to a void method, `break` ↔ `continue` in loops |
+| String | `"text"` → `""`, `""` → `"mutate.net"`, `$"..."` → `""`, `string.Empty` → `"mutate.net"`, `StartsWith` ↔ `EndsWith`, `ToUpper` ↔ `ToLower`, `PadLeft` ↔ `PadRight`, ... |
+| Math | `Floor` ↔ `Ceiling`, `Min` ↔ `Max`, `Sin` ↔ `Cos`, `Exp` ↔ `Log`, ... |
+| LINQ | `First` ↔ `Last`, `First` → `FirstOrDefault`, `Any` ↔ `All`, `OrderBy` ↔ `OrderByDescending`, `Skip` ↔ `Take`, `Sum` → `Max`, remove `Distinct()`, ... |
+| Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }` |
+| Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
+| Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
+
+A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
+its own, and only that mutant is dropped.
 
 ## Repository layout
 

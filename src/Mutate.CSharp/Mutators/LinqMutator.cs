@@ -13,15 +13,27 @@ internal sealed class LinqMutator : IMutator
     [
         ("First", "Last"), ("FirstOrDefault", "LastOrDefault"),
         ("Any", "All"),
-        ("OrderBy", "OrderByDescending"), ("ThenBy", "ThenByDescending"),
+        ("OrderBy", "OrderByDescending"), ("ThenBy", "ThenByDescending"), ("Order", "OrderDescending"),
         ("Skip", "Take"), ("SkipWhile", "TakeWhile"), ("SkipLast", "TakeLast"),
         ("Min", "Max"), ("MinBy", "MaxBy"),
-        ("Union", "Intersect"), ("Prepend", "Append"),
+        ("Union", "Intersect"), ("UnionBy", "IntersectBy"), ("Concat", "Except"), ("Prepend", "Append"),
+        ("ElementAt", "ElementAtOrDefault"),
     ];
 
-    private static readonly Dictionary<string, (string To, MutatorDescriptor Descriptor)> s_swaps = BuildSwaps();
+    /// <summary>One-way changes: a throwing operator to its default-returning twin and back, sums, and removals.</summary>
+    private static readonly (string From, string To)[] s_oneWay =
+    [
+        ("First", "FirstOrDefault"), ("FirstOrDefault", "First"),
+        ("Last", "LastOrDefault"), ("LastOrDefault", "Last"),
+        ("Single", "SingleOrDefault"), ("SingleOrDefault", "Single"),
+        ("Sum", "Max"), ("Average", "Min"), ("Count", "Sum"),
+        // AsEnumerable keeps the type, so "remove Distinct()" stays a well-typed swap.
+        ("Distinct", "AsEnumerable"), ("Reverse", "AsEnumerable"),
+    ];
 
-    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [.. s_swaps.Values.Select(s => s.Descriptor)];
+    private static readonly Dictionary<string, List<(string To, MutatorDescriptor Descriptor)>> s_swaps = BuildSwaps();
+
+    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [.. s_swaps.Values.SelectMany(l => l).Select(s => s.Descriptor)];
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.InvocationExpression];
 
@@ -31,28 +43,27 @@ internal sealed class LinqMutator : IMutator
     {
         var invocation = (InvocationExpressionSyntax)node;
         if (invocation.Expression is not MemberAccessExpressionSyntax access
-            || !s_swaps.TryGetValue(access.Name.Identifier.ValueText, out var swap))
+            || !s_swaps.TryGetValue(access.Name.Identifier.ValueText, out var swaps))
         {
             return;
         }
 
-        if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
+        if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method || !IsLinqOperator(method))
         {
             return;
         }
 
-        if (!IsLinqOperator(method))
+        foreach (var (to, descriptor) in swaps)
         {
-            return;
+            SimpleNameSyntax newName = (access.Name, to) switch
+            {
+                (_, "AsEnumerable") => IdentifierName(Identifier(to).WithTriviaFrom(access.Name.Identifier)),
+                (GenericNameSyntax generic, _) => generic.WithIdentifier(Identifier(to).WithTriviaFrom(generic.Identifier)),
+                _ => IdentifierName(Identifier(to).WithTriviaFrom(access.Name.Identifier)),
+            };
+            InvocationExpressionSyntax replacement = invocation.WithExpression(access.WithName(newName)).WithoutTrivia();
+            output.Add(new(invocation, replacement, descriptor.Id, descriptor.Description));
         }
-
-        SimpleNameSyntax newName = access.Name switch
-        {
-            GenericNameSyntax generic => generic.WithIdentifier(Identifier(swap.To).WithTriviaFrom(generic.Identifier)),
-            _ => IdentifierName(Identifier(swap.To).WithTriviaFrom(access.Name.Identifier)),
-        };
-        InvocationExpressionSyntax replacement = invocation.WithExpression(access.WithName(newName)).WithoutTrivia();
-        output.Add(new(invocation, replacement, swap.Descriptor.Id, swap.Descriptor.Description));
     }
 
     /// <summary>
@@ -72,19 +83,32 @@ internal sealed class LinqMutator : IMutator
         return false;
     }
 
-    private static Dictionary<string, (string, MutatorDescriptor)> BuildSwaps()
+    private static Dictionary<string, List<(string, MutatorDescriptor)>> BuildSwaps()
     {
-        var swaps = new Dictionary<string, (string, MutatorDescriptor)>(StringComparer.Ordinal);
+        var swaps = new Dictionary<string, List<(string, MutatorDescriptor)>>(StringComparer.Ordinal);
         foreach (var (from, to) in s_pairs)
         {
             Add(from, to);
             Add(to, from);
         }
 
+        foreach (var (from, to) in s_oneWay)
+        {
+            Add(from, to);
+        }
+
         return swaps;
 
-        void Add(string from, string to) =>
-            swaps[from] = (to, new MutatorDescriptor(
-                $"linq.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}", "linq", $"{from}() → {to}()"));
+        void Add(string from, string to)
+        {
+            string description = to == "AsEnumerable" ? $"remove {from}()" : $"{from}() → {to}()";
+            string id = to == "AsEnumerable" ? $"linq.remove-{from.ToLowerInvariant()}" : $"linq.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}";
+            if (!swaps.TryGetValue(from, out var list))
+            {
+                swaps[from] = list = [];
+            }
+
+            list.Add((to, new MutatorDescriptor(id, "linq", description)));
+        }
     }
 }

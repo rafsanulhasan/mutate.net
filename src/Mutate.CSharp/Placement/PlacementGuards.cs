@@ -102,7 +102,18 @@ internal static class PlacementGuards
         {
             case ArgumentSyntax argument when !argument.RefKindKeyword.IsKind(SyntaxKind.None):
             case RefExpressionSyntax:
-            case ForStatementSyntax: // initializers and incrementors must be statement expressions
+            case ForStatementSyntax loop when loop.Condition == expression:
+                break;
+            case ForStatementSyntax loop when loop.Incrementors.Contains(expression):
+                // An incrementor must be a statement expression: the placer passes the switch to a call, which
+                // needs a value.
+                if (model.GetTypeInfo(expression, cancellationToken).Type is null or { SpecialType: SpecialType.System_Void })
+                {
+                    return false;
+                }
+
+                break;
+            case ForStatementSyntax: // initializers must be statement expressions
                 return false;
             case ArrowExpressionClauseSyntax or AnonymousFunctionExpressionSyntax
                 when IsStatementExpression(expression) && IsVoidBody(expression.Parent, model, cancellationToken):
