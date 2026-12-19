@@ -54,8 +54,10 @@ generate different mutants (their mutator sets differ), so the mutant counts dif
 | C#, Calculator sample | Stryker.NET 5.2.0 | 26 | 10.3 s | 21.6 s | 703 MB | 42 |
 | C#, Mutate.Core with its 30 tests | mutate.net (`dotnet mutate`) | 273 | 5,589 ms | 18.7 s | 794 MB | 10 |
 | C#, Mutate.Core with its 30 tests | Stryker.NET 5.2.0 | 534 | 28.5 s | 70.4 s | 6.90 GB | 48 |
+| TypeScript on Vitest | mutate.net (Babel engine) | 34 | 7,704 ms | 27.7 s | 1.72 GB | 48 |
 | TypeScript on Vitest | mutate.net (Rust engine) | 34 | 7,675 ms | 27.3 s | 1.71 GB | 57 |
 | TypeScript on Vitest | StrykerJS 10.2.0 | 45 | 8,859 ms | 25.2 s | 1.41 GB | 34 |
+| TypeScript on Jest | mutate.net (Babel engine) | 34 | 9,592 ms | 42.2 s | 3.09 GB | 10 |
 | TypeScript on Jest | mutate.net (Rust engine) | 34 | 9,443 ms | 41.8 s | 3.06 GB | 19 |
 | TypeScript on Jest | StrykerJS 10.2.0 | 45 | 13.9 s | 87.8 s | 5.91 GB | 52 |
 

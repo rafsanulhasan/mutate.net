@@ -161,11 +161,20 @@ DDR4-3200, NVMe SSD, Windows 11 Pro. The tools' mutator sets differ, so their mu
 | --- | ---: | ---: |
 | C#, Calculator sample | 6.0 s, 15 mutants, 652 MB | 10.3 s, 26 mutants, 703 MB |
 | C#, Mutate.Core with its tests | 5.6 s, 273 mutants, 794 MB | 28.5 s, 534 mutants, 6.90 GB |
-| TypeScript on Vitest | 7.7 s, 34 mutants, 1.71 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Jest | 9.4 s, 34 mutants, 3.06 GB | 13.9 s, 45 mutants, 5.91 GB |
+| TypeScript on Vitest, Babel engine | 7.7 s, 34 mutants, 1.72 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Vitest, Rust engine | 7.7 s, 34 mutants, 1.71 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Jest, Babel engine | 9.6 s, 34 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
+| TypeScript on Jest, Rust engine | 9.4 s, 34 mutants, 3.06 GB | 13.9 s, 45 mutants, 5.91 GB |
 
-Finding and placing the 52,020 mutants of Vitest's 65-file bundle takes the Rust engine 0.86 s and 555 MB of
-allocations, against 23.5 s and 5.75 GB for the Babel engine. CPU time, allocations per phase, build times, the
+On these small samples the two JavaScript engines take the same time, because running the tests dominates; the
+engine only matters on large code bases:
+
+| Engine alone, Vitest's 65-file bundle (52,020 mutants) | Wall time | CPU time | Allocated | Peak memory |
+| --- | ---: | ---: | ---: | ---: |
+| Babel engine (Node.js) | 23.5 s | 27.0 s | 5.75 GB | 754 MB |
+| Rust engine (oxc) | 0.86 s | 0.84 s | 555 MB | 154 MB |
+
+That is about 27 times faster with a tenth of the allocations. CPU time, allocations per phase, build times, the
 test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Roadmap
