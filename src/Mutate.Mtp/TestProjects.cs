@@ -47,6 +47,14 @@ public static class TestProjects
         (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         string? targetPath = lines.LastOrDefault(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        if (exitCode == 0 && targetPath is null && !properties.ContainsKey("TargetFramework"))
+        {
+            // A project with several target frameworks has no single TargetPath: one has to be chosen.
+            (_, string frameworks) = await RunAsync("dotnet", ["msbuild", testProjectPath, "-nologo", "-getProperty:TargetFrameworks"], cancellationToken).ConfigureAwait(false);
+            throw new InvalidOperationException(
+                $"{Path.GetFileName(testProjectPath)} targets several frameworks ({frameworks.Trim()}). Pick one with --property TargetFramework=<tfm>.");
+        }
+
         if (exitCode != 0 || targetPath is null || !File.Exists(targetPath))
         {
             throw new InvalidOperationException($"Building {Path.GetFileName(testProjectPath)} failed (exit code {exitCode}):{Environment.NewLine}{output.Trim()}");
