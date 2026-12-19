@@ -74,7 +74,7 @@ public static class MutantScheduler
             async (job, token) =>
             {
                 TimeSpan limit = TimeSpan.FromTicks((long)(job.BaselineTime.Ticks * options.TimeoutFactor)) + options.TimeoutBase;
-                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, token).ConfigureAwait(false);
+                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.Mutant.RunsOncePerProcess, token).ConfigureAwait(false);
                 job.Mutant.Status = result.Status;
                 job.Mutant.KillingTest = result.KillingTestId;
                 job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
@@ -93,7 +93,8 @@ public static class MutantScheduler
     /// <summary>
     /// Pairs each pending mutant with the tests that reach it, fastest first, and marks the rest
     /// <see cref="MutantStatus.NoCoverage"/>. Mutants reached outside any test get every test. Longest jobs go
-    /// first so a slow mutant does not finish the run alone.
+    /// first so a slow mutant does not finish the run alone. A mutant that runs once per process and was reached at
+    /// all gets every test, in a fresh host.
     /// </summary>
     internal static List<Job> Plan(IReadOnlyList<Mutant> mutants, CoverageResult coverage)
     {
@@ -120,7 +121,10 @@ public static class MutantScheduler
                 continue;
             }
 
-            IReadOnlyList<TestCoverage> tests = staticIds.Contains(mutant.Id)
+            bool reached = staticIds.Contains(mutant.Id) || byMutant.ContainsKey(mutant.Id);
+            // Code that runs once per process ran during whichever test touched its type first, so per-test
+            // coverage says little about it: in a fresh process any test that touches the type runs it again.
+            IReadOnlyList<TestCoverage> tests = staticIds.Contains(mutant.Id) || (reached && mutant.RunsOncePerProcess)
                 ? coverage.Tests
                 : byMutant.TryGetValue(mutant.Id, out List<TestCoverage>? covering) ? covering : [];
             mutant.CoveringTests = tests.Count;

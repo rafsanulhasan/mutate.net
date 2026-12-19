@@ -4,8 +4,9 @@ namespace MutateNet.Core.Tests;
 
 public sealed class MutantSchedulerTests
 {
-    private static Mutant M(int id, MutantStatus status = MutantStatus.Pending) => new()
+    private static Mutant M(int id, MutantStatus status = MutantStatus.Pending, bool once = false) => new()
     {
+        RunsOncePerProcess = once,
         Id = id,
         Key = default,
         MutatorId = "arith.plus-to-minus",
@@ -22,13 +23,13 @@ public sealed class MutantSchedulerTests
     /// <summary>An in-memory runner: a mutant is killed by the tests listed for it, and everything is recorded.</summary>
     private sealed class FakeRunner(CoverageResult coverage, Dictionary<int, string> killers) : ITestRunner
     {
-        public ConcurrentDictionary<int, (IReadOnlyList<string> Tests, TimeSpan Timeout)> Calls { get; } = new();
+        public ConcurrentDictionary<int, (IReadOnlyList<string> Tests, TimeSpan Timeout, bool FreshHost)> Calls { get; } = new();
 
         public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) => Task.FromResult(coverage);
 
-        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken)
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
         {
-            Calls[mutantId] = (testIds, timeout);
+            Calls[mutantId] = (testIds, timeout, freshHost);
             return Task.FromResult(killers.TryGetValue(mutantId, out string? killer) && testIds.Contains(killer)
                 ? new MutantRunResult(MutantStatus.Killed, killer, TimeSpan.FromMilliseconds(3))
                 : new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(3)));
@@ -105,5 +106,21 @@ public sealed class MutantSchedulerTests
         Assert.Equal(["Broken test"], error.FailingTests);
         Assert.Empty(runner.Calls);
         Assert.Equal(MutantStatus.Pending, mutants[0].Status);
+    }
+
+    [Fact]
+    public async Task Mutants_in_code_that_runs_once_per_process_run_every_test_in_a_fresh_host()
+    {
+        Mutant[] mutants = [M(1, once: true), M(2, once: true), M(3)];
+        // Mutant 1 was reached by whichever test touched its type first; mutant 2 by nothing.
+        var coverage = new CoverageResult([T("first", 10, 1, 3), T("other", 20, 3)], []);
+        var runner = new FakeRunner(coverage, []);
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["first", "other"], runner.Calls[1].Tests);
+        Assert.True(runner.Calls[1].FreshHost);
+        Assert.Equal(MutantStatus.NoCoverage, mutants[1].Status);
+        Assert.False(runner.Calls[3].FreshHost);
     }
 }

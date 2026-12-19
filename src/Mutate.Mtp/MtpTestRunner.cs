@@ -91,14 +91,33 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
+    /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost: false, cancellationToken);
+
     /// <inheritdoc />
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
-        MtpHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
+        // A fresh host still takes a pool slot, so at most Concurrency test processes run at once.
+        MtpHost pooled = await RentAsync(cancellationToken).ConfigureAwait(false);
+        MtpHost host = pooled;
         bool keep = true;
         try
         {
+            if (freshHost)
+            {
+                try
+                {
+                    host = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, cancellationToken).ConfigureAwait(false);
+                }
+                catch (HostFailedException)
+                {
+                    // Static code runs when a test first touches its type, not at start-up, so this is not the mutant.
+                    return new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
+                }
+            }
+
             host.Page.ActiveMutant = mutantId;
             HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, cancellationToken).ConfigureAwait(false);
             host.Page.ActiveMutant = 0;
@@ -113,17 +132,22 @@ public sealed class MtpTestRunner : ITestRunner
         }
         catch (HostTimeoutException)
         {
-            keep = false;
+            keep = freshHost;
             return new MutantRunResult(MutantStatus.Timeout, null, timeout);
         }
         catch (HostFailedException)
         {
-            keep = false;
+            keep = freshHost;
             return new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
         }
         finally
         {
-            await ReturnAsync(host, keep).ConfigureAwait(false);
+            if (!ReferenceEquals(host, pooled))
+            {
+                await host.DisposeAsync().ConfigureAwait(false);
+            }
+
+            await ReturnAsync(pooled, keep).ConfigureAwait(false);
         }
     }
 
@@ -196,17 +220,25 @@ public sealed class MtpTestRunner : ITestRunner
         await host.DisposeAsync().ConfigureAwait(false);
     }
 
-    private async Task<MtpHost> StartHostAsync(bool reserved, CancellationToken cancellationToken)
+    private async Task<MtpHost> StartHostAsync(bool reserved, CancellationToken cancellationToken) =>
+        await StartHostAsync(reserved, track: true, activeMutant: 0, cancellationToken).ConfigureAwait(false);
+
+    private async Task<MtpHost> StartHostAsync(bool reserved, bool track, int activeMutant, CancellationToken cancellationToken)
     {
         try
         {
             string application = PrepareSandbox();
             int number = Interlocked.Increment(ref _nextPage);
             ControlPage page = ControlPage.Create(Path.Combine(_options.WorkingDirectory, "control", $"host-{number}.ctl"), _options.MutantCount);
+            // Set before the process starts, so static initialization already sees the mutant.
+            page.ActiveMutant = activeMutant;
             MtpHost host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
-            lock (_lock)
+            if (track)
             {
-                _all.Add(host);
+                lock (_lock)
+                {
+                    _all.Add(host);
+                }
             }
 
             return host;

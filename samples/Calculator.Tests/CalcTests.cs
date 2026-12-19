@@ -19,3 +19,9 @@ public class CalcTests
     [Fact]
     public void Describe_zero() => Assert.Equal("zero", Calc.Describe(0));
 }
+
+public class DefaultsTests
+{
+    [Fact]
+    public void Limit_is_one_hundred() => Assert.Equal(100, Defaults.Limit);
+}

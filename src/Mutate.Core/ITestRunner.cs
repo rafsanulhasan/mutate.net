@@ -9,8 +9,16 @@ public interface ITestRunner : IAsyncDisposable
     /// <summary>Runs every test once with no mutant active and records which mutants each test reaches.</summary>
     Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken);
 
-    /// <summary>Runs the given tests with one mutant active and stops at the first failure.</summary>
-    Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken);
+    /// <summary>
+    /// Runs the given tests with one mutant active and stops at the first failure. With
+    /// <paramref name="freshHost"/>, the mutant is active from the moment a new test process starts, so code that
+    /// runs once per process (static constructors and initializers) sees it.
+    /// </summary>
+    Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken);
+
+    /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
+    Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost: false, cancellationToken);
 }
 
 /// <summary>Per-test results of the coverage pass.</summary>

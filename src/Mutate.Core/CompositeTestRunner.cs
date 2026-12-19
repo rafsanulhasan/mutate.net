@@ -29,12 +29,12 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners) : IT
     }
 
     /// <inheritdoc />
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken)
+    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         if (runners.Count == 1)
         {
-            return await runners[0].RunMutantAsync(mutantId, testIds, timeout, cancellationToken).ConfigureAwait(false);
+            return await runners[0].RunMutantAsync(mutantId, testIds, timeout, freshHost, cancellationToken).ConfigureAwait(false);
         }
 
         var total = TimeSpan.Zero;
@@ -42,7 +42,7 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners) : IT
         foreach (IGrouping<int, string> group in testIds.GroupBy(Index).OrderBy(g => g.Key))
         {
             MutantRunResult result = await runners[group.Key]
-                .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Max(timeout - total, TimeSpan.FromSeconds(1)), cancellationToken)
+                .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, cancellationToken)
                 .ConfigureAwait(false);
             total += result.Duration;
             last = result;

@@ -23,9 +23,9 @@ Output:
 
 ```text
 Project   Calculator
-Mutants   14: 6 killed, 2 survived, 0 timeout, 6 no coverage, 0 runtime errors, 0 compile errors, 0 ignored
-Score     42.9% (covered code: 75.0%)
-Tests     5, 8 mutants tested
+Mutants   15: 7 killed, 2 survived, 0 timeout, 6 no coverage, 0 runtime errors, 0 compile errors, 0 ignored
+Score     46.7% (covered code: 77.8%)
+Tests     6, 9 mutants tested
 
 Survived:
   Calculator.cs:21  value < min -> value <= min  (rel.lt-to-le)
@@ -86,7 +86,8 @@ int total = a + b;
 6. **Test.** Mutants no test reaches are `NoCoverage`. For the rest, a pool of warm hosts runs only the
    covering tests, fastest first, and stops at the first failure. Switching mutants is a write to the control
    file, so hosts never restart. A mutant that runs past its time limit (baseline × 1.5 + 5 s) is a `Timeout`
-   and its host is replaced.
+   and its host is replaced. Mutants in code that runs once per process (static constructors, static field
+   and property initializers) run every test in a fresh host that has the mutant active from the start.
 
 Every mutant gets a **stable key**: a hash of the file, the enclosing type and member, the member's tokens
 (not its formatting), the mutator and the mutant's token position. Reformatting or editing another member
