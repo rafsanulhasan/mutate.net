@@ -1,9 +1,9 @@
 # Benchmarks
 
 How long mutate.net takes, what it allocates and how much CPU and memory it uses, for C#, for
-JavaScript/TypeScript (with the Babel engine and with the Rust engine), for Rust and for Python, next to each
-language's own mutation tool (Stryker.NET, StrykerJS, cargo-mutants, mutmut) on the same projects. The README has
-the summary; this page has every number.
+JavaScript/TypeScript (with the Babel engine and with the Rust engine), for Rust, for Python and for Go, next to
+each language's own mutation tool (Stryker.NET, StrykerJS, cargo-mutants, mutmut, Gremlins) on the same projects.
+The README has the summary; this page has every number.
 
 ## Test machine
 
@@ -14,7 +14,7 @@ the summary; this page has every number.
 | Storage | NVMe SSDs; the repository and the temp folders are on a WD PC SN740 512 GB |
 | Motherboard | MSI MEG Z590 ACE |
 | OS | Windows 11 Pro, build 26300 |
-| Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0, cargo-mutants 27.1.0 |
+| Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0, cargo-mutants 27.1.0, Go 1.27.5, Gremlins 0.9.2 |
 
 Nothing else heavy ran during the measurements. Absolute times will differ on other machines; the ratios between
 tools are the useful part.
@@ -127,6 +127,40 @@ runs after one warm-up run, each in a fresh copy of the sample.
   no tests. The mutator sets differ; mutate.net generates 5 more mutants.
 - On this small sample mutmut finishes first. Both run the same 8 tests; mutate.net spends about 0.8 s starting
   its Python test hosts and measuring per-test coverage before it tests any mutant.
+
+## Go next to Gremlins
+
+Same method: whole runs through `bench/Measure-Run.ps1`, start to report, median of 5 runs after one warm-up run,
+each tool on its own scratch copy of the module in `%TEMP%`. mutate.net ran as
+`dotnet-mutate run --project <copy> --output <temp> --no-result-cache`; Gremlins as `gremlins unleash` in the module
+folder, with its defaults. Measured 2026-12-19 with Go 1.27.5 and Gremlins 0.9.2 (the
+`github.com/go-gremlins/gremlins` module version; the binary itself reports `dev`).
+
+| Project | Tool | Mutants | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| go-calculator sample | mutate.net (`dotnet mutate`) | 21 | 3,063 ms | 4,484 ms | 303 MB | 49 |
+| go-calculator sample | Gremlins 0.9.2 | 20 | 7,822 ms | 26.2 s | 1.54 GB | 135 |
+| go-udiff 0.4.2 | mutate.net (`dotnet mutate`) | 870 | 88.2 s | 514.8 s | 22.10 GB | 2,148 |
+| go-udiff 0.4.2 | Gremlins 0.9.2 (one run) | 861 | 812.2 s | 3,628 s | 54.02 GB | 5,671 |
+
+- go-udiff 0.4.2 (`github.com/aymanbagabas/go-udiff`, four packages, about 2,300 lines of Go, no dependencies) is
+  the release as it sits in the local Go module cache, copied unchanged. Its `difftest` tests run the `diff` command,
+  so Git for Windows' `usr\bin` was on `PATH` for both tools. The go-calculator sample is `samples/go-calculator`.
+- Gremlins' mutant count is every mutant it reports: killed, lived, not covered and run timed out.
+- Results: on the sample mutate.net killed 16 of 21 (4 survived, 1 not covered), Gremlins killed 15 of 20 (4 lived,
+  1 not covered). On go-udiff mutate.net killed 609 of 870 in the run with the median wall time (133 survived,
+  58 timeouts, 70 not covered), Gremlins killed 601 of 861 (130 lived, 56 run timed out, 74 not covered).
+- **Gremlins on go-udiff is one run, not a median of 5.** The first run took 812 s; the next was still running after
+  38 minutes (one mutated `lcs` test at a time spinning until Gremlins' timeout) and was stopped. The calculator rows
+  and mutate.net's go-udiff row are medians of 5 runs after one warm-up run.
+- On go-udiff both tools run many `go test` processes at once and their peak working sets are large: mutate.net
+  runs 8 test hosts, Gremlins runs mutants in parallel workers. Mutants that make the tests loop take each tool
+  until its timeout.
+- The Rust and Python benchmarks were running on the machine at the same time as the go-udiff runs, so those wall
+  times vary more (mutate.net 70 to 145 s) and the survived and timeout counts shift a little between runs (56 to
+  75 timeouts).
+- A Go module that declares `go 1.11` (hako/durafmt) failed under mutate.net: its generated switch file uses a
+  `0o` octal literal, which needs Go 1.13 language level. It has no row.
 
 ## Whole runs
 

@@ -331,7 +331,14 @@ hosts and measuring coverage. Details in [docs/benchmarks.md](docs/benchmarks.md
 
 ### Go
 
-Go benchmarks next to Gremlins are coming.
+| App | mutate.net (`dotnet mutate`) | Gremlins 0.9.2 |
+| --- | ---: | ---: |
+| go-calculator sample | 3.1 s wall<br>4.48 s CPU<br>303 MB peak<br>21 mutants, 16 killed<br>49 processes | 7.8 s wall<br>26.2 s CPU<br>1.54 GB peak<br>20 mutants, 15 killed<br>135 processes |
+| go-udiff 0.4.2 | 88.2 s wall<br>514.8 s CPU<br>22.10 GB peak<br>870 mutants, 609 killed<br>2,148 processes | 812.2 s wall (one run)<br>3,628 s CPU<br>54.02 GB peak<br>861 mutants, 601 killed<br>5,671 processes |
+
+Gremlins ran as `gremlins unleash` with its defaults. On go-udiff both tools start many `go test` processes at
+once, so peak memory is high for both, and mutants that make the tests loop take each tool until its timeout. A Gremlins run on go-udiff took 13 minutes or more, so its column is one run, not a median of 5. Details
+in [docs/benchmarks.md](docs/benchmarks.md#go-next-to-gremlins).
 
 The test machine in full, how each number was measured, build times and how to reproduce:
 [docs/benchmarks.md](docs/benchmarks.md).
