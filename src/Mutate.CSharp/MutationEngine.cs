@@ -345,7 +345,34 @@ public static class MutationEngine
                 mutation.Mutated.Span.Length),
             OriginalText = mutation.Mutated.ToString(),
             ReplacementText = mutation.Replacement.NormalizeWhitespace(elasticTrivia: true).ToString(),
+            RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
         };
+    }
+
+    /// <summary>
+    /// True for code that runs once per process: a static constructor's body, or the initializer of a static
+    /// field or property. A lambda or local function inside it runs on every call, so it does not count.
+    /// </summary>
+    internal static bool IsInStaticInitialization(SyntaxNode node)
+    {
+        for (SyntaxNode? current = node.Parent, child = node; current is not null; child = current, current = current.Parent)
+        {
+            switch (current)
+            {
+                case AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax:
+                    return false;
+                case ConstructorDeclarationSyntax constructor:
+                    return constructor.Modifiers.Any(SyntaxKind.StaticKeyword);
+                case FieldDeclarationSyntax field:
+                    return field.Modifiers.Any(SyntaxKind.StaticKeyword);
+                case PropertyDeclarationSyntax property:
+                    return child == property.Initializer && property.Modifiers.Any(SyntaxKind.StaticKeyword);
+                case MemberDeclarationSyntax:
+                    return false;
+            }
+        }
+
+        return false;
     }
 
     private static IEnumerable<SyntaxTree> RuntimeTrees(CSharpParseOptions parseOptions, int mutantCount)

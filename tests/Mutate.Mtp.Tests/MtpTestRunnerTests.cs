@@ -24,7 +24,7 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(5, coverage.Tests.Count);
+        Assert.Equal(6, coverage.Tests.Count);
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
         TestCoverage add = coverage.Tests.Single(t => t.DisplayName.EndsWith("Add_adds", StringComparison.Ordinal));
         Assert.Equal(sample.Mutants.Where(m => m.Location.StartLine == 5).Select(m => m.Id), add.CoveredMutantIds);
@@ -79,5 +79,23 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
         Assert.Equal(MutantStatus.Timeout, timedOut.Status);
         Assert.Equal(MutantStatus.Killed, next.Status);
         Assert.Equal(2, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task A_mutant_in_static_initialization_is_only_seen_by_a_fresh_host()
+    {
+        await using MtpTestRunner runner = NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        Mutant limit = sample.Mutants.Single(m => m.FilePath.EndsWith("Defaults.cs", StringComparison.Ordinal) && m.OriginalText == "2 * 50");
+        Assert.True(limit.RunsOncePerProcess);
+        string[] all = [.. coverage.Tests.Select(t => t.TestId)];
+
+        // The warm host initialized Defaults during the coverage pass, so it never sees this mutant.
+        MutantRunResult warm = await runner.RunMutantAsync(limit.Id, all, TimeSpan.FromSeconds(30), freshHost: false, TestContext.Current.CancellationToken);
+        MutantRunResult fresh = await runner.RunMutantAsync(limit.Id, all, TimeSpan.FromSeconds(30), freshHost: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(MutantStatus.Survived, warm.Status);
+        Assert.Equal(MutantStatus.Killed, fresh.Status);
+        Assert.EndsWith("Limit_is_one_hundred", coverage.Tests.Single(t => t.TestId == fresh.KillingTestId).DisplayName, StringComparison.Ordinal);
     }
 }

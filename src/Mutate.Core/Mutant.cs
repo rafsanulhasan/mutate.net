@@ -36,6 +36,12 @@ public sealed class Mutant
     /// <summary>The replacement code text.</summary>
     public required string ReplacementText { get; init; }
 
+    /// <summary>
+    /// True when the mutant sits in code that runs once per process (a static constructor or a static field or
+    /// property initializer). A warm test host has already run that code, so such a mutant needs a fresh host.
+    /// </summary>
+    public bool RunsOncePerProcess { get; init; }
+
     /// <summary>The current outcome.</summary>
     public MutantStatus Status { get; set; }
 

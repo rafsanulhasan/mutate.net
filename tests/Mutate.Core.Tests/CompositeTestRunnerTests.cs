@@ -9,7 +9,7 @@ public sealed class CompositeTestRunnerTests
         public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new CoverageResult([new TestCoverage(name, name, true, TimeSpan.FromMilliseconds(5), [1])], [7]));
 
-        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken)
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
         {
             Runs.Add(testIds);
             return Task.FromResult(killer is not null && testIds.Contains(killer)
@@ -25,7 +25,7 @@ public sealed class CompositeTestRunnerTests
     {
         var first = new Runner("t", killer: null);
         var second = new Runner("t", killer: "t");
-        await using var composite = new CompositeTestRunner([first, second]);
+        await using ITestRunner composite = new CompositeTestRunner([first, second]);
 
         CoverageResult coverage = await composite.RunCoveragePassAsync(TestContext.Current.CancellationToken);
         MutantRunResult result = await composite.RunMutantAsync(1, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
