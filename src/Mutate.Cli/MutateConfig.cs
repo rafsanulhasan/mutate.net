@@ -34,6 +34,9 @@ public sealed class MutateConfig
     /// <summary>For JavaScript projects: <c>rust</c> or <c>babel</c>, the engine that finds and places mutants. Null takes Rust when it is built for this platform.</summary>
     public string? JsEngine { get; set; }
 
+    /// <summary>For Python projects: <c>monitoring</c> or <c>switch</c>, how the coverage pass finds the mutants each test reaches. Null: monitoring (switch before Python 3.12).</summary>
+    public string? PythonCoverage { get; set; }
+
     /// <summary>How many test hosts run mutants at once.</summary>
     public int? Concurrency { get; set; }
 

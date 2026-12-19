@@ -28,6 +28,37 @@ public sealed class PythonTestRunnerOptions
 
     /// <summary>The limit for the coverage pass and for a worker to collect the tests.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>How the coverage pass finds the mutants each test reaches.</summary>
+    public PythonCoverageMode CoverageMode { get; init; } = PythonCoverageMode.Switch;
+
+    /// <summary>The scheduler's timeout factor; scales the switches' measured overhead into time limits.</summary>
+    public double TimeoutFactor { get; init; } = 1.5;
+
+    /// <summary>For <see cref="PythonCoverageMode.Monitoring"/>: the project's own folder, copied plain for the pass.</summary>
+    public string? ProjectRoot { get; init; }
+
+    /// <summary>For <see cref="PythonCoverageMode.Monitoring"/>: the lines each mutant spans (see <see cref="PythonLanguageModule.MutantMapFile"/>).</summary>
+    public string? MutantMapFile { get; init; }
+}
+
+/// <summary>How the Python coverage pass finds the mutants each test reaches.</summary>
+public enum PythonCoverageMode
+{
+    /// <summary>
+    /// Run the instrumented copy and record every <c>__mutate__(id)</c> switch a test evaluates. Exact to the
+    /// expression, and the per-test times include the switches' cost; slow on code with hot loops.
+    /// </summary>
+    Switch,
+
+    /// <summary>
+    /// Run a plain copy of the project under <c>sys.monitoring</c> (Python 3.12+), one LINE event per line and test.
+    /// Close to the speed of a plain test run; a mutant counts as reached when any line of its statement ran, so a
+    /// test can be listed for a mutant on that statement it never reached (more tests run, none is missed). Workers
+    /// then time every test on the instrumented code once, and time limits allow for the switches' cost. Falls back
+    /// to <see cref="Switch"/> on older Python.
+    /// </summary>
+    Monitoring,
 }
 
 /// <summary>
@@ -57,6 +88,22 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// <summary>Test processes started so far.</summary>
     public int ProcessesStarted => _processes;
 
+    /// <summary>How much slower the instrumented code ran than the plain code in calibration (1 when not measured).</summary>
+    public double SwitchOverhead { get; private set; } = 1.0;
+
+    private readonly Dictionary<string, TimeSpan> _plain = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, TimeSpan> _instrumented = new(StringComparer.Ordinal);
+
+    /// <summary>The coverage mode the pass ran with (Monitoring falls back to Switch before Python 3.12).</summary>
+    public PythonCoverageMode CoverageModeUsed { get; private set; } = PythonCoverageMode.Switch;
+
+    private async Task<bool> SupportsMonitoringAsync(CancellationToken cancellationToken)
+    {
+        ProcessResult result = await ProcessRunner.RunAsync(
+            _options.Engine.PythonPath, ["-c", "import sys; sys.exit(0 if hasattr(sys, 'monitoring') else 3)"], _options.SandboxDirectory, null, TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
+        return result.ExitCode == 0;
+    }
+
     private Dictionary<string, string?> Environment() =>
         PythonLanguageModule.Environment(_options.SandboxDirectory, _options.RuntimeDirectory);
 
@@ -72,9 +119,30 @@ public sealed partial class PythonTestRunner : ITestRunner
         }
 
         Dictionary<string, string?> environment = Environment();
+        string directory = _options.SandboxDirectory;
+        if (_options.CoverageMode == PythonCoverageMode.Monitoring && await SupportsMonitoringAsync(cancellationToken).ConfigureAwait(false))
+        {
+            string plain = Path.Combine(Path.GetDirectoryName(_options.SandboxDirectory)!, "plain");
+            if (Directory.Exists(plain))
+            {
+                Directory.Delete(plain, recursive: true);
+            }
+
+            PythonLanguageModule.Copy(
+                _options.ProjectRoot ?? throw new InvalidOperationException("ProjectRoot is required for monitoring coverage."),
+                plain,
+                Path.GetDirectoryName(Path.GetDirectoryName(_options.SandboxDirectory)!)!);
+            environment = PythonLanguageModule.Environment(plain, _options.RuntimeDirectory);
+            environment["MUTATE_COVERAGE_MODE"] = "monitoring";
+            environment["MUTATE_MAP"] = _options.MutantMapFile ?? throw new InvalidOperationException("MutantMapFile is required for monitoring coverage.");
+            environment["MUTATE_ROOT"] = plain;
+            directory = plain;
+            CoverageModeUsed = PythonCoverageMode.Monitoring;
+        }
+
         environment["MUTATE_COVERAGE"] = _options.CoverageFile;
         Interlocked.Increment(ref _processes);
-        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PythonPath, Pytest(), _options.SandboxDirectory, environment, _options.StartTimeout, cancellationToken).ConfigureAwait(false);
+        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PythonPath, Pytest(), directory, environment, _options.StartTimeout, cancellationToken).ConfigureAwait(false);
         if (!File.Exists(_options.CoverageFile) || run.ExitCode is not (0 or 1))
         {
             throw new PythonRunFailedException($"pytest could not run the tests (exit code {run.ExitCode}): {Tail(run.Output + run.Error)}");
@@ -96,7 +164,101 @@ public sealed partial class PythonTestRunner : ITestRunner
         int[] statics = [.. document.RootElement.GetProperty("static").EnumerateArray().Select(h => h.GetInt32())];
         _static.UnionWith(statics);
         _testCount = tests.Count;
+        if (CoverageModeUsed == PythonCoverageMode.Monitoring)
+        {
+            foreach (TestCoverage test in tests)
+            {
+                _plain[test.TestId] = test.Duration;
+            }
+
+            await CalibrateAsync(tests, cancellationToken).ConfigureAwait(false);
+        }
+
         return new CoverageResult(tests, statics);
+    }
+
+    /// <summary>
+    /// The plain pass times tests without the <c>__mutate__</c> switches, which slow hot loops down, and by very
+    /// different amounts from test to test. Workers (as many as run mutants, so they stay warm for them) run every
+    /// passing test once on the instrumented copy with no mutant active and report each test's time; a mutant's time
+    /// limit then grows by what the switches add to its tests, so mutants are not stopped as timeouts for that cost.
+    /// </summary>
+    private async Task CalibrateAsync(List<TestCoverage> tests, CancellationToken cancellationToken)
+    {
+        // Slowest first, dealt out in turn, so the workers finish at about the same time.
+        List<TestCoverage> passing = [.. tests.Where(t => t.Passed).OrderByDescending(t => t.Duration)];
+        if (passing.Count == 0)
+        {
+            return;
+        }
+
+        int workers = Math.Clamp(_options.Concurrency, 1, passing.Count);
+        List<string>[] chunks = [.. Enumerable.Range(0, workers).Select(_ => new List<string>())];
+        for (int i = 0; i < passing.Count; i++)
+        {
+            chunks[i % workers].Add(passing[i].TestId);
+        }
+
+        double plainTotal = passing.Sum(t => t.Duration.TotalSeconds);
+        await Task.WhenAll(chunks.Select(chunk => TimeAsync(chunk))).ConfigureAwait(false);
+        double measuredPlain = passing.Where(t => _instrumented.ContainsKey(t.TestId)).Sum(t => t.Duration.TotalSeconds);
+        double measuredInstrumented = _instrumented.Values.Sum(d => d.TotalSeconds);
+        SwitchOverhead = measuredPlain > 0 ? Math.Max(1.0, measuredInstrumented / measuredPlain) : 1.0;
+
+        async Task TimeAsync(List<string> chunk)
+        {
+            Worker worker = await StartWorkerAsync(cancellationToken).ConfigureAwait(false);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(120, plainTotal * 20)));
+            try
+            {
+                string request = JsonSerializer.Serialize(new { mutant = 0, tests = chunk, times = true });
+                await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
+                await worker.Process.StandardInput.FlushAsync(limit.Token).ConfigureAwait(false);
+                if (await worker.ReadAsync(limit.Token).ConfigureAwait(false) is not { } reply)
+                {
+                    worker.Stop();
+                    return;
+                }
+
+                if (reply.TryGetProperty("times", out JsonElement times))
+                {
+                    lock (_instrumented)
+                    {
+                        foreach (JsonProperty time in times.EnumerateObject())
+                        {
+                            _instrumented[time.Name] = TimeSpan.FromSeconds(time.Value.GetDouble());
+                        }
+                    }
+                }
+
+                _idle.Add(worker);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                worker.Stop();
+            }
+        }
+    }
+
+    /// <summary>A limit for instrumented runs: the scheduler's limit plus what the switches add to these tests.</summary>
+    private TimeSpan Scale(TimeSpan timeout, IReadOnlyList<string> testIds)
+    {
+        if (_plain.Count == 0 || (_instrumented.Count == 0 && SwitchOverhead <= 1.0))
+        {
+            return timeout;
+        }
+
+        IEnumerable<string> ids = testIds.Count >= _testCount ? _plain.Keys : testIds;
+        double extra = 0;
+        foreach (string id in ids)
+        {
+            double plain = _plain.TryGetValue(id, out TimeSpan p) ? p.TotalSeconds : 0;
+            double instrumented = _instrumented.TryGetValue(id, out TimeSpan i) ? i.TotalSeconds : plain * SwitchOverhead;
+            extra += Math.Max(0, instrumented - plain);
+        }
+
+        return timeout + TimeSpan.FromSeconds(extra * _options.TimeoutFactor);
     }
 
     /// <inheritdoc />
@@ -108,6 +270,7 @@ public sealed partial class PythonTestRunner : ITestRunner
             return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
         }
 
+        timeout = Scale(timeout, testIds);
         if (freshHost || _static.Contains(mutantId))
         {
             return await RunFreshAsync(mutantId, testIds, timeout, cancellationToken).ConfigureAwait(false);
