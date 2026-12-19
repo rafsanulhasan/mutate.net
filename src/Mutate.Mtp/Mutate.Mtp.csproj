@@ -5,6 +5,10 @@
     <Description>Runs Microsoft.Testing.Platform test projects against a mutated assembly through warm server-mode hosts.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <!-- Source-only: compiles the MTP server-mode client into this assembly as internal types. -->
+    <PackageReference Include="Microsoft.Testing.Platform.ServerMode.Client.Sources" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
   </ItemGroup>
   <ItemGroup>

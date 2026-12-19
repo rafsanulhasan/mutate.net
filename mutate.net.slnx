@@ -11,6 +11,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Mutate.Core.Tests/Mutate.Core.Tests.csproj" />
     <Project Path="tests/Mutate.CSharp.Tests/Mutate.CSharp.Tests.csproj" />
+    <Project Path="tests/Mutate.Mtp.Tests/Mutate.Mtp.Tests.csproj" />
   </Folder>
   <Folder Name="/solution/">
     <File Path="Directory.Build.props" />
