@@ -1,8 +1,9 @@
 # Benchmarks
 
 How long mutate.net takes, what it allocates and how much CPU and memory it uses, for C#, for
-JavaScript/TypeScript (with the Babel engine and with the Rust engine) and for Python, next to each language's own
-mutation tool (Stryker.NET, StrykerJS, mutmut) on the same projects. The README has the summary; this page has every number.
+JavaScript/TypeScript (with the Babel engine and with the Rust engine), for Rust and for Python, next to each
+language's own mutation tool (Stryker.NET, StrykerJS, cargo-mutants, mutmut) on the same projects. The README has
+the summary; this page has every number.
 
 ## Test machine
 
@@ -13,7 +14,7 @@ mutation tool (Stryker.NET, StrykerJS, mutmut) on the same projects. The README 
 | Storage | NVMe SSDs; the repository and the temp folders are on a WD PC SN740 512 GB |
 | Motherboard | MSI MEG Z590 ACE |
 | OS | Windows 11 Pro, build 26300 |
-| Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0 |
+| Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0, cargo-mutants 27.1.0 |
 
 Nothing else heavy ran during the measurements. Absolute times will differ on other machines; the ratios between
 tools are the useful part.
@@ -67,6 +68,33 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 - On the small samples most of the time is starting test hosts and running the baseline, so the gap is smaller.
 - The Stryker runs are in `bench/results/2026-12-19-stryker.json`. StrykerJS ran in copies of the samples with
   `@stryker-mutator/core` and the matching runner plugin installed; the samples themselves were not changed.
+
+## Rust, next to cargo-mutants
+
+Same method: whole runs through `bench/Measure-Run.ps1`, start to report, median of 5 runs after one warm-up run,
+each tool on its own scratch copy of the project in `%TEMP%` (cargo-mutants writes `mutants.out` into the tree).
+mutate.net ran as `dotnet-mutate run --project <copy> --output <temp> --no-result-cache`. Measured 2026-12-19 with
+rustc 1.100.1 and cargo-mutants 27.1.0.
+
+| Project | Tool | Mutants | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| rust-calculator sample | mutate.net (`dotnet mutate`) | 59 | 2,182 ms | 3,750 ms | 226 MB | 62 |
+| rust-calculator sample | cargo-mutants 27.1.0, `-j 8` | 58 | 22.2 s | 101.7 s | 1.45 GB | 566 |
+| rust-calculator sample | cargo-mutants 27.1.0, default (1 job) | 58 | 70.7 s | 87.5 s | 239 MB | 531 |
+| strsim 0.11.1 | mutate.net (`dotnet mutate`) | 369 | 16.4 s | 99.2 s | 269 MB | 309 |
+| strsim 0.11.1 | cargo-mutants 27.1.0, `-j 8` | 363 | 270.8 s | 2,201 s | 5.83 GB | 7,582 |
+
+- mutate.net builds each test binary once with every mutant in it and runs it per mutant in 8 parallel hosts;
+  cargo-mutants rebuilds the crate for each mutant. It defaults to one job, so its main rows use `-j 8` to match
+  mutate.net's parallelism; the one-job row on the sample shows the default. A single default run on strsim was
+  stopped after about 25 minutes with fewer than half of its mutants tested, so it has no row.
+- strsim 0.11.1 is the crates.io release as it sits in the local cargo registry, with its own unit, integration
+  and doc tests; it was copied unchanged. The rust-calculator sample is `samples/rust-calculator`.
+- Results: on the sample mutate.net killed 43 of 59 (4 survived, 12 not covered), cargo-mutants caught 43 of 58
+  (15 missed). On strsim mutate.net killed 226 of 369 (44 survived, 92 not covered, 4 timeouts, 3 compile
+  errors), cargo-mutants caught 276 of 363 (80 missed, 3 unviable, 4 timeouts).
+- Other benchmarks were running on the machine during the first two measured cargo-mutants runs on strsim
+  (395 s and 495 s); the other three took 256 to 271 s, so the median is affected little.
 
 ## Python next to mutmut
 

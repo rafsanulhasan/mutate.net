@@ -268,8 +268,8 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 
 Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
 DDR4-3200, NVMe SSD, Windows 11 Pro (build 26300), each language next to its own established mutation tool:
-Stryker.NET for C#, StrykerJS for TypeScript, mutmut for Python. The tools' mutator sets differ; mutate.net
-generates at least as many mutants as the other tool on each project.
+Stryker.NET for C#, StrykerJS for TypeScript, cargo-mutants for Rust, mutmut for Python. The tools' mutator sets
+differ; mutate.net generates at least as many mutants as the other tool on each project.
 
 | Project | mutate.net | Comparison tool |
 | --- | ---: | ---: |
@@ -279,7 +279,12 @@ generates at least as many mutants as the other tool on each project.
 | TypeScript on Vitest, Rust engine (StrykerJS 10.2.0) | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
 | TypeScript on Jest, Babel engine (StrykerJS 10.2.0) | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
 | TypeScript on Jest, Rust engine (StrykerJS 10.2.0) | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
+| Rust, rust-calculator sample (cargo-mutants 27.1.0) | 2.2 s, 59 mutants, 226 MB | 22.2 s, 58 mutants, 1.45 GB |
+| Rust, strsim 0.11.1 crate (cargo-mutants 27.1.0) | 16.4 s, 369 mutants, 269 MB | 270.8 s, 363 mutants, 5.83 GB |
 | Python, python-calculator sample (mutmut 3.10.0, under WSL) | 2.3 s, 65 mutants, 394 MB | 1.3 s, 60 mutants, 528 MB |
+
+cargo-mutants ran with `-j 8`, matching the 8 test hosts mutate.net starts; with its default of one job it took
+70.7 s on the rust-calculator sample. Details in [docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
 
 mutmut 3 needs `fork` and does not run natively on Windows, so it ran under WSL 2 (Ubuntu 24.04) on the same
 machine; its timings cross an OS boundary and its memory is the summed RSS of its processes, not the Windows
