@@ -120,6 +120,27 @@ public sealed class GoRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Builds_a_module_that_declares_an_old_go_version()
+    {
+        // A go 1.11 module (hako/durafmt is one) compiles at that language version, so the generated switch file
+        // must not use newer syntax such as 0o octal literals.
+        string module = Path.Combine(_output, "old");
+        Directory.CreateDirectory(module);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(module, "go.mod"), "module example.com/old\n\ngo 1.11\n", token);
+        await File.WriteAllTextAsync(Path.Combine(module, "old.go"), "package old\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n", token);
+        await File.WriteAllTextAsync(Path.Combine(module, "old_test.go"), "package old\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"wrong\")\n\t}\n}\n", token);
+
+        (GoLanguageModule built, MutationBuildResult result) = await BuildAsync(module);
+
+        Mutant minus = Assert.Single(result.Mutants, m => m.ReplacementText == "a - b");
+        Assert.Equal(MutantStatus.Pending, minus.Status);
+        await using GoTestRunner runner = Runner(built);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        Assert.Equal(MutantStatus.Killed, (await runner.RunMutantAsync(minus.Id, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(30), freshHost: false, token)).Status);
+    }
+
+    [Fact]
     public void Reads_compiler_errors()
     {
         CompilerError[] errors = [.. GoLanguageModule.ParseErrors("# example.com/zero\n.\\zero.go:4:74: invalid operation: division by zero\nstats/stats.go:7:2: x declared and not used\n")];

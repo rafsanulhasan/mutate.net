@@ -32,7 +32,7 @@ func __mutateIs(id int) bool {
 	__mutateOnce.Do(func() {
 		__mutateActive, _ = __mutatestrconv.Atoi(__mutateos.Getenv("MUTATE_ACTIVE"))
 		if path := __mutateos.Getenv("MUTATE_COVERAGE"); __mutateActive == 0 && path != "" {
-			__mutateCov, _ = __mutateos.OpenFile(path, __mutateos.O_CREATE|__mutateos.O_APPEND|__mutateos.O_WRONLY, 0o644)
+			__mutateCov, _ = __mutateos.OpenFile(path, __mutateos.O_CREATE|__mutateos.O_APPEND|__mutateos.O_WRONLY, 0644)
 			__mutateSeen = map[int]bool{}
 		}
 	})
