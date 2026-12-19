@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace MutateNet.Rust;
+namespace MutateNet.Core;
 
 /// <summary>The outcome of a finished (or stopped) process.</summary>
 /// <param name="ExitCode">The exit code; -1 when the process was stopped.</param>
@@ -9,10 +9,10 @@ namespace MutateNet.Rust;
 /// <param name="Error">Standard error.</param>
 /// <param name="TimedOut">True when the process ran past its limit and was stopped.</param>
 /// <param name="Elapsed">How long it ran.</param>
-internal sealed record ProcessResult(int ExitCode, string Output, string Error, bool TimedOut, TimeSpan Elapsed);
+public sealed record ProcessResult(int ExitCode, string Output, string Error, bool TimedOut, TimeSpan Elapsed);
 
 /// <summary>Runs a process to completion with redirected streams, a time limit and extra environment variables.</summary>
-internal static class ProcessRunner
+public static class ProcessRunner
 {
     public static async Task<ProcessResult> RunAsync(
         string fileName,

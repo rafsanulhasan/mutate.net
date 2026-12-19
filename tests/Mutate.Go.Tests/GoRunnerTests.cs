@@ -1,0 +1,144 @@
+using MutateNet.Core;
+
+namespace MutateNet.Go.Tests;
+
+/// <summary>
+/// End to end on samples/go-calculator: mutate-go-core places the mutants, go test -c builds each package's test
+/// binary once and the runner runs them per mutant. Skipped when go or the engine is missing.
+/// </summary>
+public sealed class GoRunnerTests : IDisposable
+{
+    private readonly string _output = Path.Combine(Path.GetTempPath(), "mutate-go-tests", Guid.NewGuid().ToString("n"));
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_output, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A test binary may still hold a file for a moment; the folder is in the temp folder anyway.
+        }
+    }
+
+    private static GoEngine Engine()
+    {
+        try
+        {
+            return GoEngine.Locate();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Assert.Skip(ex.Message);
+            throw;
+        }
+    }
+
+    private async Task<(GoLanguageModule Module, MutationBuildResult Result)> BuildAsync(string moduleDirectory)
+    {
+        var module = new GoLanguageModule(Engine());
+        MutationBuildResult result = await module.BuildAsync(
+            new MutationBuildRequest(Path.Combine(moduleDirectory, "go.mod"), _output, MutationFilter.All),
+            TestContext.Current.CancellationToken);
+        Assert.Empty(result.Errors);
+        return (module, result);
+    }
+
+    private GoTestRunner Runner(GoLanguageModule module) => new(new GoTestRunnerOptions
+    {
+        Engine = module.Engine,
+        Binaries = module.TestBinaries,
+        CoverageDirectory = Path.Combine(_output, "coverage"),
+    });
+
+    [Fact]
+    public async Task Finds_the_samples_mutants_and_test_binaries()
+    {
+        (GoLanguageModule module, MutationBuildResult result) = await BuildAsync(Sample());
+
+        Assert.Equal("go", result.Language);
+        Assert.Equal("example.com/calculator", result.ProjectName);
+        Assert.Equal(21, result.Mutants.Count);
+        Assert.All(result.Mutants, m => Assert.Equal(MutantStatus.Pending, m.Status));
+        Assert.Equal(["example.com/calculator", "example.com/calculator/stats"], module.TestBinaries.Select(b => b.ImportPath).Order());
+        Assert.Contains(result.Mutants, m => m.FilePath == "calc.go" && m.OriginalText == "a + b" && m.ReplacementText == "a - b" && m.Location.StartLine == 13);
+    }
+
+    [Fact]
+    public async Task Coverage_names_the_tests_that_reach_each_mutant()
+    {
+        (GoLanguageModule module, MutationBuildResult result) = await BuildAsync(Sample());
+        await using GoTestRunner runner = Runner(module);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(7, coverage.Tests.Count);
+        Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
+        Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
+        Assert.Equal("example.com/calculator > TestAdd", Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(minus.Id)).DisplayName);
+        Mutant plain = result.Mutants.First(m => m.MutatorId == "assign.to-plain");
+        Assert.Equal("example.com/calculator/stats > TestSum", Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(plain.Id)).DisplayName);
+        Mutant negate = result.Mutants.First(m => m.OriginalText == "-value");
+        Assert.DoesNotContain(coverage.Tests, t => t.CoveredMutantIds.Contains(negate.Id));
+    }
+
+    [Fact]
+    public async Task Runs_mutants_against_the_tests()
+    {
+        (GoLanguageModule module, MutationBuildResult result) = await BuildAsync(Sample());
+        await using GoTestRunner runner = Runner(module);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        string[] all = [.. coverage.Tests.Select(t => t.TestId)];
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
+        MutantRunResult killed = await runner.RunMutantAsync(minus.Id, all, TimeSpan.FromSeconds(30), freshHost: false, token);
+        Assert.Equal(MutantStatus.Killed, killed.Status);
+        Assert.Equal("0:TestAdd", killed.KillingTestId);
+
+        Mutant boundary = result.Mutants.First(m => m.MutatorId == "rel.gt-to-ge");
+        Assert.Equal(MutantStatus.Survived, (await runner.RunMutantAsync(boundary.Id, all, TimeSpan.FromSeconds(30), freshHost: false, token)).Status);
+    }
+
+    [Fact]
+    public async Task Leaves_out_mutants_that_do_not_compile()
+    {
+        string module = Path.Combine(_output, "module");
+        Directory.CreateDirectory(module);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(module, "go.mod"), "module example.com/zero\n\ngo 1.24\n", token);
+        await File.WriteAllTextAsync(Path.Combine(module, "zero.go"), "package zero\n\nfunc Zero(x int) int {\n\treturn x * 0\n}\n", token);
+        await File.WriteAllTextAsync(Path.Combine(module, "zero_test.go"), "package zero\n\nimport \"testing\"\n\nfunc TestZero(t *testing.T) {\n\tif Zero(3) != 0 {\n\t\tt.Fatal(\"not zero\")\n\t}\n}\n", token);
+
+        (_, MutationBuildResult result) = await BuildAsync(module);
+
+        // x / 0 is a division by a constant zero, which go refuses to compile.
+        Mutant failed = Assert.Single(result.Mutants, m => m.Status == MutantStatus.CompileError);
+        Assert.Equal("x / 0", failed.ReplacementText);
+        Assert.Contains("division by zero", failed.StatusReason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Reads_compiler_errors()
+    {
+        CompilerError[] errors = [.. GoLanguageModule.ParseErrors("# example.com/zero\n.\\zero.go:4:74: invalid operation: division by zero\nstats/stats.go:7:2: x declared and not used\n")];
+
+        Assert.Equal(2, errors.Length);
+        Assert.Equal((".\\zero.go", 4, 74), (errors[0].File, errors[0].Line, errors[0].Column));
+        Assert.Equal("x declared and not used", errors[1].Message);
+    }
+
+    private static string Sample()
+    {
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "mutate.net.slnx")))
+            {
+                return Path.Combine(directory.FullName, "samples", "go-calculator");
+            }
+        }
+
+        throw new InvalidOperationException("Repository root not found.");
+    }
+}
