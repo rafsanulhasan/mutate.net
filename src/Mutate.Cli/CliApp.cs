@@ -86,6 +86,7 @@ public static class CliApp
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
               --property <name=value>   MSBuild property used to load the project. Repeatable.
           -c, --config <file>           Config file (default: {MutateConfig.FileName} if present).
+              --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
 
         Other options:
           -h, --help                    Show this help.
@@ -172,7 +173,7 @@ public static class CliApp
         }
 
         output.WriteLine($"mutate.net {Version}: loading {Path.GetFileName(project)}");
-        var module = new CSharpLanguageModule { MSBuildProperties = properties };
+        var module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache") };
         MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken).ConfigureAwait(false);
 
         MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result]);

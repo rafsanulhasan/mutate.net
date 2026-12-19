@@ -15,17 +15,31 @@ public sealed class CSharpLanguageModule : ILanguageModule
     /// <summary>MSBuild global properties for the design-time build (Configuration, TargetFramework, ...).</summary>
     public IReadOnlyDictionary<string, string>? MSBuildProperties { get; init; }
 
+    /// <summary>Reuse cached compiler inputs instead of running an MSBuild design-time build when they are still valid.</summary>
+    public bool UseInputsCache { get; init; } = true;
+
     /// <inheritdoc />
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var timings = new PhaseTimings();
-
-        LoadedProject project;
-        using (timings.Measure("load"))
+        MutationBuildResult result = await BuildOnceAsync(request, UseInputsCache, cancellationToken).ConfigureAwait(false);
+        if (result.Errors.Count > 0 && result.LoadedFromCache)
         {
-            project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, cancellationToken).ConfigureAwait(false);
+            // The cache may be missing something a full load would see (a generator that started producing
+            // code, say): drop it and load through MSBuild once more before reporting a failure.
+            ProjectLoader.InvalidateCache(request.ProjectPath);
+            result = await BuildOnceAsync(request, useCache: false, cancellationToken).ConfigureAwait(false);
         }
+
+        return result;
+    }
+
+    private async Task<MutationBuildResult> BuildOnceAsync(MutationBuildRequest request, bool useCache, CancellationToken cancellationToken)
+    {
+        var timings = new PhaseTimings();
+        long loadStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, useCache, cancellationToken).ConfigureAwait(false);
+        timings.Add(project.FromCache ? "load (cache)" : "load (msbuild)", System.Diagnostics.Stopwatch.GetElapsedTime(loadStart));
 
         CSharpMutationResult mutation = MutationEngine.Mutate(
             project.Compilation,
@@ -33,30 +47,22 @@ public sealed class CSharpLanguageModule : ILanguageModule
             timings,
             cancellationToken);
 
-        var errors = mutation.UnresolvedErrors.Select(d => d.ToString()).ToList();
+        var errors = new List<string>();
         string? artifactPath = null;
-        if (errors.Count == 0)
+        using (timings.Measure("emit"))
         {
-            using (timings.Measure("emit"))
+            Directory.CreateDirectory(request.OutputDirectory);
+            string assemblyPath = Path.Combine(request.OutputDirectory, project.AssemblyName + ".dll");
+            await using FileStream pe = File.Create(assemblyPath);
+            await using FileStream pdb = File.Create(Path.ChangeExtension(assemblyPath, ".pdb"));
+            CSharpEmitOutcome outcome = MutationEngine.Emit(mutation, pe, pdb, cancellationToken);
+            if (outcome.Success)
             {
-                Directory.CreateDirectory(request.OutputDirectory);
-                string assemblyPath = Path.Combine(request.OutputDirectory, project.AssemblyName + ".dll");
-                string pdbPath = Path.ChangeExtension(assemblyPath, ".pdb");
-                await using (FileStream pe = File.Create(assemblyPath))
-                await using (FileStream pdb = File.Create(pdbPath))
-                {
-                    var emit = MutationEngine.Emit(mutation.Compilation, pe, pdb, cancellationToken);
-                    if (emit.Success)
-                    {
-                        artifactPath = assemblyPath;
-                    }
-                    else
-                    {
-                        errors.AddRange(emit.Diagnostics
-                            .Where(d => d.Severity == Microsoft.CodeAnalysis.DiagnosticSeverity.Error)
-                            .Select(d => d.ToString()));
-                    }
-                }
+                artifactPath = assemblyPath;
+            }
+            else
+            {
+                errors.AddRange(outcome.Errors.Select(d => d.ToString()));
             }
         }
 
@@ -69,6 +75,7 @@ public sealed class CSharpLanguageModule : ILanguageModule
             ArtifactPath = artifactPath,
             Errors = errors,
             Timings = timings,
+            LoadedFromCache = project.FromCache,
         };
     }
 }

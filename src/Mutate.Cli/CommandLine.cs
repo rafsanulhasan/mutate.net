@@ -31,6 +31,7 @@ internal sealed class CommandLine
         ["--help"] = "--help", ["-h"] = "--help", ["-?"] = "--help",
         ["--version"] = "--version",
         ["--force"] = "--force",
+        ["--no-cache"] = "--no-cache",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "help" };

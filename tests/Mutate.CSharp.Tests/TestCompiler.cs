@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -28,15 +29,25 @@ internal static class TestCompiler
         return compilation;
     }
 
-    public static CSharpMutationResult Mutate(string source, MutationFilter? filter = null) =>
-        MutationEngine.Mutate(Compile(source), new CSharpMutationOptions { ProjectDirectory = null, Filter = filter ?? MutationFilter.All }, cancellationToken: TestContext.Current.CancellationToken);
+    private static readonly ConditionalWeakTable<CSharpMutationResult, byte[]> s_assemblies = new();
+
+    /// <summary>Mutates and emits (emitting is when compile errors are rolled back), keeping the assembly for <see cref="Load"/>.</summary>
+    public static CSharpMutationResult Mutate(string source, MutationFilter? filter = null)
+    {
+        CSharpMutationResult result = MutationEngine.Mutate(Compile(source), new CSharpMutationOptions { ProjectDirectory = null, Filter = filter ?? MutationFilter.All }, cancellationToken: TestContext.Current.CancellationToken);
+        using var pe = new MemoryStream();
+        if (MutationEngine.Emit(result, pe, null, TestContext.Current.CancellationToken).Success)
+        {
+            s_assemblies.Add(result, pe.ToArray());
+        }
+
+        return result;
+    }
 
     public static MutatedAssembly Load(CSharpMutationResult result)
     {
-        using var pe = new MemoryStream();
-        var emit = MutationEngine.Emit(result.Compilation, pe, null, TestContext.Current.CancellationToken);
-        Assert.True(emit.Success, "The mutated assembly does not compile: " + string.Join(Environment.NewLine, emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)));
-        pe.Position = 0;
+        Assert.True(s_assemblies.TryGetValue(result, out byte[]? bytes), "The mutated assembly does not compile: " + string.Join(Environment.NewLine, result.UnresolvedErrors));
+        using var pe = new MemoryStream(bytes);
         var context = new AssemblyLoadContext("mutated", isCollectible: true);
         return new MutatedAssembly(context, context.LoadFromStream(pe));
     }

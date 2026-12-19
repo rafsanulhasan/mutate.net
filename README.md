@@ -29,6 +29,9 @@ Mutated assembly  samples/Calculator/.mutate/Calculator.dll
 Report            samples/Calculator/.mutate/mutate-report.json
 ```
 
+The first run loads the project through MSBuild (about 2 s); repeat runs reuse cached compiler inputs and
+take about 0.45 s with the standalone binary. Pass `--no-cache` to force a full load.
+
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`). Run with `--help` for every option.
 Options can also come from `mutate.json`; the command line wins.
 
@@ -51,18 +54,19 @@ int total = a + b;
 
 ## How it works
 
-1. **Load.** MSBuildWorkspace runs a design-time build and returns the real compiler inputs (references,
-   defines, analyzers, source-generator output).
+1. **Load.** The first run uses MSBuildWorkspace, which runs a design-time build and returns the real
+   compiler inputs (references, defines, analyzers, source-generator output). Those inputs are cached in
+   `obj/mutate/`, so later runs rebuild the compilation directly and skip MSBuild (1.9 s down to 65 ms on
+   the sample) until the project's build inputs or file list change. See [docs/performance.md](docs/performance.md).
 2. **Generate.** Each file is walked once, in parallel. Mutators are looked up by syntax kind, so a node costs
    one table lookup. Every candidate is type-checked by speculative binding before it is kept, and code
    that must stay constant (attributes, `const`, case labels, patterns, default values) is skipped up front.
 3. **Place (schemata).** Each mutated expression becomes
    `(MutantControl.Is(17) ? (a - b) : MutantControl.Is(18) ? (...) : (a + b))`; statements become
    `if/else` chains. Sites nest, so one compile holds every mutant.
-4. **Check and roll back.** Only the placed trees are checked. A compile error is traced to the mutant
-   whose branch or site contains it (or, failing that, the enclosing member), and only those mutants are
-   dropped and marked `CompileError`.
-5. **Emit.** One in-memory `Emit` writes the mutated assembly. A small runtime class
+4. **Emit, rolling back only what fails.** The mutated compilation is emitted once. If that fails, each
+   compile error is traced to the mutant whose branch or site contains it (or, failing that, the enclosing
+   member); only those mutants are dropped and marked `CompileError`, and the emit is retried. A small runtime class
    (`MutateNet.Runtime.MutantControl`) is compiled in from source, so the project needs no new package.
    It reads the active mutant from `MUTATE_ACTIVE_MUTANT` and can record which mutants a test reaches.
 

@@ -31,8 +31,8 @@ Can the standalone CLI be a Native AOT binary, given that it hosts Roslyn and MS
 - Native AOT stays a goal for a thin launcher only (argument parsing, config, cache lookups), which would
   start the ReadyToRun worker when Roslyn is needed. That is the fallback the design doc named.
 - Start-up is a small share of a mutation run, so this does not change the overall speed targets.
-- Project loading (an MSBuild design-time build, about 2 s even for a tiny project) is the biggest fixed
-  cost and is the first thing to cache in milestone 2.
+- Project loading (an MSBuild design-time build, about 2 s even for a tiny project) was the biggest fixed
+  cost. It is now cached; see [../performance.md](../performance.md).
 
 ## How to reproduce
 

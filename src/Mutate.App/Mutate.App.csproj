@@ -15,7 +15,8 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <PublishReadyToRun>true</PublishReadyToRun>
-    <TieredPGO>true</TieredPGO>
+    <!-- A run is a short-lived process: PGO instrumentation costs more at start than it pays back. -->
+    <TieredPGO>false</TieredPGO>
     <ServerGarbageCollector>true</ServerGarbageCollector>
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>

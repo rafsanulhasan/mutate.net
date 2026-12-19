@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -27,21 +26,37 @@ public sealed class CSharpMutationOptions
 public sealed class CSharpMutationResult
 {
     /// <summary>The compilation with every surviving mutant placed and the runtime switch added.</summary>
-    public required CSharpCompilation Compilation { get; init; }
+    public required CSharpCompilation Compilation { get; set; }
 
     /// <summary>All mutants in id order, including ignored and compile-error ones.</summary>
     public required IReadOnlyList<Mutant> Mutants { get; init; }
 
-    /// <summary>Compile errors that could not be attributed to a mutant.</summary>
-    public required IReadOnlyList<Diagnostic> UnresolvedErrors { get; init; }
+    /// <summary>Compile errors that could not be attributed to a mutant (set by <see cref="MutationEngine.Emit"/>).</summary>
+    public required IReadOnlyList<Diagnostic> UnresolvedErrors { get; set; }
 
-    /// <summary>How many rollback rounds ran (0 when every mutant compiled first time).</summary>
-    public required int RollbackRounds { get; init; }
+    /// <summary>How many rollback rounds the emit needed (0 when every mutant compiled first time).</summary>
+    public required int RollbackRounds { get; set; }
+
+    internal RollbackState State { get; init; } = null!;
 }
 
+/// <summary>The outcome of emitting a mutated compilation.</summary>
+/// <param name="Success">True when the assembly was written.</param>
+/// <param name="Errors">Errors that stopped the emit.</param>
+public sealed record CSharpEmitOutcome(bool Success, IReadOnlyList<Diagnostic> Errors);
+
+/// <summary>What the emit needs to re-place trees when it rolls mutants back.</summary>
+internal sealed record RollbackState(
+    SyntaxTree[] AllTrees,
+    int[] Targets,
+    List<(int Id, GeneratedMutation Mutation)>[] Placed,
+    SyntaxTree?[] PlacedTrees,
+    HashSet<int> Excluded,
+    int MaxRounds);
+
 /// <summary>
-/// Turns a compilation into one mutated compilation: generate mutants per tree in parallel, give them ids,
-/// place them as schemata, check the placed trees and roll back only the mutants that do not compile.
+/// Turns a compilation into one mutated compilation: generate mutants per tree in parallel, give them ids
+/// and place them as schemata. <see cref="Emit"/> compiles it and rolls back only mutants that do not compile.
 /// </summary>
 public static class MutationEngine
 {
@@ -70,6 +85,12 @@ public static class MutationEngine
         int[] targets = [.. Enumerable.Range(0, allTrees.Length)
             .Where(i => fileFilter.Includes(allTrees[i], cancellationToken))
             .OrderBy(i => allTrees[i].FilePath, StringComparer.Ordinal)];
+
+        using (timings.Measure("bind-refs"))
+        {
+            _ = compilation.GetSpecialType(SpecialType.System_Object);
+            _ = compilation.SourceModule.ReferencedAssemblySymbols;
+        }
 
         // 1. Generate, in parallel, one task per file.
         var perTree = new List<GeneratedMutation>[targets.Length];
@@ -137,86 +158,109 @@ public static class MutationEngine
             .AddSyntaxTrees(RuntimeTrees(parseOptions, mutants.Count))
             .WithOptions(RelaxDiagnostics(compilation.Options));
 
-        // 4. Check placed trees and roll back mutants that do not compile.
-        int rounds = 0;
-        var unresolved = new List<Diagnostic>();
-        using (timings.Measure("check"))
-        {
-            while (true)
-            {
-                unresolved.Clear();
-                var toDrop = new ConcurrentDictionary<int, string>();
-                var errors = new ConcurrentBag<Diagnostic>();
-                Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
-                {
-                    if (placedTrees[i] is not { } tree)
-                    {
-                        return;
-                    }
-
-                    SemanticModel model = mutated.GetSemanticModel(tree);
-                    foreach (Diagnostic diagnostic in model.GetDiagnostics(cancellationToken: cancellationToken))
-                    {
-                        if (diagnostic.Severity != DiagnosticSeverity.Error)
-                        {
-                            continue;
-                        }
-
-                        IReadOnlyCollection<int> culprits = Attribute(diagnostic, tree.GetRoot(cancellationToken));
-                        if (culprits.Count == 0)
-                        {
-                            errors.Add(diagnostic);
-                        }
-
-                        foreach (int id in culprits)
-                        {
-                            toDrop.TryAdd(id, $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}");
-                        }
-                    }
-                });
-
-                unresolved.AddRange(errors);
-                if (toDrop.IsEmpty || rounds >= options.MaxRollbackRounds)
-                {
-                    break;
-                }
-
-                rounds++;
-                foreach (var (id, reason) in toDrop)
-                {
-                    excluded.Add(id);
-                    Mutant mutant = mutants[id - 1];
-                    mutant.Status = MutantStatus.CompileError;
-                    mutant.StatusReason = reason;
-                }
-
-                for (int i = 0; i < targets.Length; i++)
-                {
-                    if (placedTrees[i] is { } oldTree && placed[i].Any(p => toDrop.ContainsKey(p.Id)))
-                    {
-                        SyntaxTree newTree = PlaceTree(allTrees[targets[i]], placed[i], excluded, cancellationToken) ?? allTrees[targets[i]];
-                        mutated = mutated.ReplaceSyntaxTree(oldTree, newTree);
-                        placedTrees[i] = newTree;
-                    }
-                }
-            }
-        }
-
         return new CSharpMutationResult
         {
             Compilation = mutated,
             Mutants = mutants,
-            UnresolvedErrors = unresolved,
-            RollbackRounds = rounds,
+            UnresolvedErrors = [],
+            RollbackRounds = 0,
+            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, options.MaxRollbackRounds),
         };
     }
 
-    /// <summary>Emits a mutated compilation to the given streams.</summary>
-    public static EmitResult Emit(CSharpCompilation compilation, Stream peStream, Stream? pdbStream, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Emits the mutated compilation. Placement guards make compile errors rare, so this compiles once
+    /// optimistically instead of checking every mutated file first. When the emit fails, each error is
+    /// traced to its mutant, only those mutants are removed (marked <see cref="MutantStatus.CompileError"/>)
+    /// and the emit is retried. The streams are written only once an emit succeeds.
+    /// </summary>
+    public static CSharpEmitOutcome Emit(CSharpMutationResult result, Stream peStream, Stream? pdbStream, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(compilation);
+        ArgumentNullException.ThrowIfNull(result);
+        ArgumentNullException.ThrowIfNull(peStream);
         var emitOptions = new EmitOptions(debugInformationFormat: DebugInformationFormat.PortablePdb);
-        return compilation.Emit(peStream, pdbStream, options: emitOptions, cancellationToken: cancellationToken);
+        RollbackState state = result.State;
+
+        while (true)
+        {
+            using var pe = new MemoryStream();
+            using MemoryStream? pdb = pdbStream is null ? null : new MemoryStream();
+            EmitResult emit = result.Compilation.Emit(pe, pdb, options: emitOptions, cancellationToken: cancellationToken);
+            if (emit.Success)
+            {
+                pe.Position = 0;
+                pe.CopyTo(peStream);
+                if (pdb is not null)
+                {
+                    pdb.Position = 0;
+                    pdb.CopyTo(pdbStream!);
+                }
+
+                result.UnresolvedErrors = [];
+                return new CSharpEmitOutcome(true, []);
+            }
+
+            var toDrop = new Dictionary<int, string>();
+            var unresolved = new List<Diagnostic>();
+            var placedIndex = new Dictionary<SyntaxTree, int>();
+            for (int i = 0; i < state.PlacedTrees.Length; i++)
+            {
+                if (state.PlacedTrees[i] is { } tree)
+                {
+                    placedIndex[tree] = i;
+                }
+            }
+
+            foreach (Diagnostic diagnostic in emit.Diagnostics)
+            {
+                if (diagnostic.Severity != DiagnosticSeverity.Error)
+                {
+                    continue;
+                }
+
+                IReadOnlyCollection<int> culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.ContainsKey(errorTree)
+                    ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken))
+                    : [];
+                if (culprits.Count == 0)
+                {
+                    unresolved.Add(diagnostic);
+                }
+
+                foreach (int id in culprits)
+                {
+                    toDrop.TryAdd(id, $"{diagnostic.Id}: {diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}");
+                }
+            }
+
+            if (unresolved.Count > 0 || toDrop.Count == 0 || result.RollbackRounds >= state.MaxRounds)
+            {
+                result.UnresolvedErrors = unresolved.Count > 0 ? unresolved : [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)];
+                return new CSharpEmitOutcome(false, result.UnresolvedErrors);
+            }
+
+            result.RollbackRounds++;
+            foreach (var (id, reason) in toDrop)
+            {
+                state.Excluded.Add(id);
+                Mutant mutant = result.Mutants[id - 1];
+                mutant.Status = MutantStatus.CompileError;
+                mutant.StatusReason = reason;
+            }
+
+            CSharpCompilation compilation = result.Compilation;
+            for (int i = 0; i < state.Targets.Length; i++)
+            {
+                if (state.PlacedTrees[i] is { } oldTree && state.Placed[i].Any(p => toDrop.ContainsKey(p.Id)))
+                {
+                    SyntaxTree original = state.AllTrees[state.Targets[i]];
+                    SyntaxTree newTree = PlaceTree(original, state.Placed[i], state.Excluded, cancellationToken) ?? original;
+                    compilation = compilation.ReplaceSyntaxTree(oldTree, newTree);
+                    state.PlacedTrees[i] = newTree;
+                }
+            }
+
+            result.Compilation = compilation;
+        }
     }
 
     private static SyntaxTree? PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded, CancellationToken cancellationToken)

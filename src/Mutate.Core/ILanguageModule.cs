@@ -61,6 +61,9 @@ public sealed class MutationBuildResult
 
     /// <summary>How long each phase took.</summary>
     public required PhaseTimings Timings { get; init; }
+
+    /// <summary>True when the project was rebuilt from cached inputs rather than loaded through the build system.</summary>
+    public bool LoadedFromCache { get; init; }
 }
 
 /// <summary>Durations of the phases of a build, for the report and for profiling.</summary>
