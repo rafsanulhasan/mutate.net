@@ -4,6 +4,7 @@ using System.Reflection;
 using MutateNet.Core;
 using MutateNet.CSharp;
 using MutateNet.JavaScript;
+using MutateNet.Rust;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
@@ -72,7 +73,7 @@ public static class CliApp
     }
 
     private static string Help(string commandName) => $"""
-        mutate.net {Version}: mutation testing for .NET and JavaScript/TypeScript
+        mutate.net {Version}: mutation testing for .NET, JavaScript/TypeScript and Rust
 
         Usage: {commandName} [command] [options]
 
@@ -82,8 +83,9 @@ public static class CliApp
           init             Write a starter {MutateConfig.FileName}.
 
         Options for run:
-          -p, --project <path>          The .csproj or package.json to mutate, or a folder with one (default: the
-                                        current folder's only .csproj, else its package.json).
+          -p, --project <path>          The .csproj, package.json or Cargo.toml to mutate, or a folder with one
+                                        (default: the current folder's only .csproj, else its package.json or
+                                        Cargo.toml).
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
@@ -91,7 +93,7 @@ public static class CliApp
           -c, --config <file>           Config file (default: {MutateConfig.FileName} if present).
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
-                                        JavaScript projects run their own Vitest or Jest tests instead.
+                                        JavaScript and Rust projects run their own tests instead.
               --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
               --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
                                         (default: rust when it is built for this platform, else babel).
@@ -105,7 +107,7 @@ public static class CliApp
           -r, --reporter <names>        json, html, markdown; comma-separated or repeated (default: json,html).
 
         Options for list-mutators:
-              --language <name>         csharp (default) or javascript.
+              --language <name>         csharp (default), javascript or rust.
 
         Other options:
           -h, --help                    Show this help.
@@ -113,6 +115,7 @@ public static class CliApp
 
         C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
         JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
+        Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
 
         """;
 
@@ -136,8 +139,20 @@ public static class CliApp
                 }
 
                 break;
+            case "rust" or "rs":
+                try
+                {
+                    mutators = new RustLanguageModule(RustEngine.Locate()).Mutators;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    error.WriteLine(ex.Message);
+                    return Failure;
+                }
+
+                break;
             default:
-                error.WriteLine($"Unknown language '{commandLine.Value("--language")}'. Use csharp or javascript.");
+                error.WriteLine($"Unknown language '{commandLine.Value("--language")}'. Use csharp, javascript or rust.");
                 return UsageError;
         }
 
@@ -165,7 +180,7 @@ public static class CliApp
             Schema = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
             Project = project is null ? null : Path.GetRelativePath(Path.GetDirectoryName(path)!, project),
             Output = ".mutate",
-            Mutate = project is not null && JavaScriptLanguageModule.IsProject(project) ? [] : ["**/*.cs"],
+            Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project)) ? [] : ["**/*.cs"],
         };
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
         output.WriteLine($"Wrote {path}");
@@ -222,6 +237,7 @@ public static class CliApp
 
         bool runTests = !commandLine.Has("--no-test");
         bool javascript = JavaScriptLanguageModule.IsProject(project);
+        bool rust = RustLanguageModule.IsProject(project);
         string? testRunner = commandLine.Value("--test-runner") ?? config.TestRunner;
         if (testRunner is not null and not ("vitest" or "jest"))
         {
@@ -262,7 +278,7 @@ public static class CliApp
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
         var testApplications = new List<string>();
-        if (runTests && !javascript)
+        if (runTests && !javascript && !rust)
         {
             IReadOnlyList<string> testProjects = commandLine.Values("--test-project").Count > 0
                 ? [.. commandLine.Values("--test-project").Select(Path.GetFullPath)]
@@ -299,6 +315,18 @@ public static class CliApp
                 NodeEngine engine = NodeEngine.Locate(jsEngine);
                 output.WriteLine($"JavaScript engine: {engine.EngineName}");
                 module = new JavaScriptLanguageModule(engine);
+            }
+            catch (InvalidOperationException ex)
+            {
+                error.WriteLine(ex.Message);
+                return Failure;
+            }
+        }
+        else if (rust)
+        {
+            try
+            {
+                module = new RustLanguageModule(RustEngine.Locate());
             }
             catch (InvalidOperationException ex)
             {
@@ -351,9 +379,17 @@ public static class CliApp
 
             try
             {
-                IReadOnlyList<ITestRunner> runners = module is JavaScriptLanguageModule js
-                    ? [JavaScriptRunner(js, result, filter, testRunner, schedulerOptions)]
-                    : MtpRunners(result, testApplications, outputDirectory, schedulerOptions);
+                IReadOnlyList<ITestRunner> runners = module switch
+                {
+                    JavaScriptLanguageModule js => [JavaScriptRunner(js, result, filter, testRunner, schedulerOptions)],
+                    RustLanguageModule rs => [new RustTestRunner(new RustTestRunnerOptions
+                    {
+                        Binaries = rs.TestBinaries,
+                        PackageDirectory = rs.PackageDirectory!,
+                        CoverageDirectory = Path.Combine(outputDirectory, "rust", "coverage"),
+                    })],
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions),
+                };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
                 if (cache is not null)
                 {
@@ -372,6 +408,11 @@ public static class CliApp
                 return Failure;
             }
             catch (TestServerFailedException ex)
+            {
+                error.WriteLine(ex.Message);
+                return Failure;
+            }
+            catch (RustRunFailedException ex)
             {
                 error.WriteLine(ex.Message);
                 return Failure;
@@ -582,9 +623,16 @@ public static class CliApp
             return package;
         }
 
+        string cargo = Path.Combine(directory, RustLanguageModule.ProjectFileName);
+        if (projects.Length == 0 && File.Exists(cargo))
+        {
+            problem = null;
+            return cargo;
+        }
+
         problem = projects.Length switch
         {
-            0 => "No .csproj in the current folder.",
+            0 => "No .csproj, package.json or Cargo.toml in the current folder.",
             > 1 => "More than one .csproj in the current folder; pick one with --project.",
             _ => null,
         };

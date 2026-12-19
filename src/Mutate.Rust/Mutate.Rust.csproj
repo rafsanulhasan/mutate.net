@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Rust</RootNamespace>
+    <Description>Rust language module of mutate.net: drives the mutate-rust-core engine (syn schemata), cargo and the crate's test binaries.</Description>
+    <RustCoreDirectory>$(MSBuildThisFileDirectory)..\..\rust\mutate-rust-core\</RustCoreDirectory>
+    <RustCoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">mutate-rust-core.exe</RustCoreName>
+    <RustCoreName Condition="'$(RustCoreName)' == ''">mutate-rust-core</RustCoreName>
+    <RustCoreBinary>$(RustCoreDirectory)target\release\$(RustCoreName)</RustCoreBinary>
+    <Cargo Condition="Exists('$(UserProfile)\.cargo\bin\cargo.exe')">$(UserProfile)\.cargo\bin\cargo.exe</Cargo>
+    <Cargo Condition="'$(Cargo)' == '' and Exists('$(HOME)/.cargo/bin/cargo')">$(HOME)/.cargo/bin/cargo</Cargo>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Rust.Tests" />
+  </ItemGroup>
+
+  <!--
+    The engine (rust/mutate-rust-core) ships as rust/native/<rid>/mutate-rust-core for the platform it was built
+    on. Without cargo the build goes on; Rust projects need cargo to run anyway.
+  -->
+  <ItemGroup>
+    <RustCoreSource Include="$(RustCoreDirectory)src\*.rs;$(RustCoreDirectory)Cargo.toml;$(RustCoreDirectory)Cargo.lock" />
+  </ItemGroup>
+  <Target Name="BuildRustCore"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(Cargo)' != '' and Exists('$(RustCoreDirectory)Cargo.toml')"
+          Inputs="@(RustCoreSource)"
+          Outputs="$(RustCoreBinary)">
+    <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(RustCoreDirectory)" />
+    <Touch Files="$(RustCoreBinary)" />
+  </Target>
+  <Target Name="IncludeRustCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildRustCore">
+    <ItemGroup>
+      <None Include="$(RustCoreBinary)" Condition="Exists('$(RustCoreBinary)')"
+            Link="rust\native\$(NETCoreSdkRuntimeIdentifier)\$(RustCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -5,6 +5,7 @@
     <Project Path="src/Mutate.CSharp/Mutate.CSharp.csproj" />
     <Project Path="src/Mutate.Mtp/Mutate.Mtp.csproj" />
     <Project Path="src/Mutate.JavaScript/Mutate.JavaScript.csproj" />
+    <Project Path="src/Mutate.Rust/Mutate.Rust.csproj" />
     <Project Path="src/Mutate.Cli/Mutate.Cli.csproj" />
     <Project Path="src/Mutate.Tool/Mutate.Tool.csproj" />
     <Project Path="src/Mutate.App/Mutate.App.csproj" />
@@ -14,6 +15,7 @@
     <Project Path="tests/Mutate.CSharp.Tests/Mutate.CSharp.Tests.csproj" />
     <Project Path="tests/Mutate.Mtp.Tests/Mutate.Mtp.Tests.csproj" />
     <Project Path="tests/Mutate.JavaScript.Tests/Mutate.JavaScript.Tests.csproj" />
+    <Project Path="tests/Mutate.Rust.Tests/Mutate.Rust.Tests.csproj" />
   </Folder>
   <Folder Name="/solution/">
     <File Path="Directory.Build.props" />
