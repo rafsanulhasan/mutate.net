@@ -3,9 +3,10 @@
 A fast mutation testing tool for .NET and JavaScript/TypeScript. It aims to finish a typical run several
 times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn; JavaScript and
-TypeScript (with Vitest or Jest) on Babel, behind the same language-neutral core and the same command.
+TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback, behind the same language-neutral
+core and the same command.
 
-> **Status: milestone 5 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: milestone 6 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
@@ -65,7 +66,9 @@ Options can also come from `mutate.json`; the command line wins.
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
   "reporters": ["json", "html", "markdown"],
-  "since": "main"
+  "since": "main",
+  "testRunner": "vitest",
+  "jsEngine": "rust"
 }
 ```
 
@@ -162,8 +165,8 @@ The Babel and the Rust engine find the same mutants:
 | `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading |
 | `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform projects: sandbox, warm server-mode hosts, control file |
 | `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runner (Vitest or Jest); drives the `mutate-js` engine |
-| `js/` | `mutate-js`, the Node.js engine: Babel mutators, schemata, and warm Vitest and Jest drivers |
-| `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc); opt-in through `MUTATE_JS_CORE` |
+| `js/` | `mutate-js`, the Node.js engine: warm Vitest and Jest drivers, and the Babel mutators and schemata (the fallback) |
+| `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
@@ -217,10 +220,11 @@ test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.
   See [docs/milestones/m4.md](docs/milestones/m4.md).
 - **M5: Jest.** The same engine drives Jest through in-band `runCLI` calls.
   See [docs/milestones/m5.md](docs/milestones/m5.md).
-- **M6: the JavaScript engine in Rust (opt-in).** `rust/mutate-js-core` finds and places the same mutants as
-  the Babel engine with oxc, about 30x faster. See [docs/milestones/m6.md](docs/milestones/m6.md).
-- **Next:** ship the Rust engine with the tool, then Rust, Go and Python projects on the same core, and
-  their benchmarks next to those languages' own mutation tools.
+- **M6: the JavaScript engine in Rust.** `rust/mutate-js-core` finds and places the same mutants as the Babel
+  engine with oxc, about 30x faster. It ships with the tool and is the default; Babel takes over where it is not
+  built or fails (`--js-engine babel` picks Babel). See [docs/milestones/m6.md](docs/milestones/m6.md).
+- **Next:** Rust, Go and Python projects on the same core, and their benchmarks next to those languages' own
+  mutation tools.
 
 ## License
 

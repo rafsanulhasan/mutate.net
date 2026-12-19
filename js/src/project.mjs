@@ -37,7 +37,15 @@ export function findFiles(root, patterns = []) {
  */
 export function analyzeProject(root, files, { excludeMutators = [] } = {}) {
   const core = process.env.MUTATE_JS_CORE;
-  if (core) return analyzeWithCore(core, root, files, excludeMutators);
+  if (core && core.toLowerCase() !== 'babel') {
+    try {
+      return analyzeWithCore(core, root, files, excludeMutators);
+    } catch (error) {
+      // Both engines find the same mutants, so a run can go on with Babel.
+      process.stderr.write(`mutate-js: the Rust engine failed (${String(error.message).split('\n')[0]}); using the Babel engine.\n`);
+    }
+  }
+
   const enabled = (id) => !excludeMutators.some((p) => p === id || (p.endsWith('.*') && id.startsWith(p.slice(0, -1))) || p === '*');
   const mutants = [];
   const analyses = new Map();
@@ -78,7 +86,7 @@ export function analyzeProject(root, files, { excludeMutators = [] } = {}) {
 
 /**
  * The same analysis from the Rust engine (rust/mutate-js-core), which also writes every file's instrumented code.
- * Opt-in while it is new: set MUTATE_JS_CORE to the path of the mutate-js-core binary.
+ * Used when MUTATE_JS_CORE names its binary (the .NET tool sets it to the one it ships); "babel" or unset is Babel.
  */
 function analyzeWithCore(core, root, files, excludeMutators) {
   const args = ['instrument', '--root', root, '--emit-code', '--files-stdin', ...excludeMutators.flatMap((m) => ['--exclude-mutator', m])];

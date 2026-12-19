@@ -31,6 +31,9 @@ public sealed class MutateConfig
     /// <summary>For JavaScript projects: <c>vitest</c> or <c>jest</c>. Null picks it from package.json.</summary>
     public string? TestRunner { get; set; }
 
+    /// <summary>For JavaScript projects: <c>rust</c> or <c>babel</c>, the engine that finds and places mutants. Null takes Rust when it is built for this platform.</summary>
+    public string? JsEngine { get; set; }
+
     /// <summary>How many test hosts run mutants at once.</summary>
     public int? Concurrency { get; set; }
 

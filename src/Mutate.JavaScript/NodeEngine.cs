@@ -1,17 +1,95 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace MutateNet.JavaScript;
 
 /// <summary>
 /// Where Node.js and the mutate-js engine script are. The engine is the bundled <c>js/mutate-js.mjs</c> next to
 /// the tool, or <c>js/src/cli.mjs</c> in a source checkout; <c>MUTATE_JS_ENGINE</c> and <c>MUTATE_NODE</c> override both.
+/// The script finds and places mutants with the Rust engine (<see cref="CorePath"/>) when there is one for this
+/// platform, and with Babel otherwise.
 /// </summary>
 /// <param name="NodePath">The node executable (a name on PATH or a full path).</param>
 /// <param name="ScriptPath">The engine's entry script.</param>
 public sealed record NodeEngine(string NodePath, string ScriptPath)
 {
-    /// <summary>Finds the engine, or throws <see cref="InvalidOperationException"/> with what to do about it.</summary>
-    public static NodeEngine Locate()
+    /// <summary>The value of <see cref="CoreVariable"/> that selects the Babel engine.</summary>
+    public const string Babel = "babel";
+
+    /// <summary>The value of <c>--js-engine</c> that selects the Rust engine.</summary>
+    public const string Rust = "rust";
+
+    /// <summary>The Rust engine binary, or a path override, or <see cref="Babel"/>.</summary>
+    public const string CoreVariable = "MUTATE_JS_CORE";
+
+    /// <summary>The Rust engine (mutate-js-core) binary, or null to find and place mutants with Babel.</summary>
+    public string? CorePath { get; init; }
+
+    /// <summary>"Rust" or "Babel", for the run's output.</summary>
+    public string EngineName => CorePath is null ? "Babel" : "Rust";
+
+    /// <summary>
+    /// Finds the engine, or throws <see cref="InvalidOperationException"/> with what to do about it.
+    /// <paramref name="analysis"/> is <see cref="Rust"/>, <see cref="Babel"/> or null; null takes the Rust engine
+    /// when one is found and Babel otherwise. <see cref="CoreVariable"/> overrides it.
+    /// </summary>
+    public static NodeEngine Locate(string? analysis = null) =>
+        LocateScript() with { CorePath = LocateCore(analysis, Environment.GetEnvironmentVariable(CoreVariable)) };
+
+    /// <summary>The Rust engine binary to use, or null for Babel. <paramref name="configured"/> is <see cref="CoreVariable"/>'s value.</summary>
+    internal static string? LocateCore(string? analysis, string? configured)
+    {
+        if (analysis is not (null or Rust or Babel))
+        {
+            throw new InvalidOperationException($"Unknown JavaScript engine '{analysis}'. Use rust or babel.");
+        }
+
+        if (configured is { Length: > 0 })
+        {
+            if (configured.Equals(Babel, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            return File.Exists(configured)
+                ? Path.GetFullPath(configured)
+                : throw new InvalidOperationException($"{CoreVariable} points to {configured}, which does not exist.");
+        }
+
+        if (analysis == Babel)
+        {
+            return null;
+        }
+
+        string? found = FindCore();
+        return found is null && analysis == Rust
+            ? throw new InvalidOperationException($"The Rust JavaScript engine is not built for {RuntimeInformation.RuntimeIdentifier}. Use --js-engine babel, or set {CoreVariable} to a mutate-js-core binary.")
+            : found;
+    }
+
+    /// <summary>The bundled binary for this platform, or the one cargo built in a source checkout.</summary>
+    private static string? FindCore()
+    {
+        string name = OperatingSystem.IsWindows() ? "mutate-js-core.exe" : "mutate-js-core";
+        string bundled = Path.Combine(AppContext.BaseDirectory, "js", "native", RuntimeInformation.RuntimeIdentifier, name);
+        if (File.Exists(bundled))
+        {
+            return bundled;
+        }
+
+        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        {
+            string built = Path.Combine(directory.FullName, "rust", "mutate-js-core", "target", "release", name);
+            if (File.Exists(built))
+            {
+                return built;
+            }
+        }
+
+        return null;
+    }
+
+    private static NodeEngine LocateScript()
     {
         string node = Environment.GetEnvironmentVariable("MUTATE_NODE") is { Length: > 0 } n ? n : "node";
         if (Environment.GetEnvironmentVariable("MUTATE_JS_ENGINE") is { Length: > 0 } configured)
@@ -59,6 +137,9 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
         {
             info.ArgumentList.Add(argument);
         }
+
+        // Always set, so a value inherited from the caller's environment cannot pick another engine.
+        info.Environment[CoreVariable] = CorePath ?? Babel;
 
         // Keep colour codes out of the protocol and the error messages.
         info.Environment["NO_COLOR"] = "1";

@@ -4,6 +4,12 @@
     <RootNamespace>MutateNet.JavaScript</RootNamespace>
     <Description>JavaScript/TypeScript language module of mutate.net: drives the mutate-js engine (Babel schemata) and warm Vitest processes.</Description>
     <JsEngineDirectory>$(MSBuildThisFileDirectory)..\..\js\</JsEngineDirectory>
+    <JsCoreDirectory>$(MSBuildThisFileDirectory)..\..\rust\mutate-js-core\</JsCoreDirectory>
+    <JsCoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">mutate-js-core.exe</JsCoreName>
+    <JsCoreName Condition="'$(JsCoreName)' == ''">mutate-js-core</JsCoreName>
+    <JsCoreBinary>$(JsCoreDirectory)target\release\$(JsCoreName)</JsCoreBinary>
+    <Cargo Condition="Exists('$(UserProfile)\.cargo\bin\cargo.exe')">$(UserProfile)\.cargo\bin\cargo.exe</Cargo>
+    <Cargo Condition="'$(Cargo)' == '' and Exists('$(HOME)/.cargo/bin/cargo')">$(HOME)/.cargo/bin/cargo</Cargo>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" />
@@ -30,6 +36,28 @@
           Inputs="@(JsEngineSource);$(JsEngineDirectory)package.json"
           Outputs="$(JsEngineDirectory)dist\mutate-js.mjs">
     <Exec Command="npm run build --silent" WorkingDirectory="$(JsEngineDirectory)" />
+  </Target>
+  <!--
+    The Rust engine (rust/mutate-js-core) finds and places mutants; the tool uses it by default and ships it as
+    js/native/<rid>/mutate-js-core for the platform it was built on. Without cargo the build goes on, and JavaScript
+    projects use the Babel engine.
+  -->
+  <ItemGroup>
+    <JsCoreSource Include="$(JsCoreDirectory)src\*.rs;$(JsCoreDirectory)Cargo.toml;$(JsCoreDirectory)Cargo.lock" />
+  </ItemGroup>
+  <Target Name="BuildJsCore"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(Cargo)' != '' and Exists('$(JsCoreDirectory)Cargo.toml')"
+          Inputs="@(JsCoreSource)"
+          Outputs="$(JsCoreBinary)">
+    <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(JsCoreDirectory)" />
+    <Touch Files="$(JsCoreBinary)" />
+  </Target>
+  <Target Name="IncludeJsCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildJsCore">
+    <ItemGroup>
+      <None Include="$(JsCoreBinary)" Condition="Exists('$(JsCoreBinary)')"
+            Link="js\native\$(NETCoreSdkRuntimeIdentifier)\$(JsCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
   </Target>
   <Target Name="IncludeJsEngine" BeforeTargets="AssignTargetPaths" AfterTargets="BundleJsEngine">
     <ItemGroup>

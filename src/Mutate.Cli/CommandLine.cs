@@ -32,6 +32,7 @@ internal sealed class CommandLine
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
         ["--language"] = "--language",
         ["--test-runner"] = "--test-runner",
+        ["--js-engine"] = "--js-engine",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
