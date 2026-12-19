@@ -6,7 +6,10 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 
 namespace MutateNet.CSharp.Mutators;
 
-/// <summary><c>true</c> ↔ <c>false</c>, except the condition of an intentional infinite loop.</summary>
+/// <summary>
+/// <c>true</c> ↔ <c>false</c>, except the condition of an intentional infinite loop and the flag of
+/// <c>ConfigureAwait(false)</c> (see <see cref="AsyncMutator"/>).
+/// </summary>
 internal sealed class BooleanLiteralMutator : IMutator
 {
     private static readonly MutatorDescriptor s_trueToFalse = new("bool.true-to-false", "boolean", "true → false");
@@ -24,6 +27,14 @@ internal sealed class BooleanLiteralMutator : IMutator
         {
             // while (true) { ... } is a loop shape, not a condition; flipping it only produces compile errors
             // (unreachable code, missing returns) or trivially killed mutants.
+            return;
+        }
+
+        // ConfigureAwait(false) gets async.configure-await-capture instead: flipping the flag only matters under a
+        // SynchronizationContext, so the flipped mutant's fate would depend on the test host.
+        if (node.Parent is ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax invocation } }
+            && AsyncMutator.IsConfigureAwaitFalse(invocation))
+        {
             return;
         }
 

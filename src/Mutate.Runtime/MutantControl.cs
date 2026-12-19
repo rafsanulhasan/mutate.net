@@ -255,4 +255,58 @@ namespace MutateNet.Runtime
             return value != null && int.TryParse(value, out id) ? id : 0;
         }
     }
+
+    /// <summary>Helpers for the async.configure-await-capture mutant, outside MutantControl's unsafe context.</summary>
+    [global::System.Diagnostics.DebuggerNonUserCode]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    internal static class MutantAwait
+    {
+        // The async.configure-await-capture mutant: x.ConfigureAwait(false) becomes ResumeOnCapturedContext(x).
+        // Resuming on the caller's context changes nothing unless a SynchronizationContext is present, so flipping
+        // the flag gives a mutant that survives or dies with the test host. Instead the mutant behaves as the code
+        // would for the caller ConfigureAwait(false) protects: one that blocks on a single-threaded context while
+        // the task is still running, which deadlocks once the continuation needs that context. Whether a task is
+        // still running when it is awaited is a matter of timing, so the mutant takes that worst case every time:
+        // the await completes as the task does (its result or its exception), then fails.
+
+        /// <summary>The message of the failure an await gets while the mutant is active.</summary>
+        public const string CapturedContextMessage =
+            "mutate.net: this await resumes on the caller's context (ConfigureAwait(false) removed). A caller that blocks on a single-threaded context while the task runs would deadlock here.";
+
+        public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable ResumeOnCapturedContext(global::System.Threading.Tasks.Task task)
+        {
+            return FailWhenResumed(task).ConfigureAwait(true);
+        }
+
+        public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable<T> ResumeOnCapturedContext<T>(global::System.Threading.Tasks.Task<T> task)
+        {
+            return FailWhenResumed(task).ConfigureAwait(true);
+        }
+
+        private static async global::System.Threading.Tasks.Task FailWhenResumed(global::System.Threading.Tasks.Task task)
+        {
+            await task.ConfigureAwait(false);
+            throw new InvalidOperationException(CapturedContextMessage);
+        }
+
+        private static async global::System.Threading.Tasks.Task<T> FailWhenResumed<T>(global::System.Threading.Tasks.Task<T> task)
+        {
+            await task.ConfigureAwait(false);
+            throw new InvalidOperationException(CapturedContextMessage);
+        }
+
+#if NETCOREAPP || NETSTANDARD2_1_OR_GREATER
+        public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable ResumeOnCapturedContext(global::System.Threading.Tasks.ValueTask task)
+        {
+            return new global::System.Threading.Tasks.ValueTask(FailWhenResumed(task.AsTask())).ConfigureAwait(true);
+        }
+
+        public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable<T> ResumeOnCapturedContext<T>(global::System.Threading.Tasks.ValueTask<T> task)
+        {
+            return new global::System.Threading.Tasks.ValueTask<T>(FailWhenResumed(task.AsTask())).ConfigureAwait(true);
+        }
+#endif
+    }
 }

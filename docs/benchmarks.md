@@ -63,7 +63,7 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 
 - On Mutate.Core, mutate.net reused its cached compiler inputs but not earlier results (`--no-result-cache`); the
   test project targets two frameworks, so it ran with `--property TargetFramework=net11.0`. Scores: mutate.net
-  49.5 %, Stryker.NET 41.3 %.
+  49.5 % (51.2 % since ConfigureAwait mutants became testable), Stryker.NET 41.3 %.
 - On the small samples most of the time is starting test hosts and running the baseline, so the gap is smaller.
 - The Stryker runs are in `bench/results/2026-12-19-stryker.json`. StrykerJS ran in copies of the samples with
   `@stryker-mutator/core` and the matching runner plugin installed; the samples themselves were not changed.

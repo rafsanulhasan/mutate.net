@@ -128,9 +128,17 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }` |
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
+| Async | `x.ConfigureAwait(false)` → resume on the caller's context, made testable (below) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
+
+`ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that no test can kill reliably: resuming on the
+caller's context only matters when a SynchronizationContext is present, and only when the task is still running
+at the await. mutate.net's `async.configure-await-capture` mutant instead behaves as the code would for the caller
+`ConfigureAwait(false)` protects, one that blocks on a single-threaded context while the task runs: the await
+completes as the task does, with its result or its exception, then fails as that caller would deadlock. Any test
+that reaches the await kills it, with the same result on every run; the plain flag flip is not made.
 
 The JavaScript/TypeScript set (`dotnet mutate list-mutators --language javascript`) covers what StrykerJS mutates.
 The Babel and the Rust engine find the same mutants:
