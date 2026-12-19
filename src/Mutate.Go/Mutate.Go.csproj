@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Go</RootNamespace>
+    <Description>Go language module of mutate.net: drives the mutate-go-core engine (go/types schemata), go test -c and the packages' test binaries.</Description>
+    <GoCoreDirectory>$(MSBuildThisFileDirectory)..\..\go\mutate-go-core\</GoCoreDirectory>
+    <GoCoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">mutate-go-core.exe</GoCoreName>
+    <GoCoreName Condition="'$(GoCoreName)' == ''">mutate-go-core</GoCoreName>
+    <GoCoreBinary>$(GoCoreDirectory)$(GoCoreName)</GoCoreBinary>
+    <GoTool Condition="Exists('$(ProgramFiles)\Go\bin\go.exe')">$(ProgramFiles)\Go\bin\go.exe</GoTool>
+    <GoTool Condition="'$(GoTool)' == '' and Exists('/usr/local/go/bin/go')">/usr/local/go/bin/go</GoTool>
+    <GoTool Condition="'$(GoTool)' == '' and Exists('/opt/homebrew/bin/go')">/opt/homebrew/bin/go</GoTool>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Go.Tests" />
+  </ItemGroup>
+
+  <!--
+    The engine (go/mutate-go-core) ships as go/native/<rid>/mutate-go-core for the platform it was built on.
+    Without Go the build goes on; Go projects need Go to run anyway.
+  -->
+  <ItemGroup>
+    <GoCoreSource Include="$(GoCoreDirectory)*.go;$(GoCoreDirectory)go.mod" />
+  </ItemGroup>
+  <Target Name="BuildGoCore"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(GoTool)' != '' and Exists('$(GoCoreDirectory)go.mod')"
+          Inputs="@(GoCoreSource)"
+          Outputs="$(GoCoreBinary)">
+    <Exec Command="&quot;$(GoTool)&quot; build -trimpath -o $(GoCoreName) ." WorkingDirectory="$(GoCoreDirectory)" />
+    <Touch Files="$(GoCoreBinary)" />
+  </Target>
+  <Target Name="IncludeGoCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildGoCore">
+    <ItemGroup>
+      <None Include="$(GoCoreBinary)" Condition="Exists('$(GoCoreBinary)')"
+            Link="go\native\$(NETCoreSdkRuntimeIdentifier)\$(GoCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>

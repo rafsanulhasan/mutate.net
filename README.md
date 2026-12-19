@@ -1,17 +1,18 @@
 # mutate.net
 
-A fast mutation testing tool for .NET, JavaScript/TypeScript and Rust. It aims to finish a typical run several
+A fast mutation testing tool for .NET, JavaScript/TypeScript, Rust and Go. It aims to finish a typical run several
 times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn; JavaScript and
-TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo. All of
-them sit behind the same language-neutral core and the same command.
+TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types.
+All of them sit behind the same language-neutral core and the same command.
 
-> **Status: milestone 7 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: milestone 8 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
-> See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md) and [m7](docs/milestones/m7.md).
+> Go modules do the same with `go test -c`: point it at a `go.mod`.
+> See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md) and [m8](docs/milestones/m8.md).
 
 ## Quick start
 
@@ -56,6 +57,13 @@ For Rust (cargo on the PATH or in `~/.cargo/bin`):
 
 ```powershell
 cd samples/rust-calculator
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+```
+
+For Go (Go 1.24 or later):
+
+```powershell
+cd samples/go-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
@@ -190,6 +198,17 @@ Tests, `#[cfg(test)]` code, `const` items and `const fn`, macro bodies and `#[mu
 A mutant that does not compile (a `-` on a `String`, a `Default::default()` for a type without `Default`) is found
 from the compiler's error spans, left out as a compile error, and the build runs again.
 
+The Go set (`dotnet mutate list-mutators --language go`) covers what Gremlins mutates, checked against the types
+from go/types so every mutant compiles:
+
+| Group | Examples |
+| --- | --- |
+| Arithmetic | `+` ↔ `-` (not on strings), `*` ↔ `/`, `%` → `*` |
+| Relational and equality | `<` → `<=` and `>=`, `>` → `>=` and `<=`, `==` ↔ `!=` |
+| Logical and bitwise | `&&` ↔ `\|\|`, `&` ↔ `\|`, `^` → `&`, `&^` → `&`, `<<` ↔ `>>` |
+| Unary | `-x` → `x` (also `-1` outside constant expressions), `!x` → `x` |
+| Statements | `x++` ↔ `x--`, `+=` ↔ `-=` and the other compound assignments, `x += y` → `x = y`, `break` → `continue` in a loop |
+
 ## Repository layout
 
 | Path | What it is |
@@ -203,11 +222,13 @@ from the compiler's error spans, left out as a compile error, and the build runs
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
 | `src/Mutate.Rust` | Rust language module and test runner: copies the package, builds the tests with cargo and runs the test binaries |
 | `rust/mutate-rust-core` | The Rust engine (syn): finds the mutants of a Cargo package and writes them into its sources; shipped as `rust/native/<rid>/` |
+| `src/Mutate.Go` | Go language module and test runner: copies the module, builds each package's test binary with `go test -c` and runs them |
+| `go/mutate-go-core` | The Go engine (go/types, standard library only): finds the mutants of a Go module and writes them into its sources; shipped as `go/native/<rid>/` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a small TypeScript module tested with Vitest and with Jest, and a small Rust crate, used for end-to-end runs |
+| `samples/` | A small C# library, a small TypeScript module tested with Vitest and with Jest, a small Rust crate and a small Go module, used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends
@@ -261,8 +282,10 @@ test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.
   built or fails (`--js-engine babel` picks Babel). See [docs/milestones/m6.md](docs/milestones/m6.md).
 - **M7: Rust.** A Rust language module: mutate-rust-core (syn) places every mutant behind a runtime switch, cargo
   builds the tests once, and each mutant runs only the tests that reach it. See [docs/milestones/m7.md](docs/milestones/m7.md).
-- **Next:** Go and Python projects on the same core, and benchmarks for Rust, Go and Python next to those
-  languages' own mutation tools.
+- **M8: Go.** A Go language module: mutate-go-core (go/types) places every mutant in a typed closure, each
+  package's test binary is built once, and each mutant runs only the tests that reach it. See [docs/milestones/m8.md](docs/milestones/m8.md).
+- **Next:** Python projects on the same core, and benchmarks for Rust, Go and Python next to those languages' own
+  mutation tools.
 
 ## License
 
