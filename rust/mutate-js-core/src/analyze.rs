@@ -1,0 +1,798 @@
+//! Finds the mutants in one file: parses it with oxc, walks the AST with a stack of ancestors, and records each
+//! mutation as text edits on the original source. The placement rules mirror the Babel engine
+//! (js/src/instrument.mjs): no mutant where wrapping the code in a conditional would not compile or would change
+//! only a type.
+
+use oxc_allocator::Allocator;
+use oxc_ast::AstKind;
+use oxc_ast::ast::*;
+use oxc_ast_visit::Visit;
+use oxc_parser::{ParseOptions, Parser};
+use oxc_span::{GetSpan, SourceType, Span};
+use oxc_syntax::operator::{UnaryOperator, UpdateOperator};
+use sha2::{Digest, Sha256};
+
+use crate::mutators::{self, ASSIGNMENT, BINARY, LOGICAL};
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum SiteKind {
+    /// A statement, removed by wrapping it in `if (!switch) { ... }`. Sorts first: it encloses an expression site
+    /// with the same span.
+    Statement,
+    Expression,
+}
+
+/// A replacement of the source range `start..end` (byte offsets).
+#[derive(Clone, Debug)]
+pub struct Edit {
+    pub start: u32,
+    pub end: u32,
+    pub text: String,
+}
+
+#[derive(Clone, Debug)]
+pub struct Mutation {
+    pub id: &'static str,
+    pub kind: SiteKind,
+    pub start: u32,
+    pub end: u32,
+    /// Edits that turn the node's text into the mutant; empty for a removed statement.
+    pub edits: Vec<Edit>,
+    /// The node starts a statement in a statement list, so a `(` in front of it needs a `;` before it.
+    pub needs_semicolon: bool,
+    pub suppressed: bool,
+    pub key: String,
+    pub original_text: String,
+    pub replacement_text: String,
+}
+
+pub struct Analysis {
+    pub source: String,
+    pub mutations: Vec<Mutation>,
+    /// Where the runtime prelude goes: after a hashbang line and the directive prologue.
+    pub prelude_at: u32,
+}
+
+/// Picks the parser mode from the file name: TypeScript for .ts/.mts/.cts/.tsx, JSX for .jsx/.tsx/.js.
+pub fn source_type(path: &str) -> SourceType {
+    let lower = path.to_ascii_lowercase();
+    let typescript = lower.ends_with(".ts") || lower.ends_with(".mts") || lower.ends_with(".cts") || lower.ends_with(".tsx");
+    let jsx = lower.ends_with(".tsx") || lower.ends_with(".jsx") || lower.ends_with(".js");
+    let base = if lower.ends_with(".cjs") || lower.ends_with(".cts") {
+        SourceType::cjs()
+    } else if lower.ends_with(".mjs") || lower.ends_with(".mts") {
+        SourceType::mjs()
+    } else {
+        SourceType::unambiguous()
+    };
+
+    base.with_typescript(typescript).with_jsx(jsx)
+}
+
+pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) -> Result<Analysis, String> {
+    let allocator = Allocator::default();
+    let parsed = Parser::new(&allocator, source, source_type(file_path))
+        .with_options(ParseOptions { preserve_parens: false, ..ParseOptions::default() })
+        .parse();
+    if let Some(error) = parsed.diagnostics.errors().next() {
+        return Err(error.to_string());
+    }
+
+    let program = &parsed.program;
+    let suppressions = suppressions(source, program);
+    let mut visitor = Collector { source, stack: Vec::new(), found: Vec::new(), enabled, comments: comment_spans(program) };
+    visitor.visit_program(program);
+
+    let mut prelude_at = program.hashbang.as_ref().map_or(0, |h| {
+        // The line after the hashbang.
+        source[h.span.end as usize..].find('\n').map_or(source.len() as u32, |i| h.span.end + i as u32 + 1)
+    });
+    if let Some(last) = program.directives.last() {
+        prelude_at = prelude_at.max(last.span.end);
+    }
+
+    let lines = LineIndex::new(source);
+    let mut mutations = Vec::new();
+    let mut members = std::collections::HashMap::new();
+    for found in visitor.found {
+        let line = lines.line_of(found.start);
+        let suppressed = suppressions
+            .iter()
+            .find(|(l, _)| *l == line)
+            .is_some_and(|(_, patterns)| patterns.iter().any(|p| mutators::matches(p, found.id)));
+        let original_text = source[found.start as usize..found.end as usize].to_string();
+        let replacement_text = match found.kind {
+            SiteKind::Statement => ";".to_string(),
+            SiteKind::Expression => collapse(&apply(source, found.start, found.end, &found.edits)),
+        };
+        let member = members.entry((found.member.start, found.member.end)).or_insert_with(|| MemberText::new(source, found.member, &visitor.comments));
+        let key = key_for(file_path, &found, member);
+        mutations.push(Mutation {
+            id: found.id,
+            kind: found.kind,
+            start: found.start,
+            end: found.end,
+            edits: found.edits,
+            needs_semicolon: found.needs_semicolon,
+            suppressed,
+            key,
+            original_text,
+            replacement_text,
+        });
+    }
+
+    Ok(Analysis { source: source.to_string(), mutations, prelude_at })
+}
+
+struct Found {
+    id: &'static str,
+    kind: SiteKind,
+    start: u32,
+    end: u32,
+    edits: Vec<Edit>,
+    needs_semicolon: bool,
+    member_path: String,
+    member: Span,
+}
+
+struct Collector<'a, 's> {
+    source: &'s str,
+    stack: Vec<AstKind<'a>>,
+    found: Vec<Found>,
+    enabled: &'s dyn Fn(&str) -> bool,
+    comments: Vec<Span>,
+}
+
+impl<'a> Visit<'a> for Collector<'a, '_> {
+    fn enter_node(&mut self, kind: AstKind<'a>) {
+        self.collect(kind);
+        self.stack.push(kind);
+    }
+
+    fn leave_node(&mut self, _kind: AstKind<'a>) {
+        self.stack.pop();
+    }
+
+    // Decorators run when the class is defined and must stay constant expressions in TypeScript: not mutated.
+    fn visit_decorator(&mut self, _it: &Decorator<'a>) {}
+}
+
+impl<'a> Collector<'a, '_> {
+    fn parent(&self) -> Option<&AstKind<'a>> {
+        self.stack.last()
+    }
+
+    fn push(&mut self, id: &'static str, kind: SiteKind, span: Span, edits: Vec<Edit>) {
+        if !(self.enabled)(id) {
+            return;
+        }
+
+        let (member_path, member) = self.enclosing_member();
+        let needs_semicolon = kind == SiteKind::Expression && self.starts_statement_in_list(span);
+        self.found.push(Found { id, kind, start: span.start, end: span.end, edits, needs_semicolon, member_path, member });
+    }
+
+    fn collect(&mut self, kind: AstKind<'a>) {
+        if let AstKind::ExpressionStatement(statement) = kind {
+            let call = match &statement.expression {
+                Expression::CallExpression(call) => Some(call),
+                Expression::AwaitExpression(a) => match &a.argument {
+                    Expression::CallExpression(call) => Some(call),
+                    _ => None,
+                },
+                _ => None,
+            };
+            // super() must run in a derived constructor.
+            if call.is_some_and(|c| !c.callee.is_super()) {
+                self.push("statement.call-removal", SiteKind::Statement, statement.span, Vec::new());
+            }
+
+            return;
+        }
+
+        // A chain has no mutants of its own: the call or member it holds stands for it, as Babel has no chain node.
+        if matches!(kind, AstKind::TSAsExpression(_) | AstKind::ChainExpression(_)) || !is_expression(&kind) || self.cannot_place(&kind) {
+            return;
+        }
+
+        let span = kind.span();
+        let whole = |text: &str| vec![Edit { start: span.start, end: span.end, text: text.to_string() }];
+        match kind {
+            AstKind::BinaryExpression(e) => {
+                let op = e.operator.as_str();
+                for (id, to) in mutators::lookup(BINARY, op) {
+                    if let Some(edit) = self.operator_edit(e.left.span().end, e.right.span().start, op, to) {
+                        self.push(id, SiteKind::Expression, span, vec![edit]);
+                    }
+                }
+            }
+            AstKind::LogicalExpression(e) => {
+                let op = e.operator.as_str();
+                for (id, to) in mutators::lookup(LOGICAL, op) {
+                    if let Some(edit) = self.operator_edit(e.left.span().end, e.right.span().start, op, to) {
+                        self.push(id, SiteKind::Expression, span, vec![edit]);
+                    }
+                }
+            }
+            AstKind::AssignmentExpression(e) => {
+                let op = e.operator.as_str();
+                for (id, to) in mutators::lookup(ASSIGNMENT, op) {
+                    if let Some(edit) = self.operator_edit(e.left.span().end, e.right.span().start, op, to) {
+                        self.push(id, SiteKind::Expression, span, vec![edit]);
+                    }
+                }
+            }
+            AstKind::UnaryExpression(e) => {
+                let id = match e.operator {
+                    UnaryOperator::LogicalNot => Some("unary.not-removal"),
+                    UnaryOperator::UnaryNegation if !matches!(e.argument, Expression::NumericLiteral(_) | Expression::BigIntLiteral(_)) => {
+                        Some("unary.negate-removal")
+                    }
+                    UnaryOperator::BitwiseNot => Some("unary.bitwise-not-removal"),
+                    _ => None,
+                };
+                if let Some(id) = id {
+                    // Drop the operator only: the argument keeps any parentheses around it.
+                    self.push(id, SiteKind::Expression, span, vec![Edit { start: span.start, end: span.start + 1, text: String::new() }]);
+                }
+            }
+            AstKind::UpdateExpression(e) => {
+                let (id, to) = match e.operator {
+                    UpdateOperator::Increment => ("update.inc-to-dec", "--"),
+                    UpdateOperator::Decrement => ("update.dec-to-inc", "++"),
+                };
+                let at = if e.prefix { span.start } else { span.end - 2 };
+                if &self.source[at as usize..at as usize + 2] == e.operator.as_str() {
+                    self.push(id, SiteKind::Expression, span, vec![Edit { start: at, end: at + 2, text: to.to_string() }]);
+                }
+            }
+            AstKind::BooleanLiteral(b) => {
+                let (id, to) = if b.value { ("bool.true-to-false", "false") } else { ("bool.false-to-true", "true") };
+                self.push(id, SiteKind::Expression, span, whole(to));
+            }
+            AstKind::StringLiteral(s) => {
+                if s.value.is_empty() {
+                    self.push("string.empty-to-text", SiteKind::Expression, span, whole("\"mutate.net\""));
+                } else {
+                    self.push("string.to-empty", SiteKind::Expression, span, whole("\"\""));
+                }
+            }
+            AstKind::TemplateLiteral(t) => {
+                if !t.expressions.is_empty() || t.quasis.iter().any(|q| !q.value.raw.is_empty()) {
+                    self.push("string.template-to-empty", SiteKind::Expression, span, whole("``"));
+                }
+            }
+            AstKind::ArrayExpression(a) => {
+                if !a.elements.is_empty() {
+                    self.push("array.to-empty", SiteKind::Expression, span, whole("[]"));
+                }
+            }
+            AstKind::CallExpression(call) => self.call_mutations(call, span),
+            _ => {}
+        }
+
+        // A condition that decides control flow can be forced either way.
+        if self.is_test(span) && !matches!(kind, AstKind::BooleanLiteral(_)) {
+            self.push("cond.to-true", SiteKind::Expression, span, whole("true"));
+            self.push("cond.to-false", SiteKind::Expression, span, whole("false"));
+        }
+    }
+
+    fn call_mutations(&mut self, call: &CallExpression<'a>, span: Span) {
+        let Expression::StaticMemberExpression(member) = &call.callee else { return };
+        let name = member.property.name.as_str();
+        if let Some(to) = mutators::method_swap(name) {
+            let is_math = matches!(&member.object, Expression::Identifier(id) if id.name == "Math");
+            if (name != "min" && name != "max") || is_math {
+                let p = member.property.span;
+                self.push("method.swap", SiteKind::Expression, span, vec![Edit { start: p.start, end: p.end, text: to.to_string() }]);
+            }
+        }
+
+        let in_chain = call.optional || member.optional || matches!(self.parent(), Some(AstKind::ChainExpression(_)));
+        if name == "filter"
+            && !in_chain
+            && !member.object.is_super()
+            && let Some(dot) = self.dot_before(member.object.span().end, member.property.span.start)
+        {
+            self.push("method.filter-removal", SiteKind::Expression, span, vec![Edit { start: dot, end: span.end, text: String::new() }]);
+        }
+    }
+
+    /// The edit that replaces the operator `op` between two operands, skipping comments.
+    fn operator_edit(&self, from: u32, to: u32, op: &str, replacement: &str) -> Option<Edit> {
+        let at = self.find_outside_comments(from, to, op)?;
+        Some(Edit { start: at, end: at + op.len() as u32, text: replacement.to_string() })
+    }
+
+    fn dot_before(&self, from: u32, to: u32) -> Option<u32> {
+        self.find_outside_comments(from, to, ".")
+    }
+
+    fn find_outside_comments(&self, from: u32, to: u32, needle: &str) -> Option<u32> {
+        let mut at = from;
+        while at < to {
+            if let Some(comment) = comment_at(&self.comments, at) {
+                at = comment.end;
+                continue;
+            }
+
+            if self.source[at as usize..to as usize].starts_with(needle) {
+                return Some(at);
+            }
+
+            at += self.source[at as usize..].chars().next().map_or(1, |c| c.len_utf8() as u32);
+        }
+
+        None
+    }
+
+    /// True when the node is the test of an if, while, do-while or for statement, or of a conditional expression.
+    fn is_test(&self, span: Span) -> bool {
+        // The call or member that is a whole optional chain stands for the chain.
+        let parent = match self.parent() {
+            Some(AstKind::ChainExpression(_)) => self.stack.len().checked_sub(2).map(|i| &self.stack[i]),
+            parent => parent,
+        };
+        match parent {
+            Some(AstKind::IfStatement(s)) => s.test.span() == span,
+            Some(AstKind::WhileStatement(s)) => s.test.span() == span,
+            Some(AstKind::DoWhileStatement(s)) => s.test.span() == span,
+            Some(AstKind::ForStatement(s)) => s.test.as_ref().is_some_and(|t| t.span() == span),
+            Some(AstKind::ConditionalExpression(e)) => e.test.span() == span,
+            _ => false,
+        }
+    }
+
+    /// True where wrapping the node in a conditional would not compile or would change something other than a value.
+    fn cannot_place(&self, kind: &AstKind<'a>) -> bool {
+        let Some(&direct_parent) = self.parent() else { return true };
+        // A call or member that is a whole optional chain (`a?.b()`) stands for the chain, so its context is the
+        // chain's parent, as in Babel, where the chain has no node of its own.
+        let (span, parent, below) = match direct_parent {
+            AstKind::ChainExpression(chain) => match self.stack.len().checked_sub(2).map(|i| self.stack[i]) {
+                Some(grandparent) => (chain.span, grandparent, false),
+                None => return true,
+            },
+            _ => (kind.span(), direct_parent, contains_optional_link(kind)),
+        };
+        let parent = &parent;
+        let blocked = match parent {
+            AstKind::CallExpression(c) => c.callee.span() == span,
+            AstKind::NewExpression(n) => n.callee.span() == span,
+            AstKind::TaggedTemplateExpression(_) | AstKind::UpdateExpression(_) => true,
+            AstKind::UnaryExpression(u) => u.operator == UnaryOperator::Delete,
+            AstKind::ObjectProperty(p) => !p.key.is_computed() && p.key.span() == span,
+            AstKind::ObjectMethodProperty(p) => !p.key.is_computed() && p.key.span() == span,
+            AstKind::AssignmentTargetPropertyProperty(p) => !p.name.is_computed() && p.name.span() == span,
+            AstKind::PropertyDefinition(p) => !p.key.is_computed() && p.key.span() == span,
+            AstKind::MethodDefinition(m) => !m.key.is_computed() && m.key.span() == span,
+            AstKind::AccessorProperty(p) => !p.key.is_computed() && p.key.span() == span,
+            AstKind::BindingProperty(p) => !p.key.is_computed() && p.key.span() == span,
+            AstKind::JSXAttribute(_) | AstKind::JSXElement(_) | AstKind::JSXFragment(_) => true,
+            AstKind::ImportDeclaration(_)
+            | AstKind::ExportNamedDeclaration(_)
+            | AstKind::ExportFromDeclaration(_)
+            | AstKind::ExportAllDeclaration(_)
+            | AstKind::ImportExpression(_)
+            | AstKind::ImportAttribute(_)
+            | AstKind::ImportSpecifier(_)
+            | AstKind::ExportSpecifier(_)
+            | AstKind::Directive(_) => true,
+            _ => false,
+        };
+        if blocked {
+            return true;
+        }
+
+        // require('x') must keep a literal path.
+        if let (AstKind::StringLiteral(_), AstKind::CallExpression(c)) = (kind, parent)
+            && matches!(&c.callee, Expression::Identifier(id) if id.name == "require")
+        {
+            return true;
+        }
+
+        // Inside an optional chain a link must stay a member or call, or the short-circuit breaks. A member is a link
+        // when it or anything below it in its object chain is optional (`a?.b.c`: both `.b` and `.c`).
+        let link = match parent {
+            AstKind::StaticMemberExpression(m) => Some((m.object.span(), m.optional)),
+            AstKind::ComputedMemberExpression(m) => Some((m.object.span(), m.optional)),
+            AstKind::PrivateFieldExpression(m) => Some((m.object.span(), m.optional)),
+            _ => None,
+        };
+        if let Some((object, optional)) = link
+            && object == span
+            && (optional || below)
+        {
+            return true;
+        }
+
+        // Type positions, and declarations that only TypeScript has (enums, namespaces), up to the enclosing function.
+        for ancestor in self.stack.iter().rev() {
+            if matches!(ancestor, AstKind::Function(_) | AstKind::ArrowFunctionExpression(_) | AstKind::Program(_)) {
+                break;
+            }
+
+            // A constructor parameter property (`private name = 'x'`): Babel holds it in a TS node, so it is not
+            // mutated there either.
+            if matches!(ancestor, AstKind::FormalParameter(p) if p.has_modifier()) {
+                return true;
+            }
+
+            let name = format!("{:?}", ancestor.ty());
+            if name.starts_with("TS")
+                && !matches!(
+                    name.as_str(),
+                    "TSAsExpression" | "TSSatisfiesExpression" | "TSTypeAssertion" | "TSNonNullExpression" | "TSInstantiationExpression"
+                )
+            {
+                return true;
+            }
+        }
+
+        // Enum members must stay constant.
+        self.stack.iter().any(|a| matches!(a, AstKind::TSEnumMember(_)))
+    }
+
+    /// True when an expression at `span` starts an expression statement that sits in a statement list.
+    fn starts_statement_in_list(&self, span: Span) -> bool {
+        for (i, ancestor) in self.stack.iter().enumerate().rev() {
+            if ancestor.span().start != span.start {
+                return false;
+            }
+
+            if let AstKind::ExpressionStatement(_) = ancestor {
+                return matches!(
+                    self.stack.get(i.wrapping_sub(1)),
+                    Some(
+                        AstKind::Program(_)
+                            | AstKind::BlockStatement(_)
+                            | AstKind::FunctionBody(_)
+                            | AstKind::SwitchCase(_)
+                            | AstKind::StaticBlock(_)
+                            | AstKind::TSModuleBlock(_)
+                    )
+                );
+            }
+        }
+
+        false
+    }
+
+    /// The dotted path of names around the node (Class.method, outer.inner) and the span of the nearest member.
+    fn enclosing_member(&self) -> (String, Span) {
+        let mut names = Vec::new();
+        let mut member = None;
+        for ancestor in &self.stack {
+            let name = match ancestor {
+                AstKind::Class(c) => c.id.as_ref().map(|id| id.name.to_string()),
+                AstKind::Function(f) => f.id.as_ref().map(|id| id.name.to_string()),
+                AstKind::VariableDeclarator(d) => d.id.get_identifier_name().map(|n| n.to_string()),
+                AstKind::ObjectProperty(p) => key_name(&p.key),
+                AstKind::ObjectMethodProperty(p) => key_name(&p.key),
+                AstKind::PropertyDefinition(p) => key_name(&p.key),
+                AstKind::MethodDefinition(m) => key_name(&m.key),
+                _ => None,
+            };
+            if let Some(name) = name {
+                names.push(name);
+            }
+
+            if matches!(
+                ancestor,
+                AstKind::Function(_)
+                    | AstKind::ArrowFunctionExpression(_)
+                    | AstKind::PropertyDefinition(_)
+                    | AstKind::MethodDefinition(_)
+                    | AstKind::VariableDeclarator(_)
+            ) {
+                member = Some(ancestor.span());
+            }
+        }
+
+        (names.join("."), member.unwrap_or_else(|| self.stack.first().map_or(Span::default(), |p| p.span())))
+    }
+}
+
+/// The name a member path shows for a property key: `a`, `'a'` and `#a`; none for a computed or numeric key.
+fn key_name(key: &PropertyKey) -> Option<String> {
+    match key {
+        PropertyKey::StaticIdentifier(id) => Some(id.name.to_string()),
+        PropertyKey::StringLiteral(s) => s.value.as_str().map(str::to_string),
+        PropertyKey::PrivateIdentifier(id) => Some(format!("#{}", id.name)),
+        _ => None,
+    }
+}
+
+/// True when a member or call has an optional link (`?.`) in it or below it in its object or callee chain, up to a
+/// parenthesized chain.
+fn contains_optional_link(kind: &AstKind) -> bool {
+    let mut expression = match kind {
+        AstKind::StaticMemberExpression(m) if !m.optional => &m.object,
+        AstKind::ComputedMemberExpression(m) if !m.optional => &m.object,
+        AstKind::PrivateFieldExpression(m) if !m.optional => &m.object,
+        AstKind::CallExpression(c) if !c.optional => &c.callee,
+        AstKind::StaticMemberExpression(_)
+        | AstKind::ComputedMemberExpression(_)
+        | AstKind::PrivateFieldExpression(_)
+        | AstKind::CallExpression(_) => return true,
+        _ => return false,
+    };
+    loop {
+        expression = match expression {
+            Expression::StaticMemberExpression(m) if !m.optional => &m.object,
+            Expression::ComputedMemberExpression(m) if !m.optional => &m.object,
+            Expression::PrivateFieldExpression(m) if !m.optional => &m.object,
+            Expression::CallExpression(c) if !c.optional => &c.callee,
+            Expression::StaticMemberExpression(_)
+            | Expression::ComputedMemberExpression(_)
+            | Expression::PrivateFieldExpression(_)
+            | Expression::CallExpression(_) => return true,
+            _ => return false,
+        };
+    }
+}
+
+fn is_expression(kind: &AstKind) -> bool {
+    matches!(
+        kind,
+        AstKind::BinaryExpression(_)
+            | AstKind::LogicalExpression(_)
+            | AstKind::AssignmentExpression(_)
+            | AstKind::UnaryExpression(_)
+            | AstKind::UpdateExpression(_)
+            | AstKind::BooleanLiteral(_)
+            | AstKind::StringLiteral(_)
+            | AstKind::TemplateLiteral(_)
+            | AstKind::ArrayExpression(_)
+            | AstKind::CallExpression(_)
+            | AstKind::NewExpression(_)
+            | AstKind::IdentifierReference(_)
+            | AstKind::ThisExpression(_)
+            | AstKind::NewTarget(_)
+            | AstKind::ImportMeta(_)
+            | AstKind::NumericLiteral(_)
+            | AstKind::NullLiteral(_)
+            | AstKind::BigIntLiteral(_)
+            | AstKind::RegExpLiteral(_)
+            | AstKind::ObjectExpression(_)
+            | AstKind::StaticMemberExpression(_)
+            | AstKind::ComputedMemberExpression(_)
+            | AstKind::PrivateFieldExpression(_)
+            | AstKind::ChainExpression(_)
+            | AstKind::ConditionalExpression(_)
+            | AstKind::SequenceExpression(_)
+            | AstKind::AwaitExpression(_)
+            | AstKind::YieldExpression(_)
+            | AstKind::ArrowFunctionExpression(_)
+            | AstKind::Function(_)
+            | AstKind::TaggedTemplateExpression(_)
+            | AstKind::PrivateInExpression(_)
+            | AstKind::TSSatisfiesExpression(_)
+            | AstKind::TSTypeAssertion(_)
+            | AstKind::JSXElement(_)
+            | AstKind::JSXFragment(_)
+    )
+}
+
+/// Applies edits (sorted, non-overlapping) to `source[start..end]`.
+pub fn apply(source: &str, start: u32, end: u32, edits: &[Edit]) -> String {
+    let mut out = String::new();
+    let mut at = start;
+    let mut sorted: Vec<&Edit> = edits.iter().collect();
+    sorted.sort_by_key(|e| e.start);
+    for edit in sorted {
+        out.push_str(&source[at as usize..edit.start as usize]);
+        out.push_str(&edit.text);
+        at = edit.end;
+    }
+
+    out.push_str(&source[at as usize..end as usize]);
+    out
+}
+
+fn collapse(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn comment_spans(program: &Program) -> Vec<Span> {
+    let mut spans: Vec<Span> = program.comments.iter().map(|c| c.span).collect();
+    spans.sort_by_key(|c| c.start);
+    spans
+}
+
+/// Lines (1-based) whose mutants a `// mutate-disable-next-line [ids] [-- reason]` comment switches off.
+fn suppressions(source: &str, program: &Program) -> Vec<(u32, Vec<String>)> {
+    let lines = LineIndex::new(source);
+    let mut out = Vec::new();
+    for comment in program.comments.iter() {
+        let raw = &source[comment.span.start as usize..comment.span.end as usize];
+        let text = raw.strip_prefix("//").or_else(|| raw.strip_prefix("/*").map(|t| t.strip_suffix("*/").unwrap_or(t))).unwrap_or(raw);
+        let Some(rest) = text.trim_start().strip_prefix("mutate-disable-next-line") else { continue };
+        if !(rest.is_empty() || rest.starts_with(char::is_whitespace)) {
+            continue;
+        }
+
+        let rest = rest.split("--").next().unwrap_or("");
+        let mut patterns: Vec<String> =
+            rest.split(|c: char| c.is_whitespace() || c == ',').filter(|p| !p.is_empty()).map(str::to_string).collect();
+        if patterns.is_empty() {
+            patterns.push("*".to_string());
+        }
+
+        out.push((lines.line_of(comment.span.end.saturating_sub(1)) + 1, patterns));
+    }
+
+    out
+}
+
+/// The comment that starts at `at`, if any. `comments` is sorted by start.
+fn comment_at(comments: &[Span], at: u32) -> Option<Span> {
+    comments.binary_search_by_key(&at, |c| c.start).ok().map(|i| comments[i])
+}
+
+/// Normalized content of a member (no whitespace or comments), hashed once per member, with the number of normalized
+/// characters before each byte offset.
+struct MemberText {
+    content: String,
+    before: Vec<u32>,
+}
+
+impl MemberText {
+    fn new(source: &str, member: Span, comments: &[Span]) -> Self {
+        let mut normalized = String::new();
+        let mut before = vec![0u32; (member.end - member.start) as usize + 1];
+        let mut count = 0u32;
+        let mut at = member.start;
+        while at < member.end {
+            if let Some(comment) = comment_at(comments, at) {
+                let to = comment.end.max(at + 1).min(member.end);
+                before[(at - member.start) as usize..(to - member.start) as usize].fill(count);
+                at = to;
+                continue;
+            }
+
+            let c = source[at as usize..].chars().next().unwrap_or(' ');
+            let width = c.len_utf8() as u32;
+            before[(at - member.start) as usize..(at + width - member.start).min(member.end - member.start) as usize].fill(count);
+            if !c.is_whitespace() {
+                normalized.push(c);
+                count += 1;
+            }
+
+            at += width;
+        }
+
+        before[(member.end - member.start) as usize] = count;
+        Self { content: hex(&Sha256::digest(normalized.as_bytes()))[..16].to_string(), before }
+    }
+}
+
+/// A stable key: the file, the enclosing member's path and normalized content (no whitespace or comments), the
+/// mutator, and the mutant's position and length in that normalized content. Edits elsewhere and reformatting
+/// leave it unchanged.
+fn key_for(file_path: &str, found: &Found, member: &MemberText) -> String {
+    let offset = |at: u32| member.before[(at.clamp(found.member.start, found.member.end) - found.member.start) as usize];
+    let position = offset(found.start);
+    let length = offset(found.end) - position;
+    let mut hash = Sha256::new();
+    for part in [file_path, &found.member_path, &member.content, found.id, &position.to_string(), &length.to_string()] {
+        hash.update(format!("{}:{}", part.len(), part).as_bytes());
+    }
+
+    hex(&hash.finalize())[..32].to_string()
+}
+
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Converts byte offsets to 1-based lines and columns, and to UTF-16 offsets (what JavaScript and .NET count).
+pub struct LineIndex<'s> {
+    source: &'s str,
+    starts: Vec<u32>,
+    /// The UTF-16 offset of each line start.
+    starts_utf16: Vec<u32>,
+}
+
+impl<'s> LineIndex<'s> {
+    pub fn new(source: &'s str) -> Self {
+        let mut starts = vec![0];
+        let bytes = source.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\r' if bytes.get(i + 1) == Some(&b'\n') => {
+                    starts.push(i as u32 + 2);
+                    i += 1;
+                }
+                b'\n' | b'\r' => starts.push(i as u32 + 1),
+                _ => {}
+            }
+
+            i += 1;
+        }
+
+        let mut starts_utf16 = Vec::with_capacity(starts.len());
+        let mut total = 0;
+        let mut previous = 0;
+        for &start in &starts {
+            total += utf16_len(&source[previous as usize..start as usize]);
+            starts_utf16.push(total);
+            previous = start;
+        }
+
+        Self { source, starts, starts_utf16 }
+    }
+
+    pub fn line_of(&self, offset: u32) -> u32 {
+        match self.starts.binary_search(&offset) {
+            Ok(i) => i as u32 + 1,
+            Err(i) => i as u32,
+        }
+    }
+
+    /// 1-based line and 1-based column in UTF-16 code units.
+    pub fn position(&self, offset: u32) -> (u32, u32) {
+        let line = self.line_of(offset);
+        let start = self.starts[line as usize - 1];
+        (line, utf16_len(&self.source[start as usize..offset as usize]) + 1)
+    }
+
+    pub fn utf16_offset(&self, offset: u32) -> u32 {
+        let line = self.line_of(offset) as usize - 1;
+        self.starts_utf16[line] + utf16_len(&self.source[self.starts[line] as usize..offset as usize])
+    }
+}
+
+fn utf16_len(text: &str) -> u32 {
+    text.chars().map(|c| c.len_utf16() as u32).sum()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ids(source: &str, file: &str) -> Vec<&'static str> {
+        analyze(source, file, &|_| true).expect("parses").mutations.iter().map(|m| m.id).collect()
+    }
+
+    #[test]
+    fn finds_operator_mutants_with_their_text() {
+        let analysis = analyze("export function add(a, b) {\n  return a + b;\n}\n", "x.js", &|_| true).unwrap();
+        let first = &analysis.mutations[0];
+        assert_eq!((first.id, first.original_text.as_str(), first.replacement_text.as_str()), ("arith.plus-to-minus", "a + b", "a - b"));
+    }
+
+    #[test]
+    fn keys_stay_the_same_when_unrelated_code_moves() {
+        let key = |s: &str| analyze(s, "x.js", &|_| true).unwrap().mutations[0].key.clone();
+        let before = key("export function add(a, b) {\n  return a + b;\n}\n");
+        let after = key("// a comment\n\nconst unrelated = 1;\nexport function add(a, b) {\n  return a  +  b;\n}\n");
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn skips_types_enums_imports_and_property_keys() {
+        assert!(ids("import a from 'x'; type T = 'a'; enum E { A = 1 + 1 } const o = { 'k': 1 };", "x.ts").is_empty());
+    }
+
+    #[test]
+    fn skips_super_calls_and_require_paths() {
+        assert!(ids("class A extends B { constructor() { super(); } } const fs = require('fs');", "x.js").is_empty());
+    }
+
+    #[test]
+    fn suppression_names_mutator_groups() {
+        let analysis = analyze("// mutate-disable-next-line arith.* -- reason\nconst a = (1 + 2) > 3;\n", "x.js", &|_| true).unwrap();
+        let suppressed: Vec<(&str, bool)> = analysis.mutations.iter().map(|m| (m.id, m.suppressed)).collect();
+        assert_eq!(suppressed, [("rel.gt-to-ge", false), ("rel.gt-to-le", false), ("arith.plus-to-minus", true)]);
+    }
+
+    #[test]
+    fn utf16_positions_match_javascript() {
+        let lines = LineIndex::new("const s = '😀'; a + b");
+        assert_eq!(lines.position(18), (1, 17));
+        assert_eq!(lines.utf16_offset(18), 16);
+    }
+}

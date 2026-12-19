@@ -1,0 +1,20 @@
+# mutate-js-core
+
+The JavaScript/TypeScript mutation engine of mutate.net, in Rust on [oxc](https://oxc.rs). It finds and numbers
+mutants and writes the instrumented code; the Node drivers in `js/` run the tests with Vitest or Jest.
+See [docs/milestones/m6.md](../../docs/milestones/m6.md).
+
+```powershell
+cargo build --release
+cargo test
+```
+
+| File | What it does |
+| --- | --- |
+| `src/mutators.rs` | The mutator catalog: the same ids and descriptions as `js/src/mutators.mjs` |
+| `src/analyze.rs` | Parses a file and finds its mutants, with the Babel engine's placement rules |
+| `src/place.rs` | Places every mutant in the source as text (mutant schemata) |
+| `src/project.rs` | Finds the files, numbers the mutants across them, builds the JSON |
+| `src/main.rs` | The `instrument`, `place` and `list-mutators` commands |
+
+The Node drivers use it when `MUTATE_JS_CORE` points at the binary.

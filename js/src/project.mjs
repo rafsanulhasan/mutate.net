@@ -1,5 +1,6 @@
 // Finds the files to mutate in a JavaScript/TypeScript project and numbers their mutants. The numbering is
 // deterministic (files sorted by path, then source order), so the CLI and every Vitest worker agree on ids.
+import { execFileSync } from 'node:child_process';
 import { readFileSync, globSync } from 'node:fs';
 import path from 'node:path';
 import { analyze, place } from './instrument.mjs';
@@ -35,6 +36,8 @@ export function findFiles(root, patterns = []) {
  * and first id, ready for `instrumentFile`.
  */
 export function analyzeProject(root, files, { excludeMutators = [] } = {}) {
+  const core = process.env.MUTATE_JS_CORE;
+  if (core) return analyzeWithCore(core, root, files, excludeMutators);
   const enabled = (id) => !excludeMutators.some((p) => p === id || (p.endsWith('.*') && id.startsWith(p.slice(0, -1))) || p === '*');
   const mutants = [];
   const analyses = new Map();
@@ -71,6 +74,18 @@ export function analyzeProject(root, files, { excludeMutators = [] } = {}) {
   }
 
   return { mutants, analyses, errors };
+}
+
+/**
+ * The same analysis from the Rust engine (rust/mutate-js-core), which also writes every file's instrumented code.
+ * Opt-in while it is new: set MUTATE_JS_CORE to the path of the mutate-js-core binary.
+ */
+function analyzeWithCore(core, root, files, excludeMutators) {
+  const args = ['instrument', '--root', root, '--emit-code', '--files-stdin', ...excludeMutators.flatMap((m) => ['--exclude-mutator', m])];
+  const output = JSON.parse(execFileSync(core, args, { input: files.join('\n'), maxBuffer: 1 << 30 }).toString('utf8'));
+  const analyses = new Map();
+  for (const [file, code] of Object.entries(output.code)) analyses.set(path.resolve(root, file), { code });
+  return { mutants: output.mutants, analyses, errors: output.errors };
 }
 
 /** Instrumented code for one analyzed file (by absolute path), or undefined when the file is not mutated. */
