@@ -3,7 +3,7 @@
   "machine": {
     "cpu": "11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz",
     "cores": "8 cores / 16 threads",
-    "ramGb": 80.0,
+    "ramGb": 80,
     "os": "Microsoft Windows 11 Pro 10.0.26300.0",
     "dotnet": "11.0.101",
     "node": "v24.11.1",
@@ -12,830 +12,830 @@
   "runs": 5,
   "scenarios": {
     "csharp-calculator-msbuild-tool": {
-      "wallMs": 5969.4617,
-      "cpuMs": 12921.875,
-      "userCpuMs": 9984.375,
-      "kernelCpuMs": 3062.5,
-      "peakWorkingSetMb": 651.59765625,
-      "peakCommitMb": 231.49609375,
-      "peakProcessCommitMb": 81.6015625,
-      "processes": 14.0,
-      "toolPeakWorkingSetMb": 181.7,
+      "wallMs": 6485.3416,
+      "cpuMs": 14328.125,
+      "userCpuMs": 10593.75,
+      "kernelCpuMs": 3656.25,
+      "peakWorkingSetMb": 707.859375,
+      "peakCommitMb": 241.44140625,
+      "peakProcessCommitMb": 81.43359375,
+      "processes": 15,
+      "toolPeakWorkingSetMb": 182.6,
       "gc": "3/1/0",
-      "mutants": 15,
+      "mutants": 29,
       "engineTotal": null,
       "phases": {
         "load (msbuild)": {
-          "ms": 2210.0,
-          "cpuMs": 1594.0,
-          "allocMb": 17.2
+          "ms": 2300,
+          "cpuMs": 1641,
+          "allocMb": 17.3
         },
         "bind-refs": {
-          "ms": 25.0,
-          "cpuMs": 31.0,
-          "allocMb": 0.3
+          "ms": 29,
+          "cpuMs": 31,
+          "allocMb": 0.2
         },
         "generate": {
-          "ms": 534.0,
-          "cpuMs": 656.0,
-          "allocMb": 7.9
+          "ms": 541,
+          "cpuMs": 719,
+          "allocMb": 8.8
         },
         "place": {
-          "ms": 17.0,
-          "cpuMs": 16.0,
-          "allocMb": 0.1
+          "ms": 17,
+          "cpuMs": 16,
+          "allocMb": 0.2
         },
         "emit": {
-          "ms": 466.0,
-          "cpuMs": 703.0,
-          "allocMb": 8.9
+          "ms": 487,
+          "cpuMs": 734,
+          "allocMb": 8.8
         },
         "coverage": {
-          "ms": 1309.0,
-          "cpuMs": 406.0,
+          "ms": 1353,
+          "cpuMs": 438,
           "allocMb": 0.5
         },
         "mutants": {
-          "ms": 785.0,
-          "cpuMs": 391.0,
-          "allocMb": 1.3
+          "ms": 1096,
+          "cpuMs": 547,
+          "allocMb": 4
         },
         "total": {
-          "ms": 5868.0,
-          "cpuMs": 4391.0,
-          "allocMb": 54.9
+          "ms": 6376,
+          "cpuMs": 4719,
+          "allocMb": 58.9
         }
       }
     },
     "csharp-calculator-cached-tool": {
-      "wallMs": 3986.4452,
-      "cpuMs": 10171.875,
-      "userCpuMs": 7921.875,
-      "kernelCpuMs": 2515.625,
-      "peakWorkingSetMb": 612.69140625,
-      "peakCommitMb": 217.51953125,
-      "peakProcessCommitMb": 59.9609375,
-      "processes": 10.0,
-      "toolPeakWorkingSetMb": 128.4,
+      "wallMs": 4416.5362,
+      "cpuMs": 11625,
+      "userCpuMs": 8578.125,
+      "kernelCpuMs": 3140.625,
+      "peakWorkingSetMb": 666.6171875,
+      "peakCommitMb": 231.984375,
+      "peakProcessCommitMb": 72.10546875,
+      "processes": 11,
+      "toolPeakWorkingSetMb": 142.7,
       "gc": "2/1/0",
-      "mutants": 15,
+      "mutants": 29,
       "engineTotal": null,
       "phases": {
         "load (cache)": {
-          "ms": 138.0,
-          "cpuMs": 203.0,
+          "ms": 143,
+          "cpuMs": 219,
           "allocMb": 5.4
         },
         "bind-refs": {
-          "ms": 112.0,
-          "cpuMs": 109.0,
+          "ms": 121,
+          "cpuMs": 109,
           "allocMb": 1.9
         },
         "generate": {
-          "ms": 548.0,
-          "cpuMs": 625.0,
-          "allocMb": 7.9
+          "ms": 558,
+          "cpuMs": 703,
+          "allocMb": 8.7
         },
         "place": {
-          "ms": 16.0,
-          "cpuMs": 16.0,
+          "ms": 18,
+          "cpuMs": 31,
           "allocMb": 0.2
         },
         "emit": {
-          "ms": 473.0,
-          "cpuMs": 719.0,
-          "allocMb": 9.0
+          "ms": 485,
+          "cpuMs": 734,
+          "allocMb": 8.8
         },
         "coverage": {
-          "ms": 1299.0,
-          "cpuMs": 344.0,
+          "ms": 1354,
+          "cpuMs": 328,
           "allocMb": 0.5
         },
         "mutants": {
-          "ms": 777.0,
-          "cpuMs": 359.0,
-          "allocMb": 1.3
+          "ms": 1084,
+          "cpuMs": 469,
+          "allocMb": 4
         },
         "total": {
-          "ms": 3893.0,
-          "cpuMs": 3016.0,
-          "allocMb": 45.1
+          "ms": 4320,
+          "cpuMs": 3172,
+          "allocMb": 49
         }
       }
     },
     "csharp-calculator-incremental-tool": {
-      "wallMs": 3219.4034,
-      "cpuMs": 3500.0,
-      "userCpuMs": 2640.625,
-      "kernelCpuMs": 859.375,
-      "peakWorkingSetMb": 184.234375,
-      "peakCommitMb": 78.32421875,
-      "peakProcessCommitMb": 54.99609375,
-      "processes": 3.0,
-      "toolPeakWorkingSetMb": 124.1,
-      "gc": "2/1/0",
-      "mutants": 15,
+      "wallMs": 3338.4576,
+      "cpuMs": 3593.75,
+      "userCpuMs": 2765.625,
+      "kernelCpuMs": 906.25,
+      "peakWorkingSetMb": 186.15234375,
+      "peakCommitMb": 78.55078125,
+      "peakProcessCommitMb": 54.78125,
+      "processes": 3,
+      "toolPeakWorkingSetMb": 125.8,
+      "gc": "1/0/0",
+      "mutants": 29,
       "engineTotal": null,
       "phases": {
         "load (cache)": {
-          "ms": 137.0,
-          "cpuMs": 203.0,
+          "ms": 143,
+          "cpuMs": 203,
           "allocMb": 5.4
         },
         "bind-refs": {
-          "ms": 114.0,
-          "cpuMs": 109.0,
+          "ms": 119,
+          "cpuMs": 109,
           "allocMb": 1.9
         },
         "generate": {
-          "ms": 548.0,
-          "cpuMs": 672.0,
-          "allocMb": 7.9
+          "ms": 567,
+          "cpuMs": 750,
+          "allocMb": 8.7
         },
         "place": {
-          "ms": 17.0,
-          "cpuMs": 16.0,
+          "ms": 17,
+          "cpuMs": 31,
           "allocMb": 0.2
         },
         "emit": {
-          "ms": 464.0,
-          "cpuMs": 719.0,
-          "allocMb": 8.9
+          "ms": 490,
+          "cpuMs": 719,
+          "allocMb": 8.8
         },
         "coverage": {
-          "ms": 1304.0,
-          "cpuMs": 328.0,
+          "ms": 1356,
+          "cpuMs": 359,
           "allocMb": 0.5
         },
         "mutants": {
-          "ms": 0.0,
-          "cpuMs": 0.0,
-          "allocMb": 0.0
+          "ms": 0,
+          "cpuMs": 0,
+          "allocMb": 0
         },
         "total": {
-          "ms": 3129.0,
-          "cpuMs": 2375.0,
-          "allocMb": 28.6
+          "ms": 3240,
+          "cpuMs": 2469,
+          "allocMb": 29.6
         }
       }
     },
     "csharp-mutate.core-notest-tool": {
-      "wallMs": 1996.9703,
-      "cpuMs": 4312.5,
-      "userCpuMs": 3203.125,
-      "kernelCpuMs": 1140.625,
-      "peakWorkingSetMb": 160.83984375,
-      "peakCommitMb": 87.16796875,
-      "peakProcessCommitMb": 87.16796875,
-      "processes": 1.0,
-      "toolPeakWorkingSetMb": 161.2,
+      "wallMs": 2109.2681,
+      "cpuMs": 4453.125,
+      "userCpuMs": 3406.25,
+      "kernelCpuMs": 1078.125,
+      "peakWorkingSetMb": 168.90625,
+      "peakCommitMb": 95.37890625,
+      "peakProcessCommitMb": 95.37890625,
+      "processes": 1,
+      "toolPeakWorkingSetMb": 169.6,
       "gc": "3/2/1",
-      "mutants": 273,
+      "mutants": 547,
       "engineTotal": null,
       "phases": {
         "load (cache)": {
-          "ms": 863.0,
-          "cpuMs": 1062.0,
+          "ms": 901,
+          "cpuMs": 1172,
           "allocMb": 17.7
         },
         "bind-refs": {
-          "ms": 1.0,
-          "cpuMs": 0.0,
-          "allocMb": 0.0
+          "ms": 1,
+          "cpuMs": 0,
+          "allocMb": 0
         },
         "generate": {
-          "ms": 256.0,
-          "cpuMs": 1156.0,
-          "allocMb": 27.3
+          "ms": 290,
+          "cpuMs": 1297,
+          "allocMb": 27.8
         },
         "place": {
-          "ms": 19.0,
-          "cpuMs": 109.0,
-          "allocMb": 2.6
+          "ms": 52,
+          "cpuMs": 125,
+          "allocMb": 4.2
         },
         "emit": {
-          "ms": 607.0,
-          "cpuMs": 1719.0,
-          "allocMb": 36.0
+          "ms": 602,
+          "cpuMs": 1578,
+          "allocMb": 39.2
         },
         "total": {
-          "ms": 1891.0,
-          "cpuMs": 4266.0,
-          "allocMb": 87.3
+          "ms": 2001,
+          "cpuMs": 4422,
+          "allocMb": 94.1
         }
       }
     },
     "csharp-mutate.csharp-notest-tool": {
-      "wallMs": 5498.4602,
-      "cpuMs": 12015.625,
-      "userCpuMs": 9968.75,
-      "kernelCpuMs": 2296.875,
-      "peakWorkingSetMb": 370.8359375,
-      "peakCommitMb": 217.01953125,
-      "peakProcessCommitMb": 170.921875,
-      "processes": 5.0,
-      "toolPeakWorkingSetMb": 282.8,
-      "gc": "5/2/1",
-      "mutants": 588,
+      "wallMs": 3252.425,
+      "cpuMs": 8218.75,
+      "userCpuMs": 6843.75,
+      "kernelCpuMs": 1421.875,
+      "peakWorkingSetMb": 276.14453125,
+      "peakCommitMb": 196.12109375,
+      "peakProcessCommitMb": 196.12109375,
+      "processes": 1,
+      "toolPeakWorkingSetMb": 276.1,
+      "gc": "4/2/1",
+      "mutants": 1668,
       "engineTotal": null,
       "phases": {
-        "load (msbuild)": {
-          "ms": 2751.0,
-          "cpuMs": 1578.0,
-          "allocMb": 31.0
+        "load (cache)": {
+          "ms": 955,
+          "cpuMs": 1172,
+          "allocMb": 20.9
         },
         "bind-refs": {
-          "ms": 0.0,
-          "cpuMs": 0.0,
-          "allocMb": 0.0
+          "ms": 1,
+          "cpuMs": 0,
+          "allocMb": 0
         },
         "generate": {
-          "ms": 236.0,
-          "cpuMs": 1438.0,
-          "allocMb": 54.4
+          "ms": 373,
+          "cpuMs": 2281,
+          "allocMb": 50.9
         },
         "place": {
-          "ms": 13.0,
-          "cpuMs": 78.0,
-          "allocMb": 5.4
+          "ms": 25,
+          "cpuMs": 156,
+          "allocMb": 12.8
         },
         "emit": {
-          "ms": 534.0,
-          "cpuMs": 1703.0,
-          "allocMb": 39.1
+          "ms": 1563,
+          "cpuMs": 4281,
+          "allocMb": 140.1
         },
         "total": {
-          "ms": 5382.0,
-          "cpuMs": 10391.0,
-          "allocMb": 263.4
+          "ms": 3133,
+          "cpuMs": 8172,
+          "allocMb": 237.6
         }
       }
     },
     "csharp-calculator-msbuild-app": {
-      "wallMs": 4706.1802,
-      "cpuMs": 11328.125,
-      "userCpuMs": 8359.375,
-      "kernelCpuMs": 2968.75,
-      "peakWorkingSetMb": 680.484375,
-      "peakCommitMb": 243.546875,
-      "peakProcessCommitMb": 156.19921875,
-      "processes": 14.0,
-      "toolPeakWorkingSetMb": 199.3,
+      "wallMs": 4791.0008,
+      "cpuMs": 12609.375,
+      "userCpuMs": 9234.375,
+      "kernelCpuMs": 3234.375,
+      "peakWorkingSetMb": 726.6171875,
+      "peakCommitMb": 261.515625,
+      "peakProcessCommitMb": 156.60546875,
+      "processes": 15,
+      "toolPeakWorkingSetMb": 199.9,
       "gc": "3/1/0",
-      "mutants": 15,
+      "mutants": 29,
       "engineTotal": null,
       "phases": {
         "load (msbuild)": {
-          "ms": 1862.0,
-          "cpuMs": 1141.0,
+          "ms": 1863,
+          "cpuMs": 1141,
           "allocMb": 17.2
         },
         "bind-refs": {
-          "ms": 10.0,
-          "cpuMs": 0.0,
+          "ms": 10,
+          "cpuMs": 16,
           "allocMb": 0.3
         },
         "generate": {
-          "ms": 107.0,
-          "cpuMs": 156.0,
-          "allocMb": 7.7
+          "ms": 112,
+          "cpuMs": 125,
+          "allocMb": 8.5
         },
         "place": {
-          "ms": 2.0,
-          "cpuMs": 0.0,
-          "allocMb": 0.1
+          "ms": 2,
+          "cpuMs": 0,
+          "allocMb": 0.2
         },
         "emit": {
-          "ms": 114.0,
-          "cpuMs": 156.0,
-          "allocMb": 8.9
+          "ms": 113,
+          "cpuMs": 172,
+          "allocMb": 8.8
         },
         "coverage": {
-          "ms": 1265.0,
-          "cpuMs": 297.0,
+          "ms": 1294,
+          "cpuMs": 328,
           "allocMb": 0.5
         },
         "mutants": {
-          "ms": 795.0,
-          "cpuMs": 391.0,
-          "allocMb": 1.4
+          "ms": 873,
+          "cpuMs": 484,
+          "allocMb": 4.1
         },
         "total": {
-          "ms": 4603.0,
-          "cpuMs": 2797.0,
-          "allocMb": 54.9
+          "ms": 4686,
+          "cpuMs": 2688,
+          "allocMb": 58.4
         }
       }
     },
     "csharp-calculator-cached-app": {
-      "wallMs": 2960.7923,
-      "cpuMs": 8968.75,
-      "userCpuMs": 6671.875,
-      "kernelCpuMs": 2421.875,
-      "peakWorkingSetMb": 625.32421875,
-      "peakCommitMb": 231.2265625,
-      "peakProcessCommitMb": 156.20703125,
-      "processes": 10.0,
-      "toolPeakWorkingSetMb": 146.6,
+      "wallMs": 3235.2448,
+      "cpuMs": 9734.375,
+      "userCpuMs": 7187.5,
+      "kernelCpuMs": 2578.125,
+      "peakWorkingSetMb": 681.11328125,
+      "peakCommitMb": 244.3671875,
+      "peakProcessCommitMb": 156.2734375,
+      "processes": 11,
+      "toolPeakWorkingSetMb": 161,
       "gc": "2/1/0",
-      "mutants": 15,
+      "mutants": 29,
       "engineTotal": null,
       "phases": {
         "load (cache)": {
-          "ms": 67.0,
-          "cpuMs": 78.0,
+          "ms": 63,
+          "cpuMs": 78,
           "allocMb": 5.4
         },
         "bind-refs": {
-          "ms": 40.0,
-          "cpuMs": 47.0,
+          "ms": 38,
+          "cpuMs": 31,
           "allocMb": 1.9
         },
         "generate": {
-          "ms": 122.0,
-          "cpuMs": 156.0,
-          "allocMb": 7.9
+          "ms": 123,
+          "cpuMs": 172,
+          "allocMb": 8.7
         },
         "place": {
-          "ms": 3.0,
-          "cpuMs": 0.0,
+          "ms": 3,
+          "cpuMs": 0,
           "allocMb": 0.2
         },
         "emit": {
-          "ms": 123.0,
-          "cpuMs": 156.0,
-          "allocMb": 8.9
+          "ms": 120,
+          "cpuMs": 172,
+          "allocMb": 8.8
         },
         "coverage": {
-          "ms": 1287.0,
-          "cpuMs": 266.0,
+          "ms": 1300,
+          "cpuMs": 266,
           "allocMb": 0.5
         },
         "mutants": {
-          "ms": 816.0,
-          "cpuMs": 328.0,
-          "allocMb": 1.4
+          "ms": 1067,
+          "cpuMs": 422,
+          "allocMb": 4.1
         },
         "total": {
-          "ms": 2860.0,
-          "cpuMs": 1516.0,
-          "allocMb": 45.5
+          "ms": 3135,
+          "cpuMs": 1594,
+          "allocMb": 48.7
         }
       }
     },
     "csharp-calculator-incremental-app": {
-      "wallMs": 2079.7098,
-      "cpuMs": 2000.0,
-      "userCpuMs": 1343.75,
+      "wallMs": 2153.189,
+      "cpuMs": 2062.5,
+      "userCpuMs": 1359.375,
       "kernelCpuMs": 640.625,
-      "peakWorkingSetMb": 200.9296875,
-      "peakCommitMb": 156.203125,
-      "peakProcessCommitMb": 156.203125,
-      "processes": 3.0,
-      "toolPeakWorkingSetMb": 141.6,
-      "gc": "2/1/0",
-      "mutants": 15,
+      "peakWorkingSetMb": 204.15625,
+      "peakCommitMb": 156.3125,
+      "peakProcessCommitMb": 156.3125,
+      "processes": 3,
+      "toolPeakWorkingSetMb": 142.8,
+      "gc": "1/0/0",
+      "mutants": 29,
       "engineTotal": null,
       "phases": {
         "load (cache)": {
-          "ms": 62.0,
-          "cpuMs": 109.0,
+          "ms": 62,
+          "cpuMs": 94,
           "allocMb": 5.4
         },
         "bind-refs": {
-          "ms": 37.0,
-          "cpuMs": 31.0,
+          "ms": 38,
+          "cpuMs": 31,
           "allocMb": 1.9
         },
         "generate": {
-          "ms": 113.0,
-          "cpuMs": 141.0,
-          "allocMb": 7.9
+          "ms": 124,
+          "cpuMs": 156,
+          "allocMb": 8.7
         },
         "place": {
-          "ms": 2.0,
-          "cpuMs": 0.0,
+          "ms": 3,
+          "cpuMs": 0,
           "allocMb": 0.2
         },
         "emit": {
-          "ms": 118.0,
-          "cpuMs": 156.0,
-          "allocMb": 8.9
+          "ms": 116,
+          "cpuMs": 172,
+          "allocMb": 8.8
         },
         "coverage": {
-          "ms": 1253.0,
-          "cpuMs": 250.0,
+          "ms": 1288,
+          "cpuMs": 297,
           "allocMb": 0.5
         },
         "mutants": {
-          "ms": 0.0,
-          "cpuMs": 0.0,
-          "allocMb": 0.0
+          "ms": 0,
+          "cpuMs": 0,
+          "allocMb": 0
         },
         "total": {
-          "ms": 1982.0,
-          "cpuMs": 906.0,
-          "allocMb": 28.6
+          "ms": 2051,
+          "cpuMs": 922,
+          "allocMb": 29.5
         }
       }
     },
     "csharp-mutate.core-notest-app": {
-      "wallMs": 976.4879,
-      "cpuMs": 1875.0,
-      "userCpuMs": 1500.0,
-      "kernelCpuMs": 437.5,
-      "peakWorkingSetMb": 201.7734375,
-      "peakCommitMb": 156.2109375,
-      "peakProcessCommitMb": 156.2109375,
-      "processes": 1.0,
-      "toolPeakWorkingSetMb": 205.7,
+      "wallMs": 1035.0386,
+      "cpuMs": 2125,
+      "userCpuMs": 1671.875,
+      "kernelCpuMs": 515.625,
+      "peakWorkingSetMb": 210.45703125,
+      "peakCommitMb": 156.28125,
+      "peakProcessCommitMb": 156.28125,
+      "processes": 1,
+      "toolPeakWorkingSetMb": 214.2,
       "gc": "2/1/1",
-      "mutants": 273,
+      "mutants": 547,
       "engineTotal": null,
       "phases": {
         "load (cache)": {
-          "ms": 305.0,
-          "cpuMs": 406.0,
-          "allocMb": 18.1
+          "ms": 318,
+          "cpuMs": 328,
+          "allocMb": 18
         },
         "bind-refs": {
-          "ms": 0.0,
-          "cpuMs": 0.0,
-          "allocMb": 0.0
+          "ms": 0,
+          "cpuMs": 0,
+          "allocMb": 0
         },
         "generate": {
-          "ms": 130.0,
-          "cpuMs": 422.0,
-          "allocMb": 28.4
+          "ms": 142,
+          "cpuMs": 531,
+          "allocMb": 29.6
         },
         "place": {
-          "ms": 8.0,
-          "cpuMs": 16.0,
-          "allocMb": 2.6
+          "ms": 11,
+          "cpuMs": 31,
+          "allocMb": 4.2
         },
         "emit": {
-          "ms": 357.0,
-          "cpuMs": 844.0,
-          "allocMb": 36.5
+          "ms": 367,
+          "cpuMs": 938,
+          "allocMb": 39.8
         },
         "total": {
-          "ms": 867.0,
-          "cpuMs": 1844.0,
-          "allocMb": 88.8
+          "ms": 921,
+          "cpuMs": 2078,
+          "allocMb": 96.7
         }
       }
     },
     "csharp-mutate.csharp-notest-app": {
-      "wallMs": 4197.2172,
-      "cpuMs": 8562.5,
-      "userCpuMs": 7062.5,
-      "kernelCpuMs": 1453.125,
-      "peakWorkingSetMb": 416.7421875,
-      "peakCommitMb": 260.984375,
-      "peakProcessCommitMb": 213.77734375,
-      "processes": 5.0,
-      "toolPeakWorkingSetMb": 327.8,
-      "gc": "4/2/1",
-      "mutants": 588,
+      "wallMs": 2221.1524,
+      "cpuMs": 5312.5,
+      "userCpuMs": 4437.5,
+      "kernelCpuMs": 718.75,
+      "peakWorkingSetMb": 298.57421875,
+      "peakCommitMb": 215.921875,
+      "peakProcessCommitMb": 215.921875,
+      "processes": 1,
+      "toolPeakWorkingSetMb": 298.6,
+      "gc": "3/2/1",
+      "mutants": 1668,
       "engineTotal": null,
       "phases": {
-        "load (msbuild)": {
-          "ms": 2547.0,
-          "cpuMs": 1438.0,
-          "allocMb": 31.1
+        "load (cache)": {
+          "ms": 397,
+          "cpuMs": 500,
+          "allocMb": 20.9
         },
         "bind-refs": {
-          "ms": 0.0,
-          "cpuMs": 0.0,
-          "allocMb": 0.0
+          "ms": 0,
+          "cpuMs": 0,
+          "allocMb": 0
         },
         "generate": {
-          "ms": 207.0,
-          "cpuMs": 1016.0,
-          "allocMb": 55.7
+          "ms": 189,
+          "cpuMs": 1156,
+          "allocMb": 65
         },
         "place": {
-          "ms": 8.0,
-          "cpuMs": 0.0,
-          "allocMb": 5.4
+          "ms": 15,
+          "cpuMs": 94,
+          "allocMb": 12.9
         },
         "emit": {
-          "ms": 298.0,
-          "cpuMs": 1188.0,
-          "allocMb": 39.0
+          "ms": 1402,
+          "cpuMs": 3406,
+          "allocMb": 140.6
         },
         "total": {
-          "ms": 4075.0,
-          "cpuMs": 7047.0,
-          "allocMb": 276.2
+          "ms": 2095,
+          "cpuMs": 5250,
+          "allocMb": 252
         }
       }
     },
     "js-js-calculator-babel": {
-      "wallMs": 7704.3708,
-      "cpuMs": 27687.5,
-      "userCpuMs": 20781.25,
-      "kernelCpuMs": 6640.625,
-      "peakWorkingSetMb": 1763.24609375,
-      "peakCommitMb": 1856.0390625,
-      "peakProcessCommitMb": 176.65234375,
-      "processes": 48.0,
+      "wallMs": 8008.3066,
+      "cpuMs": 30078.125,
+      "userCpuMs": 22093.75,
+      "kernelCpuMs": 8015.625,
+      "peakWorkingSetMb": 1779.19921875,
+      "peakCommitMb": 1859.72265625,
+      "peakProcessCommitMb": 177.17578125,
+      "processes": 55,
       "toolPeakWorkingSetMb": 50.8,
       "gc": "1/0/0",
-      "mutants": 34,
+      "mutants": 46,
       "engineTotal": null,
       "phases": {
         "analyze": {
-          "ms": 182.0,
-          "cpuMs": 16.0,
+          "ms": 189,
+          "cpuMs": 31,
           "allocMb": 0.2
         },
         "coverage": {
-          "ms": 696.0,
-          "cpuMs": 31.0,
+          "ms": 717,
+          "cpuMs": 78,
           "allocMb": 0.2
         },
         "mutants": {
-          "ms": 6582.0,
-          "cpuMs": 531.0,
-          "allocMb": 10.2
+          "ms": 6887,
+          "cpuMs": 547,
+          "allocMb": 10.3
         },
         "total": {
-          "ms": 7621.0,
-          "cpuMs": 734.0,
-          "allocMb": 11.7
+          "ms": 7923,
+          "cpuMs": 844,
+          "allocMb": 11.9
         }
       }
     },
     "js-js-calculator-rust": {
-      "wallMs": 7674.8663,
-      "cpuMs": 27265.625,
-      "userCpuMs": 20437.5,
-      "kernelCpuMs": 7015.625,
-      "peakWorkingSetMb": 1754.1640625,
-      "peakCommitMb": 1851.43359375,
-      "peakProcessCommitMb": 175.546875,
-      "processes": 57.0,
-      "toolPeakWorkingSetMb": 50.9,
+      "wallMs": 8029.0784,
+      "cpuMs": 29359.375,
+      "userCpuMs": 21671.875,
+      "kernelCpuMs": 7734.375,
+      "peakWorkingSetMb": 1768.75390625,
+      "peakCommitMb": 1854.16015625,
+      "peakProcessCommitMb": 176.15625,
+      "processes": 64,
+      "toolPeakWorkingSetMb": 51.1,
       "gc": "1/0/0",
-      "mutants": 34,
+      "mutants": 46,
       "engineTotal": null,
       "phases": {
         "analyze": {
-          "ms": 178.0,
-          "cpuMs": 16.0,
+          "ms": 186,
+          "cpuMs": 31,
           "allocMb": 0.2
         },
         "coverage": {
-          "ms": 705.0,
-          "cpuMs": 31.0,
+          "ms": 711,
+          "cpuMs": 47,
           "allocMb": 0.2
         },
         "mutants": {
-          "ms": 6564.0,
-          "cpuMs": 469.0,
-          "allocMb": 10.4
+          "ms": 6917,
+          "cpuMs": 625,
+          "allocMb": 10.3
         },
         "total": {
-          "ms": 7593.0,
-          "cpuMs": 734.0,
-          "allocMb": 11.8
+          "ms": 7942,
+          "cpuMs": 844,
+          "allocMb": 11.9
         }
       }
     },
     "js-jest-calculator-babel": {
-      "wallMs": 9591.5706,
-      "cpuMs": 42218.75,
-      "userCpuMs": 34203.125,
-      "kernelCpuMs": 8218.75,
-      "peakWorkingSetMb": 3162.32421875,
-      "peakCommitMb": 3526.99609375,
-      "peakProcessCommitMb": 835.09375,
-      "processes": 10.0,
-      "toolPeakWorkingSetMb": 48.0,
+      "wallMs": 9535.5914,
+      "cpuMs": 44890.625,
+      "userCpuMs": 36406.25,
+      "kernelCpuMs": 9453.125,
+      "peakWorkingSetMb": 3161.828125,
+      "peakCommitMb": 3519.3359375,
+      "peakProcessCommitMb": 806.4765625,
+      "processes": 10,
+      "toolPeakWorkingSetMb": 48.1,
       "gc": "0/0/0",
-      "mutants": 34,
+      "mutants": 46,
       "engineTotal": null,
       "phases": {
         "analyze": {
-          "ms": 183.0,
-          "cpuMs": 31.0,
-          "allocMb": 0.2
+          "ms": 183,
+          "cpuMs": 16,
+          "allocMb": 0.3
         },
         "coverage": {
-          "ms": 1444.0,
-          "cpuMs": 47.0,
+          "ms": 1420,
+          "cpuMs": 62,
           "allocMb": 0.2
         },
         "mutants": {
-          "ms": 7742.0,
-          "cpuMs": 406.0,
-          "allocMb": 5.5
+          "ms": 7657,
+          "cpuMs": 484,
+          "allocMb": 5.6
         },
         "total": {
-          "ms": 9505.0,
-          "cpuMs": 688.0,
-          "allocMb": 7.0
+          "ms": 9409,
+          "cpuMs": 750,
+          "allocMb": 7.1
         }
       }
     },
     "js-jest-calculator-rust": {
-      "wallMs": 9442.9317,
-      "cpuMs": 41765.625,
-      "userCpuMs": 33718.75,
-      "kernelCpuMs": 8046.875,
-      "peakWorkingSetMb": 3134.078125,
-      "peakCommitMb": 3473.11328125,
-      "peakProcessCommitMb": 799.7578125,
-      "processes": 19.0,
-      "toolPeakWorkingSetMb": 47.7,
+      "wallMs": 9611.1662,
+      "cpuMs": 44718.75,
+      "userCpuMs": 36187.5,
+      "kernelCpuMs": 8578.125,
+      "peakWorkingSetMb": 3154.875,
+      "peakCommitMb": 3530.44921875,
+      "peakProcessCommitMb": 825.9453125,
+      "processes": 19,
+      "toolPeakWorkingSetMb": 48.2,
       "gc": "0/0/0",
-      "mutants": 34,
+      "mutants": 46,
       "engineTotal": null,
       "phases": {
         "analyze": {
-          "ms": 182.0,
-          "cpuMs": 31.0,
+          "ms": 178,
+          "cpuMs": 31,
           "allocMb": 0.2
         },
         "coverage": {
-          "ms": 1396.0,
-          "cpuMs": 47.0,
+          "ms": 1408,
+          "cpuMs": 47,
           "allocMb": 0.2
         },
         "mutants": {
-          "ms": 7658.0,
-          "cpuMs": 438.0,
-          "allocMb": 5.4
+          "ms": 7732,
+          "cpuMs": 438,
+          "allocMb": 5.5
         },
         "total": {
-          "ms": 9359.0,
-          "cpuMs": 656.0,
-          "allocMb": 6.9
+          "ms": 9496,
+          "cpuMs": 734,
+          "allocMb": 7
         }
       }
     },
     "engine-vitest-dist-babel": {
-      "wallMs": 23522.9169,
-      "cpuMs": 27015.625,
-      "userCpuMs": 26453.125,
-      "kernelCpuMs": 484.375,
-      "peakWorkingSetMb": 754.140625,
-      "peakCommitMb": 834.984375,
-      "peakProcessCommitMb": 834.984375,
-      "processes": 1.0,
+      "wallMs": 41381.9889,
+      "cpuMs": 46593.75,
+      "userCpuMs": 45578.125,
+      "kernelCpuMs": 1140.625,
+      "peakWorkingSetMb": 1242.90234375,
+      "peakCommitMb": 1317.3359375,
+      "peakProcessCommitMb": 1317.3359375,
+      "processes": 1,
       "toolPeakWorkingSetMb": null,
       "gc": null,
       "mutants": null,
       "engineTotal": {
-        "mutants": 52020.0,
-        "json_bytes": 28488357.0,
-        "ms": 22870.0,
-        "max_rss_kb": 842244.0
+        "json_bytes": 48542445,
+        "max_rss_kb": 1287220,
+        "ms": 43091.6,
+        "mutants": 83098
       },
       "phases": {
         "find-files": {
-          "ms": 25.8,
-          "cpuMs": 48.0,
+          "ms": 26.8,
+          "cpuMs": 62,
           "allocMb": 29.3
         },
         "analyze": {
-          "ms": 21748.6,
-          "cpuMs": 23203.0,
-          "allocMb": 4960.8
+          "ms": 38179.7,
+          "cpuMs": 39766,
+          "allocMb": 8275.3
         },
         "place": {
-          "ms": 1131.1,
-          "cpuMs": 2000.0,
-          "allocMb": 900.7
+          "ms": 2184.3,
+          "cpuMs": 3984,
+          "allocMb": 1759
         },
         "write-json": {
-          "ms": 131.8,
-          "cpuMs": 188.0,
-          "allocMb": 0.0
+          "ms": 243.8,
+          "cpuMs": 422,
+          "allocMb": 109.6
         }
       }
     },
     "engine-vitest-dist-rust": {
-      "wallMs": 855.5864,
-      "cpuMs": 843.75,
-      "userCpuMs": 718.75,
-      "kernelCpuMs": 125.0,
-      "peakWorkingSetMb": 154.0390625,
-      "peakCommitMb": 163.78125,
-      "peakProcessCommitMb": 163.78125,
-      "processes": 1.0,
+      "wallMs": 1340.6163,
+      "cpuMs": 1312.5,
+      "userCpuMs": 1125,
+      "kernelCpuMs": 203.125,
+      "peakWorkingSetMb": 248.87109375,
+      "peakCommitMb": 274.75,
+      "peakProcessCommitMb": 274.75,
+      "processes": 1,
       "toolPeakWorkingSetMb": null,
       "gc": null,
       "mutants": null,
       "engineTotal": {
-        "allocations": 7317283.0,
-        "allocated_bytes": 582281993.0,
-        "peak_live_bytes": 135713755.0,
-        "ms": 784.8
+        "peak_live_bytes": 231346880,
+        "allocated_bytes": 1149162524,
+        "ms": 1262.6,
+        "allocations": 11011747
       },
       "phases": {
         "find-files": {
-          "ms": 1.5,
+          "ms": 1.6,
           "allocMb": 0.5,
-          "allocations": 3170.0
+          "allocations": 3170
         },
         "analyze": {
-          "ms": 426.6,
-          "allocMb": 175.7,
-          "allocations": 4344638.0
+          "ms": 605.4,
+          "allocMb": 263.6,
+          "allocations": 6287633
         },
         "place": {
-          "ms": 225.4,
-          "allocMb": 370.4,
-          "allocations": 2969311.0
+          "ms": 398.5,
+          "allocMb": 819.6,
+          "allocations": 4720780
         },
         "write-json": {
-          "ms": 131.8,
-          "allocMb": 8.7,
-          "allocations": 141.0
+          "ms": 223.6,
+          "allocMb": 12.2,
+          "allocations": 141
         }
       }
     },
     "engine-js-calculator-babel": {
-      "wallMs": 201.3474,
-      "cpuMs": 218.75,
-      "userCpuMs": 156.25,
-      "kernelCpuMs": 62.5,
-      "peakWorkingSetMb": 68.4140625,
-      "peakCommitMb": 49.71875,
-      "peakProcessCommitMb": 49.71875,
-      "processes": 1.0,
+      "wallMs": 211.5624,
+      "cpuMs": 203.125,
+      "userCpuMs": 125,
+      "kernelCpuMs": 78.125,
+      "peakWorkingSetMb": 69.48828125,
+      "peakCommitMb": 49.97265625,
+      "peakProcessCommitMb": 49.97265625,
+      "processes": 1,
       "toolPeakWorkingSetMb": null,
       "gc": null,
       "mutants": null,
       "engineTotal": {
-        "mutants": 34.0,
-        "json_bytes": 13107.0,
-        "ms": 50.9,
-        "max_rss_kb": 71092.0
+        "json_bytes": 17741,
+        "max_rss_kb": 71172,
+        "ms": 53.4,
+        "mutants": 46
       },
       "phases": {
         "find-files": {
-          "ms": 8.3,
-          "cpuMs": 16.0,
-          "allocMb": 17.0
+          "ms": 8.1,
+          "cpuMs": 0,
+          "allocMb": 16.9
         },
         "analyze": {
-          "ms": 21.3,
-          "cpuMs": 16.0,
-          "allocMb": 4.6
+          "ms": 23.1,
+          "cpuMs": 31,
+          "allocMb": 4.7
         },
         "place": {
-          "ms": 6.8,
-          "cpuMs": 15.0,
-          "allocMb": 0.0
+          "ms": 7.4,
+          "cpuMs": 16,
+          "allocMb": 0
         },
         "write-json": {
           "ms": 0.1,
-          "cpuMs": 0.0,
-          "allocMb": 2.8
+          "cpuMs": 0,
+          "allocMb": 3.1
         }
       }
     },
     "engine-js-calculator-rust": {
-      "wallMs": 17.7154,
+      "wallMs": 19.5692,
       "cpuMs": 15.625,
-      "userCpuMs": 0.0,
-      "kernelCpuMs": 0.0,
-      "peakWorkingSetMb": 0.0,
-      "peakCommitMb": 0.98828125,
-      "peakProcessCommitMb": 0.98828125,
-      "processes": 1.0,
+      "userCpuMs": 15.625,
+      "kernelCpuMs": 0,
+      "peakWorkingSetMb": 0,
+      "peakCommitMb": 0.98046875,
+      "peakProcessCommitMb": 0.98046875,
+      "processes": 1,
       "toolPeakWorkingSetMb": null,
       "gc": null,
       "mutants": null,
       "engineTotal": {
-        "allocations": 6715.0,
-        "allocated_bytes": 654992.0,
-        "peak_live_bytes": 141306.0,
-        "ms": 2.3
+        "peak_live_bytes": 141306,
+        "allocated_bytes": 695794,
+        "ms": 2.7,
+        "allocations": 7832
       },
       "phases": {
         "find-files": {
-          "ms": 1.4,
+          "ms": 1.3,
           "allocMb": 0.4,
-          "allocations": 2844.0
+          "allocations": 2844
         },
         "analyze": {
-          "ms": 0.6,
+          "ms": 0.7,
           "allocMb": 0.1,
-          "allocations": 2653.0
+          "allocations": 3347
         },
         "place": {
-          "ms": 0.1,
+          "ms": 0.2,
           "allocMb": 0.1,
-          "allocations": 1191.0
+          "allocations": 1614
         },
         "write-json": {
           "ms": 0.1,
-          "allocMb": 0.0,
-          "allocations": 4.0
+          "allocMb": 0,
+          "allocations": 4
         }
       }
     }

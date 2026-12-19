@@ -79,7 +79,8 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework)
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
         TestCoverage adds = coverage.Tests.Single(t => t.DisplayName.EndsWith("adds", StringComparison.Ordinal));
         Assert.StartsWith("test/calc.test.ts > calc", adds.DisplayName, StringComparison.Ordinal);
-        Assert.Equal(result.Mutants.Where(m => m.Location.StartLine == 2).Select(m => m.Id), adds.CoveredMutantIds);
+        // add() on lines 1 to 3: its body and its sum.
+        Assert.Equal(result.Mutants.Where(m => m.Location.StartLine is >= 1 and <= 3).Select(m => m.Id), adds.CoveredMutantIds);
         Assert.NotNull(adds.Fingerprint);
         Assert.Equal(Path.Combine(_sample, "test", "calc.test.ts"), adds.SourceFile, ignoreCase: OperatingSystem.IsWindows());
         // LIMIT = 2 * 50 runs when the module is imported, before any test.
@@ -124,11 +125,13 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework)
 
         CoverageResult coverage = await second.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
-        // add() holds only an arithmetic mutant, so nothing is reached. describe(0) reaches the condition on line 24
-        // (not its 'negative' string, which is not returned) and everything on line 25.
-        Assert.Empty(coverage.Tests.Single(t => t.DisplayName.EndsWith("adds", StringComparison.Ordinal)).CoveredMutantIds);
+        // Without its arithmetic mutant add() reaches only its body. describe(0) reaches its body (line 23), the
+        // condition on line 24 (not its 'negative' string, which is not returned) and everything on line 25.
         Assert.Equal(
-            filtered.Mutants.Where(m => (m.Location.StartLine == 24 && m.MutatorId != "string.to-empty") || m.Location.StartLine == 25).Select(m => m.Id).Order(),
+            filtered.Mutants.Where(m => m.Location.StartLine == 1).Select(m => m.Id),
+            coverage.Tests.Single(t => t.DisplayName.EndsWith("adds", StringComparison.Ordinal)).CoveredMutantIds);
+        Assert.Equal(
+            filtered.Mutants.Where(m => m.Location.StartLine == 23 || (m.Location.StartLine == 24 && m.MutatorId != "string.to-empty") || m.Location.StartLine == 25).Select(m => m.Id).Order(),
             coverage.Tests.Single(t => t.DisplayName.EndsWith("describes zero", StringComparison.Ordinal)).CoveredMutantIds.Order());
     }
 

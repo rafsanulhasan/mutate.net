@@ -132,6 +132,19 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
 
+The JavaScript/TypeScript set (`dotnet mutate list-mutators --language javascript`) covers what StrykerJS mutates.
+The Babel and the Rust engine find the same mutants:
+
+| Group | Examples |
+| --- | --- |
+| Operators | arithmetic, relational, equality, logical, bitwise and assignment swaps, as in C# |
+| Conditions | the condition of `if`, `while`, `do`, `for` and `?:`, and any comparison or `&&`/`\|\|` → `true`, `false` |
+| Unary | `++` ↔ `--`, `!x` → `x`, `-x` → `x`, `+x` → `-x`, `~x` → `x` |
+| Literals | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, `` `text` `` → ``` `` ```, `[a]` → `[]`, `[]` → `["mutate.net"]`, `{ a: 1 }` → `{}` |
+| Calls | `some` ↔ `every`, `startsWith` ↔ `endsWith`, `min` ↔ `max`, ...; `xs.filter(f)`, `xs.sort()`, `s.trim()`, `xs.slice(1)` → the receiver; `a?.b` → `a.b` |
+| Functions | `() => x` → `() => undefined` |
+| Statements and blocks | remove a call, assignment, increment, `return;`, `throw`, `break` or `continue`; empty a function, `if`, `else`, loop or `try` body |
+
 ## Repository layout
 
 | Path | What it is |
@@ -163,26 +176,27 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 ## Benchmarks
 
 Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
-DDR4-3200, NVMe SSD, Windows 11 Pro. The tools' mutator sets differ, so their mutant counts differ.
+DDR4-3200, NVMe SSD, Windows 11 Pro. The tools' mutator sets differ; mutate.net generates at least as many
+mutants as Stryker on each project.
 
 | Project | mutate.net | Stryker.NET / StrykerJS |
 | --- | ---: | ---: |
-| C#, Calculator sample | 6.0 s, 15 mutants, 652 MB | 10.3 s, 26 mutants, 703 MB |
-| C#, Mutate.Core with its tests | 5.6 s, 273 mutants, 794 MB | 28.5 s, 534 mutants, 6.90 GB |
-| TypeScript on Vitest, Babel engine | 7.7 s, 34 mutants, 1.72 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Vitest, Rust engine | 7.7 s, 34 mutants, 1.71 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Jest, Babel engine | 9.6 s, 34 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
-| TypeScript on Jest, Rust engine | 9.4 s, 34 mutants, 3.06 GB | 13.9 s, 45 mutants, 5.91 GB |
+| C#, Calculator sample | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
+| C#, Mutate.Core with its tests | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
+| TypeScript on Vitest, Babel engine | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Vitest, Rust engine | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Jest, Babel engine | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
+| TypeScript on Jest, Rust engine | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates; the
 engine only matters on large code bases:
 
-| Engine alone, Vitest's 65-file bundle (52,020 mutants) | Wall time | CPU time | Allocated | Peak memory |
+| Engine alone, Vitest's 65-file bundle (83,098 mutants) | Wall time | CPU time | Allocated | Peak memory |
 | --- | ---: | ---: | ---: | ---: |
-| Babel engine (Node.js) | 23.5 s | 27.0 s | 5.75 GB | 754 MB |
-| Rust engine (oxc) | 0.86 s | 0.84 s | 555 MB | 154 MB |
+| Babel engine (Node.js) | 41.4 s | 46.6 s | 9.93 GB | 1.21 GB |
+| Rust engine (oxc) | 1.34 s | 1.31 s | 1.07 GB | 249 MB |
 
-That is about 27 times faster with a tenth of the allocations. CPU time, allocations per phase, build times, the
+That is about 30 times faster with a ninth of the allocations. CPU time, allocations per phase, build times, the
 test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Roadmap
@@ -196,7 +210,7 @@ test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.
 - **M5: Jest.** The same engine drives Jest through in-band `runCLI` calls.
   See [docs/milestones/m5.md](docs/milestones/m5.md).
 - **M6: the JavaScript engine in Rust (opt-in).** `rust/mutate-js-core` finds and places the same mutants as
-  the Babel engine with oxc, about 27x faster. See [docs/milestones/m6.md](docs/milestones/m6.md).
+  the Babel engine with oxc, about 30x faster. See [docs/milestones/m6.md](docs/milestones/m6.md).
 - **Next:** ship the Rust engine with the tool, then Rust, Go and Python projects on the same core, and
   their benchmarks next to those languages' own mutation tools.
 

@@ -54,6 +54,11 @@ const methodSwaps = {
   at: 'slice',
 };
 
+/** Methods whose call can be dropped, leaving the receiver: xs.sort() to xs. */
+const removableMethods = new Set(['filter', 'reverse', 'sort', 'slice', 'trim', 'substring', 'substr']);
+
+const booleanOperators = new Set(['==', '!=', '===', '!==', '<', '<=', '>', '>=']);
+
 const clone = (node) => t.cloneNode(node, true, true);
 
 /** Every mutator id with its description, for `list-mutators` and validation. */
@@ -73,10 +78,19 @@ export const catalog = [
   { id: 'string.to-empty', description: '"text" to ""' },
   { id: 'string.empty-to-text', description: '"" to "mutate.net"' },
   { id: 'string.template-to-empty', description: '`text` to ``' },
+  { id: 'unary.plus-to-minus', description: '+x to -x' },
   { id: 'array.to-empty', description: '[a, b] to []' },
+  { id: 'array.empty-to-filled', description: '[] to ["mutate.net"]' },
+  { id: 'object.to-empty', description: '{ a: 1 } to {}' },
+  { id: 'optional.removal', description: 'a?.b to a.b' },
+  { id: 'arrow.to-undefined', description: '() => x to () => undefined' },
   { id: 'method.swap', description: 'some/every, startsWith/endsWith, min/max, ... swapped' },
   { id: 'method.filter-removal', description: 'xs.filter(f) to xs' },
+  { id: 'method.removal', description: 'xs.sort(), s.trim(), xs.slice(1), ... to the receiver' },
   { id: 'statement.call-removal', description: 'remove a call statement' },
+  { id: 'statement.expression-removal', description: 'remove an assignment or increment statement' },
+  { id: 'statement.jump-removal', description: 'remove return;, throw, break or continue' },
+  { id: 'block.removal', description: 'empty a function, if, else, loop or try body' },
 ];
 
 /**
@@ -108,6 +122,7 @@ export function expressionMutations(path) {
         out.push({ id: 'unary.negate-removal', replacement: (n) => clone(n.argument) });
       }
       if (node.operator === '~') out.push({ id: 'unary.bitwise-not-removal', replacement: (n) => clone(n.argument) });
+      if (node.operator === '+') out.push({ id: 'unary.plus-to-minus', replacement: (n) => ({ ...clone(n), operator: '-' }) });
       break;
     case 'UpdateExpression':
       out.push({
@@ -129,9 +144,17 @@ export function expressionMutations(path) {
       break;
     case 'ArrayExpression':
       if (node.elements.length > 0) out.push({ id: 'array.to-empty', replacement: () => t.arrayExpression([]) });
+      else out.push({ id: 'array.empty-to-filled', replacement: () => t.arrayExpression([t.stringLiteral('mutate.net')]) });
+      break;
+    case 'ObjectExpression':
+      if (node.properties.length > 0) out.push({ id: 'object.to-empty', replacement: () => t.objectExpression([]) });
+      break;
+    case 'OptionalMemberExpression':
+      out.push(...optionalMutations(node));
       break;
     case 'CallExpression':
     case 'OptionalCallExpression': {
+      if (node.type === 'OptionalCallExpression') out.push(...optionalMutations(node));
       const callee = node.callee;
       const isMember = t.isMemberExpression(callee) || t.isOptionalMemberExpression(callee);
       if (isMember && !callee.computed && t.isIdentifier(callee.property)) {
@@ -150,8 +173,8 @@ export function expressionMutations(path) {
             });
           }
         }
-        if (name === 'filter' && node.type === 'CallExpression' && !t.isSuper(callee.object)) {
-          out.push({ id: 'method.filter-removal', replacement: (n) => clone(n.callee.object) });
+        if (removableMethods.has(name) && node.type === 'CallExpression' && !t.isSuper(callee.object)) {
+          out.push({ id: name === 'filter' ? 'method.filter-removal' : 'method.removal', replacement: (n) => clone(n.callee.object) });
         }
       }
       break;
@@ -164,17 +187,65 @@ export function expressionMutations(path) {
   const parent = path.parent;
   const isTest = (t.isIfStatement(parent) || t.isWhileStatement(parent) || t.isDoWhileStatement(parent)
     || t.isForStatement(parent) || t.isConditionalExpression(parent)) && path.key === 'test';
-  if (isTest && !t.isBooleanLiteral(node)) {
+  // So can a comparison or a logical expression anywhere else.
+  const isBoolean = (t.isBinaryExpression(node) && booleanOperators.has(node.operator))
+    || (t.isLogicalExpression(node) && node.operator !== '??');
+  if ((isTest || isBoolean) && !t.isBooleanLiteral(node)) {
     out.push({ id: 'cond.to-true', replacement: () => t.booleanLiteral(true) });
     out.push({ id: 'cond.to-false', replacement: () => t.booleanLiteral(false) });
+  }
+
+  // An arrow function's expression body can give nothing back.
+  if (t.isArrowFunctionExpression(parent) && path.key === 'body' && !t.isIdentifier(node, { name: 'undefined' })) {
+    out.push({ id: 'arrow.to-undefined', replacement: () => t.identifier('undefined') });
   }
 
   return out;
 }
 
-/** Mutations for a statement: removing a call made for its side effects. */
+/** One optional.removal per ?. in the chain, innermost first so they come in source order. */
+function optionalMutations(node) {
+  return optionalLinks(node).map((link) => ({ id: 'optional.removal', replacement: (n) => withoutOptional(n, link) }));
+}
+
+/** The links of an optional chain that are optional, in source order (innermost first). */
+function optionalLinks(node) {
+  const links = [];
+  for (let n = node, depth = 0; t.isOptionalMemberExpression(n) || t.isOptionalCallExpression(n); n = n.object ?? n.callee, depth++) {
+    if (n.optional) links.unshift(depth);
+  }
+
+  return links;
+}
+
+/** A copy of the chain with the ?. of the link `depth` steps below the top made plain. */
+function withoutOptional(node, depth) {
+  const copy = clone(node);
+  let n = copy;
+  for (let i = 0; i < depth; i++) n = n.object ?? n.callee;
+  n.optional = false;
+  return copy;
+}
+
+const loopTypes = new Set(['WhileStatement', 'DoWhileStatement', 'ForStatement', 'ForInStatement', 'ForOfStatement']);
+
+/**
+ * True for the only statement of a body block that is itself removed by block.removal, so the two would be the same
+ * mutant. The block mutant is kept, as StrykerJS reports it as a BlockStatement.
+ */
+function isSoleStatementOfRemovedBlock(path) {
+  const block = path.parentPath;
+  return !!block && t.isBlockStatement(block.node) && block.node.body.length === 1
+    && !block.node.directives?.length && !!block.parent && isBodyBlock(block);
+}
+
+/**
+ * Mutations for a statement: removing a call made for its side effects, an assignment or increment, a jump, or the
+ * whole body of a function, if, else, loop or try.
+ */
 export function statementMutations(path) {
   const node = path.node;
+  if (!t.isBlockStatement(node) && isSoleStatementOfRemovedBlock(path)) return [];
   if (t.isExpressionStatement(node) && (t.isCallExpression(node.expression) || t.isAwaitExpression(node.expression) && t.isCallExpression(node.expression.argument))) {
     const call = t.isAwaitExpression(node.expression) ? node.expression.argument : node.expression;
     // super() must run in a derived constructor.
@@ -182,5 +253,28 @@ export function statementMutations(path) {
     return [{ id: 'statement.call-removal', replacement: () => t.emptyStatement() }];
   }
 
+  if (t.isExpressionStatement(node) && (t.isAssignmentExpression(node.expression) || t.isUpdateExpression(node.expression))) {
+    return [{ id: 'statement.expression-removal', replacement: () => t.emptyStatement() }];
+  }
+
+  if (t.isThrowStatement(node) || t.isBreakStatement(node) || t.isContinueStatement(node) || (t.isReturnStatement(node) && !node.argument)) {
+    return [{ id: 'statement.jump-removal', replacement: () => t.emptyStatement() }];
+  }
+
+  if (t.isBlockStatement(node) && node.body.length > 0 && path.parent && isBodyBlock(path)) {
+    if (node.directives?.length) return [];
+    return [{ id: 'block.removal', replacement: () => t.emptyStatement() }];
+  }
+
   return [];
+}
+
+/** True for the body of a function, if, else, loop, try, catch or finally. */
+function isBodyBlock(path) {
+  const { parent, key } = path;
+  if (t.isFunction(parent)) return key === 'body';
+  if (t.isIfStatement(parent)) return key === 'consequent' || key === 'alternate';
+  if (loopTypes.has(parent.type)) return key === 'body';
+  if (t.isTryStatement(parent)) return key === 'block' || key === 'finalizer';
+  return t.isCatchClause(parent) && key === 'body';
 }

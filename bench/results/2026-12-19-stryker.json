@@ -23,7 +23,7 @@
     "name": "stryker-net-calculator",
     "runs": 5,
     "wallMs": 10307.8432,
-    "cpuMs": 21625.0,
+    "cpuMs": 21625,
     "peakWorkingSetMb": 702.7109375,
     "peakCommitMb": 217.51171875,
     "processes": 42,
@@ -42,10 +42,10 @@
   {
     "name": "mutate-mutate.core-tests",
     "runs": 5,
-    "wallMs": 5589.1942,
-    "cpuMs": 18734.375,
-    "peakWorkingSetMb": 793.82421875,
-    "peakCommitMb": 355.90234375,
+    "wallMs": 11005.9726,
+    "cpuMs": 38015.625,
+    "peakWorkingSetMb": 2805.671875,
+    "peakCommitMb": 2473.91796875,
     "processes": 10,
     "exit": 0
   }

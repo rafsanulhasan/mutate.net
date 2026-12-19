@@ -175,20 +175,7 @@ impl<'a> Collector<'a, '_> {
     }
 
     fn collect(&mut self, kind: AstKind<'a>) {
-        if let AstKind::ExpressionStatement(statement) = kind {
-            let call = match &statement.expression {
-                Expression::CallExpression(call) => Some(call),
-                Expression::AwaitExpression(a) => match &a.argument {
-                    Expression::CallExpression(call) => Some(call),
-                    _ => None,
-                },
-                _ => None,
-            };
-            // super() must run in a derived constructor.
-            if call.is_some_and(|c| !c.callee.is_super()) {
-                self.push("statement.call-removal", SiteKind::Statement, statement.span, Vec::new());
-            }
-
+        if self.statement_mutations(kind) {
             return;
         }
 
@@ -237,6 +224,14 @@ impl<'a> Collector<'a, '_> {
                     // Drop the operator only: the argument keeps any parentheses around it.
                     self.push(id, SiteKind::Expression, span, vec![Edit { start: span.start, end: span.start + 1, text: String::new() }]);
                 }
+                if e.operator == UnaryOperator::UnaryPlus {
+                    self.push(
+                        "unary.plus-to-minus",
+                        SiteKind::Expression,
+                        span,
+                        vec![Edit { start: span.start, end: span.start + 1, text: "-".to_string() }],
+                    );
+                }
             }
             AstKind::UpdateExpression(e) => {
                 let (id, to) = match e.operator {
@@ -265,18 +260,172 @@ impl<'a> Collector<'a, '_> {
                 }
             }
             AstKind::ArrayExpression(a) => {
-                if !a.elements.is_empty() {
+                if a.elements.is_empty() {
+                    self.push("array.empty-to-filled", SiteKind::Expression, span, whole("[\"mutate.net\"]"));
+                } else {
                     self.push("array.to-empty", SiteKind::Expression, span, whole("[]"));
                 }
             }
-            AstKind::CallExpression(call) => self.call_mutations(call, span),
+            AstKind::ObjectExpression(o) => {
+                if !o.properties.is_empty() {
+                    self.push("object.to-empty", SiteKind::Expression, span, whole("{}"));
+                }
+            }
+            AstKind::StaticMemberExpression(_) | AstKind::ComputedMemberExpression(_) | AstKind::PrivateFieldExpression(_) => {
+                self.optional_mutations(&kind, span);
+            }
+            AstKind::CallExpression(call) => {
+                self.optional_mutations(&kind, span);
+                self.call_mutations(call, span);
+            }
             _ => {}
         }
 
-        // A condition that decides control flow can be forced either way.
-        if self.is_test(span) && !matches!(kind, AstKind::BooleanLiteral(_)) {
+        // A condition that decides control flow can be forced either way, and so can a comparison or a logical
+        // expression anywhere else.
+        let is_boolean = match kind {
+            AstKind::BinaryExpression(e) => BOOLEAN_OPERATORS.contains(&e.operator.as_str()),
+            AstKind::LogicalExpression(e) => e.operator.as_str() != "??",
+            _ => false,
+        };
+        if (self.is_test(span) || is_boolean) && !matches!(kind, AstKind::BooleanLiteral(_)) {
             self.push("cond.to-true", SiteKind::Expression, span, whole("true"));
             self.push("cond.to-false", SiteKind::Expression, span, whole("false"));
+        }
+
+        // An arrow function's expression body can give nothing back.
+        // The call or member that is a whole optional chain stands for the chain.
+        let (body_parent, body_span) = match self.parent() {
+            Some(AstKind::ChainExpression(chain)) => (self.stack.len().checked_sub(2).map(|i| &self.stack[i]), chain.span),
+            parent => (parent, span),
+        };
+        let is_arrow_body = matches!(body_parent, Some(AstKind::ArrowFunctionExpression(a))
+            if !matches!(a.body, ArrowFunctionBody::FunctionBody(_)) && a.body.span() == body_span);
+        let is_undefined = matches!(kind, AstKind::IdentifierReference(id) if id.name == "undefined");
+        if is_arrow_body && !is_undefined {
+            self.push("arrow.to-undefined", SiteKind::Expression, span, whole("undefined"));
+        }
+    }
+
+    /// Mutations for a statement: removing a call made for its side effects, an assignment or increment, a jump, or
+    /// the whole body of a function, if, else, loop or try. True when `kind` is an expression statement, which has no
+    /// expression mutants of its own.
+    fn statement_mutations(&mut self, kind: AstKind<'a>) -> bool {
+        let span = kind.span();
+        let id = match kind {
+            AstKind::ExpressionStatement(statement) => {
+                let call = match &statement.expression {
+                    Expression::CallExpression(call) => Some(call),
+                    Expression::AwaitExpression(a) => match &a.argument {
+                        Expression::CallExpression(call) => Some(call),
+                        _ => None,
+                    },
+                    _ => None,
+                };
+                let id = match call {
+                    // super() must run in a derived constructor.
+                    Some(c) if c.callee.is_super() => None,
+                    Some(_) => Some("statement.call-removal"),
+                    None if matches!(statement.expression, Expression::AssignmentExpression(_) | Expression::UpdateExpression(_)) => {
+                        Some("statement.expression-removal")
+                    }
+                    None => None,
+                };
+                if let Some(id) = id
+                    && !self.is_sole_statement_of_removed_block(span)
+                {
+                    self.push(id, SiteKind::Statement, span, Vec::new());
+                }
+
+                return true;
+            }
+            AstKind::ThrowStatement(_) | AstKind::BreakStatement(_) | AstKind::ContinueStatement(_) => "statement.jump-removal",
+            AstKind::ReturnStatement(r) if r.argument.is_none() => "statement.jump-removal",
+            AstKind::BlockStatement(b) if !b.body.is_empty() && is_body_block(span, self.parent()) => {
+                self.push("block.removal", SiteKind::Statement, span, Vec::new());
+                return false;
+            }
+            AstKind::FunctionBody(b) if !b.statements.is_empty() && b.directives.is_empty() && is_function_body(self.parent()) => {
+                self.push("block.removal", SiteKind::Statement, span, Vec::new());
+                return false;
+            }
+            _ => return false,
+        };
+        if !self.is_sole_statement_of_removed_block(span) {
+            self.push(id, SiteKind::Statement, span, Vec::new());
+        }
+
+        false
+    }
+
+    /// True for the only statement of a body block that block.removal removes, so the two would be the same mutant.
+    /// The block mutant is kept, as StrykerJS reports it as a BlockStatement.
+    fn is_sole_statement_of_removed_block(&self, span: Span) -> bool {
+        let grandparent = self.stack.len().checked_sub(2).map(|i| &self.stack[i]);
+        match self.parent() {
+            Some(AstKind::BlockStatement(b)) => b.body.len() == 1 && b.body[0].span() == span && is_body_block(b.span, grandparent),
+            Some(AstKind::FunctionBody(b)) => {
+                b.statements.len() == 1 && b.directives.is_empty() && b.statements[0].span() == span && is_function_body(grandparent)
+            }
+            _ => false,
+        }
+    }
+
+    /// One optional.removal per `?.` in the chain whose top is this member or call, innermost first.
+    fn optional_mutations(&mut self, kind: &AstKind<'a>, span: Span) {
+        if !matches!(self.parent(), Some(AstKind::ChainExpression(_))) {
+            return;
+        }
+
+        let mut links = Vec::new();
+        let (mut expression, mut link) = match kind {
+            AstKind::StaticMemberExpression(m) => (&m.object, Some((m.optional, m.object.span().end, m.property.span.start, "."))),
+            AstKind::ComputedMemberExpression(m) => (&m.object, Some((m.optional, m.object.span().end, m.expression.span().start, ""))),
+            AstKind::PrivateFieldExpression(m) => (&m.object, Some((m.optional, m.object.span().end, m.field.span.start, "."))),
+            AstKind::CallExpression(c) => (&c.callee, Some((c.optional, c.callee.span().end, c.span.end, ""))),
+            _ => return,
+        };
+        while let Some((optional, from, to, text)) = link {
+            if optional && let Some(at) = self.find_outside_comments(from, to, "?.") {
+                links.push(Edit { start: at, end: at + 2, text: text.to_string() });
+            }
+
+            // A parenthesized chain inside the chain, `(a?.b)?.c`: its links belong to this chain too.
+            if let Expression::ChainExpression(chain) = expression {
+                if let ChainElement::CallExpression(c) = &chain.expression {
+                    expression = &c.callee;
+                    link = Some((c.optional, c.callee.span().end, c.span.end, ""));
+                    continue;
+                }
+
+                if let Some(inner) = chain.expression.as_member_expression() {
+                    expression = inner.object();
+                    link = Some((inner.optional(), inner.object().span().end, inner.span().end, "."));
+                    if let MemberExpression::ComputedMemberExpression(m) = inner {
+                        link = Some((m.optional, m.object.span().end, m.expression.span().start, ""));
+                    }
+                    continue;
+                }
+            }
+
+            link = match expression {
+                Expression::StaticMemberExpression(m) => Some((m.optional, m.object.span().end, m.property.span.start, ".")),
+                Expression::ComputedMemberExpression(m) => Some((m.optional, m.object.span().end, m.expression.span().start, "")),
+                Expression::PrivateFieldExpression(m) => Some((m.optional, m.object.span().end, m.field.span.start, ".")),
+                Expression::CallExpression(c) => Some((c.optional, c.callee.span().end, c.span.end, "")),
+                _ => None,
+            };
+            expression = match expression {
+                Expression::StaticMemberExpression(m) => &m.object,
+                Expression::ComputedMemberExpression(m) => &m.object,
+                Expression::PrivateFieldExpression(m) => &m.object,
+                Expression::CallExpression(c) => &c.callee,
+                _ => expression,
+            };
+        }
+
+        for edit in links.into_iter().rev() {
+            self.push("optional.removal", SiteKind::Expression, span, vec![edit]);
         }
     }
 
@@ -292,12 +441,13 @@ impl<'a> Collector<'a, '_> {
         }
 
         let in_chain = call.optional || member.optional || matches!(self.parent(), Some(AstKind::ChainExpression(_)));
-        if name == "filter"
+        if REMOVABLE_METHODS.contains(&name)
             && !in_chain
             && !member.object.is_super()
             && let Some(dot) = self.dot_before(member.object.span().end, member.property.span.start)
         {
-            self.push("method.filter-removal", SiteKind::Expression, span, vec![Edit { start: dot, end: span.end, text: String::new() }]);
+            let id = if name == "filter" { "method.filter-removal" } else { "method.removal" };
+            self.push(id, SiteKind::Expression, span, vec![Edit { start: dot, end: span.end, text: String::new() }]);
         }
     }
 
@@ -496,6 +646,35 @@ impl<'a> Collector<'a, '_> {
     }
 }
 
+/// Methods whose call can be dropped, leaving the receiver: `xs.sort()` to `xs`.
+const REMOVABLE_METHODS: &[&str] = &["filter", "reverse", "sort", "slice", "trim", "substring", "substr"];
+
+const BOOLEAN_OPERATORS: &[&str] = &["==", "!=", "===", "!==", "<", "<=", ">", ">="];
+
+/// True when the block at `span` is the body of an if, else, loop, try, catch or finally (`parent` is its parent).
+fn is_body_block(span: Span, parent: Option<&AstKind>) -> bool {
+    match parent {
+        Some(AstKind::IfStatement(s)) => s.consequent.span() == span || s.alternate.as_ref().is_some_and(|a| a.span() == span),
+        Some(AstKind::WhileStatement(s)) => s.body.span() == span,
+        Some(AstKind::DoWhileStatement(s)) => s.body.span() == span,
+        Some(AstKind::ForStatement(s)) => s.body.span() == span,
+        Some(AstKind::ForInStatement(s)) => s.body.span() == span,
+        Some(AstKind::ForOfStatement(s)) => s.body.span() == span,
+        Some(AstKind::TryStatement(s)) => s.block.span == span || s.finalizer.as_ref().is_some_and(|f| f.span == span),
+        Some(AstKind::CatchClause(c)) => c.body.span == span,
+        _ => false,
+    }
+}
+
+/// True when a function body's parent is a function, or an arrow function with a block body.
+fn is_function_body(parent: Option<&AstKind>) -> bool {
+    match parent {
+        Some(AstKind::Function(_)) => true,
+        Some(AstKind::ArrowFunctionExpression(a)) => matches!(a.body, ArrowFunctionBody::FunctionBody(_)),
+        _ => false,
+    }
+}
+
 /// The name a member path shows for a property key: `a`, `'a'` and `#a`; none for a computed or numeric key.
 fn key_name(key: &PropertyKey) -> Option<String> {
     match key {
@@ -570,6 +749,7 @@ fn is_expression(kind: &AstKind) -> bool {
             | AstKind::Function(_)
             | AstKind::TaggedTemplateExpression(_)
             | AstKind::PrivateInExpression(_)
+            | AstKind::ImportExpression(_)
             | AstKind::TSSatisfiesExpression(_)
             | AstKind::TSTypeAssertion(_)
             | AstKind::JSXElement(_)
@@ -762,7 +942,7 @@ mod tests {
     #[test]
     fn finds_operator_mutants_with_their_text() {
         let analysis = analyze("export function add(a, b) {\n  return a + b;\n}\n", "x.js", &|_| true).unwrap();
-        let first = &analysis.mutations[0];
+        let first = analysis.mutations.iter().find(|m| m.id != "block.removal").unwrap();
         assert_eq!((first.id, first.original_text.as_str(), first.replacement_text.as_str()), ("arith.plus-to-minus", "a + b", "a - b"));
     }
 
@@ -776,19 +956,44 @@ mod tests {
 
     #[test]
     fn skips_types_enums_imports_and_property_keys() {
-        assert!(ids("import a from 'x'; type T = 'a'; enum E { A = 1 + 1 } const o = { 'k': 1 };", "x.ts").is_empty());
+        // The object itself is mutated; its key is not.
+        assert_eq!(ids("import a from 'x'; type T = 'a'; enum E { A = 1 + 1 } const o = { 'k': 1 };", "x.ts"), ["object.to-empty"]);
     }
 
     #[test]
     fn skips_super_calls_and_require_paths() {
-        assert!(ids("class A extends B { constructor() { super(); } } const fs = require('fs');", "x.js").is_empty());
+        // Only the constructor body as a whole: not super() on its own, nor the path.
+        assert_eq!(ids("class A extends B { constructor() { super(); } } const fs = require('fs');", "x.js"), ["block.removal"]);
     }
 
     #[test]
     fn suppression_names_mutator_groups() {
         let analysis = analyze("// mutate-disable-next-line arith.* -- reason\nconst a = (1 + 2) > 3;\n", "x.js", &|_| true).unwrap();
         let suppressed: Vec<(&str, bool)> = analysis.mutations.iter().map(|m| (m.id, m.suppressed)).collect();
-        assert_eq!(suppressed, [("rel.gt-to-ge", false), ("rel.gt-to-le", false), ("arith.plus-to-minus", true)]);
+        assert_eq!(
+            suppressed,
+            [
+                ("rel.gt-to-ge", false),
+                ("rel.gt-to-le", false),
+                ("cond.to-true", false),
+                ("cond.to-false", false),
+                ("arith.plus-to-minus", true)
+            ]
+        );
+    }
+
+    #[test]
+    fn optional_links_in_a_parenthesized_chain_belong_to_the_outer_chain() {
+        assert_eq!(ids("const v = (a?.f())?.b;", "x.js"), ["optional.removal", "optional.removal"]);
+        assert_eq!(ids("const v = (a?.b)?.c;", "x.js"), ["optional.removal", "optional.removal"]);
+    }
+
+    #[test]
+    fn an_arrow_body_that_is_a_chain_or_an_import_gives_undefined() {
+        assert_eq!(
+            ids("const f = () => a?.b; const g = () => import(p);", "x.js"),
+            ["optional.removal", "arrow.to-undefined", "arrow.to-undefined"]
+        );
     }
 
     #[test]

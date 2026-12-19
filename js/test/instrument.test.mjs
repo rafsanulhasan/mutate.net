@@ -21,7 +21,7 @@ function load(code, active) {
 
 test('finds operator mutants in source order with their text and location', () => {
   const analysis = analyze('export function add(a, b) {\n  return a + b;\n}\n', 'x.js');
-  const [first] = analysis.mutations;
+  const first = analysis.mutations.find((m) => m.id !== 'block.removal');
   assert.equal(first.id, 'arith.plus-to-minus');
   assert.equal(first.originalText, 'a + b');
   assert.equal(first.replacementText, 'a - b');
@@ -43,8 +43,9 @@ test('keys differ between files and mutators', () => {
 
 test('placed code behaves like the original with no mutant active and like the mutant when one is', () => {
   const code = 'export function add(a, b) {\n  return a + b;\n}\n';
+  const plus = analyze(code, 'x.js').mutations.findIndex((m) => m.id === 'arith.plus-to-minus') + 1;
   assert.equal(load(code, 0).add(2, 3), 5);
-  assert.equal(load(code, 1).add(2, 3), -1);
+  assert.equal(load(code, plus).add(2, 3), -1);
 });
 
 test('nested mutants each switch on alone', () => {
@@ -72,11 +73,73 @@ test('the enabled option drops mutators', () => {
 
 test('TypeScript syntax parses and type annotations are not mutated', () => {
   const { mutations } = analyze('export const f = (a: number, b: number): boolean => a > b;\n', 'x.ts');
-  assert.deepEqual(mutations.map((m) => m.id), ['rel.gt-to-ge', 'rel.gt-to-le']);
+  assert.deepEqual(mutations.map((m) => m.id), ['rel.gt-to-ge', 'rel.gt-to-le', 'cond.to-true', 'cond.to-false', 'arrow.to-undefined']);
 });
 
 test('calls to methods named like Object.prototype members are analyzed', () => {
   // The method swap table is looked up by name; toString, valueOf and constructor must not match inherited members.
   const { mutations } = analyze('export const f = (n) => n.toString() + n.valueOf() + n.constructor();\n', 'x.js');
-  assert.deepEqual(mutations.map((m) => m.id), ['arith.plus-to-minus', 'arith.plus-to-minus']);
+  assert.deepEqual(mutations.map((m) => m.id).filter((id) => id !== 'arrow.to-undefined'), ['arith.plus-to-minus', 'arith.plus-to-minus']);
+});
+
+/** Runs `name` from `code` with the first mutant of `mutatorId` (on the given line, if any) active. */
+function callWith(code, mutatorId, name, args, line) {
+  const analysis = analyze(code, 'x.js');
+  const index = analysis.mutations.findIndex((m) => m.id === mutatorId && (line === undefined || m.location.startLine === line));
+  assert.ok(index >= 0, `no ${mutatorId} mutant`);
+  return load(code, index + 1)[name](...args);
+}
+
+test('function, if and loop bodies are emptied', () => {
+  const code = 'export function f(a) {\n  let n = 0;\n  if (a > 0) {\n    n += a;\n    n *= 2;\n  }\n  return n;\n}\n';
+  assert.equal(load(code, 0).f(3), 6);
+  assert.equal(callWith(code, 'block.removal', 'f', [3], 1), undefined);
+  assert.equal(callWith(code, 'block.removal', 'f', [3], 3), 0);
+});
+
+test('try, catch and finally bodies are emptied and stay blocks', () => {
+  const code = 'export function f(log) {\n  try {\n    log.push(1);\n  } catch (e) {\n    log.push(2);\n  } finally {\n    log.push(3);\n  }\n  return log;\n}\n';
+  assert.deepEqual(load(code, 0).f([]), [1, 3]);
+  assert.deepEqual(callWith(code, 'block.removal', 'f', [[]], 2), [3]);
+  assert.deepEqual(callWith(code, 'block.removal', 'f', [[]], 6), [1]);
+});
+
+test('a body of one removable statement is removed as a block, not twice', () => {
+  const ids = analyze('export function f(a) { if (a) { g(); } h(); }', 'x.js').mutations.map((m) => m.id);
+  assert.equal(ids.filter((id) => id === 'block.removal').length, 2); // the function body and the if body
+  assert.equal(ids.filter((id) => id === 'statement.call-removal').length, 1); // h() only
+});
+
+test('comparisons and logical expressions outside conditions become true and false', () => {
+  const code = 'export function f(a, b) { return a === b && a > 0; }';
+  const { mutations } = analyze(code, 'x.js');
+  assert.equal(mutations.filter((m) => m.id === 'cond.to-true').length, 3);
+  assert.equal(callWith(code, 'cond.to-true', 'f', [1, 2]), true);
+});
+
+test('assignments, increments and jumps can be removed', () => {
+  const code = 'export function f(xs) {\n  let n = 0;\n  for (const x of xs) {\n    if (x < 0) {\n      continue;\n    }\n    n++;\n  }\n  if (n > 2) throw new Error("many");\n  return n;\n}\n';
+  assert.equal(load(code, 0).f([1, -1, 2]), 2);
+  assert.equal(callWith(code, 'block.removal', 'f', [[1, -1]], 4), 2);
+  assert.equal(callWith(code, 'statement.expression-removal', 'f', [[1, -1, 2]], 7), 0);
+  assert.equal(callWith(code, 'statement.jump-removal', 'f', [[1, 2, 3, 4]], 9), 4);
+});
+
+test('objects, arrays, optional chains, arrow bodies, unary plus and receivers are mutated', () => {
+  const code = [
+    'export function o() { return { a: 1 }; }',
+    'export function e() { return []; }',
+    'export function c(x) { return x?.a?.b; }',
+    'export function u(s) { return +s; }',
+    'export function s(xs) { return xs.slice(1); }',
+    'export function r() { const g = () => 5; return g(); }',
+  ].join('\n');
+  assert.deepEqual(callWith(code, 'object.to-empty', 'o', []), {});
+  assert.deepEqual(callWith(code, 'array.empty-to-filled', 'e', []), ['mutate.net']);
+  assert.throws(() => callWith(code, 'optional.removal', 'c', [undefined]), TypeError);
+  assert.equal(load(code, 0).c(undefined), undefined);
+  assert.equal(callWith(code, 'unary.plus-to-minus', 'u', ['3']), -3);
+  assert.deepEqual(callWith(code, 'method.removal', 's', [[1, 2]]), [1, 2]);
+  assert.equal(callWith(code, 'arrow.to-undefined', 'r', []), undefined);
+  assert.equal(analyze(code, 'x.js').mutations.filter((m) => m.id === 'optional.removal').length, 2);
 });
