@@ -25,6 +25,18 @@ public sealed class MutateConfig
     /// <summary>Mutator ids or <c>group.*</c> patterns to skip.</summary>
     public List<string> ExcludeMutators { get; set; } = [];
 
+    /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
+    public List<string> TestProjects { get; set; } = [];
+
+    /// <summary>How many test hosts run mutants at once.</summary>
+    public int? Concurrency { get; set; }
+
+    /// <summary>A mutant's time limit is its covering tests' baseline time times this, plus <see cref="TimeoutMs"/>.</summary>
+    public double? TimeoutFactor { get; set; }
+
+    /// <summary>Milliseconds added to every mutant's time limit.</summary>
+    public int? TimeoutMs { get; set; }
+
     /// <summary>MSBuild global properties for loading the project (Configuration, TargetFramework, ...).</summary>
     public Dictionary<string, string> MSBuildProperties { get; set; } = [];
 

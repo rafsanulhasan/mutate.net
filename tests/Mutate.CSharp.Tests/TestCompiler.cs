@@ -66,6 +66,10 @@ internal sealed class MutatedAssembly(AssemblyLoadContext context, Assembly asse
 
     public int[] StopCoverage() => (int[])_control.GetMethod("StopCoverage")!.Invoke(null, null)!;
 
+    public bool AttachControlFile(string path) => (bool)_control.GetMethod("AttachControlFile")!.Invoke(null, [path])!;
+
+    public int Active => (int)_control.GetProperty("Active")!.GetValue(null)!;
+
     /// <summary>Calls a static method with a mutant active (0 for none).</summary>
     public object? Call(int mutantId, string type, string method, params object?[] args)
     {

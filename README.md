@@ -5,9 +5,9 @@ faster than existing tools: it compiles every mutant into one assembly, runs onl
 mutant, keeps test hosts warm and reuses results across runs. C# comes first; JavaScript/TypeScript and
 other languages plug into the same language-neutral core later.
 
-> **Status: milestone 1 (alpha).** mutate.net loads a C# project, generates mutants, places them as
-> mutant schemata and emits one mutated assembly plus a JSON report. Running the tests against each
-> mutant (warm Microsoft.Testing.Platform hosts, per-test coverage) is milestone 2.
+> **Status: milestone 2 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> records which tests reach each mutant, and runs only those tests against it in warm
+> Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 
 ## Quick start
 
@@ -23,14 +23,20 @@ Output:
 
 ```text
 Project   Calculator
-Mutants   14 (14 placed, 0 compile errors, 0 ignored)
+Mutants   14: 6 killed, 2 survived, 0 timeout, 6 no coverage, 0 runtime errors, 0 compile errors, 0 ignored
+Score     42.9% (covered code: 75.0%)
+Tests     5, 8 mutants tested
+
+Survived:
+  Calculator.cs:21  value < min -> value <= min  (rel.lt-to-le)
+  Calculator.cs:26  value > max -> value >= max  (rel.gt-to-ge)
 ...
-Mutated assembly  samples/Calculator/.mutate/Calculator.dll
 Report            samples/Calculator/.mutate/mutate-report.json
 ```
 
-The first run loads the project through MSBuild (about 2 s); repeat runs reuse cached compiler inputs and
-take about 0.45 s with the standalone binary. Pass `--no-cache` to force a full load.
+Test projects are found automatically (the projects that reference the one being mutated) or given with
+`--test-project`. `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
+the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`). Run with `--help` for every option.
 Options can also come from `mutate.json`; the command line wins.
@@ -41,7 +47,11 @@ Options can also come from `mutate.json`; the command line wins.
   "output": ".mutate",
   "mutate": ["**/*.cs", "!**/Migrations/**"],
   "excludeMutators": ["string.*"],
-  "msBuildProperties": { "Configuration": "Debug" }
+  "msBuildProperties": { "Configuration": "Debug" },
+  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
+  "concurrency": 4,
+  "timeoutFactor": 1.5,
+  "timeoutMs": 5000
 }
 ```
 
@@ -68,7 +78,15 @@ int total = a + b;
    compile error is traced to the mutant whose branch or site contains it (or, failing that, the enclosing
    member); only those mutants are dropped and marked `CompileError`, and the emit is retried. A small runtime class
    (`MutateNet.Runtime.MutantControl`) is compiled in from source, so the project needs no new package.
-   It reads the active mutant from `MUTATE_ACTIVE_MUTANT` and can record which mutants a test reaches.
+   It reads the active mutant from a small memory-mapped control file (`MUTATE_CONTROL_FILE`) and can record
+   which mutants a test reaches.
+5. **Cover.** The test project is built, copied to a sandbox with the mutated assembly in its place, and
+   started in MTP server mode. Each test runs once on its own with no mutant active, and the control file
+   records which mutants it reached. A failing test here stops the run.
+6. **Test.** Mutants no test reaches are `NoCoverage`. For the rest, a pool of warm hosts runs only the
+   covering tests, fastest first, and stops at the first failure. Switching mutants is a write to the control
+   file, so hosts never restart. A mutant that runs past its time limit (baseline × 1.5 + 5 s) is a `Timeout`
+   and its host is replaced.
 
 Every mutant gets a **stable key**: a hash of the file, the enclosing type and member, the member's tokens
 (not its formatting), the mutator and the mutant's token position. Reformatting or editing another member
@@ -95,9 +113,10 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 
 | Path | What it is |
 | --- | --- |
-| `src/Mutate.Core` | Language-neutral core: mutants, stable keys, outcomes, scores, the report model, `ILanguageModule`, `ITestRunner` |
+| `src/Mutate.Core` | Language-neutral core: mutants, stable keys, outcomes, scores, the report model, `ILanguageModule`, `ITestRunner`, the scheduler |
 | `src/Mutate.Runtime` | The runtime switch compiled into every mutated assembly (kept C# 7.3 / netstandard2.0 compatible) |
 | `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading |
+| `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform projects: sandbox, warm server-mode hosts, control file |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
@@ -117,8 +136,8 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 
 ## Roadmap
 
-- **M2: speed.** Warm MTP test hosts in server mode, a per-test coverage pass, run only covering tests,
-  stop at the first kill, timeouts, cached project loading.
+- **M2: run the tests (this release).** Warm MTP test hosts in server mode, a per-test coverage pass, run only
+  covering tests, stop at the first kill, timeouts. See [docs/milestones/m2.md](docs/milestones/m2.md).
 - **M3: incremental runs.** Result cache keyed by mutant and test hashes, `--since <git-ref>`, HTML and
   Markdown reports.
 - **M4: JavaScript/TypeScript.** A second language module and a Vitest/Jest runner on the same core.

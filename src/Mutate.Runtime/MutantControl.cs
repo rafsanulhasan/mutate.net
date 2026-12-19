@@ -5,13 +5,15 @@
 namespace MutateNet.Runtime
 {
     using System;
+    using System.IO;
+    using System.IO.MemoryMappedFiles;
     using System.Threading;
 
     [global::System.Diagnostics.DebuggerNonUserCode]
     [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     [global::System.Runtime.CompilerServices.CompilerGenerated]
-    internal static partial class MutantControl
+    internal static unsafe partial class MutantControl
     {
         /// <summary>The environment variable that selects the active mutant when the process starts.</summary>
         public const string ActiveMutantVariable = "MUTATE_ACTIVE_MUTANT";
@@ -19,17 +21,46 @@ namespace MutateNet.Runtime
         /// <summary>The environment variable that turns on coverage capture when set to 1.</summary>
         public const string CaptureCoverageVariable = "MUTATE_CAPTURE_COVERAGE";
 
+        /// <summary>
+        /// The environment variable naming a control file shared with the runner. When set, the active mutant,
+        /// the capture flag and the hits live in that file, mapped into memory, so a warm test host can switch
+        /// mutants without restarting. Layout: magic, active id, capture flag, mutant count (4 bytes each),
+        /// then one byte per mutant id.
+        /// </summary>
+        public const string ControlFileVariable = "MUTATE_CONTROL_FILE";
+
+        /// <summary>"MUT1": the runner writes it first, so a page of zeroes is never mistaken for a valid one.</summary>
+        public const int ControlMagic = 0x4D555431;
+
+        /// <summary>Bytes before the hits.</summary>
+        public const int ControlHeaderSize = 16;
+
         private static int s_active = ReadActiveFromEnvironment();
         private static bool s_capture = Environment.GetEnvironmentVariable(CaptureCoverageVariable) == "1";
         private static byte[] s_hits = new byte[MutantCount + 1];
 
+        // The mapped control page, or null. The acquired pointer keeps the mapping alive for the life of the process.
+        private static int s_pageHits;
+        private static int* s_page = AttachFromEnvironment();
+
         /// <summary>
         /// True when the given mutant is the active one. Placed mutants call this on every evaluation,
-        /// so it is one field read and one compare unless coverage capture is on.
+        /// so it is a field read and a compare (two reads from the control page) unless capture is on.
         /// </summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static bool Is(int id)
         {
+            int* page = s_page;
+            if (page != null)
+            {
+                if (Volatile.Read(ref page[2]) != 0)
+                {
+                    HitPage(page, id);
+                }
+
+                return id == Volatile.Read(ref page[1]);
+            }
+
             if (s_capture)
             {
                 Hit(id);
@@ -41,18 +72,49 @@ namespace MutateNet.Runtime
         /// <summary>The active mutant id, or 0 when none is active.</summary>
         public static int Active
         {
-            get { return Volatile.Read(ref s_active); }
+            get
+            {
+                int* page = s_page;
+                return page != null ? Volatile.Read(ref page[1]) : Volatile.Read(ref s_active);
+            }
         }
 
-        /// <summary>Activates a mutant (0 deactivates all). Used by a warm test host between runs.</summary>
+        /// <summary>True when a control file is attached.</summary>
+        public static bool IsAttached
+        {
+            get { return s_page != null; }
+        }
+
+        /// <summary>Activates a mutant (0 deactivates all).</summary>
         public static void SetActive(int id)
         {
-            Volatile.Write(ref s_active, id);
+            int* page = s_page;
+            if (page != null)
+            {
+                Volatile.Write(ref page[1], id);
+            }
+            else
+            {
+                Volatile.Write(ref s_active, id);
+            }
         }
 
         /// <summary>Clears recorded hits and starts recording.</summary>
         public static void StartCoverage()
         {
+            int* page = s_page;
+            if (page != null)
+            {
+                byte* hits = (byte*)page + ControlHeaderSize;
+                for (int i = 0; i < s_pageHits; i++)
+                {
+                    hits[i] = 0;
+                }
+
+                Volatile.Write(ref page[2], 1);
+                return;
+            }
+
             Array.Clear(s_hits, 0, s_hits.Length);
             Volatile.Write(ref s_capture, true);
         }
@@ -60,8 +122,42 @@ namespace MutateNet.Runtime
         /// <summary>Stops recording and returns the ids of every mutant reached since the last start.</summary>
         public static int[] StopCoverage()
         {
+            int* page = s_page;
+            if (page != null)
+            {
+                Volatile.Write(ref page[2], 0);
+                byte* pageHits = (byte*)page + ControlHeaderSize;
+                byte[] copy = new byte[s_pageHits];
+                for (int i = 0; i < copy.Length; i++)
+                {
+                    copy[i] = pageHits[i];
+                }
+
+                return Collect(copy);
+            }
+
             Volatile.Write(ref s_capture, false);
-            byte[] hits = s_hits;
+            return Collect(s_hits);
+        }
+
+        /// <summary>
+        /// Maps a control file and switches to it. Returns false, and keeps the current mode, when the file is
+        /// missing, too small for this assembly's mutants, or not written by the runner yet.
+        /// </summary>
+        public static bool AttachControlFile(string path)
+        {
+            int* page = Map(path);
+            if (page == null)
+            {
+                return false;
+            }
+
+            s_page = page;
+            return true;
+        }
+
+        private static int[] Collect(byte[] hits)
+        {
             int count = 0;
             for (int i = 1; i < hits.Length; i++)
             {
@@ -91,6 +187,58 @@ namespace MutateNet.Runtime
             if ((uint)id < (uint)hits.Length)
             {
                 hits[id] = 1;
+            }
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void HitPage(int* page, int id)
+        {
+            if ((uint)id < (uint)s_pageHits)
+            {
+                ((byte*)page)[ControlHeaderSize + id] = 1;
+            }
+        }
+
+        private static int* AttachFromEnvironment()
+        {
+            string path = Environment.GetEnvironmentVariable(ControlFileVariable);
+            return string.IsNullOrEmpty(path) ? null : Map(path);
+        }
+
+        private static int* Map(string path)
+        {
+            try
+            {
+                if (!File.Exists(path))
+                {
+                    return null;
+                }
+
+                // The runner keeps the file open too, so share it both ways.
+                FileStream stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+                MemoryMappedFile file = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, false);
+                MemoryMappedViewAccessor view = file.CreateViewAccessor(0, 0, MemoryMappedFileAccess.ReadWrite);
+                long capacity = view.Capacity;
+                byte* pointer = null;
+                view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
+                int* page = (int*)(pointer + view.PointerOffset);
+                int hitBytes = capacity >= ControlHeaderSize ? Volatile.Read(ref page[3]) + 1 : 0;
+                if (capacity < ControlHeaderSize || Volatile.Read(ref page[0]) != ControlMagic
+                    || hitBytes < MutantCount + 1 || capacity < ControlHeaderSize + (long)hitBytes)
+                {
+                    view.SafeMemoryMappedViewHandle.ReleasePointer();
+                    view.Dispose();
+                    file.Dispose();
+                    return null;
+                }
+
+                // The pointer stays acquired, so the view is never unmapped, even after a later attach.
+                s_pageHits = hitBytes;
+                return page;
+            }
+            catch (Exception)
+            {
+                return null;
             }
         }
 

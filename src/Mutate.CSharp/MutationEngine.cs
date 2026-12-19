@@ -156,7 +156,7 @@ public static class MutationEngine
             .RemoveAllSyntaxTrees()
             .AddSyntaxTrees(newTrees)
             .AddSyntaxTrees(RuntimeTrees(parseOptions, mutants.Count))
-            .WithOptions(RelaxDiagnostics(compilation.Options));
+            .WithOptions(RelaxDiagnostics(compilation.Options).WithAllowUnsafe(true));
 
         return new CSharpMutationResult
         {

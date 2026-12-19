@@ -15,7 +15,11 @@ public interface ITestRunner : IAsyncDisposable
 
 /// <summary>Per-test results of the coverage pass.</summary>
 /// <param name="Tests">Every test that ran.</param>
-public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests);
+/// <param name="StaticMutantIds">
+/// Mutants reached outside any test (while the host loaded or discovered tests). They are not attributed to
+/// one test, so every test must run against them.
+/// </param>
+public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnlyList<int> StaticMutantIds);
 
 /// <summary>One test's baseline result and the mutants it reached.</summary>
 public sealed record TestCoverage(string TestId, string DisplayName, bool Passed, TimeSpan Duration, IReadOnlyList<int> CoveredMutantIds);

@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using MutateNet.Core;
 using MutateNet.CSharp;
+using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
 
@@ -75,7 +76,7 @@ public static class CliApp
         Usage: {commandName} [command] [options]
 
         Commands:
-          run              Generate, place and compile mutants for a project (default).
+          run              Mutate a project and run its tests against every mutant (default).
           list-mutators    List every mutator id.
           init             Write a starter {MutateConfig.FileName}.
 
@@ -87,12 +88,17 @@ public static class CliApp
               --property <name=value>   MSBuild property used to load the project. Repeatable.
           -c, --config <file>           Config file (default: {MutateConfig.FileName} if present).
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
+          -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
+              --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
+              --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
+              --timeout-ms <ms>         plus this many milliseconds (default: 5000).
+              --no-test                 Only build the mutated assembly and the report; run no tests.
 
         Other options:
           -h, --help                    Show this help.
               --version                 Show the version.
 
-        Milestone 1 builds the mutated assembly; running tests against each mutant arrives in milestone 2.
+        Test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
 
         """;
 
@@ -172,9 +178,72 @@ public static class CliApp
             properties[property[..equals]] = property[(equals + 1)..];
         }
 
+        bool runTests = !commandLine.Has("--no-test");
+        var schedulerOptions = new SchedulerOptions
+        {
+            Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
+            TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
+            TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
+        };
+        if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero)
+        {
+            error.WriteLine("--concurrency must be at least 1, --timeout-factor above 0 and --timeout-ms at least 0.");
+            return UsageError;
+        }
+
+        // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
+        var testApplications = new List<string>();
+        if (runTests)
+        {
+            IReadOnlyList<string> testProjects = commandLine.Values("--test-project").Count > 0
+                ? [.. commandLine.Values("--test-project").Select(Path.GetFullPath)]
+                : config.TestProjects.Count > 0
+                    ? [.. config.TestProjects.Select(t => Path.GetFullPath(Path.Combine(baseDirectory, t)))]
+                    : TestProjects.Find(project);
+            if (testProjects.Count == 0)
+            {
+                error.WriteLine($"No test project references {Path.GetFileName(project)}. Pass one with --test-project, or --no-test to only build mutants.");
+                return UsageError;
+            }
+
+            foreach (string testProject in testProjects)
+            {
+                output.WriteLine($"mutate.net {Version}: building {Path.GetFileName(testProject)}");
+                try
+                {
+                    testApplications.Add(await TestProjects.BuildAsync(testProject, properties, cancellationToken).ConfigureAwait(false));
+                }
+                catch (InvalidOperationException ex)
+                {
+                    error.WriteLine(ex.Message);
+                    return Failure;
+                }
+            }
+        }
+
         output.WriteLine($"mutate.net {Version}: loading {Path.GetFileName(project)}");
         var module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache") };
         MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken).ConfigureAwait(false);
+
+        SchedulerResult? testing = null;
+        if (runTests && result.Errors.Count == 0 && result.ArtifactPath is not null && result.Mutants.Any(m => m.Status == MutantStatus.Pending))
+        {
+            try
+            {
+                testing = await TestMutantsAsync(result, testApplications, outputDirectory, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
+            }
+            catch (BaselineFailedException ex)
+            {
+                error.WriteLine(ex.Message);
+                error.WriteLine("Fix the failing tests first: a mutant can only be judged against a passing test suite.");
+                return Failure;
+            }
+            catch (HostFailedException ex)
+            {
+                error.WriteLine(ex.Message);
+                return Failure;
+            }
+        }
 
         MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result]);
         Directory.CreateDirectory(outputDirectory);
@@ -184,7 +253,7 @@ public static class CliApp
             await report.WriteAsync(stream, cancellationToken).ConfigureAwait(false);
         }
 
-        WriteSummary(output, result, report, reportPath, Stopwatch.GetElapsedTime(start));
+        WriteSummary(output, result, report, reportPath, testing, Stopwatch.GetElapsedTime(start));
 
         if (result.Errors.Count > 0)
         {
@@ -199,11 +268,91 @@ public static class CliApp
         return Success;
     }
 
-    private static void WriteSummary(TextWriter output, MutationBuildResult result, MutationReport report, string reportPath, TimeSpan elapsed)
+    private static async Task<SchedulerResult> TestMutantsAsync(
+        MutationBuildResult result,
+        List<string> testApplications,
+        string outputDirectory,
+        SchedulerOptions options,
+        TextWriter output,
+        CancellationToken cancellationToken)
+    {
+        int mutantCount = result.Mutants.Count == 0 ? 0 : result.Mutants.Max(m => m.Id);
+        var runners = new List<ITestRunner>();
+        for (int i = 0; i < testApplications.Count; i++)
+        {
+            runners.Add(new MtpTestRunner(new MtpTestRunnerOptions
+            {
+                TestApplicationPath = testApplications[i],
+                MutatedAssemblyPath = result.ArtifactPath!,
+                MutantCount = mutantCount,
+                WorkingDirectory = Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture)),
+                Concurrency = options.Concurrency,
+            }));
+        }
+
+        await using var runner = new CompositeTestRunner(runners);
+        int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
+        output.WriteLine($"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project");
+        int lastShown = 0;
+        var progress = new SyncProgress<SchedulerProgress>(p =>
+        {
+            int percent = p.Done * 100 / p.Total;
+            if (percent >= lastShown + 25 || p.Done == p.Total)
+            {
+                lastShown = percent;
+                output.WriteLine($"  {p.Done}/{p.Total} tested");
+            }
+        });
+        return await MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static int? ParseInt(string? value) =>
+        value is null ? null : int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? n : -1;
+
+    private static double? ParseDouble(string? value) =>
+        value is null ? null : double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) ? n : -1;
+
+    /// <summary>Reports on the calling thread, under a lock, instead of posting to a synchronization context.</summary>
+    private sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>
+    {
+        private readonly Lock _lock = new();
+
+        public void Report(T value)
+        {
+            lock (_lock)
+            {
+                handler(value);
+            }
+        }
+    }
+
+    private static void WriteSummary(TextWriter output, MutationBuildResult result, MutationReport report, string reportPath, SchedulerResult? testing, TimeSpan elapsed)
     {
         var text = new System.Text.StringBuilder();
+        MutationScore score = report.Score;
         text.AppendLine(CultureInfo.InvariantCulture, $"Project   {result.ProjectName}");
-        text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {report.Score.Total} ({report.Score.Pending} placed, {report.Score.CompileError} compile errors, {report.Score.Ignored} ignored)");
+        if (testing is null)
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total} ({score.Pending} placed, {score.CompileError} compile errors, {score.Ignored} ignored)");
+        }
+        else
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total}: {score.Killed} killed, {score.Survived} survived, {score.Timeout} timeout, {score.NoCoverage} no coverage, {score.RuntimeError} runtime errors, {score.CompileError} compile errors, {score.Ignored} ignored");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Score     {Percent(score.Score)} (covered code: {Percent(score.CoveredScore)})");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested");
+            text.AppendLine();
+            IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
+            if (survivors.Any())
+            {
+                text.AppendLine("Survived:");
+                foreach (Mutant mutant in survivors.Take(20))
+                {
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  {mutant.FilePath}:{mutant.Location.StartLine}  {mutant.OriginalText} -> {mutant.ReplacementText}  ({mutant.MutatorId})");
+                }
+
+                text.AppendLine();
+            }
+        }
         text.AppendLine();
         text.AppendLine("By group:");
         foreach (var group in result.Mutants.GroupBy(m => m.MutatorId.Split('.')[0]).OrderByDescending(g => g.Count()))
@@ -218,6 +367,12 @@ public static class CliApp
             text.AppendLine(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms");
         }
 
+        if (testing is not null)
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"  {"coverage",-12} {testing.CoverageTime.TotalMilliseconds,8:F0} ms");
+            text.AppendLine(CultureInfo.InvariantCulture, $"  {"mutants",-12} {testing.MutantTime.TotalMilliseconds,8:F0} ms");
+        }
+
         text.AppendLine(CultureInfo.InvariantCulture, $"  {"total",-12} {elapsed.TotalMilliseconds,8:F0} ms");
         text.AppendLine();
         if (result.ArtifactPath is not null)
@@ -228,6 +383,8 @@ public static class CliApp
         text.AppendLine(CultureInfo.InvariantCulture, $"Report            {reportPath}");
         output.Write(text.ToString());
     }
+
+    private static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
 
     private static string? FindProject(string directory, out string? problem)
     {

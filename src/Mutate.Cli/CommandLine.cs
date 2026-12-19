@@ -24,6 +24,10 @@ internal sealed class CommandLine
         ["--exclude-mutator"] = "--exclude-mutator",
         ["--property"] = "--property",
         ["--config"] = "--config", ["-c"] = "--config",
+        ["--test-project"] = "--test-project", ["-t"] = "--test-project",
+        ["--concurrency"] = "--concurrency",
+        ["--timeout-factor"] = "--timeout-factor",
+        ["--timeout-ms"] = "--timeout-ms",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
@@ -32,6 +36,7 @@ internal sealed class CommandLine
         ["--version"] = "--version",
         ["--force"] = "--force",
         ["--no-cache"] = "--no-cache",
+        ["--no-test"] = "--no-test",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "help" };

@@ -1,0 +1,83 @@
+using MutateNet.Core;
+
+namespace MutateNet.Mtp.Tests;
+
+/// <summary>End to end on samples/Calculator: warm server-mode hosts run the real xUnit v3 tests against the mutated assembly.</summary>
+public sealed class MtpTestRunnerTests(SampleFixture sample)
+{
+    private MtpTestRunner NewRunner(int concurrency = 1) => new(new MtpTestRunnerOptions
+    {
+        TestApplicationPath = sample.TestApplication,
+        MutatedAssemblyPath = sample.MutatedAssembly,
+        MutantCount = sample.Mutants.Count,
+        WorkingDirectory = sample.NewWorkingDirectory(),
+        Concurrency = concurrency,
+    });
+
+    private int MutantOn(int line, string replacement) =>
+        sample.Mutants.First(m => m.Location.StartLine == line && m.ReplacementText.Contains(replacement, StringComparison.Ordinal)).Id;
+
+    [Fact]
+    public async Task The_coverage_pass_records_which_mutants_each_test_reaches()
+    {
+        await using MtpTestRunner runner = NewRunner();
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(5, coverage.Tests.Count);
+        Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
+        TestCoverage add = coverage.Tests.Single(t => t.DisplayName.EndsWith("Add_adds", StringComparison.Ordinal));
+        Assert.Equal(sample.Mutants.Where(m => m.Location.StartLine == 5).Select(m => m.Id), add.CoveredMutantIds);
+        // Nothing in Calc runs while the host starts or discovers tests.
+        Assert.Empty(coverage.StaticMutantIds);
+        // IsEven (line 17) and Largest (line 38) have no test.
+        int[] covered = [.. coverage.Tests.SelectMany(t => t.CoveredMutantIds).Distinct()];
+        Assert.All(sample.Mutants.Where(m => m.Location.StartLine is 17 or 38), m => Assert.DoesNotContain(m.Id, covered));
+    }
+
+    [Fact]
+    public async Task A_mutant_the_tests_detect_is_killed_by_the_covering_test()
+    {
+        await using MtpTestRunner runner = NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        int plusToMinus = MutantOn(5, "-");
+        string[] covering = [.. coverage.Tests.Where(t => t.CoveredMutantIds.Contains(plusToMinus)).Select(t => t.TestId)];
+
+        MutantRunResult result = await runner.RunMutantAsync(plusToMinus, covering, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        Assert.Equal(MutantStatus.Killed, result.Status);
+        Assert.Equal(covering.Single(), result.KillingTestId);
+    }
+
+    [Fact]
+    public async Task A_mutant_the_tests_miss_survives_and_the_host_stays_warm()
+    {
+        await using MtpTestRunner runner = NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        // value > max ? max : value with > changed to >= : Clamp(5, 0, 10) cannot tell them apart.
+        int greaterToGreaterOrEqual = MutantOn(26, ">=");
+        string[] covering = [.. coverage.Tests.Where(t => t.CoveredMutantIds.Contains(greaterToGreaterOrEqual)).Select(t => t.TestId)];
+
+        MutantRunResult survived = await runner.RunMutantAsync(greaterToGreaterOrEqual, covering, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        MutantRunResult killed = await runner.RunMutantAsync(MutantOn(5, "-"), [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        Assert.Equal(MutantStatus.Survived, survived.Status);
+        Assert.Equal(MutantStatus.Killed, killed.Status);
+        Assert.Equal(1, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task A_run_past_its_time_limit_is_a_timeout_and_the_host_is_replaced()
+    {
+        await using MtpTestRunner runner = NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        string[] all = [.. coverage.Tests.Select(t => t.TestId)];
+
+        MutantRunResult timedOut = await runner.RunMutantAsync(MutantOn(5, "-"), all, TimeSpan.FromMilliseconds(1), TestContext.Current.CancellationToken);
+        MutantRunResult next = await runner.RunMutantAsync(MutantOn(14, "*"), all, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        Assert.Equal(MutantStatus.Timeout, timedOut.Status);
+        Assert.Equal(MutantStatus.Killed, next.Status);
+        Assert.Equal(2, runner.HostsStarted);
+    }
+}

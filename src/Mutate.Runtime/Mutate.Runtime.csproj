@@ -13,6 +13,7 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AnalysisLevel>none</AnalysisLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
   </PropertyGroup>
   <!-- MutantControl.Count.g.cs supplies MutantCount, which Mutate.CSharp generates per assembly. -->

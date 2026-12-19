@@ -57,3 +57,20 @@ takes about 1.5 s: most of that is JIT-compiling Roslyn.
   remove the remaining start-up and warm-up cost in watch-mode or IDE use.
 - **First run** stays bound by the MSBuild design-time build. It happens once per change to the project's
   build inputs.
+
+## Milestone 2: running the tests
+
+Same sample, 5 xUnit v3 tests, 8 hosts, 2026-12-19:
+
+| Phase | Time |
+| --- | --- |
+| Coverage pass (start one host, discover, run each test alone) | 1,750 ms |
+| Mutants (8 covered mutants, hosts started on demand) | 810 ms |
+
+Almost all of this is host start-up (an MTP test app takes about 1 s to start and connect). Once a host is
+warm, a mutant costs one run request of a few milliseconds. Next steps, in order of expected gain:
+
+- Start fewer hosts when there are few mutants: with 8 mutants, 8 hosts spend more time starting than testing.
+- Overlap host start-up with the project load and emit.
+- Attribute coverage from one batched run instead of one request per test, once suites of a few thousand
+  tests are measured.
