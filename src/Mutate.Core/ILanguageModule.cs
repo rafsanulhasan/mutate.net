@@ -66,24 +66,44 @@ public sealed class MutationBuildResult
     public bool LoadedFromCache { get; init; }
 }
 
+/// <summary>Memory allocated and CPU time used by this process so far; subtract two samples for a span.</summary>
+/// <param name="AllocatedBytes">Bytes allocated on the managed heap (all threads).</param>
+/// <param name="CpuTime">User and kernel CPU time of the process.</param>
+public readonly record struct ResourceUse(long AllocatedBytes, TimeSpan CpuTime)
+{
+    /// <summary>The process's use so far.</summary>
+    public static ResourceUse Now() => new(GC.GetTotalAllocatedBytes(precise: false), Environment.CpuUsage.TotalTime);
+
+    /// <summary>The use between two samples.</summary>
+    public static ResourceUse operator -(ResourceUse after, ResourceUse before) =>
+        new(after.AllocatedBytes - before.AllocatedBytes, after.CpuTime - before.CpuTime);
+}
+
+/// <summary>A measured phase: how long it took and, when measured in process, what it allocated and the CPU it used.</summary>
+public sealed record PhaseSample(string Name, TimeSpan Duration, ResourceUse? Use);
+
 /// <summary>Durations of the phases of a build, for the report and for profiling.</summary>
 public sealed class PhaseTimings
 {
-    private readonly List<KeyValuePair<string, TimeSpan>> _phases = [];
+    private readonly List<PhaseSample> _samples = [];
 
     /// <summary>The recorded phases, in order.</summary>
-    public IReadOnlyList<KeyValuePair<string, TimeSpan>> Phases => _phases;
+    public IReadOnlyList<KeyValuePair<string, TimeSpan>> Phases => [.. _samples.Select(s => new KeyValuePair<string, TimeSpan>(s.Name, s.Duration))];
+
+    /// <summary>The recorded phases with their allocations and CPU time, in order.</summary>
+    public IReadOnlyList<PhaseSample> Samples => _samples;
 
     /// <summary>Records a phase.</summary>
-    public void Add(string phase, TimeSpan duration) => _phases.Add(new(phase, duration));
+    public void Add(string phase, TimeSpan duration, ResourceUse? use = null) => _samples.Add(new(phase, duration, use));
 
     /// <summary>Starts timing a phase; dispose the result to record it.</summary>
-    public PhaseScope Measure(string phase) => new(this, phase, System.Diagnostics.Stopwatch.GetTimestamp());
+    public PhaseScope Measure(string phase) => new(this, phase, System.Diagnostics.Stopwatch.GetTimestamp(), ResourceUse.Now());
 
     /// <summary>Records a phase when disposed.</summary>
-    public readonly struct PhaseScope(PhaseTimings owner, string phase, long start) : IDisposable
+    public readonly struct PhaseScope(PhaseTimings owner, string phase, long start, ResourceUse before) : IDisposable
     {
         /// <inheritdoc />
-        public void Dispose() => owner.Add(phase, System.Diagnostics.Stopwatch.GetElapsedTime(start));
+        public void Dispose() => owner.Add(phase, System.Diagnostics.Stopwatch.GetElapsedTime(start), ResourceUse.Now() - before);
     }
 }
+

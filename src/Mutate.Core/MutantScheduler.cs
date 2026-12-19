@@ -40,7 +40,14 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant Last);
 /// <param name="Tested">Mutants that had tests run against them.</param>
 /// <param name="Reused">Mutants whose verdict came from the result cache.</param>
 /// <param name="OutOfScope">Mutants skipped because they were out of scope (for example unchanged since a git ref).</param>
-public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan MutantTime, int Tested, int Reused = 0, int OutOfScope = 0);
+public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan MutantTime, int Tested, int Reused = 0, int OutOfScope = 0)
+{
+    /// <summary>Allocations and CPU time of this process during the coverage pass (test hosts not included).</summary>
+    public ResourceUse? CoverageUse { get; init; }
+
+    /// <summary>Allocations and CPU time of this process while testing mutants (test hosts not included).</summary>
+    public ResourceUse? MutantUse { get; init; }
+}
 
 /// <summary>Thrown when tests fail with no mutant active: mutation results would mean nothing.</summary>
 public sealed class BaselineFailedException(IReadOnlyList<string> failingTests)
@@ -70,8 +77,10 @@ public static class MutantScheduler
         ArgumentNullException.ThrowIfNull(options);
 
         long start = Stopwatch.GetTimestamp();
+        ResourceUse before = ResourceUse.Now();
         CoverageResult coverage = await runner.RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
         TimeSpan coverageTime = Stopwatch.GetElapsedTime(start);
+        ResourceUse coverageUse = ResourceUse.Now() - before;
 
         string[] failing = [.. coverage.Tests.Where(t => !t.Passed).Select(t => t.DisplayName)];
         if (failing.Length > 0)
@@ -82,6 +91,7 @@ public static class MutantScheduler
         Dictionary<string, string> names = coverage.Tests.ToDictionary(t => t.TestId, t => t.DisplayName, StringComparer.Ordinal);
         (List<Job> jobs, int reused, int outOfScope) = Plan(mutants, coverage, options);
         start = Stopwatch.GetTimestamp();
+        before = ResourceUse.Now();
         int done = 0;
         await Parallel.ForEachAsync(
             jobs,
@@ -103,7 +113,11 @@ public static class MutantScheduler
                 progress?.Report(new SchedulerProgress(Interlocked.Increment(ref done), jobs.Count, job.Mutant));
             }).ConfigureAwait(false);
 
-        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count, reused, outOfScope);
+        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count, reused, outOfScope)
+        {
+            CoverageUse = coverageUse,
+            MutantUse = ResourceUse.Now() - before,
+        };
     }
 
     /// <summary>

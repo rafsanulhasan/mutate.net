@@ -489,6 +489,11 @@ public static class CliApp
         return File.Exists(path) ? File.ReadAllText(path) : null;
     }
 
+    private static string TimingLine(string phase, TimeSpan duration, ResourceUse? use) =>
+        use is { } u
+            ? string.Create(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms   cpu {u.CpuTime.TotalMilliseconds,8:F0} ms   alloc {u.AllocatedBytes / 1048576.0,8:F1} MB")
+            : string.Create(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms");
+
     private static void WriteSummary(TextWriter output, MutationBuildResult result, MutationReport report, IReadOnlyList<string> reportPaths, SchedulerResult? testing, TimeSpan elapsed)
     {
         var text = new System.Text.StringBuilder();
@@ -525,18 +530,22 @@ public static class CliApp
 
         text.AppendLine();
         text.AppendLine("Timings:");
-        foreach (var (phase, duration) in result.Timings.Phases)
+        foreach (PhaseSample phase in result.Timings.Samples)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms");
+            text.AppendLine(TimingLine(phase.Name, phase.Duration, phase.Use));
         }
 
         if (testing is not null)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"  {"coverage",-12} {testing.CoverageTime.TotalMilliseconds,8:F0} ms");
-            text.AppendLine(CultureInfo.InvariantCulture, $"  {"mutants",-12} {testing.MutantTime.TotalMilliseconds,8:F0} ms");
+            text.AppendLine(TimingLine("coverage", testing.CoverageTime, testing.CoverageUse));
+            text.AppendLine(TimingLine("mutants", testing.MutantTime, testing.MutantUse));
         }
 
-        text.AppendLine(CultureInfo.InvariantCulture, $"  {"total",-12} {elapsed.TotalMilliseconds,8:F0} ms");
+        text.AppendLine(TimingLine("total", elapsed, ResourceUse.Now()));
+        using (var self = System.Diagnostics.Process.GetCurrentProcess())
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"  Tool process: peak working set {self.PeakWorkingSet64 / 1048576.0:F1} MB, GC collections {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} (gen 0/1/2). CPU and allocations are the tool's own; test hosts and Node.js are separate processes.");
+        }
         text.AppendLine();
         if (result.ArtifactPath is not null)
         {

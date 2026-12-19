@@ -41,7 +41,11 @@ public sealed class MutationReport
                 .Select(g => new ReportFile(g.Key, [.. g.OrderBy(m => m.Id)]))
                 .ToList();
             projects.Add(new ReportProject(result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath, result.Errors, files));
-            phases.AddRange(result.Timings.Phases.Select(p => new ReportPhase($"{result.ProjectName}:{p.Key}", p.Value.TotalMilliseconds)));
+            phases.AddRange(result.Timings.Samples.Select(p => new ReportPhase($"{result.ProjectName}:{p.Name}", p.Duration.TotalMilliseconds)
+            {
+                AllocatedBytes = p.Use?.AllocatedBytes,
+                CpuMilliseconds = p.Use?.CpuTime.TotalMilliseconds,
+            }));
         }
 
         return new MutationReport
@@ -65,7 +69,14 @@ public sealed class MutationReport
 }
 
 /// <summary>A timed phase.</summary>
-public sealed record ReportPhase(string Name, double Milliseconds);
+public sealed record ReportPhase(string Name, double Milliseconds)
+{
+    /// <summary>Bytes the tool allocated during the phase, when measured.</summary>
+    public long? AllocatedBytes { get; init; }
+
+    /// <summary>CPU time the tool used during the phase, when measured (child processes not included).</summary>
+    public double? CpuMilliseconds { get; init; }
+}
 
 /// <summary>A mutated project.</summary>
 public sealed record ReportProject(string Name, string Path, string Language, string? ArtifactPath, IReadOnlyList<string> Errors, IReadOnlyList<ReportFile> Files);

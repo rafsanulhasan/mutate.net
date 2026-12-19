@@ -37,6 +37,7 @@ public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModul
         var timings = new PhaseTimings();
         string json;
         long start = Stopwatch.GetTimestamp();
+        ResourceUse before = ResourceUse.Now();
         try
         {
             json = await engine.RunAsync(root, ["instrument", .. NodeEngine.FilterArguments(root, request.Filter)], cancellationToken).ConfigureAwait(false);
@@ -46,7 +47,7 @@ public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModul
             return Failed(request, root, timings, ex.Message);
         }
 
-        timings.Add("analyze", Stopwatch.GetElapsedTime(start));
+        timings.Add("analyze", Stopwatch.GetElapsedTime(start), ResourceUse.Now() - before);
         (List<Mutant> mutants, List<string> errors) = Parse(json);
         return new MutationBuildResult
         {

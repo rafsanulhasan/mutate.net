@@ -1,0 +1,52 @@
+[
+  {
+    "name": "strykerjs-vitest",
+    "runs": 5,
+    "wallMs": 8859.1823,
+    "cpuMs": 25156.25,
+    "peakWorkingSetMb": 1441.15234375,
+    "peakCommitMb": 1884.01171875,
+    "processes": 34,
+    "exit": 0
+  },
+  {
+    "name": "strykerjs-jest",
+    "runs": 5,
+    "wallMs": 13873.0979,
+    "cpuMs": 87765.625,
+    "peakWorkingSetMb": 6052.44921875,
+    "peakCommitMb": 6560.98828125,
+    "processes": 52,
+    "exit": 0
+  },
+  {
+    "name": "stryker-net-calculator",
+    "runs": 5,
+    "wallMs": 10307.8432,
+    "cpuMs": 21625.0,
+    "peakWorkingSetMb": 702.7109375,
+    "peakCommitMb": 217.51171875,
+    "processes": 42,
+    "exit": 0
+  },
+  {
+    "name": "stryker-net-mutate.core",
+    "runs": 5,
+    "wallMs": 28480.0618,
+    "cpuMs": 70390.625,
+    "peakWorkingSetMb": 6899.56640625,
+    "peakCommitMb": 6365.58984375,
+    "processes": 48,
+    "exit": 0
+  },
+  {
+    "name": "mutate-mutate.core-tests",
+    "runs": 5,
+    "wallMs": 5589.1942,
+    "cpuMs": 18734.375,
+    "peakWorkingSetMb": 793.82421875,
+    "peakCommitMb": 355.90234375,
+    "processes": 10,
+    "exit": 0
+  }
+]

@@ -182,7 +182,12 @@ mod tests {
     fn only_the_outermost_of_nested_wrappers_gets_the_semicolon() {
         let code = instrumented("let a = 1\n!x || y\n", "x.js");
         assert_eq!(code.matches(";(").count(), 1, "{code}");
-        assert!(code.ends_with("let a = 1\n;(__mutate$.is(1) ? ((__mutate$.is(2) ? (x) : (!x)) && y) : ((__mutate$.is(2) ? (x) : (!x)) || y))\n"), "{code}");
+        assert!(
+            code.ends_with(
+                "let a = 1\n;(__mutate$.is(1) ? ((__mutate$.is(2) ? (x) : (!x)) && y) : ((__mutate$.is(2) ? (x) : (!x)) || y))\n"
+            ),
+            "{code}"
+        );
     }
 
     #[test]
