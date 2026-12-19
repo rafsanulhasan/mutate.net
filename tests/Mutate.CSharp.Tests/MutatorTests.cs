@@ -55,6 +55,11 @@ public sealed class MutatorTests
     }
 
     [Fact]
+    public void The_call_after_a_conditional_access_is_skipped_without_crashing() =>
+        // .Select(...).First() in xs?.Select(...).First() starts at the ?. binding; binding it alone crashed the type check.
+        Assert.DoesNotContain("linq.first-to-last", MutatorIds("return xs?.Select(x => x).First() ?? 0;", "int", "IEnumerable<int>? xs"));
+
+    [Fact]
     public void Linq_operators_are_swapped() =>
         Assert.Equal(["linq.first-to-last"], MutatorIds("return xs.First();", "int", "IEnumerable<int> xs"));
 

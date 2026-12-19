@@ -93,6 +93,13 @@ internal static partial class MutantGenerator
                 return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description, false);
 
             case ExpressionSyntax expression:
+                // The part of a conditional access after ?. (.Any() in xs?.Any()) has no receiver of its own: it can
+                // be neither bound on its own nor wrapped in a conditional.
+                if (HasDetachedBinding(expression))
+                {
+                    return null;
+                }
+
                 if (requiresTypeCheck && !HasSameType(expression, (ExpressionSyntax)candidate.Replacement, model, cancellationToken))
                 {
                     return null;
@@ -112,6 +119,35 @@ internal static partial class MutantGenerator
             default:
                 return null;
         }
+    }
+
+    /// <summary>True when the expression holds a .member or [index] binding whose ?. lies outside it.</summary>
+    private static bool HasDetachedBinding(ExpressionSyntax expression)
+    {
+        foreach (SyntaxNode binding in expression.DescendantNodesAndSelf().Where(n => n is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax))
+        {
+            bool bound = false;
+            for (SyntaxNode? node = binding.Parent; node is not null; node = node.Parent)
+            {
+                if (node is ConditionalAccessExpressionSyntax access && access.WhenNotNull.Span.Contains(binding.Span))
+                {
+                    bound = true;
+                    break;
+                }
+
+                if (node == expression)
+                {
+                    break;
+                }
+            }
+
+            if (!bound)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
