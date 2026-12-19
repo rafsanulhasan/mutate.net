@@ -69,6 +69,12 @@ namespace MutateNet.Runtime
             return id == Volatile.Read(ref s_active);
         }
 
+        /// <summary>Evaluates nothing more than its argument: lets a switched value stand where a statement is required (a for incrementor).</summary>
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static void Discard<T>(T value)
+        {
+        }
+
         /// <summary>The active mutant id, or 0 when none is active.</summary>
         public static int Active
         {

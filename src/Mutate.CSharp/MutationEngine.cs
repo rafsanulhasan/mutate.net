@@ -218,10 +218,10 @@ public static class MutationEngine
                     continue;
                 }
 
-                IReadOnlyCollection<int> culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.ContainsKey(errorTree)
-                    ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken))
+                int[] culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
+                    ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken), (_, ids) => FailingAlone(result, treeIndex, ids, cancellationToken))
                     : [];
-                if (culprits.Count == 0)
+                if (culprits.Length == 0)
                 {
                     unresolved.Add(diagnostic);
                 }
@@ -290,8 +290,14 @@ public static class MutationEngine
         return tree.WithRootAndOptions(root, tree.Options);
     }
 
-    /// <summary>Finds the mutants responsible for a compile error in a placed tree.</summary>
-    private static IReadOnlyCollection<int> Attribute(Diagnostic diagnostic, SyntaxNode root)
+    /// <summary>Errors that report a broken flow (unassigned variable or out parameter, missing return, fall-through).</summary>
+    private static readonly HashSet<string> s_flowDiagnostics = ["CS0161", "CS0163", "CS0165", "CS0170", "CS0171", "CS0177", "CS0188"];
+
+    /// <summary>
+    /// Finds the mutants responsible for a compile error in a placed tree. <paramref name="isolate"/> compiles a
+    /// member's mutants one at a time and returns those that fail on their own.
+    /// </summary>
+    private static int[] Attribute(Diagnostic diagnostic, SyntaxNode root, Func<SyntaxNode, int[], int[]> isolate)
     {
         if (!diagnostic.Location.IsInSource || !root.FullSpan.Contains(diagnostic.Location.SourceSpan))
         {
@@ -299,6 +305,26 @@ public static class MutationEngine
         }
 
         SyntaxNode node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
+        SyntaxNode? member = node.AncestorsAndSelf().FirstOrDefault(n =>
+            n is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
+        int[] InMember() => member is null
+            ? []
+            : [.. member.GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)
+                .SelectMany(n => n.GetAnnotations(MutantPlacer.SiteAnnotationKind))
+                .SelectMany(a => MutantPlacer.ParseIds(a.Data))
+                .Distinct()];
+
+        if (s_flowDiagnostics.Contains(diagnostic.Id) && member is not null)
+        {
+            // A read of an unassigned variable or a missing return is reported where the flow ends, often inside
+            // an unrelated mutant: find the mutants that break the flow by compiling each one alone.
+            int[] culprits = isolate(member, InMember());
+            if (culprits.Length > 0)
+            {
+                return culprits;
+            }
+        }
+
         foreach (SyntaxNode ancestor in node.AncestorsAndSelf())
         {
             if (ancestor.GetAnnotations(MutantPlacer.BranchAnnotationKind).FirstOrDefault() is { } branch)
@@ -312,18 +338,45 @@ public static class MutationEngine
             }
         }
 
-        // Errors reported away from the mutated code (a method that no longer returns on every path, say):
-        // drop every mutant in the enclosing member.
-        SyntaxNode? member = node.AncestorsAndSelf().FirstOrDefault(n =>
-            n is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
+        // Reported away from any mutated code: the mutants of the enclosing member that fail on their own, or
+        // all of them when none does.
         if (member is null)
         {
             return [];
         }
 
-        return [.. member.GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)
-            .SelectMany(n => n.GetAnnotations(MutantPlacer.SiteAnnotationKind))
-            .SelectMany(a => MutantPlacer.ParseIds(a.Data))];
+        int[] all = InMember();
+        int[] alone = isolate(member, all);
+        return alone.Length > 0 ? alone : all;
+    }
+
+    /// <summary>The mutants among <paramref name="ids"/> whose member fails to compile when each is the only one placed.</summary>
+    private static int[] FailingAlone(CSharpMutationResult result, int treeIndex, int[] ids, CancellationToken cancellationToken)
+    {
+        RollbackState state = result.State;
+        SyntaxTree original = state.AllTrees[state.Targets[treeIndex]];
+        SyntaxTree placedTree = state.PlacedTrees[treeIndex]!;
+        var failing = new List<int>();
+        foreach (int id in ids)
+        {
+            List<(int Id, GeneratedMutation Mutation)> only = [.. state.Placed[treeIndex].Where(p => p.Id == id)];
+            if (only.Count == 0 || PlaceTree(original, only, [], cancellationToken) is not { } single)
+            {
+                continue;
+            }
+
+            SemanticModel model = result.Compilation.ReplaceSyntaxTree(placedTree, single).GetSemanticModel(single);
+            SyntaxNode? site = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).FirstOrDefault();
+            SyntaxNode? member = site?.AncestorsAndSelf().FirstOrDefault(n =>
+                n is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
+            if (member is not null
+                && model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error))
+            {
+                failing.Add(id);
+            }
+        }
+
+        return [.. failing];
     }
 
     private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, GeneratedMutation mutation)

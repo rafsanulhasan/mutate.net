@@ -62,10 +62,18 @@ internal static partial class MutantGenerator
                         continue;
                     }
 
-                    placeable ??= IsPlaceable(node, model, cancellationToken);
-                    if (placeable == false)
+                    // Most mutators replace the node they were called for; a few (conditions, bodies) replace a part of it.
+                    if (candidate.Original == node)
                     {
-                        break;
+                        placeable ??= IsPlaceable(node, model, cancellationToken);
+                        if (placeable == false)
+                        {
+                            break;
+                        }
+                    }
+                    else if (!IsPlaceable(candidate.Original, model, cancellationToken))
+                    {
+                        continue;
                     }
 
                     if (TryCreate(candidate, mutator.RequiresTypeCheck, model, cancellationToken) is { } generated)
@@ -82,7 +90,8 @@ internal static partial class MutantGenerator
 
     private static bool IsPlaceable(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken) =>
         !PlacementGuards.IsInConstantContext(node)
-        && !PlacementGuards.DeclaresVariables(node)
+        // A block keeps its declarations in its own scope, so switching it duplicates none of them.
+        && (node is BlockSyntax || !PlacementGuards.DeclaresVariables(node))
         && !PlacementGuards.IsInExpressionTree(node, model, cancellationToken);
 
     private static GeneratedMutation? TryCreate(MutationCandidate candidate, bool requiresTypeCheck, SemanticModel model, CancellationToken cancellationToken)

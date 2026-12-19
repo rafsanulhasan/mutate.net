@@ -13,7 +13,7 @@ public sealed class MutatorTests
             {
                 public static {{returnType}} M({{parameters}}) { {{body}} }
             }
-            """).Mutants.Select(m => m.MutatorId)];
+            """).Mutants.Select(m => m.MutatorId).Where(id => id != "block.remove")]; // every non-empty body gets one
 
     [Theory]
     [InlineData("return a + b;", "arith.plus-to-minus")]
@@ -51,7 +51,7 @@ public sealed class MutatorTests
     {
         // a ?? b where a is int? and b is int: "a" alone has another type, so only the right operand survives.
         Assert.Equal(["null.coalesce-right"], MutatorIds("return a ?? b;", "int", "int? a, int b"));
-        Assert.Equal(["null.coalesce-left", "null.coalesce-right"], MutatorIds("return a ?? b;", "string", "string? a, string b"));
+        Assert.Equal(["null.coalesce-left", "null.coalesce-right", "null.coalesce-swap"], MutatorIds("return a ?? b;", "string", "string? a, string b"));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public sealed class MutatorTests
 
     [Fact]
     public void Linq_operators_are_swapped() =>
-        Assert.Equal(["linq.first-to-last"], MutatorIds("return xs.First();", "int", "IEnumerable<int> xs"));
+        Assert.Equal(["linq.first-to-last", "linq.first-to-firstordefault"], MutatorIds("return xs.First();", "int", "IEnumerable<int> xs"));
 
     [Fact]
     public void Linq_swaps_without_a_matching_overload_are_dropped() =>
@@ -70,12 +70,14 @@ public sealed class MutatorTests
 
     [Fact]
     public void Compound_assignments_and_increments_are_mutated() =>
-        Assert.Equal(["assign.add-to-sub", "unary.postinc-to-postdec"], MutatorIds("a += b; a++; return a;"));
+        Assert.Equal(
+            ["statement.remove-expression", "assign.add-to-sub", "statement.remove-expression", "unary.postinc-to-postdec"],
+            MutatorIds("a += b; a++; return a;"));
 
     [Fact]
     public void Void_calls_are_removed_and_loop_jumps_swapped() =>
         Assert.Equal(
-            ["statement.remove-void-call", "statement.break-to-continue"],
+            ["statement.remove-void-call", "statement.break-to-continue", "statement.remove-break"],
             MutatorIds("foreach (var x in xs) { Console.WriteLine(x); break; } return 0;", "int", "int[] xs")
                 .Where(id => id.StartsWith("statement.", StringComparison.Ordinal)));
 
@@ -98,7 +100,10 @@ public sealed class MutatorTests
                 }
             }
             """);
-        Assert.Empty(result.Mutants);
+
+        // Only the is-expression and the condition as a whole, and the body, may change: never a constant inside.
+        Assert.All(result.Mutants, m => Assert.Matches(@"^(block|conditional|pattern)\.", m.MutatorId));
+        Assert.DoesNotContain(result.Mutants, m => m.OriginalText.Contains("1 + 2", StringComparison.Ordinal) || m.OriginalText == "\"text\"");
     }
 
     [Fact]

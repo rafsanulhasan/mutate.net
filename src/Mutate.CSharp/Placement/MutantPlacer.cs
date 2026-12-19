@@ -22,6 +22,7 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     public const string BranchAnnotationKind = "MutateNet.Branch";
 
     private static readonly ExpressionSyntax s_isMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.Is");
+    private static readonly ExpressionSyntax s_discardMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.Discard");
 
     private readonly IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> _sites;
 
@@ -46,7 +47,11 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
 
         return visited switch
         {
-            StatementSyntax statement => PlaceStatement(statement, mutations),
+            StatementSyntax statement => PlaceStatement(statement, mutations, node.Parent),
+            ExpressionSyntax expression when node.Parent is ForStatementSyntax loop && loop.Incrementors.Contains((ExpressionSyntax)node) =>
+                // A for incrementor must be a statement expression: a call that takes the switch is one.
+                InvocationExpression(s_discardMethod, ArgumentList(SingletonSeparatedList(Argument(PlaceExpression(expression, mutations)))))
+                    .WithTriviaFrom(expression),
             ExpressionSyntax expression => PlaceExpression(expression, mutations),
             _ => visited,
         } as SyntaxNode;
@@ -73,7 +78,7 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
             .WithTriviaFrom(original);
     }
 
-    private static StatementSyntax PlaceStatement(StatementSyntax original, List<PlacedMutation> mutations)
+    private static StatementSyntax PlaceStatement(StatementSyntax original, List<PlacedMutation> mutations, SyntaxNode? parent)
     {
         StatementSyntax result = original is BlockSyntax ? original.WithoutTrivia() : Block(original.WithoutTrivia());
         for (int i = mutations.Count - 1; i >= 0; i--)
@@ -83,6 +88,12 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
             BlockSyntax branch = (replacement is BlockSyntax block ? block : Block(replacement.WithoutTrivia()))
                 .WithAdditionalAnnotations(new SyntaxAnnotation(BranchAnnotationKind, Id(mutation.Id)));
             result = IfStatement(IsActive(mutation.Id), branch, ElseClause(result));
+        }
+
+        if (original is BlockSyntax && parent is not BlockSyntax)
+        {
+            // A method, accessor or local function body must stay a block.
+            result = Block(result);
         }
 
         return result
