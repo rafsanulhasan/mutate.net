@@ -152,6 +152,22 @@ dotnet publish src/Mutate.App -r win-x64 -c Release -o artifacts/mutate
 Native AOT was tried for the standalone CLI and does not work yet, because Roslyn's workspace services are
 composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-aot.md).
 
+## Benchmarks
+
+Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
+DDR4-3200, NVMe SSD, Windows 11 Pro. The tools' mutator sets differ, so their mutant counts differ.
+
+| Project | mutate.net | Stryker.NET / StrykerJS |
+| --- | ---: | ---: |
+| C#, Calculator sample | 6.0 s, 15 mutants, 652 MB | 10.3 s, 26 mutants, 703 MB |
+| C#, Mutate.Core with its tests | 5.6 s, 273 mutants, 794 MB | 28.5 s, 534 mutants, 6.90 GB |
+| TypeScript on Vitest | 7.7 s, 34 mutants, 1.71 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Jest | 9.4 s, 34 mutants, 3.06 GB | 13.9 s, 45 mutants, 5.91 GB |
+
+Finding and placing the 52,020 mutants of Vitest's 65-file bundle takes the Rust engine 0.86 s and 555 MB of
+allocations, against 23.5 s and 5.75 GB for the Babel engine. CPU time, allocations per phase, build times, the
+test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.md).
+
 ## Roadmap
 
 - **M2: run the tests.** Warm MTP test hosts in server mode, a per-test coverage pass, run only
@@ -163,8 +179,9 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 - **M5: Jest.** The same engine drives Jest through in-band `runCLI` calls.
   See [docs/milestones/m5.md](docs/milestones/m5.md).
 - **M6: the JavaScript engine in Rust (opt-in).** `rust/mutate-js-core` finds and places the same mutants as
-  the Babel engine with oxc, about 4x faster. See [docs/milestones/m6.md](docs/milestones/m6.md).
-- **Next:** ship the Rust engine with the tool, then Rust, Go and Python projects on the same core.
+  the Babel engine with oxc, about 27x faster. See [docs/milestones/m6.md](docs/milestones/m6.md).
+- **Next:** ship the Rust engine with the tool, then Rust, Go and Python projects on the same core, and
+  their benchmarks next to those languages' own mutation tools.
 
 ## License
 

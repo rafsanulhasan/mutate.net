@@ -38,8 +38,9 @@ public sealed class CSharpLanguageModule : ILanguageModule
     {
         var timings = new PhaseTimings();
         long loadStart = System.Diagnostics.Stopwatch.GetTimestamp();
+        ResourceUse loadBefore = ResourceUse.Now();
         LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, useCache, cancellationToken).ConfigureAwait(false);
-        timings.Add(project.FromCache ? "load (cache)" : "load (msbuild)", System.Diagnostics.Stopwatch.GetElapsedTime(loadStart));
+        timings.Add(project.FromCache ? "load (cache)" : "load (msbuild)", System.Diagnostics.Stopwatch.GetElapsedTime(loadStart), ResourceUse.Now() - loadBefore);
 
         CSharpMutationResult mutation = MutationEngine.Mutate(
             project.Compilation,

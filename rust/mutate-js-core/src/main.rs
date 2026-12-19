@@ -10,6 +10,10 @@ mod analyze;
 mod mutators;
 mod place;
 mod project;
+mod stats;
+
+#[global_allocator]
+static ALLOCATOR: stats::Counting = stats::Counting;
 
 use std::collections::BTreeMap;
 use std::io::Write;
@@ -58,6 +62,7 @@ fn run(args: &[String]) -> Result<(), String> {
     let mut stdout = std::io::stdout().lock();
     match command.as_str() {
         "instrument" => {
+            let mut stats = stats::Stats::new();
             let root = options.root.ok_or("--root is required")?;
             let root = std::path::absolute(&root).map_err(|e| e.to_string())?;
             let files = if options.files_stdin {
@@ -68,14 +73,19 @@ fn run(args: &[String]) -> Result<(), String> {
             } else {
                 project::find_files(&root, &options.mutate)?
             };
+            stats.phase("find-files");
             let project = project::analyze_project(&root, &files, &options.exclude_mutators);
+            stats.phase("analyze");
             let mut output = serde_json::json!({ "files": files, "mutants": project.mutants, "errors": project.errors });
             if options.emit_code {
                 let code: BTreeMap<&str, String> = project.files.iter().map(|f| (f.path.as_str(), project::instrument_file(f))).collect();
+                stats.phase("place");
                 output["code"] = serde_json::to_value(code).map_err(|e| e.to_string())?;
             }
 
             serde_json::to_writer(&mut stdout, &output).map_err(|e| e.to_string())?;
+            stats.phase("write-json");
+            stats.finish();
         }
         "place" => {
             let file = options.positional.first().ok_or("place needs a file")?;

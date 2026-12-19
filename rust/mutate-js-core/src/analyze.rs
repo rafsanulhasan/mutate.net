@@ -105,7 +105,9 @@ pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) ->
             SiteKind::Statement => ";".to_string(),
             SiteKind::Expression => collapse(&apply(source, found.start, found.end, &found.edits)),
         };
-        let member = members.entry((found.member.start, found.member.end)).or_insert_with(|| MemberText::new(source, found.member, &visitor.comments));
+        let member = members
+            .entry((found.member.start, found.member.end))
+            .or_insert_with(|| MemberText::new(source, found.member, &visitor.comments));
         let key = key_for(file_path, &found, member);
         mutations.push(Mutation {
             id: found.id,
