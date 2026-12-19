@@ -136,7 +136,7 @@ export function expressionMutations(path) {
       const isMember = t.isMemberExpression(callee) || t.isOptionalMemberExpression(callee);
       if (isMember && !callee.computed && t.isIdentifier(callee.property)) {
         const name = callee.property.name;
-        const swap = methodSwaps[name];
+        const swap = Object.hasOwn(methodSwaps, name) ? methodSwaps[name] : undefined;
         const isMath = t.isIdentifier(callee.object, { name: 'Math' });
         if (swap && (name !== 'min' && name !== 'max' || isMath) && (name !== 'at' || node.arguments.length === 1)) {
           if (name !== 'at') {

@@ -134,6 +134,7 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform projects: sandbox, warm server-mode hosts, control file |
 | `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runner (Vitest or Jest); drives the `mutate-js` engine |
 | `js/` | `mutate-js`, the Node.js engine: Babel mutators, schemata, and warm Vitest and Jest drivers |
+| `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc); opt-in through `MUTATE_JS_CORE` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
@@ -159,9 +160,11 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
   HTML and Markdown reports. See [docs/milestones/m3.md](docs/milestones/m3.md).
 - **M4: JavaScript/TypeScript.** A second language module and a Vitest runner on the same core.
   See [docs/milestones/m4.md](docs/milestones/m4.md).
-- **M5: Jest (this release).** The same engine drives Jest through in-band `runCLI` calls.
+- **M5: Jest.** The same engine drives Jest through in-band `runCLI` calls.
   See [docs/milestones/m5.md](docs/milestones/m5.md).
-- **Next:** more languages on the same core.
+- **M6: the JavaScript engine in Rust (opt-in).** `rust/mutate-js-core` finds and places the same mutants as
+  the Babel engine with oxc, about 4x faster. See [docs/milestones/m6.md](docs/milestones/m6.md).
+- **Next:** ship the Rust engine with the tool, then Rust, Go and Python projects on the same core.
 
 ## License
 

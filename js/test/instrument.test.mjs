@@ -74,3 +74,9 @@ test('TypeScript syntax parses and type annotations are not mutated', () => {
   const { mutations } = analyze('export const f = (a: number, b: number): boolean => a > b;\n', 'x.ts');
   assert.deepEqual(mutations.map((m) => m.id), ['rel.gt-to-ge', 'rel.gt-to-le']);
 });
+
+test('calls to methods named like Object.prototype members are analyzed', () => {
+  // The method swap table is looked up by name; toString, valueOf and constructor must not match inherited members.
+  const { mutations } = analyze('export const f = (n) => n.toString() + n.valueOf() + n.constructor();\n', 'x.js');
+  assert.deepEqual(mutations.map((m) => m.id), ['arith.plus-to-minus', 'arith.plus-to-minus']);
+});
