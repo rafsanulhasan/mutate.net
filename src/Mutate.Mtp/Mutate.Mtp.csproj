@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Mtp</RootNamespace>
+    <Description>Runs Microsoft.Testing.Platform test projects against a mutated assembly through warm server-mode hosts.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
+    <InternalsVisibleTo Include="Mutate.Mtp.Tests" />
+  </ItemGroup>
+</Project>
