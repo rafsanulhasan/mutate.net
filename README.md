@@ -1,16 +1,17 @@
 # mutate.net
 
-A fast mutation testing tool for .NET and JavaScript/TypeScript. It aims to finish a typical run several
+A fast mutation testing tool for .NET, JavaScript/TypeScript and Rust. It aims to finish a typical run several
 times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn; JavaScript and
-TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback, behind the same language-neutral
-core and the same command.
+TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo. All of
+them sit behind the same language-neutral core and the same command.
 
-> **Status: milestone 6 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: milestone 7 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
-> See [docs/milestones/m4.md](docs/milestones/m4.md) and [docs/milestones/m5.md](docs/milestones/m5.md).
+> Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
+> See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md) and [m7](docs/milestones/m7.md).
 
 ## Quick start
 
@@ -48,6 +49,13 @@ For JavaScript or TypeScript (Node.js 20+, and Vitest 5+ or Jest 30+ in the proj
 ```powershell
 cd samples/js-calculator
 npm ci
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+```
+
+For Rust (cargo on the PATH or in `~/.cargo/bin`):
+
+```powershell
+cd samples/rust-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
@@ -167,6 +175,21 @@ The Babel and the Rust engine find the same mutants:
 | Functions | `() => x` → `() => undefined` |
 | Statements and blocks | remove a call, assignment, increment, `return;`, `throw`, `break` or `continue`; empty a function, `if`, `else`, loop or `try` body |
 
+The Rust set (`dotnet mutate list-mutators --language rust`) covers what cargo-mutants mutates, plus the boundary
+swaps Stryker makes:
+
+| Group | Examples |
+| --- | --- |
+| Function bodies | replaced by a value of the return type: `0`, `1`, `-1`, `true`, `false`, `String::new()`, `"xyzzy".into()`, `None`, `Some(..)`, `vec![]`, `Ok(..)`, `Default::default()`, `()` |
+| Operators | `+` → `-`, `*`; `-` → `+`, `/`; `*` → `+`, `/`; `/` → `%`, `*`; `%` → `/`, `+`; `<` → `<=`, `>`, `==`; `>` → `>=`, `<`, `==`; `<=` → `<`, `>`; `>=` → `>`, `<`; `==` ↔ `!=`; `&&` ↔ `\|\|`; bitwise and shifts; the same for `+=` and the other compound assignments |
+| Unary | `!x` → `x`, `-x` → `x` |
+| Boolean | `true` ↔ `false` |
+| Match | remove an arm when a `_` arm follows; a guard → `true`, `false` |
+
+Tests, `#[cfg(test)]` code, `const` items and `const fn`, macro bodies and `#[mutants::skip]` items are left alone.
+A mutant that does not compile (a `-` on a `String`, a `Default::default()` for a type without `Default`) is found
+from the compiler's error spans, left out as a compile error, and the build runs again.
+
 ## Repository layout
 
 | Path | What it is |
@@ -178,11 +201,13 @@ The Babel and the Rust engine find the same mutants:
 | `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runner (Vitest or Jest); drives the `mutate-js` engine |
 | `js/` | `mutate-js`, the Node.js engine: warm Vitest and Jest drivers, and the Babel mutators and schemata (the fallback) |
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
+| `src/Mutate.Rust` | Rust language module and test runner: copies the package, builds the tests with cargo and runs the test binaries |
+| `rust/mutate-rust-core` | The Rust engine (syn): finds the mutants of a Cargo package and writes them into its sources; shipped as `rust/native/<rid>/` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, and a small TypeScript module tested with Vitest and with Jest, used for end-to-end runs |
+| `samples/` | A small C# library, a small TypeScript module tested with Vitest and with Jest, and a small Rust crate, used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends
@@ -234,8 +259,10 @@ test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.
 - **M6: the JavaScript engine in Rust.** `rust/mutate-js-core` finds and places the same mutants as the Babel
   engine with oxc, about 30x faster. It ships with the tool and is the default; Babel takes over where it is not
   built or fails (`--js-engine babel` picks Babel). See [docs/milestones/m6.md](docs/milestones/m6.md).
-- **Next:** Rust, Go and Python projects on the same core, and their benchmarks next to those languages' own
-  mutation tools.
+- **M7: Rust.** A Rust language module: mutate-rust-core (syn) places every mutant behind a runtime switch, cargo
+  builds the tests once, and each mutant runs only the tests that reach it. See [docs/milestones/m7.md](docs/milestones/m7.md).
+- **Next:** Go and Python projects on the same core, and benchmarks for Rust, Go and Python next to those
+  languages' own mutation tools.
 
 ## License
 
