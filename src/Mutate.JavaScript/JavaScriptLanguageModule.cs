@@ -6,7 +6,7 @@ namespace MutateNet.JavaScript;
 
 /// <summary>
 /// The JavaScript/TypeScript language module. The mutate-js engine parses the sources with Babel, generates the
-/// mutants and numbers them; nothing is compiled ahead of time, because the Vitest runner instruments each file
+/// mutants and numbers them; nothing is compiled ahead of time, because the test runner instruments each file
 /// as Vite loads it. The artifact is therefore the project directory itself.
 /// </summary>
 public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModule

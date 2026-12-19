@@ -31,6 +31,7 @@ internal sealed class CommandLine
         ["--since"] = "--since",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
         ["--language"] = "--language",
+        ["--test-runner"] = "--test-runner",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)

@@ -91,7 +91,8 @@ public static class CliApp
           -c, --config <file>           Config file (default: {MutateConfig.FileName} if present).
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
-                                        JavaScript projects run their own Vitest tests instead.
+                                        JavaScript projects run their own Vitest or Jest tests instead.
+              --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
               --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
@@ -109,7 +110,7 @@ public static class CliApp
               --version                 Show the version.
 
         C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
-        JavaScript and TypeScript projects need Node.js 20 or later and Vitest 4 or later.
+        JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
 
         """;
 
@@ -219,6 +220,13 @@ public static class CliApp
 
         bool runTests = !commandLine.Has("--no-test");
         bool javascript = JavaScriptLanguageModule.IsProject(project);
+        string? testRunner = commandLine.Value("--test-runner") ?? config.TestRunner;
+        if (testRunner is not null and not ("vitest" or "jest"))
+        {
+            error.WriteLine($"Unknown test runner '{testRunner}'. Use vitest or jest.");
+            return UsageError;
+        }
+
         IEnumerable<string> reporterValues = commandLine.Values("--reporter").Count > 0 ? commandLine.Values("--reporter") : config.Reporters;
         string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
         if (reporters.Length == 0)
@@ -333,7 +341,7 @@ public static class CliApp
             try
             {
                 IReadOnlyList<ITestRunner> runners = module is JavaScriptLanguageModule js
-                    ? [VitestRunner(js, result, filter, schedulerOptions)]
+                    ? [JavaScriptRunner(js, result, filter, testRunner, schedulerOptions)]
                     : MtpRunners(result, testApplications, outputDirectory, schedulerOptions);
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
                 if (cache is not null)
@@ -352,7 +360,7 @@ public static class CliApp
                 error.WriteLine(ex.Message);
                 return Failure;
             }
-            catch (VitestFailedException ex)
+            catch (TestServerFailedException ex)
             {
                 error.WriteLine(ex.Message);
                 return Failure;
@@ -421,13 +429,14 @@ public static class CliApp
         return runners;
     }
 
-    private static VitestTestRunner VitestRunner(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, SchedulerOptions options) =>
-        new(new VitestTestRunnerOptions
+    private static JavaScriptTestRunner JavaScriptRunner(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, string? testRunner, SchedulerOptions options) =>
+        new(new JavaScriptTestRunnerOptions
         {
             Engine = module.Engine,
             ProjectDirectory = result.ArtifactPath!,
             Filter = filter,
             ExpectedMutants = result.Mutants.Count,
+            Runner = testRunner,
             Concurrency = options.Concurrency,
         });
 

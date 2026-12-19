@@ -1,19 +1,8 @@
-// A warm Vitest instance driven over stdin/stdout, one JSON request per line. Responses are lines that start with
-// "@@mutate " so anything else Vitest or the tests print to stdout is ignored by the caller.
-//
-//   {"id":1,"cmd":"coverage"}                      -> {"id":1,"tests":[...],"staticHits":[...]}
-//   {"id":2,"cmd":"run","mutant":7,"tests":["..."]} -> {"id":2,"killedBy":"<test id>"|null,"ran":3}
-//   {"id":3,"cmd":"exit"}
+// A warm Vitest instance: the mutate-js Vite plugin serves instrumented code, and the setup file switches mutants
+// and records per-test coverage. Driven by server.mjs.
 import path from 'node:path';
-import { createInterface } from 'node:readline';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { analyzeProject, findFiles, instrumentFile } from './project.mjs';
-
-const MARK = '@@mutate ';
-
-function send(message) {
-  process.stdout.write(MARK + JSON.stringify(message) + '\n');
-}
 
 /** A Vite plugin that serves instrumented code for the files under test. */
 function mutatePlugin(project) {
@@ -28,7 +17,7 @@ function mutatePlugin(project) {
   };
 }
 
-export async function startRunner({ root, mutate = [], excludeMutators = [], setupFile, maxWorkers }) {
+export async function startVitestRunner({ root, mutate = [], excludeMutators = [], setupFile, maxWorkers }) {
   const { createVitest } = await import(pathToFileURL(resolveVitest(root)).href);
   const files = findFiles(root, mutate);
   const project = analyzeProject(root, files, { excludeMutators });
@@ -49,6 +38,9 @@ export async function startRunner({ root, mutate = [], excludeMutators = [], set
       silent: true,
       coverage: { enabled: false },
       includeTaskLocation: true,
+      // Vitest 5 caches transformed modules on disk across processes and runs. Its key does not cover the mutant
+      // numbering, which changes with the files and filters of a run, so a cached file could carry stale ids.
+      fsModuleCache: false,
       // mutate.net runs several of these processes side by side, one mutant each: one worker apiece is enough.
       maxWorkers: maxWorkers ?? 1,
     },
@@ -153,6 +145,7 @@ export async function startRunner({ root, mutate = [], excludeMutators = [], set
 
   const testFiles = new Map();
   return {
+    name: 'vitest',
     project,
     async handle(request) {
       switch (request.cmd) {
@@ -178,33 +171,6 @@ function resolveVitest(root) {
   const { createRequire } = globalThis.process.getBuiltinModule('node:module');
   const require = createRequire(path.join(root, 'package.json'));
   return require.resolve('vitest/node');
-}
-
-export async function serve(options) {
-  let runner;
-  try {
-    runner = await startRunner(options);
-    send({ id: 0, ready: true, mutants: runner.project.mutants.length, errors: runner.project.errors });
-  } catch (error) {
-    send({ id: 0, error: String(error?.stack ?? error) });
-    process.exit(1);
-  }
-
-  const lines = createInterface({ input: process.stdin });
-  for await (const line of lines) {
-    if (!line.trim()) continue;
-    let request;
-    try {
-      request = JSON.parse(line);
-      const result = await runner.handle(request);
-      send({ id: request.id, ...result });
-      if (request.cmd === 'exit') break;
-    } catch (error) {
-      send({ id: request?.id ?? -1, error: String(error?.stack ?? error) });
-    }
-  }
-
-  process.exit(0);
 }
 
 export const setupFilePath = fileURLToPath(new URL('./vitest-setup.mjs', import.meta.url));

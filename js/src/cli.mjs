@@ -1,14 +1,18 @@
 #!/usr/bin/env node
 // mutate-js: the JavaScript/TypeScript engine mutate.net drives.
 //   mutate-js instrument --root <dir> [--mutate <glob>]... [--exclude-mutator <id>]...   -> JSON on stdout
-//   mutate-js vitest --root <dir> [--mutate <glob>]... [--exclude-mutator <id>]... [--max-workers <n>]  -> JSON lines (see vitest-runner)
+//   mutate-js test --root <dir> [--runner vitest|jest] [--mutate <glob>]... [--exclude-mutator <id>]... [--max-workers <n>]
+//                                                                                         -> JSON lines (see server.mjs)
 //   mutate-js list-mutators
-import { existsSync } from 'node:fs';
+// `vitest` and `jest` are kept as shorthands for `test --runner vitest|jest`.
+import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { catalog } from './mutators.mjs';
 import { analyzeProject, findFiles } from './project.mjs';
-import { serve } from './vitest-runner.mjs';
+import { serve } from './server.mjs';
+import { startVitestRunner } from './vitest-runner.mjs';
+import { startJestRunner } from './jest-runner.mjs';
 
 function parseArgs(argv) {
   const options = { mutate: [], excludeMutators: [] };
@@ -20,20 +24,50 @@ function parseArgs(argv) {
     else if (arg === '--mutate') options.mutate.push(value());
     else if (arg === '--exclude-mutator') options.excludeMutators.push(value());
     else if (arg === '--max-workers') options.maxWorkers = Number(value());
+    else if (arg === '--runner') options.runner = value();
     else throw new Error(`Unknown option ${arg}`);
   }
 
   return { command, options };
 }
 
-/** The setup file sits next to this file in the source tree and next to the bundle in dist/. */
-function setupFile() {
+/** The support files sit next to this file in the source tree, and next to the bundle in dist/ or the .NET tool. */
+function supportFile(name) {
   const here = path.dirname(fileURLToPath(import.meta.url));
-  for (const candidate of [path.join(here, 'vitest-setup.mjs'), path.join(here, '..', 'src', 'vitest-setup.mjs')]) {
+  for (const candidate of [path.join(here, name), path.join(here, '..', 'src', name)]) {
     if (existsSync(candidate)) return candidate;
   }
 
-  throw new Error('vitest-setup.mjs not found next to mutate-js.');
+  throw new Error(`${name} not found next to mutate-js.`);
+}
+
+/** Vitest or Jest, from the project's package.json; Vitest wins when it has both. */
+export function detectRunner(root) {
+  let pkg = {};
+  try {
+    pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
+  } catch {
+    // No package.json: look at node_modules below.
+  }
+
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  if ('vitest' in deps) return 'vitest';
+  if ('jest' in deps) return 'jest';
+  if (existsSync(path.join(root, 'node_modules', 'vitest'))) return 'vitest';
+  if (existsSync(path.join(root, 'node_modules', 'jest'))) return 'jest';
+  throw new Error('Neither Vitest nor Jest is installed in this project. Add one, or pass --runner.');
+}
+
+function startRunner(options) {
+  const runner = options.runner ?? detectRunner(options.root);
+  switch (runner) {
+    case 'vitest':
+      return startVitestRunner({ ...options, setupFile: supportFile('vitest-setup.mjs') });
+    case 'jest':
+      return startJestRunner({ ...options, environmentFile: supportFile('jest-environment.cjs'), transformerFile: supportFile('jest-transformer.cjs') });
+    default:
+      throw new Error(`Unknown test runner '${runner}'. Use vitest or jest.`);
+  }
 }
 
 const { command, options } = parseArgs(process.argv.slice(2));
@@ -44,13 +78,17 @@ switch (command) {
     process.stdout.write(JSON.stringify({ files, mutants, errors }));
     break;
   }
+  case 'test':
+    await serve(() => startRunner(options));
+    break;
   case 'vitest':
-    await serve({ ...options, setupFile: setupFile() });
+  case 'jest':
+    await serve(() => startRunner({ ...options, runner: command }));
     break;
   case 'list-mutators':
     for (const m of catalog) process.stdout.write(`${m.id}\t${m.description}\n`);
     break;
   default:
-    process.stderr.write('Usage: mutate-js instrument|vitest|list-mutators --root <dir> [--mutate <glob>]...\n');
+    process.stderr.write('Usage: mutate-js instrument|test|list-mutators --root <dir> [--runner vitest|jest] [--mutate <glob>]...\n');
     process.exit(2);
 }

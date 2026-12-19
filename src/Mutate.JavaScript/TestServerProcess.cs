@@ -4,17 +4,17 @@ using System.Text.Json;
 
 namespace MutateNet.JavaScript;
 
-/// <summary>Thrown when a Vitest process does not answer within its time limit. The process is killed.</summary>
-public sealed class VitestTimeoutException(TimeSpan timeout) : Exception($"Vitest did not answer within {timeout.TotalMilliseconds:0} ms.");
+/// <summary>Thrown when a test server does not answer within its time limit. The process is killed.</summary>
+public sealed class TestServerTimeoutException(TimeSpan timeout) : Exception($"The test runner did not answer within {timeout.TotalMilliseconds:0} ms.");
 
-/// <summary>Thrown when a Vitest process fails to start or exits before answering.</summary>
-public sealed class VitestFailedException(string message) : Exception(message);
+/// <summary>Thrown when a test server fails to start or exits before answering.</summary>
+public sealed class TestServerFailedException(string message) : Exception(message);
 
 /// <summary>
-/// One warm <c>mutate-js vitest</c> process. Requests are JSON lines on standard input; answers are lines on
+/// One warm <c>mutate-js test</c> process (Vitest or Jest). Requests are JSON lines on standard input; answers are lines on
 /// standard output that start with <c>@@mutate </c>, so anything the tests print is skipped. One request at a time.
 /// </summary>
-internal sealed class VitestProcess : IAsyncDisposable
+internal sealed class TestServerProcess : IAsyncDisposable
 {
     private const string Mark = "@@mutate ";
     private readonly Process _process;
@@ -22,7 +22,7 @@ internal sealed class VitestProcess : IAsyncDisposable
     private readonly Lock _stderrLock = new();
     private int _nextId;
 
-    private VitestProcess(Process process)
+    private TestServerProcess(Process process)
     {
         _process = process;
         _process.ErrorDataReceived += (_, e) =>
@@ -49,25 +49,29 @@ internal sealed class VitestProcess : IAsyncDisposable
     /// <summary>The number of mutants the process found; it must match the language module's.</summary>
     public int Mutants { get; private set; }
 
-    /// <summary>Starts a process and waits until Vitest is ready.</summary>
-    public static async Task<VitestProcess> StartAsync(NodeEngine engine, string root, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    /// <summary>The test framework the process drives: <c>vitest</c> or <c>jest</c>.</summary>
+    public string Runner { get; private set; } = "";
+
+    /// <summary>Starts a process and waits until its test runner is ready.</summary>
+    public static async Task<TestServerProcess> StartAsync(NodeEngine engine, string root, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        Process process = NodeEngine.StartProcess(engine.StartInfo(root, ["vitest", .. arguments]));
-        var vitest = new VitestProcess(process);
+        Process process = NodeEngine.StartProcess(engine.StartInfo(root, ["test", .. arguments]));
+        var server = new TestServerProcess(process);
         try
         {
-            using JsonDocument ready = await vitest.ReadAnswerAsync(0, timeout, cancellationToken).ConfigureAwait(false);
+            using JsonDocument ready = await server.ReadAnswerAsync(0, timeout, cancellationToken).ConfigureAwait(false);
             if (ready.RootElement.TryGetProperty("error", out JsonElement error))
             {
-                throw new VitestFailedException($"Vitest did not start: {error.GetString()}");
+                throw new TestServerFailedException($"The test runner did not start: {error.GetString()}");
             }
 
-            vitest.Mutants = ready.RootElement.GetProperty("mutants").GetInt32();
-            return vitest;
+            server.Mutants = ready.RootElement.GetProperty("mutants").GetInt32();
+            server.Runner = ready.RootElement.TryGetProperty("runner", out JsonElement runner) ? runner.GetString() ?? "" : "";
+            return server;
         }
         catch
         {
-            await vitest.DisposeAsync().ConfigureAwait(false);
+            await server.DisposeAsync().ConfigureAwait(false);
             throw;
         }
     }
@@ -92,7 +96,7 @@ internal sealed class VitestProcess : IAsyncDisposable
         {
             string message = error.GetString() ?? "unknown error";
             answer.Dispose();
-            throw new VitestFailedException($"mutate-js: {message}");
+            throw new TestServerFailedException($"mutate-js: {message}");
         }
 
         return answer;
@@ -110,7 +114,7 @@ internal sealed class VitestProcess : IAsyncDisposable
                 if (line is null)
                 {
                     await _process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
-                    throw new VitestFailedException($"Vitest exited with code {_process.ExitCode} before answering. {ErrorOutput()}".Trim());
+                    throw new TestServerFailedException($"The test runner exited with code {_process.ExitCode} before answering. {ErrorOutput()}".Trim());
                 }
 
                 if (!line.StartsWith(Mark, StringComparison.Ordinal))
@@ -130,7 +134,7 @@ internal sealed class VitestProcess : IAsyncDisposable
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             Kill();
-            throw new VitestTimeoutException(timeout);
+            throw new TestServerTimeoutException(timeout);
         }
     }
 
