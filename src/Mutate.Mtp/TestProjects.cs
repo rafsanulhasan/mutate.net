@@ -1,0 +1,137 @@
+using System.Diagnostics;
+using System.Text;
+using System.Xml.Linq;
+
+namespace MutateNet.Mtp;
+
+/// <summary>Finds and builds the test projects for a project under test.</summary>
+public static class TestProjects
+{
+    private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate"];
+
+    /// <summary>
+    /// Finds the projects that reference <paramref name="projectPath"/> under the folder above the project's
+    /// folder (where sibling src/ and tests/ folders usually meet), up to four levels down, skipping build output.
+    /// </summary>
+    public static IReadOnlyList<string> Find(string projectPath)
+    {
+        string project = Path.GetFullPath(projectPath);
+        string projectDirectory = Path.GetDirectoryName(project)!;
+        string root = Path.GetDirectoryName(projectDirectory) ?? projectDirectory;
+        if (Path.GetFileName(root) is "src" or "source" && Path.GetDirectoryName(root) is { } above)
+        {
+            root = above;
+        }
+
+        var found = new List<string>();
+        foreach (string candidate in Enumerate(root, depth: 4))
+        {
+            if (!string.Equals(candidate, project, StringComparison.OrdinalIgnoreCase) && References(candidate, project))
+            {
+                found.Add(candidate);
+            }
+        }
+
+        found.Sort(StringComparer.Ordinal);
+        return found;
+    }
+
+    /// <summary>
+    /// Builds a test project and returns its output assembly (<c>TargetPath</c>). Global properties such as
+    /// Configuration are passed through, so the test project builds against the same configuration that was mutated.
+    /// </summary>
+    public static async Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    {
+        var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-getProperty:TargetPath" };
+        args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
+        (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
+        string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        string? targetPath = lines.LastOrDefault(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        if (exitCode != 0 || targetPath is null || !File.Exists(targetPath))
+        {
+            throw new InvalidOperationException($"Building {Path.GetFileName(testProjectPath)} failed (exit code {exitCode}):{Environment.NewLine}{output.Trim()}");
+        }
+
+        return targetPath;
+    }
+
+    private static bool References(string candidate, string project)
+    {
+        try
+        {
+            XDocument document = XDocument.Load(candidate);
+            string directory = Path.GetDirectoryName(candidate)!;
+            return document.Descendants()
+                .Where(e => e.Name.LocalName == "ProjectReference")
+                .Select(e => e.Attribute("Include")?.Value)
+                .OfType<string>()
+                .Any(include => string.Equals(
+                    Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar))),
+                    project,
+                    StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static IEnumerable<string> Enumerate(string directory, int depth)
+    {
+        IEnumerable<string> files;
+        IEnumerable<string> directories;
+        try
+        {
+            files = Directory.EnumerateFiles(directory, "*.csproj");
+            directories = depth > 0 ? Directory.EnumerateDirectories(directory) : [];
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            yield break;
+        }
+
+        foreach (string file in files)
+        {
+            yield return file;
+        }
+
+        foreach (string child in directories)
+        {
+            if (!s_skippedDirectories.Contains(Path.GetFileName(child), StringComparer.OrdinalIgnoreCase))
+            {
+                foreach (string file in Enumerate(child, depth - 1))
+                {
+                    yield return file;
+                }
+            }
+        }
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunAsync(string file, IEnumerable<string> args, CancellationToken cancellationToken)
+    {
+        var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        foreach (string arg in args)
+        {
+            info.ArgumentList.Add(arg);
+        }
+
+        info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        info.Environment["DOTNET_NOLOGO"] = "1";
+        using var process = Process.Start(info) ?? throw new InvalidOperationException($"Could not start {file}.");
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
+        Task<string> stderr = process.StandardError.ReadToEndAsync(cancellationToken);
+        try
+        {
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            process.Kill(entireProcessTree: true);
+            throw;
+        }
+
+        var output = new StringBuilder(await stdout.ConfigureAwait(false));
+        output.Append(await stderr.ConfigureAwait(false));
+        return (process.ExitCode, output.ToString());
+    }
+}

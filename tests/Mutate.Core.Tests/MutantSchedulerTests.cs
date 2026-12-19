@@ -1,0 +1,109 @@
+using System.Collections.Concurrent;
+
+namespace MutateNet.Core.Tests;
+
+public sealed class MutantSchedulerTests
+{
+    private static Mutant M(int id, MutantStatus status = MutantStatus.Pending) => new()
+    {
+        Id = id,
+        Key = default,
+        MutatorId = "arith.plus-to-minus",
+        Description = "+ to -",
+        FilePath = "a.cs",
+        Location = default,
+        OriginalText = "a + b",
+        ReplacementText = "a - b",
+        Status = status,
+    };
+
+    private static TestCoverage T(string id, int ms, params int[] mutants) => new(id, id, Passed: true, TimeSpan.FromMilliseconds(ms), mutants);
+
+    /// <summary>An in-memory runner: a mutant is killed by the tests listed for it, and everything is recorded.</summary>
+    private sealed class FakeRunner(CoverageResult coverage, Dictionary<int, string> killers) : ITestRunner
+    {
+        public ConcurrentDictionary<int, (IReadOnlyList<string> Tests, TimeSpan Timeout)> Calls { get; } = new();
+
+        public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) => Task.FromResult(coverage);
+
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken)
+        {
+            Calls[mutantId] = (testIds, timeout);
+            return Task.FromResult(killers.TryGetValue(mutantId, out string? killer) && testIds.Contains(killer)
+                ? new MutantRunResult(MutantStatus.Killed, killer, TimeSpan.FromMilliseconds(3))
+                : new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(3)));
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    [Fact]
+    public async Task Each_mutant_runs_only_its_covering_tests_fastest_first()
+    {
+        Mutant[] mutants = [M(1), M(2), M(3)];
+        var coverage = new CoverageResult([T("slow", 200, 1), T("fast", 10, 1, 2)], []);
+        var runner = new FakeRunner(coverage, new() { [1] = "slow" });
+
+        SchedulerResult result = await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["fast", "slow"], runner.Calls[1].Tests);
+        Assert.Equal(["fast"], runner.Calls[2].Tests);
+        Assert.False(runner.Calls.ContainsKey(3));
+        Assert.Equal((MutantStatus.Killed, "slow"), (mutants[0].Status, mutants[0].KillingTest));
+        Assert.Equal(MutantStatus.Survived, mutants[1].Status);
+        Assert.Equal(MutantStatus.NoCoverage, mutants[2].Status);
+        Assert.Equal([2, 1, 0], mutants.Select(m => m.CoveringTests!.Value));
+        Assert.Equal(2, result.Tested);
+    }
+
+    [Fact]
+    public async Task Static_mutants_run_every_test()
+    {
+        Mutant[] mutants = [M(1)];
+        var coverage = new CoverageResult([T("a", 10), T("b", 20)], StaticMutantIds: [1]);
+        var runner = new FakeRunner(coverage, []);
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["a", "b"], runner.Calls[1].Tests);
+    }
+
+    [Fact]
+    public async Task The_time_limit_scales_with_the_covering_tests_baseline()
+    {
+        Mutant[] mutants = [M(1)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 100, 1), T("b", 300, 1)], []), []);
+        var options = new SchedulerOptions { TimeoutFactor = 2, TimeoutBase = TimeSpan.FromSeconds(1) };
+
+        await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(TimeSpan.FromMilliseconds(1800), runner.Calls[1].Timeout);
+    }
+
+    [Fact]
+    public async Task Mutants_that_are_not_pending_are_left_alone()
+    {
+        Mutant[] mutants = [M(1, MutantStatus.CompileError), M(2, MutantStatus.Ignored)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 10, 1, 2)], []), []);
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Empty(runner.Calls);
+        Assert.Equal([MutantStatus.CompileError, MutantStatus.Ignored], mutants.Select(m => m.Status));
+    }
+
+    [Fact]
+    public async Task A_failing_baseline_stops_the_run()
+    {
+        Mutant[] mutants = [M(1)];
+        var coverage = new CoverageResult([T("ok", 10, 1), new TestCoverage("broken", "Broken test", Passed: false, TimeSpan.Zero, [1])], []);
+        var runner = new FakeRunner(coverage, []);
+
+        BaselineFailedException error = await Assert.ThrowsAsync<BaselineFailedException>(
+            () => MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(["Broken test"], error.FailingTests);
+        Assert.Empty(runner.Calls);
+        Assert.Equal(MutantStatus.Pending, mutants[0].Status);
+    }
+}
