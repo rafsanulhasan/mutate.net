@@ -2,18 +2,24 @@ using MutateNet.Core;
 
 namespace MutateNet.JavaScript.Tests;
 
-/// <summary>End to end on samples/js-calculator, whose tests run on Vitest.</summary>
-public sealed class VitestRunnerTests() : JavaScriptRunnerTests("js-calculator", "vitest");
+/// <summary>End to end on samples/js-calculator, whose tests run on Vitest, with the Rust engine.</summary>
+public sealed class VitestRunnerTests() : JavaScriptRunnerTests("js-calculator", "vitest", NodeEngine.Rust);
 
 /// <summary>End to end on samples/jest-calculator: the same code and tests, on Jest with ts-jest.</summary>
-public sealed class JestRunnerTests() : JavaScriptRunnerTests("jest-calculator", "jest");
+public sealed class JestRunnerTests() : JavaScriptRunnerTests("jest-calculator", "jest", NodeEngine.Rust);
+
+/// <summary>Vitest with the Babel engine, the fallback where the Rust engine is not built.</summary>
+public sealed class VitestBabelRunnerTests() : JavaScriptRunnerTests("js-calculator", "vitest", NodeEngine.Babel);
+
+/// <summary>Jest with the Babel engine.</summary>
+public sealed class JestBabelRunnerTests() : JavaScriptRunnerTests("jest-calculator", "jest", NodeEngine.Babel);
 
 /// <summary>
 /// End to end on a sample: the mutate-js engine finds the mutants and warm test processes run the sample's real
 /// tests against them. Both samples hold the same code and tests, so the outcomes must match. Skipped when Node.js
 /// or the sample's npm packages are missing.
 /// </summary>
-public abstract class JavaScriptRunnerTests(string sampleName, string framework)
+public abstract class JavaScriptRunnerTests(string sampleName, string framework, string analysis)
 {
     private readonly string _sample = Path.Combine(FindRepositoryRoot(), "samples", sampleName);
 
@@ -23,7 +29,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework)
         NodeEngine engine;
         try
         {
-            engine = NodeEngine.Locate();
+            engine = NodeEngine.Locate(analysis);
         }
         catch (InvalidOperationException ex)
         {

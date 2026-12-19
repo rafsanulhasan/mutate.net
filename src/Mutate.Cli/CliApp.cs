@@ -93,6 +93,8 @@ public static class CliApp
           -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
                                         JavaScript projects run their own Vitest or Jest tests instead.
               --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
+              --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
+                                        (default: rust when it is built for this platform, else babel).
               --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
@@ -125,7 +127,7 @@ public static class CliApp
             case "javascript" or "js" or "typescript" or "ts":
                 try
                 {
-                    mutators = new JavaScriptLanguageModule(NodeEngine.Locate()).Mutators;
+                    mutators = new JavaScriptLanguageModule(NodeEngine.Locate(commandLine.Value("--js-engine")?.ToLowerInvariant())).Mutators;
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -227,6 +229,13 @@ public static class CliApp
             return UsageError;
         }
 
+        string? jsEngine = (commandLine.Value("--js-engine") ?? config.JsEngine)?.ToLowerInvariant();
+        if (jsEngine is not null and not (NodeEngine.Rust or NodeEngine.Babel))
+        {
+            error.WriteLine($"Unknown JavaScript engine '{jsEngine}'. Use rust or babel.");
+            return UsageError;
+        }
+
         IEnumerable<string> reporterValues = commandLine.Values("--reporter").Count > 0 ? commandLine.Values("--reporter") : config.Reporters;
         string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
         if (reporters.Length == 0)
@@ -287,7 +296,9 @@ public static class CliApp
         {
             try
             {
-                module = new JavaScriptLanguageModule(NodeEngine.Locate());
+                NodeEngine engine = NodeEngine.Locate(jsEngine);
+                output.WriteLine($"JavaScript engine: {engine.EngineName}");
+                module = new JavaScriptLanguageModule(engine);
             }
             catch (InvalidOperationException ex)
             {

@@ -132,7 +132,7 @@ function Invoke-Scenario([string] $name, [string] $file, [string[]] $arguments, 
 
 $toolParse = { param($text) Read-ToolOutput $text }
 $engineParse = { param($text) Read-EngineOutput $text }
-$noCore = @{ MUTATE_JS_CORE = $null; MUTATE_JS_ENGINE = $jsEngine }
+$noCore = @{ MUTATE_JS_CORE = 'babel'; MUTATE_JS_ENGINE = $jsEngine }
 $withCore = @{ MUTATE_JS_CORE = $core; MUTATE_JS_ENGINE = $jsEngine }
 
 if ($Builds) {
