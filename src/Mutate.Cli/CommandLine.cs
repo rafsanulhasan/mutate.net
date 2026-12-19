@@ -33,6 +33,7 @@ internal sealed class CommandLine
         ["--language"] = "--language",
         ["--test-runner"] = "--test-runner",
         ["--js-engine"] = "--js-engine",
+        ["--python-coverage"] = "--python-coverage",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)

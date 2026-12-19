@@ -51,14 +51,77 @@ public sealed class PythonRunnerTests : IDisposable
         return (module, result);
     }
 
-    private PythonTestRunner Runner(PythonLanguageModule module) => new(new PythonTestRunnerOptions
+    private PythonTestRunner Runner(PythonLanguageModule module, PythonCoverageMode mode = PythonCoverageMode.Switch) => new(new PythonTestRunnerOptions
     {
         Engine = module.Engine,
         SandboxDirectory = module.SandboxDirectory!,
         RuntimeDirectory = module.RuntimeDirectory!,
-        CoverageFile = Path.Combine(_output, "coverage.json"),
+        CoverageFile = Path.Combine(_output, mode == PythonCoverageMode.Switch ? "coverage.json" : "coverage-monitoring.json"),
         Concurrency = 2,
+        CoverageMode = mode,
+        ProjectRoot = module.ProjectRoot,
+        MutantMapFile = module.MutantMapFile,
     });
+
+    private static void SkipWithoutMonitoring(PythonTestRunner runner)
+    {
+        if (runner.CoverageModeUsed != PythonCoverageMode.Monitoring)
+        {
+            Assert.Skip("This Python has no sys.monitoring (3.12+).");
+        }
+    }
+
+    [Fact]
+    public async Task Monitoring_coverage_finds_the_same_tests_as_the_switches()
+    {
+        (PythonLanguageModule module, MutationBuildResult result) = await BuildAsync(Sample());
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await using PythonTestRunner switches = Runner(module);
+        CoverageResult exact = await switches.RunCoveragePassAsync(token);
+        await using PythonTestRunner monitoring = Runner(module, PythonCoverageMode.Monitoring);
+        CoverageResult lines = await monitoring.RunCoveragePassAsync(token);
+        SkipWithoutMonitoring(monitoring);
+
+        Assert.Equal(exact.Tests.Select(t => t.TestId).Order(), lines.Tests.Select(t => t.TestId).Order());
+        Assert.All(lines.Tests, t => Assert.True(t.Passed, t.DisplayName));
+        Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
+        Assert.Equal("tests/test_core.py::test_add", Assert.Single(lines.Tests, t => t.CoveredMutantIds.Contains(minus.Id)).TestId);
+        Mutant negate = result.Mutants.First(m => m.OriginalText == "-value");
+        Assert.DoesNotContain(lines.Tests, t => t.CoveredMutantIds.Contains(negate.Id));
+
+        // Per line, never less than the switches see: every test the switches list for a mutant is listed again.
+        foreach (TestCoverage test in exact.Tests)
+        {
+            TestCoverage same = lines.Tests.Single(t => t.TestId == test.TestId);
+            Assert.Empty(test.CoveredMutantIds.Except(same.CoveredMutantIds));
+        }
+
+        Assert.True(monitoring.SwitchOverhead >= 1.0);
+        MutantRunResult killed = await monitoring.RunMutantAsync(minus.Id, [.. lines.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(60), freshHost: false, token);
+        Assert.Equal(MutantStatus.Killed, killed.Status);
+    }
+
+    [Fact]
+    public async Task Monitoring_counts_a_multi_line_statement_as_reached_from_any_of_its_lines()
+    {
+        string project = Path.Combine(_output, "table");
+        Directory.CreateDirectory(Path.Combine(project, "tests"));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(project, "pyproject.toml"), "[project]\nname = \"table\"\n\n[tool.pytest.ini_options]\npythonpath = [\".\"]\n", token);
+        await File.WriteAllTextAsync(Path.Combine(project, "table.py"), "PAIRS = [\n    (1, 2),\n    (3, 4),\n]\n\n\ndef second(index):\n    return PAIRS[index][1]\n", token);
+        await File.WriteAllTextAsync(Path.Combine(project, "tests", "test_table.py"), "from table import second\n\n\ndef test_second():\n    assert second(1) == 4\n", token);
+
+        (PythonLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        await using PythonTestRunner runner = Runner(module, PythonCoverageMode.Monitoring);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        SkipWithoutMonitoring(runner);
+
+        // Python reports the folded list on its first line only; the mutant on line 3 still counts as reached on import.
+        Mutant four = result.Mutants.First(m => m.OriginalText == "4" && m.Location.StartLine == 3);
+        Assert.Contains(four.Id, coverage.StaticMutantIds);
+        Mutant index = result.Mutants.First(m => m.FilePath == "table.py" && m.Location.StartLine == 8);
+        Assert.Contains(coverage.Tests, t => t.CoveredMutantIds.Contains(index.Id));
+    }
 
     [Fact]
     public async Task Finds_the_samples_mutants()

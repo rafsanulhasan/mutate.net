@@ -93,7 +93,8 @@ Options can also come from `mutate.json`; the command line wins.
   "reporters": ["json", "html", "markdown"],
   "since": "main",
   "testRunner": "vitest",
-  "jsEngine": "rust"
+  "jsEngine": "rust",
+  "pythonCoverage": "monitoring"
 }
 ```
 
@@ -274,6 +275,12 @@ Each cell shows wall time, CPU time of all processes, peak memory of all process
 started. Killed mutants are shown where they were measured. Memory allocations per phase are in
 [docs/benchmarks.md](docs/benchmarks.md); whole-run figures count peak memory, not allocations.
 
+**Wall time** is how long the run takes on the clock. **CPU time** is processor time added up over every core
+and every process the run starts, in core-seconds: 8 s wall at 30 s CPU means about 3.75 cores were busy on
+average. The Python tables also give **average cores** (CPU time / wall time), **peak cores** (the busiest
+240 ms of the run) and the **average clock speed** of the busy cores, measured for the whole machine (Windows
+reports clock speed per core, not per process).
+
 ### C#
 
 | App | mutate.net (`dotnet mutate`) | Stryker.NET 5.2.0 |
@@ -319,15 +326,29 @@ for each mutant. On strsim, mutate.net left 92 mutants without coverage. Details
 
 ### Python
 
-| App | mutate.net (`dotnet mutate`), Windows | mutmut 3.10.0, under WSL 2 |
-| --- | ---: | ---: |
-| python-calculator sample | 2.3 s wall<br>6.1 s CPU (sampled)<br>394 MB peak<br>65 mutants, 44 killed<br>12 processes | 1.3 s wall<br>3.4 s CPU<br>528 MB peak (summed RSS)<br>60 mutants, 40 killed<br>9 processes |
+| App | mutate.net, `monitoring` coverage (default) | mutate.net, `switch` coverage | mutmut 3.10.0, under WSL 2 |
+| --- | ---: | ---: | ---: |
+| python-calculator sample (median of 5) | 2.13 s wall<br>6.8 s CPU<br>3.2 cores avg, 7.6 peak<br>4.61 GHz<br>65 mutants, 44 killed | 1.94 s wall<br>7.1 s CPU<br>3.6 cores avg, 9.0 peak<br>4.60 GHz<br>65 mutants, 44 killed | 1.43 s wall<br>3.8 s CPU<br>2.6 cores avg, 3.5 peak<br>4.63 GHz<br>60 mutants, 40 killed |
+| more-itertools 11.2.1 (one run) | 24.1 min wall<br>9,599 s CPU<br>6.6 cores avg, 12.4 peak<br>4.54 GHz<br>4,766 mutants, 3,426 killed, 348 timeouts | 34.0 min wall<br>15,301 s CPU<br>7.5 cores avg, 13.5 peak<br>4.55 GHz<br>4,766 mutants, 3,428 killed, 347 timeouts | 19.7 min wall<br>6,225 s CPU<br>5.3 cores avg, 13.8 peak<br>4.58 GHz<br>4,439 mutants, 3,832 killed, 95 timeouts |
 
-mutmut 3 needs `fork` and does not run natively on Windows, so it ran under WSL 2 (Ubuntu 24.04) on the same
-machine. Its timings cross an OS boundary and its memory is the summed RSS of its processes, not the Windows
-working set. mutate.net's CPU time is sampled every 20 ms, so it slightly under-counts. On this small sample
-mutmut finishes first: both run the same 8 tests, and mutate.net spends about 0.8 s starting its Python test
-hosts and measuring coverage. Details in [docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
+**mutmut is faster on both projects.** more-itertools (about 7,300 lines in two modules, 765 tests with 21,194
+subtests) shows where mutate.net's time goes: every mutant sits behind a `__mutate__(id)` switch inside the
+expression it changes, so hot loops evaluate many switches and the instrumented tests run 2.4x slower than plain
+ones; mutmut switches once per function call. That cost is the next thing to redesign.
+
+- **Coverage mode.** `--python-coverage monitoring` (the default; `"pythonCoverage"` in mutate.json) runs a plain
+  copy under Python 3.12's `sys.monitoring` and counts a mutant reached when its statement ran; the coverage step
+  took 38 s on more-itertools, timing included, against 87 s for `switch`, which records each switch a test
+  evaluates. Both give a 79.2 % score there. On the small sample `monitoring` costs about 0.2 s more (the plain copy
+  and timing every test once).
+- **mutmut ran under WSL 2**, because it needs `fork`; Windows Python runs the same more-itertools suite 37 % slower
+  than WSL's (12.9 s against 9.4 s), so its timings cross an OS boundary. All figures are machine-wide, so WSL's
+  virtual machine is counted.
+- **mutmut hung** on one `_concurrent_tee` mutant in 2 of 3 runs on more-itertools (its timeout did not stop it).
+  The run in the table had a watchdog that killed any mutant process older than 2 minutes; it killed that one.
+- The more-itertools rows are one run each: a run takes 20 to 34 minutes.
+
+Details in [docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
 
 ### Go
 

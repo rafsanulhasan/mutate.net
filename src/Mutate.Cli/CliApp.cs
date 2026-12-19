@@ -99,6 +99,10 @@ public static class CliApp
               --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
               --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
                                         (default: rust when it is built for this platform, else babel).
+              --python-coverage <mode>  For Python: monitoring or switch, how coverage is collected (default:
+                                        monitoring, which runs the plain code under sys.monitoring, Python 3.12+,
+                                        and counts a mutant reached when its statement ran; switch records each
+                                        mutant's own switch, exact but slower; older Pythons always use switch).
               --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
@@ -282,6 +286,13 @@ public static class CliApp
             return UsageError;
         }
 
+        string? pythonCoverage = (commandLine.Value("--python-coverage") ?? config.PythonCoverage)?.ToLowerInvariant();
+        if (pythonCoverage is not null and not ("switch" or "monitoring"))
+        {
+            error.WriteLine($"Unknown Python coverage mode '{pythonCoverage}'. Use switch or monitoring.");
+            return UsageError;
+        }
+
         IEnumerable<string> reporterValues = commandLine.Values("--reporter").Count > 0 ? commandLine.Values("--reporter") : config.Reporters;
         string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
         if (reporters.Length == 0)
@@ -456,10 +467,20 @@ public static class CliApp
                         RuntimeDirectory = pm.RuntimeDirectory!,
                         CoverageFile = Path.Combine(outputDirectory, "python", "coverage.json"),
                         Concurrency = schedulerOptions.Concurrency,
+                        CoverageMode = pythonCoverage == "switch" ? PythonCoverageMode.Switch : PythonCoverageMode.Monitoring,
+                        ProjectRoot = pm.ProjectRoot,
+                        TimeoutFactor = schedulerOptions.TimeoutFactor,
+                        MutantMapFile = pm.MutantMapFile,
                     })],
                     _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
+                if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
+                {
+                    output.WriteLine(pythonRunner.CoverageModeUsed == PythonCoverageMode.Monitoring
+                        ? $"Python coverage: monitoring; instrumented code ran {pythonRunner.SwitchOverhead:0.00}x the plain time in calibration"
+                        : "Python coverage: switch");
+                }
                 if (cache is not null)
                 {
                     await cache.SaveAsync(cachePath, result.Mutants, cancellationToken).ConfigureAwait(false);

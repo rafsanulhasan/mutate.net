@@ -14,7 +14,7 @@ The README has the summary; this page has every number.
 | Storage | NVMe SSDs; the repository and the temp folders are on a WD PC SN740 512 GB |
 | Motherboard | MSI MEG Z590 ACE |
 | OS | Windows 11 Pro, build 26300 |
-| Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0, cargo-mutants 27.1.0, Go 1.27.5, Gremlins 0.9.2 |
+| Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0, cargo-mutants 27.1.0, mutmut 3.10.0, Go 1.27.5, Gremlins 0.9.2 |
 
 Nothing else heavy ran during the measurements. Absolute times will differ on other machines; the ratios between
 tools are the useful part.
@@ -98,35 +98,49 @@ rustc 1.100.1 and cargo-mutants 27.1.0.
 
 ## Python next to mutmut
 
-The `samples/python-calculator` sample (two modules, 8 pytest tests), whole runs from start to report, median of 5
-runs after one warm-up run, each in a fresh copy of the sample.
+Whole runs through `bench/Measure-Run.ps1`, start to report, each tool on its own scratch copy. The CPU, core and
+clock figures are machine-wide (see the script): CPU time is the busy time of every core during the run, less what
+the machine used while idle in the second before it, so it counts Python test hosts started through the Store
+Python's app execution alias and the WSL 2 virtual machine that mutmut runs in. Average cores is CPU time divided
+by wall time, peak cores the busiest 240 ms window, and the clock the average `% Processor Performance` of the busy
+cores times the 3.6 GHz base clock. Background programs on the machine add to the peak.
 
-| Project | Tool | Mutants | Killed | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| python-calculator sample | mutate.net (`dotnet mutate`), Windows | 65 | 44 | 2,327 ms | 6.1 s (sampled) | 394 MB | 12 |
-| python-calculator sample | mutmut 3.10.0, under WSL 2 | 60 | 40 | 1,337 ms | 3.4 s | 528 MB (RSS) | 9 |
+| Project | Tool | Mutants | Killed | Timeouts | Wall time | CPU time | Average cores | Peak cores | Clock |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| python-calculator sample | mutate.net, `monitoring` | 65 | 44 | 0 | 2,135 ms | 6.8 s | 3.2 | 7.6 | 4.61 GHz |
+| python-calculator sample | mutate.net, `switch` | 65 | 44 | 0 | 1,944 ms | 7.1 s | 3.6 | 9.0 | 4.60 GHz |
+| python-calculator sample | mutmut 3.10.0, WSL 2 | 60 | 40 | 0 | 1,427 ms | 3.8 s | 2.6 | 3.5 | 4.63 GHz |
+| more-itertools 11.2.1 | mutate.net, `monitoring` | 4,766 | 3,426 | 348 | 1,447 s | 9,599 s | 6.6 | 12.4 | 4.54 GHz |
+| more-itertools 11.2.1 | mutate.net, `switch` | 4,766 | 3,428 | 347 | 2,040 s | 15,301 s | 7.5 | 13.5 | 4.55 GHz |
+| more-itertools 11.2.1 | mutmut 3.10.0, WSL 2 | 4,439 | 3,832 | 95 | 1,180 s | 6,225 s | 5.3 | 13.8 | 4.58 GHz |
 
-- **mutmut ran under WSL 2, not on Windows.** mutmut 3 needs `fork`, so it cannot run natively on Windows. It ran in
-  Ubuntu 24.04 under WSL 2 (kernel 6.18.58.1-microsoft-standard-WSL2, 8 logical processors visible) on the same
-  machine, with Python 3.14.4 and pytest 9.2.0, on a copy of the sample in the WSL home directory with
-  `[tool.mutmut] source_paths = ["calculator"]` appended to its `pyproject.toml`; the `mutants/` folder was
-  removed before each run. Its timings cross an OS boundary and its memory is measured differently, so read the
-  comparison as indicative.
-- **mutate.net** ran on Windows with Python 3.13.14 (the Microsoft Store build) and pytest 9.2.0, as
-  `dotnet-mutate.exe run --project <copy> --output <temp> --no-result-cache`, with 8 test hosts. The Store Python
-  starts through an app execution alias, which puts the test hosts outside `bench/Measure-Run.ps1`'s job object, so
-  peak memory here is a separate 20 ms sampler that sums the working sets of the tool, the `mutate-py-core` engine
-  and every Python process the run started; CPU time is the processor time those processes had reached at their last
-  sample, so it slightly under-counts. Wall time still comes from `Measure-Run.ps1`.
-- **mutmut's wall time** is `mutmut run` timed with `/usr/bin/time -v` (CPU time is its user plus system time,
-  children included). Its **peak memory** comes from separate runs that sampled the summed RSS of every process in
-  the run's process group every 20 ms (median 1,406 ms wall time with the sampler running). The forked workers share
-  pages copy-on-write, so summed RSS counts shared memory more than once; `/usr/bin/time` reports 69 MB for the
-  largest single process.
-- Scores: mutate.net 67.7 % (44 killed, 10 survived, 11 without coverage); mutmut 40 killed, 11 survived, 9 with
-  no tests. The mutator sets differ; mutate.net generates 5 more mutants.
-- On this small sample mutmut finishes first. Both run the same 8 tests; mutate.net spends about 0.8 s starting
-  its Python test hosts and measuring per-test coverage before it tests any mutant.
+- **Calculator rows** are medians of 5 runs after one warm-up run, the three tools taking turns. **more-itertools
+  rows** are one run each.
+- **more-itertools 11.2.1** is the PyPI source release, unchanged: `more_itertools/more.py` and `recipes.py`
+  (about 7,300 lines), 765 tests in `tests/` (21,194 subtests), which pytest runs in 12.9 s on Windows and 9.4 s
+  under WSL. mutmut ran with `[tool.mutmut] source_paths = ["more_itertools"]` added to `pyproject.toml`.
+- **mutate.net** ran on Windows with Python 3.13 (the Microsoft Store build) and pytest 9.2.0, as
+  `dotnet-mutate.exe run --project <copy> --output <temp> --no-result-cache --python-coverage <mode>`, with 8 test
+  hosts. Its `monitoring` more-itertools run started with about 3.2 cores of background load on the machine, which
+  the CPU figure leaves out but the wall time does not.
+- **mutmut** ran in Ubuntu 24.04 under WSL 2 (8 logical processors visible) with Python 3.14.4 and pytest 9.2.0,
+  as `mutmut run` with its defaults, the `mutants/` folder removed before each run. mutmut 3 needs `fork`, so it
+  cannot run natively on Windows.
+- **mutmut hung** on the mutant `more_itertools.more.xǁ_concurrent_teeǁ__next____mutmut_6` in 2 of 3 runs on
+  more-itertools: the mutant process kept one core busy for over 20 minutes. The run in the table had a watchdog
+  that killed any mutant process older than 2 minutes; it killed that one mutant. The first, unwatched run that
+  finished took 1,984 s.
+- **Where mutate.net's time goes on more-itertools.** Every mutant is written into the expression it changes,
+  behind a `__mutate__(id)` switch, so hot loops evaluate many switches: timed with no mutant active, the
+  instrumented tests took 2.38x as long as the plain ones. Survived mutants (they run every covering test)
+  took 5,303 s of test-host time and timeouts 4,058 s. mutmut switches once per function call.
+- **Coverage modes.** `switch` runs the instrumented copy and records each switch a test evaluates: exact, but
+  the coverage step took 87 s, and the per-test times it measures include the switches. `monitoring` runs a plain
+  copy under `sys.monitoring` (Python 3.12+; older Pythons fall back to `switch`) with one LINE event per line and
+  test, and counts a mutant reached when any line of its statement ran (Python reports a multi-line literal on its
+  first line only). Then the test hosts time every passing test once on the instrumented copy, and each mutant's
+  time limit grows by what the switches add to its tests. The coverage step, timing included, took 38 s. Both
+  modes gave 79.2 %; 31 of 4,766 mutants changed status between them, mostly between killed and timeout.
 
 ## Go next to Gremlins
 

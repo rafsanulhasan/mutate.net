@@ -34,6 +34,39 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
     /// <summary>The folder with the runtime and the pytest plugin.</summary>
     public string? RuntimeDirectory { get; private set; }
 
+    /// <summary>The project's own folder (the one with pyproject.toml).</summary>
+    public string? ProjectRoot { get; private set; }
+
+    /// <summary>The lines each mutant spans, per file, for coverage through sys.monitoring.</summary>
+    public string? MutantMapFile { get; private set; }
+
+    /// <summary>Writes {"files": {path: [[id, first line, last line], ...]}} for the mutants that can still run.</summary>
+    internal static async Task WriteMutantMapAsync(string path, IEnumerable<Mutant> mutants, CancellationToken cancellationToken)
+    {
+        await using FileStream stream = File.Create(path);
+        await using var writer = new Utf8JsonWriter(stream);
+        writer.WriteStartObject();
+        writer.WriteStartObject("files");
+        foreach (IGrouping<string, Mutant> file in mutants.Where(m => m.Status != MutantStatus.CompileError).GroupBy(m => m.FilePath, StringComparer.Ordinal))
+        {
+            writer.WriteStartArray(file.Key.Replace('\\', '/'));
+            foreach (Mutant mutant in file)
+            {
+                writer.WriteStartArray();
+                writer.WriteNumberValue(mutant.Id);
+                writer.WriteNumberValue(mutant.Location.StartLine);
+                writer.WriteNumberValue(Math.Max(mutant.Location.StartLine, mutant.Location.EndLine));
+                writer.WriteEndArray();
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndObject();
+        writer.WriteEndObject();
+        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public IReadOnlyList<MutatorDescriptor> Mutators => _mutators ??= LoadMutators();
 
@@ -134,6 +167,9 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
 
         SandboxDirectory = sandbox;
         RuntimeDirectory = runtime;
+        ProjectRoot = root;
+        MutantMapFile = Path.Combine(runtime, "mutants.json");
+        await WriteMutantMapAsync(MutantMapFile, mutants, cancellationToken).ConfigureAwait(false);
         return new MutationBuildResult
         {
             ProjectName = ProjectName(manifest) ?? Path.GetFileName(root),
@@ -169,6 +205,9 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
             ["MUTATE_ACTIVE"] = null,
             ["MUTATE_COVERAGE"] = null,
             ["MUTATE_WORKER"] = null,
+            ["MUTATE_COVERAGE_MODE"] = null,
+            ["MUTATE_MAP"] = null,
+            ["MUTATE_ROOT"] = null,
         };
     }
 
