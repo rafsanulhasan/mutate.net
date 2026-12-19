@@ -28,6 +28,17 @@ jobs:
           global-json-file: global.json
           dotnet-version: 10.0.x
 
+      - name: Set up Node.js (for the JavaScript engine and its sample)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install and test the JavaScript engine
+        run: |
+          npm ci --prefix js
+          npm test --prefix js
+          npm ci --prefix samples/js-calculator
+
       - name: Restore
         run: dotnet restore mutate.net.slnx
 
@@ -41,3 +52,6 @@ jobs:
         run: |
           dotnet build samples/samples.slnx -c Release
           dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/Calculator/Calculator.csproj --output artifacts/sample --property Configuration=Release --reporter json,html,markdown
+
+      - name: Mutate the JavaScript sample end to end
+        run: dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/js-calculator --output artifacts/js-sample --reporter json,html,markdown

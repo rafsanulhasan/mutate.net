@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using MutateNet.Core;
 using MutateNet.CSharp;
+using MutateNet.JavaScript;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
@@ -58,7 +59,7 @@ public static class CliApp
         {
             return commandLine.Command switch
             {
-                "list-mutators" => ListMutators(output),
+                "list-mutators" => ListMutators(commandLine, output, error),
                 "init" => await InitAsync(commandLine, output, error, cancellationToken).ConfigureAwait(false),
                 _ => await RunMutationAsync(commandLine, output, error, cancellationToken).ConfigureAwait(false),
             };
@@ -71,7 +72,7 @@ public static class CliApp
     }
 
     private static string Help(string commandName) => $"""
-        mutate.net {Version}: mutation testing for .NET
+        mutate.net {Version}: mutation testing for .NET and JavaScript/TypeScript
 
         Usage: {commandName} [command] [options]
 
@@ -81,7 +82,8 @@ public static class CliApp
           init             Write a starter {MutateConfig.FileName}.
 
         Options for run:
-          -p, --project <path>          The .csproj to mutate (default: the only .csproj in the current folder).
+          -p, --project <path>          The .csproj or package.json to mutate, or a folder with one (default: the
+                                        current folder's only .csproj, else its package.json).
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
@@ -89,6 +91,7 @@ public static class CliApp
           -c, --config <file>           Config file (default: {MutateConfig.FileName} if present).
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
+                                        JavaScript projects run their own Vitest tests instead.
               --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
@@ -98,18 +101,45 @@ public static class CliApp
               --no-result-cache         Run every mutant, ignoring results saved by earlier runs.
           -r, --reporter <names>        json, html, markdown; comma-separated or repeated (default: json,html).
 
+        Options for list-mutators:
+              --language <name>         csharp (default) or javascript.
+
         Other options:
           -h, --help                    Show this help.
               --version                 Show the version.
 
-        Test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
+        C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
+        JavaScript and TypeScript projects need Node.js 20 or later and Vitest 4 or later.
 
         """;
 
-    private static int ListMutators(TextWriter output)
+    private static int ListMutators(CommandLine commandLine, TextWriter output, TextWriter error)
     {
-        int width = MutationEngine.Mutators.Max(m => m.Id.Length);
-        foreach (MutatorDescriptor descriptor in MutationEngine.Mutators)
+        IReadOnlyList<MutatorDescriptor> mutators;
+        switch (commandLine.Value("--language")?.ToLowerInvariant())
+        {
+            case null or "csharp" or "cs" or "c#":
+                mutators = MutationEngine.Mutators;
+                break;
+            case "javascript" or "js" or "typescript" or "ts":
+                try
+                {
+                    mutators = new JavaScriptLanguageModule(NodeEngine.Locate()).Mutators;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    error.WriteLine(ex.Message);
+                    return Failure;
+                }
+
+                break;
+            default:
+                error.WriteLine($"Unknown language '{commandLine.Value("--language")}'. Use csharp or javascript.");
+                return UsageError;
+        }
+
+        int width = mutators.Max(m => m.Id.Length);
+        foreach (MutatorDescriptor descriptor in mutators)
         {
             output.WriteLine($"{descriptor.Id.PadRight(width)}  {descriptor.Description}");
         }
@@ -132,7 +162,7 @@ public static class CliApp
             Schema = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
             Project = project is null ? null : Path.GetRelativePath(Path.GetDirectoryName(path)!, project),
             Output = ".mutate",
-            Mutate = ["**/*.cs"],
+            Mutate = project is not null && JavaScriptLanguageModule.IsProject(project) ? [] : ["**/*.cs"],
         };
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
         output.WriteLine($"Wrote {path}");
@@ -152,6 +182,11 @@ public static class CliApp
         string? project = commandLine.Value("--project") is { } p ? Path.GetFullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
             : FindProject(Directory.GetCurrentDirectory(), out string? findError);
+        if (project is not null && Directory.Exists(project))
+        {
+            project = FindProject(project, out _);
+        }
+
         if (project is null || !File.Exists(project))
         {
             error.WriteLine(project is null ? "No project given and none found. Use --project <path>." : $"Project not found: {project}");
@@ -183,6 +218,7 @@ public static class CliApp
         }
 
         bool runTests = !commandLine.Has("--no-test");
+        bool javascript = JavaScriptLanguageModule.IsProject(project);
         IEnumerable<string> reporterValues = commandLine.Values("--reporter").Count > 0 ? commandLine.Values("--reporter") : config.Reporters;
         string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
         if (reporters.Length == 0)
@@ -209,7 +245,7 @@ public static class CliApp
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
         var testApplications = new List<string>();
-        if (runTests)
+        if (runTests && !javascript)
         {
             IReadOnlyList<string> testProjects = commandLine.Values("--test-project").Count > 0
                 ? [.. commandLine.Values("--test-project").Select(Path.GetFullPath)]
@@ -238,7 +274,24 @@ public static class CliApp
         }
 
         output.WriteLine($"mutate.net {Version}: loading {Path.GetFileName(project)}");
-        var module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache") };
+        ILanguageModule module;
+        if (javascript)
+        {
+            try
+            {
+                module = new JavaScriptLanguageModule(NodeEngine.Locate());
+            }
+            catch (InvalidOperationException ex)
+            {
+                error.WriteLine(ex.Message);
+                return Failure;
+            }
+        }
+        else
+        {
+            module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache") };
+        }
+
         MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken).ConfigureAwait(false);
 
         SchedulerResult? testing = null;
@@ -279,7 +332,10 @@ public static class CliApp
 
             try
             {
-                testing = await TestMutantsAsync(result, testApplications, outputDirectory, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
+                IReadOnlyList<ITestRunner> runners = module is JavaScriptLanguageModule js
+                    ? [VitestRunner(js, result, filter, schedulerOptions)]
+                    : MtpRunners(result, testApplications, outputDirectory, schedulerOptions);
+                testing = await TestMutantsAsync(result, runners, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
                 if (cache is not null)
                 {
                     await cache.SaveAsync(cachePath, result.Mutants, cancellationToken).ConfigureAwait(false);
@@ -292,6 +348,11 @@ public static class CliApp
                 return Failure;
             }
             catch (HostFailedException ex)
+            {
+                error.WriteLine(ex.Message);
+                return Failure;
+            }
+            catch (VitestFailedException ex)
             {
                 error.WriteLine(ex.Message);
                 return Failure;
@@ -339,13 +400,7 @@ public static class CliApp
         return Success;
     }
 
-    private static async Task<SchedulerResult> TestMutantsAsync(
-        MutationBuildResult result,
-        List<string> testApplications,
-        string outputDirectory,
-        SchedulerOptions options,
-        TextWriter output,
-        CancellationToken cancellationToken)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options)
     {
         int mutantCount = result.Mutants.Count == 0 ? 0 : result.Mutants.Max(m => m.Id);
         var fingerprints = new TestFingerprints();
@@ -363,6 +418,26 @@ public static class CliApp
             }));
         }
 
+        return runners;
+    }
+
+    private static VitestTestRunner VitestRunner(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, SchedulerOptions options) =>
+        new(new VitestTestRunnerOptions
+        {
+            Engine = module.Engine,
+            ProjectDirectory = result.ArtifactPath!,
+            Filter = filter,
+            ExpectedMutants = result.Mutants.Count,
+            Concurrency = options.Concurrency,
+        });
+
+    private static async Task<SchedulerResult> TestMutantsAsync(
+        MutationBuildResult result,
+        IReadOnlyList<ITestRunner> runners,
+        SchedulerOptions options,
+        TextWriter output,
+        CancellationToken cancellationToken)
+    {
         await using var runner = new CompositeTestRunner(runners);
         int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
         output.WriteLine($"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project");
@@ -456,7 +531,7 @@ public static class CliApp
         text.AppendLine();
         if (result.ArtifactPath is not null)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"Mutated assembly  {result.ArtifactPath}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"{(result.Language == "csharp" ? "Mutated assembly" : "Mutated project "),-16}  {result.ArtifactPath}");
         }
 
         foreach (string reportPath in reportPaths)
@@ -471,6 +546,13 @@ public static class CliApp
     private static string? FindProject(string directory, out string? problem)
     {
         string[] projects = Directory.GetFiles(directory, "*.csproj");
+        string package = Path.Combine(directory, JavaScriptLanguageModule.ProjectFileName);
+        if (projects.Length == 0 && File.Exists(package))
+        {
+            problem = null;
+            return package;
+        }
+
         problem = projects.Length switch
         {
             0 => "No .csproj in the current folder.",

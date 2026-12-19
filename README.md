@@ -1,13 +1,15 @@
 # mutate.net
 
-A fast mutation testing tool for .NET, built on Roslyn. It aims to finish a typical run several times
-faster than existing tools: it compiles every mutant into one assembly, runs only the tests that cover each
-mutant, keeps test hosts warm and reuses results across runs. C# comes first; JavaScript/TypeScript and
-other languages plug into the same language-neutral core later.
+A fast mutation testing tool for .NET and JavaScript/TypeScript. It aims to finish a typical run several
+times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
+each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn; JavaScript and
+TypeScript (with Vitest) on Babel, behind the same language-neutral core and the same command.
 
-> **Status: milestone 3 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: milestone 4 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
+> JavaScript and TypeScript projects run on warm Vitest processes: point `--project` at a `package.json`.
+> See [docs/milestones/m4.md](docs/milestones/m4.md).
 
 ## Quick start
 
@@ -39,6 +41,14 @@ Test projects are found automatically (the projects that reference the one being
 a result cache: the next run reuses a mutant's verdict when the mutant and the tests that cover it are
 unchanged, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
 the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
+
+For JavaScript or TypeScript (Node.js 20+ and Vitest 5+ in the project):
+
+```powershell
+cd samples/js-calculator
+npm ci
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+```
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`). Run with `--help` for every option.
 Options can also come from `mutate.json`; the command line wins.
@@ -122,11 +132,13 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | `src/Mutate.Runtime` | The runtime switch compiled into every mutated assembly (kept C# 7.3 / netstandard2.0 compatible) |
 | `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading |
 | `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform projects: sandbox, warm server-mode hosts, control file |
+| `src/Mutate.JavaScript` | JavaScript/TypeScript language module and Vitest test runner; drives the `mutate-js` engine |
+| `js/` | `mutate-js`, the Node.js engine: Babel mutators, schemata, a Vite plugin and the warm Vitest driver |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small library and its tests, used for end-to-end runs |
+| `samples/` | A small C# library and a small TypeScript module with their tests, used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends
@@ -143,9 +155,11 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 
 - **M2: run the tests.** Warm MTP test hosts in server mode, a per-test coverage pass, run only
   covering tests, stop at the first kill, timeouts. See [docs/milestones/m2.md](docs/milestones/m2.md).
-- **M3: incremental runs (this release).** Result cache keyed by mutant and test fingerprints, `--since <git-ref>`,
+- **M3: incremental runs.** Result cache keyed by mutant and test fingerprints, `--since <git-ref>`,
   HTML and Markdown reports. See [docs/milestones/m3.md](docs/milestones/m3.md).
-- **M4: JavaScript/TypeScript.** A second language module and a Vitest/Jest runner on the same core.
+- **M4: JavaScript/TypeScript (this release).** A second language module and a Vitest runner on the same core.
+  See [docs/milestones/m4.md](docs/milestones/m4.md).
+- **Next:** a Jest runner, then more languages on the same core.
 
 ## License
 

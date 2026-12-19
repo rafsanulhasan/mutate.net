@@ -8,6 +8,7 @@
     <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
     <ProjectReference Include="..\Mutate.CSharp\Mutate.CSharp.csproj" />
     <ProjectReference Include="..\Mutate.Mtp\Mutate.Mtp.csproj" />
+    <ProjectReference Include="..\Mutate.JavaScript\Mutate.JavaScript.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />

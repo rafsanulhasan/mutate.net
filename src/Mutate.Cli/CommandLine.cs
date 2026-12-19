@@ -30,6 +30,7 @@ internal sealed class CommandLine
         ["--timeout-ms"] = "--timeout-ms",
         ["--since"] = "--since",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
+        ["--language"] = "--language",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
