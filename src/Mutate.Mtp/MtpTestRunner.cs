@@ -21,6 +21,9 @@ public sealed class MtpTestRunnerOptions
     /// <summary>How many warm hosts run mutants at once.</summary>
     public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
 
+    /// <summary>Computes a fingerprint of a test's source for the result cache; null leaves tests without one.</summary>
+    public Func<DiscoveredTest, string?>? Fingerprint { get; init; }
+
     /// <summary>The limit for discovery and for each test of the coverage pass.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(2);
 }
@@ -75,7 +78,7 @@ public sealed class MtpTestRunner : ITestRunner
                 TestResult? result = run.Tests.FirstOrDefault(r => r.Id == test.Id);
                 bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
                 TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration : run.Elapsed;
-                coverage.Add(new TestCoverage(test.Id, test.DisplayName, passed, duration, hits));
+                coverage.Add(new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath));
             }
 
             return new CoverageResult(coverage, staticHits);

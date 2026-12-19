@@ -28,6 +28,8 @@ internal sealed class CommandLine
         ["--concurrency"] = "--concurrency",
         ["--timeout-factor"] = "--timeout-factor",
         ["--timeout-ms"] = "--timeout-ms",
+        ["--since"] = "--since",
+        ["--reporter"] = "--reporter", ["-r"] = "--reporter",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
@@ -37,6 +39,7 @@ internal sealed class CommandLine
         ["--force"] = "--force",
         ["--no-cache"] = "--no-cache",
         ["--no-test"] = "--no-test",
+        ["--no-result-cache"] = "--no-result-cache",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "help" };

@@ -93,6 +93,10 @@ public static class CliApp
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
               --no-test                 Only build the mutated assembly and the report; run no tests.
+              --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
+                                        others keep earlier results or are ignored.
+              --no-result-cache         Run every mutant, ignoring results saved by earlier runs.
+          -r, --reporter <names>        json, html, markdown; comma-separated or repeated (default: json,html).
 
         Other options:
           -h, --help                    Show this help.
@@ -179,6 +183,18 @@ public static class CliApp
         }
 
         bool runTests = !commandLine.Has("--no-test");
+        IEnumerable<string> reporterValues = commandLine.Values("--reporter").Count > 0 ? commandLine.Values("--reporter") : config.Reporters;
+        string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
+        if (reporters.Length == 0)
+        {
+            reporters = ["json", "html"];
+        }
+
+        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown")) is { } unknownReporter)
+        {
+            error.WriteLine($"Unknown reporter '{unknownReporter}'. Use json, html or markdown.");
+            return UsageError;
+        }
         var schedulerOptions = new SchedulerOptions
         {
             Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
@@ -226,11 +242,48 @@ public static class CliApp
         MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken).ConfigureAwait(false);
 
         SchedulerResult? testing = null;
+        string cachePath = Path.Combine(outputDirectory, "mutate-cache.json");
         if (runTests && result.Errors.Count == 0 && result.ArtifactPath is not null && result.Mutants.Any(m => m.Status == MutantStatus.Pending))
         {
+            string? since = commandLine.Value("--since") ?? config.Since;
+            Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope = null;
+            if (since is not null)
+            {
+                HashSet<string> changed;
+                try
+                {
+                    changed = await GitChanges.SinceAsync(Path.GetDirectoryName(project)!, since, cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    error.WriteLine($"--since {since}: {ex.Message}");
+                    return UsageError;
+                }
+
+                string projectDirectory = Path.GetDirectoryName(project)!;
+                inScope = (mutant, tests) =>
+                    changed.Contains(Path.GetFullPath(Path.Combine(projectDirectory, mutant.FilePath)))
+                    || tests.Any(t => t.SourceFile is { } file && changed.Contains(Path.GetFullPath(file)));
+            }
+
+            ResultCache? cache = commandLine.Has("--no-result-cache") ? null : await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+            schedulerOptions = new SchedulerOptions
+            {
+                Concurrency = schedulerOptions.Concurrency,
+                TimeoutFactor = schedulerOptions.TimeoutFactor,
+                TimeoutBase = schedulerOptions.TimeoutBase,
+                Cache = cache,
+                InScope = inScope,
+                OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
+            };
+
             try
             {
                 testing = await TestMutantsAsync(result, testApplications, outputDirectory, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
+                if (cache is not null)
+                {
+                    await cache.SaveAsync(cachePath, result.Mutants, cancellationToken).ConfigureAwait(false);
+                }
             }
             catch (BaselineFailedException ex)
             {
@@ -247,13 +300,31 @@ public static class CliApp
 
         MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result]);
         Directory.CreateDirectory(outputDirectory);
-        string reportPath = Path.Combine(outputDirectory, "mutate-report.json");
-        await using (FileStream stream = File.Create(reportPath))
+        var reportPaths = new List<string>();
+        foreach (string reporter in reporters)
         {
-            await report.WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+            string path = Path.Combine(outputDirectory, reporter switch { "html" => "mutate-report.html", "markdown" => "mutate-report.md", _ => "mutate-report.json" });
+            switch (reporter)
+            {
+                case "html":
+                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, ReadSource), cancellationToken).ConfigureAwait(false);
+                    break;
+                case "markdown":
+                    await File.WriteAllTextAsync(path, ReportFormats.Markdown(report), cancellationToken).ConfigureAwait(false);
+                    break;
+                default:
+                    await using (FileStream stream = File.Create(path))
+                    {
+                        await report.WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    break;
+            }
+
+            reportPaths.Add(path);
         }
 
-        WriteSummary(output, result, report, reportPath, testing, Stopwatch.GetElapsedTime(start));
+        WriteSummary(output, result, report, reportPaths, testing, Stopwatch.GetElapsedTime(start));
 
         if (result.Errors.Count > 0)
         {
@@ -277,6 +348,7 @@ public static class CliApp
         CancellationToken cancellationToken)
     {
         int mutantCount = result.Mutants.Count == 0 ? 0 : result.Mutants.Max(m => m.Id);
+        var fingerprints = new TestFingerprints();
         var runners = new List<ITestRunner>();
         for (int i = 0; i < testApplications.Count; i++)
         {
@@ -287,6 +359,7 @@ public static class CliApp
                 MutantCount = mutantCount,
                 WorkingDirectory = Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture)),
                 Concurrency = options.Concurrency,
+                Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
             }));
         }
 
@@ -326,7 +399,13 @@ public static class CliApp
         }
     }
 
-    private static void WriteSummary(TextWriter output, MutationBuildResult result, MutationReport report, string reportPath, SchedulerResult? testing, TimeSpan elapsed)
+    private static string? ReadSource(ReportProject project, string file)
+    {
+        string path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.Path)!, file));
+        return File.Exists(path) ? File.ReadAllText(path) : null;
+    }
+
+    private static void WriteSummary(TextWriter output, MutationBuildResult result, MutationReport report, IReadOnlyList<string> reportPaths, SchedulerResult? testing, TimeSpan elapsed)
     {
         var text = new System.Text.StringBuilder();
         MutationScore score = report.Score;
@@ -339,7 +418,7 @@ public static class CliApp
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total}: {score.Killed} killed, {score.Survived} survived, {score.Timeout} timeout, {score.NoCoverage} no coverage, {score.RuntimeError} runtime errors, {score.CompileError} compile errors, {score.Ignored} ignored");
             text.AppendLine(CultureInfo.InvariantCulture, $"Score     {Percent(score.Score)} (covered code: {Percent(score.CoveredScore)})");
-            text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
             text.AppendLine();
             IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
             if (survivors.Any())
@@ -380,7 +459,10 @@ public static class CliApp
             text.AppendLine(CultureInfo.InvariantCulture, $"Mutated assembly  {result.ArtifactPath}");
         }
 
-        text.AppendLine(CultureInfo.InvariantCulture, $"Report            {reportPath}");
+        foreach (string reportPath in reportPaths)
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"Report            {reportPath}");
+        }
         output.Write(text.ToString());
     }
 

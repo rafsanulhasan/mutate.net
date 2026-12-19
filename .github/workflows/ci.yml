@@ -40,4 +40,4 @@ jobs:
       - name: Mutate the sample project end to end
         run: |
           dotnet build samples/samples.slnx -c Release
-          dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/Calculator/Calculator.csproj --output artifacts/sample --property Configuration=Release
+          dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/Calculator/Calculator.csproj --output artifacts/sample --property Configuration=Release --reporter json,html,markdown

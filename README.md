@@ -5,7 +5,7 @@ faster than existing tools: it compiles every mutant into one assembly, runs onl
 mutant, keeps test hosts warm and reuses results across runs. C# comes first; JavaScript/TypeScript and
 other languages plug into the same language-neutral core later.
 
-> **Status: milestone 2 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: milestone 3 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 
@@ -35,7 +35,9 @@ Report            samples/Calculator/.mutate/mutate-report.json
 ```
 
 Test projects are found automatically (the projects that reference the one being mutated) or given with
-`--test-project`. `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
+`--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown` picks the formats) and
+a result cache: the next run reuses a mutant's verdict when the mutant and the tests that cover it are
+unchanged, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
 the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`). Run with `--help` for every option.
@@ -51,7 +53,9 @@ Options can also come from `mutate.json`; the command line wins.
   "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
   "concurrency": 4,
   "timeoutFactor": 1.5,
-  "timeoutMs": 5000
+  "timeoutMs": 5000,
+  "reporters": ["json", "html", "markdown"],
+  "since": "main"
 }
 ```
 
@@ -137,10 +141,10 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 
 ## Roadmap
 
-- **M2: run the tests (this release).** Warm MTP test hosts in server mode, a per-test coverage pass, run only
+- **M2: run the tests.** Warm MTP test hosts in server mode, a per-test coverage pass, run only
   covering tests, stop at the first kill, timeouts. See [docs/milestones/m2.md](docs/milestones/m2.md).
-- **M3: incremental runs.** Result cache keyed by mutant and test hashes, `--since <git-ref>`, HTML and
-  Markdown reports.
+- **M3: incremental runs (this release).** Result cache keyed by mutant and test fingerprints, `--since <git-ref>`,
+  HTML and Markdown reports. See [docs/milestones/m3.md](docs/milestones/m3.md).
 - **M4: JavaScript/TypeScript.** A second language module and a Vitest/Jest runner on the same core.
 
 ## License
