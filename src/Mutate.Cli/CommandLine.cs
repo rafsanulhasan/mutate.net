@@ -1,0 +1,98 @@
+namespace MutateNet.Cli;
+
+/// <summary>
+/// A small, allocation-light argument parser. The command set is tiny, and a hand-written parser keeps
+/// start-up fast and trimming/AOT-friendly.
+/// </summary>
+internal sealed class CommandLine
+{
+    private readonly Dictionary<string, List<string>> _options = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _flags = new(StringComparer.Ordinal);
+
+    public string Command { get; private set; } = "run";
+
+    public List<string> Positionals { get; } = [];
+
+    public List<string> Errors { get; } = [];
+
+    /// <summary>Options that take a value, with their short aliases.</summary>
+    private static readonly Dictionary<string, string> s_valueOptions = new(StringComparer.Ordinal)
+    {
+        ["--project"] = "--project", ["-p"] = "--project",
+        ["--output"] = "--output", ["-o"] = "--output",
+        ["--mutate"] = "--mutate", ["-m"] = "--mutate",
+        ["--exclude-mutator"] = "--exclude-mutator",
+        ["--property"] = "--property",
+        ["--config"] = "--config", ["-c"] = "--config",
+    };
+
+    private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
+    {
+        ["--help"] = "--help", ["-h"] = "--help", ["-?"] = "--help",
+        ["--version"] = "--version",
+        ["--force"] = "--force",
+        ["--no-cache"] = "--no-cache",
+    };
+
+    private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "help" };
+
+    public static CommandLine Parse(IReadOnlyList<string> args)
+    {
+        var result = new CommandLine();
+        int start = 0;
+        if (args.Count > 0 && s_commands.Contains(args[0]))
+        {
+            result.Command = args[0];
+            start = 1;
+        }
+
+        for (int i = start; i < args.Count; i++)
+        {
+            string arg = args[i];
+            string? inlineValue = null;
+            int equals = arg.IndexOf('=', StringComparison.Ordinal);
+            if (arg.StartsWith("--", StringComparison.Ordinal) && equals > 0)
+            {
+                inlineValue = arg[(equals + 1)..];
+                arg = arg[..equals];
+            }
+
+            if (s_flagOptions.TryGetValue(arg, out string? flag))
+            {
+                result._flags.Add(flag);
+            }
+            else if (s_valueOptions.TryGetValue(arg, out string? option))
+            {
+                string? value = inlineValue ?? (i + 1 < args.Count ? args[++i] : null);
+                if (value is null)
+                {
+                    result.Errors.Add($"Option {arg} needs a value.");
+                    continue;
+                }
+
+                if (!result._options.TryGetValue(option, out List<string>? values))
+                {
+                    result._options[option] = values = [];
+                }
+
+                values.Add(value);
+            }
+            else if (arg.StartsWith('-'))
+            {
+                result.Errors.Add($"Unknown option {arg}.");
+            }
+            else
+            {
+                result.Positionals.Add(arg);
+            }
+        }
+
+        return result;
+    }
+
+    public bool Has(string flag) => _flags.Contains(flag);
+
+    public string? Value(string option) => _options.TryGetValue(option, out List<string>? values) ? values[^1] : null;
+
+    public IReadOnlyList<string> Values(string option) => _options.TryGetValue(option, out List<string>? values) ? values : [];
+}

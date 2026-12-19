@@ -1,0 +1,97 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.MSBuild;
+
+namespace MutateNet.CSharp.Loading;
+
+/// <summary>A loaded project: its compiler inputs as Roslyn sees them.</summary>
+public sealed record LoadedProject(string Name, string ProjectPath, string AssemblyName, string? OutputPath, CSharpCompilation Compilation, IReadOnlyList<string> Warnings)
+{
+    /// <summary>True when the compilation was rebuilt from cached inputs instead of an MSBuild load.</summary>
+    public bool FromCache { get; init; }
+}
+
+/// <summary>
+/// Loads a project's compilation. The first run opens it through MSBuildWorkspace, which runs a design-time
+/// build in a separate build host and returns the real compiler inputs (references, defines, analyzers,
+/// source-generator output); those inputs are then cached, and later runs rebuild the compilation from
+/// them directly, skipping MSBuild, until something that could change them changes.
+/// </summary>
+public static class ProjectLoader
+{
+    /// <summary>Loads one C# project, from the inputs cache when it is valid.</summary>
+    public static async Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, CancellationToken cancellationToken)
+    {
+        string fullPath = Path.GetFullPath(projectPath);
+        string fingerprint = InputsCache.Fingerprint(fullPath, properties);
+        string sourceSet = InputsCache.SourceSetHash(fullPath);
+        if (useCache && await InputsCache.TryReadAsync(fullPath, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false) is { } cached)
+        {
+            CSharpCompilation rebuilt = InputsCache.Rebuild(cached, cancellationToken);
+            return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, rebuilt, []) { FromCache = true };
+        }
+
+        return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Forgets the cached inputs of a project.</summary>
+    public static void InvalidateCache(string projectPath) => InputsCache.Delete(Path.GetFullPath(projectPath));
+
+    private static async Task<LoadedProject> LoadWithMSBuildAsync(string fullPath, IReadOnlyDictionary<string, string>? properties, string fingerprint, string sourceSet, CancellationToken cancellationToken)
+    {
+        var msbuildProperties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            // Design-time build only: do not compile, and do not let analyzers slow the load down.
+            ["DesignTimeBuild"] = "true",
+            ["RunAnalyzers"] = "false",
+        };
+        if (properties is not null)
+        {
+            foreach (var (key, value) in properties)
+            {
+                msbuildProperties[key] = value;
+            }
+        }
+
+        using MSBuildWorkspace workspace = MSBuildWorkspace.Create(msbuildProperties);
+        var warnings = new List<string>();
+        using var _ = workspace.RegisterWorkspaceFailedHandler(e =>
+        {
+            lock (warnings)
+            {
+                warnings.Add($"{e.Diagnostic.Kind}: {e.Diagnostic.Message}");
+            }
+        });
+
+        Project project = await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (project.Language != LanguageNames.CSharp)
+        {
+            throw new NotSupportedException($"{project.Name} is a {project.Language} project; only C# is supported.");
+        }
+
+        Compilation compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"Roslyn returned no compilation for {project.Name}.");
+
+        try
+        {
+            CompilationInputs inputs = await InputsCache.CaptureAsync(project, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false);
+            await InputsCache.WriteAsync(fullPath, inputs, cancellationToken).ConfigureAwait(false);
+        }
+        catch (IOException exception)
+        {
+            warnings.Add($"Could not save the project inputs cache: {exception.Message}");
+        }
+        catch (UnauthorizedAccessException exception)
+        {
+            warnings.Add($"Could not save the project inputs cache: {exception.Message}");
+        }
+
+        return new LoadedProject(
+            project.Name,
+            fullPath,
+            project.AssemblyName,
+            project.OutputFilePath,
+            (CSharpCompilation)compilation,
+            warnings);
+    }
+}

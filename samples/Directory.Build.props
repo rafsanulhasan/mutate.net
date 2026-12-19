@@ -1,0 +1,8 @@
+<Project>
+  <!-- Samples are user code for mutate.net to work on; they do not inherit the tool's build settings. -->
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+</Project>

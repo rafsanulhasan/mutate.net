@@ -1,0 +1,44 @@
+namespace MutateNet.Core;
+
+/// <summary>Where a mutant sits in its source file. Lines and columns are 1-based.</summary>
+public readonly record struct SourceLocation(int StartLine, int StartColumn, int EndLine, int EndColumn, int SpanStart, int SpanLength);
+
+/// <summary>Describes one mutator: a single kind of code change with a stable id.</summary>
+/// <param name="Id">Stable id such as <c>arith.plus-to-minus</c>, used in config, suppressions and reports.</param>
+/// <param name="Group">The group the mutator belongs to, such as <c>arithmetic</c>.</param>
+/// <param name="Description">A one-line description of the change.</param>
+public sealed record MutatorDescriptor(string Id, string Group, string Description);
+
+/// <summary>A single mutant in a source file, independent of the language it came from.</summary>
+public sealed class Mutant
+{
+    /// <summary>The run-local id that activates this mutant at runtime.</summary>
+    public required int Id { get; init; }
+
+    /// <summary>The stable id used for caching and incremental runs.</summary>
+    public required MutantKey Key { get; init; }
+
+    /// <summary>The mutator that produced it.</summary>
+    public required string MutatorId { get; init; }
+
+    /// <summary>A human-readable description of the change.</summary>
+    public required string Description { get; init; }
+
+    /// <summary>The source file, relative to the project directory where possible.</summary>
+    public required string FilePath { get; init; }
+
+    /// <summary>Location of the original code.</summary>
+    public required SourceLocation Location { get; init; }
+
+    /// <summary>The original code text.</summary>
+    public required string OriginalText { get; init; }
+
+    /// <summary>The replacement code text.</summary>
+    public required string ReplacementText { get; init; }
+
+    /// <summary>The current outcome.</summary>
+    public MutantStatus Status { get; set; }
+
+    /// <summary>Why the mutant has its status, when that needs explaining (for example the compiler error).</summary>
+    public string? StatusReason { get; set; }
+}

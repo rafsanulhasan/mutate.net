@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Core</RootNamespace>
+    <Description>Language-neutral core of mutate.net: mutants, keys, outcomes, scores and the report model.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Core.Tests" />
+  </ItemGroup>
+</Project>

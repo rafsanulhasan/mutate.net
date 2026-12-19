@@ -1,0 +1,26 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Missing XML docs are not errors while the API is young. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+
+    <!-- The libraries and the dotnet tool run on the .NET 10 LTS and .NET 11 runtimes. -->
+    <MutateLibraryTargetFrameworks>net10.0;net11.0</MutateLibraryTargetFrameworks>
+
+    <Authors>Rafsanul Hasan</Authors>
+    <Copyright>Copyright (c) 2026 Rafsanul Hasan</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/rafsanulhasan/mutate.net</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/rafsanulhasan/mutate.net</RepositoryUrl>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix>alpha</VersionSuffix>
+  </PropertyGroup>
+</Project>

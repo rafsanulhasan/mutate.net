@@ -1,0 +1,58 @@
+using Microsoft.CodeAnalysis.CSharp;
+using MutateNet.Core;
+
+namespace MutateNet.CSharp.Mutators;
+
+/// <summary>Every C# mutator, indexed by the syntax kinds it inspects so the walk does one table lookup per node.</summary>
+internal sealed class MutatorCatalog
+{
+    private readonly IMutator[][] _byKind;
+
+    public MutatorCatalog(IEnumerable<IMutator> mutators)
+    {
+        Mutators = [.. mutators];
+        int maxKind = 0;
+        foreach (IMutator mutator in Mutators)
+        {
+            foreach (SyntaxKind kind in mutator.Kinds)
+            {
+                maxKind = Math.Max(maxKind, (int)kind);
+            }
+        }
+
+        var lists = new List<IMutator>?[maxKind + 1];
+        foreach (IMutator mutator in Mutators)
+        {
+            foreach (SyntaxKind kind in mutator.Kinds)
+            {
+                (lists[(int)kind] ??= []).Add(mutator);
+            }
+        }
+
+        _byKind = new IMutator[lists.Length][];
+        for (int i = 0; i < lists.Length; i++)
+        {
+            _byKind[i] = lists[i] is { } list ? [.. list] : [];
+        }
+
+        Descriptors = [.. Mutators.SelectMany(m => m.Descriptors).OrderBy(d => d.Id, StringComparer.Ordinal)];
+    }
+
+    /// <summary>The default mutator set.</summary>
+    public static MutatorCatalog Default { get; } = new(
+    [
+        new BinaryExpressionMutator(),
+        new BooleanLiteralMutator(),
+        new UnaryMutator(),
+        new AssignmentMutator(),
+        new StringMutator(),
+        new LinqMutator(),
+        new StatementMutator(),
+    ]);
+
+    public IReadOnlyList<IMutator> Mutators { get; }
+
+    public IReadOnlyList<MutatorDescriptor> Descriptors { get; }
+
+    public IMutator[] For(SyntaxKind kind) => (uint)kind < (uint)_byKind.Length ? _byKind[(int)kind] : [];
+}

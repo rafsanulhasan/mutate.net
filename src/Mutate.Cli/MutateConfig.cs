@@ -1,0 +1,55 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace MutateNet.Cli;
+
+/// <summary>The mutate.json config file. Command-line options override it.</summary>
+public sealed class MutateConfig
+{
+    /// <summary>The default file name, looked up in the working directory.</summary>
+    public const string FileName = "mutate.json";
+
+    /// <summary>Editor completion schema (placeholder until the schema is published).</summary>
+    [JsonPropertyName("$schema")]
+    public string? Schema { get; set; }
+
+    /// <summary>The project to mutate, relative to the config file.</summary>
+    public string? Project { get; set; }
+
+    /// <summary>Where the mutated assembly and the report go, relative to the config file.</summary>
+    public string? Output { get; set; }
+
+    /// <summary>File globs to mutate; a leading <c>!</c> excludes.</summary>
+    public List<string> Mutate { get; set; } = [];
+
+    /// <summary>Mutator ids or <c>group.*</c> patterns to skip.</summary>
+    public List<string> ExcludeMutators { get; set; } = [];
+
+    /// <summary>MSBuild global properties for loading the project (Configuration, TargetFramework, ...).</summary>
+    public Dictionary<string, string> MSBuildProperties { get; set; } = [];
+
+    /// <summary>Reads a config file.</summary>
+    public static async Task<MutateConfig> ReadAsync(string path, CancellationToken cancellationToken)
+    {
+        await using FileStream stream = File.OpenRead(path);
+        return await JsonSerializer.DeserializeAsync(stream, CliJsonContext.Default.MutateConfig, cancellationToken).ConfigureAwait(false)
+            ?? new MutateConfig();
+    }
+
+    /// <summary>Writes a config file.</summary>
+    public async Task WriteAsync(string path, CancellationToken cancellationToken)
+    {
+        await using FileStream stream = File.Create(path);
+        await JsonSerializer.SerializeAsync(stream, this, CliJsonContext.Default.MutateConfig, cancellationToken).ConfigureAwait(false);
+    }
+}
+
+/// <summary>Source-generated JSON metadata for the CLI's own files.</summary>
+[JsonSourceGenerationOptions(
+    WriteIndented = true,
+    PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
+    DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    ReadCommentHandling = JsonCommentHandling.Skip,
+    AllowTrailingCommas = true)]
+[JsonSerializable(typeof(MutateConfig))]
+internal sealed partial class CliJsonContext : JsonSerializerContext;

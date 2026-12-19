@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    This code is not shipped as a package. Mutate.CSharp embeds MutantControl.cs and adds it to every
+    mutated compilation, so the user's project needs no new reference. The project exists so the file
+    compiles in CI under the oldest language version and framework it has to support.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>7.3</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>MutateNet.Runtime</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AnalysisLevel>none</AnalysisLevel>
+    <EnforceCodeStyleInBuild>false</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+  <!-- MutantControl.Count.g.cs supplies MutantCount, which Mutate.CSharp generates per assembly. -->
+</Project>

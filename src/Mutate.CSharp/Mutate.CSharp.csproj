@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.CSharp</RootNamespace>
+    <Description>C# language module of mutate.net: Roslyn mutators, mutant schemata and in-memory emit.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The runtime switch is compiled into every mutated assembly from source. -->
+    <EmbeddedResource Include="..\Mutate.Runtime\MutantControl.cs" LogicalName="MutateNet.Runtime.MutantControl.cs" Link="Runtime\MutantControl.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
+  </ItemGroup>
+</Project>

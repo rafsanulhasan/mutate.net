@@ -1,0 +1,203 @@
+using System.Text.RegularExpressions;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using MutateNet.Core;
+using MutateNet.CSharp.Mutators;
+using MutateNet.CSharp.Placement;
+
+namespace MutateNet.CSharp;
+
+/// <summary>A mutation that passed every guard, before it gets an id.</summary>
+/// <param name="Site">The original node that will be wrapped (an expression, or the statement that holds a statement expression).</param>
+/// <param name="SiteReplacement">What replaces the site when the mutant is active.</param>
+/// <param name="Mutated">The node the mutator changed (shown in reports).</param>
+/// <param name="Replacement">The mutator's replacement for <paramref name="Mutated"/> (shown in reports).</param>
+/// <param name="MutatorId">The mutator id.</param>
+/// <param name="Description">Human-readable description.</param>
+/// <param name="Suppressed">True when an inline comment disables this mutator here.</param>
+internal sealed record GeneratedMutation(
+    SyntaxNode Site,
+    SyntaxNode SiteReplacement,
+    SyntaxNode Mutated,
+    SyntaxNode Replacement,
+    string MutatorId,
+    string Description,
+    bool Suppressed);
+
+/// <summary>Walks one syntax tree once and returns every mutation that can be placed, in source order.</summary>
+internal static partial class MutantGenerator
+{
+    public static List<GeneratedMutation> Generate(
+        SyntaxTree tree,
+        SemanticModel model,
+        MutatorCatalog catalog,
+        Func<string, bool> isMutatorEnabled,
+        CancellationToken cancellationToken)
+    {
+        var result = new List<GeneratedMutation>();
+        var buffer = new List<MutationCandidate>(4);
+        SyntaxNode root = tree.GetRoot(cancellationToken);
+        Dictionary<int, string[]?> suppressions = ReadSuppressions(root, tree);
+
+        foreach (SyntaxNode node in root.DescendantNodes())
+        {
+            IMutator[] mutators = catalog.For(node.Kind());
+            if (mutators.Length == 0)
+            {
+                continue;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            bool? placeable = null; // node-level guards, computed once and only when a mutator proposes something
+
+            foreach (IMutator mutator in mutators)
+            {
+                buffer.Clear();
+                mutator.Mutate(node, model, buffer, cancellationToken);
+                foreach (MutationCandidate candidate in buffer)
+                {
+                    if (!isMutatorEnabled(candidate.MutatorId))
+                    {
+                        continue;
+                    }
+
+                    placeable ??= IsPlaceable(node, model, cancellationToken);
+                    if (placeable == false)
+                    {
+                        break;
+                    }
+
+                    if (TryCreate(candidate, mutator.RequiresTypeCheck, model, cancellationToken) is { } generated)
+                    {
+                        bool suppressed = IsSuppressed(suppressions, tree, node, candidate.MutatorId);
+                        result.Add(suppressed ? generated with { Suppressed = true } : generated);
+                    }
+                }
+            }
+        }
+
+        return result;
+    }
+
+    private static bool IsPlaceable(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken) =>
+        !PlacementGuards.IsInConstantContext(node)
+        && !PlacementGuards.DeclaresVariables(node)
+        && !PlacementGuards.IsInExpressionTree(node, model, cancellationToken);
+
+    private static GeneratedMutation? TryCreate(MutationCandidate candidate, bool requiresTypeCheck, SemanticModel model, CancellationToken cancellationToken)
+    {
+        switch (candidate.Original)
+        {
+            case StatementSyntax:
+                return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description, false);
+
+            case ExpressionSyntax expression:
+                if (requiresTypeCheck && !HasSameType(expression, (ExpressionSyntax)candidate.Replacement, model, cancellationToken))
+                {
+                    return null;
+                }
+
+                if (expression.Parent is ExpressionStatementSyntax statement)
+                {
+                    // x += 1; cannot become a conditional expression statement, so the whole statement switches.
+                    StatementSyntax siteReplacement = statement.WithExpression((ExpressionSyntax)candidate.Replacement).WithoutTrivia();
+                    return new(statement, siteReplacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false);
+                }
+
+                return PlacementGuards.CanPlaceAsExpression(expression, model, cancellationToken)
+                    ? new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false)
+                    : null;
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// Binds the replacement speculatively at the original's position and requires the same type, so the
+    /// mutant compiles and the conditional that holds it has one type. Error types fail the check.
+    /// </summary>
+    private static bool HasSameType(ExpressionSyntax original, ExpressionSyntax replacement, SemanticModel model, CancellationToken cancellationToken)
+    {
+        ITypeSymbol? originalType = model.GetTypeInfo(original, cancellationToken).Type;
+        if (originalType is null or IErrorTypeSymbol)
+        {
+            return false;
+        }
+
+        ITypeSymbol? replacementType = model.GetSpeculativeTypeInfo(original.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression).Type;
+        if (replacementType is null or IErrorTypeSymbol || !SymbolEqualityComparer.Default.Equals(originalType, replacementType))
+        {
+            return false;
+        }
+
+        // Error recovery can still report a plausible type for a call or operator that does not resolve
+        // (xs.All() with no predicate is "bool"), so those must bind to a real symbol too.
+        if (replacement is InvocationExpressionSyntax or BinaryExpressionSyntax or PrefixUnaryExpressionSyntax
+            or PostfixUnaryExpressionSyntax or AssignmentExpressionSyntax)
+        {
+            SymbolInfo symbol = model.GetSpeculativeSymbolInfo(original.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression);
+            return symbol.Symbol is not null || symbol.CandidateReason == CandidateReason.None;
+        }
+
+        return true;
+    }
+
+    // Inline control: "// mutate-disable-next-line [ids or group.* ...] [-- reason]".
+    [GeneratedRegex(@"^//\s*mutate-disable-next-line\b(?<ids>[^\r\n]*?)(?:--.*)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex SuppressionPattern();
+
+    /// <summary>Maps a (0-based) line to the mutator patterns disabled on it; null means all mutators.</summary>
+    private static Dictionary<int, string[]?> ReadSuppressions(SyntaxNode root, SyntaxTree tree)
+    {
+        var map = new Dictionary<int, string[]?>();
+        foreach (SyntaxTrivia trivia in root.DescendantTrivia())
+        {
+            if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia))
+            {
+                continue;
+            }
+
+            Match match = SuppressionPattern().Match(trivia.ToString());
+            if (!match.Success)
+            {
+                continue;
+            }
+
+            string[] ids = match.Groups["ids"].Value.Split([' ', ',', '\t'], StringSplitOptions.RemoveEmptyEntries);
+            int line = tree.GetLineSpan(trivia.Span).StartLinePosition.Line + 1;
+            map[line] = ids.Length == 0 ? null : ids;
+        }
+
+        return map;
+    }
+
+    private static bool IsSuppressed(Dictionary<int, string[]?> suppressions, SyntaxTree tree, SyntaxNode node, string mutatorId)
+    {
+        if (suppressions.Count == 0)
+        {
+            return false;
+        }
+
+        int line = tree.GetLineSpan(node.Span).StartLinePosition.Line;
+        return suppressions.TryGetValue(line, out string[]? patterns)
+            && (patterns is null || patterns.Any(p => MutatorPattern.Matches(p, mutatorId)));
+    }
+}
+
+/// <summary>Matches mutator ids against patterns: an exact id, <c>group.*</c>, or <c>*</c>.</summary>
+internal static class MutatorPattern
+{
+    public static bool Matches(string pattern, string mutatorId)
+    {
+        if (pattern == "*")
+        {
+            return true;
+        }
+
+        return pattern.EndsWith(".*", StringComparison.Ordinal)
+            ? mutatorId.StartsWith(pattern.AsSpan(0, pattern.Length - 1), StringComparison.Ordinal)
+            : string.Equals(pattern, mutatorId, StringComparison.Ordinal);
+    }
+}
