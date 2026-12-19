@@ -56,14 +56,14 @@ public sealed class ConfigureAwaitTests
     }
 
     [Fact]
-    public void ConfigureAwait_true_keeps_its_flag_flip()
+    public void ConfigureAwait_true_gets_the_release_mutant_instead_of_a_flag_flip()
     {
         var mutants = TestCompiler.Mutate("""
             using System.Threading.Tasks;
             public static class C { public static async Task M() => await Task.Delay(1).ConfigureAwait(true); }
             """).Mutants;
-        Assert.Contains(mutants, m => m.MutatorId == "bool.true-to-false");
-        Assert.DoesNotContain(mutants, m => m.MutatorId == "async.configure-await-capture");
+        Assert.Single(mutants, m => m.MutatorId == "async.configure-await-release");
+        Assert.DoesNotContain(mutants, m => m.MutatorId is "bool.true-to-false" or "async.configure-await-capture");
     }
 
     [Fact]

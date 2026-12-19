@@ -8,7 +8,7 @@ namespace MutateNet.CSharp.Mutators;
 
 /// <summary>
 /// <c>true</c> ↔ <c>false</c>, except the condition of an intentional infinite loop and the flag of
-/// <c>ConfigureAwait(false)</c> (see <see cref="AsyncMutator"/>).
+/// <c>ConfigureAwait(true)</c> or <c>ConfigureAwait(false)</c> (see <see cref="AsyncMutator"/>).
 /// </summary>
 internal sealed class BooleanLiteralMutator : IMutator
 {
@@ -30,10 +30,11 @@ internal sealed class BooleanLiteralMutator : IMutator
             return;
         }
 
-        // ConfigureAwait(false) gets async.configure-await-capture instead: flipping the flag only matters under a
-        // SynchronizationContext, so the flipped mutant's fate would depend on the test host.
+        // ConfigureAwait's flag gets async.configure-await-capture (false) or async.configure-await-release (true)
+        // instead: flipping it only matters under a captured context and while the task is still running, so the
+        // flipped mutant's fate would depend on the test host and on timing.
         if (node.Parent is ArgumentSyntax { Parent: ArgumentListSyntax { Parent: InvocationExpressionSyntax invocation } }
-            && AsyncMutator.IsConfigureAwaitFalse(invocation))
+            && AsyncMutator.ConfigureAwaitFlag(invocation) is not null)
         {
             return;
         }

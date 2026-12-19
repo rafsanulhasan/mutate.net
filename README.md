@@ -131,7 +131,7 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }` |
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
-| Async | `x.ConfigureAwait(false)` → resume on the caller's context, made testable (below) |
+| Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
@@ -142,6 +142,17 @@ at the await. mutate.net's `async.configure-await-capture` mutant instead behave
 `ConfigureAwait(false)` protects, one that blocks on a single-threaded context while the task runs: the await
 completes as the task does, with its result or its exception, then fails as that caller would deadlock. Any test
 that reaches the await kills it, with the same result on every run; the plain flag flip is not made.
+
+`ConfigureAwait(true)` → `false` has the same problem the other way round: it only shows when the await captures a
+context (a SynchronizationContext or a non-default TaskScheduler), and then only when the task is still running,
+since a task that is already done continues inline, still on the context. mutate.net's `async.configure-await-release`
+mutant settles that race. With a context captured, the task's outcome is passed on through the context, after the
+code holding it has suspended at the await, and the code after the await then runs on the thread pool, never inline
+on the context, with the task's result or exception. A test that checks the code resumes on its context (a UI
+thread, a single-threaded test context, an exclusive scheduler) kills it on every run. Without a context there is
+nothing to leave and the mutant awaits as the original does: an equivalent mutant that survives on every run instead
+of flaking. A caller that blocks the context's only thread on that await waits forever, as it would with the original
+while the task runs (the runner's timeout catches it). No `true` ↔ `false` mutant is made for either flag.
 
 The JavaScript/TypeScript set (`dotnet mutate list-mutators --language javascript`) covers what StrykerJS mutates.
 The Babel and the Rust engine find the same mutants:
