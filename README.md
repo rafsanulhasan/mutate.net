@@ -267,32 +267,35 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 ## Benchmarks
 
 Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
-DDR4-3200, NVMe SSD, Windows 11 Pro (build 26300), each language next to its own established mutation tool:
-Stryker.NET for C#, StrykerJS for TypeScript, cargo-mutants for Rust, mutmut for Python. The tools' mutator sets
-differ; mutate.net generates at least as many mutants as the other tool on each project.
+DDR4-3200, NVMe SSD, Windows 11 Pro (build 26300). Each language runs next to its own established mutation tool.
+The tools' mutator sets differ; mutate.net generates at least as many mutants as the other tool on each project.
 
-| Project | mutate.net | Comparison tool |
+Each cell shows wall time, CPU time of all processes, peak memory of all processes, mutants, and processes
+started. Killed mutants are shown where they were measured. Memory allocations per phase are in
+[docs/benchmarks.md](docs/benchmarks.md); whole-run figures count peak memory, not allocations.
+
+### C#
+
+| App | mutate.net (`dotnet mutate`) | Stryker.NET 5.2.0 |
 | --- | ---: | ---: |
-| C#, Calculator sample (Stryker.NET 5.2.0) | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
-| C#, Mutate.Core with its tests (Stryker.NET 5.2.0) | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
-| TypeScript on Vitest, Babel engine (StrykerJS 10.2.0) | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Vitest, Rust engine (StrykerJS 10.2.0) | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Jest, Babel engine (StrykerJS 10.2.0) | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
-| TypeScript on Jest, Rust engine (StrykerJS 10.2.0) | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
-| Rust, rust-calculator sample (cargo-mutants 27.1.0) | 2.2 s, 59 mutants, 226 MB | 22.2 s, 58 mutants, 1.45 GB |
-| Rust, strsim 0.11.1 crate (cargo-mutants 27.1.0) | 16.4 s, 369 mutants, 269 MB | 270.8 s, 363 mutants, 5.83 GB |
-| Python, python-calculator sample (mutmut 3.10.0, under WSL) | 2.3 s, 65 mutants, 394 MB | 1.3 s, 60 mutants, 528 MB |
+| Calculator sample | 6.5 s wall<br>14.3 s CPU<br>708 MB peak<br>29 mutants<br>15 processes | 10.3 s wall<br>21.6 s CPU<br>703 MB peak<br>26 mutants<br>42 processes |
+| Mutate.Core with its tests | 11.0 s wall<br>38.0 s CPU<br>2.74 GB peak<br>549 mutants<br>10 processes | 28.5 s wall<br>70.4 s CPU<br>6.90 GB peak<br>534 mutants<br>48 processes |
 
-cargo-mutants ran with `-j 8`, matching the 8 test hosts mutate.net starts; with its default of one job it took
-70.7 s on the rust-calculator sample. Details in [docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
+Stryker.NET ran with `--test-runner mtp`. On Mutate.Core, mutate.net reused its cached compiler inputs but not
+earlier results. Scores on Mutate.Core: mutate.net 49.5 %, Stryker.NET 41.3 %. The standalone `mutate.exe`, the
+cached and incremental runs, and per-phase CPU and allocations are in
+[docs/benchmarks.md](docs/benchmarks.md#whole-runs).
 
-mutmut 3 needs `fork` and does not run natively on Windows, so it ran under WSL 2 (Ubuntu 24.04) on the same
-machine; its timings cross an OS boundary and its memory is the summed RSS of its processes, not the Windows
-working set. On this small sample mutmut finishes first: both run the same 8 tests, and mutate.net spends
-about 0.8 s starting its Python test hosts and measuring coverage. Details in
-[docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
+### JavaScript/TypeScript
 
-On these small samples the two JavaScript engines take the same time, because running the tests dominates; the
+| App | mutate.net (Babel engine) | mutate.net (Rust engine) | StrykerJS 10.2.0 |
+| --- | ---: | ---: | ---: |
+| TypeScript on Vitest | 8.0 s wall<br>30.1 s CPU<br>1.74 GB peak<br>46 mutants<br>55 processes | 8.0 s wall<br>29.4 s CPU<br>1.73 GB peak<br>46 mutants<br>64 processes | 8.9 s wall<br>25.2 s CPU<br>1.41 GB peak<br>45 mutants<br>34 processes |
+| TypeScript on Jest | 9.5 s wall<br>44.9 s CPU<br>3.09 GB peak<br>46 mutants<br>10 processes | 9.6 s wall<br>44.7 s CPU<br>3.08 GB peak<br>46 mutants<br>19 processes | 13.9 s wall<br>87.8 s CPU<br>5.91 GB peak<br>45 mutants<br>52 processes |
+
+StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.net does not type-check either.
+
+On these small samples the two JavaScript engines take the same time, because running the tests dominates. The
 engine only matters on large code bases:
 
 | Engine alone, Vitest's 65-file bundle (83,098 mutants) | Wall time | CPU time | Allocated | Peak memory |
@@ -300,8 +303,38 @@ engine only matters on large code bases:
 | Babel engine (Node.js) | 41.4 s | 46.6 s | 9.93 GB | 1.21 GB |
 | Rust engine (oxc) | 1.34 s | 1.31 s | 1.07 GB | 249 MB |
 
-That is about 30 times faster with a ninth of the allocations. CPU time, allocations per phase, build times, the
-test machine in full and how to reproduce: [docs/benchmarks.md](docs/benchmarks.md).
+That is about 30 times faster with a ninth of the allocations.
+
+### Rust
+
+| App | mutate.net (`dotnet mutate`) | cargo-mutants 27.1.0, `-j 8` | cargo-mutants 27.1.0, default (1 job) |
+| --- | ---: | ---: | ---: |
+| rust-calculator sample | 2.2 s wall<br>3.75 s CPU<br>226 MB peak<br>59 mutants, 43 killed<br>62 processes | 22.2 s wall<br>101.7 s CPU<br>1.45 GB peak<br>58 mutants, 43 caught<br>566 processes | 70.7 s wall<br>87.5 s CPU<br>239 MB peak<br>58 mutants<br>531 processes |
+| strsim 0.11.1 | 16.4 s wall<br>99.2 s CPU<br>269 MB peak<br>369 mutants, 226 killed<br>309 processes | 270.8 s wall<br>2,201 s CPU<br>5.83 GB peak<br>363 mutants, 276 caught<br>7,582 processes | not measured: stopped after about 25 minutes with fewer than half its mutants tested |
+
+cargo-mutants ran with `-j 8`, matching the 8 test hosts mutate.net starts. Its default is one job, shown in the
+last column. mutate.net builds each test binary once with every mutant in it; cargo-mutants rebuilds the crate
+for each mutant. On strsim, mutate.net left 92 mutants without coverage. Details in
+[docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
+
+### Python
+
+| App | mutate.net (`dotnet mutate`), Windows | mutmut 3.10.0, under WSL 2 |
+| --- | ---: | ---: |
+| python-calculator sample | 2.3 s wall<br>6.1 s CPU (sampled)<br>394 MB peak<br>65 mutants, 44 killed<br>12 processes | 1.3 s wall<br>3.4 s CPU<br>528 MB peak (summed RSS)<br>60 mutants, 40 killed<br>9 processes |
+
+mutmut 3 needs `fork` and does not run natively on Windows, so it ran under WSL 2 (Ubuntu 24.04) on the same
+machine. Its timings cross an OS boundary and its memory is the summed RSS of its processes, not the Windows
+working set. mutate.net's CPU time is sampled every 20 ms, so it slightly under-counts. On this small sample
+mutmut finishes first: both run the same 8 tests, and mutate.net spends about 0.8 s starting its Python test
+hosts and measuring coverage. Details in [docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
+
+### Go
+
+Go benchmarks next to Gremlins are coming.
+
+The test machine in full, how each number was measured, build times and how to reproduce:
+[docs/benchmarks.md](docs/benchmarks.md).
 
 ## Roadmap
 
