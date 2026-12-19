@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The standalone 'mutate' CLI: self-contained, so no .NET runtime is needed on the machine.
+    Publish per RID, for example: dotnet publish src/Mutate.App -r win-x64 -c Release
+    Native AOT is not on yet: Roslyn workspaces compose services through MEF (reflection), so the
+    milestone 0 spike keeps this a ReadyToRun single-file app. See docs/spikes/m0-native-aot.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>MutateNet.App</RootNamespace>
+    <AssemblyName>mutate</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollector>true</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Cli\Mutate.Cli.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Mutate.Tool\Program.cs" Link="Program.cs" />
+  </ItemGroup>
+
+  <!--
+    MSBuildWorkspace starts its build host (BuildHost-netcore, BuildHost-net472) as a separate process
+    from files next to the app, so they must stay on disk instead of inside the single-file bundle.
+  -->
+  <Target Name="KeepBuildHostOutOfBundle" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="$([System.String]::Copy('%(ResolvedFileToPublish.RelativePath)').StartsWith('BuildHost-'))">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+</Project>

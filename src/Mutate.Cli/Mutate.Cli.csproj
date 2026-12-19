@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Cli</RootNamespace>
+    <Description>Commands shared by the dotnet-mutate tool and the standalone mutate CLI.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+    <ProjectReference Include="..\Mutate.CSharp\Mutate.CSharp.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,86 @@
+namespace MutateNet.Core;
+
+/// <summary>
+/// One language's part of a run: it finds the code, generates mutants with stable keys and builds one
+/// artifact that holds every mutant behind a runtime switch. The core never sees language-specific types.
+/// </summary>
+public interface ILanguageModule
+{
+    /// <summary>The language name used in reports, such as <c>csharp</c>.</summary>
+    string Language { get; }
+
+    /// <summary>Every mutator the module can apply.</summary>
+    IReadOnlyList<MutatorDescriptor> Mutators { get; }
+
+    /// <summary>Generates, places and compiles the mutants of one project.</summary>
+    Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken);
+}
+
+/// <summary>What to mutate and where to write the mutated artifact.</summary>
+/// <param name="ProjectPath">The project file to mutate.</param>
+/// <param name="OutputDirectory">Where the mutated artifact is written.</param>
+/// <param name="Filter">Which files and mutators take part.</param>
+public sealed record MutationBuildRequest(string ProjectPath, string OutputDirectory, MutationFilter Filter);
+
+/// <summary>Limits a run to some files and mutators.</summary>
+public sealed record MutationFilter
+{
+    /// <summary>Everything is mutated.</summary>
+    public static MutationFilter All { get; } = new();
+
+    /// <summary>Glob patterns of files to mutate, relative to the project directory. Empty means all files.</summary>
+    public IReadOnlyList<string> IncludeFiles { get; init; } = [];
+
+    /// <summary>Glob patterns of files to skip, relative to the project directory.</summary>
+    public IReadOnlyList<string> ExcludeFiles { get; init; } = [];
+
+    /// <summary>Mutator ids (or <c>group.*</c> prefixes) to skip.</summary>
+    public IReadOnlyList<string> ExcludeMutators { get; init; } = [];
+}
+
+/// <summary>The result of building one project's mutants.</summary>
+public sealed class MutationBuildResult
+{
+    /// <summary>The project's name.</summary>
+    public required string ProjectName { get; init; }
+
+    /// <summary>The project file.</summary>
+    public required string ProjectPath { get; init; }
+
+    /// <summary>The language that produced the mutants.</summary>
+    public required string Language { get; init; }
+
+    /// <summary>All mutants, including those removed because they did not compile.</summary>
+    public required IReadOnlyList<Mutant> Mutants { get; init; }
+
+    /// <summary>The mutated artifact (for C#, the assembly), or null when nothing could be built.</summary>
+    public string? ArtifactPath { get; init; }
+
+    /// <summary>Errors that stopped the build, if any.</summary>
+    public IReadOnlyList<string> Errors { get; init; } = [];
+
+    /// <summary>How long each phase took.</summary>
+    public required PhaseTimings Timings { get; init; }
+}
+
+/// <summary>Durations of the phases of a build, for the report and for profiling.</summary>
+public sealed class PhaseTimings
+{
+    private readonly List<KeyValuePair<string, TimeSpan>> _phases = [];
+
+    /// <summary>The recorded phases, in order.</summary>
+    public IReadOnlyList<KeyValuePair<string, TimeSpan>> Phases => _phases;
+
+    /// <summary>Records a phase.</summary>
+    public void Add(string phase, TimeSpan duration) => _phases.Add(new(phase, duration));
+
+    /// <summary>Starts timing a phase; dispose the result to record it.</summary>
+    public PhaseScope Measure(string phase) => new(this, phase, System.Diagnostics.Stopwatch.GetTimestamp());
+
+    /// <summary>Records a phase when disposed.</summary>
+    public readonly struct PhaseScope(PhaseTimings owner, string phase, long start) : IDisposable
+    {
+        /// <inheritdoc />
+        public void Dispose() => owner.Add(phase, System.Diagnostics.Stopwatch.GetElapsedTime(start));
+    }
+}

@@ -1,2 +1,124 @@
 # mutate.net
-A mutation testing tool for .NET
+
+A fast mutation testing tool for .NET, built on Roslyn. It aims to finish a typical run several times
+faster than existing tools: it compiles every mutant into one assembly, runs only the tests that cover each
+mutant, keeps test hosts warm and reuses results across runs. C# comes first; JavaScript/TypeScript and
+other languages plug into the same language-neutral core later.
+
+> **Status: milestone 1 (alpha).** mutate.net loads a C# project, generates mutants, places them as
+> mutant schemata and emits one mutated assembly plus a JSON report. Running the tests against each
+> mutant (warm Microsoft.Testing.Platform hosts, per-test coverage) is milestone 2.
+
+## Quick start
+
+Requires the .NET 10 or .NET 11 runtime. The repository builds with the .NET 11 SDK (pinned in `global.json`).
+
+```powershell
+dotnet build mutate.net.slnx
+dotnet build samples/samples.slnx
+dotnet run --project src/Mutate.Tool -f net11.0 -- run --project samples/Calculator/Calculator.csproj
+```
+
+Output:
+
+```text
+Project   Calculator
+Mutants   14 (14 placed, 0 compile errors, 0 ignored)
+...
+Mutated assembly  samples/Calculator/.mutate/Calculator.dll
+Report            samples/Calculator/.mutate/mutate-report.json
+```
+
+Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`). Run with `--help` for every option.
+Options can also come from `mutate.json`; the command line wins.
+
+```json
+{
+  "project": "src/MyLib/MyLib.csproj",
+  "output": ".mutate",
+  "mutate": ["**/*.cs", "!**/Migrations/**"],
+  "excludeMutators": ["string.*"],
+  "msBuildProperties": { "Configuration": "Debug" }
+}
+```
+
+Suppress mutants on the next line with a reviewable comment:
+
+```csharp
+// mutate-disable-next-line arith.* -- overflow is covered by the checked context tests
+int total = a + b;
+```
+
+## How it works
+
+1. **Load.** MSBuildWorkspace runs a design-time build and returns the real compiler inputs (references,
+   defines, analyzers, source-generator output).
+2. **Generate.** Each file is walked once, in parallel. Mutators are looked up by syntax kind, so a node costs
+   one table lookup. Every candidate is type-checked by speculative binding before it is kept, and code
+   that must stay constant (attributes, `const`, case labels, patterns, default values) is skipped up front.
+3. **Place (schemata).** Each mutated expression becomes
+   `(MutantControl.Is(17) ? (a - b) : MutantControl.Is(18) ? (...) : (a + b))`; statements become
+   `if/else` chains. Sites nest, so one compile holds every mutant.
+4. **Check and roll back.** Only the placed trees are checked. A compile error is traced to the mutant
+   whose branch or site contains it (or, failing that, the enclosing member), and only those mutants are
+   dropped and marked `CompileError`.
+5. **Emit.** One in-memory `Emit` writes the mutated assembly. A small runtime class
+   (`MutateNet.Runtime.MutantControl`) is compiled in from source, so the project needs no new package.
+   It reads the active mutant from `MUTATE_ACTIVE_MUTANT` and can record which mutants a test reaches.
+
+Every mutant gets a **stable key**: a hash of the file, the enclosing type and member, the member's tokens
+(not its formatting), the mutator and the mutant's token position. Reformatting or editing another member
+leaves the key unchanged, which is what the result cache in milestone 3 builds on.
+
+## Mutators
+
+`dotnet mutate list-mutators` prints all of them. Groups in milestone 1:
+
+| Group | Examples |
+| --- | --- |
+| Arithmetic | `+` ↔ `-`, `*` ↔ `/`, `%` → `*` |
+| Relational and equality | `<` → `<=` and `>=`, `==` ↔ `!=` |
+| Logical and bitwise | `&&` ↔ `\|\|`, `!x` → `x`, `&` ↔ `\|`, `<<` ↔ `>>` |
+| Unary | `++` ↔ `--`, `-x` → `x`, `~x` → `x` |
+| Assignment | `+=` ↔ `-=`, `*=` ↔ `/=`, `??=` → `=` |
+| Null | `a ?? b` → `a` or `b` |
+| Boolean | `true` ↔ `false` |
+| String | `"text"` → `""`, `""` → `"mutate.net"`, `$"..."` → `""`, `string.Empty` → `"mutate.net"` |
+| LINQ | `First` ↔ `Last`, `Any` ↔ `All`, `OrderBy` ↔ `OrderByDescending`, `Skip` ↔ `Take`, `Min` ↔ `Max`, ... |
+| Statement | remove a call to a void method, `break` ↔ `continue` in loops |
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `src/Mutate.Core` | Language-neutral core: mutants, stable keys, outcomes, scores, the report model, `ILanguageModule`, `ITestRunner` |
+| `src/Mutate.Runtime` | The runtime switch compiled into every mutated assembly (kept C# 7.3 / netstandard2.0 compatible) |
+| `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading |
+| `src/Mutate.Cli` | Commands and config shared by both front ends |
+| `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
+| `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
+| `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
+| `samples/` | A small library and its tests, used for end-to-end runs |
+| `docs/spikes/` | Milestone 0 spike notes |
+
+## Building the two front ends
+
+```powershell
+dotnet pack src/Mutate.Tool -c Release -o artifacts/pkg
+dotnet publish src/Mutate.App -r win-x64 -c Release -o artifacts/mutate
+```
+
+Native AOT was tried for the standalone CLI and does not work yet, because Roslyn's workspace services are
+composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-aot.md).
+
+## Roadmap
+
+- **M2: speed.** Warm MTP test hosts in server mode, a per-test coverage pass, run only covering tests,
+  stop at the first kill, timeouts, cached project loading.
+- **M3: incremental runs.** Result cache keyed by mutant and test hashes, `--since <git-ref>`, HTML and
+  Markdown reports.
+- **M4: JavaScript/TypeScript.** A second language module and a Vitest/Jest runner on the same core.
+
+## License
+
+[MIT](LICENSE)

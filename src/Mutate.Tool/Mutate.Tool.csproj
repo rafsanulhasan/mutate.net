@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Tool</RootNamespace>
+    <AssemblyName>dotnet-mutate</AssemblyName>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>dotnet-mutate</ToolCommandName>
+    <PackageId>dotnet-mutate</PackageId>
+    <Description>mutate.net as a .NET tool: fast mutation testing for C#. Run it with 'dotnet mutate'.</Description>
+    <PackageTags>mutation-testing;testing;roslyn;csharp</PackageTags>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollector>true</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Cli\Mutate.Cli.csproj" />
+  </ItemGroup>
+</Project>
