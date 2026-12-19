@@ -28,6 +28,9 @@ public sealed class MutateConfig
     /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
     public List<string> TestProjects { get; set; } = [];
 
+    /// <summary>For JavaScript projects: <c>vitest</c> or <c>jest</c>. Null picks it from package.json.</summary>
+    public string? TestRunner { get; set; }
+
     /// <summary>How many test hosts run mutants at once.</summary>
     public int? Concurrency { get; set; }
 

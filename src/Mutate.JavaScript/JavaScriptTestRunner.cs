@@ -7,45 +7,49 @@ using MutateNet.Core;
 
 namespace MutateNet.JavaScript;
 
-/// <summary>Settings for <see cref="VitestTestRunner"/>.</summary>
-public sealed class VitestTestRunnerOptions
+/// <summary>Settings for <see cref="JavaScriptTestRunner"/>.</summary>
+public sealed class JavaScriptTestRunnerOptions
 {
     /// <summary>The engine to run.</summary>
     public required NodeEngine Engine { get; init; }
 
-    /// <summary>The project folder (where package.json and the Vitest config are).</summary>
+    /// <summary>The project folder (where package.json and the test runner's config are).</summary>
     public required string ProjectDirectory { get; init; }
 
     /// <summary>The same file and mutator filter the language module used, so mutant ids agree.</summary>
     public MutationFilter Filter { get; init; } = MutationFilter.All;
 
-    /// <summary>The number of mutants the language module found; every Vitest process must find the same.</summary>
+    /// <summary>The number of mutants the language module found; every test process must find the same.</summary>
     public int? ExpectedMutants { get; init; }
 
-    /// <summary>How many warm Vitest processes run mutants at once.</summary>
+    /// <summary>The test framework, <c>vitest</c> or <c>jest</c>; null picks it from the project's package.json.</summary>
+    public string? Runner { get; init; }
+
+    /// <summary>How many warm test processes run mutants at once.</summary>
     public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
 
-    /// <summary>The limit for starting Vitest and for the coverage pass.</summary>
+    /// <summary>The limit for starting the test runner and for the coverage pass.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(2);
 }
 
 /// <summary>
-/// Runs a project's Vitest tests against mutants. Each process is a warm Vitest instance with the mutate-js Vite
-/// plugin, which serves every source file with all of its mutants in place; the runner switches the active mutant
-/// per run. Vitest loads the test files and the code they import again for every run, so code that runs on import
-/// sees the mutant without a new process. A process is replaced only after a timeout or a crash.
+/// Runs a project's Vitest or Jest tests against mutants. Each process is a warm mutate-js test server: for Vitest
+/// a warm Vitest instance with a Vite plugin, for Jest in-band <c>runCLI</c> calls with a wrapping transformer and
+/// environment. Either way every source file is served with all of its mutants in place, and the runner switches
+/// the active mutant per run. Both frameworks load the test files and the code they import again for every run, so
+/// code that runs on import sees the mutant without a new process. A process is replaced only after a timeout or a crash.
 /// </summary>
-public sealed class VitestTestRunner : ITestRunner
+public sealed class JavaScriptTestRunner : ITestRunner
 {
-    private readonly VitestTestRunnerOptions _options;
-    private readonly Channel<VitestProcess> _idle = Channel.CreateUnbounded<VitestProcess>();
-    private readonly List<VitestProcess> _all = [];
+    private readonly JavaScriptTestRunnerOptions _options;
+    private readonly Channel<TestServerProcess> _idle = Channel.CreateUnbounded<TestServerProcess>();
+    private readonly List<TestServerProcess> _all = [];
     private readonly Lock _lock = new();
     private readonly Dictionary<string, string> _testFiles = new(StringComparer.Ordinal);
     private int _starting;
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
-    public VitestTestRunner(VitestTestRunnerOptions options)
+    public JavaScriptTestRunner(JavaScriptTestRunnerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
@@ -54,10 +58,13 @@ public sealed class VitestTestRunner : ITestRunner
     /// <summary>Processes started so far, replacements included.</summary>
     public int ProcessesStarted { get; private set; }
 
+    /// <summary>The test framework in use (<c>vitest</c> or <c>jest</c>), once a process has started.</summary>
+    public string? Runner { get; private set; }
+
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
-        VitestProcess process = await RentAsync(cancellationToken).ConfigureAwait(false);
+        TestServerProcess process = await RentAsync(cancellationToken).ConfigureAwait(false);
         bool keep = false;
         try
         {
@@ -66,7 +73,7 @@ public sealed class VitestTestRunner : ITestRunner
             string[] errors = root.TryGetProperty("errors", out JsonElement e) ? [.. e.EnumerateArray().Select(x => x.GetString() ?? "")] : [];
             if (errors.Length > 0)
             {
-                throw new VitestFailedException("Test files failed to load with no mutant active: " + string.Join("; ", errors.Take(5)));
+                throw new TestServerFailedException("Test files failed to load with no mutant active: " + string.Join("; ", errors.Take(5)));
             }
 
             var fingerprints = new Dictionary<string, string?>(StringComparer.Ordinal);
@@ -109,18 +116,18 @@ public sealed class VitestTestRunner : ITestRunner
 
     /// <inheritdoc />
     /// <remarks>
-    /// <paramref name="freshHost"/> is not needed: Vitest imports the test files and the code under test again for
-    /// every run, so code that runs on import already sees the mutant in a warm process.
+    /// <paramref name="freshHost"/> is not needed: Vitest and Jest import the test files and the code under test again
+    /// for every run, so code that runs on import already sees the mutant in a warm process.
     /// </remarks>
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
-        VitestProcess process;
+        TestServerProcess process;
         try
         {
             process = await RentAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (VitestFailedException)
+        catch (TestServerFailedException)
         {
             return new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
         }
@@ -162,12 +169,12 @@ public sealed class VitestTestRunner : ITestRunner
                 ? new MutantRunResult(MutantStatus.RuntimeError, null, elapsed)
                 : new MutantRunResult(MutantStatus.Survived, null, elapsed);
         }
-        catch (VitestTimeoutException)
+        catch (TestServerTimeoutException)
         {
             keep = false;
             return new MutantRunResult(MutantStatus.Timeout, null, timeout);
         }
-        catch (VitestFailedException)
+        catch (TestServerFailedException)
         {
             keep = false;
             return new MutantRunResult(MutantStatus.RuntimeError, null, Stopwatch.GetElapsedTime(start));
@@ -181,7 +188,7 @@ public sealed class VitestTestRunner : ITestRunner
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        VitestProcess[] processes;
+        TestServerProcess[] processes;
         lock (_lock)
         {
             processes = [.. _all];
@@ -206,9 +213,9 @@ public sealed class VitestTestRunner : ITestRunner
         }
     }
 
-    private async Task<VitestProcess> RentAsync(CancellationToken cancellationToken)
+    private async Task<TestServerProcess> RentAsync(CancellationToken cancellationToken)
     {
-        if (_idle.Reader.TryRead(out VitestProcess? idle))
+        if (_idle.Reader.TryRead(out TestServerProcess? idle))
         {
             return idle;
         }
@@ -230,22 +237,23 @@ public sealed class VitestTestRunner : ITestRunner
 
         try
         {
-            VitestProcess process = await VitestProcess.StartAsync(
+            TestServerProcess process = await TestServerProcess.StartAsync(
                 _options.Engine,
                 _options.ProjectDirectory,
-                NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter),
+                [.. NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter), .. _options.Runner is { } r ? new[] { "--runner", r } : []],
                 _options.StartTimeout,
                 cancellationToken).ConfigureAwait(false);
             if (_options.ExpectedMutants is { } expected && process.Mutants != expected)
             {
                 await process.DisposeAsync().ConfigureAwait(false);
-                throw new VitestFailedException($"Vitest found {process.Mutants} mutants, but the analysis found {expected}. Did the sources change during the run?");
+                throw new TestServerFailedException($"The test runner found {process.Mutants} mutants, but the analysis found {expected}. Did the sources change during the run?");
             }
 
             lock (_lock)
             {
                 _all.Add(process);
                 ProcessesStarted++;
+                Runner = process.Runner;
             }
 
             return process;
@@ -259,7 +267,7 @@ public sealed class VitestTestRunner : ITestRunner
         }
     }
 
-    private async Task ReturnAsync(VitestProcess process, bool keep)
+    private async Task ReturnAsync(TestServerProcess process, bool keep)
     {
         if (keep)
         {

@@ -38,6 +38,7 @@ jobs:
           npm ci --prefix js
           npm test --prefix js
           npm ci --prefix samples/js-calculator
+          npm ci --prefix samples/jest-calculator
 
       - name: Restore
         run: dotnet restore mutate.net.slnx
@@ -53,5 +54,7 @@ jobs:
           dotnet build samples/samples.slnx -c Release
           dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/Calculator/Calculator.csproj --output artifacts/sample --property Configuration=Release --reporter json,html,markdown
 
-      - name: Mutate the JavaScript sample end to end
-        run: dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/js-calculator --output artifacts/js-sample --reporter json,html,markdown
+      - name: Mutate the JavaScript samples end to end (Vitest and Jest)
+        run: |
+          dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/js-calculator --output artifacts/js-sample --reporter json,html,markdown
+          dotnet run --project src/Mutate.Tool -c Release -f net11.0 --no-build -- run --project samples/jest-calculator --output artifacts/jest-sample --reporter json,html,markdown
