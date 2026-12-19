@@ -149,7 +149,16 @@ mod tests {
     use crate::analyze::analyze;
 
     fn instrumented(source: &str, file: &str) -> String {
-        let analysis = analyze(source, file, &|_| true).expect("parses");
+        instrumented_with(source, file, &|_| true)
+    }
+
+    /// Without the condition and body-removal mutants, for tests about how other mutants are placed.
+    fn instrumented_plain(source: &str, file: &str) -> String {
+        instrumented_with(source, file, &|id| !id.starts_with("cond.") && id != "block.removal")
+    }
+
+    fn instrumented_with(source: &str, file: &str, enabled: &dyn Fn(&str) -> bool) -> String {
+        let analysis = analyze(source, file, enabled).expect("parses");
         place(&analysis, &|i| i as u32 + 1)
     }
 
@@ -180,7 +189,7 @@ mod tests {
 
     #[test]
     fn only_the_outermost_of_nested_wrappers_gets_the_semicolon() {
-        let code = instrumented("let a = 1\n!x || y\n", "x.js");
+        let code = instrumented_plain("let a = 1\n!x || y\n", "x.js");
         assert_eq!(code.matches(";(").count(), 1, "{code}");
         assert!(
             code.ends_with(
@@ -202,7 +211,7 @@ mod tests {
 
     #[test]
     fn type_annotations_and_comments_stay_as_written() {
-        let code = instrumented("function f(a: number /* n */, b: number): number { return a - b; }", "x.ts");
+        let code = instrumented_plain("function f(a: number /* n */, b: number): number { return a - b; }", "x.ts");
         assert_eq!(body(&code), "function f(a: number /* n */, b: number): number { return (__mutate$.is(1) ? (a + b) : (a - b)); }");
     }
 
@@ -217,5 +226,17 @@ mod tests {
         let code = instrumented("const a = xs.filter((x) => x > 1);", "x.js");
         // filter-removal (1) is `xs`; the original keeps the callback's mutants (2, 3).
         assert!(code.contains("__mutate$.is(1) ? (xs) : (xs.filter((x) => (__mutate$.is(2)"), "{code}");
+    }
+
+    #[test]
+    fn a_removed_function_body_stays_a_block() {
+        let code = instrumented_with("function f() { g(); h(); }", "x.js", &|id| id == "block.removal");
+        assert_eq!(body(&code), "function f() {if (!(__mutate$.is(1))) {{ g(); h(); }}}");
+    }
+
+    #[test]
+    fn each_optional_link_is_removed_on_its_own() {
+        let code = instrumented_with("const v = x?.a?.[0];", "x.js", &|id| id == "optional.removal");
+        assert_eq!(body(&code), "const v = (__mutate$.is(1) ? (x.a?.[0]) : __mutate$.is(2) ? (x?.a[0]) : (x?.a?.[0]));");
     }
 }

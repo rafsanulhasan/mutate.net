@@ -211,7 +211,8 @@ export function place(analysis, idOf) {
       if (list[0].kind === 'statement') {
         const guard = list.slice(1).reduce((test, m) => t.logicalExpression('||', test, is(idOf(m))), is(idOf(list[0])));
         const keep = t.ifStatement(t.unaryExpression('!', guard), t.blockStatement([node]));
-        path.replaceWith(keep);
+        // A removed body stays a block: a function, try, catch or finally body must be one.
+        path.replaceWith(t.isBlockStatement(node) ? t.blockStatement([keep]) : keep);
       } else {
         let expression = node;
         for (let i = list.length - 1; i >= 0; i--) {

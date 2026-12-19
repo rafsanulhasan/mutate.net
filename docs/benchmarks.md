@@ -45,25 +45,25 @@ Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores /
 
 ## Next to Stryker.NET and StrykerJS
 
-Same projects, same tests, whole runs from start to report, median of 5 runs after one warm-up run. The tools
-generate different mutants (their mutator sets differ), so the mutant counts differ too.
+Same projects, same tests, whole runs from start to report, median of 5 runs after one warm-up run. The tools'
+mutator sets differ; mutate.net generates at least as many mutants as Stryker on each project.
 
 | Project | Tool | Mutants | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C#, Calculator sample | mutate.net (`dotnet mutate`, MSBuild load) | 15 | 5,969 ms | 12.9 s | 652 MB | 14 |
+| C#, Calculator sample | mutate.net (`dotnet mutate`, MSBuild load) | 29 | 6,485 ms | 14.3 s | 708 MB | 15 |
 | C#, Calculator sample | Stryker.NET 5.2.0 | 26 | 10.3 s | 21.6 s | 703 MB | 42 |
-| C#, Mutate.Core with its 30 tests | mutate.net (`dotnet mutate`) | 273 | 5,589 ms | 18.7 s | 794 MB | 10 |
+| C#, Mutate.Core with its 30 tests | mutate.net (`dotnet mutate`) | 549 | 11.0 s | 38.0 s | 2.74 GB | 10 |
 | C#, Mutate.Core with its 30 tests | Stryker.NET 5.2.0 | 534 | 28.5 s | 70.4 s | 6.90 GB | 48 |
-| TypeScript on Vitest | mutate.net (Babel engine) | 34 | 7,704 ms | 27.7 s | 1.72 GB | 48 |
-| TypeScript on Vitest | mutate.net (Rust engine) | 34 | 7,675 ms | 27.3 s | 1.71 GB | 57 |
+| TypeScript on Vitest | mutate.net (Babel engine) | 46 | 8,008 ms | 30.1 s | 1.74 GB | 55 |
+| TypeScript on Vitest | mutate.net (Rust engine) | 46 | 8,029 ms | 29.4 s | 1.73 GB | 64 |
 | TypeScript on Vitest | StrykerJS 10.2.0 | 45 | 8,859 ms | 25.2 s | 1.41 GB | 34 |
-| TypeScript on Jest | mutate.net (Babel engine) | 34 | 9,592 ms | 42.2 s | 3.09 GB | 10 |
-| TypeScript on Jest | mutate.net (Rust engine) | 34 | 9,443 ms | 41.8 s | 3.06 GB | 19 |
+| TypeScript on Jest | mutate.net (Babel engine) | 46 | 9,536 ms | 44.9 s | 3.09 GB | 10 |
+| TypeScript on Jest | mutate.net (Rust engine) | 46 | 9,611 ms | 44.7 s | 3.08 GB | 19 |
 | TypeScript on Jest | StrykerJS 10.2.0 | 45 | 13.9 s | 87.8 s | 5.91 GB | 52 |
 
 - On Mutate.Core, mutate.net reused its cached compiler inputs but not earlier results (`--no-result-cache`); the
   test project targets two frameworks, so it ran with `--property TargetFramework=net11.0`. Scores: mutate.net
-  37.7 %, Stryker.NET 41.3 %.
+  49.5 %, Stryker.NET 41.3 %.
 - On the small samples most of the time is starting test hosts and running the baseline, so the gap is smaller.
 - The Stryker runs are in `bench/results/2026-12-19-stryker.json`. StrykerJS ran in copies of the samples with
   `@stryker-mutator/core` and the matching runner plugin installed; the samples themselves were not changed.
@@ -72,66 +72,66 @@ generate different mutants (their mutator sets differ), so the mutant counts dif
 
 | Run | Front end | Mutants | Wall time | CPU time (all processes) | Peak memory (all processes) | Tool peak memory | Processes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| C#, Calculator sample, first run (MSBuild load) | `dotnet mutate` | 15 | 5,969 ms | 12.9 s | 652 MB | 182 MB | 14 |
-| C#, Calculator sample, first run (MSBuild load) | `mutate.exe` | 15 | 4,706 ms | 11.3 s | 680 MB | 199 MB | 14 |
-| C#, Calculator sample, cached compiler inputs | `dotnet mutate` | 15 | 3,986 ms | 10.2 s | 613 MB | 128 MB | 10 |
-| C#, Calculator sample, cached compiler inputs | `mutate.exe` | 15 | 2,961 ms | 8,969 ms | 625 MB | 147 MB | 10 |
-| C#, Calculator sample, incremental (results reused) | `dotnet mutate` | 15 | 3,219 ms | 3,500 ms | 184 MB | 124 MB | 3 |
-| C#, Calculator sample, incremental (results reused) | `mutate.exe` | 15 | 2,080 ms | 2,000 ms | 201 MB | 142 MB | 3 |
-| C#, Mutate.Core, no tests | `dotnet mutate` | 273 | 1,997 ms | 4,313 ms | 161 MB | 161 MB | 1 |
-| C#, Mutate.Core, no tests | `mutate.exe` | 273 | 976 ms | 1,875 ms | 202 MB | 206 MB | 1 |
-| C#, Mutate.CSharp, no tests | `dotnet mutate` | 588 | 5,498 ms | 12.0 s | 371 MB | 283 MB | 5 |
-| C#, Mutate.CSharp, no tests | `mutate.exe` | 588 | 4,197 ms | 8,563 ms | 417 MB | 328 MB | 5 |
-| TypeScript on Vitest, Babel engine | `dotnet mutate` | 34 | 7,704 ms | 27.7 s | 1.72 GB | 50.8 MB | 48 |
-| TypeScript on Vitest, Rust engine | `dotnet mutate` | 34 | 7,675 ms | 27.3 s | 1.71 GB | 50.9 MB | 57 |
-| TypeScript on Jest, Babel engine | `dotnet mutate` | 34 | 9,592 ms | 42.2 s | 3.09 GB | 48.0 MB | 10 |
-| TypeScript on Jest, Rust engine | `dotnet mutate` | 34 | 9,443 ms | 41.8 s | 3.06 GB | 47.7 MB | 19 |
+| C#, Calculator sample, first run (MSBuild load) | `dotnet mutate` | 29 | 6,485 ms | 14.3 s | 708 MB | 183 MB | 15 |
+| C#, Calculator sample, first run (MSBuild load) | `mutate.exe` | 29 | 4,791 ms | 12.6 s | 727 MB | 200 MB | 15 |
+| C#, Calculator sample, cached compiler inputs | `dotnet mutate` | 29 | 4,417 ms | 11.6 s | 667 MB | 143 MB | 11 |
+| C#, Calculator sample, cached compiler inputs | `mutate.exe` | 29 | 3,235 ms | 9,734 ms | 681 MB | 161 MB | 11 |
+| C#, Calculator sample, incremental (results reused) | `dotnet mutate` | 29 | 3,338 ms | 3,594 ms | 186 MB | 126 MB | 3 |
+| C#, Calculator sample, incremental (results reused) | `mutate.exe` | 29 | 2,153 ms | 2,063 ms | 204 MB | 143 MB | 3 |
+| C#, Mutate.Core, no tests | `dotnet mutate` | 547 | 2,109 ms | 4,453 ms | 169 MB | 170 MB | 1 |
+| C#, Mutate.Core, no tests | `mutate.exe` | 547 | 1,035 ms | 2,125 ms | 210 MB | 214 MB | 1 |
+| C#, Mutate.CSharp, no tests | `dotnet mutate` | 1,668 | 3,252 ms | 8,219 ms | 276 MB | 276 MB | 1 |
+| C#, Mutate.CSharp, no tests | `mutate.exe` | 1,668 | 2,221 ms | 5,313 ms | 299 MB | 299 MB | 1 |
+| TypeScript on Vitest, Babel engine | `dotnet mutate` | 46 | 8,008 ms | 30.1 s | 1.74 GB | 50.8 MB | 55 |
+| TypeScript on Vitest, Rust engine | `dotnet mutate` | 46 | 8,029 ms | 29.4 s | 1.73 GB | 51.1 MB | 64 |
+| TypeScript on Jest, Babel engine | `dotnet mutate` | 46 | 9,536 ms | 44.9 s | 3.09 GB | 48.1 MB | 10 |
+| TypeScript on Jest, Rust engine | `dotnet mutate` | 46 | 9,611 ms | 44.7 s | 3.08 GB | 48.2 MB | 19 |
 
 ## C# phases (`dotnet mutate`, in-process CPU and allocations)
 
 | Phase | Calculator, MSBuild load | Calculator, cached inputs | Mutate.Core | Mutate.CSharp |
 | --- | ---: | ---: | ---: | ---: |
-| load (msbuild) | 2,210 ms<br>CPU 1,594 ms<br>alloc 17.2 MB | – | – | 2,751 ms<br>CPU 1,578 ms<br>alloc 31.0 MB |
-| bind-refs | 25 ms<br>CPU 31 ms<br>alloc 0.3 MB | 112 ms<br>CPU 109 ms<br>alloc 1.9 MB | 1 ms<br>CPU 0 ms<br>alloc 0.0 MB | 0 ms<br>CPU 0 ms<br>alloc 0.0 MB |
-| generate | 534 ms<br>CPU 656 ms<br>alloc 7.9 MB | 548 ms<br>CPU 625 ms<br>alloc 7.9 MB | 256 ms<br>CPU 1,156 ms<br>alloc 27.3 MB | 236 ms<br>CPU 1,438 ms<br>alloc 54.4 MB |
-| place | 17 ms<br>CPU 16 ms<br>alloc 0.1 MB | 16 ms<br>CPU 16 ms<br>alloc 0.2 MB | 19 ms<br>CPU 109 ms<br>alloc 2.6 MB | 13 ms<br>CPU 78 ms<br>alloc 5.4 MB |
-| emit | 466 ms<br>CPU 703 ms<br>alloc 8.9 MB | 473 ms<br>CPU 719 ms<br>alloc 9.0 MB | 607 ms<br>CPU 1,719 ms<br>alloc 36.0 MB | 534 ms<br>CPU 1,703 ms<br>alloc 39.1 MB |
-| coverage | 1,309 ms<br>CPU 406 ms<br>alloc 0.5 MB | 1,299 ms<br>CPU 344 ms<br>alloc 0.5 MB | – | – |
-| mutants | 785 ms<br>CPU 391 ms<br>alloc 1.3 MB | 777 ms<br>CPU 359 ms<br>alloc 1.3 MB | – | – |
-| total | 5,868 ms<br>CPU 4,391 ms<br>alloc 54.9 MB | 3,893 ms<br>CPU 3,016 ms<br>alloc 45.1 MB | 1,891 ms<br>CPU 4,266 ms<br>alloc 87.3 MB | 5,382 ms<br>CPU 10.4 s<br>alloc 263 MB |
-| load (cache) | – | 138 ms<br>CPU 203 ms<br>alloc 5.4 MB | 863 ms<br>CPU 1,062 ms<br>alloc 17.7 MB | – |
+| load (msbuild) | 2,300 ms<br>CPU 1,641 ms<br>alloc 17.3 MB | – | – | – |
+| bind-refs | 29 ms<br>CPU 31 ms<br>alloc 0.2 MB | 121 ms<br>CPU 109 ms<br>alloc 1.9 MB | 1 ms<br>CPU 0 ms<br>alloc 0.0 MB | 1 ms<br>CPU 0 ms<br>alloc 0.0 MB |
+| generate | 541 ms<br>CPU 719 ms<br>alloc 8.8 MB | 558 ms<br>CPU 703 ms<br>alloc 8.7 MB | 290 ms<br>CPU 1,297 ms<br>alloc 27.8 MB | 373 ms<br>CPU 2,281 ms<br>alloc 50.9 MB |
+| place | 17 ms<br>CPU 16 ms<br>alloc 0.2 MB | 18 ms<br>CPU 31 ms<br>alloc 0.2 MB | 52 ms<br>CPU 125 ms<br>alloc 4.2 MB | 25 ms<br>CPU 156 ms<br>alloc 12.8 MB |
+| emit | 487 ms<br>CPU 734 ms<br>alloc 8.8 MB | 485 ms<br>CPU 734 ms<br>alloc 8.8 MB | 602 ms<br>CPU 1,578 ms<br>alloc 39.2 MB | 1,563 ms<br>CPU 4,281 ms<br>alloc 140 MB |
+| coverage | 1,353 ms<br>CPU 438 ms<br>alloc 0.5 MB | 1,354 ms<br>CPU 328 ms<br>alloc 0.5 MB | – | – |
+| mutants | 1,096 ms<br>CPU 547 ms<br>alloc 4.0 MB | 1,084 ms<br>CPU 469 ms<br>alloc 4.0 MB | – | – |
+| total | 6,376 ms<br>CPU 4,719 ms<br>alloc 58.9 MB | 4,320 ms<br>CPU 3,172 ms<br>alloc 49.0 MB | 2,001 ms<br>CPU 4,422 ms<br>alloc 94.1 MB | 3,133 ms<br>CPU 8,172 ms<br>alloc 238 MB |
+| load (cache) | – | 143 ms<br>CPU 219 ms<br>alloc 5.4 MB | 901 ms<br>CPU 1,172 ms<br>alloc 17.7 MB | 955 ms<br>CPU 1,172 ms<br>alloc 20.9 MB |
 
 ## C# phases (`mutate.exe`, ReadyToRun)
 
 | Phase | Calculator, MSBuild load | Calculator, cached inputs | Mutate.Core | Mutate.CSharp |
 | --- | ---: | ---: | ---: | ---: |
-| load (msbuild) | 1,862 ms<br>CPU 1,141 ms<br>alloc 17.2 MB | – | – | 2,547 ms<br>CPU 1,438 ms<br>alloc 31.1 MB |
-| bind-refs | 10 ms<br>CPU 0 ms<br>alloc 0.3 MB | 40 ms<br>CPU 47 ms<br>alloc 1.9 MB | 0 ms<br>CPU 0 ms<br>alloc 0.0 MB | 0 ms<br>CPU 0 ms<br>alloc 0.0 MB |
-| generate | 107 ms<br>CPU 156 ms<br>alloc 7.7 MB | 122 ms<br>CPU 156 ms<br>alloc 7.9 MB | 130 ms<br>CPU 422 ms<br>alloc 28.4 MB | 207 ms<br>CPU 1,016 ms<br>alloc 55.7 MB |
-| place | 2 ms<br>CPU 0 ms<br>alloc 0.1 MB | 3 ms<br>CPU 0 ms<br>alloc 0.2 MB | 8 ms<br>CPU 16 ms<br>alloc 2.6 MB | 8 ms<br>CPU 0 ms<br>alloc 5.4 MB |
-| emit | 114 ms<br>CPU 156 ms<br>alloc 8.9 MB | 123 ms<br>CPU 156 ms<br>alloc 8.9 MB | 357 ms<br>CPU 844 ms<br>alloc 36.5 MB | 298 ms<br>CPU 1,188 ms<br>alloc 39.0 MB |
-| coverage | 1,265 ms<br>CPU 297 ms<br>alloc 0.5 MB | 1,287 ms<br>CPU 266 ms<br>alloc 0.5 MB | – | – |
-| mutants | 795 ms<br>CPU 391 ms<br>alloc 1.4 MB | 816 ms<br>CPU 328 ms<br>alloc 1.4 MB | – | – |
-| total | 4,603 ms<br>CPU 2,797 ms<br>alloc 54.9 MB | 2,860 ms<br>CPU 1,516 ms<br>alloc 45.5 MB | 867 ms<br>CPU 1,844 ms<br>alloc 88.8 MB | 4,075 ms<br>CPU 7,047 ms<br>alloc 276 MB |
-| load (cache) | – | 67 ms<br>CPU 78 ms<br>alloc 5.4 MB | 305 ms<br>CPU 406 ms<br>alloc 18.1 MB | – |
+| load (msbuild) | 1,863 ms<br>CPU 1,141 ms<br>alloc 17.2 MB | – | – | – |
+| bind-refs | 10 ms<br>CPU 16 ms<br>alloc 0.3 MB | 38 ms<br>CPU 31 ms<br>alloc 1.9 MB | 0 ms<br>CPU 0 ms<br>alloc 0.0 MB | 0 ms<br>CPU 0 ms<br>alloc 0.0 MB |
+| generate | 112 ms<br>CPU 125 ms<br>alloc 8.5 MB | 123 ms<br>CPU 172 ms<br>alloc 8.7 MB | 142 ms<br>CPU 531 ms<br>alloc 29.6 MB | 189 ms<br>CPU 1,156 ms<br>alloc 65.0 MB |
+| place | 2 ms<br>CPU 0 ms<br>alloc 0.2 MB | 3 ms<br>CPU 0 ms<br>alloc 0.2 MB | 11 ms<br>CPU 31 ms<br>alloc 4.2 MB | 15 ms<br>CPU 94 ms<br>alloc 12.9 MB |
+| emit | 113 ms<br>CPU 172 ms<br>alloc 8.8 MB | 120 ms<br>CPU 172 ms<br>alloc 8.8 MB | 367 ms<br>CPU 938 ms<br>alloc 39.8 MB | 1,402 ms<br>CPU 3,406 ms<br>alloc 141 MB |
+| coverage | 1,294 ms<br>CPU 328 ms<br>alloc 0.5 MB | 1,300 ms<br>CPU 266 ms<br>alloc 0.5 MB | – | – |
+| mutants | 873 ms<br>CPU 484 ms<br>alloc 4.1 MB | 1,067 ms<br>CPU 422 ms<br>alloc 4.1 MB | – | – |
+| total | 4,686 ms<br>CPU 2,688 ms<br>alloc 58.4 MB | 3,135 ms<br>CPU 1,594 ms<br>alloc 48.7 MB | 921 ms<br>CPU 2,078 ms<br>alloc 96.7 MB | 2,095 ms<br>CPU 5,250 ms<br>alloc 252 MB |
+| load (cache) | – | 63 ms<br>CPU 78 ms<br>alloc 5.4 MB | 318 ms<br>CPU 328 ms<br>alloc 18.0 MB | 397 ms<br>CPU 500 ms<br>alloc 20.9 MB |
 
 ## JavaScript/TypeScript phases (`dotnet mutate`, in-process CPU and allocations)
 
 | Phase | Vitest, Babel | Vitest, Rust | Jest, Babel | Jest, Rust |
 | --- | ---: | ---: | ---: | ---: |
-| analyze | 182 ms<br>CPU 16 ms<br>alloc 0.2 MB | 178 ms<br>CPU 16 ms<br>alloc 0.2 MB | 183 ms<br>CPU 31 ms<br>alloc 0.2 MB | 182 ms<br>CPU 31 ms<br>alloc 0.2 MB |
-| coverage | 696 ms<br>CPU 31 ms<br>alloc 0.2 MB | 705 ms<br>CPU 31 ms<br>alloc 0.2 MB | 1,444 ms<br>CPU 47 ms<br>alloc 0.2 MB | 1,396 ms<br>CPU 47 ms<br>alloc 0.2 MB |
-| mutants | 6,582 ms<br>CPU 531 ms<br>alloc 10.2 MB | 6,564 ms<br>CPU 469 ms<br>alloc 10.4 MB | 7,742 ms<br>CPU 406 ms<br>alloc 5.5 MB | 7,658 ms<br>CPU 438 ms<br>alloc 5.4 MB |
-| total | 7,621 ms<br>CPU 734 ms<br>alloc 11.7 MB | 7,593 ms<br>CPU 734 ms<br>alloc 11.8 MB | 9,505 ms<br>CPU 688 ms<br>alloc 7.0 MB | 9,359 ms<br>CPU 656 ms<br>alloc 6.9 MB |
+| analyze | 189 ms<br>CPU 31 ms<br>alloc 0.2 MB | 186 ms<br>CPU 31 ms<br>alloc 0.2 MB | 183 ms<br>CPU 16 ms<br>alloc 0.3 MB | 178 ms<br>CPU 31 ms<br>alloc 0.2 MB |
+| coverage | 717 ms<br>CPU 78 ms<br>alloc 0.2 MB | 711 ms<br>CPU 47 ms<br>alloc 0.2 MB | 1,420 ms<br>CPU 62 ms<br>alloc 0.2 MB | 1,408 ms<br>CPU 47 ms<br>alloc 0.2 MB |
+| mutants | 6,887 ms<br>CPU 547 ms<br>alloc 10.3 MB | 6,917 ms<br>CPU 625 ms<br>alloc 10.3 MB | 7,657 ms<br>CPU 484 ms<br>alloc 5.6 MB | 7,732 ms<br>CPU 438 ms<br>alloc 5.5 MB |
+| total | 7,923 ms<br>CPU 844 ms<br>alloc 11.9 MB | 7,942 ms<br>CPU 844 ms<br>alloc 11.9 MB | 9,409 ms<br>CPU 750 ms<br>alloc 7.1 MB | 9,496 ms<br>CPU 734 ms<br>alloc 7.0 MB |
 
 ## The engines alone: find, analyze and place every mutant
 
 | Corpus | Engine | Mutants | Identify mutants | Place mutants | Wall time (process) | CPU time | Allocated | Allocations | Peak working set | Peak committed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Vitest 5 `dist/` (65 files) | Babel (Node.js) | 52,020 | 21.7 s | 1,131 ms | 23.5 s | 27.0 s | 5.75 GB | – | 754 MB | 835 MB |
-| Vitest 5 `dist/` (65 files) | Rust (oxc) | 52,020 | 427 ms | 225 ms | 856 ms | 844 ms | 555 MB | 7,317,283 | 154 MB | 164 MB |
-| Calculator sample (1 file) | Babel (Node.js) | 34 | 21 ms | 7 ms | 201 ms | 219 ms | 24.4 MB | – | 68.4 MB | 49.7 MB |
-| Calculator sample (1 file) | Rust (oxc) | 34 | 1 ms | 0 ms | 18 ms | 16 ms | 0.6 MB | 6,715 | ended before the first sample | 1.0 MB |
+| Vitest 5 `dist/` (65 files) | Babel (Node.js) | 83,098 | 38.2 s | 2,184 ms | 41.4 s | 46.6 s | 9.93 GB | – | 1.21 GB | 1.29 GB |
+| Vitest 5 `dist/` (65 files) | Rust (oxc) | 83,098 | 605 ms | 399 ms | 1,341 ms | 1,313 ms | 1.07 GB | 11,011,747 | 249 MB | 275 MB |
+| Calculator sample (1 file) | Babel (Node.js) | 46 | 23 ms | 7 ms | 212 ms | 203 ms | 24.7 MB | – | 69.5 MB | 50.0 MB |
+| Calculator sample (1 file) | Rust (oxc) | 46 | 1 ms | 0 ms | 20 ms | 16 ms | 0.6 MB | 7,832 | ended before the first sample | 1.0 MB |
 
 ## Build times
 

@@ -93,10 +93,19 @@ pub fn catalog() -> Vec<(String, String)> {
         ("string.to-empty", "\"text\" to \"\""),
         ("string.empty-to-text", "\"\" to \"mutate.net\""),
         ("string.template-to-empty", "`text` to ``"),
+        ("unary.plus-to-minus", "+x to -x"),
         ("array.to-empty", "[a, b] to []"),
+        ("array.empty-to-filled", "[] to [\"mutate.net\"]"),
+        ("object.to-empty", "{ a: 1 } to {}"),
+        ("optional.removal", "a?.b to a.b"),
+        ("arrow.to-undefined", "() => x to () => undefined"),
         ("method.swap", "some/every, startsWith/endsWith, min/max, ... swapped"),
         ("method.filter-removal", "xs.filter(f) to xs"),
+        ("method.removal", "xs.sort(), s.trim(), xs.slice(1), ... to the receiver"),
         ("statement.call-removal", "remove a call statement"),
+        ("statement.expression-removal", "remove an assignment or increment statement"),
+        ("statement.jump-removal", "remove return;, throw, break or continue"),
+        ("block.removal", "empty a function, if, else, loop or try body"),
     ] {
         out.push((id.to_string(), description.to_string()));
     }
