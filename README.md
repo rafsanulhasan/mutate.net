@@ -244,17 +244,23 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 ## Benchmarks
 
 Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
-DDR4-3200, NVMe SSD, Windows 11 Pro. The tools' mutator sets differ; mutate.net generates at least as many
-mutants as Stryker on each project.
+DDR4-3200, NVMe SSD, Windows 11 Pro. Each language is compared with its own mutation testing tool (Stryker.NET
+for C#, StrykerJS for TypeScript, cargo-mutants for Rust). The tools' mutator sets differ; mutate.net generates at
+least as many mutants as the comparison tool on each project.
 
-| Project | mutate.net | Stryker.NET / StrykerJS |
+| Project | mutate.net | Comparison tool |
 | --- | ---: | ---: |
-| C#, Calculator sample | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
-| C#, Mutate.Core with its tests | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
-| TypeScript on Vitest, Babel engine | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Vitest, Rust engine | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Jest, Babel engine | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
-| TypeScript on Jest, Rust engine | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
+| C#, Calculator sample (Stryker.NET) | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
+| C#, Mutate.Core with its tests (Stryker.NET) | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
+| TypeScript on Vitest, Babel engine (StrykerJS) | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Vitest, Rust engine (StrykerJS) | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Jest, Babel engine (StrykerJS) | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
+| TypeScript on Jest, Rust engine (StrykerJS) | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
+| Rust, rust-calculator sample (cargo-mutants 27.1.0) | 2.2 s, 59 mutants, 226 MB | 22.2 s, 58 mutants, 1.45 GB |
+| Rust, strsim 0.11.1 crate (cargo-mutants 27.1.0) | 16.4 s, 369 mutants, 269 MB | 270.8 s, 363 mutants, 5.83 GB |
+
+cargo-mutants ran with `-j 8`, matching the 8 test hosts mutate.net starts; with its default of one job it took
+70.7 s on the rust-calculator sample.
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates; the
 engine only matters on large code bases:
