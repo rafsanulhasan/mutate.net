@@ -267,17 +267,25 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 ## Benchmarks
 
 Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
-DDR4-3200, NVMe SSD, Windows 11 Pro. The tools' mutator sets differ; mutate.net generates at least as many
-mutants as Stryker on each project.
+DDR4-3200, NVMe SSD, Windows 11 Pro (build 26300), each language next to its own established mutation tool:
+Stryker.NET for C#, StrykerJS for TypeScript, mutmut for Python. The tools' mutator sets differ; mutate.net
+generates at least as many mutants as the other tool on each project.
 
-| Project | mutate.net | Stryker.NET / StrykerJS |
+| Project | mutate.net | Comparison tool |
 | --- | ---: | ---: |
-| C#, Calculator sample | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
-| C#, Mutate.Core with its tests | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
-| TypeScript on Vitest, Babel engine | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Vitest, Rust engine | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
-| TypeScript on Jest, Babel engine | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
-| TypeScript on Jest, Rust engine | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
+| C#, Calculator sample (Stryker.NET 5.2.0) | 6.5 s, 29 mutants, 708 MB | 10.3 s, 26 mutants, 703 MB |
+| C#, Mutate.Core with its tests (Stryker.NET 5.2.0) | 11.0 s, 549 mutants, 2.74 GB | 28.5 s, 534 mutants, 6.90 GB |
+| TypeScript on Vitest, Babel engine (StrykerJS 10.2.0) | 8.0 s, 46 mutants, 1.74 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Vitest, Rust engine (StrykerJS 10.2.0) | 8.0 s, 46 mutants, 1.73 GB | 8.9 s, 45 mutants, 1.41 GB |
+| TypeScript on Jest, Babel engine (StrykerJS 10.2.0) | 9.5 s, 46 mutants, 3.09 GB | 13.9 s, 45 mutants, 5.91 GB |
+| TypeScript on Jest, Rust engine (StrykerJS 10.2.0) | 9.6 s, 46 mutants, 3.08 GB | 13.9 s, 45 mutants, 5.91 GB |
+| Python, python-calculator sample (mutmut 3.10.0, under WSL) | 2.3 s, 65 mutants, 394 MB | 1.3 s, 60 mutants, 528 MB |
+
+mutmut 3 needs `fork` and does not run natively on Windows, so it ran under WSL 2 (Ubuntu 24.04) on the same
+machine; its timings cross an OS boundary and its memory is the summed RSS of its processes, not the Windows
+working set. On this small sample mutmut finishes first: both run the same 8 tests, and mutate.net spends
+about 0.8 s starting its Python test hosts and measuring coverage. Details in
+[docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates; the
 engine only matters on large code bases:
