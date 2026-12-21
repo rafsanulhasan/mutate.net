@@ -170,11 +170,10 @@ These are dropped, each with a note:
 - The dashboard (`dashboard-url`, `project-info`). `baseline` is mapped to `"incremental": true`: one portable
   `mutate-incremental.json` replaces the per-branch baseline report; keep it per branch with a CI cache or commit it
   (see [incremental.md](incremental.md)). Its `provider` settings are dropped.
-- `solution`: used only to find `project`. Stryker's solution mode (a solution in the base path and no
-  `test-projects`), which mutates every project of the solution, is not supported: mutate.net mutates one project
-  per config, and says so.
 - `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see each step
   with timings.
+- `solution`: not needed to mutate one project. To mutate every project of a solution, as Stryker.NET does with
+  `--solution` and no project, set `"solution"` in `mutate.json` or pass `--solution`.
 
 ## 6. Differences to expect
 

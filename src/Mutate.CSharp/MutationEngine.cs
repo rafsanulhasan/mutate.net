@@ -18,6 +18,9 @@ public sealed class CSharpMutationOptions
     /// <summary>Which files and mutators take part.</summary>
     public MutationFilter Filter { get; init; } = MutationFilter.All;
 
+    /// <summary>The first mutant's id; the rest follow. Above 1 when several mutated assemblies share a test host.</summary>
+    public int FirstMutantId { get; init; } = 1;
+
     /// <summary>How many times compile errors may be rolled back before giving up.</summary>
     public int MaxRollbackRounds { get; init; } = 4;
 }
@@ -52,7 +55,8 @@ internal sealed record RollbackState(
     List<(int Id, GeneratedMutation Mutation)>[] Placed,
     SyntaxTree?[] PlacedTrees,
     HashSet<int> Excluded,
-    int MaxRounds);
+    int MaxRounds,
+    int FirstMutantId = 1);
 
 /// <summary>
 /// Turns a compilation into one mutated compilation: generate mutants per tree in parallel, give them ids
@@ -118,7 +122,7 @@ public static class MutationEngine
             for (int j = 0; j < perTree[i].Count; j++)
             {
                 GeneratedMutation mutation = perTree[i][j];
-                int id = mutants.Count + 1;
+                int id = options.FirstMutantId + mutants.Count;
                 Mutant mutant = CreateMutant(id, keys[i][j], relativePath, tree, mutation);
                 mutants.Add(mutant);
                 if (mutation.Suppressed)
@@ -155,7 +159,7 @@ public static class MutationEngine
         CSharpCompilation mutated = compilation
             .RemoveAllSyntaxTrees()
             .AddSyntaxTrees(newTrees)
-            .AddSyntaxTrees(RuntimeTrees(parseOptions, mutants.Count))
+            .AddSyntaxTrees(RuntimeTrees(parseOptions, options.FirstMutantId - 1 + mutants.Count))
             .WithOptions(RelaxDiagnostics(compilation.Options).WithAllowUnsafe(true));
 
         return new CSharpMutationResult
@@ -164,7 +168,7 @@ public static class MutationEngine
             Mutants = mutants,
             UnresolvedErrors = [],
             RollbackRounds = 0,
-            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, options.MaxRollbackRounds),
+            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, options.MaxRollbackRounds, options.FirstMutantId),
         };
     }
 
@@ -242,7 +246,7 @@ public static class MutationEngine
             foreach (var (id, reason) in toDrop)
             {
                 state.Excluded.Add(id);
-                Mutant mutant = result.Mutants[id - 1];
+                Mutant mutant = result.Mutants[id - state.FirstMutantId];
                 mutant.Status = MutantStatus.CompileError;
                 mutant.StatusReason = reason;
             }

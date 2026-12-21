@@ -140,6 +140,25 @@ coverage is its own; in a larger one, tests sorted by name share a batch's cover
 request costs time in proportion to the whole suite; a filter shortens the coverage pass, but each mutant still pays
 that once. See [docs/performance.md](docs/performance.md#large-test-suites).
 
+### Solution-wide runs
+
+To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
+
+```powershell
+dotnet mutate run --solution app.slnx          # or --project app.sln, or "solution" in mutate.json
+dotnet mutate run --solution app.slnx --project-filter "src/**" --project-filter "!**/*.Benchmarks.csproj"
+```
+
+Run from a folder that holds one `.sln` or `.slnx` and no single project, `dotnet mutate` picks the solution by
+itself. Every C# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
+in `.Tests`) is mutated, and each runs the test projects that reference it, directly or through another project.
+The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
+project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
+runs its coverage pass once, and every test project shares one pool of warm hosts within `--concurrency`. One report
+(json, html, markdown, stryker) lists every project. A project that fails (it does not compile, or its tests fail
+before mutation) is recorded in the report's `errors` and makes the run exit with 1, while the other projects still
+run; `--break-at` applies to the overall score. On `samples/Solution` (two libraries, a test project each and one
+covering both) the solution run takes about 9 s against about 14 s for the two projects run one after another.
 
 Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) set where a
 mutation score is good (✅ at or above high), a warning (⚠ between) or bad (❌ below low), and `--break-at <score>`
@@ -178,6 +197,9 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "pythonCoverage": "monitoring"
 }
 ```
+
+For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
+project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
 
 ### Coming from Stryker.NET
 
