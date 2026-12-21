@@ -326,6 +326,10 @@ were busy on average. **Peak memory** is the largest sum of every live process's
 set (Linux). Process counts, per-phase CPU and allocations, and how each figure was measured are in
 [docs/benchmarks.md](docs/benchmarks.md).
 
+How mutate.net compares with the other .NET mutation tools on NuGet (stryker-netx, FrameShift, Walker, Faultify
+and more) and with StrykerJS, by features, mutators and speed, and what it could adopt from them, is in
+[docs/comparison.md](docs/comparison.md).
+
 mutate.net starts one test host per two logical processors: 8 on Windows here, 4 under this WSL. The other tools
 use their own defaults (cargo-mutants runs with `-j 8`).
 
