@@ -4,6 +4,8 @@ public static class Work
 {
     public static int Twice(int value) => value * 2;
 
+    public static int AtLeastZero(int value) => value > 0 ? value : 0;
+
     /// <summary>Takes a while, so it is still running when a fast test fails.</summary>
     public static int Slowly(int steps)
     {

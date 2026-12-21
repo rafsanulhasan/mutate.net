@@ -134,6 +134,31 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         Assert.Equal(1, runner.HostsStarted);
     }
 
+    [Fact]
+    public async Task Failures_still_arriving_from_a_stopped_run_are_not_counted_for_the_next_mutant()
+    {
+        await using MtpTestRunner runner = sample.NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        string[] cases = [.. coverage.Tests.Where(t => t.DisplayName.Contains("A_positive_value_stays", StringComparison.Ordinal)).Select(t => t.TestId)];
+        int failsAll = MutantOf("value > 0", "false");
+        int equivalent = MutantOf("value > 0", "value >= 0");
+        Assert.Equal(60, cases.Length);
+
+        // The first failure stops the run while the other 59 are on their way.
+        var wrong = new List<string>();
+        for (int i = 0; i < 100; i++)
+        {
+            MutantRunResult killed = await runner.RunMutantAsync(failsAll, cases, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            MutantRunResult survived = await runner.RunMutantAsync(equivalent, cases, TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+            if ((killed.Status, survived.Status) != (MutantStatus.Killed, MutantStatus.Survived))
+            {
+                wrong.Add($"{i}: {killed.Status}, {survived.Status} after {survived.Duration.TotalMilliseconds:0.00} ms");
+            }
+        }
+
+        Assert.Empty(wrong);
+    }
+
     [Theory]
     [InlineData(10, 0, 0)] // No test has finished: stuck.
     [InlineData(10, 9, 9)] // One just did: slow, so the limit starts again from there.

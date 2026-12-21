@@ -41,3 +41,13 @@ public class RegistryTests
     [Fact]
     public void Labels_a_code() => Assert.StartsWith("code", Registry.Label(3));
 }
+
+public class ManyCasesTests
+{
+    public static TheoryData<int> Values => new(Enumerable.Range(1, 60));
+
+    // One broken condition fails all of these at once.
+    [Theory]
+    [MemberData(nameof(Values))]
+    public void A_positive_value_stays(int value) => Assert.Equal(value, Work.AtLeastZero(value));
+}
