@@ -46,7 +46,10 @@ public sealed class MutateConfig
     /// <summary>Milliseconds added to every mutant's time limit.</summary>
     public int? TimeoutMs { get; set; }
 
-    /// <summary>Reports to write: json, html, markdown. Empty: json and html.</summary>
+    /// <summary>Score thresholds: high and low colour the score, and a score below break fails the run.</summary>
+    public ThresholdsConfig? Thresholds { get; set; }
+
+    /// <summary>Reports to write: json, html, markdown, stryker. Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 
     /// <summary>Only test mutants in files changed since this git ref (others keep cached verdicts or are ignored).</summary>
@@ -69,6 +72,19 @@ public sealed class MutateConfig
         await using FileStream stream = File.Create(path);
         await JsonSerializer.SerializeAsync(stream, this, CliJsonContext.Default.MutateConfig, cancellationToken).ConfigureAwait(false);
     }
+}
+
+/// <summary>The <c>thresholds</c> section of mutate.json. Percentages; unset values take Stryker's defaults.</summary>
+public sealed class ThresholdsConfig
+{
+    /// <summary>The lowest good score (default 80).</summary>
+    public double? High { get; set; }
+
+    /// <summary>The lowest score that is only a warning (default 60).</summary>
+    public double? Low { get; set; }
+
+    /// <summary>A score below this fails the run with exit code 3; 0 or unset never fails.</summary>
+    public double? Break { get; set; }
 }
 
 /// <summary>Source-generated JSON metadata for the CLI's own files.</summary>

@@ -96,7 +96,28 @@ public sealed class StrykerConfigTests : IDisposable
         Assert.Contains("regex.*", config.ExcludeMutators);
         Assert.Contains(result.Notes, n => n.Contains("Teleport", StringComparison.Ordinal));
         Assert.Contains(result.Notes, n => n.Contains("dashboard", StringComparison.Ordinal));
-        Assert.Contains(result.Notes, n => n.StartsWith("thresholds:", StringComparison.Ordinal));
+        Assert.Equal(80, config.Thresholds?.High);
+        Assert.DoesNotContain(result.Notes, n => n.StartsWith("thresholds:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Maps_thresholds_and_break_at()
+    {
+        MutateConfig config = Import("""{ "stryker-config": { "thresholds": { "high": 90, "low": 70, "break": 50 } } }""").Config;
+        MutateConfig breakAt = Import("""{ "stryker-config": { "break-at": 40 } }""").Config;
+
+        Assert.Equal(90, config.Thresholds?.High);
+        Assert.Equal(70, config.Thresholds?.Low);
+        Assert.Equal(50, config.Thresholds?.Break);
+        Assert.Null(breakAt.Thresholds?.High);
+        Assert.Equal(40, breakAt.Thresholds?.Break);
+    }
+
+    [Fact]
+    public void Stryker_json_reporter_also_writes_the_stryker_report()
+    {
+        Assert.Equal(["json", "stryker"], Import("""{ "stryker-config": { "reporters": ["json"] } }""").Config.Reporters);
+        Assert.Equal(["json", "html", "markdown", "stryker"], Import("""{ "stryker-config": { "reporters": ["all"] } }""").Config.Reporters);
     }
 
     [Theory]
