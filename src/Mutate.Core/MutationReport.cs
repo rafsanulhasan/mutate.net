@@ -27,8 +27,14 @@ public sealed class MutationReport
     /// <summary>Counts and scores over every project.</summary>
     public required MutationScore Score { get; init; }
 
-    /// <summary>Builds a report from build results.</summary>
-    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results)
+    /// <summary>Each outcome as a percentage of all mutants, with the two scores. Null in reports from before 1.0.0-preview5.</summary>
+    public ReportPercentages? Percentages { get; init; }
+
+    /// <summary>The score thresholds the run used and how the score fared. Null in reports from before 1.0.0-preview5.</summary>
+    public ReportThresholds? Thresholds { get; init; }
+
+    /// <summary>Builds a report from build results, recording <paramref name="thresholds"/> (default: high 80, low 60, break off).</summary>
+    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null)
     {
         ArgumentNullException.ThrowIfNull(results);
         var projects = new List<ReportProject>(results.Count);
@@ -48,6 +54,7 @@ public sealed class MutationReport
             }));
         }
 
+        MutationScore score = MutationScore.From(results.SelectMany(r => r.Mutants));
         return new MutationReport
         {
             ToolVersion = toolVersion,
@@ -55,7 +62,9 @@ public sealed class MutationReport
             EndedAt = endedAt,
             Phases = phases,
             Projects = projects,
-            Score = MutationScore.From(results.SelectMany(r => r.Mutants)),
+            Score = score,
+            Percentages = ReportPercentages.From(score),
+            Thresholds = ReportThresholds.From(thresholds ?? MutationThresholds.Default, score.Score),
         };
     }
 
@@ -76,6 +85,57 @@ public sealed record ReportPhase(string Name, double Milliseconds)
 
     /// <summary>CPU time the tool used during the phase, when measured (child processes not included).</summary>
     public double? CpuMilliseconds { get; init; }
+}
+
+/// <summary>
+/// Each outcome as a percentage of all mutants (they add up to 100), rounded to two decimals, and the two scores:
+/// <see cref="MutationScore.Score"/> (detected over valid mutants) and <see cref="MutationScore.CoveredScore"/>.
+/// </summary>
+public sealed record ReportPercentages(
+    double Killed,
+    double Survived,
+    double Timeout,
+    double NoCoverage,
+    double CompileError,
+    double RuntimeError,
+    double Ignored,
+    double Pending,
+    double? MutationScore,
+    double? CoveredScore)
+{
+    /// <summary>The percentages of a tally.</summary>
+    public static ReportPercentages From(MutationScore score) => new(
+        Round(score.PercentOfTotal(score.Killed)),
+        Round(score.PercentOfTotal(score.Survived)),
+        Round(score.PercentOfTotal(score.Timeout)),
+        Round(score.PercentOfTotal(score.NoCoverage)),
+        Round(score.PercentOfTotal(score.CompileError)),
+        Round(score.PercentOfTotal(score.RuntimeError)),
+        Round(score.PercentOfTotal(score.Ignored)),
+        Round(score.PercentOfTotal(score.Pending)),
+        score.Score is { } s ? Round(s) : null,
+        score.CoveredScore is { } c ? Round(c) : null);
+
+    private static double Round(double value) => Math.Round(value, 2, MidpointRounding.AwayFromZero);
+}
+
+/// <summary>The thresholds a run used, and how its mutation score fared against them.</summary>
+/// <param name="High">The lowest good score.</param>
+/// <param name="Low">The lowest score that is only a warning.</param>
+/// <param name="Break">The run fails below this score; 0 never fails.</param>
+/// <param name="Level">good (at or above high), warning (at or above low) or danger (below low); null without a score.</param>
+/// <param name="Passed">False when the score is below the break threshold, so the run exits with code 3.</param>
+public sealed record ReportThresholds(double High, double Low, double Break, string? Level, bool Passed)
+{
+    /// <summary>Judges <paramref name="score"/> by <paramref name="thresholds"/>.</summary>
+    public static ReportThresholds From(MutationThresholds thresholds, double? score)
+    {
+        ArgumentNullException.ThrowIfNull(thresholds);
+        return new(thresholds.High, thresholds.Low, thresholds.Break, thresholds.Classify(score), !thresholds.Breaks(score));
+    }
+
+    /// <summary>The thresholds themselves.</summary>
+    public MutationThresholds ToThresholds() => new(High, Low, Break);
 }
 
 /// <summary>A mutated project.</summary>

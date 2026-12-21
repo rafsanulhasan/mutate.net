@@ -32,6 +32,9 @@ public readonly record struct MutationScore(
         }
     }
 
+    /// <summary><paramref name="count"/> as a percentage of all mutants (0 when there are none).</summary>
+    public double PercentOfTotal(int count) => Total == 0 ? 0 : 100.0 * count / Total;
+
     /// <summary>Tallies a set of mutants.</summary>
     public static MutationScore From(IEnumerable<Mutant> mutants)
     {

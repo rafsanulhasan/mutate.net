@@ -94,9 +94,15 @@ cd samples/python-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
-Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) colour the
-score in the reports, and `--break-at <score>` (`-b`; default 0, off) makes a run whose mutation score is below it
-exit with code 3. Exit codes: 0 success, 1 the run failed, 2 bad arguments, 3 score below `--break-at`.
+Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) set where a
+mutation score is good (✅ at or above high), a warning (⚠ between) or bad (❌ below low), and `--break-at <score>`
+(`-b`; default 0, off) makes a run whose mutation score is below it exit with code 3. Set them on the command line
+(`dotnet mutate --threshold-high 85 --threshold-low 70 --break-at 60`) or as `"thresholds"` in `mutate.json`; the
+command line wins. The console summary, the HTML and Markdown reports and `mutate-report.json` all show the thresholds
+in effect, whether the score passed, and each outcome (killed, survived, timeout, no coverage, compile and runtime
+errors, ignored) as a count and a percentage of all mutants; the HTML report draws the score against the thresholds
+and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
+arguments, 3 score below `--break-at`.
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs).
 Run with `--help` for every option. Options can also come from `mutate.json`, or from another file given with

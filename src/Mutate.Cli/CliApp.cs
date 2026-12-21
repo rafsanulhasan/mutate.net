@@ -147,9 +147,11 @@ public static class CliApp
                                         and load phases. Without it, steps over 2 s still print their time.
           -r, --reporter <names>        json, html, markdown, stryker (mutation-report.json in Stryker's schema);
                                         comma-separated or repeated (default: json,html).
-              --threshold-high <score>  Scores at or above this are good (default: 80).
+              --threshold-high <score>  Mutation scores (0-100) at or above this are good (default: 80).
               --threshold-low <score>   Scores at or above this are a warning, below it bad (default: 60).
           -b, --break-at <score>        Exit with code 3 when the mutation score is below this (default: 0, never).
+                                        The thresholds, and whether the score passed, are shown in the summary and
+                                        in every report. In mutate.json: "thresholds" with high, low and break.
 
         Options for list-mutators:
               --language <name>         csharp (default), javascript, rust, go or python.
@@ -254,6 +256,7 @@ public static class CliApp
             Project = project is null ? null : Path.GetRelativePath(Path.GetDirectoryName(path)!, project),
             Output = ".mutate",
             Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? [] : ["**/*.cs"],
+            Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
         };
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
         output.WriteLine($"Wrote {path}");
@@ -732,7 +735,7 @@ public static class CliApp
             }
         }
 
-        MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result]);
+        MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds);
         Directory.CreateDirectory(outputDirectory);
         var reportPaths = new List<string>();
         foreach (string reporter in reporters)
@@ -757,7 +760,7 @@ public static class CliApp
 
                     break;
                 case "markdown":
-                    await File.WriteAllTextAsync(path, ReportFormats.Markdown(report), cancellationToken).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(path, ReportFormats.Markdown(report, thresholds: thresholds), cancellationToken).ConfigureAwait(false);
                     break;
                 default:
                     await using (FileStream stream = File.Create(path))
@@ -771,7 +774,7 @@ public static class CliApp
             reportPaths.Add(path);
         }
 
-        WriteSummary(output, result, report, reportPaths, testing, Stopwatch.GetElapsedTime(start));
+        WriteSummary(output, result, report, thresholds, reportPaths, testing, Stopwatch.GetElapsedTime(start));
 
         if (result.Errors.Count > 0)
         {
@@ -910,7 +913,7 @@ public static class CliApp
             ? string.Create(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms   cpu {u.CpuTime.TotalMilliseconds,8:F0} ms   alloc {u.AllocatedBytes / 1048576.0,8:F1} MB")
             : string.Create(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms");
 
-    private static void WriteSummary(TextWriter output, MutationBuildResult result, MutationReport report, IReadOnlyList<string> reportPaths, SchedulerResult? testing, TimeSpan elapsed)
+    private static void WriteSummary(TextWriter output, MutationBuildResult result, MutationReport report, MutationThresholds thresholds, IReadOnlyList<string> reportPaths, SchedulerResult? testing, TimeSpan elapsed)
     {
         var text = new System.Text.StringBuilder();
         MutationScore score = report.Score;
@@ -921,8 +924,6 @@ public static class CliApp
         }
         else
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total}: {score.Killed} killed, {score.Survived} survived, {score.Timeout} timeout, {score.NoCoverage} no coverage, {score.RuntimeError} runtime errors, {score.CompileError} compile errors, {score.Ignored} ignored");
-            text.AppendLine(CultureInfo.InvariantCulture, $"Score     {Percent(score.Score)} (covered code: {Percent(score.CoveredScore)})");
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
             text.AppendLine();
             IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
@@ -972,7 +973,24 @@ public static class CliApp
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"Report            {reportPath}");
         }
+
+        if (testing is not null)
+        {
+            // Last, so the verdict is what a run ends on.
+            text.AppendLine();
+            text.Append(ScoreLines(score, thresholds));
+        }
         output.Write(text.ToString());
+    }
+
+    /// <summary>The end-of-run score: every outcome as a share of all mutants, the score and its verdict, and the thresholds.</summary>
+    internal static string ScoreLines(MutationScore score, MutationThresholds thresholds)
+    {
+        var text = new System.Text.StringBuilder();
+        text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total}: {ReportFormats.Breakdown(score)}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Score     {Percent(score.Score)} {ReportFormats.Verdict(score.Score, thresholds)} (covered code: {Percent(score.CoveredScore)})");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Threshold {ReportFormats.ThresholdsText(thresholds)}: {(thresholds.Breaks(score.Score) ? "failed" : "passed")}");
+        return text.ToString();
     }
 
     private static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
