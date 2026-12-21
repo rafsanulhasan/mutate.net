@@ -139,7 +139,14 @@ public static class CliApp
           -v, --verbose                 Stamp each line with the time since start and show each step's details:
                                         tool start-up, config, projects, the dotnet build command and its output,
                                         and load phases. Without it, steps over 2 s still print their time.
-          -r, --reporter <names>        json, html, markdown; comma-separated or repeated (default: json,html).
+          -r, --reporter <names>        json, html, markdown, dashboard; comma-separated or repeated (default:
+                                        json,html). dashboard uploads the report to a mutate.net dashboard.
+              --dashboard-url <url>     The dashboard's address (or dashboard.baseUrl, or {DashboardReporter.UrlVariable}).
+              --dashboard-project <p>   The project, such as github.com/owner/repo (default: from CI variables or
+                                        the git remote).
+              --dashboard-version <v>   The branch, tag or commit (default: from CI variables or the git branch).
+              --dashboard-module <m>    A module name, for one report per project in a repository.
+                                        The upload key is read from {DashboardReporter.ApiKeyVariable}.
 
         Options for list-mutators:
               --language <name>         csharp (default), javascript, rust, go or python.
@@ -475,9 +482,9 @@ public static class CliApp
             reporters = ["json", "html"];
         }
 
-        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown")) is { } unknownReporter)
+        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "dashboard")) is { } unknownReporter)
         {
-            error.WriteLine($"Unknown reporter '{unknownReporter}'. Use json, html or markdown.");
+            error.WriteLine($"Unknown reporter '{unknownReporter}'. Use json, html, markdown or dashboard.");
             return UsageError;
         }
         var schedulerOptions = new SchedulerOptions
@@ -713,7 +720,7 @@ public static class CliApp
         MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result]);
         Directory.CreateDirectory(outputDirectory);
         var reportPaths = new List<string>();
-        foreach (string reporter in reporters)
+        foreach (string reporter in reporters.Where(r => r != "dashboard"))
         {
             string path = Path.Combine(outputDirectory, reporter switch { "html" => "mutate-report.html", "markdown" => "mutate-report.md", _ => "mutate-report.json" });
             switch (reporter)
@@ -738,6 +745,21 @@ public static class CliApp
 
         WriteSummary(output, result, report, reportPaths, testing, Stopwatch.GetElapsedTime(start));
 
+        if (reporters.Contains("dashboard"))
+        {
+            DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+            await UploadToDashboardAsync(
+                commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
+                commandLine.Value("--dashboard-project") ?? dashboard.Project,
+                commandLine.Value("--dashboard-version") ?? dashboard.Version,
+                commandLine.Value("--dashboard-module") ?? dashboard.Module,
+                Path.GetDirectoryName(project)!,
+                report,
+                output,
+                error,
+                cancellationToken).ConfigureAwait(false);
+        }
+
         if (result.Errors.Count > 0)
         {
             foreach (string message in result.Errors.Take(20))
@@ -749,6 +771,46 @@ public static class CliApp
         }
 
         return Success;
+    }
+
+    /// <summary>Uploads the report. A failed upload is a warning: it never changes the exit code.</summary>
+    internal static async Task UploadToDashboardAsync(
+        string? baseUrl,
+        string? project,
+        string? version,
+        string? module,
+        string projectDirectory,
+        MutationReport report,
+        TextWriter output,
+        TextWriter error,
+        CancellationToken cancellationToken)
+    {
+        (DashboardTarget? target, string? problem) = await DashboardReporter.ResolveAsync(
+            baseUrl, project, version, module, Environment.GetEnvironmentVariable, DashboardReporter.GitIn(projectDirectory), cancellationToken).ConfigureAwait(false);
+        if (target is null)
+        {
+            error.WriteLine($"warning: dashboard upload skipped: {problem}");
+            return;
+        }
+
+        string? apiKey = Environment.GetEnvironmentVariable(DashboardReporter.ApiKeyVariable);
+        if (string.IsNullOrWhiteSpace(apiKey))
+        {
+            error.WriteLine($"warning: dashboard upload skipped: set {DashboardReporter.ApiKeyVariable} to the dashboard's API key.");
+            return;
+        }
+
+        try
+        {
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+            string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, ReadSource, cancellationToken).ConfigureAwait(false);
+            output.WriteLine($"Dashboard         {href ?? target.ReportUri.ToString()}");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or DashboardUploadException or IOException
+            || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            error.WriteLine($"warning: dashboard upload to {target.BaseUrl} for {target.Project} {target.Version} failed: {ex.Message}");
+        }
     }
 
     private static IReadOnlyList<string> FindTestProjects(string project, StepReporter steps)

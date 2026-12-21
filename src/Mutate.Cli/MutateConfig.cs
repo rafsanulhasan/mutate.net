@@ -46,8 +46,11 @@ public sealed class MutateConfig
     /// <summary>Milliseconds added to every mutant's time limit.</summary>
     public int? TimeoutMs { get; set; }
 
-    /// <summary>Reports to write: json, html, markdown. Empty: json and html.</summary>
+    /// <summary>Reports to write: json, html, markdown, and dashboard (an upload). Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
+
+    /// <summary>Where the dashboard reporter uploads the report.</summary>
+    public DashboardConfig? Dashboard { get; set; }
 
     /// <summary>Only test mutants in files changed since this git ref (others keep cached verdicts or are ignored).</summary>
     public string? Since { get; set; }

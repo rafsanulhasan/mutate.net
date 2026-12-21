@@ -115,6 +115,24 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
 }
 ```
 
+### Dashboard
+
+mutate.net has its own dashboard, like the Stryker Dashboard but self-hosted: a small ASP.NET Core app
+(`src/Mutate.Dashboard`, one SQLite file, a Docker image) that keeps every uploaded report, shows it with the same
+HTML report view, charts the score per branch over time and serves a README badge. Upload from a run with the
+`dashboard` reporter; the project and branch come from CI variables or git when not given:
+
+```powershell
+$env:MUTATE_DASHBOARD_API_KEY = "<key>"
+dotnet mutate run --reporter json,html,dashboard --dashboard-url https://mutate.example.com
+```
+
+```markdown
+[![Mutation score](https://mutate.example.com/api/badges/github.com/owner/repo/main)](https://mutate.example.com/reports/github.com%2Fowner%2Frepo/main)
+```
+
+Hosting it, configuration, API keys and the API are in [docs/dashboard.md](docs/dashboard.md).
+
 ### Coming from Stryker.NET
 
 The full guide, with every setting and mutator name, is [docs/migrating-from-stryker.md](docs/migrating-from-stryker.md).
@@ -296,6 +314,7 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
+| `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
 | `samples/` | A small C# library, a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module and a small Python package, used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
