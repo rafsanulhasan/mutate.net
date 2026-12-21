@@ -13,6 +13,7 @@ use oxc_syntax::operator::{UnaryOperator, UpdateOperator};
 use sha2::{Digest, Sha256};
 
 use crate::mutators::{self, ASSIGNMENT, BINARY, LOGICAL};
+use crate::regex;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum SiteKind {
@@ -253,6 +254,20 @@ impl<'a> Collector<'a, '_> {
                 } else {
                     self.push("string.to-empty", SiteKind::Expression, span, whole("\"\""));
                 }
+                self.regex_string_mutations(s, span);
+            }
+            AstKind::RegExpLiteral(r) => {
+                // The pattern and flags as written: between the first and the last slash, and after it.
+                let raw = &self.source[span.start as usize..span.end as usize];
+                if let Some(last) = raw.rfind('/')
+                    && last > 0
+                {
+                    let (pattern, flags) = (&raw[1..last], &raw[last + 1..]);
+                    debug_assert_eq!(pattern, r.regex.pattern.text.as_str());
+                    for m in regex::mutate_pattern(pattern, flags, true) {
+                        self.push(m.id, SiteKind::Expression, span, whole(&format!("/{}/{flags}", m.pattern)));
+                    }
+                }
             }
             AstKind::TemplateLiteral(t) => {
                 if !t.expressions.is_empty() || t.quasis.iter().any(|q| !q.value.raw.is_empty()) {
@@ -426,6 +441,36 @@ impl<'a> Collector<'a, '_> {
 
         for edit in links.into_iter().rev() {
             self.push("optional.removal", SiteKind::Expression, span, vec![edit]);
+        }
+    }
+
+    /// Mutations of a string literal that is the pattern of `new RegExp("...")` or `RegExp("...")`, with no flags or a
+    /// string literal for them. The replacement keeps the literal's quotes.
+    fn regex_string_mutations(&mut self, literal: &StringLiteral<'a>, span: Span) {
+        let (callee, arguments) = match self.parent() {
+            Some(AstKind::NewExpression(n)) => (&n.callee, &n.arguments),
+            Some(AstKind::CallExpression(c)) if !c.optional => (&c.callee, &c.arguments),
+            _ => return,
+        };
+        let is_regexp = matches!(callee, Expression::Identifier(id) if id.name == "RegExp");
+        let is_pattern = matches!(arguments.first(), Some(Argument::StringLiteral(s)) if s.span == span);
+        let Some(pattern) = literal.value.as_str() else { return };
+        if !is_regexp || !is_pattern {
+            return;
+        }
+
+        let flags = match arguments.get(1) {
+            None => "",
+            Some(Argument::StringLiteral(f)) => match f.value.as_str() {
+                Some(flags) => flags,
+                None => return,
+            },
+            Some(_) => return,
+        };
+        let quote = if self.source[span.start as usize..].starts_with('\'') { '\'' } else { '"' };
+        for m in regex::mutate_pattern(pattern, flags, false) {
+            let text = regex::quote_string(&m.pattern, quote);
+            self.push(m.id, SiteKind::Expression, span, vec![Edit { start: span.start, end: span.end, text }]);
         }
     }
 
@@ -994,6 +1039,15 @@ mod tests {
             ids("const f = () => a?.b; const g = () => import(p);", "x.js"),
             ["optional.removal", "arrow.to-undefined", "arrow.to-undefined"]
         );
+    }
+
+    #[test]
+    fn regex_literals_and_regexp_string_patterns_are_mutated() {
+        let source = "const a = /^a+$/g;\nconst b = new RegExp(\"\\\\d+\", \"y\");\nconst c = RegExp('x?');\nconst d = new RegExp('a+', f);\nconst e = other('a+');\n";
+        let analysis = analyze(source, "x.js", &|_| true).unwrap();
+        let removed: Vec<&str> =
+            analysis.mutations.iter().filter(|m| m.id == "regex.quantifier-removal").map(|m| m.replacement_text.as_str()).collect();
+        assert_eq!(removed, ["/^a$/g", "\"\\\\d\"", "'x'"]);
     }
 
     #[test]
