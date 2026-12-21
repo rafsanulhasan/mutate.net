@@ -44,7 +44,9 @@ dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyp
 ```
 
 It writes `.mutate/mutate-report.html` (and JSON, optionally Markdown) and prints the score, the survivors and
-where the time went. Settings can live in a `mutate.json` (`dotnet mutate init` writes one); the command line wins.
+where the time went. Every report shows each outcome as a count and a percentage of all mutants, and the score
+against the thresholds: `--threshold-high` (default 80), `--threshold-low` (default 60) and `--break-at` (`-b`; a
+lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "break": 50 }` in `mutate.json`. Settings can live in a `mutate.json` (`dotnet mutate init` writes one); the command line wins.
 
 ```json
 {
@@ -107,8 +109,9 @@ folder for many (default: beside each source); `--force` overwrites.
 | `additional-timeout` | `timeoutMs` |
 | `configuration`, `target-framework` | `msBuildProperties` |
 | `since.target` | `since` |
+| `thresholds`, `break-at` | `thresholds` (`high`, `low`, `break`) |
 
-**4. Not carried over yet** (each is listed when it is dropped): `thresholds` and `break-at`, `ignore-methods` (use
+**4. Not carried over yet** (each is listed when it is dropped): `ignore-methods` (use
 `excludeMutators` or `// mutate-disable-next-line`), `mutation-level`, `test-case-filter`, `baseline` and the
 dashboard. `coverage-analysis` is not needed: per-test coverage is always on. Reports go to `.mutate` instead of
 `StrykerOutput`, and `// Stryker disable` comments are not read.
@@ -119,7 +122,7 @@ The full guide, with every mutator name, is in
 ## Why mutate.net instead of Stryker and the others?
 
 Stryker.NET and StrykerJS are mature and widely used, and they have features mutate.net does not have yet
-(score thresholds, ignore-methods, the Stryker dashboard). mutate.net is built for speed and for one tool across
+(ignore-methods, the Stryker dashboard). mutate.net is built for speed and for one tool across
 languages:
 
 - **All mutants in one build.** Every mutant is compiled into the code at once (mutant schemata) and switched on at
