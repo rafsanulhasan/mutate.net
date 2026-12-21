@@ -73,6 +73,15 @@ public sealed class MutateConfig
     /// </summary>
     public double? HitLimitFactor { get; set; }
 
+    /// <summary>Test at most this many mutants, spread over files and mutator groups; the rest are left untested and the run is incomplete.</summary>
+    public int? MaxMutants { get; set; }
+
+    /// <summary>
+    /// How long the mutant phase may run, such as <c>90s</c>, <c>5m</c>, <c>1h30m</c> or a number of seconds; no new
+    /// mutant starts after it, and the run is incomplete.
+    /// </summary>
+    public string? TimeBudget { get; set; }
+
     /// <summary>Reports to write: json, html, markdown, stryker, and dashboard (an upload). Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 
