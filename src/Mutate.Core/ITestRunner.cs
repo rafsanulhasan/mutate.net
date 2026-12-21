@@ -16,6 +16,15 @@ public interface ITestRunner : IAsyncDisposable
     /// </summary>
     Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Like <see cref="RunMutantAsync(int, IReadOnlyList{string}, TimeSpan, bool, CancellationToken)"/>, with a hit
+    /// limit: once the active mutant's code is reached more than <paramref name="hitLimit"/> times, the run stops and
+    /// the mutant is a <see cref="MutantStatus.Timeout"/> at once, without waiting for <paramref name="timeout"/>
+    /// (a mutant that makes a loop endless). 0 means no limit. Runners that cannot count hits ignore it.
+    /// </summary>
+    Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, cancellationToken);
+
     /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
     Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
         RunMutantAsync(mutantId, testIds, timeout, freshHost: false, cancellationToken);
@@ -27,7 +36,11 @@ public interface ITestRunner : IAsyncDisposable
 /// Mutants reached outside any test (while the host loaded or discovered tests). They are not attributed to
 /// one test, so every test must run against them.
 /// </param>
-public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnlyList<int> StaticMutantIds);
+/// <param name="StaticHitCounts">
+/// How many times each of <see cref="StaticMutantIds"/> was reached, in the same order, when the runner counts hits;
+/// otherwise null.
+/// </param>
+public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnlyList<int> StaticMutantIds, IReadOnlyList<int>? StaticHitCounts = null);
 
 /// <summary>One test's baseline result and the mutants it reached.</summary>
 /// <param name="TestId">The id to run the test by in this run.</param>
@@ -37,7 +50,28 @@ public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnly
 /// <param name="CoveredMutantIds">The mutants the test reached.</param>
 /// <param name="Fingerprint">A hash of the test's source, when known; a cached result is reused only if it is unchanged.</param>
 /// <param name="SourceFile">The file that declares the test, when the framework reports it.</param>
-public sealed record TestCoverage(string TestId, string DisplayName, bool Passed, TimeSpan Duration, IReadOnlyList<int> CoveredMutantIds, string? Fingerprint = null, string? SourceFile = null);
+/// <param name="HitCounts">
+/// How many times the test reached each of <see cref="CoveredMutantIds"/>, in the same order, when the runner counts
+/// hits; otherwise null. The hit limit of a mutant run is derived from these.
+/// </param>
+public sealed record TestCoverage(
+    string TestId,
+    string DisplayName,
+    bool Passed,
+    TimeSpan Duration,
+    IReadOnlyList<int> CoveredMutantIds,
+    string? Fingerprint = null,
+    string? SourceFile = null,
+    IReadOnlyList<int>? HitCounts = null);
 
 /// <summary>The outcome of running tests against one mutant.</summary>
-public sealed record MutantRunResult(MutantStatus Status, string? KillingTestId, TimeSpan Duration);
+/// <param name="Status">The verdict.</param>
+/// <param name="KillingTestId">The first failing test, for a kill.</param>
+/// <param name="Duration">How long the tests ran.</param>
+/// <param name="Reason">Why the runner gave this verdict, when it says more than the status (for example "hit limit reached").</param>
+public sealed record MutantRunResult(MutantStatus Status, string? KillingTestId, TimeSpan Duration, string? Reason = null)
+{
+    /// <summary>The <see cref="Reason"/> of a mutant stopped by its hit limit.</summary>
+    public static string HitLimitReason(int hitLimit) =>
+        string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Hit limit reached: the mutant's code ran more than {hitLimit} times (likely an endless loop).");
+}

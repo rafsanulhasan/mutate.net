@@ -24,7 +24,7 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(6, coverage.Tests.Count);
+        Assert.Equal(7, coverage.Tests.Count);
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
         TestCoverage add = coverage.Tests.Single(t => t.DisplayName.EndsWith("Add_adds", StringComparison.Ordinal));
         Assert.Equal(sample.Mutants.Where(m => m.Location.StartLine == 5).Select(m => m.Id), add.CoveredMutantIds);
@@ -79,6 +79,26 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
         Assert.Equal(MutantStatus.Timeout, timedOut.Status);
         Assert.Equal(MutantStatus.Killed, next.Status);
         Assert.Equal(2, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task An_endless_loop_stops_at_its_hit_limit_and_the_host_stays_warm()
+    {
+        await using MtpTestRunner runner = NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        Mutant endless = sample.Mutants.First(m => m.OriginalText == "i < exponent" && m.ReplacementText == "true");
+        TestCoverage power = coverage.Tests.Single(t => t.DisplayName.EndsWith("Power_multiplies", StringComparison.Ordinal));
+        // Power(2, 10) checks the loop condition 11 times.
+        Assert.Equal(11, power.HitCounts![power.CoveredMutantIds.ToList().IndexOf(endless.Id)]);
+
+        MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1100, TestContext.Current.CancellationToken);
+        MutantRunResult next = await runner.RunMutantAsync(MutantOn(5, "-"), [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+
+        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+        Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+        Assert.Equal(MutantStatus.Killed, next.Status);
+        Assert.Equal(1, runner.HostsStarted);
     }
 
     [Fact]

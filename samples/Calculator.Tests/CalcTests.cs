@@ -18,6 +18,9 @@ public class CalcTests
 
     [Fact]
     public void Describe_zero() => Assert.Equal("zero", Calc.Describe(0));
+
+    [Fact]
+    public void Power_multiplies() => Assert.Equal(1024, Calc.Power(2, 10));
 }
 
 public class DefaultsTests

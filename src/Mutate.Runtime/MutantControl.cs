@@ -24,16 +24,19 @@ namespace MutateNet.Runtime
         /// <summary>
         /// The environment variable naming a control file shared with the runner. When set, the active mutant,
         /// the capture flag and the hits live in that file, mapped into memory, so a warm test host can switch
-        /// mutants without restarting. Layout: magic, active id, capture flag, mutant count (4 bytes each),
-        /// then one byte per mutant id.
+        /// mutants without restarting. Layout (4-byte ints): magic, active id, capture flag, mutant count, hit limit,
+        /// the active mutant's hits, the hit-limit-reached flag, reserved; then one hit counter per mutant id.
         /// </summary>
         public const string ControlFileVariable = "MUTATE_CONTROL_FILE";
 
-        /// <summary>"MUT1": the runner writes it first, so a page of zeroes is never mistaken for a valid one.</summary>
-        public const int ControlMagic = 0x4D555431;
+        /// <summary>"MUT2": the runner writes it first, so a page of zeroes is never mistaken for a valid one.</summary>
+        public const int ControlMagic = 0x4D555432;
 
-        /// <summary>Bytes before the hits.</summary>
-        public const int ControlHeaderSize = 16;
+        /// <summary>Bytes before the hit counters.</summary>
+        public const int ControlHeaderSize = 32;
+
+        /// <summary>The message of the <see cref="HitLimitException"/> a mutant past its hit limit throws.</summary>
+        public const string HitLimitMessage = "mutate.net: the active mutant's code ran more often than its hit limit allows (likely an endless loop). The run stops here.";
 
         private static int s_active = ReadActiveFromEnvironment();
         private static bool s_capture = Environment.GetEnvironmentVariable(CaptureCoverageVariable) == "1";
@@ -45,7 +48,8 @@ namespace MutateNet.Runtime
 
         /// <summary>
         /// True when the given mutant is the active one. Placed mutants call this on every evaluation,
-        /// so it is a field read and a compare (two reads from the control page) unless capture is on.
+        /// so it is a field read and a compare (two reads from the control page) unless capture is on. The active
+        /// mutant also counts its hits against the hit limit: an increment and a compare, with no lock.
         /// </summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static bool Is(int id)
@@ -58,7 +62,21 @@ namespace MutateNet.Runtime
                     HitPage(page, id);
                 }
 
-                return id == Volatile.Read(ref page[1]);
+                if (id != Volatile.Read(ref page[1]))
+                {
+                    return false;
+                }
+
+                // Racing threads may lose an increment; the limit is a guard against endless loops, not a count.
+                int hits = page[5] + 1;
+                page[5] = hits;
+                int limit = page[4];
+                if (limit != 0 && hits > limit)
+                {
+                    HitLimitReached(page, limit);
+                }
+
+                return true;
             }
 
             if (s_capture)
@@ -111,7 +129,7 @@ namespace MutateNet.Runtime
             int* page = s_page;
             if (page != null)
             {
-                byte* hits = (byte*)page + ControlHeaderSize;
+                int* hits = (int*)((byte*)page + ControlHeaderSize);
                 for (int i = 0; i < s_pageHits; i++)
                 {
                     hits[i] = 0;
@@ -132,11 +150,11 @@ namespace MutateNet.Runtime
             if (page != null)
             {
                 Volatile.Write(ref page[2], 0);
-                byte* pageHits = (byte*)page + ControlHeaderSize;
+                int* pageHits = (int*)((byte*)page + ControlHeaderSize);
                 byte[] copy = new byte[s_pageHits];
                 for (int i = 0; i < copy.Length; i++)
                 {
-                    copy[i] = pageHits[i];
+                    copy[i] = pageHits[i] != 0 ? (byte)1 : (byte)0;
                 }
 
                 return Collect(copy);
@@ -201,8 +219,26 @@ namespace MutateNet.Runtime
         {
             if ((uint)id < (uint)s_pageHits)
             {
-                ((byte*)page)[ControlHeaderSize + id] = 1;
+                // A counter per mutant: the runner derives each mutant's hit limit from it. It stops at the maximum.
+                int* counter = (int*)((byte*)page + ControlHeaderSize) + id;
+                int value = *counter;
+                if (value != int.MaxValue)
+                {
+                    *counter = value + 1;
+                }
             }
+        }
+
+        /// <summary>
+        /// Flags the page for the runner, which reports the mutant as a timeout, and throws to leave the loop. Every
+        /// later hit throws again, so code that swallows the exception still cannot loop on.
+        /// </summary>
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void HitLimitReached(int* page, int limit)
+        {
+            page[5] = limit;
+            Volatile.Write(ref page[6], 1);
+            throw new HitLimitException();
         }
 
         private static int* AttachFromEnvironment()
@@ -228,9 +264,9 @@ namespace MutateNet.Runtime
                 byte* pointer = null;
                 view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
                 int* page = (int*)(pointer + view.PointerOffset);
-                int hitBytes = capacity >= ControlHeaderSize ? Volatile.Read(ref page[3]) + 1 : 0;
+                int hitSlots = capacity >= ControlHeaderSize ? Volatile.Read(ref page[3]) + 1 : 0;
                 if (capacity < ControlHeaderSize || Volatile.Read(ref page[0]) != ControlMagic
-                    || hitBytes < MutantCount + 1 || capacity < ControlHeaderSize + (long)hitBytes)
+                    || hitSlots < MutantCount + 1 || capacity < ControlHeaderSize + (long)hitSlots * 4)
                 {
                     view.SafeMemoryMappedViewHandle.ReleasePointer();
                     view.Dispose();
@@ -239,7 +275,7 @@ namespace MutateNet.Runtime
                 }
 
                 // The pointer stays acquired, so the view is never unmapped, even after a later attach.
-                s_pageHits = hitBytes;
+                s_pageHits = hitSlots;
                 return page;
             }
             catch (Exception)
@@ -253,6 +289,22 @@ namespace MutateNet.Runtime
             string value = Environment.GetEnvironmentVariable(ActiveMutantVariable);
             int id;
             return value != null && int.TryParse(value, out id) ? id : 0;
+        }
+    }
+
+    /// <summary>
+    /// Thrown by <see cref="MutantControl.Is"/> when the active mutant's code has run more often than its hit limit
+    /// allows. The runner sees the flag on the control page and reports the mutant as a timeout.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCode]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    internal sealed class HitLimitException : Exception
+    {
+        public HitLimitException()
+            : base(MutantControl.HitLimitMessage)
+        {
         }
     }
 
