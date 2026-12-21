@@ -40,6 +40,9 @@ dotnet mutate                                   # test project folder: mutates t
 dotnet mutate --project src/MyLib/MyLib.csproj  # or name the project; its test projects are found
 dotnet mutate --since main                      # only mutants in files changed since main
 dotnet mutate --incremental                     # reuse verdicts from mutate-incremental.json (commit or CI-cache it)
+dotnet mutate --solution app.slnx               # every project of a solution, one report
+dotnet mutate --test-filter "Category!=Slow"    # run only some tests (dotnet test --filter syntax)
+dotnet mutate --break-at 70                     # exit with code 3 when the score is below 70
 dotnet mutate --project web/package.json        # JavaScript/TypeScript on Vitest or Jest
 dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyproject.toml (Python)
 ```
@@ -70,6 +73,54 @@ int total = a + b;
 **Requirements:** the .NET 10 or 11 SDK. C# test projects must run on Microsoft.Testing.Platform (xUnit v3,
 MSTest, NUnit or TUnit). JavaScript needs Node.js 20+ with Vitest 5+ or Jest 30+; Go 1.24+; Python 3.10+ with
 pytest; Rust needs cargo.
+
+## Features
+
+- **Fast by design:** every mutant is compiled into one build (mutant schemata) and switched on at run time; each
+  mutant runs only the tests that reach it, in warm Microsoft.Testing.Platform hosts (or warm Vitest, Jest and
+  pytest workers).
+- **Five languages, one tool:** C#, JavaScript/TypeScript (Vitest, Jest), Rust (cargo), Go (go test) and Python
+  (pytest), with the same options, config file and reports.
+- **Endless loops stop at once:** a hit limit ends a test as soon as a mutant runs far more often than in the
+  coverage pass, in every language, instead of waiting out the timeout (`--hit-limit-factor`, 0 turns it off).
+- **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
+  limits a run to what a branch changed; `--incremental` keeps the verdicts in a portable
+  `mutate-incremental.json` that CI and fresh clones reuse (`--force` retests everything).
+- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every project of a solution with
+  one build and one shared pool of test hosts, and writes one report.
+- **Choose the tests:** `--test-filter` takes `dotnet test --filter` syntax (`FullyQualifiedName~Orders`,
+  `Category=Fast`, ...) and means the same for xUnit v3, MSTest, NUnit and TUnit. Large suites run their coverage
+  pass in batches, with progress.
+- **Score thresholds:** `--threshold-high`, `--threshold-low` and `--break-at`, shown in every report with each
+  outcome as a count and a percentage (killed % against survived %, and the rest). A score below `--break-at`
+  exits with code 3.
+- **Reports:** HTML, JSON, Markdown, and Stryker's mutation-testing-report-schema (`--reporter stryker`), which
+  Stryker's HTML report and other tools read.
+- **Own dashboard:** a self-hosted ASP.NET Core app (`src/Mutate.Dashboard`, SQLite, Docker image) keeps every
+  report per project and branch, charts the score over time and serves README badges; `--reporter dashboard`
+  uploads a run.
+- **IL mutation for generated code:** `--il generated` also mutates source-generator output (System.Text.Json
+  contexts, `[GeneratedRegex]`, your own generators) in the compiled assembly with Mono.Cecil, behind the same
+  switches as source mutants.
+- **Stryker.NET configs run as they are** (see below), and `migrate` converts them to `mutate.json`.
+- **Reviewable suppressions** with `// mutate-disable-next-line <mutators> -- reason`.
+
+## Mutators
+
+`dotnet mutate list-mutators` lists them all (`--language javascript`, `rust`, `go` or `python` for the others).
+
+| Language | Mutators | Groups |
+| --- | ---: | --- |
+| C# | 227 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`) |
+| C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
+| JavaScript/TypeScript | 72 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14) |
+| Rust | 58 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards |
+| Go | 40 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue` |
+| Python | 79 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda` |
+
+Some C# examples: `a + b` → `a - b`, `x > 0` → `x >= 0` and `x < 0`, `if (ok)` → `if (true)` / `if (false)`,
+`a ?? b` → `a`, `xs.First()` → `xs.Last()` and `FirstOrDefault()`, `Math.Floor` → `Math.Ceiling`, `[1, 2]` → `[]`,
+`"text"` → `""`, `@"^\d+$"` → `@"\d+$"`, a removed call or `return;`, an emptied method body.
 
 ## Migrating from Stryker.NET
 
@@ -125,8 +176,7 @@ The full guide, with every mutator name, is in
 ## Why mutate.net instead of Stryker and the others?
 
 Stryker.NET and StrykerJS are mature and widely used, and they have features mutate.net does not have yet
-(ignore-methods, the Stryker dashboard). mutate.net is built for speed and for one tool across
-languages:
+(ignore-methods, mutation levels). mutate.net is built for speed and for one tool across languages:
 
 - **All mutants in one build.** Every mutant is compiled into the code at once (mutant schemata) and switched on at
   run time, so the project is built once, not once per mutant.

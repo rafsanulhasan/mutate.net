@@ -6,7 +6,7 @@ each mutant, keeps test hosts warm and reuses results across runs. C# is built o
 TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
-> **Status: 1.0.0-preview4.** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: 1.0.0-preview5.** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
@@ -611,8 +611,24 @@ The test machine in full, how each number was measured, build times and how to r
   `__mutate__(id)`, pytest workers collect the tests once and run mutant after mutant, and code that runs on
   import gets a fresh process. See [docs/milestones/m9.md](docs/milestones/m9.md).
 - **Benchmarks** for every language on Windows and Linux, next to each language's own mutation tool (above).
+- **1.0.0-preview5:** an own dashboard, IL mutation for generated code, a portable incremental file, the hit limit
+  for endless loops in every language, score thresholds with a failing exit code, killed % against survived % in
+  every report, the Stryker report format, JS/TS regex mutators, solution-wide runs and `--test-filter`. Next come
+  preview6 and preview7; see [docs/release-plan.md](docs/release-plan.md).
 - **Next:** size the test-host pool by physical cores rather than half the logical processors, so machines and
   VMs without hyper-threading (such as WSL with a processor limit) are not left half idle; test on macOS.
+
+## Releases
+
+What changed in each preview is in the [CHANGELOG](CHANGELOG.md) and in [docs/release-notes](docs/release-notes).
+
+- **1.0.0-preview5** (not released yet): see [the release notes](docs/release-notes/1.0.0-preview5.md).
+- **1.0.0-preview4:** the C# mutators that closed the gaps with Stryker.NET, regex mutations and condition mutants
+  on out variables. **Bug fix:** two mutants that compiled alone but broke definite assignment together
+  (`if (true)` with an emptied `{ return -1; }` leaves a variable unassigned) dropped every mutant of the method; now
+  they are added one at a time, and only the one that breaks the build is dropped.
+- **1.0.0-preview3:** Stryker.NET configs run as they are, `migrate`, runs from a test project's folder, `--verbose`.
+- **1.0.0-preview2:** test projects that were never built are built first; Go 1.27; faster Python runs.
 
 ## License
 
