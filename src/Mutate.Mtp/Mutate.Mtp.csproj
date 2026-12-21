@@ -2,6 +2,8 @@
   <PropertyGroup>
     <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
     <RootNamespace>MutateNet.Mtp</RootNamespace>
+    <!-- The generated P/Invoke stubs for hard links (TestSandbox) use pointers. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Description>Runs Microsoft.Testing.Platform test projects against a mutated assembly through warm server-mode hosts.</Description>
   </PropertyGroup>
   <ItemGroup>
