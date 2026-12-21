@@ -79,24 +79,26 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | Stryker | mutate.net |
 | --- | --- |
 | `Arithmetic` | `arith.*` |
-| `Equality` | `eq.*`, `rel.*` |
+| `Equality` | `eq.*`, `rel.*`, `pattern.negate`, `pattern.remove-not` and the relational pattern swaps (`pattern.gt-to-ge`, ...) |
 | `Boolean` | `bool.*` |
-| `Logical` | `logic.*`, `pattern.*` |
+| `Logical` | `logic.*`, `pattern.or-to-and`, `pattern.and-to-or` |
 | `Assignment` | `assign.*` |
-| `Unary` | `unary.remove-negate`, `unary.remove-bitwise-not` |
+| `Unary` | `unary.remove-negate`, `unary.plus-to-minus`, `unary.remove-bitwise-not` |
 | `Update` | `unary.pre*`, `unary.post*` |
-| `String` | the string literal mutators (`string.to-empty`, ...) |
-| `StringMethod` | the string method swaps (`string.startswith-to-endswith`, ...) |
+| `String` | the string literal mutators (`string.to-empty`, ...) and the `string.IsNullOrEmpty`/`IsNullOrWhiteSpace` ones |
+| `StringMethod` | the string method swaps (`string.startswith-to-endswith`, ...) and `string.trim-to-empty`, `string.substring-to-empty`, `string.elementat-to-nul` |
 | `Linq`, `linq.FirstOrDefault` | `linq.*`, or that method's mutators |
 | `Bitwise` | `bit.*` |
-| `Initializer`, `ArrayCreation` | `initializer.*` |
-| `CollectionExpression` | `initializer.collection-to-empty` |
+| `Initializer` | `initializer.*` |
+| `ArrayCreation` | `initializer.array-to-empty` |
+| `CollectionExpression` | `initializer.collection-expression-to-empty`, `initializer.empty-collection-expression-to-default` |
 | `NullCoalescing` | `null.*`, `assign.coalesce-to-plain` |
 | `Math` | `math.*` |
 | `Statement` | `statement.*` |
 | `Block` | `block.*` |
 | `Conditional` | `conditional.*` |
-| `Checked`, `Regex` | none yet (dropped with a note) |
+| `Checked` | `checked.remove` |
+| `Regex` | none yet (dropped with a note) |
 
 `dotnet mutate list-mutators` lists every id.
 
@@ -117,6 +119,12 @@ These are dropped, each with a note:
 ## 6. Differences to expect
 
 - Output goes to `.mutate` (`mutate-report.html`, `mutate-report.json`) instead of `StrykerOutput`.
-- Mutator sets differ, so the counts differ a little: mutate.net usually generates at least as many mutants.
+- Mutant counts are counted differently. Stryker's "N mutants created" includes mutants it then drops: those that
+  do not compile (`CompileError`) and block removals that repeat a statement removal (`Ignored`, "Removed by block
+  already covered filter"). mutate.net does not create the duplicates and reports compile errors apart, so compare
+  Stryker's Killed + Survived + Timeout + NoCoverage with mutate.net's mutants minus compile errors.
+- Mutator sets differ a little: mutate.net also turns every `if` and loop condition into `true` and `false`, and
+  removes assignments; Stryker.NET mutates regular expressions, which mutate.net does not yet, and conditions that
+  declare a variable (`TryGetValue(key, out var v)`, `x is Foo f`) get no condition or negation mutants in mutate.net.
 - Results are cached in `.mutate/mutate-cache.json`; `--no-result-cache` runs every mutant again.
 - A Stryker inline comment (`// Stryker disable ...`) is not read; use `// mutate-disable-next-line`.

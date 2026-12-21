@@ -8,7 +8,7 @@ namespace MutateNet.CSharp.Mutators;
 
 /// <summary>
 /// Removes statements (calls, assignments, increments, awaits, <c>return;</c>, <c>throw</c>, <c>break</c>,
-/// <c>continue</c>) and swaps <c>break</c> and <c>continue</c> inside loops.
+/// <c>continue</c>, <c>yield return</c>, <c>yield break</c>, <c>goto</c>) and swaps <c>break</c> and <c>continue</c> inside loops.
 /// </summary>
 internal sealed class StatementMutator : IMutator
 {
@@ -20,14 +20,21 @@ internal sealed class StatementMutator : IMutator
     private static readonly MutatorDescriptor s_removeContinue = new("statement.remove-continue", "statement", "remove continue");
     private static readonly MutatorDescriptor s_breakToContinue = new("statement.break-to-continue", "statement", "break → continue");
     private static readonly MutatorDescriptor s_continueToBreak = new("statement.continue-to-break", "statement", "continue → break");
+    private static readonly MutatorDescriptor s_removeYieldReturn = new("statement.remove-yield-return", "statement", "remove yield return");
+    private static readonly MutatorDescriptor s_removeYieldBreak = new("statement.remove-yield-break", "statement", "remove yield break");
+    private static readonly MutatorDescriptor s_removeGoto = new("statement.remove-goto", "statement", "remove goto");
 
     public IReadOnlyList<MutatorDescriptor> Descriptors { get; } =
-        [s_removeVoidCall, s_removeExpression, s_removeReturn, s_removeThrow, s_removeBreak, s_removeContinue, s_breakToContinue, s_continueToBreak];
+        [
+            s_removeVoidCall, s_removeExpression, s_removeReturn, s_removeThrow, s_removeBreak, s_removeContinue, s_breakToContinue,
+            s_continueToBreak, s_removeYieldReturn, s_removeYieldBreak, s_removeGoto,
+        ];
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } =
     [
         SyntaxKind.ExpressionStatement, SyntaxKind.ReturnStatement, SyntaxKind.ThrowStatement,
-        SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement,
+        SyntaxKind.BreakStatement, SyntaxKind.ContinueStatement, SyntaxKind.YieldReturnStatement, SyntaxKind.YieldBreakStatement,
+        SyntaxKind.GotoStatement,
     ];
 
     public bool RequiresTypeCheck => false;
@@ -68,6 +75,18 @@ internal sealed class StatementMutator : IMutator
                     output.Add(new(node, Block(), s_removeBreak.Id, s_removeBreak.Description));
                 }
 
+                break;
+
+            case YieldStatementSyntax when node.IsKind(SyntaxKind.YieldReturnStatement):
+                output.Add(new(node, Block(), s_removeYieldReturn.Id, s_removeYieldReturn.Description));
+                break;
+
+            case YieldStatementSyntax when KeepsFlowValid(node, model, cancellationToken):
+                output.Add(new(node, Block(), s_removeYieldBreak.Id, s_removeYieldBreak.Description));
+                break;
+
+            case GotoStatementSyntax when node.IsKind(SyntaxKind.GotoStatement) && KeepsFlowValid(node, model, cancellationToken):
+                output.Add(new(node, Block(), s_removeGoto.Id, s_removeGoto.Description));
                 break;
 
             case ContinueStatementSyntax:
@@ -168,8 +187,9 @@ internal sealed class StatementMutator : IMutator
                     node = parent;
                     continue;
                 case BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or LocalFunctionStatementSyntax:
+                    // An iterator may run off its end, whatever it returns.
                     return model.GetDeclaredSymbol(parent, cancellationToken) is IMethodSymbol method
-                        && IsVoidLike(method)
+                        && (IsVoidLike(method) || method.IsIterator)
                         && !method.Parameters.Any(p => p.RefKind == RefKind.Out);
                 default:
                     return false; // switch sections, lambdas and anything else

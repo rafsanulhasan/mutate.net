@@ -90,9 +90,21 @@ internal static partial class MutantGenerator
 
     private static bool IsPlaceable(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken) =>
         !PlacementGuards.IsInConstantContext(node)
-        // A block keeps its declarations in its own scope, so switching it duplicates none of them.
-        && (node is BlockSyntax || !PlacementGuards.DeclaresVariables(node))
+        && !DeclaresOutsideItsScope(node)
         && !PlacementGuards.IsInExpressionTree(node, model, cancellationToken);
+
+    /// <summary>
+    /// True when switching the node would put a declaration in two branches, or hide it from code that follows. A
+    /// block keeps its declarations in its own scope, and so do a switch's arms and sections: only its governing
+    /// expression can leak one.
+    /// </summary>
+    private static bool DeclaresOutsideItsScope(SyntaxNode node) => node switch
+    {
+        BlockSyntax => false,
+        SwitchExpressionSyntax switchExpression => PlacementGuards.DeclaresVariables(switchExpression.GoverningExpression),
+        SwitchStatementSyntax switchStatement => PlacementGuards.DeclaresVariables(switchStatement.Expression),
+        _ => PlacementGuards.DeclaresVariables(node),
+    };
 
     private static GeneratedMutation? TryCreate(MutationCandidate candidate, bool requiresTypeCheck, SemanticModel model, CancellationToken cancellationToken)
     {

@@ -21,10 +21,15 @@ public sealed class MutatorTests
     [InlineData("return a * b;", "arith.mul-to-div")]
     [InlineData("return a / b;", "arith.div-to-mul")]
     [InlineData("return a % b;", "arith.mod-to-mul")]
-    [InlineData("return a << b;", "bit.shl-to-shr")]
+    [InlineData("return a << b;", "bit.shl-to-shr", "bit.shl-to-ushr")]
+    [InlineData("return a >>> b;", "bit.ushr-to-shl", "bit.ushr-to-shr")]
     [InlineData("return a & b;", "bit.and-to-or")]
-    public void Arithmetic_and_bitwise_operators_are_swapped(string body, string expected) =>
-        Assert.Equal([expected], MutatorIds(body));
+    [InlineData("return a ^ b;", "bit.xor-to-and", "bit.xor-to-not")]
+    [InlineData("return +a;", "unary.plus-to-minus")]
+    [InlineData("return -1;", "unary.remove-negate")]
+    [InlineData("return checked(a + b);", "checked.remove", "arith.plus-to-minus")]
+    public void Arithmetic_and_bitwise_operators_are_swapped(string body, params string[] expected) =>
+        Assert.Equal(expected, MutatorIds(body));
 
     [Theory]
     [InlineData("return a < b;", new[] { "rel.lt-to-le", "rel.lt-to-ge" })]
@@ -33,6 +38,10 @@ public sealed class MutatorTests
     [InlineData("return a != b;", new[] { "eq.ne-to-eq" })]
     public void Relational_operators_get_boundary_and_negation_mutants(string body, string[] expected) =>
         Assert.Equal(expected, MutatorIds(body, "bool"));
+
+    [Fact]
+    public void Xor_on_bools_becomes_equality() =>
+        Assert.Equal(["bit.xor-to-and", "logic.xor-to-eq"], MutatorIds("return x ^ y;", "bool", "bool x, bool y"));
 
     [Fact]
     public void Logical_operators_and_negation_are_mutated() =>
@@ -67,6 +76,29 @@ public sealed class MutatorTests
     public void Linq_swaps_without_a_matching_overload_are_dropped() =>
         // Any() has no parameterless All() counterpart.
         Assert.Empty(MutatorIds("return xs.Any();", "bool", "IEnumerable<int> xs"));
+
+    [Theory]
+    [InlineData("a &= b;", "assign.and-to-or", "assign.and-to-xor")]
+    [InlineData("a |= b;", "assign.or-to-and", "assign.or-to-xor")]
+    [InlineData("a ^= b;", "assign.xor-to-and", "assign.xor-to-or")]
+    [InlineData("a >>= b;", "assign.shr-to-shl", "assign.shr-to-ushr")]
+    public void Bitwise_compound_assignments_get_both_other_operators(string statement, params string[] expected) =>
+        Assert.Equal(expected, MutatorIds(statement + " return a;").Where(id => id.StartsWith("assign.", StringComparison.Ordinal)));
+
+    [Fact]
+    public void String_null_or_empty_checks_lose_one_part() =>
+        Assert.Equal(
+            ["string.isnullor-to-null-check", "string.isnullorempty-to-empty-check", "string.isnullor-to-null-check",
+                "string.isnullorwhitespace-to-isnullorempty", "string.isnullorwhitespace-to-blank-check"],
+            MutatorIds("return string.IsNullOrEmpty(s) || string.IsNullOrWhiteSpace(s);", "bool", "string? s")
+                .Where(id => id.StartsWith("string.", StringComparison.Ordinal)));
+
+    [Fact]
+    public void Trim_substring_and_element_at_on_strings_become_constants() =>
+        Assert.Equal(
+            ["string.trim-to-empty", "string.substring-to-empty", "string.elementat-to-nul"],
+            MutatorIds("return s.Trim() + s.Substring(1) + s.ElementAt(0);", "string", "string s")
+                .Where(id => id.StartsWith("string.", StringComparison.Ordinal)));
 
     [Fact]
     public void Compound_assignments_and_increments_are_mutated() =>

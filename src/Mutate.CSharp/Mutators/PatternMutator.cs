@@ -7,8 +7,9 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 namespace MutateNet.CSharp.Mutators;
 
 /// <summary>
-/// <c>x is P</c> ↔ <c>x is not P</c>, and <c>or</c> ↔ <c>and</c> between patterns. The whole <c>is</c> expression is
-/// switched, since a pattern itself has to be constant.
+/// <c>x is P</c> ↔ <c>x is not P</c>, <c>or</c> ↔ <c>and</c> between patterns, and the relational patterns
+/// (<c>&lt; 5</c>, <c>&gt;= 0</c>, ...) of <c>is</c> expressions, switch expressions and switch statements. A pattern
+/// has to be constant, so the whole <c>is</c> expression, switch expression or switch statement is switched.
 /// </summary>
 internal sealed class PatternMutator : IMutator
 {
@@ -17,43 +18,134 @@ internal sealed class PatternMutator : IMutator
     private static readonly MutatorDescriptor s_orToAnd = new("pattern.or-to-and", "pattern", "P or Q → P and Q");
     private static readonly MutatorDescriptor s_andToOr = new("pattern.and-to-or", "pattern", "P and Q → P or Q");
 
-    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [s_negate, s_removeNot, s_orToAnd, s_andToOr];
+    private readonly record struct RelationalRule(SyntaxKind Token, MutatorDescriptor Descriptor);
 
-    public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.IsPatternExpression];
+    // The same boundary and opposite changes as the relational operators get.
+    private static readonly Dictionary<SyntaxKind, RelationalRule[]> s_relational = new()
+    {
+        [SyntaxKind.LessThanToken] =
+        [
+            new(SyntaxKind.LessThanEqualsToken, new("pattern.lt-to-le", "pattern", "is < x → is <= x")),
+            new(SyntaxKind.GreaterThanEqualsToken, new("pattern.lt-to-ge", "pattern", "is < x → is >= x")),
+        ],
+        [SyntaxKind.LessThanEqualsToken] =
+        [
+            new(SyntaxKind.LessThanToken, new("pattern.le-to-lt", "pattern", "is <= x → is < x")),
+            new(SyntaxKind.GreaterThanToken, new("pattern.le-to-gt", "pattern", "is <= x → is > x")),
+        ],
+        [SyntaxKind.GreaterThanToken] =
+        [
+            new(SyntaxKind.GreaterThanEqualsToken, new("pattern.gt-to-ge", "pattern", "is > x → is >= x")),
+            new(SyntaxKind.LessThanEqualsToken, new("pattern.gt-to-le", "pattern", "is > x → is <= x")),
+        ],
+        [SyntaxKind.GreaterThanEqualsToken] =
+        [
+            new(SyntaxKind.GreaterThanToken, new("pattern.ge-to-gt", "pattern", "is >= x → is > x")),
+            new(SyntaxKind.LessThanToken, new("pattern.ge-to-lt", "pattern", "is >= x → is < x")),
+        ],
+    };
+
+    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } =
+        [s_negate, s_removeNot, s_orToAnd, s_andToOr, .. s_relational.Values.SelectMany(r => r).Select(r => r.Descriptor)];
+
+    public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.IsPatternExpression, SyntaxKind.SwitchExpression, SyntaxKind.SwitchStatement];
 
     public bool RequiresTypeCheck => false;
 
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
-        var isPattern = (IsPatternExpressionSyntax)node;
+        switch (node)
+        {
+            case IsPatternExpressionSyntax isPattern:
+                MutateIsPattern(isPattern, model, output);
+                break;
+            case SwitchExpressionSyntax switchExpression:
+                foreach (SwitchExpressionArmSyntax arm in switchExpression.Arms)
+                {
+                    MutateInside(switchExpression, arm.Pattern, model, output);
+                }
+
+                break;
+            case SwitchStatementSyntax switchStatement:
+                foreach (CasePatternSwitchLabelSyntax label in switchStatement.Sections.SelectMany(s => s.Labels).OfType<CasePatternSwitchLabelSyntax>())
+                {
+                    MutateInside(switchStatement, label.Pattern, model, output);
+                }
+
+                break;
+        }
+    }
+
+    private static void MutateIsPattern(IsPatternExpressionSyntax isPattern, SemanticModel model, List<MutationCandidate> output)
+    {
         PatternSyntax pattern = isPattern.Pattern;
         if (pattern is UnaryPatternSyntax { OperatorToken.RawKind: (int)SyntaxKind.NotKeyword } not)
         {
             PatternSyntax inner = not.Pattern is ParenthesizedPatternSyntax parenthesized ? parenthesized.Pattern : not.Pattern;
-            output.Add(new(node, isPattern.WithPattern(inner.WithoutTrivia()).WithoutTrivia(), s_removeNot.Id, s_removeNot.Description));
+            output.Add(new(isPattern, isPattern.WithPattern(inner.WithoutTrivia()).WithoutTrivia(), s_removeNot.Id, s_removeNot.Description));
         }
         else if (pattern is not VarPatternSyntax and not DiscardPatternSyntax)
         {
             PatternSyntax negated = UnaryPattern(Token(SyntaxKind.NotKeyword).WithTrailingTrivia(Space), pattern is BinaryPatternSyntax ? ParenthesizedPattern(pattern.WithoutTrivia()) : pattern.WithoutTrivia());
-            output.Add(new(node, isPattern.WithPattern(negated).WithoutTrivia(), s_negate.Id, s_negate.Description));
+            output.Add(new(isPattern, isPattern.WithPattern(negated).WithoutTrivia(), s_negate.Id, s_negate.Description));
         }
 
-        foreach (BinaryPatternSyntax binary in pattern.DescendantNodesAndSelf().OfType<BinaryPatternSyntax>())
+        MutateInside(isPattern, pattern, model, output);
+    }
+
+    /// <summary>Swaps <c>or</c>/<c>and</c> and the relational operators inside one pattern of <paramref name="site"/>.</summary>
+    private static void MutateInside(SyntaxNode site, PatternSyntax pattern, SemanticModel model, List<MutationCandidate> output)
+    {
+        foreach (PatternSyntax inner in pattern.DescendantNodesAndSelf().OfType<PatternSyntax>())
         {
-            bool isOr = binary.IsKind(SyntaxKind.OrPattern);
-            if (isOr && (IsDisjoint(binary.Left) || IsDisjoint(binary.Right)))
+            switch (inner)
             {
-                continue; // "A or B" of constants or types would become "A and B", which never matches and does not compile
-            }
+                case BinaryPatternSyntax binary:
+                    bool isOr = binary.IsKind(SyntaxKind.OrPattern);
+                    if (isOr && !CanBecomeAnd(binary, pattern, model))
+                    {
+                        continue;
+                    }
 
-            MutatorDescriptor descriptor = isOr ? s_orToAnd : s_andToOr;
-            BinaryPatternSyntax swapped = BinaryPattern(
-                isOr ? SyntaxKind.AndPattern : SyntaxKind.OrPattern,
-                binary.Left,
-                Token(isOr ? SyntaxKind.AndKeyword : SyntaxKind.OrKeyword).WithTriviaFrom(binary.OperatorToken),
-                binary.Right);
-            output.Add(new(node, isPattern.ReplaceNode(binary, swapped).WithoutTrivia(), descriptor.Id, descriptor.Description));
+                    MutatorDescriptor descriptor = isOr ? s_orToAnd : s_andToOr;
+                    BinaryPatternSyntax swapped = BinaryPattern(
+                        isOr ? SyntaxKind.AndPattern : SyntaxKind.OrPattern,
+                        binary.Left,
+                        Token(isOr ? SyntaxKind.AndKeyword : SyntaxKind.OrKeyword).WithTriviaFrom(binary.OperatorToken),
+                        binary.Right);
+                    output.Add(new(site, site.ReplaceNode(binary, swapped).WithoutTrivia(), descriptor.Id, descriptor.Description));
+                    break;
+
+                case RelationalPatternSyntax relational when s_relational.TryGetValue(relational.OperatorToken.Kind(), out RelationalRule[]? rules):
+                    foreach (RelationalRule rule in rules)
+                    {
+                        RelationalPatternSyntax changed = relational.WithOperatorToken(Token(rule.Token).WithTriviaFrom(relational.OperatorToken));
+                        output.Add(new(site, site.ReplaceNode(relational, changed).WithoutTrivia(), rule.Descriptor.Id, rule.Descriptor.Description));
+                    }
+
+                    break;
+            }
         }
+    }
+
+    /// <summary>
+    /// "A or B" → "A and B" is a compile error when the whole pattern can then never match (two constants) or when
+    /// the two sides test unrelated types. Inside a larger pattern, two constants only make that part never match.
+    /// </summary>
+    private static bool CanBecomeAnd(BinaryPatternSyntax binary, PatternSyntax root, SemanticModel model)
+    {
+        if (HasType(binary.Left, model) || HasType(binary.Right, model))
+        {
+            return false;
+        }
+
+        PatternSyntax top = root;
+        while (top is ParenthesizedPatternSyntax parenthesized)
+        {
+            top = parenthesized.Pattern;
+        }
+
+        return top != binary || !(IsDisjoint(binary.Left) || IsDisjoint(binary.Right));
     }
 
     /// <summary>True when the pattern is (an or of) constants or types, which cannot all match one value.</summary>
@@ -65,4 +157,9 @@ internal sealed class PatternMutator : IMutator
         RecursivePatternSyntax { Type: not null } => true,
         _ => false,
     };
+
+    /// <summary>True when the pattern tests a type; "or IOException" parses as a constant but names a type.</summary>
+    private static bool HasType(PatternSyntax pattern, SemanticModel model) =>
+        pattern.DescendantNodesAndSelf().Any(n => n is TypePatternSyntax or DeclarationPatternSyntax or RecursivePatternSyntax { Type: not null }
+            || (n is ConstantPatternSyntax constant && model.GetSymbolInfo(constant.Expression).Symbol is ITypeSymbol));
 }

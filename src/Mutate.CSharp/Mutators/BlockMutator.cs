@@ -61,12 +61,13 @@ internal sealed class BlockMutator : IMutator
 
     /// <summary>
     /// Empties the body of an if, else, loop, using, lock, try, catch or finally. A body of one statement is left to
-    /// the statement mutators. When the body cannot finish (it returns or throws), emptying it must not open a
+    /// the statement mutators, unless it returns a value. When the body cannot finish (it returns or throws), emptying it must not open a
     /// path the compiler rejects.
     /// </summary>
     private static void MutateInnerBlock(BlockSyntax body, SemanticModel model, List<MutationCandidate> output)
     {
-        if (body.Statements.Count == 1 && body.Statements[0] is ExpressionStatementSyntax or ReturnStatementSyntax
+        // "return value;" gets no statement mutant of its own, so its block is the only way to skip it.
+        if (body.Statements.Count == 1 && body.Statements[0] is ExpressionStatementSyntax or ReturnStatementSyntax { Expression: null }
             or ThrowStatementSyntax or BreakStatementSyntax or ContinueStatementSyntax or YieldStatementSyntax)
         {
             return;

@@ -350,33 +350,69 @@ public static class MutationEngine
         return alone.Length > 0 ? alone : all;
     }
 
-    /// <summary>The mutants among <paramref name="ids"/> whose member fails to compile when each is the only one placed.</summary>
+    /// <summary>
+    /// The mutants among <paramref name="ids"/> whose member fails to compile when each is the only one placed. When
+    /// none does, but the others still fail together (two mutants that are never active at once can still break the
+    /// compiler's flow analysis together: "if (true)" and an emptied "{ return; }" leave a variable unassigned),
+    /// they are added one at a time and each one that makes the member fail is returned.
+    /// </summary>
     private static int[] FailingAlone(CSharpMutationResult result, int treeIndex, int[] ids, CancellationToken cancellationToken)
     {
-        RollbackState state = result.State;
-        SyntaxTree original = state.AllTrees[state.Targets[treeIndex]];
-        SyntaxTree placedTree = state.PlacedTrees[treeIndex]!;
         var failing = new List<int>();
         foreach (int id in ids)
         {
-            List<(int Id, GeneratedMutation Mutation)> only = [.. state.Placed[treeIndex].Where(p => p.Id == id)];
-            if (only.Count == 0 || PlaceTree(original, only, [], cancellationToken) is not { } single)
-            {
-                continue;
-            }
-
-            SemanticModel model = result.Compilation.ReplaceSyntaxTree(placedTree, single).GetSemanticModel(single);
-            SyntaxNode? site = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).FirstOrDefault();
-            SyntaxNode? member = site?.AncestorsAndSelf().FirstOrDefault(n =>
-                n is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
-            if (member is not null
-                && model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error))
+            if (MemberFails(result, treeIndex, [id], cancellationToken) == true)
             {
                 failing.Add(id);
             }
         }
 
+        if (failing.Count > 0)
+        {
+            return [.. failing];
+        }
+
+        int[] all = [.. ids.Order()];
+        if (all.Length < 2 || MemberFails(result, treeIndex, all, cancellationToken) != true)
+        {
+            return [];
+        }
+
+        var kept = new List<int>();
+        foreach (int id in all)
+        {
+            kept.Add(id);
+            if (MemberFails(result, treeIndex, kept, cancellationToken) == true)
+            {
+                kept.RemoveAt(kept.Count - 1);
+                failing.Add(id);
+            }
+        }
+
         return [.. failing];
+    }
+
+    /// <summary>
+    /// Whether the member that holds <paramref name="ids"/> has compile errors when only they are placed, or null when
+    /// they cannot be placed alone.
+    /// </summary>
+    private static bool? MemberFails(CSharpMutationResult result, int treeIndex, IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    {
+        RollbackState state = result.State;
+        SyntaxTree original = state.AllTrees[state.Targets[treeIndex]];
+        SyntaxTree placedTree = state.PlacedTrees[treeIndex]!;
+        List<(int Id, GeneratedMutation Mutation)> only = [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))];
+        if (only.Count == 0 || PlaceTree(original, only, [], cancellationToken) is not { } single)
+        {
+            return null;
+        }
+
+        SemanticModel model = result.Compilation.ReplaceSyntaxTree(placedTree, single).GetSemanticModel(single);
+        SyntaxNode? site = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).FirstOrDefault();
+        SyntaxNode? member = site?.AncestorsAndSelf().FirstOrDefault(n =>
+            n is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
+        return member is not null
+            && model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error);
     }
 
     private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, GeneratedMutation mutation)
