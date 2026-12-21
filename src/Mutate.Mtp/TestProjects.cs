@@ -42,8 +42,7 @@ public static class TestProjects
     /// </summary>
     public static async Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
-        // -getProperty without -t only evaluates the project: the build would be skipped and a stale or missing
-        // TargetPath returned, so the Build target is named explicitly.
+        // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path.
         var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath" };
         args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
         (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);

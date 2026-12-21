@@ -91,6 +91,7 @@ type listedPackage struct {
 	XTestGoFiles []string
 	Export       string
 	DepOnly      bool
+	ImportMap    map[string]string
 	Error        *struct{ Err string }
 }
 
@@ -123,7 +124,7 @@ type packageJSON struct {
 
 func listPackages(o options) ([]listedPackage, error) {
 	cmd := exec.Command(o.goTool, "list", "-e", "-deps", "-export",
-		"-json=ImportPath,Name,Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,Export,DepOnly,Error", "./...")
+		"-json=ImportPath,Name,Dir,GoFiles,CgoFiles,TestGoFiles,XTestGoFiles,Export,DepOnly,ImportMap,Error", "./...")
 	cmd.Dir = o.root
 	cmd.Env = append(os.Environ(), "GOWORK=off")
 	var stderr bytes.Buffer
@@ -187,6 +188,7 @@ func instrument(o options) (map[string]any, error) {
 		}
 		return os.Open(file)
 	}
+	imports := newImporter(fset, lookup, packages)
 	for _, p := range packages {
 		if p.DepOnly {
 			continue
@@ -227,7 +229,7 @@ func instrument(o options) (map[string]any, error) {
 			sources[f] = source
 		}
 		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
-		config := types.Config{Importer: importer.ForCompiler(fset, "gc", lookup), Error: func(error) {}}
+		config := types.Config{Importer: imports, Error: func(error) {}}
 		pkg, _ := config.Check(p.ImportPath, fset, parsed, info)
 		for i, f := range parsed {
 			name := p.GoFiles[i]
@@ -350,3 +352,95 @@ func main() {
 		os.Exit(2)
 	}
 }
+
+// fallbackImporter reads compiled export data and, when the installed Go writes a format newer than this
+// engine was built to read, type-checks the imported packages from their sources (which go list already
+// found) instead. Slower, but it works with any Go version, so the engine need not match the user's Go.
+type fallbackImporter struct {
+	gc       types.Importer
+	source   *sourceImporter
+	fallBack bool
+}
+
+func newImporter(fset *token.FileSet, lookup importer.Lookup, packages []listedPackage) *fallbackImporter {
+	listed := map[string]*listedPackage{}
+	for i := range packages {
+		listed[packages[i].ImportPath] = &packages[i]
+	}
+	return &fallbackImporter{
+		gc:     importer.ForCompiler(fset, "gc", lookup),
+		source: &sourceImporter{fset: fset, listed: listed, checked: map[string]*types.Package{}},
+	}
+}
+
+func (f *fallbackImporter) Import(importPath string) (*types.Package, error) {
+	if !f.fallBack {
+		pkg, err := importGC(f.gc, importPath)
+		if err == nil {
+			return pkg, nil
+		}
+		if !strings.Contains(err.Error(), "export data version") {
+			return nil, err
+		}
+		f.fallBack = true
+	}
+	return f.source.Import(importPath)
+}
+
+func importGC(gc types.Importer, importPath string) (pkg *types.Package, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("%v", r)
+		}
+	}()
+	return gc.Import(importPath)
+}
+
+// sourceImporter type-checks packages from the files go list reported, dependencies first, ignoring type
+// errors (cgo files are left out), and keeps each one for the next importer.
+type sourceImporter struct {
+	fset    *token.FileSet
+	listed  map[string]*listedPackage
+	checked map[string]*types.Package
+}
+
+func (s *sourceImporter) Import(importPath string) (*types.Package, error) {
+	if importPath == "unsafe" {
+		return types.Unsafe, nil
+	}
+	if pkg, ok := s.checked[importPath]; ok {
+		return pkg, nil
+	}
+	p, ok := s.listed[importPath]
+	if !ok {
+		return nil, fmt.Errorf("package %s was not listed", importPath)
+	}
+	var files []*ast.File
+	for _, name := range p.GoFiles {
+		f, err := parser.ParseFile(s.fset, filepath.Join(p.Dir, name), nil, parser.SkipObjectResolution)
+		if err != nil {
+			return nil, err
+		}
+		files = append(files, f)
+	}
+	config := types.Config{
+		Importer:         importerFunc(func(path string) (*types.Package, error) { return s.Import(mapped(p, path)) }),
+		Error:            func(error) {},
+		IgnoreFuncBodies: true,
+		FakeImportC:      true,
+	}
+	pkg, _ := config.Check(importPath, s.fset, files, nil)
+	s.checked[importPath] = pkg
+	return pkg, nil
+}
+
+func mapped(p *listedPackage, importPath string) string {
+	if actual, ok := p.ImportMap[importPath]; ok {
+		return actual
+	}
+	return importPath
+}
+
+type importerFunc func(string) (*types.Package, error)
+
+func (f importerFunc) Import(importPath string) (*types.Package, error) { return f(importPath) }

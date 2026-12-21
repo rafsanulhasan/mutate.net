@@ -35,7 +35,7 @@
     <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(PyCoreDirectory)" />
     <Touch Files="$(PyCoreBinary)" />
   </Target>
-  <Target Name="IncludePyCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildPyCore">
+  <Target Name="IncludePyCore" BeforeTargets="AssignTargetPaths" Condition="'$(MutateNativeRoot)' == ''" AfterTargets="BuildPyCore">
     <ItemGroup>
       <None Include="$(PyCoreBinary)" Condition="Exists('$(PyCoreBinary)')"
             Link="python\native\$(NETCoreSdkRuntimeIdentifier)\$(PyCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

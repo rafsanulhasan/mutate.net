@@ -6,9 +6,14 @@
     <AssemblyName>dotnet-mutate</AssemblyName>
     <PackAsTool>true</PackAsTool>
     <ToolCommandName>dotnet-mutate</ToolCommandName>
+    <IsPackable>true</IsPackable>
     <PackageId>dotnet-mutate</PackageId>
-    <Description>mutate.net as a .NET tool: fast mutation testing for C#. Run it with 'dotnet mutate'.</Description>
-    <PackageTags>mutation-testing;testing;roslyn;csharp</PackageTags>
+    <Description>Fast mutation testing for C#, JavaScript/TypeScript, Rust, Go and Python. Run it with 'dotnet mutate run'.</Description>
+    <PackageTags>mutation-testing;mutation;testing;roslyn;csharp;dotnet-tool;javascript;typescript;rust;go;python</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageReleaseNotes>https://github.com/rafsanulhasan/mutate.net/releases</PackageReleaseNotes>
+    <!-- Roslyn's satellite resources for 13 languages would triple the package; the tool's messages are English. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- A run is a short-lived process: PGO instrumentation costs more at start than it pays back. -->
     <TieredPGO>false</TieredPGO>
     <ServerGarbageCollector>true</ServerGarbageCollector>
@@ -16,5 +21,17 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Mutate.Cli\Mutate.Cli.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+  </ItemGroup>
+
+  <!--
+    A release package carries the native engines for every platform, not only the one it was packed on:
+    build/pack.sh cross-builds them into a folder laid out as <language>/native/<rid>/<engine> and passes it as
+    MutateNativeRoot. The language projects then skip their own host-only engine.
+  -->
+  <ItemGroup Condition="'$(MutateNativeRoot)' != ''">
+    <None Include="$(MutateNativeRoot)/**/*" Link="%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

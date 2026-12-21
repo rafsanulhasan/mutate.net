@@ -1,0 +1,81 @@
+name: Release
+
+# Publishes dotnet-mutate to nuget.org with Trusted Publishing: GitHub's OIDC token is exchanged for a
+# one-hour API key, so no NuGet key is stored in the repository.
+# nuget.org policy: owner rafsanulhasan, repository mutate.net, workflow file release.yml.
+# Repository secret NUGET_USER: the nuget.org profile name (not the email address).
+# The version comes from Directory.Build.props (VersionPrefix/VersionSuffix).
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Push the package to nuget.org (off packs only)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  pack-and-publish:
+    name: Pack and publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets NuGet/login request the OIDC token
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-go@v5
+        with:
+          # The newest Go, so the engine reads current export data directly (older Go writes older formats).
+          go-version: stable
+          cache: false
+
+      - uses: actions/setup-python@v5 # cargo-zigbuild runs Zig from the ziglang Python package
+        with:
+          python-version: '3.13'
+
+      - name: Set up Rust cross-compilation (cargo-zigbuild and Zig)
+        run: |
+          rustup update stable
+          rustup default stable
+          pip install ziglang
+          cargo install --locked cargo-zigbuild
+
+      - name: Pack with the engines for every platform
+        run: build/pack.sh artifacts/package
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-mutate-nupkg
+          path: artifacts/package/*.nupkg
+
+      - name: NuGet login (OIDC to a temporary API key)
+        if: github.event_name == 'push' || inputs.publish
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to nuget.org
+        if: github.event_name == 'push' || inputs.publish
+        run: dotnet nuget push "artifacts/package/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate

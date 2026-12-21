@@ -6,7 +6,7 @@ each mutant, keeps test hosts warm and reuses results across runs. C# is built o
 TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
-> **Status: milestone 9 (alpha).** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: 1.0.0-preview1.** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
@@ -14,6 +14,22 @@ Python on tree-sitter and pytest. All of them sit behind the same language-neutr
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
+
+## Install
+
+mutate.net ships on NuGet as the `dotnet-mutate` .NET tool (needs the .NET 10 or .NET 11 runtime). The package
+carries the native engines for Windows x64, Linux x64/arm64 and macOS x64/arm64 (Go also on Windows arm64).
+
+```powershell
+dotnet tool install --global dotnet-mutate --prerelease
+dotnet mutate run --project src/MyLib/MyLib.csproj
+```
+
+Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
+
+Releases are published by the [Release workflow](.github/workflows/release.yml) with nuget.org Trusted Publishing
+(no stored API key): push a `v*` tag or run it by hand. To build the package locally, run `build/pack.sh`
+(it cross-builds the engines for every platform; see the script for what it needs).
 
 ## Quick start
 

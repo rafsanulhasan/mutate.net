@@ -23,9 +23,23 @@ public static class CliApp
     /// <summary>Exit code for bad arguments.</summary>
     public const int UsageError = 2;
 
-    /// <summary>The tool's version.</summary>
+    /// <summary>The tool's version, written the way NuGet shows the package's version.</summary>
     public static string Version { get; } =
-        typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
+        NormalizeVersion(typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0");
+
+    /// <summary>
+    /// Applies NuGet's normalization: drops build metadata and a fourth version part that is zero,
+    /// so 1.0.0.0-preview2+abc becomes 1.0.0-preview2.
+    /// </summary>
+    internal static string NormalizeVersion(string version)
+    {
+        string withoutMetadata = version.Split('+')[0];
+        int dash = withoutMetadata.IndexOf('-', StringComparison.Ordinal);
+        string numbers = dash < 0 ? withoutMetadata : withoutMetadata[..dash];
+        string suffix = dash < 0 ? "" : withoutMetadata[dash..];
+        string[] parts = numbers.Split('.');
+        return parts.Length == 4 && parts[3] == "0" ? string.Join('.', parts[..3]) + suffix : withoutMetadata;
+    }
 
     /// <summary>Runs a command line and returns the exit code.</summary>
     public static async Task<int> RunAsync(string[] args, string commandName, TextWriter output, TextWriter error, CancellationToken cancellationToken)
