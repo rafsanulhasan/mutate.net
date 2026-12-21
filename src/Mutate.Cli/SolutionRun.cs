@@ -30,7 +30,11 @@ internal static class SolutionRun
         TextWriter Error,
         DateTimeOffset StartedAt,
         long Start,
-        IlMutationMode IlMutation = IlMutationMode.Off);
+        IlMutationMode IlMutation = IlMutationMode.Off)
+    {
+        /// <summary>The run's record, for the end-of-run summary and exit code.</summary>
+        public RunRecord Run { get; init; } = new(Output);
+    }
 
     /// <summary>A project to mutate and what the run learned about it.</summary>
     private sealed class Target(string path, string folder)
@@ -239,7 +243,14 @@ internal static class SolutionRun
 
         Func<ReportProject, string, string?> readSource = (project, file) => generated.TryGetValue(file, out string? text) ? text : CliApp.ReadSource(project, file);
         List<string> reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken, readSource).ConfigureAwait(false);
+        context.Run.Report = report;
+        context.Run.ReportPaths = reportPaths;
+        context.Run.Testing = testing;
         WriteSummary(context, targets, report, reportPaths, testing);
+        if (options.Reporters.Contains(GitHubReporter.Name))
+        {
+            GitHubReporter.WriteAnnotations(report, context.Output, Environment.GetEnvironmentVariable);
+        }
         if (options.Reporters.Contains("dashboard"))
         {
             DashboardConfig dashboard = context.Config.Dashboard ?? new DashboardConfig();
@@ -270,13 +281,7 @@ internal static class SolutionRun
             return CliApp.Failure;
         }
 
-        if (options.Thresholds.Breaks(report.Score.Score))
-        {
-            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {options.Thresholds.Break}%. Exiting with code {CliApp.ScoreBelowBreak}."));
-            return CliApp.ScoreBelowBreak;
-        }
-
-        return CliApp.Success;
+        return context.Run.ScoreExitCode(report, options.Thresholds, error);
     }
 
     /// <summary>
@@ -471,6 +476,7 @@ internal static class SolutionRun
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
+            Completion = context.Run.Completion,
         };
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);

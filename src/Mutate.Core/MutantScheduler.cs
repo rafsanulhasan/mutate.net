@@ -36,6 +36,12 @@ public sealed class SchedulerOptions
 
     /// <summary>The status reason given to mutants <see cref="InScope"/> leaves out.</summary>
     public string OutOfScopeReason { get; init; } = "Out of scope for this run.";
+
+    /// <summary>
+    /// The run's completion state: code that stops before every mutant is tested (a budget, for example) marks it
+    /// incomplete here, so the CLI exits with its incomplete-run code. Null when nobody needs to know.
+    /// </summary>
+    public RunCompletion? Completion { get; init; }
 }
 
 /// <summary>Progress after each tested mutant.</summary>
