@@ -12,7 +12,8 @@ namespace MutateNet.CSharp.Mutators;
 /// task is still running at the await, so each direction gets a runtime helper that settles both:
 /// <list type="bullet">
 /// <item><c>x.ConfigureAwait(false)</c> → resume on the caller's context: the await fails once its task completes,
-/// as it would deadlock a caller blocking on a single-threaded context (<c>MutantAwait.ResumeOnCapturedContext</c>).</item>
+/// as it would deadlock a caller blocking on a single-threaded context (<c>MutantAwait.ResumeOnCapturedContext</c>).
+/// Off by default: it is killed by being reached.</item>
 /// <item><c>x.ConfigureAwait(true)</c> → resume off the caller's context: with a context captured, the code after
 /// the await always runs on the thread pool, never inline on the context; without one, it awaits as the original
 /// does (<c>MutantAwait.ResumeOffCapturedContext</c>).</item>
@@ -21,7 +22,12 @@ namespace MutateNet.CSharp.Mutators;
 internal sealed class AsyncMutator : IMutator
 {
     private static readonly MutatorDescriptor s_capture = new(
-        "async.configure-await-capture", "async", "ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock)");
+        "async.configure-await-capture", "async", "ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock)")
+    {
+        // Any test that reaches the await kills it, also when the same change made by hand passes every test, so by
+        // default it would count as caught what no test checks.
+        OptIn = true,
+    };
 
     private static readonly MutatorDescriptor s_release = new(
         "async.configure-await-release", "async", "ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)");

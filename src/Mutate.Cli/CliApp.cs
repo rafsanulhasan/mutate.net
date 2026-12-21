@@ -153,6 +153,8 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
+              --include-mutator <id>    C#: turn on a mutator that is off by default (list-mutators marks them), such
+                                        as async.configure-await-capture. Repeatable; --exclude-mutator wins.
               --il <mode>               C#: off (default), generated (also mutate source-generated and other
                                         generated code in IL, after the build) or all (mutate every method in IL
                                         instead of in source). IL mutators are the il.* ids.
@@ -316,7 +318,7 @@ public static class CliApp
         int width = mutators.Max(m => m.Id.Length);
         foreach (MutatorDescriptor descriptor in mutators)
         {
-            output.WriteLine($"{descriptor.Id.PadRight(width)}  {descriptor.Description}");
+            output.WriteLine($"{descriptor.Id.PadRight(width)}  {descriptor.Description}{(descriptor.OptIn ? " [off by default: --include-mutator]" : "")}");
         }
 
         return Success;
@@ -1017,6 +1019,7 @@ public static class CliApp
             IncludeFiles = [.. globs.Where(g => !g.StartsWith('!'))],
             ExcludeFiles = [.. globs.Where(g => g.StartsWith('!')).Select(g => g[1..])],
             ExcludeMutators = [.. config.ExcludeMutators, .. commandLine.Values("--exclude-mutator")],
+            IncludeMutators = [.. config.IncludeMutators, .. commandLine.Values("--include-mutator")],
         };
 
         var properties = new Dictionary<string, string>(config.MSBuildProperties, StringComparer.OrdinalIgnoreCase);

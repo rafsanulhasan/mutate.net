@@ -37,6 +37,9 @@ public sealed class MutateConfig
     /// <summary>Mutator ids or <c>group.*</c> patterns to skip.</summary>
     public List<string> ExcludeMutators { get; set; } = [];
 
+    /// <summary>For C#: mutator ids or <c>group.*</c> patterns to turn on that are off by default.</summary>
+    public List<string> IncludeMutators { get; set; } = [];
+
     /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
     public List<string> TestProjects { get; set; } = [];
 
