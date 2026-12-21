@@ -5,8 +5,7 @@
 #
 # Needs: the .NET 11 SDK, Node.js (npm), Go, and Rust with cargo-zigbuild and Zig
 # (cargo install cargo-zigbuild; pip install ziglang). Rust targets are added with rustup as needed.
-# Then publish with:
-#   dotnet nuget push artifacts/package/dotnet-mutate.*.nupkg --source https://api.nuget.org/v3/index.json --api-key <key>
+# Releases are pushed to nuget.org by .github/workflows/release.yml (Trusted Publishing), which runs this script.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
