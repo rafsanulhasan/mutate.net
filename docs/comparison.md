@@ -2,7 +2,8 @@
 
 How mutate.net compares with the other mutation testing tools for .NET on NuGet, and with StrykerJS for
 JavaScript/TypeScript: what each tool is, which mutators it has, how fast it runs on the same projects, and what
-mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0-preview3.
+mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0-preview3; mutate.net was measured
+again with 1.0.0-preview5 on the same machine (rows marked preview5), and the feature table shows what preview5 added.
 
 ## Summary
 
@@ -11,11 +12,14 @@ mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0
 - **Of the other C# engines, two failed on Mutate.Core** (FrameShift, stryker-netx) and Walker covered only 105
   mutants in 5 minutes. Faultify does not run on Linux and has had no release since 2021. The rest are wrappers
   around Stryker.NET, a report reader, an LLM test generator and an F#-only tool.
-- **StrykerJS was faster than mutate.net on both JavaScript samples on this machine**: 4.1 s against 9.0 s on Vitest
-  and 8.1 s against 10.3 s on Jest. Almost all of the Vitest gap is two infinite-loop mutants that mutate.net waits
-  out until its 5 s timeout, while StrykerJS stops them early with a hit counter (idea 1 below).
-- **mutate.net has the most C# mutators** (140 ids against Stryker.NET's 26). For JavaScript it has 58 ids against
-  StrykerJS's 18 mutators, but has no regex mutator, which StrykerJS has.
+- **StrykerJS was faster than mutate.net 1.0.0-preview3 on both JavaScript samples on this machine**: 4.1 s against
+  9.0 s on Vitest and 8.1 s against 10.3 s on Jest, because of two infinite-loop mutants that mutate.net waited out
+  until its 5 s timeout. preview5 added a hit limit (idea 1 below): 4.8 s on Vitest and 4.4 s on Jest.
+- **mutate.net has the most C# mutators** (227 ids in preview5, plus 37 IL mutators, against Stryker.NET's 26).
+  For JavaScript it has 72 ids against StrykerJS's 18 mutators, regex mutators included since preview5.
+- **preview5 adopted the five top ideas** below (hit limit, thresholds, the Stryker report format, JS regex
+  mutators, solution-wide runs) and added an own dashboard, IL mutation of generated code, a portable incremental
+  file and a test filter.
 
 ## How it was measured
 
@@ -47,13 +51,15 @@ mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0
 | Project | Tool | Mutants | Killed | Wall time | CPU time | Peak memory | Processes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Calculator | **mutate.net 1.0.0-preview3** | 29 | 15 | **6.9 s** | 8.7 s | 419 MB | 7 |
+| Calculator, with `Power` added in preview5 | mutate.net 1.0.0-preview5 | 41 | 22 | 7.9 s | 10.4 s | 440 MB | 6 |
 | Calculator | Stryker.NET 5.2.0, MTP runner | 26 (14 tested) | 9 | 11.1 s | 13.3 s | 369 MB | 14 |
 | Calculator | Walker 0.1.0-preview.3 | 5 | 2 | 13.7 s | 15.2 s | 512 MB | 31 |
 | Calculator | Stryker.NET 5.2.0, VSTest runner | 26 (14 tested) | 9 | 14.3 s | 21.7 s | 560 MB | 23 |
 | Calculator | StrykerRunner 1.2.0 (runs Stryker.NET 5.2.0) | 26 (14 tested) | 9 | 15.6 s | 24.2 s | 641 MB | 26 |
 | Calculator | stryker-netx 3.3.13 | 26 (15 tested) | 8 | 25.2 s | 35.5 s | 833 MB | 19 |
 | Calculator | FrameShift 0.29.168, with its build | 45 | 28 | 25.4 s | 36.2 s | 299 MB | 47 |
-| Mutate.Core | **mutate.net 1.0.0-preview3** | 611 | 281 | **25.7 s** | 44.5 s | 2.23 GB | 7 |
+| Mutate.Core | **mutate.net 1.0.0-preview5** | 657 | 312 | **24.3 s** | 33.6 s | 723 MB | 7 |
+| Mutate.Core | mutate.net 1.0.0-preview3 | 611 | 281 | 25.7 s | 44.5 s | 2.23 GB | 7 |
 | Mutate.Core | Stryker.NET 5.2.0, MTP runner | 592 (459 scored) | 173 | 53.1 s | 87.0 s | 4.71 GB | 16 |
 | Mutate.Core | Walker 0.1.0-preview.3 (one run) | 105 | 46 | 315.5 s | 404.9 s | 676 MB | 621 |
 | Mutate.Core | FrameShift 0.29.168 | 746, none built | 0 | failed | | | |
@@ -63,20 +69,29 @@ mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0
   72 as ignored ("block already covered"), and scored 459. mutate.net scored all 611 that it created.
 - FrameShift spent about 0.5 s per mutant (one recompile and one test host per mutant, mostly one at a time).
   Walker spent about 2.7 s per mutant (a full `dotnet build` for each).
+- **preview5:** on Mutate.Core at the same commit, preview5 makes 657 mutants (the new C# mutators) and still
+  finishes faster than preview3, with a third of the memory, since test sandboxes are now hard links: 2.2× faster
+  than Stryker.NET. The Calculator sample gained a `Power` method with an endless-loop mutant for the hit limit, so
+  its preview5 row is not the same project as the others.
 - With 4 cores, the gap to Stryker.NET on Mutate.Core (2.1×) is smaller than on the 8-core machine (2.7×).
 
 ### JavaScript/TypeScript
 
 | Sample | Tool | Mutants | Killed | Timeouts | Wall time | CPU time | Peak memory | Processes |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vitest | **mutate.net 1.0.0-preview5**, Rust engine | 46 | 28 | 2 | **4.8 s** | 9.2 s | 507 MB | 44 |
 | Vitest | mutate.net, Rust engine | 46 | 28 | 2 | 9.0 s | 17.7 s | 640 MB | 46 |
 | Vitest | mutate.net, Babel engine | 46 | 28 | 2 | 9.0 s | 17.8 s | 643 MB | 45 |
-| Vitest | **StrykerJS 10.2.0** | 45 | 28 | 1 | **4.1 s** | 10.0 s | 838 MB | 9 |
+| Vitest | StrykerJS 10.2.0 | 45 | 28 | 1 | 4.1 s | 10.0 s | 838 MB | 9 |
+| Jest | **mutate.net 1.0.0-preview5**, Rust engine | 46 | 28 | 2 | **4.4 s** | 9.4 s | 645 MB | 6 |
 | Jest | mutate.net, Rust engine | 46 | 28 | 2 | 10.3 s | 22.7 s | 1.03 GB | 6 |
 | Jest | mutate.net, Babel engine | 46 | 28 | 2 | 10.5 s | 23.7 s | 1.02 GB | 6 |
-| Jest | **StrykerJS 10.2.0** | 45 | 28 | 1 | **8.1 s** | 21.4 s | 1.85 GB | 10 |
+| Jest | StrykerJS 10.2.0 | 45 | 28 | 1 | 8.1 s | 21.4 s | 1.85 GB | 10 |
 
-- **Why mutate.net is slower here.** Two mutants make the loop on line 36 of `calc.ts` endless (its condition to
+- **preview5 closes the gap.** With the hit limit, the two endless-loop mutants end as timeouts at once: the
+  mutant phase on Vitest took 3.8 s instead of 8.2 s. mutate.net is now 1.2× slower than StrykerJS on Vitest
+  (4.8 s against 4.1 s) and 1.8× faster on Jest (4.4 s against 8.1 s). The rows without a version are preview3.
+- **Why preview3 was slower here.** Two mutants make the loop on line 36 of `calc.ts` endless (its condition to
   `true`, and `i++` to `i--`). mutate.net lets each run until the 5 s timeout: its `mutants` phase took 8.2 s while
   the tool itself used 0.6 s of CPU. With `--timeout-ms 1000` the whole Vitest run took 5.7 s. StrykerJS injects a
   hit counter into the instrumented code (`hitLimit`) and stops a test as soon as a mutant runs far more often than
