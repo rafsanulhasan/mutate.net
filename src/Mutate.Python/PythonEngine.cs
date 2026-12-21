@@ -37,8 +37,8 @@ public sealed record PythonEngine(string CorePath, string PythonPath)
         }
 
         string name = OperatingSystem.IsWindows() ? "mutate-py-core.exe" : "mutate-py-core";
-        string bundled = Path.Combine(AppContext.BaseDirectory, "python", "native", RuntimeInformation.RuntimeIdentifier, name);
-        if (File.Exists(bundled))
+        string? bundled = NativeBinaries.Bundled("python", name);
+        if (bundled is not null)
         {
             return bundled;
         }

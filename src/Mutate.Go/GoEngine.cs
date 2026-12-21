@@ -31,8 +31,8 @@ public sealed record GoEngine(string CorePath, string GoPath)
         }
 
         string name = OperatingSystem.IsWindows() ? "mutate-go-core.exe" : "mutate-go-core";
-        string bundled = Path.Combine(AppContext.BaseDirectory, "go", "native", RuntimeInformation.RuntimeIdentifier, name);
-        if (File.Exists(bundled))
+        string? bundled = NativeBinaries.Bundled("go", name);
+        if (bundled is not null)
         {
             return bundled;
         }

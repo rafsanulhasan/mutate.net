@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using MutateNet.Core;
 
 namespace MutateNet.JavaScript;
 
@@ -71,8 +72,8 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
     private static string? FindCore()
     {
         string name = OperatingSystem.IsWindows() ? "mutate-js-core.exe" : "mutate-js-core";
-        string bundled = Path.Combine(AppContext.BaseDirectory, "js", "native", RuntimeInformation.RuntimeIdentifier, name);
-        if (File.Exists(bundled))
+        string? bundled = NativeBinaries.Bundled("js", name);
+        if (bundled is not null)
         {
             return bundled;
         }
