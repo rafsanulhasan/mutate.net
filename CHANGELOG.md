@@ -4,36 +4,39 @@ All notable changes to mutate.net (the `dotnet-mutate` package). The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are as NuGet shows them. Each release also has
 its own notes in [docs/release-notes](docs/release-notes).
 
-## [Unreleased]
+## [1.0.0-preview5] - not released yet
 
 ### Added
 
-- C# mutators that Stryker.NET has and mutate.net lacked: relational patterns (`is > 0`, switch expression arms and
-  `case` labels), `or`/`and` inside larger patterns, collection expressions (`[1, 2]` → `[]`, `[]` → `[default]`),
-  array initializers, `string.IsNullOrEmpty`/`IsNullOrWhiteSpace` checks, `Trim()`/`Substring()` → `""`,
-  `ElementAt()` on strings → `'\0'`, `yield return`/`yield break`/`goto` removal, `&=`/`|=`/`^=` and shifts to both
-  other operators, `>>>`, bool `^` → `==`, `~(a ^ b)`, `+x` → `-x`, `-1` → `1`, `checked(x)` → `x`, emptying an
-  `if` or loop body that is a single `return value;`, and Stryker's math swaps (trigonometric functions, `Pow`,
-  `Log`, `BitIncrement`, ...).
-- Regular expression mutations on the pattern of `new Regex(...)` and the static `Regex` methods: anchors,
-  quantifiers (removed, made lazy, bounds moved), character classes (negated, a member removed, ranges narrowed or
-  widened, `[\w\W]`), `\d`/`\w`/`\s` shorthands, `\p{...}` categories, capturing groups and lookarounds.
-- Conditions that declare out variables (`!d.TryGetValue(k, out var v)`, `int.TryParse(s, out n) && n > 0`) now get
-  their `true`, `false`, negation, `!` removal, `==`/`!=` and `&&`/`||` mutants. They change the value in place
-  instead of switching between two copies, which would declare the variable twice.
+- Own dashboard: a self-hosted ASP.NET Core app (`src/Mutate.Dashboard`, SQLite, Docker image) that keeps every
+  report per project and branch, charts the score over time and serves badges, and a `dashboard` reporter
+  (`--dashboard-url`, `--dashboard-project`, `--dashboard-version`, `--dashboard-module`, `MUTATE_DASHBOARD_API_KEY`).
+- IL mutation (`--il off|generated|all`, `ilMutation`): mutates source-generator output, or every method, in the
+  compiled assembly with Mono.Cecil; 37 `il.*` mutators behind the same run-time switches as source mutants.
+- Portable incremental file: `--incremental`, `--incremental-file`, `--no-incremental`, `--force`;
+  `incremental`/`incrementalFile` in mutate.json. Stryker's `baseline` maps to it.
+- Hit limit for endless loops in C#, JavaScript/TypeScript, Rust, Go and Python (`--hit-limit-factor`, `hitLimitFactor`).
+- Score thresholds and exit code: `--threshold-high`, `--threshold-low`, `--break-at` (`-b`), `thresholds` in
+  mutate.json; a score below the break threshold exits with code 3. Stryker's `thresholds` and `break-at` are read.
+- Every report shows the thresholds, whether the score passed, and each outcome as a count and a percentage.
+- `stryker` reporter: `mutation-report.json` in Stryker's mutation-testing-report-schema.
+- Regex mutators for JavaScript/TypeScript (regex literals and `RegExp(...)` patterns), in both engines.
+- Solution-wide runs: `--solution`, `--project-filter`, `solution`/`projectFilter` in mutate.json.
+- Choosing tests: `--test-filter` (also `--test-case-filter`, `testFilter`), in `dotnet test --filter` syntax.
+- `--base-path` for `migrate`.
 
 ### Changed
 
-- Test sandboxes take almost no disk space: assemblies and native libraries in a test project's output are
-  hard-linked instead of copied (other files are still copied, and it falls back to copying on drives without
-  hard links). The sandbox is deleted when the run ends, and a crashed run's leftovers are deleted by the next run;
-  `--keep-work` keeps them. Running out of disk space now prints one line that says so, instead of a stack trace.
+- Test sandboxes take almost no disk space: assemblies and native libraries are hard-linked, the sandbox is
+  deleted after the run (`--keep-work` keeps it) and a full disk is reported in one line.
+- Large test suites run their coverage pass in batches, with progress and the time left.
+- Paths in a Stryker config are resolved from the folder the command runs in, as Stryker.NET does.
 
 ### Fixed
 
-- Two mutants that compile on their own but break flow analysis together (`if (true)` with an emptied
-  `{ return -1; }` leaves a variable unassigned) no longer roll back every mutant of the method: they are added one
-  at a time and only the one that breaks the build is dropped.
+- A run against a suite of about 10,000 tests gave no result for over 25 minutes; its coverage pass now takes about
+  a minute.
+- A cancelled test run's results could be counted for the next mutant.
 
 ## [1.0.0-preview4] - 2026-12-21
 
