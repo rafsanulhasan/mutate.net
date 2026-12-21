@@ -46,6 +46,7 @@ internal sealed class MutatorCatalog
         new UnaryMutator(),
         new AssignmentMutator(),
         new StringMutator(),
+        new StringMethodMutator(),
         new LinqMutator(),
         new StatementMutator(),
         new ConditionMutator(),
@@ -54,6 +55,8 @@ internal sealed class MutatorCatalog
         new InitializerMutator(),
         new MethodSwapMutator(),
         new AsyncMutator(),
+        new CheckedMutator(),
+        new RegexMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

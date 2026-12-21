@@ -68,7 +68,7 @@ public sealed class StrykerConfigTests : IDisposable
               "stryker-config": {
                 "test-projects": ["Shop.Tests.csproj"],
                 "mutate": ["**/*.cs", "!**/Migrations/*.cs", "Cart.cs{10..20}"],
-                "ignore-mutations": ["Arithmetic operators", "linq.FirstOrDefault", "update", "Regex"],
+                "ignore-mutations": ["Arithmetic operators", "linq.FirstOrDefault", "update", "Regex", "Teleport"],
                 "reporters": ["html", "progress", "dashboard"],
                 "concurrency": 3,
                 "additional-timeout": 2500,
@@ -93,7 +93,8 @@ public sealed class StrykerConfigTests : IDisposable
         Assert.Equal("net10.0", config.MSBuildProperties["TargetFramework"]);
         Assert.Equal("main", config.Since);
         Assert.Contains(result.Notes, n => n.StartsWith("mutate:", StringComparison.Ordinal));
-        Assert.Contains(result.Notes, n => n.Contains("Regex", StringComparison.Ordinal));
+        Assert.Contains("regex.*", config.ExcludeMutators);
+        Assert.Contains(result.Notes, n => n.Contains("Teleport", StringComparison.Ordinal));
         Assert.Contains(result.Notes, n => n.Contains("dashboard", StringComparison.Ordinal));
         Assert.Contains(result.Notes, n => n.StartsWith("thresholds:", StringComparison.Ordinal));
     }

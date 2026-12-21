@@ -6,7 +6,7 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 
 namespace MutateNet.CSharp.Mutators;
 
-/// <summary>Increment ↔ decrement, and removal of <c>!</c>, unary <c>-</c> and <c>~</c>.</summary>
+/// <summary>Increment ↔ decrement, <c>+x</c> → <c>-x</c>, and removal of <c>!</c>, unary <c>-</c> and <c>~</c>.</summary>
 internal sealed class UnaryMutator : IMutator
 {
     private static readonly MutatorDescriptor s_preIncToDec = new("unary.preinc-to-predec", "unary", "++x → --x");
@@ -14,17 +14,18 @@ internal sealed class UnaryMutator : IMutator
     private static readonly MutatorDescriptor s_postIncToDec = new("unary.postinc-to-postdec", "unary", "x++ → x--");
     private static readonly MutatorDescriptor s_postDecToInc = new("unary.postdec-to-postinc", "unary", "x-- → x++");
     private static readonly MutatorDescriptor s_removeNegate = new("unary.remove-negate", "unary", "-x → x");
+    private static readonly MutatorDescriptor s_plusToMinus = new("unary.plus-to-minus", "unary", "+x → -x");
     private static readonly MutatorDescriptor s_removeBitwiseNot = new("unary.remove-bitwise-not", "unary", "~x → x");
     private static readonly MutatorDescriptor s_removeNot = new("logic.remove-not", "logical", "!x → x");
 
     public IReadOnlyList<MutatorDescriptor> Descriptors { get; } =
-        [s_preIncToDec, s_preDecToInc, s_postIncToDec, s_postDecToInc, s_removeNegate, s_removeBitwiseNot, s_removeNot];
+        [s_preIncToDec, s_preDecToInc, s_postIncToDec, s_postDecToInc, s_removeNegate, s_plusToMinus, s_removeBitwiseNot, s_removeNot];
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } =
     [
         SyntaxKind.PreIncrementExpression, SyntaxKind.PreDecrementExpression,
         SyntaxKind.PostIncrementExpression, SyntaxKind.PostDecrementExpression,
-        SyntaxKind.UnaryMinusExpression, SyntaxKind.BitwiseNotExpression, SyntaxKind.LogicalNotExpression,
+        SyntaxKind.UnaryMinusExpression, SyntaxKind.UnaryPlusExpression, SyntaxKind.BitwiseNotExpression, SyntaxKind.LogicalNotExpression,
     ];
 
     public bool RequiresTypeCheck => true;
@@ -46,12 +47,11 @@ internal sealed class UnaryMutator : IMutator
                 output.Add(new(node, PostfixUnaryExpression(SyntaxKind.PostIncrementExpression, postfix.Operand), s_postDecToInc.Id, s_postDecToInc.Description));
                 break;
             case PrefixUnaryExpressionSyntax prefix when prefix.IsKind(SyntaxKind.UnaryMinusExpression):
-                if (prefix.Operand is not LiteralExpressionSyntax)
-                {
-                    // -1 is a literal, not a negation worth testing.
-                    output.Add(new(node, prefix.Operand.WithoutTrivia(), s_removeNegate.Id, s_removeNegate.Description));
-                }
-
+                // -1 → 1 flips the sign of a constant, as Stryker.NET's -1 → +1 does.
+                output.Add(new(node, prefix.Operand.WithoutTrivia(), s_removeNegate.Id, s_removeNegate.Description));
+                break;
+            case PrefixUnaryExpressionSyntax prefix when prefix.IsKind(SyntaxKind.UnaryPlusExpression):
+                output.Add(new(node, PrefixUnaryExpression(SyntaxKind.UnaryMinusExpression, prefix.Operand.WithoutTrivia()), s_plusToMinus.Id, s_plusToMinus.Description));
                 break;
             case PrefixUnaryExpressionSyntax prefix when prefix.IsKind(SyntaxKind.BitwiseNotExpression):
                 output.Add(new(node, prefix.Operand.WithoutTrivia(), s_removeBitwiseNot.Id, s_removeBitwiseNot.Description));

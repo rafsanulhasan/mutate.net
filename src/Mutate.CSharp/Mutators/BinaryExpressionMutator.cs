@@ -17,8 +17,9 @@ internal sealed class BinaryExpressionMutator : IMutator
     private static readonly MutatorDescriptor s_coalesceLeft = new("null.coalesce-left", "null", "a ?? b → a");
     private static readonly MutatorDescriptor s_coalesceRight = new("null.coalesce-right", "null", "a ?? b → b");
     private static readonly MutatorDescriptor s_coalesceSwap = new("null.coalesce-swap", "null", "a ?? b → b ?? a");
+    private static readonly MutatorDescriptor s_xorToNot = new("bit.xor-to-not", "bitwise", "a ^ b → ~(a ^ b)");
 
-    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [.. s_descriptors, s_coalesceLeft, s_coalesceRight, s_coalesceSwap];
+    public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [.. s_descriptors, s_coalesceLeft, s_coalesceRight, s_coalesceSwap, s_xorToNot];
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [.. s_rules.Keys, SyntaxKind.CoalesceExpression];
 
@@ -55,6 +56,13 @@ internal sealed class BinaryExpressionMutator : IMutator
                 Token(rule.Token).WithTriviaFrom(binary.OperatorToken),
                 binary.Right).WithoutTrivia();
             output.Add(new(binary, replacement, rule.Descriptor.Id, rule.Descriptor.Description));
+        }
+
+        if (binary.IsKind(SyntaxKind.ExclusiveOrExpression))
+        {
+            // ~ has no meaning on bools: the type check drops this one there.
+            ExpressionSyntax inverted = PrefixUnaryExpression(SyntaxKind.BitwiseNotExpression, ParenthesizedExpression(binary.WithoutTrivia()));
+            output.Add(new(binary, inverted, s_xorToNot.Id, s_xorToNot.Description));
         }
     }
 
@@ -105,9 +113,19 @@ internal sealed class BinaryExpressionMutator : IMutator
 
         Add(SyntaxKind.BitwiseAndExpression, "&", (SyntaxKind.BitwiseOrExpression, SyntaxKind.BarToken, Bit, "bit.and-to-or", "|"));
         Add(SyntaxKind.BitwiseOrExpression, "|", (SyntaxKind.BitwiseAndExpression, SyntaxKind.AmpersandToken, Bit, "bit.or-to-and", "&"));
-        Add(SyntaxKind.ExclusiveOrExpression, "^", (SyntaxKind.BitwiseAndExpression, SyntaxKind.AmpersandToken, Bit, "bit.xor-to-and", "&"));
-        Add(SyntaxKind.LeftShiftExpression, "<<", (SyntaxKind.RightShiftExpression, SyntaxKind.GreaterThanGreaterThanToken, Bit, "bit.shl-to-shr", ">>"));
-        Add(SyntaxKind.RightShiftExpression, ">>", (SyntaxKind.LeftShiftExpression, SyntaxKind.LessThanLessThanToken, Bit, "bit.shr-to-shl", "<<"));
+        // On bools ^ is "not equal": == is its logical opposite. The type check keeps it off integers.
+        Add(SyntaxKind.ExclusiveOrExpression, "^",
+            (SyntaxKind.BitwiseAndExpression, SyntaxKind.AmpersandToken, Bit, "bit.xor-to-and", "&"),
+            (SyntaxKind.EqualsExpression, SyntaxKind.EqualsEqualsToken, Logic, "logic.xor-to-eq", "=="));
+        Add(SyntaxKind.LeftShiftExpression, "<<",
+            (SyntaxKind.RightShiftExpression, SyntaxKind.GreaterThanGreaterThanToken, Bit, "bit.shl-to-shr", ">>"),
+            (SyntaxKind.UnsignedRightShiftExpression, SyntaxKind.GreaterThanGreaterThanGreaterThanToken, Bit, "bit.shl-to-ushr", ">>>"));
+        Add(SyntaxKind.RightShiftExpression, ">>",
+            (SyntaxKind.LeftShiftExpression, SyntaxKind.LessThanLessThanToken, Bit, "bit.shr-to-shl", "<<"),
+            (SyntaxKind.UnsignedRightShiftExpression, SyntaxKind.GreaterThanGreaterThanGreaterThanToken, Bit, "bit.shr-to-ushr", ">>>"));
+        Add(SyntaxKind.UnsignedRightShiftExpression, ">>>",
+            (SyntaxKind.LeftShiftExpression, SyntaxKind.LessThanLessThanToken, Bit, "bit.ushr-to-shl", "<<"),
+            (SyntaxKind.RightShiftExpression, SyntaxKind.GreaterThanGreaterThanToken, Bit, "bit.ushr-to-shr", ">>"));
 
         descriptors = [.. all];
         return rules;

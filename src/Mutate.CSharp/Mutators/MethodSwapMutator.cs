@@ -12,30 +12,47 @@ namespace MutateNet.CSharp.Mutators;
 /// </summary>
 internal sealed class MethodSwapMutator : IMutator
 {
-    private static readonly (string Group, string Type, (string From, string To)[] Pairs)[] s_tables =
+    // Each method and what it becomes; the math table follows Stryker.NET's (trigonometric functions get three each).
+    private static readonly (string Group, string Type, (string From, string[] To)[] Swaps)[] s_tables =
     [
         ("string", "System.String",
         [
-            ("StartsWith", "EndsWith"), ("TrimStart", "TrimEnd"), ("ToUpper", "ToLower"),
-            ("ToUpperInvariant", "ToLowerInvariant"), ("PadLeft", "PadRight"), ("IndexOf", "LastIndexOf"),
-            ("IndexOfAny", "LastIndexOfAny"),
+            ("StartsWith", ["EndsWith"]), ("EndsWith", ["StartsWith"]), ("TrimStart", ["TrimEnd"]), ("TrimEnd", ["TrimStart"]),
+            ("ToUpper", ["ToLower"]), ("ToLower", ["ToUpper"]), ("ToUpperInvariant", ["ToLowerInvariant"]),
+            ("ToLowerInvariant", ["ToUpperInvariant"]), ("PadLeft", ["PadRight"]), ("PadRight", ["PadLeft"]),
+            ("IndexOf", ["LastIndexOf"]), ("LastIndexOf", ["IndexOf"]), ("IndexOfAny", ["LastIndexOfAny"]),
+            ("LastIndexOfAny", ["IndexOfAny"]),
         ]),
         ("math", "System.Math",
         [
-            ("Floor", "Ceiling"), ("Min", "Max"), ("Sin", "Cos"), ("Sinh", "Cosh"), ("Asin", "Acos"),
-            ("Exp", "Log"), ("MinMagnitude", "MaxMagnitude"),
+            ("Floor", ["Ceiling"]), ("Ceiling", ["Floor"]), ("Min", ["Max"]), ("Max", ["Min"]),
+            ("MinMagnitude", ["MaxMagnitude"]), ("MaxMagnitude", ["MinMagnitude"]),
+            ("Exp", ["Log"]), ("Log", ["Exp", "Pow"]), ("Pow", ["Log"]),
+            ("Sin", ["Sinh", "Cos", "Tan"]), ("Cos", ["Cosh", "Sin", "Tan"]), ("Tan", ["Tanh", "Cos", "Sin"]),
+            ("Sinh", ["Sin", "Cosh", "Tanh"]), ("Cosh", ["Cos", "Sinh", "Tanh"]), ("Tanh", ["Tan", "Cosh", "Sinh"]),
+            ("Asin", ["Asinh", "Acos", "Atan"]), ("Acos", ["Acosh", "Asin", "Atan"]), ("Atan", ["Atanh", "Acos", "Asin"]),
+            ("Asinh", ["Asin", "Acosh", "Atanh"]), ("Acosh", ["Acos", "Asinh", "Atanh"]), ("Atanh", ["Atan", "Acosh", "Asinh"]),
+            ("BitIncrement", ["BitDecrement"]), ("BitDecrement", ["BitIncrement"]),
+            ("ReciprocalEstimate", ["ReciprocalSqrtEstimate"]), ("ReciprocalSqrtEstimate", ["ReciprocalEstimate", "Sqrt"]),
         ]),
         ("math", "System.MathF",
         [
-            ("Floor", "Ceiling"), ("Min", "Max"), ("Sin", "Cos"), ("Sinh", "Cosh"), ("Asin", "Acos"),
-            ("Exp", "Log"), ("MinMagnitude", "MaxMagnitude"),
+            ("Floor", ["Ceiling"]), ("Ceiling", ["Floor"]), ("Min", ["Max"]), ("Max", ["Min"]),
+            ("MinMagnitude", ["MaxMagnitude"]), ("MaxMagnitude", ["MinMagnitude"]),
+            ("Exp", ["Log"]), ("Log", ["Exp", "Pow"]), ("Pow", ["Log"]),
+            ("Sin", ["Sinh", "Cos", "Tan"]), ("Cos", ["Cosh", "Sin", "Tan"]), ("Tan", ["Tanh", "Cos", "Sin"]),
+            ("Sinh", ["Sin", "Cosh", "Tanh"]), ("Cosh", ["Cos", "Sinh", "Tanh"]), ("Tanh", ["Tan", "Cosh", "Sinh"]),
+            ("Asin", ["Asinh", "Acos", "Atan"]), ("Acos", ["Acosh", "Asin", "Atan"]), ("Atan", ["Atanh", "Acos", "Asin"]),
+            ("Asinh", ["Asin", "Acosh", "Atanh"]), ("Acosh", ["Acos", "Asinh", "Atanh"]), ("Atanh", ["Atan", "Acosh", "Asinh"]),
+            ("BitIncrement", ["BitDecrement"]), ("BitDecrement", ["BitIncrement"]),
+            ("ReciprocalEstimate", ["ReciprocalSqrtEstimate"]), ("ReciprocalSqrtEstimate", ["ReciprocalEstimate", "Sqrt"]),
         ]),
     ];
 
-    private static readonly Dictionary<(string Type, string Name), (string To, MutatorDescriptor Descriptor)> s_swaps = BuildSwaps();
+    private static readonly Dictionary<(string Type, string Name), (string To, MutatorDescriptor Descriptor)[]> s_swaps = BuildSwaps();
 
     public IReadOnlyList<MutatorDescriptor> Descriptors { get; } =
-        [.. s_swaps.Values.Select(s => s.Descriptor).DistinctBy(d => d.Id)];
+        [.. s_swaps.Values.SelectMany(s => s).Select(s => s.Descriptor).DistinctBy(d => d.Id)];
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.InvocationExpression];
 
@@ -51,28 +68,27 @@ internal sealed class MethodSwapMutator : IMutator
             return;
         }
 
-        InvocationExpressionSyntax replacement = invocation
-            .WithExpression(access.WithName(IdentifierName(Identifier(swap.To).WithTriviaFrom(name.Identifier))))
-            .WithoutTrivia();
-        output.Add(new(invocation, replacement, swap.Descriptor.Id, swap.Descriptor.Description));
+        foreach (var (to, descriptor) in swap)
+        {
+            InvocationExpressionSyntax replacement = invocation
+                .WithExpression(access.WithName(IdentifierName(Identifier(to).WithTriviaFrom(name.Identifier))))
+                .WithoutTrivia();
+            output.Add(new(invocation, replacement, descriptor.Id, descriptor.Description));
+        }
     }
 
-    private static Dictionary<(string, string), (string, MutatorDescriptor)> BuildSwaps()
+    private static Dictionary<(string, string), (string, MutatorDescriptor)[]> BuildSwaps()
     {
-        var swaps = new Dictionary<(string, string), (string, MutatorDescriptor)>();
-        foreach (var (group, type, pairs) in s_tables)
+        var swaps = new Dictionary<(string, string), (string, MutatorDescriptor)[]>();
+        foreach (var (group, type, entries) in s_tables)
         {
-            foreach (var (from, to) in pairs)
+            foreach (var (from, targets) in entries)
             {
-                Add(group, type, from, to);
-                Add(group, type, to, from);
+                swaps[(type, from)] = [.. targets.Select(to => (to, new MutatorDescriptor(
+                    $"{group}.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}", group, $"{from}() → {to}()")))];
             }
         }
 
         return swaps;
-
-        void Add(string group, string type, string from, string to) =>
-            swaps[(type, from)] = (to, new MutatorDescriptor(
-                $"{group}.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}", group, $"{from}() → {to}()"));
     }
 }

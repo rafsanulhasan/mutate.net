@@ -6,6 +6,28 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+### Added
+
+- C# mutators that Stryker.NET has and mutate.net lacked: relational patterns (`is > 0`, switch expression arms and
+  `case` labels), `or`/`and` inside larger patterns, collection expressions (`[1, 2]` → `[]`, `[]` → `[default]`),
+  array initializers, `string.IsNullOrEmpty`/`IsNullOrWhiteSpace` checks, `Trim()`/`Substring()` → `""`,
+  `ElementAt()` on strings → `'\0'`, `yield return`/`yield break`/`goto` removal, `&=`/`|=`/`^=` and shifts to both
+  other operators, `>>>`, bool `^` → `==`, `~(a ^ b)`, `+x` → `-x`, `-1` → `1`, `checked(x)` → `x`, emptying an
+  `if` or loop body that is a single `return value;`, and Stryker's math swaps (trigonometric functions, `Pow`,
+  `Log`, `BitIncrement`, ...).
+- Regular expression mutations on the pattern of `new Regex(...)` and the static `Regex` methods: anchors,
+  quantifiers (removed, made lazy, bounds moved), character classes (negated, a member removed, ranges narrowed or
+  widened, `[\w\W]`), `\d`/`\w`/`\s` shorthands, `\p{...}` categories, capturing groups and lookarounds.
+- Conditions that declare out variables (`!d.TryGetValue(k, out var v)`, `int.TryParse(s, out n) && n > 0`) now get
+  their `true`, `false`, negation, `!` removal, `==`/`!=` and `&&`/`||` mutants. They change the value in place
+  instead of switching between two copies, which would declare the variable twice.
+
+### Fixed
+
+- Two mutants that compile on their own but break flow analysis together (`if (true)` with an emptied
+  `{ return -1; }` leaves a variable unassigned) no longer roll back every mutant of the method: they are added one
+  at a time and only the one that breaks the build is dropped.
+
 ## [1.0.0-preview4] - 2026-12-21
 
 ### Added

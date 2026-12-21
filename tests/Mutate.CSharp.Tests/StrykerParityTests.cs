@@ -195,6 +195,6 @@ public sealed class StrykerParityTests
         Assert.StartsWith("CS0165", toFalse.StatusReason, StringComparison.Ordinal);
         Assert.Equal(MutantStatus.Pending, result.Mutants.Single(m => m.MutatorId == "arith.plus-to-minus").Status);
         Assert.Equal(MutantStatus.Pending, result.Mutants.Single(m => m.MutatorId == "conditional.to-true" && m.Location.StartLine == 8).Status);
-        Assert.Equal(MutantStatus.Pending, result.Mutants.Single(m => m.MutatorId == "block.remove").Status);
+        Assert.Equal(MutantStatus.Pending, result.Mutants.Single(m => m.MutatorId == "block.remove" && m.Location.StartLine == 6).Status);
     }
 }
