@@ -3,6 +3,7 @@
 // original, so it can be applied both to the untouched node (for the report text) and to the instrumented
 // node (whose children already hold their own schemata).
 import * as t from '@babel/types';
+import { mutatePattern, quoteString, regexCatalog } from './regex.mjs';
 
 const binarySwaps = {
   '+': [['arith.plus-to-minus', '-']],
@@ -91,6 +92,7 @@ export const catalog = [
   { id: 'statement.expression-removal', description: 'remove an assignment or increment statement' },
   { id: 'statement.jump-removal', description: 'remove return;, throw, break or continue' },
   { id: 'block.removal', description: 'empty a function, if, else, loop or try body' },
+  ...regexCatalog,
 ];
 
 /**
@@ -136,6 +138,12 @@ export function expressionMutations(path) {
     case 'StringLiteral':
       if (node.value.length > 0) out.push({ id: 'string.to-empty', replacement: () => t.stringLiteral('') });
       else out.push({ id: 'string.empty-to-text', replacement: () => t.stringLiteral('mutate.net') });
+      out.push(...regexPatternMutations(path));
+      break;
+    case 'RegExpLiteral':
+      for (const m of mutatePattern(node.pattern, node.flags, true)) {
+        out.push({ id: m.id, replacement: () => t.regExpLiteral(m.pattern, node.flags) });
+      }
       break;
     case 'TemplateLiteral':
       if (node.quasis.some((q) => q.value.raw.length > 0) || node.expressions.length > 0) {
@@ -201,6 +209,30 @@ export function expressionMutations(path) {
   }
 
   return out;
+}
+
+/**
+ * Mutations of a string literal that is the pattern of `new RegExp("...")` or `RegExp("...")`, with no flags or a
+ * string literal for them. The replacement keeps the literal's quotes.
+ */
+function regexPatternMutations(path) {
+  const { node, parent } = path;
+  if (!(t.isNewExpression(parent) || t.isCallExpression(parent)) || !t.isIdentifier(parent.callee, { name: 'RegExp' })
+    || parent.arguments[0] !== node || !node.value.isWellFormed()) {
+    return [];
+  }
+
+  const flags = parent.arguments[1];
+  if (flags !== undefined && !t.isStringLiteral(flags)) return [];
+  const quote = node.extra?.raw?.[0] === "'" ? "'" : '"';
+  return mutatePattern(node.value, flags?.value ?? '', false).map((m) => ({
+    id: m.id,
+    replacement: () => {
+      const literal = t.stringLiteral(m.pattern);
+      literal.extra = { raw: quoteString(m.pattern, quote), rawValue: m.pattern };
+      return literal;
+    },
+  }));
 }
 
 /** One optional.removal per ?. in the chain, innermost first so they come in source order. */

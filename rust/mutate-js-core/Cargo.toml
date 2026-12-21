@@ -9,6 +9,7 @@ oxc_allocator = "0.163.0"
 oxc_ast = "0.163.0"
 oxc_ast_visit = "0.163.0"
 oxc_parser = "0.163.0"
+oxc_regular_expression = "0.163.0"
 oxc_span = "0.163.0"
 oxc_syntax = "0.163.0"
 serde = { version = "1", features = ["derive"] }
