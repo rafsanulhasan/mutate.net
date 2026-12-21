@@ -51,7 +51,7 @@ public sealed class MutateConfig
 
     /// <summary>
     /// A mutant's hit limit is how often the coverage pass reached its code times this (at least 1000); past it the
-    /// mutant is a timeout at once (C# and JavaScript). 0 turns it off.
+    /// mutant is a timeout at once. 0 turns it off.
     /// </summary>
     public double? HitLimitFactor { get; set; }
 

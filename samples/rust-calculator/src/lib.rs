@@ -58,6 +58,17 @@ pub fn apply(operator: char, a: i64, b: i64) -> Option<i64> {
     }
 }
 
+pub fn power(value: i64, exponent: i64) -> i64 {
+    let mut result: i64 = 1;
+    let mut i = 0;
+    while i < exponent {
+        result = result.wrapping_mul(value);
+        i += 1;
+    }
+
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -89,5 +100,10 @@ mod tests {
     fn describes() {
         assert_eq!(describe(-1), "negative");
         assert_eq!(describe(3), "positive 3");
+    }
+
+    #[test]
+    fn raises_to_a_power() {
+        assert_eq!(power(2, 10), 1024);
     }
 }

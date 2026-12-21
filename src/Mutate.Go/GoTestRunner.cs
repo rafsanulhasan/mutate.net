@@ -80,14 +80,17 @@ public sealed partial class GoTestRunner : ITestRunner
             {
                 GoTestBinary binary = _options.Binaries[w.Binary];
                 ProcessResult run = await RunAsync(binary, ["-test.run", $"^{w.Name}$", "-test.count", "1"], null, w.File, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
-                int[] hits = File.Exists(w.File)
-                    ? [.. (await File.ReadAllLinesAsync(w.File, cancellationToken).ConfigureAwait(false))
-                        .Select(l => int.TryParse(l, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) ? id : 0)
-                        .Where(id => id > 0)
-                        .Distinct()]
+                Dictionary<int, long> hits = File.Exists(w.File)
+                    ? ReadCoverage(await File.ReadAllLinesAsync(w.File, cancellationToken).ConfigureAwait(false))
                     : [];
                 string id = $"{w.Binary}:{w.Name}";
-                return new TestCoverage(id, $"{binary.ImportPath} > {w.Name}", run.ExitCode == 0 && !run.TimedOut, run.Elapsed, hits);
+                return new TestCoverage(
+                    id,
+                    $"{binary.ImportPath} > {w.Name}",
+                    run.ExitCode == 0 && !run.TimedOut,
+                    run.Elapsed,
+                    [.. hits.Keys],
+                    HitCounts: [.. hits.Values.Select(c => (int)Math.Min(c, int.MaxValue))]);
             }
             finally
             {
@@ -103,9 +106,42 @@ public sealed partial class GoTestRunner : ITestRunner
         return new CoverageResult(tests, []);
     }
 
+    /// <summary>The exit code of a test process that the switch ended at the hit limit.</summary>
+    internal const int HitLimitExitCode = 86;
+
+    /// <summary>
+    /// Reads a coverage file: a line <c>id count</c> each time a mutant's count reaches a power of two (the highest
+    /// is at least half the true count), or a bare <c>id</c> (count 1).
+    /// </summary>
+    internal static Dictionary<int, long> ReadCoverage(IEnumerable<string> lines)
+    {
+        var counts = new Dictionary<int, long>();
+        foreach (string line in lines)
+        {
+            string[] parts = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0 || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) || id <= 0)
+            {
+                continue;
+            }
+
+            long count = parts.Length > 1 && long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out long n) ? n : 1;
+            counts[id] = Math.Max(counts.GetValueOrDefault(id), count);
+        }
+
+        return counts;
+    }
+
     /// <inheritdoc />
     /// <remarks>Every run is a fresh process, so <paramref name="freshHost"/> changes nothing.</remarks>
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Every run is a fresh process, so <paramref name="freshHost"/> changes nothing. <c>MUTATE_HIT_LIMIT</c> passes
+    /// <paramref name="hitLimit"/> to the switch, which ends the process with exit code 86 past it.
+    /// </remarks>
+    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         TimeSpan total = TimeSpan.Zero;
@@ -118,11 +154,16 @@ public sealed partial class GoTestRunner : ITestRunner
             }
 
             string pattern = $"^({string.Join('|', group)})$";
-            ProcessResult run = await RunAsync(_options.Binaries[group.Key], ["-test.run", pattern, "-test.count", "1", "-test.failfast"], mutantId, null, left, cancellationToken).ConfigureAwait(false);
+            ProcessResult run = await RunAsync(_options.Binaries[group.Key], ["-test.run", pattern, "-test.count", "1", "-test.failfast"], mutantId, null, left, cancellationToken, hitLimit).ConfigureAwait(false);
             total += run.Elapsed;
             if (run.TimedOut)
             {
                 return new MutantRunResult(MutantStatus.Timeout, null, timeout);
+            }
+
+            if (hitLimit > 0 && run.ExitCode == HitLimitExitCode && (run.Error + run.Output).Contains("mutate.net: hit limit reached", StringComparison.Ordinal))
+            {
+                return new MutantRunResult(MutantStatus.Timeout, null, total, MutantRunResult.HitLimitReason(hitLimit));
             }
 
             if (run.ExitCode != 0)
@@ -138,12 +179,13 @@ public sealed partial class GoTestRunner : ITestRunner
     /// <inheritdoc />
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
-    private Task<ProcessResult> RunAsync(GoTestBinary binary, IEnumerable<string> arguments, int? mutant, string? coverage, TimeSpan timeout, CancellationToken cancellationToken)
+    private Task<ProcessResult> RunAsync(GoTestBinary binary, IEnumerable<string> arguments, int? mutant, string? coverage, TimeSpan timeout, CancellationToken cancellationToken, int hitLimit = 0)
     {
         Interlocked.Increment(ref _processes);
         Dictionary<string, string?> environment = _options.Engine.ProcessEnvironment();
         environment["MUTATE_ACTIVE"] = mutant?.ToString(CultureInfo.InvariantCulture);
         environment["MUTATE_COVERAGE"] = coverage;
+        environment["MUTATE_HIT_LIMIT"] = hitLimit > 0 ? hitLimit.ToString(CultureInfo.InvariantCulture) : null;
         return ProcessRunner.RunAsync(binary.Path, arguments, binary.Directory, environment, timeout, cancellationToken);
     }
 

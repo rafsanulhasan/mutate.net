@@ -52,3 +52,12 @@ func Describe(value int) string {
 func Negate(value int) int {
 	return -value
 }
+
+func Power(value, exponent int) int {
+	result := 1
+	for i := 0; i < exponent; i++ {
+		result *= value
+	}
+
+	return result
+}

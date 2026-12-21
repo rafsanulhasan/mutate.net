@@ -33,3 +33,12 @@ def describe(value):
 
 def negate(value):
     return -value
+
+
+def power(value, exponent):
+    result = 1
+    i = 0
+    while i < exponent:
+        result *= value
+        i += 1
+    return result

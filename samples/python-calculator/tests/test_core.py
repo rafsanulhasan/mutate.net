@@ -1,6 +1,6 @@
 import pytest
 
-from calculator import add, clamp, describe, divide, is_even
+from calculator import add, clamp, describe, divide, is_even, power
 
 
 def test_add():
@@ -28,3 +28,7 @@ def test_describe():
     assert describe(-2) == "negative"
     assert describe(0) == "zero"
     assert describe(2) == "positive"
+
+
+def test_power():
+    assert power(2, 10) == 1024

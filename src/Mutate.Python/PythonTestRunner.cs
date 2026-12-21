@@ -71,10 +71,19 @@ public enum PythonCoverageMode
 public sealed partial class PythonTestRunner : ITestRunner
 {
     private const string Mark = "@@mutate ";
+
+    /// <summary>The exit code of a fresh pytest process that the switch ended at the hit limit.</summary>
+    private const int HitLimitExitCode = 86;
     private readonly PythonTestRunnerOptions _options;
     private readonly ConcurrentBag<Worker> _idle = [];
     private readonly ConcurrentBag<Worker> _all = [];
     private readonly HashSet<int> _static = [];
+
+    // Tests whose switch hits are counted (by the coverage pass, or by calibration in monitoring mode), and whether
+    // hits outside tests (on import) are: a mutant run is held to its hit limit only when every count it rests on is.
+    private readonly HashSet<string> _counted = new(StringComparer.Ordinal);
+    private bool _staticCounted;
+    private readonly Dictionary<string, Dictionary<int, int>> _calibratedCounts = new(StringComparer.Ordinal);
     private int _testCount;
     private int _processes;
 
@@ -153,15 +162,24 @@ public sealed partial class PythonTestRunner : ITestRunner
         foreach (JsonElement test in document.RootElement.GetProperty("tests").EnumerateArray())
         {
             string id = test.GetProperty("id").GetString()!;
+            int[]? counts = Ints(test, "counts");
+            if (counts is not null)
+            {
+                _counted.Add(id);
+            }
+
             tests.Add(new TestCoverage(
                 id,
                 id,
                 test.GetProperty("passed").GetBoolean(),
                 TimeSpan.FromSeconds(test.GetProperty("duration").GetDouble()),
-                [.. test.GetProperty("hits").EnumerateArray().Select(h => h.GetInt32())]));
+                [.. test.GetProperty("hits").EnumerateArray().Select(h => h.GetInt32())],
+                HitCounts: counts));
         }
 
         int[] statics = [.. document.RootElement.GetProperty("static").EnumerateArray().Select(h => h.GetInt32())];
+        int[]? staticCounts = Ints(document.RootElement, "staticCounts");
+        _staticCounted = staticCounts is not null;
         _static.UnionWith(statics);
         _testCount = tests.Count;
         if (CoverageModeUsed == PythonCoverageMode.Monitoring)
@@ -172,10 +190,27 @@ public sealed partial class PythonTestRunner : ITestRunner
             }
 
             await CalibrateAsync(tests, cancellationToken).ConfigureAwait(false);
+
+            // Lines are not counted; the calibration run counted each test's switches on the instrumented code, as a
+            // mutant run evaluates them. Mutants the lines list but no switch reached count 0 (the floor applies).
+            for (int i = 0; i < tests.Count; i++)
+            {
+                if (_calibratedCounts.TryGetValue(tests[i].TestId, out Dictionary<int, int>? counted))
+                {
+                    tests[i] = tests[i] with { HitCounts = [.. tests[i].CoveredMutantIds.Select(m => counted.GetValueOrDefault(m))] };
+                    _counted.Add(tests[i].TestId);
+                }
+            }
         }
 
-        return new CoverageResult(tests, statics);
+        return new CoverageResult(tests, statics, staticCounts);
     }
+
+    /// <summary>An array of ints, or null when the plugin did not write it.</summary>
+    private static int[]? Ints(JsonElement element, string name) =>
+        element.TryGetProperty(name, out JsonElement array) && array.ValueKind == JsonValueKind.Array
+            ? [.. array.EnumerateArray().Select(h => h.GetInt32())]
+            : null;
 
     /// <summary>
     /// The plain pass times tests without the <c>__mutate__</c> switches, which slow hot loops down, and by very
@@ -213,13 +248,26 @@ public sealed partial class PythonTestRunner : ITestRunner
             limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(120, plainTotal * 20)));
             try
             {
-                string request = JsonSerializer.Serialize(new { mutant = -1, tests = chunk, times = true });
+                string request = JsonSerializer.Serialize(new { mutant = -1, tests = chunk, times = true, counts = true });
                 await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
                 await worker.Process.StandardInput.FlushAsync(limit.Token).ConfigureAwait(false);
                 if (await worker.ReadAsync(limit.Token).ConfigureAwait(false) is not { } reply)
                 {
                     worker.Stop();
                     return;
+                }
+
+                if (reply.TryGetProperty("counts", out JsonElement counts))
+                {
+                    lock (_calibratedCounts)
+                    {
+                        foreach (JsonProperty test in counts.EnumerateObject())
+                        {
+                            _calibratedCounts[test.Name] = test.Value.EnumerateObject().ToDictionary(
+                                c => int.Parse(c.Name, NumberStyles.Integer, CultureInfo.InvariantCulture),
+                                c => c.Value.GetInt32());
+                        }
+                    }
                 }
 
                 if (reply.TryGetProperty("times", out JsonElement times))
@@ -263,7 +311,16 @@ public sealed partial class PythonTestRunner : ITestRunner
     }
 
     /// <inheritdoc />
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Past <paramref name="hitLimit"/> the switch raises in a worker, which stays warm, or ends a fresh process
+    /// with exit code 86. The limit is dropped when a count it rests on is unknown: a test the coverage pass or the
+    /// calibration did not count, or import-time hits that monitoring coverage does not count.
+    /// </remarks>
+    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         if (testIds.Count == 0)
@@ -271,10 +328,15 @@ public sealed partial class PythonTestRunner : ITestRunner
             return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
         }
 
+        if (hitLimit > 0 && (!testIds.All(_counted.Contains) || (!_staticCounted && _static.Contains(mutantId))))
+        {
+            hitLimit = 0;
+        }
+
         timeout = Scale(timeout, testIds);
         if (freshHost || _static.Contains(mutantId))
         {
-            return await RunFreshAsync(mutantId, testIds, timeout, cancellationToken).ConfigureAwait(false);
+            return await RunFreshAsync(mutantId, testIds, timeout, hitLimit, cancellationToken).ConfigureAwait(false);
         }
 
         Worker worker = _idle.TryTake(out Worker? idle) ? idle : await StartWorkerAsync(cancellationToken).ConfigureAwait(false);
@@ -283,7 +345,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         limit.CancelAfter(timeout);
         try
         {
-            string request = JsonSerializer.Serialize(new { mutant = mutantId, tests = testIds });
+            string request = JsonSerializer.Serialize(new { mutant = mutantId, tests = testIds, hitLimit });
             await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
             await worker.Process.StandardInput.FlushAsync(limit.Token).ConfigureAwait(false);
             JsonElement? reply = await worker.ReadAsync(limit.Token).ConfigureAwait(false);
@@ -296,6 +358,11 @@ public sealed partial class PythonTestRunner : ITestRunner
             }
 
             _idle.Add(worker);
+            if (message.TryGetProperty("hitLimit", out JsonElement limited) && limited.ValueKind == JsonValueKind.True)
+            {
+                return new MutantRunResult(MutantStatus.Timeout, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
+            }
+
             return message.GetProperty("killed").GetBoolean()
                 ? new MutantRunResult(MutantStatus.Killed, message.GetProperty("test").GetString(), elapsed)
                 : new MutantRunResult(MutantStatus.Survived, null, elapsed);
@@ -313,10 +380,15 @@ public sealed partial class PythonTestRunner : ITestRunner
     }
 
     /// <summary>Runs a mutant's tests in a pytest process of its own, with the mutant active from the start.</summary>
-    private async Task<MutantRunResult> RunFreshAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<MutantRunResult> RunFreshAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, int hitLimit, CancellationToken cancellationToken)
     {
         Dictionary<string, string?> environment = Environment();
         environment["MUTATE_ACTIVE"] = mutantId.ToString(CultureInfo.InvariantCulture);
+        if (hitLimit > 0)
+        {
+            environment["MUTATE_HIT_LIMIT"] = hitLimit.ToString(CultureInfo.InvariantCulture);
+        }
+
         // Every test, or the long list of node ids would not fit a command line.
         IEnumerable<string> selection = testIds.Count >= _testCount || testIds.Sum(t => t.Length + 3) > 16_000 ? [] : testIds;
         Interlocked.Increment(ref _processes);
@@ -324,6 +396,11 @@ public sealed partial class PythonTestRunner : ITestRunner
         if (run.TimedOut)
         {
             return new MutantRunResult(MutantStatus.Timeout, null, timeout);
+        }
+
+        if (hitLimit > 0 && run.ExitCode == HitLimitExitCode && run.Error.Contains("mutate.net: hit limit reached", StringComparison.Ordinal))
+        {
+            return new MutantRunResult(MutantStatus.Timeout, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
         }
 
         if (run.ExitCode is 0 or 5)

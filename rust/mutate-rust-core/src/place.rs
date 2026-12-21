@@ -9,40 +9,106 @@ pub const SWITCH: &str = "crate::__mutate::is";
 
 /// The runtime switch, appended to each crate root. `MUTATE_ACTIVE` names the active mutant; with no mutant
 /// active and `MUTATE_COVERAGE` set to a folder, every mutant reached is written there with the name of the
-/// thread that reached it (libtest names each test's thread after the test).
+/// thread that reached it (libtest names each test's thread after the test) and how often that thread reached it.
+/// Each thread counts on its own and writes a line when its count reaches a power of two and when it ends, so the
+/// last line of a thread and mutant holds its count, or at least half of it when the process ended first.
+/// With a mutant active and `MUTATE_HIT_LIMIT` set, the switch counts the active mutant's hits; past the limit it
+/// writes a marker to standard error and ends the process with exit code 86 (an endless loop, most likely).
 pub const RUNTIME: &str = r#"
 #[doc(hidden)]
 #[allow(warnings, clippy::all)]
 pub(crate) mod __mutate {
+    static HITS: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(0);
+
     pub(crate) fn is(id: u32) -> bool {
-        static ACTIVE: ::std::sync::OnceLock<u32> = ::std::sync::OnceLock::new();
-        let active = *ACTIVE.get_or_init(|| ::std::env::var("MUTATE_ACTIVE").ok().and_then(|v| v.parse().ok()).unwrap_or(0));
+        static STATE: ::std::sync::OnceLock<(u32, u64)> = ::std::sync::OnceLock::new();
+        let &(active, limit) = STATE.get_or_init(|| {
+            let number = |name: &str| ::std::env::var(name).ok().and_then(|v| v.trim().parse::<u64>().ok()).unwrap_or(0);
+            (number("MUTATE_ACTIVE") as u32, number("MUTATE_HIT_LIMIT"))
+        });
         if active == 0 {
             cover(id);
+            return false;
         }
-        active == id
+        if active != id {
+            return false;
+        }
+        if limit != 0 && HITS.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed) >= limit {
+            limit_reached(limit);
+        }
+        true
     }
 
-    fn cover(id: u32) {
+    #[cold]
+    #[inline(never)]
+    fn limit_reached(limit: u64) -> ! {
         use ::std::io::Write;
-        type Seen = ::std::sync::Mutex<(::std::collections::HashSet<(String, u32)>, ::std::fs::File)>;
-        static STATE: ::std::sync::OnceLock<Option<Seen>> = ::std::sync::OnceLock::new();
-        let state = STATE.get_or_init(|| {
+        // Straight to the stream: the test harness captures eprintln! and would drop it on exit.
+        let _ = writeln!(::std::io::stderr(), "mutate.net: hit limit reached: the active mutant's code ran more than {} times", limit);
+        ::std::process::exit(86)
+    }
+
+    type Sink = ::std::sync::Mutex<::std::fs::File>;
+
+    fn sink() -> Option<&'static Sink> {
+        static SINK: ::std::sync::OnceLock<Option<Sink>> = ::std::sync::OnceLock::new();
+        SINK.get_or_init(|| {
             let folder = ::std::env::var_os("MUTATE_COVERAGE")?;
             let path = ::std::path::Path::new(&folder).join(format!("{}.txt", ::std::process::id()));
             let file = ::std::fs::OpenOptions::new().create(true).append(true).open(path).ok()?;
-            Some(::std::sync::Mutex::new((Default::default(), file)))
-        });
-        let Some(state) = state else { return };
-        let name = ::std::thread::current().name().unwrap_or("").to_string();
-        let mut seen = match state.lock() {
-            Ok(seen) => seen,
+            Some(::std::sync::Mutex::new(file))
+        })
+        .as_ref()
+    }
+
+    fn write(name: &str, serial: u64, id: u32, count: u64) {
+        use ::std::io::Write;
+        let Some(sink) = sink() else { return };
+        let mut file = match sink.lock() {
+            Ok(file) => file,
             Err(poisoned) => poisoned.into_inner(),
         };
-        if seen.0.insert((name.clone(), id)) {
-            let _ = writeln!(seen.1, "{}\t{}", name, id);
-            let _ = seen.1.flush();
+        let _ = writeln!(file, "{}\t{}\t{}\t{}", name, serial, id, count);
+        let _ = file.flush();
+    }
+
+    struct Counts {
+        name: String,
+        serial: u64,
+        counts: ::std::collections::HashMap<u32, u64>,
+    }
+
+    impl Drop for Counts {
+        fn drop(&mut self) {
+            for (&id, &count) in &self.counts {
+                if !count.is_power_of_two() {
+                    write(&self.name, self.serial, id, count);
+                }
+            }
         }
+    }
+
+    fn cover(id: u32) {
+        static SERIAL: ::std::sync::atomic::AtomicU64 = ::std::sync::atomic::AtomicU64::new(0);
+        thread_local! {
+            static COUNTS: ::std::cell::RefCell<Option<Counts>> = const { ::std::cell::RefCell::new(None) };
+        }
+        if sink().is_none() {
+            return;
+        }
+        let _ = COUNTS.try_with(|counts| {
+            let Ok(mut counts) = counts.try_borrow_mut() else { return };
+            let counts = counts.get_or_insert_with(|| Counts {
+                name: ::std::thread::current().name().unwrap_or("").to_string(),
+                serial: SERIAL.fetch_add(1, ::std::sync::atomic::Ordering::Relaxed),
+                counts: Default::default(),
+            });
+            let count = counts.counts.entry(id).or_insert(0);
+            *count += 1;
+            if count.is_power_of_two() {
+                write(&counts.name, counts.serial, id, *count);
+            }
+        });
     }
 }
 "#;
