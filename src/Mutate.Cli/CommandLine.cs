@@ -24,6 +24,8 @@ internal sealed class CommandLine
         ["--output"] = "--output", ["-o"] = "--output",
         ["--mutate"] = "--mutate", ["-m"] = "--mutate",
         ["--exclude-mutator"] = "--exclude-mutator",
+        ["--include-mutator"] = "--include-mutator",
+        ["--mutator-profile"] = "--mutator-profile",
         ["--il"] = "--il",
         ["--property"] = "--property",
         ["--config"] = "--config", ["-c"] = "--config", ["--config-file"] = "--config", ["-f"] = "--config",

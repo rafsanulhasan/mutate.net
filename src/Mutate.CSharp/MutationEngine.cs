@@ -127,7 +127,7 @@ public static class MutationEngine
         var keys = new MutantKey[targets.Length][];
         using (timings.Measure("generate"))
         {
-            Func<string, bool> enabled = id => !options.Filter.ExcludeMutators.Any(p => MutatorPattern.Matches(p, id));
+            Func<string, bool> enabled = MutatorSelection.For(options.Filter);
             Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
             {
                 SyntaxTree tree = allTrees[targets[i]];
@@ -349,7 +349,7 @@ public static class MutationEngine
             IsIncluded = (tree, path) => !state.SourceMutated.Contains(tree.FilePath)
                 && state.Files.IncludesPath(path) && (IsGeneratorOutput(tree) || !path.StartsWith("../", StringComparison.Ordinal)),
             ReportPath = ReportPath,
-            Enabled = id => !state.Filter.ExcludeMutators.Any(p => MutatorPattern.Matches(p, id)),
+            Enabled = MutatorSelection.For(state.Filter),
             ReferenceDirectories = [.. result.Compilation.References
                 .OfType<PortableExecutableReference>()
                 .Select(r => Path.GetDirectoryName(r.FilePath))

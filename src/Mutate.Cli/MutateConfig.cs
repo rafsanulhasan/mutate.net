@@ -37,6 +37,15 @@ public sealed class MutateConfig
     /// <summary>Mutator ids or <c>group.*</c> patterns to skip.</summary>
     public List<string> ExcludeMutators { get; set; } = [];
 
+    /// <summary>Opt-in mutator ids or <c>group.*</c> patterns to run on top of <see cref="MutatorProfile"/>.</summary>
+    public List<string> IncludeMutators { get; set; } = [];
+
+    /// <summary>
+    /// For C#: <c>default</c>, <c>strong</c> (adds the opt-in mutators) or <c>all</c> (adds the noisiest constant
+    /// mutators too). Null: default.
+    /// </summary>
+    public string? MutatorProfile { get; set; }
+
     /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
     public List<string> TestProjects { get; set; } = [];
 

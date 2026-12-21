@@ -43,6 +43,14 @@ public sealed record MutationFilter
 
     /// <summary>Mutator ids (or <c>group.*</c> prefixes) to skip.</summary>
     public IReadOnlyList<string> ExcludeMutators { get; init; } = [];
+
+    /// <summary>
+    /// Opt-in mutator ids (or <c>group.*</c> prefixes) to run on top of <see cref="Profile"/>. Exclusions still win.
+    /// </summary>
+    public IReadOnlyList<string> IncludeMutators { get; init; } = [];
+
+    /// <summary>Which opt-in mutators run (C#): <see cref="MutatorProfile.Default"/> runs none of them.</summary>
+    public MutatorProfile Profile { get; init; } = MutatorProfile.Default;
 }
 
 /// <summary>The result of building one project's mutants.</summary>

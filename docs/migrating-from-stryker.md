@@ -105,6 +105,7 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | `solution` | (none) | Read from the base path to find `project`, then dropped. |
 | `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` line spans are dropped (the whole file is mutated). |
 | `ignore-mutations` | `excludeMutators` | Stryker mutator names map to mutate.net ids; see below. |
+| `mutation-level` | `mutatorProfile` | `Advanced` becomes `strong` and `Complete` becomes `all`; `Basic` and `Standard` keep the default profile. See [mutator-profiles.md](mutator-profiles.md). |
 | `reporters` | `reporters` | `html`, `markdown` kept; `json` becomes `json` and `stryker` (Stryker's `json` reporter writes the mutation-testing-report-schema file, which mutate.net's `stryker` reporter writes as `mutation-report.json`); `all` is all four; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary). |
 | `thresholds` (`high`, `low`, `break`) | `thresholds` | Same numbers and defaults (80, 60, 0). A score below `break` exits with code 3 (Stryker uses 1). `break` may be above `low`. |
 | `break-at` | `thresholds.break` | Also `--break-at`/`-b` on the command line. |
@@ -163,7 +164,6 @@ does when the filter matches no test.
 These are dropped, each with a note:
 
 - `ignore-methods`: use `excludeMutators`, or a `// mutate-disable-next-line <ids> -- reason` comment.
-- `mutation-level`: mutate.net runs every mutator that is not excluded.
 - `disable-bail`, `disable-mix-mutants`, `break-on-initial-test-failure`: mutate.net always
   stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.
 - `coverage-analysis`: per-test coverage is always on.

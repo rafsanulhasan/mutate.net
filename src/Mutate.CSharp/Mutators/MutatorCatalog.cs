@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
+using MutateNet.CSharp.Mutators.Strong;
 
 namespace MutateNet.CSharp.Mutators;
 
@@ -38,7 +39,10 @@ internal sealed class MutatorCatalog
         Descriptors = [.. Mutators.SelectMany(m => m.Descriptors).OrderBy(d => d.Id, StringComparer.Ordinal)];
     }
 
-    /// <summary>The default mutator set.</summary>
+    /// <summary>
+    /// Every C# mutator: the default ones, then the opt-in ones of the stronger profiles (their descriptors carry
+    /// the profile; <see cref="MutatorSelection"/> decides which run).
+    /// </summary>
     public static MutatorCatalog Default { get; } = new(
     [
         new BinaryExpressionMutator(),
@@ -57,6 +61,18 @@ internal sealed class MutatorCatalog
         new AsyncMutator(),
         new CheckedMutator(),
         new RegexMutator(),
+
+        // Opt-in: --mutator-profile strong|all or --include-mutator.
+        new RelationalMatrixMutator(),
+        new ConstantMutator(),
+        new SwitchArmMutator(),
+        new WithExpressionMutator(),
+        new DateTimeMutator(),
+        new StringComparisonMutator(),
+        new CultureMutator(),
+        new OptionalArgumentMutator(),
+        new ReturnValueMutator(),
+        new ExceptionMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

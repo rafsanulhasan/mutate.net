@@ -42,6 +42,9 @@ internal static partial class MutantGenerator
         SyntaxNode root = tree.GetRoot(cancellationToken);
         Dictionary<int, string[]?> suppressions = ReadSuppressions(root, tree);
 
+        // A mutator none of whose ids is on (an opt-in one, under the default profile) is not asked at all.
+        HashSet<IMutator> active = [.. catalog.Mutators.Where(m => m.Descriptors.Any(d => isMutatorEnabled(d.Id)))];
+
         foreach (SyntaxNode node in root.DescendantNodes())
         {
             IMutator[] mutators = catalog.For(node.Kind());
@@ -55,6 +58,11 @@ internal static partial class MutantGenerator
 
             foreach (IMutator mutator in mutators)
             {
+                if (!active.Contains(mutator))
+                {
+                    continue;
+                }
+
                 buffer.Clear();
                 mutator.Mutate(node, model, buffer, cancellationToken);
                 foreach (MutationCandidate candidate in buffer)
@@ -335,15 +343,5 @@ internal static partial class MutantGenerator
 /// <summary>Matches mutator ids against patterns: an exact id, <c>group.*</c>, or <c>*</c>.</summary>
 internal static class MutatorPattern
 {
-    public static bool Matches(string pattern, string mutatorId)
-    {
-        if (pattern == "*")
-        {
-            return true;
-        }
-
-        return pattern.EndsWith(".*", StringComparison.Ordinal)
-            ? mutatorId.StartsWith(pattern.AsSpan(0, pattern.Length - 1), StringComparison.Ordinal)
-            : string.Equals(pattern, mutatorId, StringComparison.Ordinal);
-    }
+    public static bool Matches(string pattern, string mutatorId) => MutatorProfiles.Matches(pattern, mutatorId);
 }

@@ -192,6 +192,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "output": ".mutate",
   "mutate": ["**/*.cs", "!**/Migrations/**"],
   "excludeMutators": ["string.*"],
+  "mutatorProfile": "default",
+  "includeMutators": ["return.*"],
   "msBuildProperties": { "Configuration": "Debug" },
   "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
   "concurrency": 4,
@@ -364,6 +366,17 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
+
+### Stronger mutator profile (C#)
+
+More mutators find more weak tests, at the cost of more mutants to run and more equivalent ones. They are opt-in:
+`--mutator-profile strong` (`"mutatorProfile": "strong"`) adds the full relational matrix (`<` → `>`, `==`, `!=`,
+...), switch arm and section removal, `x with { ... }` → `x`, date/time sign flips (`AddDays(n)` → `AddDays(-n)`),
+`StringComparison` and culture swaps, dropping optional and format-provider arguments, type-driven return values
+(`""`, empty collections, `default`), `throw new XException(...)` → `throw new Exception(...)`, and `0` ↔ `1`/`n` → `0`
+constants; `all` also adds `n` → `n + 1` and `n` → `-n`. To pick single ids or groups instead,
+`--include-mutator return.*` (`"includeMutators"`); `--exclude-mutator` still wins. `list-mutators` shows each id's
+profile (`--mutator-profile strong` lists only what that profile runs). See [docs/mutator-profiles.md](docs/mutator-profiles.md).
 
 ### IL mutation: generated code
 

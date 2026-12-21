@@ -117,7 +117,7 @@ public static class CliApp
         Commands:
           run              Mutate a project (or every project of a solution) and run its tests against
                            every mutant (default).
-          list-mutators    List every mutator id.
+          list-mutators    List every mutator id, with the profile that turns it on.
           init             Write a starter {MutateConfig.FileName}.
           migrate          Convert Stryker.NET configs to {MutateConfig.FileName} files.
           report survivors List the surviving mutants of an existing report.
@@ -153,6 +153,12 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
+              --mutator-profile <name>  C#: default, strong (adds opt-in mutators: full relational matrix, switch arm,
+                                        with, date/time, string comparison, culture, optional argument, return value,
+                                        exception and 0/1 constant mutants) or all (also n+1 and -n constants).
+                                        See list-mutators for each id's profile.
+              --include-mutator <id>    Turn on an opt-in mutator id or group (return.*) without its whole profile.
+                                        Repeatable; --exclude-mutator still wins.
               --il <mode>               C#: off (default), generated (also mutate source-generated and other
                                         generated code in IL, after the build) or all (mutate every method in IL
                                         instead of in source). IL mutators are the il.* ids.
@@ -229,6 +235,7 @@ public static class CliApp
 
         Options for list-mutators:
               --language <name>         csharp (default), javascript, rust, go or python.
+              --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
 
         Other options:
           -h, --help                    Show this help.
@@ -312,10 +319,22 @@ public static class CliApp
                 return UsageError;
         }
 
+        if (commandLine.Value("--mutator-profile") is { } profileText)
+        {
+            if (MutatorProfiles.Parse(profileText) is not { } profile)
+            {
+                error.WriteLine($"Unknown mutator profile '{profileText}'. Use {string.Join(", ", MutatorProfiles.Names)}.");
+                return UsageError;
+            }
+
+            mutators = [.. mutators.Where(m => m.Profile <= profile)];
+        }
+
         int width = mutators.Max(m => m.Id.Length);
+        int profileWidth = MutatorProfiles.Names.Max(n => n.Length);
         foreach (MutatorDescriptor descriptor in mutators)
         {
-            output.WriteLine($"{descriptor.Id.PadRight(width)}  {descriptor.Description}");
+            output.WriteLine($"{descriptor.Id.PadRight(width)}  {MutatorProfiles.Name(descriptor.Profile).PadRight(profileWidth)}  {descriptor.Description}");
         }
 
         return Success;
@@ -1016,7 +1035,19 @@ public static class CliApp
             IncludeFiles = [.. globs.Where(g => !g.StartsWith('!'))],
             ExcludeFiles = [.. globs.Where(g => g.StartsWith('!')).Select(g => g[1..])],
             ExcludeMutators = [.. config.ExcludeMutators, .. commandLine.Values("--exclude-mutator")],
+            IncludeMutators = [.. config.IncludeMutators, .. commandLine.Values("--include-mutator")],
         };
+
+        if ((commandLine.Value("--mutator-profile") ?? config.MutatorProfile) is { } profileText)
+        {
+            if (MutatorProfiles.Parse(profileText) is not { } profile)
+            {
+                error = $"--mutator-profile (\"mutatorProfile\") must be {string.Join(", ", MutatorProfiles.Names)}, got '{profileText}'.";
+                return null;
+            }
+
+            filter = filter with { Profile = profile };
+        }
 
         var properties = new Dictionary<string, string>(config.MSBuildProperties, StringComparer.OrdinalIgnoreCase);
         foreach (string property in commandLine.Values("--property"))

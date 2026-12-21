@@ -7,7 +7,14 @@ public readonly record struct SourceLocation(int StartLine, int StartColumn, int
 /// <param name="Id">Stable id such as <c>arith.plus-to-minus</c>, used in config, suppressions and reports.</param>
 /// <param name="Group">The group the mutator belongs to, such as <c>arithmetic</c>.</param>
 /// <param name="Description">A one-line description of the change.</param>
-public sealed record MutatorDescriptor(string Id, string Group, string Description);
+public sealed record MutatorDescriptor(string Id, string Group, string Description)
+{
+    /// <summary>
+    /// The smallest profile that turns the mutator on: <see cref="MutatorProfile.Default"/> mutators always run (unless
+    /// excluded); the others are opt-in, through <c>--mutator-profile</c> or <c>--include-mutator</c>.
+    /// </summary>
+    public MutatorProfile Profile { get; init; } = MutatorProfile.Default;
+}
 
 /// <summary>A single mutant in a source file, independent of the language it came from.</summary>
 public sealed class Mutant

@@ -236,6 +236,17 @@ public static class StrykerConfig
             }
         }
 
+        // Stryker's mutation levels: Basic and Standard are close to the default profile, Advanced and Complete add more.
+        switch (String(settings, "mutation-level")?.ToLowerInvariant())
+        {
+            case "advanced":
+                config.MutatorProfile = "strong";
+                break;
+            case "complete":
+                config.MutatorProfile = "all";
+                break;
+        }
+
         // Reporters.
         var dropped = new List<string>();
         foreach (string reporter in Strings(settings, "reporters"))
@@ -362,7 +373,6 @@ public static class StrykerConfig
     [
         ("solution", "not needed to mutate one project; to mutate every project of a solution, set \"solution\" in mutate.json or pass --solution. Dropped."),
         ("coverage-analysis", "mutate.net always records per-test coverage. Dropped."),
-        ("mutation-level", "mutate.net has no levels and runs every mutator not excluded. Dropped."),
         ("ignore-methods", "not supported yet; use exclude-mutators or // mutate-disable-next-line comments. Dropped."),
         ("disable-bail", "mutate.net stops at the first failing test. Dropped."),
         ("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped."),
