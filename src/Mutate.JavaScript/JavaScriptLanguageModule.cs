@@ -16,6 +16,18 @@ public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModul
     /// <summary>The project file name that marks a JavaScript/TypeScript project.</summary>
     public const string ProjectFileName = "package.json";
 
+    /// <summary>The <see cref="Checker"/> that type-checks mutants with the project's own TypeScript.</summary>
+    public const string TypeScriptChecker = "typescript";
+
+    /// <summary>
+    /// The checker to run over the mutants before they are tested: <see cref="TypeScriptChecker"/> or null for none.
+    /// Mutants it rejects are <see cref="MutantStatus.CompileError"/>.
+    /// </summary>
+    public string? Checker { get; init; }
+
+    /// <summary>What the checker did in the last build, or null when no checker ran.</summary>
+    public TypeScriptCheck? LastCheck { get; private set; }
+
     /// <inheritdoc />
     public string Language => "javascript";
 
@@ -40,15 +52,28 @@ public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModul
         ResourceUse before = ResourceUse.Now();
         try
         {
-            json = await engine.RunAsync(root, ["instrument", .. NodeEngine.FilterArguments(root, request.Filter)], cancellationToken).ConfigureAwait(false);
+            json = await engine.RunAsync(root, ["instrument", .. NodeEngine.FilterArguments(root, request.Filter), .. CheckerArguments()], cancellationToken).ConfigureAwait(false);
         }
         catch (InvalidOperationException ex)
         {
             return Failed(request, root, timings, ex.Message);
         }
 
-        timings.Add("analyze", Stopwatch.GetElapsedTime(start), ResourceUse.Now() - before);
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+        ResourceUse use = ResourceUse.Now() - before;
         (List<Mutant> mutants, List<string> errors) = Parse(json);
+        LastCheck = ParseCheck(json);
+        if (LastCheck is { } check)
+        {
+            // One engine run does both; the checker's own time is its phase.
+            timings.Add("analyze", elapsed - check.Duration, use);
+            timings.Add("typecheck", check.Duration);
+        }
+        else
+        {
+            timings.Add("analyze", elapsed, use);
+        }
+
         return new MutationBuildResult
         {
             ProjectName = ProjectName(root),
@@ -59,6 +84,16 @@ public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModul
             Errors = errors,
             Timings = timings,
         };
+    }
+
+    /// <summary>The engine arguments that turn the checker on.</summary>
+    internal IEnumerable<string> CheckerArguments() => Checker is { } checker ? ["--checker", checker] : [];
+
+    /// <summary>Reads the checker's part of the engine's instrument output.</summary>
+    internal static TypeScriptCheck? ParseCheck(string json)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        return TypeScriptCheck.Parse(document.RootElement);
     }
 
     /// <summary>The folder of a package.json, or the folder itself.</summary>

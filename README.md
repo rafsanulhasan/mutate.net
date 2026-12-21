@@ -195,12 +195,23 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "incrementalFile": "mutate-incremental.json",
   "testRunner": "vitest",
   "jsEngine": "rust",
+  "checker": "typescript",
   "pythonCoverage": "monitoring"
 }
 ```
 
 For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
+
+### TypeScript checker
+
+For TypeScript projects, `--ts-checker` (or `--checker typescript`, `"checker": "typescript"` in mutate.json)
+type-checks every mutant with the project's own `typescript` package and its `tsconfig.json` before any test runs.
+Mutants that do not compile, such as an emptied function that must return a number, are `CompileError`: they are
+not tested and are left out of the score instead of counting as killed. The run prints how many were rejected, and
+the check's time is the `typecheck` timing. Mutants are checked in batches in one long-lived TypeScript language
+service, so the 46 mutants of the sample take 16 checks and about a second. See
+[docs/typescript-checker.md](docs/typescript-checker.md).
 
 ### Dashboard
 

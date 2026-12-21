@@ -152,6 +152,9 @@ public static class CliApp
               --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
               --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
                                         (default: rust when it is built for this platform, else babel).
+              --checker <name>          For TypeScript: typescript type-checks every mutant with the project's own
+              --ts-checker              typescript package and tsconfig.json first; mutants that do not compile
+                                        are compile errors, not tested and left out of the score (default: none).
               --python-coverage <mode>  For Python: monitoring or switch, how coverage is collected (default:
                                         monitoring, which runs the plain code under sys.monitoring, Python 3.12+,
                                         and counts a mutant reached when its statement ran; switch records each
@@ -552,6 +555,18 @@ public static class CliApp
             return UsageError;
         }
 
+        string? checker = commandLine.Has("--ts-checker") ? JavaScriptLanguageModule.TypeScriptChecker : (commandLine.Value("--checker") ?? config.Checker)?.ToLowerInvariant();
+        if (checker is not null and not (JavaScriptLanguageModule.TypeScriptChecker or "none"))
+        {
+            error.WriteLine($"Unknown checker '{checker}'. Use typescript or none.");
+            return UsageError;
+        }
+
+        if (checker == JavaScriptLanguageModule.TypeScriptChecker && !javascript)
+        {
+            steps.Line("note: the TypeScript checker applies to JavaScript/TypeScript projects only.");
+        }
+
         string ilValue = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
         if (ParseIlMode(ilValue) is not { } ilMode)
         {
@@ -620,7 +635,7 @@ public static class CliApp
             {
                 NodeEngine engine = NodeEngine.Locate(jsEngine);
                 output.WriteLine($"JavaScript engine: {engine.EngineName}");
-                module = new JavaScriptLanguageModule(engine);
+                module = new JavaScriptLanguageModule(engine) { Checker = checker == "none" ? null : checker };
             }
             catch (InvalidOperationException ex)
             {
@@ -681,6 +696,11 @@ public static class CliApp
         foreach (string warning in result.Warnings)
         {
             error.WriteLine($"warning: {warning}");
+        }
+
+        if (module is JavaScriptLanguageModule { LastCheck: { } check })
+        {
+            output.WriteLine(check.Summary);
         }
 
         if (ilMode != IlMutationMode.Off)
