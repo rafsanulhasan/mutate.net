@@ -101,6 +101,18 @@ public sealed class StrykerConfigTests : IDisposable
     }
 
     [Fact]
+    public void Maps_test_case_filter_to_test_filter()
+    {
+        StrykerConfig.ImportResult result = Import("""{ "stryker-config": { "test-case-filter": "Category!=Integration&FullyQualifiedName~Shop" } }""");
+        StrykerConfig.ImportResult broken = Import("""{ "stryker-config": { "test-case-filter": "(Category=Slow" } }""");
+
+        Assert.Equal("Category!=Integration&FullyQualifiedName~Shop", result.Config.TestFilter);
+        Assert.DoesNotContain(result.Notes, n => n.Contains("test-case-filter", StringComparison.Ordinal));
+        Assert.Equal("(Category=Slow", broken.Config.TestFilter);
+        Assert.Contains(broken.Notes, n => n.StartsWith("test-case-filter:", StringComparison.Ordinal) && n.Contains("not closed", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Maps_thresholds_and_break_at()
     {
         MutateConfig config = Import("""{ "stryker-config": { "thresholds": { "high": 90, "low": 70, "break": 50 } } }""").Config;

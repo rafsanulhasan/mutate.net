@@ -20,6 +20,7 @@ public class CalcTests
     public void Describe_zero() => Assert.Equal("zero", Calc.Describe(0));
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void Power_multiplies() => Assert.Equal(1024, Calc.Power(2, 10));
 }
 

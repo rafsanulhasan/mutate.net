@@ -41,8 +41,8 @@ public sealed class SchedulerOptions
 /// <summary>Progress after each tested mutant.</summary>
 /// <param name="Done">Mutants tested so far.</param>
 /// <param name="Total">Mutants that need a test run.</param>
-/// <param name="Last">The mutant just finished.</param>
-public sealed record SchedulerProgress(int Done, int Total, Mutant Last);
+/// <param name="Last">The mutant just finished; null in the first report, made when the mutants start (after the coverage pass).</param>
+public sealed record SchedulerProgress(int Done, int Total, Mutant? Last);
 
 /// <summary>What a scheduling run did.</summary>
 /// <param name="Tests">Tests found by the coverage pass.</param>
@@ -93,6 +93,11 @@ public static class MutantScheduler
         TimeSpan coverageTime = Stopwatch.GetElapsedTime(start);
         ResourceUse coverageUse = ResourceUse.Now() - before;
 
+        if (coverage.Tests.Count == 0 && coverage.Discovered > 0)
+        {
+            throw new NoTestsSelectedException(coverage.Discovered);
+        }
+
         string[] failing = [.. coverage.Tests.Where(t => !t.Passed).Select(t => t.DisplayName)];
         if (failing.Length > 0)
         {
@@ -104,12 +109,13 @@ public static class MutantScheduler
         start = Stopwatch.GetTimestamp();
         before = ResourceUse.Now();
         int done = 0;
+        progress?.Report(new SchedulerProgress(0, jobs.Count, null));
         await Parallel.ForEachAsync(
             jobs,
             new ParallelOptions { MaxDegreeOfParallelism = options.Concurrency, CancellationToken = cancellationToken },
             async (job, token) =>
             {
-                TimeSpan limit = TimeSpan.FromTicks((long)(job.BaselineTime.Ticks * options.TimeoutFactor)) + options.TimeoutBase;
+                TimeSpan limit = TimeSpan.FromTicks((long)((job.BaselineTime + coverage.RunOverhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
                 MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.Mutant.RunsOncePerProcess, job.HitLimit, token).ConfigureAwait(false);
                 job.Mutant.Status = result.Status;
                 job.Mutant.KillingTest = result.KillingTestId is { } killer && names.TryGetValue(killer, out string? name) ? name : result.KillingTestId;

@@ -40,7 +40,35 @@ public interface ITestRunner : IAsyncDisposable
 /// How many times each of <see cref="StaticMutantIds"/> was reached, in the same order, when the runner counts hits;
 /// otherwise null.
 /// </param>
-public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnlyList<int> StaticMutantIds, IReadOnlyList<int>? StaticHitCounts = null);
+public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnlyList<int> StaticMutantIds, IReadOnlyList<int>? StaticHitCounts = null)
+{
+    /// <summary>
+    /// How many tests the runner found before a test filter chose <see cref="Tests"/>; 0 when no filter applied.
+    /// When it is above 0 and no test is left, the filter matched nothing.
+    /// </summary>
+    public int Discovered { get; init; }
+
+    /// <summary>
+    /// The fixed cost of one test run request, beyond the tests' own time (a framework that finds every test again for
+    /// each request pays it each time). Added to each mutant's time limit; zero when the runner does not measure it.
+    /// </summary>
+    public TimeSpan RunOverhead { get; init; }
+}
+
+/// <summary>Progress of a coverage pass, reported while it runs.</summary>
+/// <param name="Source">What is running: the test project or application.</param>
+/// <param name="Done">Tests run so far.</param>
+/// <param name="Total">Tests to run.</param>
+/// <param name="Discovered">Tests found before the test filter; equal to <paramref name="Total"/> without one.</param>
+public sealed record CoverageProgress(string Source, int Done, int Total, int Discovered);
+
+/// <summary>Thrown when a test filter leaves no test to run.</summary>
+public sealed class NoTestsSelectedException(int discovered)
+    : Exception($"The test filter matches none of the {discovered} tests found.")
+{
+    /// <summary>How many tests there were to choose from.</summary>
+    public int Discovered { get; } = discovered;
+}
 
 /// <summary>One test's baseline result and the mutants it reached.</summary>
 /// <param name="TestId">The id to run the test by in this run.</param>

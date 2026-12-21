@@ -275,6 +275,16 @@ public static class StrykerConfig
             }
         }
 
+        // The same filter syntax; mutate.net evaluates it itself, so it works for every MTP framework.
+        if (String(settings, "test-case-filter") is { Length: > 0 } testFilter)
+        {
+            config.TestFilter = testFilter;
+            if (!TestFilter.TryParse(testFilter, out _, out string? filterError))
+            {
+                notes.Add($"test-case-filter: {filterError} Fix testFilter in mutate.json.");
+            }
+        }
+
         // Settings that mutate.net does differently or not at all.
         foreach ((string key, string note) in s_unsupported)
         {
@@ -293,7 +303,6 @@ public static class StrykerConfig
         ("coverage-analysis", "mutate.net always records per-test coverage. Dropped."),
         ("mutation-level", "mutate.net has no levels and runs every mutator not excluded. Dropped."),
         ("ignore-methods", "not supported yet; use exclude-mutators or // mutate-disable-next-line comments. Dropped."),
-        ("test-case-filter", "not supported. Dropped."),
         ("disable-bail", "mutate.net stops at the first failing test. Dropped."),
         ("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped."),
         ("baseline", "use mutate.net's own result cache (on by default) and since. Dropped."),

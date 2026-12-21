@@ -30,6 +30,7 @@ internal sealed class CommandLine
         ["--timeout-ms"] = "--timeout-ms",
         ["--hit-limit-factor"] = "--hit-limit-factor",
         ["--since"] = "--since",
+        ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
         ["--language"] = "--language",
         ["--test-runner"] = "--test-runner",

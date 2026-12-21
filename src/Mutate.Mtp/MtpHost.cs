@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using Microsoft.Testing.Platform.ServerMode.Client;
+using MutateNet.Core;
 
 namespace MutateNet.Mtp;
 
@@ -10,7 +11,64 @@ namespace MutateNet.Mtp;
 /// <param name="FilePath">The test's source file, when the framework reports it.</param>
 /// <param name="LineStart">The first line of the test, when reported.</param>
 /// <param name="LineEnd">The last line of the test, when reported.</param>
-public sealed record DiscoveredTest(string Id, string DisplayName, string? FilePath = null, int? LineStart = null, int? LineEnd = null);
+/// <param name="ClassName">The test's fully qualified class, when the framework reports it.</param>
+/// <param name="MethodName">The test's method, without parameters, when the framework reports it.</param>
+/// <param name="Traits">The test's traits and categories (MTP's test metadata), as key and value.</param>
+public sealed record DiscoveredTest(
+    string Id,
+    string DisplayName,
+    string? FilePath = null,
+    int? LineStart = null,
+    int? LineEnd = null,
+    string? ClassName = null,
+    string? MethodName = null,
+    IReadOnlyList<KeyValuePair<string, string>>? Traits = null)
+{
+    /// <summary>Class and method, as <c>dotnet test --filter FullyQualifiedName</c> sees it; the display name when the framework reports no method.</summary>
+    public string FullyQualifiedName => ClassName is { } type && MethodName is { } method ? $"{type}.{method}" : DisplayName;
+
+    /// <summary>What a <see cref="TestFilter"/> sees of the test.</summary>
+    public TestInfo ToTestInfo() => new(FullyQualifiedName, DisplayName, Traits ?? [], ClassName, MethodName);
+
+    /// <summary>Reads a test from a discovery update's node properties.</summary>
+    internal static DiscoveredTest FromNode(string uid, MtpTestNodeUpdate node)
+    {
+        IReadOnlyDictionary<string, object?> properties = node.Node;
+        string? type = properties.TryGetValue("location.type", out object? t) ? t as string : null;
+        string? method = properties.TryGetValue("location.method", out object? m) ? m as string : null;
+        if (method is not null && method.IndexOf('(', StringComparison.Ordinal) is int paren and > 0)
+        {
+            method = method[..paren];
+        }
+
+        return new DiscoveredTest(uid, node.DisplayName ?? uid, node.FilePath, node.LineStart, node.LineEnd, type, method, ReadTraits(properties));
+    }
+
+    // On the wire: "traits": [ { "Category": "Fast" }, { "Owner": "me" } ].
+    private static List<KeyValuePair<string, string>>? ReadTraits(IReadOnlyDictionary<string, object?> properties)
+    {
+        if (!properties.TryGetValue("traits", out object? value) || value is not System.Collections.IEnumerable items || value is string)
+        {
+            return null;
+        }
+
+        var traits = new List<KeyValuePair<string, string>>();
+        foreach (object? item in items)
+        {
+            switch (item)
+            {
+                case IDictionary<string, object?> pairs:
+                    traits.AddRange(pairs.Select(p => new KeyValuePair<string, string>(p.Key, p.Value?.ToString() ?? "")));
+                    break;
+                case KeyValuePair<string, string> pair:
+                    traits.Add(pair);
+                    break;
+            }
+        }
+
+        return traits;
+    }
+}
 
 /// <summary>The final state of one test in a run.</summary>
 /// <param name="Id">The test node uid.</param>
@@ -66,7 +124,11 @@ public sealed class MtpHost : IAsyncDisposable
 #pragma warning disable CA2213 // See DisposeAsync.
     private readonly SemaphoreSlim _gate = new(1, 1);
 #pragma warning restore CA2213
+    private readonly Lock _runLock = new();
+    private readonly HashSet<Guid> _staleRuns = [];
     private Action<TestResult>? _onResult;
+    private HashSet<string>? _requested;
+    private Guid? _currentRun;
     private int _disposed;
 
     private MtpHost(MtpServerClient client, ControlPage page, string testApplication)
@@ -140,7 +202,7 @@ public sealed class MtpHost : IAsyncDisposable
             {
                 if (change.Uid is { } uid && change.NodeType == "action" && change.ExecutionState == "discovered")
                 {
-                    tests[uid] = new DiscoveredTest(uid, change.DisplayName ?? uid, change.FilePath, change.LineStart, change.LineEnd);
+                    tests[uid] = DiscoveredTest.FromNode(uid, change);
                 }
             }
         }
@@ -170,7 +232,20 @@ public sealed class MtpHost : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         using var stop = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop.Token);
-        _results.Clear();
+        lock (_runLock)
+        {
+            // A run stopped at its first failure is only cancelled: the host may still report on it while the next
+            // run goes. Updates carry their run's id; the first new id seen from here on is this run's.
+            if (_currentRun is { } previous && previous != Guid.Empty)
+            {
+                _staleRuns.Add(previous);
+            }
+
+            _currentRun = null;
+            _requested = new HashSet<string>(testIds, StringComparer.Ordinal);
+            _results.Clear();
+        }
+
         int failed = 0;
         _onResult = stopAtFirstFailure
             ? r =>
@@ -277,9 +352,27 @@ public sealed class MtpHost : IAsyncDisposable
 
     private void OnTestNodesUpdated(object? sender, MtpTestNodeUpdateEventArgs e)
     {
+        HashSet<string>? requested;
+        lock (_runLock)
+        {
+            if (_staleRuns.Contains(e.RunId))
+            {
+                return;
+            }
+
+            _currentRun ??= e.RunId;
+            if (_currentRun != e.RunId)
+            {
+                return;
+            }
+
+            requested = _requested;
+        }
+
         foreach (MtpTestNodeUpdate change in e.Changes)
         {
-            if (change.Uid is not { } uid || change.NodeType != "action")
+            // Only tests of this run's request count: a late update from an earlier run must not decide this one.
+            if (change.Uid is not { } uid || change.NodeType != "action" || (requested is not null && !requested.Contains(uid)))
             {
                 continue;
             }

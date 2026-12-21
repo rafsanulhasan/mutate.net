@@ -94,6 +94,34 @@ cd samples/python-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
+### Choosing tests
+
+`--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
+tests it selects, in the coverage pass and so for every mutant: mutants that only unselected tests reach become
+`NoCoverage`. It takes the syntax of `dotnet test --filter`, and mutate.net evaluates it itself against the tests the
+host discovers, so it means the same for xUnit v3, MSTest, NUnit and TUnit on Microsoft.Testing.Platform:
+
+```powershell
+dotnet mutate --test-filter "FullyQualifiedName~MyApp.Tests.Orders"
+dotnet mutate --test-filter "Category=Fast&FullyQualifiedName!~Integration"
+dotnet mutate --test-filter "(ClassName=MyApp.Tests.CartTests|Name~Totals)&Owner!=billing"
+dotnet mutate --test-filter "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*"
+```
+
+Operators are `=`, `!=`, `~` (contains) and `!~`; conditions combine with `&` (binds first), `|`, parentheses and
+`!( )`. Properties: `FullyQualifiedName` (namespace, class and method), `Name` (display name or method),
+`DisplayName`, `ClassName`, `Category`/`TestCategory` (xUnit `[Trait("Category", ...)]`, MSTest `[TestCategory]`,
+NUnit `[Category]`), and any trait name. Comparisons ignore case; a value after `=` may use `*` and `?`, and `\`
+escapes `( ) & | = ! ~`. A term with no operator matches the fully qualified name (a wildcard pattern, or a part
+of it), and such terms may be listed with commas. A filter that selects no test stops the run with exit code 2.
+
+Large suites: the coverage pass runs the tests in batches, one request per batch, on every host at once, and prints
+how far it got; the mutants then print done/total with the time left. In a suite of up to 256 tests each test's
+coverage is its own; in a larger one, tests sorted by name share a batch's coverage (at most 100 to a batch, about
+256 batches), so a mutant may run some neighbouring tests more than it needs. Frameworks such as xUnit find every test again for each run request, so a
+request costs time in proportion to the whole suite; a filter shortens the coverage pass, but each mutant still pays
+that once. See [docs/performance.md](docs/performance.md#large-test-suites).
+
 Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) colour the
 score in the reports, and `--break-at <score>` (`-b`; default 0, off) makes a run whose mutation score is below it
 exit with code 3. Exit codes: 0 success, 1 the run failed, 2 bad arguments, 3 score below `--break-at`.
@@ -117,6 +145,7 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "reporters": ["json", "html", "markdown", "stryker"],
   "thresholds": { "high": 80, "low": 60, "break": 50 },
   "since": "main",
+  "testFilter": "Category!=Integration",
   "testRunner": "vitest",
   "jsEngine": "rust",
   "pythonCoverage": "monitoring"
@@ -178,8 +207,9 @@ int total = a + b;
    which mutants a test reaches.
 5. **Cover.** The test project is built and its output put in a sandbox with the mutated assembly in its place
    (assemblies are hard-linked, not copied, so the sandbox costs next to no disk; it is deleted after the run), and
-   started in MTP server mode. Each test runs once on its own with no mutant active, and the control file
-   records which mutants it reached. A failing test here stops the run.
+   started in MTP server mode. The tests (those `--test-filter` selects) run once with no mutant active, and the
+   control file records which mutants each reached: each test on its own in a suite of up to 256 tests, in batches
+   of neighbouring tests in a larger one, spread over the hosts. A failing test here stops the run.
 6. **Test.** Mutants no test reaches are `NoCoverage`. For the rest, a pool of warm hosts runs only the
    covering tests, fastest first, and stops at the first failure. Switching mutants is a write to the control
    file, so hosts never restart. A mutant that runs past its time limit (baseline × 1.5 + 5 s) is a `Timeout`
