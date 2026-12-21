@@ -32,7 +32,7 @@
     <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(RustCoreDirectory)" />
     <Touch Files="$(RustCoreBinary)" />
   </Target>
-  <Target Name="IncludeRustCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildRustCore">
+  <Target Name="IncludeRustCore" BeforeTargets="AssignTargetPaths" Condition="'$(MutateNativeRoot)' == ''" AfterTargets="BuildRustCore">
     <ItemGroup>
       <None Include="$(RustCoreBinary)" Condition="Exists('$(RustCoreBinary)')"
             Link="rust\native\$(NETCoreSdkRuntimeIdentifier)\$(RustCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

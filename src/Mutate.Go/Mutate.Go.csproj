@@ -33,7 +33,7 @@
     <Exec Command="&quot;$(GoTool)&quot; build -trimpath -o $(GoCoreName) ." WorkingDirectory="$(GoCoreDirectory)" />
     <Touch Files="$(GoCoreBinary)" />
   </Target>
-  <Target Name="IncludeGoCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildGoCore">
+  <Target Name="IncludeGoCore" BeforeTargets="AssignTargetPaths" Condition="'$(MutateNativeRoot)' == ''" AfterTargets="BuildGoCore">
     <ItemGroup>
       <None Include="$(GoCoreBinary)" Condition="Exists('$(GoCoreBinary)')"
             Link="go\native\$(NETCoreSdkRuntimeIdentifier)\$(GoCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

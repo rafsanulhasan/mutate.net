@@ -31,8 +31,8 @@ public sealed record RustEngine(string CorePath, string CargoPath)
         }
 
         string name = OperatingSystem.IsWindows() ? "mutate-rust-core.exe" : "mutate-rust-core";
-        string bundled = Path.Combine(AppContext.BaseDirectory, "rust", "native", RuntimeInformation.RuntimeIdentifier, name);
-        if (File.Exists(bundled))
+        string? bundled = NativeBinaries.Bundled("rust", name);
+        if (bundled is not null)
         {
             return bundled;
         }

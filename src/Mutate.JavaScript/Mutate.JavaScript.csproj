@@ -53,7 +53,7 @@
     <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(JsCoreDirectory)" />
     <Touch Files="$(JsCoreBinary)" />
   </Target>
-  <Target Name="IncludeJsCore" BeforeTargets="AssignTargetPaths" AfterTargets="BuildJsCore">
+  <Target Name="IncludeJsCore" BeforeTargets="AssignTargetPaths" Condition="'$(MutateNativeRoot)' == ''" AfterTargets="BuildJsCore">
     <ItemGroup>
       <None Include="$(JsCoreBinary)" Condition="Exists('$(JsCoreBinary)')"
             Link="js\native\$(NETCoreSdkRuntimeIdentifier)\$(JsCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
