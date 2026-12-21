@@ -230,7 +230,7 @@ internal static class SolutionRun
 
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.Select(Final)];
-        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds);
+        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds, testing);
         // Source-generator output is not on disk: the reports read it from the builds.
         var generated = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (MutationBuildResult built in targets.Select(t => t.Result).OfType<MutationBuildResult>())
@@ -279,6 +279,11 @@ internal static class SolutionRun
 
             error.WriteLine($"{targets.Count(t => t.Errors.Count > 0)} of {targets.Count} project(s) failed; the report has the others' results.");
             return CliApp.Failure;
+        }
+
+        if (testing is { Incomplete: true })
+        {
+            context.Run.Completion.MarkIncomplete(testing.IncompleteReason ?? "a budget left mutants untested");
         }
 
         return context.Run.ScoreExitCode(report, options.Thresholds, error);
@@ -473,6 +478,8 @@ internal static class SolutionRun
             TimeoutBase = baseOptions.TimeoutBase,
             HitLimitFactor = baseOptions.HitLimitFactor,
             HitLimitFloor = baseOptions.HitLimitFloor,
+            MaxMutants = baseOptions.MaxMutants,
+            TimeBudget = baseOptions.TimeBudget,
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -582,6 +589,11 @@ internal static class SolutionRun
         {
             text.Append(CliApp.ScoreLines(score, context.Options.Thresholds));
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
+            if (CliApp.IncompleteLine(testing) is { } incomplete)
+            {
+                text.AppendLine(incomplete);
+            }
+
             var survivors = report.Projects
                 .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (Project: p.Name, File: f.Path, Mutant: m))))
                 .ToList();

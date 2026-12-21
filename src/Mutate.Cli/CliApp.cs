@@ -181,6 +181,13 @@ public static class CliApp
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
                                         often as in the coverage pass (at least 1000 times) is a Timeout at
                                         once, without waiting for the time limit (default: 100; 0: off).
+              --max-mutants <n>         Test at most n mutants, picked spread over files and mutator groups (the same
+                                        ones every run over the same code); the rest are Ignored as untested, out
+                                        of the score, and the run is incomplete (exit code 4). Reused verdicts,
+                                        uncovered and --since-skipped mutants do not count.
+              --time-budget <time>      Start no new mutant once the mutant phase (after the coverage pass) has run
+                                        this long: 90s, 5m, 1h30m or seconds. Running ones finish; the rest are
+                                        Ignored as untested and the run is incomplete (exit code 4).
               --no-test                 Only build the mutated assembly and the report; run no tests.
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
@@ -232,7 +239,8 @@ public static class CliApp
           1  the run failed (project did not load or build, tests fail without mutants, a project failed)
           2  bad arguments or config
           3  the mutation score is below --break-at
-          4  the run is incomplete (cancelled, or stopped before testing every mutant); the score is not judged
+          4  the run is incomplete (cancelled, or a budget such as --max-mutants or --time-budget left mutants
+             untested); the score is not judged
           5  --fail-on-survivors is set and a mutant survived
 
         C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
@@ -816,6 +824,8 @@ public static class CliApp
                 TimeoutBase = schedulerOptions.TimeoutBase,
                 HitLimitFactor = schedulerOptions.HitLimitFactor,
                 HitLimitFloor = schedulerOptions.HitLimitFloor,
+                MaxMutants = schedulerOptions.MaxMutants,
+                TimeBudget = schedulerOptions.TimeBudget,
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -918,7 +928,7 @@ public static class CliApp
             }
         }
 
-        MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds);
+        MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds, testing);
         List<string> reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken, ReadSourceOf(result)).ConfigureAwait(false);
         run.Report = report;
         run.ReportPaths = reportPaths;
@@ -956,8 +966,32 @@ public static class CliApp
             return Failure;
         }
 
+        if (testing is { Incomplete: true })
+        {
+            run.Completion.MarkIncomplete(testing.IncompleteReason ?? "a budget left mutants untested");
+        }
+
         return run.ScoreExitCode(report, thresholds, error);
     }
+
+    /// <summary>
+    /// <see cref="Incomplete"/>, with a note on <paramref name="error"/>, when a budget left mutants untested;
+    /// otherwise <see cref="Success"/>. A failed run and a score below the break threshold take precedence.
+    /// </summary>
+    internal static int IncompleteExit(SchedulerResult? testing, TextWriter error)
+    {
+        if (testing is not { Incomplete: true })
+        {
+            return Success;
+        }
+
+        error.WriteLine($"Incomplete run: {testing.IncompleteReason} Exiting with code {Incomplete}.");
+        return Incomplete;
+    }
+
+    /// <summary>The summary line for a run a budget cut short, or null.</summary>
+    internal static string? IncompleteLine(SchedulerResult? testing) =>
+        testing is { Incomplete: true } ? $"INCOMPLETE {testing.IncompleteReason} The score covers only the mutants that were tested." : null;
 
     /// <summary>The options a project run and a solution run share, resolved from the command line over the config.</summary>
     internal sealed record RunOptions(
@@ -1023,13 +1057,33 @@ public static class CliApp
             return null;
         }
 
+        TimeSpan? timeBudget = null;
+        if ((commandLine.Value("--time-budget") ?? config.TimeBudget) is { } budgetText)
+        {
+            if (!MutantBudget.TryParseDuration(budgetText, out TimeSpan parsed))
+            {
+                error = $"--time-budget (\"timeBudget\") must be a duration above zero such as 90s, 5m, 1h30m or a number of seconds, got '{budgetText}'.";
+                return null;
+            }
+
+            timeBudget = parsed;
+        }
+
         var schedulerOptions = new SchedulerOptions
         {
             Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
             TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
             TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
             HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
+            MaxMutants = ParseInt(commandLine.Value("--max-mutants")) ?? config.MaxMutants,
+            TimeBudget = timeBudget,
         };
+        if (schedulerOptions.MaxMutants is < 1)
+        {
+            error = "--max-mutants (\"maxMutants\") must be at least 1.";
+            return null;
+        }
+
         if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero || schedulerOptions.HitLimitFactor < 0)
         {
             error = "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.";
@@ -1457,6 +1511,10 @@ public static class CliApp
         else
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
+            if (CliApp.IncompleteLine(testing) is { } incomplete)
+            {
+                text.AppendLine(incomplete);
+            }
             text.AppendLine();
             IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
             if (survivors.Any())
