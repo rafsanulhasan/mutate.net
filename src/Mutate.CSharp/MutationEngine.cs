@@ -53,6 +53,9 @@ public sealed class CSharpMutationResult
     /// <summary>The text of generated files that hold IL mutants, by their path in the report (set by <see cref="MutationEngine.Emit"/>).</summary>
     public IReadOnlyDictionary<string, string> SourceTexts { get; internal set; } = new Dictionary<string, string>();
 
+    /// <summary>Mutants the equivalent-mutant filters dropped: generated, never placed, not in <see cref="Mutants"/>.</summary>
+    public IReadOnlyList<EquivalentMutant> EquivalentMutants { get; init; } = [];
+
     /// <summary>Things worth telling the user that did not stop the emit (set by <see cref="MutationEngine.Emit"/>).</summary>
     public IReadOnlyList<string> Warnings { get; internal set; } = [];
 
@@ -97,6 +100,9 @@ public static class MutationEngine
     /// <summary>Every mutator id the engine knows.</summary>
     public static IReadOnlyList<MutatorDescriptor> Mutators { get; } = [.. MutatorCatalog.Default.Descriptors, .. IlMutators.Descriptors];
 
+    /// <summary>Every equivalent-mutant filter: mutants they prove unable to change behaviour are not placed.</summary>
+    public static IReadOnlyList<MutatorDescriptor> EquivalentFilters => Equivalence.EquivalentMutantFilters.Descriptors;
+
     /// <summary>Mutates a compilation.</summary>
     public static CSharpMutationResult Mutate(
         CSharpCompilation compilation,
@@ -125,16 +131,35 @@ public static class MutationEngine
         // 1. Generate, in parallel, one task per file.
         var perTree = new List<GeneratedMutation>[targets.Length];
         var keys = new MutantKey[targets.Length][];
+        var equivalent = new List<FilteredMutation>?[targets.Length];
         using (timings.Measure("generate"))
         {
             Func<string, bool> enabled = id => !options.Filter.ExcludeMutators.Any(p => MutatorPattern.Matches(p, id));
+            Func<string, bool> filterEnabled = id => !options.Filter.DisabledEquivalentFilters.Any(p => MutatorPattern.Matches(p, id));
             Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
             {
                 SyntaxTree tree = allTrees[targets[i]];
                 SemanticModel model = compilation.GetSemanticModel(tree);
-                perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, cancellationToken);
+                equivalent[i] = options.Filter.KeepEquivalent ? null : [];
+                perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, cancellationToken, equivalent[i], filterEnabled);
                 keys[i] = MutantKeys.Compute(fileFilter.RelativePath(tree), perTree[i]);
             });
+        }
+
+        var equivalentMutants = new List<EquivalentMutant>();
+        for (int i = 0; i < targets.Length; i++)
+        {
+            foreach (FilteredMutation filtered in equivalent[i] ?? [])
+            {
+                GeneratedMutation mutation = filtered.Mutation;
+                equivalentMutants.Add(new EquivalentMutant(
+                    fileFilter.RelativePath(allTrees[targets[i]]),
+                    allTrees[targets[i]].GetLineSpan(mutation.Mutated.Span, cancellationToken).StartLinePosition.Line + 1,
+                    mutation.MutatorId,
+                    filtered.FilterId,
+                    mutation.Mutated.ToString(),
+                    mutation.Replacement.NormalizeWhitespace(elasticTrivia: true).ToString()));
+            }
         }
 
         // 2. Ids are assigned in file-path then source order, so they are deterministic.
@@ -192,6 +217,7 @@ public static class MutationEngine
         {
             Compilation = mutated,
             Mutants = mutants,
+            EquivalentMutants = equivalentMutants,
             UnresolvedErrors = [],
             RollbackRounds = 0,
             State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, options.MaxRollbackRounds, options.FirstMutantId),

@@ -87,6 +87,7 @@ public sealed class CSharpLanguageModule : ILanguageModule
             ProjectPath = project.ProjectPath,
             Language = Language,
             Mutants = mutation.Mutants,
+            EquivalentMutants = mutation.EquivalentMutants,
             ArtifactPath = artifactPath,
             Errors = errors,
             Warnings = mutation.Warnings,

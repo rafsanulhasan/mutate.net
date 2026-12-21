@@ -134,6 +134,12 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
+              --keep-equivalent         C#: keep mutants that cannot change behaviour (x * 1 -> x / 1, b < 300 ->
+                                        b <= 300 on a byte, ...). By default they are not placed or tested, only
+                                        counted in the summary and the report (listed with --verbose).
+              --disable-equivalent-filter <id>
+                                        C#: turn off one equivalent-mutant filter (or equivalent.*). Repeatable.
+                                        'list-mutators' lists the filters.
               --il <mode>               C#: off (default), generated (also mutate source-generated and other
                                         generated code in IL, after the build) or all (mutate every method in IL
                                         instead of in source). IL mutators are the il.* ids.
@@ -276,6 +282,17 @@ public static class CliApp
         foreach (MutatorDescriptor descriptor in mutators)
         {
             output.WriteLine($"{descriptor.Id.PadRight(width)}  {descriptor.Description}");
+        }
+
+        if (ReferenceEquals(mutators, MutationEngine.Mutators))
+        {
+            output.WriteLine();
+            output.WriteLine("Equivalent-mutant filters (mutants they match are not placed; --keep-equivalent or --disable-equivalent-filter <id> keeps them):");
+            int filterWidth = MutationEngine.EquivalentFilters.Max(f => f.Id.Length);
+            foreach (MutatorDescriptor filter in MutationEngine.EquivalentFilters)
+            {
+                output.WriteLine($"{filter.Id.PadRight(filterWidth)}  {filter.Description}");
+            }
         }
 
         return Success;
@@ -683,6 +700,11 @@ public static class CliApp
             error.WriteLine($"warning: {warning}");
         }
 
+        foreach (string line in EquivalentDetails(result.EquivalentMutants))
+        {
+            steps.Detail(line);
+        }
+
         if (ilMode != IlMutationMode.Off)
         {
             Mutant[] ilMutants = [.. result.Mutants.Where(m => m.Origin == "il")];
@@ -894,6 +916,8 @@ public static class CliApp
             IncludeFiles = [.. globs.Where(g => !g.StartsWith('!'))],
             ExcludeFiles = [.. globs.Where(g => g.StartsWith('!')).Select(g => g[1..])],
             ExcludeMutators = [.. config.ExcludeMutators, .. commandLine.Values("--exclude-mutator")],
+            KeepEquivalent = commandLine.Has("--keep-equivalent") || config.KeepEquivalent == true,
+            DisabledEquivalentFilters = [.. config.DisableEquivalentFilters, .. commandLine.Values("--disable-equivalent-filter")],
         };
 
         var properties = new Dictionary<string, string>(config.MSBuildProperties, StringComparer.OrdinalIgnoreCase);
@@ -1376,6 +1400,11 @@ public static class CliApp
                 text.AppendLine();
             }
         }
+        if (result.EquivalentMutants.Count > 0)
+        {
+            text.AppendLine(EquivalentLine(result.EquivalentMutants));
+        }
+
         text.AppendLine();
         text.AppendLine("By group:");
         foreach (var group in result.Mutants.GroupBy(m => m.MutatorId.Split('.')[0]).OrderByDescending(g => g.Count()))
@@ -1420,6 +1449,17 @@ public static class CliApp
         }
         output.Write(text.ToString());
     }
+
+    /// <summary>"N equivalent mutants filtered (by filter)", for the summary.</summary>
+    internal static string EquivalentLine(IReadOnlyCollection<EquivalentMutant> equivalent) =>
+        $"{equivalent.Count} equivalent mutant{(equivalent.Count == 1 ? "" : "s")} filtered ("
+        + string.Join(", ", equivalent.GroupBy(e => e.FilterId).OrderByDescending(g => g.Count()).ThenBy(g => g.Key, StringComparer.Ordinal)
+            .Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Key["equivalent.".Length..]} {g.Count()}")))
+        + "); --keep-equivalent keeps them";
+
+    /// <summary>The verbose listing of the equivalent mutants, one per line.</summary>
+    internal static IEnumerable<string> EquivalentDetails(IEnumerable<EquivalentMutant> equivalent, string prefix = "") =>
+        equivalent.Select(e => $"equivalent: {prefix}{e.FilePath}:{e.Line}  {e.OriginalText} -> {e.ReplacementText}  ({e.MutatorId}, {e.FilterId})");
 
     /// <summary>The end-of-run score: every outcome as a share of all mutants, the score and its verdict, and the thresholds.</summary>
     internal static string ScoreLines(MutationScore score, MutationThresholds thresholds)

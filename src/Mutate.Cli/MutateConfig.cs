@@ -37,6 +37,12 @@ public sealed class MutateConfig
     /// <summary>Mutator ids or <c>group.*</c> patterns to skip.</summary>
     public List<string> ExcludeMutators { get; set; } = [];
 
+    /// <summary>C#: keep mutants the equivalent-mutant filters prove cannot change behaviour (default false: they are dropped and counted).</summary>
+    public bool? KeepEquivalent { get; set; }
+
+    /// <summary>C#: equivalent-mutant filter ids (or <c>equivalent.*</c>) to turn off.</summary>
+    public List<string> DisableEquivalentFilters { get; set; } = [];
+
     /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
     public List<string> TestProjects { get; set; } = [];
 

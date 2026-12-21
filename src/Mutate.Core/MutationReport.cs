@@ -33,6 +33,12 @@ public sealed class MutationReport
     /// <summary>The score thresholds the run used and how the score fared. Null in reports from before 1.0.0-preview5.</summary>
     public ReportThresholds? Thresholds { get; init; }
 
+    /// <summary>
+    /// How many mutants the equivalent-mutant filters dropped (not placed, not tested, not in the score). Each
+    /// project lists them in <see cref="ReportProject.EquivalentMutants"/>. Null in reports from before 1.0.0-preview6.
+    /// </summary>
+    public int? EquivalentFiltered { get; init; }
+
     /// <summary>Builds a report from build results, recording <paramref name="thresholds"/> (default: high 80, low 60, break off).</summary>
     public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null)
     {
@@ -46,7 +52,10 @@ public sealed class MutationReport
                 .OrderBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => new ReportFile(g.Key, [.. g.OrderBy(m => m.Id)]))
                 .ToList();
-            projects.Add(new ReportProject(result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath, result.Errors, files));
+            projects.Add(new ReportProject(result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath, result.Errors, files)
+            {
+                EquivalentMutants = result.EquivalentMutants.Count > 0 ? result.EquivalentMutants : null,
+            });
             phases.AddRange(result.Timings.Samples.Select(p => new ReportPhase($"{result.ProjectName}:{p.Name}", p.Duration.TotalMilliseconds)
             {
                 AllocatedBytes = p.Use?.AllocatedBytes,
@@ -63,6 +72,7 @@ public sealed class MutationReport
             Phases = phases,
             Projects = projects,
             Score = score,
+            EquivalentFiltered = results.Sum(r => r.EquivalentMutants.Count),
             Percentages = ReportPercentages.From(score),
             Thresholds = ReportThresholds.From(thresholds ?? MutationThresholds.Default, score.Score),
         };
@@ -139,7 +149,11 @@ public sealed record ReportThresholds(double High, double Low, double Break, str
 }
 
 /// <summary>A mutated project.</summary>
-public sealed record ReportProject(string Name, string Path, string Language, string? ArtifactPath, IReadOnlyList<string> Errors, IReadOnlyList<ReportFile> Files);
+public sealed record ReportProject(string Name, string Path, string Language, string? ArtifactPath, IReadOnlyList<string> Errors, IReadOnlyList<ReportFile> Files)
+{
+    /// <summary>The mutants the equivalent-mutant filters dropped in this project; null when there were none.</summary>
+    public IReadOnlyList<EquivalentMutant>? EquivalentMutants { get; init; }
+}
 
 /// <summary>A mutated file.</summary>
 public sealed record ReportFile(string Path, IReadOnlyList<Mutant> Mutants);

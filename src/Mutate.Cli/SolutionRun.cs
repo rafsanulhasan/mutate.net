@@ -189,6 +189,11 @@ internal static class SolutionRun
                     steps.Detail(CliApp.TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
                 }
 
+                foreach (string line in CliApp.EquivalentDetails(result.EquivalentMutants, target.Name + "/"))
+                {
+                    steps.Detail(line);
+                }
+
                 target.Result = result;
                 target.Errors.AddRange(result.Errors);
                 if (result.Mutants.Count > 0)
@@ -540,6 +545,7 @@ internal static class SolutionRun
             ProjectPath = result.ProjectPath,
             Language = result.Language,
             Mutants = result.ArtifactPath is null ? [] : result.Mutants,
+            EquivalentMutants = result.ArtifactPath is null ? [] : result.EquivalentMutants,
             ArtifactPath = result.ArtifactPath,
             Errors = target.Errors,
             Timings = result.Timings,
@@ -566,6 +572,12 @@ internal static class SolutionRun
             MutationScore own = MutationScore.From(project.Files.SelectMany(f => f.Mutants));
             string state = project.Errors.Count > 0 ? "  FAILED" : "";
             text.AppendLine(CultureInfo.InvariantCulture, $"  {project.Name.PadRight(width)}  {own.Total,5} mutants  {own.Killed,5} killed  {own.Survived,5} survived  score {CliApp.Percent(own.Score),6}{state}");
+        }
+
+        EquivalentMutant[] equivalent = [.. report.Projects.SelectMany(p => p.EquivalentMutants ?? [])];
+        if (equivalent.Length > 0)
+        {
+            text.AppendLine(CliApp.EquivalentLine(equivalent));
         }
 
         if (testing is null)
