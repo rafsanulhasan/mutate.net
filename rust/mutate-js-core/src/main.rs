@@ -10,6 +10,7 @@ mod analyze;
 mod mutators;
 mod place;
 mod project;
+mod regex;
 mod stats;
 
 #[global_allocator]
