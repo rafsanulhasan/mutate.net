@@ -1,0 +1,117 @@
+# dotnet-mutate
+
+Fast mutation testing for **C#**, **JavaScript/TypeScript**, **Rust**, **Go** and **Python**, as one .NET tool.
+
+```shell
+dotnet tool install --global dotnet-mutate --prerelease
+cd tests/MyLib.Tests
+dotnet mutate
+```
+
+## What is mutation testing?
+
+Mutation testing checks your **tests**, not your code. The tool makes many small, deliberate bugs in your code
+(each one is a *mutant*): it turns `a + b` into `a - b`, `x > 0` into `x >= 0`, `true` into `false`, or deletes a
+statement. Then it runs your tests against every mutant.
+
+- If a test fails, the mutant is **killed**: your tests noticed the bug.
+- If every test still passes, the mutant **survived**: that bug could ship and nothing would catch it.
+
+The **mutation score** is the share of mutants your tests kill. Each survivor points at a line and a change your
+tests do not pin down, for example a boundary that is never tested (`<` vs `<=`) or a result that is never asserted.
+
+## Why do we need it?
+
+Code coverage only tells you which lines ran during the tests, not whether any test would fail if those lines were
+wrong. A test with no assertions gives 100% coverage and catches nothing. Mutation testing measures what coverage
+can't: whether your tests would actually **detect** a bug. Use it to:
+
+- find weak or missing assertions, and untested boundaries and branches;
+- decide where new tests pay off most, instead of chasing a coverage number;
+- check that tests written by people or by AI assistants really verify behavior;
+- keep the bar in CI on the files a pull request changes (`--since main`).
+
+## How to use it
+
+Run it from a test project's folder, or point it at the project to mutate:
+
+```shell
+dotnet mutate                                   # test project folder: mutates the project it references
+dotnet mutate --project src/MyLib/MyLib.csproj  # or name the project; its test projects are found
+dotnet mutate --since main                      # only mutants in files changed since main
+dotnet mutate --project web/package.json        # JavaScript/TypeScript on Vitest or Jest
+dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyproject.toml (Python)
+```
+
+It writes `.mutate/mutate-report.html` (and JSON, optionally Markdown) and prints the score, the survivors and
+where the time went. Settings can live in a `mutate.json` (`dotnet mutate init` writes one); the command line wins.
+
+```json
+{
+  "project": "src/MyLib/MyLib.csproj",
+  "mutate": ["**/*.cs", "!**/Migrations/**"],
+  "excludeMutators": ["string.*"],
+  "reporters": ["json", "html", "markdown"]
+}
+```
+
+Silence a mutant you have decided to accept with a reviewable comment:
+
+```csharp
+// mutate-disable-next-line arith.* -- overflow is covered by the checked context tests
+int total = a + b;
+```
+
+`dotnet mutate --help` lists every option; `dotnet mutate list-mutators` lists the mutators.
+
+**Requirements:** the .NET 10 or 11 SDK. C# test projects must run on Microsoft.Testing.Platform (xUnit v3,
+MSTest, NUnit or TUnit). JavaScript needs Node.js 20+ with Vitest 5+ or Jest 30+; Go 1.24+; Python 3.10+ with
+pytest; Rust needs cargo.
+
+### Coming from Stryker.NET
+
+Your `stryker-config.json` works as it is: `dotnet mutate` reads it when there is no `mutate.json`, and
+`dotnet mutate -f stryker-config.orders.json` runs a focused config. To convert them for good:
+
+```shell
+dotnet mutate migrate --source "stryker-config.*.json" --target ./mutate
+```
+
+Each setting that changes meaning or has no counterpart yet (thresholds, ignore-methods, mutation-level, the
+dashboard) is listed as a note.
+
+## Why mutate.net instead of Stryker and the others?
+
+Stryker.NET and StrykerJS are mature and widely used, and they have features mutate.net does not have yet
+(score thresholds, ignore-methods, the Stryker dashboard). mutate.net is built for speed and for one tool across
+languages:
+
+- **All mutants in one build.** Every mutant is compiled into the code at once (mutant schemata) and switched on at
+  run time, so the project is built once, not once per mutant.
+- **Only the tests that matter.** It records which tests reach each mutant and runs only those.
+- **Warm test hosts.** Tests run in long-lived Microsoft.Testing.Platform hosts (or warm Vitest, Jest and pytest
+  workers) instead of a new process per mutant.
+- **Incremental runs.** Results are cached and reused when neither the code nor its tests changed; `--since`
+  limits a run to what a branch changed.
+- **One tool, five languages,** with the same options, config file and report.
+
+Whole runs on the same machine (Intel i7-11700K, Windows 11), median of 5 runs, each tool with its defaults:
+
+| Project | mutate.net | Other tool |
+| --- | ---: | ---: |
+| C#, Calculator sample | 6.5 s, 29 mutants | Stryker.NET 5.2.0: 10.1 s, 26 mutants |
+| C#, Mutate.Core (594 mutants) | 10.9 s, 2.54 GB peak | Stryker.NET 5.2.0: 29.6 s, 6.70 GB peak |
+| TypeScript on Jest | 9.6 s | StrykerJS 10.2.0: 13.9 s |
+| TypeScript on Vitest | 8.0 s | StrykerJS 10.2.0: 8.9 s |
+| Rust, rust-calculator sample | 2.2 s | cargo-mutants 27.1.0 (`-j 8`): 22.2 s |
+| Go, go-udiff | 88.2 s | Gremlins 0.9.2: 812.2 s (one run) |
+
+Results differ by machine and project. On Linux, StrykerJS was faster than mutate.net on the small TypeScript
+samples (3.5 s against 7.0 s on Vitest). All numbers, the method and the Linux runs are in the
+[benchmarks](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/benchmarks.md).
+
+## Links
+
+- Source, issues and full documentation: https://github.com/rafsanulhasan/mutate.net
+- Changelog: https://github.com/rafsanulhasan/mutate.net/blob/main/CHANGELOG.md
+- License: MIT
