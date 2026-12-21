@@ -75,6 +75,9 @@ public sealed class GoRunnerTests : IDisposable
 
         Assert.Equal(7, coverage.Tests.Count);
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
+        // Each package's tests share a fingerprint (its _test.go files), so cached and incremental verdicts can be reused.
+        Assert.All(coverage.Tests, t => Assert.NotNull(t.Fingerprint));
+        Assert.Equal(2, coverage.Tests.Select(t => t.Fingerprint).Distinct().Count());
         Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
         Assert.Equal("example.com/calculator > TestAdd", Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(minus.Id)).DisplayName);
         Mutant plain = result.Mutants.First(m => m.MutatorId == "assign.to-plain");
@@ -138,6 +141,25 @@ public sealed class GoRunnerTests : IDisposable
         await using GoTestRunner runner = Runner(built);
         CoverageResult coverage = await runner.RunCoveragePassAsync(token);
         Assert.Equal(MutantStatus.Killed, (await runner.RunMutantAsync(minus.Id, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(30), freshHost: false, token)).Status);
+    }
+
+    [Fact]
+    public void A_package_fingerprint_follows_its_test_files_only()
+    {
+        Directory.CreateDirectory(_output);
+        File.WriteAllText(Path.Combine(_output, "calc.go"), "package calc\n");
+        File.WriteAllText(Path.Combine(_output, "calc_test.go"), "package calc\n// a\n");
+        string? before = GoTestRunner.Fingerprint(_output);
+        File.WriteAllText(Path.Combine(_output, "calc.go"), "package calc\n\nfunc X() {}\n");
+        string? productionChanged = GoTestRunner.Fingerprint(_output);
+        File.WriteAllText(Path.Combine(_output, "calc_test.go"), "package calc\r\n// a\r\n");
+        string? lineEndingsChanged = GoTestRunner.Fingerprint(_output);
+        File.WriteAllText(Path.Combine(_output, "calc_test.go"), "package calc\n// b\n");
+
+        Assert.NotNull(before);
+        Assert.Equal(before, productionChanged);
+        Assert.Equal(before, lineEndingsChanged);
+        Assert.NotEqual(before, GoTestRunner.Fingerprint(_output));
     }
 
     [Fact]

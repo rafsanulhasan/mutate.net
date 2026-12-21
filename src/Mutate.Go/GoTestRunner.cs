@@ -72,6 +72,8 @@ public sealed partial class GoTestRunner : ITestRunner
             }
         }
 
+        // A test's fingerprint is its package's test files: a cached verdict is reused while none of them changed.
+        string?[] fingerprints = [.. _options.Binaries.Select(b => Fingerprint(b.Directory))];
         using var gate = new SemaphoreSlim(_options.Concurrency);
         Task<TestCoverage>[] runs = [.. work.Select(async w =>
         {
@@ -87,7 +89,7 @@ public sealed partial class GoTestRunner : ITestRunner
                         .Distinct()]
                     : [];
                 string id = $"{w.Binary}:{w.Name}";
-                return new TestCoverage(id, $"{binary.ImportPath} > {w.Name}", run.ExitCode == 0 && !run.TimedOut, run.Elapsed, hits);
+                return new TestCoverage(id, $"{binary.ImportPath} > {w.Name}", run.ExitCode == 0 && !run.TimedOut, run.Elapsed, hits, fingerprints[w.Binary]);
             }
             finally
             {
@@ -137,6 +139,28 @@ public sealed partial class GoTestRunner : ITestRunner
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+
+    /// <summary>
+    /// A hash of the names and text of the package's <c>_test.go</c> files, or null when they cannot be read
+    /// (the mutant then runs again).
+    /// </summary>
+    internal static string? Fingerprint(string packageDirectory)
+    {
+        try
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (string file in Directory.GetFiles(packageDirectory, "*_test.go").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal))
+            {
+                text.Append(file).Append('\0').Append(File.ReadAllText(Path.Combine(packageDirectory, file)).ReplaceLineEndings("\n")).Append('\0');
+            }
+
+            return ResultCache.HashText(text.ToString());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
 
     private Task<ProcessResult> RunAsync(GoTestBinary binary, IEnumerable<string> arguments, int? mutant, string? coverage, TimeSpan timeout, CancellationToken cancellationToken)
     {

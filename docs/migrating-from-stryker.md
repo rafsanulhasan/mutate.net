@@ -113,7 +113,9 @@ These are dropped, each with a note:
 - `test-case-filter`, `disable-bail`, `disable-mix-mutants`, `break-on-initial-test-failure`: mutate.net always
   stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.
 - `coverage-analysis`: per-test coverage is always on.
-- `baseline` and the dashboard (`dashboard-url`, `project-info`): use the result cache (on by default) and `since`.
+- The dashboard (`dashboard-url`, `project-info`). `baseline` is mapped to `"incremental": true`: one portable
+  `mutate-incremental.json` replaces the per-branch baseline report; keep it per branch with a CI cache or commit it
+  (see [incremental.md](incremental.md)). Its `provider` settings are dropped.
 - `solution`, `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see
   each step with timings.
 

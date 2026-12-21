@@ -86,6 +86,11 @@ public sealed class PythonRunnerTests : IDisposable
         Assert.All(lines.Tests, t => Assert.True(t.Passed, t.DisplayName));
         Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
         Assert.Equal("tests/test_core.py::test_add", Assert.Single(lines.Tests, t => t.CoveredMutantIds.Contains(minus.Id)).TestId);
+        // A test's fingerprint is its file's text, so cached and incremental verdicts can be reused.
+        Assert.All(exact.Tests.Concat(lines.Tests), t => Assert.NotNull(t.Fingerprint));
+        Assert.Equal(
+            exact.Tests.Select(t => (t.TestId, t.Fingerprint)).Order(),
+            lines.Tests.Select(t => (t.TestId, t.Fingerprint)).Order());
         Mutant negate = result.Mutants.First(m => m.OriginalText == "-value");
         Assert.DoesNotContain(lines.Tests, t => t.CoveredMutantIds.Contains(negate.Id));
 
@@ -214,5 +219,14 @@ public sealed class PythonRunnerTests : IDisposable
         }
 
         throw new InvalidOperationException("Repository root not found.");
+    }
+
+    [Theory]
+    [InlineData("tests/test_core.py::test_add", "tests/test_core.py")]
+    [InlineData("tests/test_core.py::TestCalc::test_add[1-2]", "tests/test_core.py")]
+    [InlineData("test_x.py", "test_x.py")]
+    public void Finds_the_file_of_a_node_id(string nodeId, string file)
+    {
+        Assert.Equal(file, PythonTestRunner.TestFile(nodeId));
     }
 }

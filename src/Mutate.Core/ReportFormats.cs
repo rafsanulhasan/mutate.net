@@ -25,6 +25,12 @@ public static class ReportFormats
         text.AppendLine("| Killed | Survived | Timeout | No coverage | Runtime error | Compile error | Ignored | Total |");
         text.AppendLine("| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
         text.AppendLine(s_invariant, $"| {score.Killed} | {score.Survived} | {score.Timeout} | {score.NoCoverage} | {score.RuntimeError} | {score.CompileError} | {score.Ignored} | {score.Total} |");
+        int reused = report.Projects.Sum(p => p.Files.Sum(f => f.Mutants.Count(m => m.Reused)));
+        if (reused > 0)
+        {
+            text.AppendLine();
+            text.AppendLine(s_invariant, $"{reused} of {score.Total} verdicts were reused from an earlier run (result cache or incremental file).");
+        }
 
         var survivors = report.Projects
             .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (File: f.Path, Mutant: m))))
@@ -151,7 +157,7 @@ public static class ReportFormats
 
             if (mutant.Reused)
             {
-                detail += (detail.Length > 0 ? " · " : "") + "from cache";
+                detail += (detail.Length > 0 ? " · " : "") + "reused from an earlier run";
             }
 
             html.AppendLine(s_invariant, $"<li><span class=\"status {Css(mutant.Status)}\">{E(Label(mutant.Status))}</span> <code>{E(mutant.OriginalText)}</code> → <code>{E(mutant.ReplacementText)}</code> <span class=\"mutator\">{E(mutant.MutatorId)} · line {line}{(detail.Length > 0 ? " · " : "")}</span><span class=\"detail\">{E(detail)}</span></li>");

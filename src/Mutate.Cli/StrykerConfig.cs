@@ -275,6 +275,15 @@ public static class StrykerConfig
             }
         }
 
+        // Stryker.NET's baseline (--with-baseline) keeps a report per branch to reuse; mutate.net's incremental file does that job.
+        if (TryGet(settings, "baseline", out JsonElement baseline)
+            && (baseline.ValueKind == JsonValueKind.True
+                || (baseline.ValueKind == JsonValueKind.Object && !(TryGet(baseline, "enabled", out JsonElement baselineEnabled) && baselineEnabled.ValueKind == JsonValueKind.False))))
+        {
+            config.Incremental = true;
+            notes.Add("baseline: mapped to incremental (one mutate-incremental.json; keep it per branch with a CI cache or commit it). Its provider settings were dropped.");
+        }
+
         // Settings that mutate.net does differently or not at all.
         foreach ((string key, string note) in s_unsupported)
         {
@@ -296,7 +305,6 @@ public static class StrykerConfig
         ("test-case-filter", "not supported. Dropped."),
         ("disable-bail", "mutate.net stops at the first failing test. Dropped."),
         ("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped."),
-        ("baseline", "use mutate.net's own result cache (on by default) and since. Dropped."),
         ("dashboard-url", "the Stryker dashboard is not supported. Dropped."),
         ("project-info", "the Stryker dashboard is not supported. Dropped."),
         ("language-version", "the project's own LangVersion is used. Dropped."),

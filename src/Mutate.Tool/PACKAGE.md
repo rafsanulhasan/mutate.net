@@ -39,6 +39,7 @@ Run it from a test project's folder, or point it at the project to mutate:
 dotnet mutate                                   # test project folder: mutates the project it references
 dotnet mutate --project src/MyLib/MyLib.csproj  # or name the project; its test projects are found
 dotnet mutate --since main                      # only mutants in files changed since main
+dotnet mutate --incremental                     # reuse verdicts from mutate-incremental.json (commit or CI-cache it)
 dotnet mutate --project web/package.json        # JavaScript/TypeScript on Vitest or Jest
 dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyproject.toml (Python)
 ```
@@ -107,9 +108,10 @@ folder for many (default: beside each source); `--force` overwrites.
 | `additional-timeout` | `timeoutMs` |
 | `configuration`, `target-framework` | `msBuildProperties` |
 | `since.target` | `since` |
+| `baseline` | `incremental` |
 
 **4. Not carried over yet** (each is listed when it is dropped): `thresholds` and `break-at`, `ignore-methods` (use
-`excludeMutators` or `// mutate-disable-next-line`), `mutation-level`, `test-case-filter`, `baseline` and the
+`excludeMutators` or `// mutate-disable-next-line`), `mutation-level`, `test-case-filter` and the
 dashboard. `coverage-analysis` is not needed: per-test coverage is always on. Reports go to `.mutate` instead of
 `StrykerOutput`, and `// Stryker disable` comments are not read.
 
@@ -128,7 +130,8 @@ languages:
 - **Warm test hosts.** Tests run in long-lived Microsoft.Testing.Platform hosts (or warm Vitest, Jest and pytest
   workers) instead of a new process per mutant.
 - **Incremental runs.** Results are cached and reused when neither the code nor its tests changed; `--since`
-  limits a run to what a branch changed.
+  limits a run to what a branch changed, and `--incremental` keeps the results in a portable file that CI and
+  fresh clones reuse.
 - **One tool, five languages,** with the same options, config file and report.
 
 Whole runs on the same machine (Intel i7-11700K, Windows 11), median of 5 runs, each tool with its defaults:

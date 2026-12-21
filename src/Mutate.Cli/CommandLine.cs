@@ -30,6 +30,7 @@ internal sealed class CommandLine
         ["--timeout-ms"] = "--timeout-ms",
         ["--hit-limit-factor"] = "--hit-limit-factor",
         ["--since"] = "--since",
+        ["--incremental-file"] = "--incremental-file",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
         ["--language"] = "--language",
         ["--test-runner"] = "--test-runner",
@@ -50,6 +51,8 @@ internal sealed class CommandLine
         ["--no-cache"] = "--no-cache",
         ["--no-test"] = "--no-test",
         ["--no-result-cache"] = "--no-result-cache",
+        ["--incremental"] = "--incremental",
+        ["--no-incremental"] = "--no-incremental",
         ["--verbose"] = "--verbose", ["-v"] = "--verbose",
     };
 

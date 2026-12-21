@@ -64,6 +64,24 @@ a result cache: the next run reuses a mutant's verdict when the mutant and the t
 unchanged, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
 the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
 
+### Incremental file
+
+The result cache lives in `.mutate` on one machine. `--incremental` also keeps the verdicts in
+`mutate-incremental.json` beside `mutate.json` (`--incremental-file <path>` or `"incrementalFile"` picks another
+place), a portable file you commit or keep in a CI cache, so another machine or a fresh clone reuses them, like
+Stryker.NET's `--with-baseline` and StrykerJS's `--incremental`. It holds only project-relative paths, content
+hashes and test names, sorted and with `\n` line endings, so it diffs well. A verdict is reused while the mutant's
+code (its stable key) and the fingerprints of the tests that cover it are unchanged; `--force` retests everything
+and still writes a fresh file. The run prints how many verdicts it reused and tested, and each mutant in
+`mutate-report.json` says `"reused": true` or `false`. Every language takes part except Rust, whose tests have no
+fingerprint yet. Details, the file format and GitHub Actions examples (actions/cache, or committing the file):
+[docs/incremental.md](docs/incremental.md).
+
+```powershell
+dotnet mutate --incremental            # reads and updates mutate-incremental.json
+dotnet mutate --incremental --force    # retests every mutant, writes a fresh file
+```
+
 For JavaScript or TypeScript (Node.js 20+, and Vitest 5+ or Jest 30+ in the project; `samples/jest-calculator` is the Jest twin):
 
 ```powershell
@@ -117,6 +135,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "reporters": ["json", "html", "markdown", "stryker"],
   "thresholds": { "high": 80, "low": 60, "break": 50 },
   "since": "main",
+  "incremental": true,
+  "incrementalFile": "mutate-incremental.json",
   "testRunner": "vitest",
   "jsEngine": "rust",
   "pythonCoverage": "monitoring"
