@@ -115,6 +115,8 @@ public static class CliApp
               --target <file|dir>       Where to write: a .json file for one source, or a folder. Default: beside each
                                         source, named {MutateConfig.FileName}, or mutate.<name>.json for a focused
                                         stryker-config.<name>.json. Paths inside are rewritten for the target's folder.
+              --base-path <dir>         The folder dotnet stryker ran in, which Stryker reads the config's paths from
+                                        (project, test-projects, solution). Default: each source's own folder.
               --force                   Overwrite existing files.
 
         Options for run:
@@ -127,7 +129,8 @@ public static class CliApp
               --property <name=value>   MSBuild property used to load the project. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
                                         -f, --config-file). Default: {MutateConfig.FileName} if present, else
-                                        {StrykerConfig.FileName}, converted on the fly.
+                                        {StrykerConfig.FileName}, converted on the fly. A Stryker config's paths are
+                                        read from the current folder, as Stryker.NET reads them.
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
                                         JavaScript, Rust, Go and Python projects run their own tests instead.
@@ -321,6 +324,15 @@ public static class CliApp
             return UsageError;
         }
 
+        // Stryker.NET reads a config's paths from the folder it runs in (its base path), not from the config's folder.
+        // That folder is not in the file: take the config's own folder, where Stryker usually runs, unless --base-path says.
+        string? basePath = commandLine.Value("--base-path") is { } b ? Path.GetFullPath(b) : null;
+        if (basePath is not null && !Directory.Exists(basePath))
+        {
+            error.WriteLine($"--base-path {commandLine.Value("--base-path")}: no such folder.");
+            return UsageError;
+        }
+
         var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (string source in sources)
         {
@@ -342,7 +354,7 @@ public static class CliApp
             StrykerConfig.ImportResult imported;
             try
             {
-                imported = await StrykerConfig.ImportAsync(source, cancellationToken, Path.GetDirectoryName(destination)).ConfigureAwait(false);
+                imported = await StrykerConfig.ImportAsync(source, cancellationToken, Path.GetDirectoryName(destination), basePath).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
             {
@@ -356,6 +368,11 @@ public static class CliApp
             foreach (string note in imported.Notes)
             {
                 output.WriteLine($"  note: {note}");
+            }
+
+            if (basePath is null && imported.Notes.Any(n => n.Contains(" was not found", StringComparison.Ordinal)))
+            {
+                output.WriteLine($"  Stryker.NET reads these paths from the folder it runs in. If that was not {Path.GetDirectoryName(source)}, pass it with --base-path <dir>.");
             }
         }
 
@@ -379,6 +396,7 @@ public static class CliApp
                 : File.Exists(StrykerConfig.FileName) ? StrykerConfig.FileName
                 : null);
         MutateConfig config;
+        string? strykerBase = null;
         if (configPath is null)
         {
             config = new MutateConfig();
@@ -387,9 +405,13 @@ public static class CliApp
         {
             try
             {
-                StrykerConfig.ImportResult imported = await StrykerConfig.ImportAsync(configPath, cancellationToken).ConfigureAwait(false);
+                // Stryker.NET reads the config's paths from the folder it runs in, wherever the config is: so here.
+                string here = Directory.GetCurrentDirectory();
+                StrykerConfig.ImportResult imported = await StrykerConfig.ImportAsync(configPath, cancellationToken, here, here).ConfigureAwait(false);
                 config = imported.Config;
-                steps.Line($"mutate.net {Version}: using {Path.GetFileName(configPath)}, converted ('{commandName} migrate --source {Path.GetFileName(configPath)}' writes it as {StrykerConfig.TargetFileName(configPath)})");
+                strykerBase = here;
+                string fromElsewhere = string.Equals(Path.GetDirectoryName(Path.GetFullPath(configPath)), Path.GetFullPath(here), StringComparison.OrdinalIgnoreCase) ? "" : " --base-path .";
+                steps.Line($"mutate.net {Version}: using {Path.GetFileName(configPath)}, converted with its paths from {here}, as Stryker.NET reads them ('{commandName} migrate --source {configPath}{fromElsewhere}' writes it as {StrykerConfig.TargetFileName(configPath)})");
                 foreach (string note in imported.Notes)
                 {
                     steps.Line($"  note: {note}");
@@ -406,7 +428,9 @@ public static class CliApp
             config = await MutateConfig.ReadAsync(configPath, cancellationToken).ConfigureAwait(false);
         }
 
-        string baseDirectory = configPath is null ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(Path.GetFullPath(configPath))!;
+        // A mutate.json's paths are relative to its own folder; a Stryker config's to the folder Stryker runs in.
+        string baseDirectory = strykerBase
+            ?? (configPath is null ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(Path.GetFullPath(configPath))!);
 
         string? project = commandLine.Value("--project") is { } p ? Path.GetFullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))

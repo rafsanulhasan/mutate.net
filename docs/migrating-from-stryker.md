@@ -34,6 +34,30 @@ dotnet mutate -f stryker-config.orders.json
 A file counts as a Stryker config when its name starts with `stryker` or it has a top-level `"stryker-config"`
 object, so focused configs with any name work.
 
+### Where the config's paths are read from
+
+Stryker.NET reads the relative paths in its config from its *base path*, the folder `dotnet stryker` runs in, not
+from the config file's folder. mutate.net reads a Stryker config the same way, so a config that runs with Stryker
+runs here unchanged, from the same folder:
+
+```shell
+# build/stryker/stryker-config.json, with paths from the repository root:
+#   "solution": "MyLib.sln", "project": "MyLib.csproj", "test-projects": ["tests/MyLib.Tests/MyLib.Tests.csproj"]
+cd my-repo
+dotnet mutate -f build/stryker/stryker-config.json
+```
+
+| Setting | How Stryker.NET reads it, and so mutate.net |
+| --- | --- |
+| `-f`, `--config-file` | From the current folder. |
+| `test-projects` | Each a `.csproj`, or a folder with exactly one, from the current folder. Without it, the one project in the current folder is the test project. |
+| `project` | A name, not a path: the project whose path contains it (`MyLib.csproj`, `MyLib`, `src/MyLib/MyLib.csproj`), among the projects the test projects reference. mutate.net also looks in the solution's projects and under the current folder, and the exact file name wins when several match. Without it, and with `test-projects` set, the project in the current folder is mutated. |
+| `solution` | From the current folder. Without it, the one `.sln`/`.slnx` in the current folder. mutate.net uses it only to find `project`. |
+| `mutate` | Not a path from anywhere: each glob is matched against the file's path relative to the project (or its full path). A rooted glob is made relative to the project. |
+
+A `mutate.json` keeps its own rule: its paths are relative to the `mutate.json` file itself, wherever you run from.
+Run output goes to `.mutate` in the current folder, as Stryker's `StrykerOutput` does.
+
 ## 3. Convert for good with `migrate`
 
 ```shell
@@ -47,11 +71,24 @@ dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # on
 | --- | --- |
 | `-s`, `--source <file>` | A Stryker config. A folder means its `stryker-config.json`; `*` and `?` match several files (quote the pattern; it works in cmd and PowerShell too). Repeatable. Default: `stryker-config.json` in the current folder. |
 | `--target <file or folder>` | A `.json` file for one source, or a folder (created if needed) for any number. Default: beside each source. |
+| `--base-path <dir>` | The folder `dotnet stryker` ran in, which the Stryker config's paths are read from. Default: each source's own folder. |
 | `--force` | Overwrite existing files. Without it, an existing file stops the migration. |
 
 File names: `stryker-config.json` becomes `mutate.json`; `stryker-config.orders.json`, `stryker-orders.json` and
 `orders.json` become `mutate.orders.json`. Paths inside are rewritten relative to the target's folder, so the
 result works from there. The Stryker files are left as they are.
+
+The Stryker file does not say which folder Stryker ran in, and its paths are relative to that folder. `migrate`
+assumes it is the config's own folder, the usual setup (`stryker-config.json` beside the test project). If you ran
+`dotnet stryker -f <path>` from somewhere else, say from the repository root, pass that folder with `--base-path`:
+
+```shell
+dotnet mutate migrate --source build/stryker/stryker-config.json --base-path .   # paths read from here
+```
+
+Without it, paths that cannot be found from the config's folder get a note that suggests `--base-path`. A run with
+the Stryker config itself needs no option: it reads the paths from the current folder, as Stryker does, and prints
+the `migrate` command that gives the same result.
 
 Then run a converted config with `--config`:
 
@@ -63,8 +100,9 @@ dotnet mutate --config ../mutate/mutate.orders.json
 
 | Stryker.NET (`stryker-config`) | mutate.json | Notes |
 | --- | --- | --- |
-| `project` | `project` | Looked up among the test projects' references by name, then written as a path. |
-| `test-projects`, `test-project` | `testProjects` | Without it, the one `.csproj` in the config's folder, as in Stryker. |
+| `project` | `project` | A name, looked up as Stryker does (see "Where the config's paths are read from"), then written as a path. |
+| `test-projects`, `test-project` | `testProjects` | From the base path. Without it, the one test project in the base path, as in Stryker. Always written as paths. |
+| `solution` | (none) | Read from the base path to find `project`, then dropped. |
 | `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` line spans are dropped (the whole file is mutated). |
 | `ignore-mutations` | `excludeMutators` | Stryker mutator names map to mutate.net ids; see below. |
 | `reporters` | `reporters` | `html`, `markdown` kept; `json` becomes `json` and `stryker` (Stryker's `json` reporter writes the mutation-testing-report-schema file, which mutate.net's `stryker` reporter writes as `mutation-report.json`); `all` is all four; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary). |
@@ -114,13 +152,17 @@ These are dropped, each with a note:
   stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.
 - `coverage-analysis`: per-test coverage is always on.
 - `baseline` and the dashboard (`dashboard-url`, `project-info`): use the result cache (on by default) and `since`.
-- `solution`, `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see
-  each step with timings.
+- `solution`: used only to find `project`. Stryker's solution mode (a solution in the base path and no
+  `test-projects`), which mutates every project of the solution, is not supported: mutate.net mutates one project
+  per config, and says so.
+- `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see each step
+  with timings.
 
 ## 6. Differences to expect
 
 - Output goes to `.mutate` (`mutate-report.html`, `mutate-report.json`, and `mutation-report.json` with the
-  `stryker` reporter) instead of `StrykerOutput`.
+  `stryker` reporter) instead of `StrykerOutput`: in the folder you run from with a Stryker config, beside the file
+  with a `mutate.json`.
 - Mutant counts are counted differently. Stryker's "N mutants created" includes mutants it then drops: those that
   do not compile (`CompileError`) and block removals that repeat a statement removal (`Ignored`, "Removed by block
   already covered filter"). mutate.net does not create the duplicates and reports compile errors apart, so compare

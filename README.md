@@ -144,8 +144,20 @@ dotnet mutate migrate --source stryker-config.orders.json --target ../mutate/ord
 dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # mutate.orders.json, mutate.cart.json, ...
 ```
 
-Paths in the written files are rewritten for the target's folder. Stryker mutator names in `ignore-mutations`
-(`String`, `Arithmetic operators`, `linq.FirstOrDefault`, ...) become `excludeMutators` ids.
+A Stryker config's paths (`project`, `test-projects`, `solution`) are read the way Stryker.NET reads them: from
+the folder you run in, not the config file's folder, so `dotnet mutate -f build/stryker/stryker-config.json` from the
+repository root works when `dotnet stryker -f build/stryker/stryker-config.json` does. `project` is a name that is
+searched for, as in Stryker. A `mutate.json` keeps its own rule: paths relative to the file.
+
+Paths in the written files are rewritten for the target's folder. `migrate` assumes Stryker ran in the config's
+folder; if it ran elsewhere, pass that folder with `--base-path`:
+
+```powershell
+dotnet mutate migrate --source build/stryker/stryker-config.json --base-path .
+```
+
+Stryker mutator names in `ignore-mutations` (`String`, `Arithmetic operators`, `linq.FirstOrDefault`, ...) become
+`excludeMutators` ids.
 
 If a run seems slow to start, `--verbose` (`-v`) stamps every line with the time since start and shows each step:
 tool start-up, the config and projects it picked, the `dotnet build` command and its output, and the load phases.
