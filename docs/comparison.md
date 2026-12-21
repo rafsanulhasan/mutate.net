@@ -1,0 +1,187 @@
+# mutate.net next to other mutation testing tools
+
+How mutate.net compares with the other mutation testing tools for .NET on NuGet, and with StrykerJS for
+JavaScript/TypeScript: what each tool is, which mutators it has, how fast it runs on the same projects, and what
+mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0-preview3.
+
+## Summary
+
+- **Only Stryker.NET is a real competitor for C#.** mutate.net was 2.1× faster than Stryker.NET 5.2.0 on
+  Mutate.Core (25.7 s for 611 mutants, against 53.1 s for 592) and 1.6× faster on the Calculator sample.
+- **Of the other C# engines, two failed on Mutate.Core** (FrameShift, stryker-netx) and Walker covered only 105
+  mutants in 5 minutes. Faultify does not run on Linux and has had no release since 2021. The rest are wrappers
+  around Stryker.NET, a report reader, an LLM test generator and an F#-only tool.
+- **StrykerJS was faster than mutate.net on both JavaScript samples on this machine**: 4.1 s against 9.0 s on Vitest
+  and 8.1 s against 10.3 s on Jest. Almost all of the Vitest gap is two infinite-loop mutants that mutate.net waits
+  out until its 5 s timeout, while StrykerJS stops them early with a hit counter (idea 1 below).
+- **mutate.net has the most C# mutators** (140 ids against Stryker.NET's 26). For JavaScript it has 58 ids against
+  StrykerJS's 18 mutators, but has no regex mutator, which StrykerJS has.
+
+## How it was measured
+
+- **Machine:** a cloud container with 4 vCPUs on Ubuntu 24.04, .NET SDK 11.0.101, plus the .NET 10.0.16 runtime and
+  SDK 10.0.405 (stryker-netx and the VSTest tools need them), Node.js 22.23.5. This is not the machine in
+  [benchmarks.md](benchmarks.md) (an 8-core i7), so the absolute numbers differ. Compare the ratios.
+- **Method:** whole runs through `bench/measure_run.py`, from a clean checkout (`git clean -xfd`) so that each run
+  includes its own build, median of 5 runs after one warm-up run. CPU and memory are summed over every process
+  the run starts.
+- **Projects:** `samples/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
+  (14 files, 1,352 lines, 30 tests) at commit c02987b, and `samples/js-calculator` (Vitest) and
+  `samples/jest-calculator` (Jest), 41 lines and 7 tests each.
+- **Settings:** mutate.net with `--no-cache --no-result-cache` for C# and `--no-result-cache` for JavaScript;
+  Stryker.NET with `--test-runner mtp`; StrykerJS with `coverageAnalysis: perTest` and no checker, in copies of the
+  samples with `@stryker-mutator/core` and the runner plugin added. Every other tool ran with its defaults.
+- **VSTest copies:** both C# projects use xUnit v3 on Microsoft.Testing.Platform. stryker-netx, Walker,
+  StrykerRunner and Faultify drive VSTest only, so they ran on a copy with `Microsoft.NET.Test.Sdk` and
+  `xunit.runner.visualstudio` (xUnit v2 for Calculator; xUnit v3 with `IsTestingPlatformApplication=false` for
+  Mutate.Core, whose tests use `TestContext`). For stryker-netx, Mutate.Core also had to target only `net10.0`.
+- **Walker** mutates only lines changed in a git diff, so its copies had a base commit with empty source files and
+  a second commit adding the code, run with `--base HEAD~1 --max-mutants 5000 --timeout 2400`.
+- **FrameShift** needs a built test output and the list of source files; its times include that `dotnet build`.
+  The generated `GlobalUsings.g.cs` had to be passed as a source, because it does not read implicit usings.
+
+## Speed
+
+### C#
+
+| Project | Tool | Mutants | Killed | Wall time | CPU time | Peak memory | Processes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator | **mutate.net 1.0.0-preview3** | 29 | 15 | **6.9 s** | 8.7 s | 419 MB | 7 |
+| Calculator | Stryker.NET 5.2.0, MTP runner | 26 (14 tested) | 9 | 11.1 s | 13.3 s | 369 MB | 14 |
+| Calculator | Walker 0.1.0-preview.3 | 5 | 2 | 13.7 s | 15.2 s | 512 MB | 31 |
+| Calculator | Stryker.NET 5.2.0, VSTest runner | 26 (14 tested) | 9 | 14.3 s | 21.7 s | 560 MB | 23 |
+| Calculator | StrykerRunner 1.2.0 (runs Stryker.NET 5.2.0) | 26 (14 tested) | 9 | 15.6 s | 24.2 s | 641 MB | 26 |
+| Calculator | stryker-netx 3.3.13 | 26 (15 tested) | 8 | 25.2 s | 35.5 s | 833 MB | 19 |
+| Calculator | FrameShift 0.29.168, with its build | 45 | 28 | 25.4 s | 36.2 s | 299 MB | 47 |
+| Mutate.Core | **mutate.net 1.0.0-preview3** | 611 | 281 | **25.7 s** | 44.5 s | 2.23 GB | 7 |
+| Mutate.Core | Stryker.NET 5.2.0, MTP runner | 592 (459 scored) | 173 | 53.1 s | 87.0 s | 4.71 GB | 16 |
+| Mutate.Core | Walker 0.1.0-preview.3 (one run) | 105 | 46 | 315.5 s | 404.9 s | 676 MB | 621 |
+| Mutate.Core | FrameShift 0.29.168 | 746, none built | 0 | failed | | | |
+| Mutate.Core | stryker-netx 3.3.13 | | | failed | | | |
+
+- Stryker.NET counts mutants that it never tests. On Mutate.Core it created 592, marked 61 as compile errors and
+  72 as ignored ("block already covered"), and scored 459. mutate.net scored all 611 that it created.
+- FrameShift spent about 0.5 s per mutant (one recompile and one test host per mutant, mostly one at a time).
+  Walker spent about 2.7 s per mutant (a full `dotnet build` for each).
+- With 4 cores, the gap to Stryker.NET on Mutate.Core (2.1×) is smaller than on the 8-core machine (2.7×).
+
+### JavaScript/TypeScript
+
+| Sample | Tool | Mutants | Killed | Timeouts | Wall time | CPU time | Peak memory | Processes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vitest | mutate.net, Rust engine | 46 | 28 | 2 | 9.0 s | 17.7 s | 640 MB | 46 |
+| Vitest | mutate.net, Babel engine | 46 | 28 | 2 | 9.0 s | 17.8 s | 643 MB | 45 |
+| Vitest | **StrykerJS 10.2.0** | 45 | 28 | 1 | **4.1 s** | 10.0 s | 838 MB | 9 |
+| Jest | mutate.net, Rust engine | 46 | 28 | 2 | 10.3 s | 22.7 s | 1.03 GB | 6 |
+| Jest | mutate.net, Babel engine | 46 | 28 | 2 | 10.5 s | 23.7 s | 1.02 GB | 6 |
+| Jest | **StrykerJS 10.2.0** | 45 | 28 | 1 | **8.1 s** | 21.4 s | 1.85 GB | 10 |
+
+- **Why mutate.net is slower here.** Two mutants make the loop on line 36 of `calc.ts` endless (its condition to
+  `true`, and `i++` to `i--`). mutate.net lets each run until the 5 s timeout: its `mutants` phase took 8.2 s while
+  the tool itself used 0.6 s of CPU. With `--timeout-ms 1000` the whole Vitest run took 5.7 s. StrykerJS injects a
+  hit counter into the instrumented code (`hitLimit`) and stops a test as soon as a mutant runs far more often than
+  in the dry run, so it reports the endless loop as a timeout almost at once.
+- On the 8-core machine in [benchmarks.md](benchmarks.md) the order was the other way round (mutate.net 8.0 s
+  against StrykerJS 8.9 s on Vitest, 9.5 s against 13.9 s on Jest). With 4 cores, fewer workers share the 5 s
+  timeouts, so they weigh more.
+
+## The tools
+
+### Mutation engines
+
+| Tool | Version, release | What it is | How it runs mutants | Test runners | Result here |
+| --- | --- | --- | --- | --- | --- |
+| **mutate.net** (`dotnet-mutate`) | 1.0.0-preview3, Dec 2026 | Fast mutation testing for C#, JS/TS, Rust, Go and Python | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest; Vitest, Jest; cargo, go test, pytest | Ran on everything |
+| **Stryker.NET** (`dotnet-stryker`) | 5.2.0, Nov 2026 | The reference .NET tool | Mutant schemata, per-test coverage, mutation levels, since/baseline incremental | VSTest, MTP | Ran on both C# projects |
+| **StrykerJS** (`@stryker-mutator/core`) | 10.2.0 | The reference JS/TS tool | Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode | Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command | Ran on both JS samples |
+| **stryker-netx** (`dotnet-stryker-netx`) | 3.3.13, Jun 2026 | Community fork of Stryker.NET 4.14.1 for .NET 10 with `.slnx` support | Schemata; 26/43/50 mutators by `--mutation-profile`; 5 equivalent-mutant filters | VSTest only; test projects net8.0 to net10.0 | Calculator ran; Mutate.Core failed |
+| **FrameShift** (`NetEvolve.FrameShift.Execution`) | 0.29.168, Oct 2026 | Execution check for the FrameShift analyzer | Recompiles the given source files once per mutant against a built test output and reads the test host's exit code | Any (runs the test host) | Calculator ran with a workaround; Mutate.Core failed |
+| **Walker** (`Walker.Cli`) | 0.1.0-preview.3, Oct 2026 | Diff-aware mutation testing for CI and AI agents | One `dotnet build` per mutant of the changed lines; mutant and time budgets; isolated worktree; JSON for agents | VSTest only | Ran on both, with 6 operators |
+| **Faultify** | 0.2.0, Feb 2021 | IL-level mutation testing | Rewrites compiled IL with Mono.Cecil | VSTest | Crashes on Linux (named memory maps are Windows-only) |
+| **Sabota** | 0.5.2, Dec 2026 | Mutation testing for F# | FSharp.Compiler.Service AST, source-text mutation, a rebuild per category batch | dotnet test | Not run: the samples are C# |
+
+`faultify.cli` 0.0.2 is an earlier package of the same Faultify CLI.
+
+### Wrappers, companions and other tools
+
+| Tool | Version, release | What it is | Result here |
+| --- | --- | --- | --- |
+| **StrykerRunner** | 1.2.0, May 2026 | Runs the installed Stryker.NET once per source project of a solution and merges the JSON reports into one HTML report. Cannot pass Stryker options, so VSTest only. | Ran after changing a `..\` ProjectReference to `../`, which it cannot read on Linux. About 1.3 s over Stryker.NET alone. |
+| **stryker-agent** (asked for as "stryket-agent") | 0.1.2, Jan 2026 | Answers questions about a Stryker.NET report for AI agents: summary, files, mutants, one mutant, export to JSONL or SQLite. Runs nothing. | Works. Its score counts compile errors in the denominator: 33.3% on Mutate.Core where Stryker.NET reports 37.9%. |
+| **Penghou mutation harness** (`mh`) | 0.1.0-preview.6, Dec 2026 | Orchestration and evidence layer over Stryker.NET 4.2.0, StrykerJS and cargo-mutants: campaign plans, activation checks, count reconciliation, SHA-256 evidence seals. No mutators. | Not run: it needs a campaign config, and its Stryker.NET adapter is qualified on Windows only. |
+| **JitTest** | 1.0.1, Feb 2026 | Asks an LLM (Ollama or GitHub Models) to guess the intent of a git diff, invent a few realistic mutants and write throw-away tests that catch them. A test generator, not a mutation score. | Not run: no LLM endpoint here. |
+
+### Features side by side
+
+| Feature | mutate.net | Stryker.NET 5.2 | StrykerJS 10.2 | stryker-netx | FrameShift | Walker |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mutant schemata (one build) | Yes | Yes | Yes | Yes | No | No (experimental switch mode) |
+| Per-test coverage | Yes | Yes | Yes | Yes | No | Coverage-based test choice |
+| Endless-loop detection | Timeout only | Timeout only | Hit limit | Timeout only | Timeout only | Timeout only |
+| Microsoft.Testing.Platform | Yes | Yes | n/a | No | Yes | No |
+| .NET 11 projects | Yes | Yes | n/a | No | Yes | Yes |
+| Incremental runs | Result cache, `--since` | `--since`, baseline | Incremental file | `--since`, baseline | No | Git diff only |
+| Score thresholds, failing exit code | No | Yes | Yes | Yes | No (by design) | Exit codes 0 to 3 |
+| Mutant or time budget | No | No | No | No | Per-mutant timeout | `--max-mutants`, total budget |
+| Solution-wide run | No | `--solution` | n/a | `--solution`, `--all-projects` | No | No |
+| Equivalent-mutant filters | Compile check per mutant | Compile check | Checker plugins | 5 filters | Build check | No |
+| Reports | JSON, HTML, Markdown | JSON, HTML, dashboard | JSON, HTML, dashboard, and more | JSON, HTML, dashboard | Console, HTML, Markdown, GitHub summary | Text, JSON |
+| Report format | Own JSON schema | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | Own | Own |
+| Languages | C#, JS/TS, Rust, Go, Python | C# | JS/TS | C# | C# | C# |
+
+## Mutators
+
+| Tool | Mutators | What they cover |
+| --- | --- | --- |
+| mutate.net, C# | 140 ids in 18 groups (preview3) | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, string (18), math (14), linq (43), pattern, initializer, statement, block, async (ConfigureAwait); preview4 adds 14 `regex.*` mutators and more pattern, collection and string mutants |
+| Stryker.NET 5.2.0 | 26 | Binary expression, boolean, negate condition, conditional, assignment, prefix and postfix unary, checked, string, string empty, string method, string method to constant, interpolated string, LINQ, math, collection expression, array creation, initializer, object creation, block, statement, null coalescing, regex, is-pattern, relational and binary patterns |
+| stryker-netx 3.3.13 | 26 default, 43 Stronger, 50 All | The Stryker.NET 4.14.1 set, plus operator deletion, inline constants, constant replacement, full relational matrix, type-driven return, constructor null, naked receiver, argument propagation, match guard, switch arm deletion, `with` expression, member variable, method body replacement, async/await, ConfigureAwait, WhenAll to WhenAny, DateTime, Span/Memory, exception swap, unary operator insertion |
+| FrameShift 0.29.168 | 38 | Arithmetic, relational, equality, logical and bitwise operators and assignments, increment and decrement, unary, negation, boolean, numeric, string and nullable literals, conditional, null coalescing, checked context, parenthesization, statement removal, optional argument removal, collection initializer, LINQ, Math, string methods, case conversion, `CultureInfo`, format provider, `StringComparer` and `StringComparison`, 10 regex mutators |
+| Walker 0.1.0-preview.3 | 6 | Conditional boundary, equality, null handling, boolean logic, return value, arithmetic, plus custom faults from a manifest |
+| Faultify 0.2.0 | 9 analyzers | Arithmetic, comparison, logical and bitwise opcodes, boolean branches, boolean, number and string constants, arrays, variables, all on IL |
+| Sabota 0.5.2 (F#) | 9 categories | Arithmetic, boolean, conditional, control flow, equality, option, relational boundary and reversal, return list value, plus custom union-case swaps |
+| mutate.net, JS/TS | 58 ids in 18 groups | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow |
+| StrykerJS 10.2.0 | 18 | Arithmetic, array declaration, arrow function, assignment, bitwise, block statement, boolean literal, conditional expression, empty expression, equality, logical, method expression, object literal, optional chaining, regex, string literal, unary, update |
+
+Mutants each tool made on the Calculator sample: stryker-netx with `--mutation-profile All` 177 (27 of them
+compile errors, 14 timeouts), FrameShift 45, mutate.net 29, Stryker.NET 26, stryker-netx by default 26, Walker 5.
+
+## What failed, and why
+
+- **FrameShift on Mutate.Core:** all 746 mutants failed to build. It compiles the files it is given without
+  running source generators, so the System.Text.Json contexts in `MutationReport.cs` and `ResultCache.cs` have no
+  generated half (CS0534).
+- **stryker-netx on Mutate.Core:** "Internal error due to compile error". Its workspace did not resolve the
+  System.IO.Hashing package, so `XxHash128` was missing before any mutation was placed.
+- **stryker-netx and Walker on MTP projects:** neither can run Microsoft.Testing.Platform test projects, which is
+  what both samples and the xUnit v3 templates use. Walker passes `--logger trx`, which MTP rejects.
+- **Walker `--isolate` on Mutate.Core:** "Unevaluated build expressions cannot be isolated", because of the
+  repository's `Directory.Build.props`. It ran without isolation.
+- **StrykerRunner on Linux:** found no source project until the test project's `ProjectReference` used `/`.
+- **Faultify:** `PlatformNotSupportedException: Named maps are not supported`. It targets .NET Core 3.1.
+
+## What mutate.net could adopt
+
+Ranked by value for mutate.net's users against the work it takes. Effort is S (a day or less), M (a few days)
+or L (a week or more). Nothing here is planned yet; each needs a go-ahead.
+
+| Rank | Idea | From | Value | Effort |
+| ---: | --- | --- | --- | --- |
+| 1 | **Hit limit for endless loops.** Count how often each mutant's switch runs during a test, compare with the dry run, and end the test once a mutant runs, say, 100× more, reporting a timeout at once. Cuts the 5 s wait per endless loop that made mutate.net slower than StrykerJS here. The runtime switches in every language module could count hits. | StrykerJS (`hitLimit`) | High | M |
+| 2 | **Score thresholds and a failing exit code.** `thresholds: { high, low, break }` and `--break-at`, so CI fails below a score. The Stryker config migration drops these today. | Stryker.NET, StrykerJS, Walker | High | S |
+| 3 | **Write the mutation-testing-report-schema JSON** as another reporter. Opens the Stryker dashboard, the mutation-testing-elements HTML report, stryker-agent, StrykerRunner merging and Penghou to mutate.net reports with no extra work. | Stryker.NET, StrykerJS, stryker-agent | High | S |
+| 4 | **Regex mutators for JavaScript/TypeScript.** The C# side has 14 `regex.*` mutators; regex literals and `new RegExp("...")` in JS get none. The README says the JS set covers StrykerJS, which has a regex mutator. | StrykerJS | High | S to M |
+| 5 | **Solution-wide runs.** `--solution app.slnx` mutates every non-test project, finds each one's tests, shares test hosts, and writes one merged report. | Stryker.NET, stryker-netx, StrykerRunner | High | M |
+| 6 | **Agent- and CI-friendly output.** A short JSON summary on stdout (`--format json`), stable exit codes (passed, survivors, infrastructure error, incomplete), a GitHub Actions job-summary reporter, and query commands over a report (`dotnet mutate report survivors`, `mutant <id>`). | Walker, FrameShift, stryker-agent | Medium | S to M |
+| 7 | **Mutant and time budgets.** `--max-mutants` and `--time-budget`, picking mutants spread across files, and reporting the run as incomplete when the budget ends. Useful for pull-request checks next to `--since`. | Walker | Medium | S |
+| 8 | **Ignore or flag static mutants** (mutants in initializers that every test reaches once and that need a fresh process). | StrykerJS (`ignoreStatic`) | Medium | S |
+| 9 | **Equivalent-mutant filters.** Skip mutants that cannot change behaviour, such as `x * 1`, `x / 1`, `!!b`, a boundary change on a value that is always an exact match, and mutants Roslyn's semantic model proves identical. Raises the score's meaning and saves test time. | stryker-netx | Medium | M |
+| 10 | **Opt-in stronger mutators behind a profile.** For example `--mutators stronger`: constant replacement, the full relational matrix, switch-arm deletion, `with`-expression removal, `DateTime` add sign, `StringComparison`/`CultureInfo`/format-provider arguments, optional-argument removal, type-driven return values, exception swap. | stryker-netx, FrameShift | Medium | M |
+| 11 | **TypeScript checker for JS/TS.** Type-check each mutant and report the ones that cannot compile as compile errors instead of counting them as killed. | StrykerJS checker plugins | Medium | M |
+| 12 | **Kill confirmation.** Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score. | Walker (`--confirm-kills`) | Low to medium | S |
+| 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L |
+| 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L |
+
+Not worth adopting: a recompile or `dotnet build` per mutant (FrameShift, Walker) is what makes them 10 to 50×
+slower per mutant than schemata; IL-level mutation (Faultify) cannot show the mutant as source and breaks on
+newer compilers; evidence sealing (Penghou) serves audits more than developers.
