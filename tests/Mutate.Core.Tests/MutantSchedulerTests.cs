@@ -52,6 +52,23 @@ public sealed class MutantSchedulerTests
     }
 
     [Fact]
+    public async Task Mutants_that_depend_on_process_state_run_in_a_fresh_host()
+    {
+        // 1: fills state the process keeps. 2: covered by a test that passes only once per process. 3: neither.
+        Mutant[] mutants = [M(1), M(2), M(3)];
+        var coverage = new CoverageResult([T("a", 1, 1, 3), T("b", 2, 2) with { Repeatable = false }], []) { ProcessStateMutantIds = [1] };
+        var runner = new FakeRunner(coverage, new() { [1] = "b" });
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        // Which test reached it first is chance, so it gets every test.
+        Assert.Equal(["a", "b"], runner.Calls[1].Tests);
+        Assert.Equal(["b"], runner.Calls[2].Tests);
+        Assert.Equal([true, true, false], new[] { 1, 2, 3 }.Select(id => runner.Calls[id].FreshHost));
+        Assert.Equal(MutantStatus.Killed, mutants[0].Status);
+    }
+
+    [Fact]
     public async Task Each_mutant_runs_only_its_covering_tests_fastest_first()
     {
         Mutant[] mutants = [M(1), M(2), M(3)];

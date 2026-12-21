@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Threading.Channels;
 using MutateNet.Core;
 
@@ -59,6 +60,9 @@ public sealed class MtpTestRunnerOptions
 /// </summary>
 public sealed class MtpTestRunner : ITestRunner
 {
+    private static readonly Comparer<(string? Name, string Id)> s_byName = Comparer<(string? Name, string Id)>.Create(static (a, b) =>
+        string.CompareOrdinal(a.Name, b.Name) is int byName and not 0 ? byName : string.CompareOrdinal(a.Id, b.Id));
+
     private readonly MtpTestRunnerOptions _options;
     private readonly Channel<MtpHost> _idle = Channel.CreateUnbounded<MtpHost>();
     private readonly List<MtpHost> _all = [];
@@ -67,6 +71,8 @@ public sealed class MtpTestRunner : ITestRunner
     private int _nextPage;
     private int _starting;
     private int _coverageRequests;
+    // True when the mutant's host was found broken, false when it stopped before anyone could tell.
+    private readonly ConcurrentDictionary<int, bool> _doubtful = new();
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public MtpTestRunner(MtpTestRunnerOptions options)
@@ -83,6 +89,15 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>The run requests the coverage pass made (one per batch of tests).</summary>
     public int CoverageRequests => _coverageRequests;
+
+    /// <summary>Verdicts put in doubt because their host failed a killing test without a mutant, or stopped before that was checked.</summary>
+    public int DoubtfulVerdicts => _doubtful.Count;
+
+    /// <summary>
+    /// How many kills a warm host makes before their killing tests run again, together, with no mutant active. One
+    /// request per kill would cost as much as the kill itself.
+    /// </summary>
+    internal const int KillsPerCheck = 25;
 
     /// <summary>How the sandbox was filled, once the first host has started.</summary>
     public SandboxStats? Sandbox { get; private set; }
@@ -105,7 +120,9 @@ public sealed class MtpTestRunner : ITestRunner
     /// One host discovers the tests (what it reaches meanwhile is static coverage); the test filter picks among them.
     /// The selected tests, sorted by name so that a batch holds the tests of the same classes, then run in batches on
     /// every host at once, each batch in one request with coverage on. A test is attributed what its batch reached;
-    /// the batch's hit counts go to its first test, so the totals the hit limit is derived from stay exact.
+    /// the batch's hit counts go to its first test, so the totals the hit limit is derived from stay exact. Each batch
+    /// that reaches a mutant then runs once more in the same host, to find the code and the tests that depend on what
+    /// an earlier run left in the process (see <see cref="CoverageResult.ProcessStateMutantIds"/>).
     /// </remarks>
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
@@ -151,17 +168,40 @@ public sealed class MtpTestRunner : ITestRunner
         int size = Math.Max(1, _options.CoverageBatchSize ?? CoverageBatchSizeFor(discovered.Count));
         DiscoveredTest[][] batches = [.. selected.Chunk(size)];
         var results = new CoverageBatch[batches.Length];
+        int lanes = Math.Clamp(_options.Concurrency, 1, batches.Length);
         string source = Path.GetFileNameWithoutExtension(_options.TestApplicationPath);
         int done = 0;
         _options.CoverageProgress?.Invoke(new CoverageProgress(source, 0, selected.Length, discovered.Count));
         await Parallel.ForEachAsync(
-            Enumerable.Range(0, batches.Length),
-            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.Concurrency), CancellationToken = cancellationToken },
-            async (index, token) =>
+            Enumerable.Range(0, lanes),
+            new ParallelOptions { MaxDegreeOfParallelism = lanes, CancellationToken = cancellationToken },
+            async (lane, token) =>
             {
-                results[index] = await RunCoverageBatchAsync(batches[index], token).ConfigureAwait(false);
-                int now = Interlocked.Add(ref done, batches[index].Length);
-                _options.CoverageProgress?.Invoke(new CoverageProgress(source, now, selected.Length, discovered.Count));
+                // Each host takes a fixed share of the batches, in order, instead of the next one waiting: a test can
+                // reach other code after another test ran in its process, and that must not vary from run to run.
+                MtpHost laneHost = await RentAsync(token).ConfigureAwait(false);
+                bool ok = false;
+                try
+                {
+                    for (int index = lane; index < batches.Length; index += lanes)
+                    {
+                        results[index] = await RunCoverageBatchAsync(laneHost, batches[index], token).ConfigureAwait(false);
+                        if (results[index].HostLost)
+                        {
+                            await ReturnAsync(laneHost, keep: false).ConfigureAwait(false);
+                            laneHost = await RentAsync(token).ConfigureAwait(false);
+                        }
+
+                        int now = Interlocked.Add(ref done, batches[index].Length);
+                        _options.CoverageProgress?.Invoke(new CoverageProgress(source, now, selected.Length, discovered.Count));
+                    }
+
+                    ok = true;
+                }
+                finally
+                {
+                    await ReturnAsync(laneHost, ok).ConfigureAwait(false);
+                }
             }).ConfigureAwait(false);
 
         // What a request typically cost beyond its tests' own time: the framework's fixed cost per request.
@@ -170,57 +210,74 @@ public sealed class MtpTestRunner : ITestRunner
         {
             Discovered = discoveredCount,
             RunOverhead = overheads[overheads.Length / 2],
+            ProcessStateMutantIds = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()],
         };
     }
 
-    private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead);
+    private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
-    private async Task<CoverageBatch> RunCoverageBatchAsync(DiscoveredTest[] batch, CancellationToken cancellationToken)
+    private async Task<CoverageBatch> RunCoverageBatchAsync(MtpHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
     {
-        MtpHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
-        bool keep = true;
+        host.Page.ActiveMutant = 0;
+        host.Page.StartCoverage();
+        // The limit of one test, and some room for each further test of the batch.
+        TimeSpan timeout = _options.CoverageTimeout + (TimeSpan.FromSeconds(10) * (batch.Length - 1));
+        Interlocked.Increment(ref _coverageRequests);
+        HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+        int[] hits = host.Page.StopCoverage();
+        int[] counts = Counts(host.Page, hits);
+        var byId = new Dictionary<string, TestResult>(run.Tests.Count, StringComparer.Ordinal);
+        foreach (TestResult result in run.Tests)
+        {
+            byId[result.Id] = result;
+        }
+
+        var tests = new TestCoverage[batch.Length];
+        TimeSpan testTime = TimeSpan.Zero;
+        for (int i = 0; i < batch.Length; i++)
+        {
+            DiscoveredTest test = batch[i];
+            TestResult? result = byId.GetValueOrDefault(test.Id);
+            bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
+            TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration
+                : batch.Length == 1 ? run.Elapsed
+                : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
+            testTime += duration;
+            tests[i] = new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, i == 0 ? counts : null);
+        }
+
+        // Tests of a batch may run in parallel, so this undercounts the overhead rather than overstating it.
+        TimeSpan overhead = run.Elapsed - testTime;
+        if (hits.Length == 0)
+        {
+            return new CoverageBatch(tests, overhead, []);
+        }
+
+        // The same tests again, in the same host: code they now reach less often left something behind in the
+        // process, and a test that now fails only works in a fresh one.
+        host.Page.StartCoverage();
+        HostRunResult again;
         try
         {
-            host.Page.ActiveMutant = 0;
-            host.Page.StartCoverage();
-            // The limit of one test, and some room for each further test of the batch.
-            TimeSpan timeout = _options.CoverageTimeout + (TimeSpan.FromSeconds(10) * (batch.Length - 1));
-            Interlocked.Increment(ref _coverageRequests);
-            HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
-            int[] hits = host.Page.StopCoverage();
-            int[] counts = Counts(host.Page, hits);
-            var byId = new Dictionary<string, TestResult>(run.Tests.Count, StringComparer.Ordinal);
-            foreach (TestResult result in run.Tests)
-            {
-                byId[result.Id] = result;
-            }
-
-            var tests = new TestCoverage[batch.Length];
-            TimeSpan testTime = TimeSpan.Zero;
-            for (int i = 0; i < batch.Length; i++)
-            {
-                DiscoveredTest test = batch[i];
-                TestResult? result = byId.GetValueOrDefault(test.Id);
-                bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
-                TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration
-                    : batch.Length == 1 ? run.Elapsed
-                    : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
-                testTime += duration;
-                tests[i] = new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, i == 0 ? counts : null);
-            }
-
-            // Tests of a batch may run in parallel, so this undercounts the overhead rather than overstating it.
-            return new CoverageBatch(tests, run.Elapsed - testTime);
+            again = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
         }
-        catch (HostTimeoutException)
+        catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
         {
-            keep = false;
-            throw;
+            // They hang or crash the second time.
+            return new CoverageBatch([.. tests.Select(t => t with { Repeatable = false })], overhead, [], HostLost: true);
         }
-        finally
+
+        host.Page.StopCoverage();
+        int[] countsAgain = Counts(host.Page, hits);
+        var failedAgain = again.Tests.Where(t => t.Outcome == TestOutcome.Failed).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        for (int i = 0; i < tests.Length; i++)
         {
-            await ReturnAsync(host, keep).ConfigureAwait(false);
+            tests[i] = tests[i] with { Repeatable = !failedAgain.Contains(tests[i].TestId) };
         }
+
+        // A test that broke off early reached less for that reason alone.
+        int[] processState = failedAgain.Count > 0 ? [] : [.. hits.Where((_, i) => countsAgain[i] < counts[i])];
+        return new CoverageBatch(tests, overhead, processState);
     }
 
     /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
@@ -239,6 +296,67 @@ public sealed class MtpTestRunner : ITestRunner
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        freshHost |= _doubtful.GetValueOrDefault(mutantId);
+        return await TryRunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken).ConfigureAwait(false)
+            ?? (await TryRunMutantAsync(mutantId, testIds, timeout, freshHost: true, hitLimit, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    /// <summary>
+    /// Whether tests that failed with a mutant active pass in the same host once the mutant is off. When they do not,
+    /// the host is broken (an earlier mutant left bad state in the process), and the failures prove nothing.
+    /// </summary>
+    private async Task<bool> PassWithoutMutantAsync(MtpHost host, string[] testIds, CancellationToken cancellationToken)
+    {
+        try
+        {
+            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: false, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+            return run.Tests.Count == testIds.Length && run.Tests.All(t => t.Outcome is TestOutcome.Passed or TestOutcome.Skipped);
+        }
+        catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Runs a host's killing tests so far without a mutant. False when the host is broken and must be replaced: every
+    /// verdict since the last check is then in doubt, survivors too, since a broken host can hide a mutant as well.
+    /// </summary>
+    private async Task<bool> CheckHostAsync(MtpHost host, CancellationToken cancellationToken)
+    {
+        string[] killers = [.. host.Unchecked.Select(u => u.KillingTestId).OfType<string>().Distinct(StringComparer.Ordinal)];
+        if (killers.Length > 0 && !await PassWithoutMutantAsync(host, killers, cancellationToken).ConfigureAwait(false))
+        {
+            foreach ((int mutantId, _) in host.Unchecked)
+            {
+                _doubtful[mutantId] = true;
+            }
+
+            host.Unchecked.Clear();
+            return false;
+        }
+
+        host.Unchecked.Clear();
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken)
+    {
+        var idle = new List<MtpHost>();
+        while (_idle.Reader.TryRead(out MtpHost? host))
+        {
+            idle.Add(host);
+        }
+
+        await Task.WhenAll(idle.Select(async host =>
+            await ReturnAsync(host, await CheckHostAsync(host, cancellationToken).ConfigureAwait(false)).ConfigureAwait(false))).ConfigureAwait(false);
+        return [.. _doubtful.Keys.Order()];
+    }
+
+    /// <summary>One try at a mutant; null when it was killed in a warm host that fails the same test without it.</summary>
+    private async Task<MutantRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    {
         // A fresh host still takes a pool slot, so at most Concurrency test processes run at once.
         MtpHost pooled = await RentAsync(cancellationToken).ConfigureAwait(false);
         MtpHost host = pooled;
@@ -263,15 +381,41 @@ public sealed class MtpTestRunner : ITestRunner
             }
 
             HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, cancellationToken).ConfigureAwait(false);
+            keep = freshHost || host.IsReusable;
             host.Page.ActiveMutant = 0;
             if (host.Page.HitLimitReached)
             {
                 return new MutantRunResult(MutantStatus.Timeout, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
             }
 
-            if (run.FirstFailure is { } failure)
+            // Tests run in parallel, so which of several failures came first is chance: name the first by name.
+            if (run.Tests.Where(t => t.Outcome == TestOutcome.Failed)
+                .MinBy(t => (Tests.GetValueOrDefault(t.Id)?.DisplayName, t.Id), s_byName) is { } failure)
             {
+                if (!freshHost && keep)
+                {
+                    if (_doubtful.ContainsKey(mutantId))
+                    {
+                        if (!await PassWithoutMutantAsync(host, [failure.Id], cancellationToken).ConfigureAwait(false))
+                        {
+                            // An earlier mutant (or this one) left the process broken. Judge this mutant in a clean one.
+                            keep = false;
+                            return null;
+                        }
+                    }
+                    else
+                    {
+                        host.Unchecked.Add((mutantId, failure.Id));
+                        keep = host.Unchecked.Count(u => u.KillingTestId is not null) < KillsPerCheck || await CheckHostAsync(host, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
                 return new MutantRunResult(MutantStatus.Killed, failure.Id, run.Elapsed);
+            }
+
+            if (!freshHost && run.Tests.Count > 0)
+            {
+                host.Unchecked.Add((mutantId, null));
             }
 
             return run.Tests.Count == 0
@@ -369,12 +513,19 @@ public sealed class MtpTestRunner : ITestRunner
             return;
         }
 
+        // Nobody can tell any more whether the host was sound for these.
+        foreach ((int mutantId, _) in host.Unchecked)
+        {
+            _doubtful.TryAdd(mutantId, false);
+        }
+
         lock (_lock)
         {
             _all.Remove(host);
         }
 
-        await host.DisposeAsync().ConfigureAwait(false);
+        // One that did not stop in time is still busy with its tests: asking it to exit would only add a wait.
+        await (host.IsReusable ? host.DisposeAsync().AsTask() : host.KillAsync()).ConfigureAwait(false);
     }
 
     /// <summary>How many times each of <paramref name="ids"/> was reached, read from the page after the capture stopped.</summary>

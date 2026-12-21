@@ -84,7 +84,7 @@ branch) to refresh every verdict.
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "files": {
     "Calculator.cs": "4f61ec16c062448df2d239db4c0aa6bc"
   },

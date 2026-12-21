@@ -247,7 +247,7 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
         return totals;
     }
 
-    private static Mutant Copy(Mutant m) => new()
+    internal static Mutant Copy(Mutant m) => new()
     {
         Id = m.Id,
         Key = m.Key,

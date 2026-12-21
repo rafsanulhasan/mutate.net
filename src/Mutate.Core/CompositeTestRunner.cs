@@ -56,6 +56,7 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         {
             // A project the filter left empty still counts what it found, so "matches none" names every test.
             Discovered = results.Any(r => r.Discovered > 0) ? results.Sum(r => r.Discovered > 0 ? r.Discovered : r.Tests.Count) : 0,
+            ProcessStateMutantIds = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct()],
             // A mutant runs each project's tests in turn, so it pays every project's overhead.
             RunOverhead = results.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.RunOverhead),
         };
@@ -100,6 +101,18 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         }
 
         return (last ?? new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero)) with { Duration = total };
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken)
+    {
+        var doubtful = new SortedSet<int>();
+        foreach (ITestRunner runner in runners)
+        {
+            doubtful.UnionWith(await runner.FindDoubtfulVerdictsAsync(cancellationToken).ConfigureAwait(false));
+        }
+
+        return doubtful;
     }
 
     /// <inheritdoc />
