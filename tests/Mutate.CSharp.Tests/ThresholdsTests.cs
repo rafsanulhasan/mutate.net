@@ -25,6 +25,20 @@ public sealed class ThresholdsTests
     }
 
     [Fact]
+    public void Summary_shows_shares_the_verdict_and_the_thresholds()
+    {
+        var score = new MutationScore(Total: 10, Killed: 5, Survived: 3, Timeout: 0, NoCoverage: 2, CompileError: 0, RuntimeError: 0, Ignored: 0, Pending: 0);
+
+        string lines = CliApp.ScoreLines(score, new MutationThresholds(70, 40, 30));
+
+        Assert.Contains("Mutants   10: Killed 50.0% (5) · Survived 30.0% (3) · Timeout 0% · No coverage 20.0% (2)", lines, StringComparison.Ordinal);
+        Assert.Contains("Score     50.0% ⚠ warning: between low 40% and high 70% (covered code: 62.5%)", lines, StringComparison.Ordinal);
+        Assert.Contains("Threshold high 70% · low 40% · break 30%: passed", lines, StringComparison.Ordinal);
+        Assert.Contains("❌ below break 60%", CliApp.ScoreLines(score, new MutationThresholds(70, 40, 60)), StringComparison.Ordinal);
+        Assert.Contains(": failed", CliApp.ScoreLines(score, new MutationThresholds(70, 40, 60)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Short_break_at_alias_is_accepted()
     {
         Assert.Equal(55, CliApp.ResolveThresholds(CommandLine.Parse(["-b", "55"]), new MutateConfig(), out _)?.Break);
