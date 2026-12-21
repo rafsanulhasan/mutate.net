@@ -175,6 +175,28 @@ public sealed class GoRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Package_initialization_is_static_and_runs_every_test()
+    {
+        string module = Path.Combine(_output, "limits");
+        Directory.CreateDirectory(module);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(module, "go.mod"), "module example.com/limits\n\ngo 1.24\n", token);
+        await File.WriteAllTextAsync(Path.Combine(module, "limits.go"), "package limits\n\nvar base = 2\n\n// Limit is set while the package initializes.\nvar Limit = base * 50\n\nfunc Under(x int) bool {\n\treturn x < Limit\n}\n", token);
+        await File.WriteAllTextAsync(Path.Combine(module, "limits_test.go"), "package limits\n\nimport \"testing\"\n\nfunc TestUnder(t *testing.T) {\n\tif !Under(99) || Under(100) {\n\t\tt.Fatal(\"wrong limit\")\n\t}\n}\n\nfunc TestOther(t *testing.T) {}\n", token);
+
+        (GoLanguageModule built, MutationBuildResult result) = await BuildAsync(module);
+        await using GoTestRunner runner = Runner(built);
+        SchedulerResult testing = await MutantScheduler.RunAsync(result.Mutants, runner, new SchedulerOptions(), null, token);
+
+        Mutant limit = Assert.Single(result.Mutants, m => m.ReplacementText == "base / 50");
+        Assert.True(limit.Static);
+        Assert.Equal(2, limit.CoveringTests);
+        Assert.Equal(MutantStatus.Killed, limit.Status);
+        Assert.All(result.Mutants.Where(m => m.OriginalText == "x < Limit"), m => Assert.False(m.Static));
+        Assert.True(testing.StaticTested >= 1);
+    }
+
+    [Fact]
     public void A_package_fingerprint_follows_its_test_files_only()
     {
         Directory.CreateDirectory(_output);

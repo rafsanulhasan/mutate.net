@@ -227,6 +227,28 @@ public sealed class PythonRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Ignore_static_leaves_import_time_mutants_untested()
+    {
+        string project = Path.Combine(_output, "ignored");
+        Directory.CreateDirectory(Path.Combine(project, "tests"));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(project, "pyproject.toml"), "[project]\nname = \"limits\"\n\n[tool.pytest.ini_options]\npythonpath = [\".\"]\n", token);
+        await File.WriteAllTextAsync(Path.Combine(project, "limits.py"), "LIMIT = 10\n\n\ndef over(value):\n    return value > LIMIT\n", token);
+        await File.WriteAllTextAsync(Path.Combine(project, "tests", "test_limits.py"), "from limits import LIMIT, over\n\n\ndef test_limit():\n    assert LIMIT == 10\n    assert over(11)\n", token);
+
+        (PythonLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        await using PythonTestRunner runner = Runner(module);
+        SchedulerResult testing = await MutantScheduler.RunAsync(result.Mutants, runner, new SchedulerOptions { IgnoreStatic = true }, null, token);
+
+        Mutant limit = result.Mutants.First(m => m.MutatorId == "number.increment" && m.OriginalText == "10");
+        Assert.True(limit.Static);
+        Assert.Equal((MutantStatus.Ignored, SchedulerOptions.IgnoredStaticReason), (limit.Status, limit.StatusReason));
+        Assert.All(result.Mutants.Where(m => m.Static), m => Assert.Equal(MutantStatus.Ignored, m.Status));
+        Assert.Contains(result.Mutants, m => !m.Static && m.Status == MutantStatus.Killed);
+        Assert.Equal(result.Mutants.Count(m => m.Static), testing.StaticIgnored);
+    }
+
+    [Fact]
     public void Blames_the_mutant_a_syntax_error_points_into()
     {
         string sandbox = Path.Combine(_output, "blame");

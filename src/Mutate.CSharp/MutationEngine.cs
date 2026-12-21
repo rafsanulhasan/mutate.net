@@ -568,6 +568,8 @@ public static class MutationEngine
                     return field.Modifiers.Any(SyntaxKind.StaticKeyword);
                 case PropertyDeclarationSyntax property:
                     return child == property.Initializer && property.Modifiers.Any(SyntaxKind.StaticKeyword);
+                case MethodDeclarationSyntax method:
+                    return IsModuleInitializer(method);
                 case MemberDeclarationSyntax:
                     return false;
             }
@@ -575,6 +577,19 @@ public static class MutationEngine
 
         return false;
     }
+
+    /// <summary>
+    /// True for a <c>[ModuleInitializer]</c> method, which the runtime calls once when the assembly loads. Matched by
+    /// name, as the attribute is written (<c>ModuleInitializer</c>, <c>ModuleInitializerAttribute</c> or qualified).
+    /// </summary>
+    private static bool IsModuleInitializer(MethodDeclarationSyntax method) =>
+        method.AttributeLists.SelectMany(list => list.Attributes).Any(attribute =>
+        {
+            string name = attribute.Name is QualifiedNameSyntax qualified ? qualified.Right.Identifier.ValueText
+                : attribute.Name is AliasQualifiedNameSyntax alias ? alias.Name.Identifier.ValueText
+                : attribute.Name.ToString();
+            return name is "ModuleInitializer" or "ModuleInitializerAttribute";
+        });
 
     private static IEnumerable<SyntaxTree> RuntimeTrees(CSharpParseOptions parseOptions, int mutantCount)
     {

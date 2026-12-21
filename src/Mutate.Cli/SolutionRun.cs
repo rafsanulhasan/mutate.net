@@ -468,6 +468,7 @@ internal static class SolutionRun
             TimeoutBase = baseOptions.TimeoutBase,
             HitLimitFactor = baseOptions.HitLimitFactor,
             HitLimitFloor = baseOptions.HitLimitFloor,
+            IgnoreStatic = baseOptions.IgnoreStatic,
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -576,6 +577,11 @@ internal static class SolutionRun
         {
             text.Append(CliApp.ScoreLines(score, context.Options.Thresholds));
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
+            if (ReportFormats.StaticLine(report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))) is { } statics)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
+            }
+
             var survivors = report.Projects
                 .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (Project: p.Name, File: f.Path, Mutant: m))))
                 .ToList();

@@ -114,6 +114,8 @@ type mutantJSON struct {
 	OriginalText    string   `json:"originalText"`
 	ReplacementText string   `json:"replacementText"`
 	Status          string   `json:"status"`
+	// Static: the mutant's code runs once per process, while the package initializes.
+	Static bool `json:"static,omitempty"`
 }
 
 type packageJSON struct {
@@ -262,7 +264,7 @@ func instrument(o options) (map[string]any, error) {
 			mutants = append(mutants, mutantJSON{
 				ID: len(mutants) + 1, Key: m.key, MutatorID: m.id, Description: descriptions[m.id], FilePath: f.path,
 				Location:     location{startLine, startColumn, endLine, endColumn, spanStart, lines.utf16Offset(m.end) - spanStart},
-				OriginalText: m.original, ReplacementText: m.replacement, Status: "Pending",
+				OriginalText: m.original, ReplacementText: m.replacement, Status: "Pending", Static: m.static,
 			})
 		}
 		code, placed := place(f, func(i int) int { return first + i }, o.skip)

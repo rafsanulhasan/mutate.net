@@ -125,7 +125,7 @@ public sealed class StrykerReport
         KilledBy = mutant.KillingTest is { } killer ? [killer] : null,
         // Every covering test ran against a survivor; a killed mutant stops at its first failing test.
         TestsCompleted = mutant.Status == MutantStatus.Survived ? mutant.CoveringTests : null,
-        Static = mutant.RunsOncePerProcess ? true : null,
+        Static = mutant.Static ? true : null,
     };
 
     private static string Language(string path, string projectLanguage) => Path.GetExtension(path).ToLowerInvariant() switch

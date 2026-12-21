@@ -1,0 +1,62 @@
+# Static mutants
+
+A **static mutant** is a mutant in code that runs once per process, while the process starts or loads the code.
+Per-test coverage cannot attribute it to a test (it ran for whichever test touched the code first, or before any
+test), and a warm test host has already run it with no mutant active. So it needs every test, in a fresh process.
+The idea and the option come from StrykerJS (`ignoreStatic`).
+
+## What counts as static
+
+The core marks a mutant static in two ways, so every language gets the same treatment:
+
+1. **The language module finds it** (`Mutant.RunsOncePerProcess`):
+
+   | Language | Static code |
+   | --- | --- |
+   | C# | static constructors, static field and property initializers, `[ModuleInitializer]` methods (source and IL mutation) |
+   | Python | module-level (import-time) code, outside any function |
+   | Go | package-level `var` initializers and `func init()`, outside function literals that run later (one called on the spot still counts) |
+   | JavaScript/TypeScript | (none: found by coverage, below) |
+   | Rust | (none: `static` items are constant; `LazyLock`/`OnceLock` closures are not flagged) |
+
+   A lambda or local function inside static code runs on every call, so it is not static.
+
+2. **The coverage pass finds it**: a mutant reached only outside any test (while the test host started, imported
+   the test files or discovered the tests), and by no test. This is how JavaScript's top-level module code is found
+   (`export const LIMIT = 2 * 50`), and it also catches Python import-time code and C# code that test discovery runs.
+
+A mutant reached both at load time and by tests (a "hybrid": a function called at the top level and by a test) is
+not static, but still runs every test in a fresh process, since its load-time effect only shows there.
+
+## How they are tested
+
+Without `--ignore-static`, a static mutant that something reaches runs every test, and:
+
+- **C#**: a fresh test host (Microsoft.Testing.Platform) started with the mutant already active, so the static
+  initializer sees it.
+- **Python**: a fresh `pytest` process instead of a warm worker.
+- **JavaScript**: the warm Vitest/Jest process imports the test files and the code under test again for every run,
+  so top-level code already sees the mutant.
+- **Go and Rust**: every run is a fresh process of the test binary anyway; in Go the mutant runs every test of the
+  module.
+
+A static mutant that nothing reaches is `NoCoverage`, as any other.
+
+## `--ignore-static`
+
+`--ignore-static` (`"ignoreStatic": true` in mutate.json) does not test static mutants. A reached static mutant gets
+status `Ignored` with reason `static mutant (--ignore-static)`, and so leaves the mutation score. It is still in the
+report, marked static. This saves the fresh processes (a C# host start is around a second per mutant) at the cost of
+not knowing whether the tests catch changes to initialization code.
+
+## In the reports
+
+- **mutate-report.json**: `"static": true` on the mutant (left out when false). `runsOncePerProcess` stays the
+  language module's own finding.
+- **mutation-report.json** (Stryker schema): the schema's `static` field.
+- **HTML**: the mutant's detail line says `static (code that runs once per process)`, and the header has a line with
+  the count.
+- **Markdown**: a line with the count, and `(static)` after the mutator of a surviving static mutant.
+- **Console summary**: `Static    N static mutants (code that runs once per process): N tested against every test,
+  X s of test time` (the summed test time of those mutants; they run alongside the others), or `N ignored
+  (--ignore-static)`.

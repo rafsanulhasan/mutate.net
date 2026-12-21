@@ -162,6 +162,10 @@ public static class CliApp
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
                                         often as in the coverage pass (at least 1000 times) is a Timeout at
                                         once, without waiting for the time limit (default: 100; 0: off).
+              --ignore-static           Don't test static mutants (code that runs once per process: static
+                                        constructors and initializers, module top-level code, Python import-time
+                                        code, Go package variables and init). They are Ignored and leave the score;
+                                        without it they run every test in a fresh process.
               --no-test                 Only build the mutated assembly and the report; run no tests.
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
@@ -730,6 +734,7 @@ public static class CliApp
                 TimeoutBase = schedulerOptions.TimeoutBase,
                 HitLimitFactor = schedulerOptions.HitLimitFactor,
                 HitLimitFloor = schedulerOptions.HitLimitFloor,
+                IgnoreStatic = schedulerOptions.IgnoreStatic,
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -941,6 +946,7 @@ public static class CliApp
             TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
             TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
             HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
+            IgnoreStatic = commandLine.Has("--ignore-static") || config.IgnoreStatic == true,
         };
         if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero || schedulerOptions.HitLimitFactor < 0)
         {
@@ -1363,6 +1369,11 @@ public static class CliApp
         else
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
+            if (ReportFormats.StaticLine(result.Mutants) is { } statics)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
+            }
+
             text.AppendLine();
             IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
             if (survivors.Any())
