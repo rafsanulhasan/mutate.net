@@ -102,4 +102,10 @@ public sealed record MutantRunResult(MutantStatus Status, string? KillingTestId,
     /// <summary>The <see cref="Reason"/> of a mutant stopped by its hit limit.</summary>
     public static string HitLimitReason(int hitLimit) =>
         string.Create(System.Globalization.CultureInfo.InvariantCulture, $"Hit limit reached: the mutant's code ran more than {hitLimit} times (likely an endless loop).");
+
+    /// <summary>
+    /// True for a <see cref="HitLimitReason"/>: a timeout by hit count, which unlike one by the clock does not depend
+    /// on machine load, so it can be cached like a kill.
+    /// </summary>
+    public static bool IsHitLimitReason(string? reason) => reason?.StartsWith("Hit limit reached:", StringComparison.Ordinal) == true;
 }

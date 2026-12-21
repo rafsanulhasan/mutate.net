@@ -86,4 +86,130 @@ public sealed class ResultCacheTests : IDisposable
         Assert.Equal(1, loaded.Count);
         Assert.Equal(0, bad.Count);
     }
+
+    private static Mutant At(int id, ulong key, string file, MutantStatus status = MutantStatus.Pending)
+    {
+        Mutant mutant = M(id, key, status);
+        return new Mutant
+        {
+            Id = mutant.Id,
+            Key = mutant.Key,
+            MutatorId = mutant.MutatorId,
+            Description = mutant.Description,
+            FilePath = file,
+            Location = mutant.Location,
+            OriginalText = mutant.OriginalText,
+            ReplacementText = mutant.ReplacementText,
+            Status = status,
+        };
+    }
+
+    [Fact]
+    public void The_file_is_portable_stable_and_sorted()
+    {
+        string source = Path.Combine(_directory, "src");
+        Directory.CreateDirectory(Path.Combine(source, "sub"));
+        File.WriteAllText(Path.Combine(source, "sub", "b.cs"), "class B {}\r\n");
+        File.WriteAllText(Path.Combine(source, "a.cs"), "class A {}\n");
+        ResultCache cache = ResultCache.Empty();
+        Mutant first = At(2, 20, "sub/b.cs", MutantStatus.Killed);
+        first.KillingTest = "Z";
+        Mutant second = At(1, 10, "a.cs", MutantStatus.Survived);
+        cache.Record(first, [T("Z", "fz"), T("A", "fa")]);
+        cache.Record(second, [T("A", "fa")]);
+
+        byte[] bytes = cache.Write([first, second], source);
+        string text = System.Text.Encoding.UTF8.GetString(bytes);
+        byte[] again = ResultCache.Parse(bytes).Write([second, first], source);
+
+        Assert.Equal(bytes, again);
+        Assert.DoesNotContain(_directory, text, StringComparison.Ordinal);
+        Assert.DoesNotContain("\r", text, StringComparison.Ordinal);
+        Assert.EndsWith("}\n", text, StringComparison.Ordinal);
+        Assert.True(text.IndexOf("\"a.cs\"", StringComparison.Ordinal) < text.IndexOf("\"sub/b.cs\"", StringComparison.Ordinal));
+        Assert.True(text.IndexOf("\"key\": \"" + new MutantKey(10), StringComparison.Ordinal) < text.IndexOf("\"key\": \"" + new MutantKey(20), StringComparison.Ordinal));
+        Assert.Contains("\"killedBy\": \"Z\"", text, StringComparison.Ordinal);
+        Assert.Contains("\"Z\": \"fz\"", text, StringComparison.Ordinal);
+        Assert.Equal(ResultCache.HashText("class B {}\n"), ResultCache.Parse(bytes).FileHashes["sub/b.cs"]);
+    }
+
+    [Fact]
+    public void Line_endings_do_not_change_a_file_hash_and_changed_files_are_found()
+    {
+        string source = Path.Combine(_directory, "src");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "a.cs"), "a\r\nb\r\n");
+        File.WriteAllText(Path.Combine(source, "b.cs"), "b");
+        ResultCache cache = ResultCache.Empty();
+        Mutant a = At(1, 10, "a.cs", MutantStatus.Survived);
+        Mutant b = At(2, 20, "b.cs", MutantStatus.Survived);
+        cache.Record(a, [T("A", "fa")]);
+        ResultCache loaded = ResultCache.Parse(cache.Write([a, b], source));
+
+        File.WriteAllText(Path.Combine(source, "a.cs"), "a\nb\n");
+        File.WriteAllText(Path.Combine(source, "b.cs"), "changed");
+
+        Assert.Equal(ResultCache.HashText("x\r\ny"), ResultCache.HashText("x\ny"));
+        Assert.Equal(["b.cs"], loaded.ChangedFiles(["a.cs", "b.cs"], source));
+    }
+
+    [Fact]
+    public void Hit_limit_timeouts_are_kept_with_their_reason_but_clock_timeouts_are_not()
+    {
+        ResultCache cache = ResultCache.Empty();
+        Mutant loop = M(1, 10, MutantStatus.Timeout);
+        loop.StatusReason = MutantRunResult.HitLimitReason(1000);
+        Mutant slow = M(2, 20, MutantStatus.Timeout);
+        slow.StatusReason = "Did not finish within 5000 ms.";
+        cache.Record(loop, [T("A", "fa")]);
+        cache.Record(slow, [T("A", "fa")]);
+
+        ResultCache loaded = ResultCache.Parse(cache.Write([loop, slow]));
+
+        Assert.Equal(1, loaded.Count);
+        Assert.True(loaded.TryReuse(M(5, 10), [T("A", "fa")], out MutantStatus status, out _, out string? reason));
+        Assert.Equal(MutantStatus.Timeout, status);
+        Assert.Equal(loop.StatusReason, reason);
+    }
+
+    [Fact]
+    public void An_older_entry_whose_test_has_since_changed_is_dropped_on_save()
+    {
+        ResultCache cache = ResultCache.Empty();
+        Mutant old = M(1, 10, MutantStatus.Survived);
+        cache.Record(old, [T("A", "old")]);
+        ResultCache loaded = ResultCache.Parse(cache.Write([old]));
+
+        // A later run (say with --since) leaves mutant 10 out but retests mutant 20 under the changed test A.
+        Mutant fresh = M(2, 20, MutantStatus.Killed);
+        loaded.Record(fresh, [T("A", "new")]);
+        ResultCache saved = ResultCache.Parse(loaded.Write([M(1, 10), fresh]));
+
+        Assert.Equal(1, saved.Count);
+        Assert.False(saved.TryReuse(M(1, 10), [T("A", "new")], out _, out _));
+        Assert.True(saved.TryReuse(M(2, 20), [T("A", "new")], out _, out _));
+    }
+
+    [Fact]
+    public void A_reused_verdict_is_written_again()
+    {
+        ResultCache cache = ResultCache.Empty();
+        Mutant survived = M(1, 10, MutantStatus.Survived);
+        cache.Record(survived, [T("A", "fa")]);
+        ResultCache loaded = ResultCache.Parse(cache.Write([survived]));
+
+        Assert.True(loaded.TryReuse(M(1, 10), [T("A", "fa")], out _, out _));
+
+        Assert.Equal(1, ResultCache.Parse(loaded.Write([M(1, 10)])).Count);
+    }
+
+    [Theory]
+    [InlineData("""{ "version": 1, "entries": [] }""")]
+    [InlineData("""{ "version": 2, "tests": {}, "mutants": [ { "key": "0a", "status": "Survived", "tests": ["missing"] } ] }""")]
+    [InlineData("""[]""")]
+    [InlineData("""{ "version": 2, "mutants": [ { "key": "zz", "status": "Killed", "tests": [] } ] }""")]
+    public void Old_or_damaged_files_and_entries_give_nothing(string json)
+    {
+        Assert.Equal(0, ResultCache.Parse(System.Text.Encoding.UTF8.GetBytes(json)).Count);
+    }
 }

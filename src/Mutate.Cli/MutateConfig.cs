@@ -67,6 +67,15 @@ public sealed class MutateConfig
     /// <summary>Only test mutants in files changed since this git ref (others keep cached verdicts or are ignored).</summary>
     public string? Since { get; set; }
 
+    /// <summary>
+    /// Reuse verdicts from (and write) the portable incremental file, which can be committed or kept in a CI cache.
+    /// Null or false: only the local result cache in the output folder.
+    /// </summary>
+    public bool? Incremental { get; set; }
+
+    /// <summary>The incremental file, relative to the config file (default: mutate-incremental.json). Setting it turns <see cref="Incremental"/> on unless that is false.</summary>
+    public string? IncrementalFile { get; set; }
+
     /// <summary>MSBuild global properties for loading the project (Configuration, TargetFramework, ...).</summary>
     public Dictionary<string, string> MSBuildProperties { get; set; } = [];
 
