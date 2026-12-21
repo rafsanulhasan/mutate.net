@@ -330,6 +330,8 @@ How mutate.net compares with the other .NET mutation tools on NuGet (stryker-net
 and more) and with StrykerJS, by features, mutators and speed, and what it could adopt from them, is in
 [docs/comparison.md](docs/comparison.md).
 
+What is coming in the next previews is in [docs/release-plan.md](docs/release-plan.md).
+
 mutate.net starts one test host per two logical processors: 8 on Windows here, 4 under this WSL. The other tools
 use their own defaults (cargo-mutants runs with `-j 8`).
 
