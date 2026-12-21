@@ -622,7 +622,7 @@ The test machine in full, how each number was measured, build times and how to r
 
 What changed in each preview is in the [CHANGELOG](CHANGELOG.md) and in [docs/release-notes](docs/release-notes).
 
-- **1.0.0-preview5** (not released yet): see [the release notes](docs/release-notes/1.0.0-preview5.md).
+- **1.0.0-preview5** (released 2026-12-21): see [the release notes](docs/release-notes/1.0.0-preview5.md).
 - **1.0.0-preview4:** the C# mutators that closed the gaps with Stryker.NET, regex mutations and condition mutants
   on out variables. **Bug fix:** two mutants that compiled alone but broke definite assignment together
   (`if (true)` with an emptied `{ return -1; }` leaves a variable unassigned) dropped every mutant of the method; now
