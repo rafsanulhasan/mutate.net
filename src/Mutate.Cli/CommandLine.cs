@@ -32,6 +32,8 @@ internal sealed class CommandLine
         ["--timeout-factor"] = "--timeout-factor",
         ["--timeout-ms"] = "--timeout-ms",
         ["--hit-limit-factor"] = "--hit-limit-factor",
+        ["--max-mutants"] = "--max-mutants",
+        ["--time-budget"] = "--time-budget",
         ["--since"] = "--since",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
         ["--incremental-file"] = "--incremental-file",

@@ -33,8 +33,23 @@ public sealed class MutationReport
     /// <summary>The score thresholds the run used and how the score fared. Null in reports from before 1.0.0-preview5.</summary>
     public ReportThresholds? Thresholds { get; init; }
 
-    /// <summary>Builds a report from build results, recording <paramref name="thresholds"/> (default: high 80, low 60, break off).</summary>
-    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null)
+    /// <summary>
+    /// True when a budget (<c>--max-mutants</c>, <c>--time-budget</c>) left mutants untested: they are
+    /// <see cref="MutantStatus.Ignored"/> and out of the score, which covers only the mutants that were tested.
+    /// </summary>
+    public bool Incomplete { get; init; }
+
+    /// <summary>Which budget cut the run short and how much it left; null for a complete run.</summary>
+    public string? IncompleteReason { get; init; }
+
+    /// <summary>How many mutants a budget left untested; null for a complete run.</summary>
+    public int? Untested { get; init; }
+
+    /// <summary>
+    /// Builds a report from build results, recording <paramref name="thresholds"/> (default: high 80, low 60, break
+    /// off) and, from <paramref name="testing"/>, whether a budget left the run incomplete.
+    /// </summary>
+    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null, SchedulerResult? testing = null)
     {
         ArgumentNullException.ThrowIfNull(results);
         var projects = new List<ReportProject>(results.Count);
@@ -65,6 +80,9 @@ public sealed class MutationReport
             Score = score,
             Percentages = ReportPercentages.From(score),
             Thresholds = ReportThresholds.From(thresholds ?? MutationThresholds.Default, score.Score),
+            Incomplete = testing?.Incomplete == true,
+            IncompleteReason = testing?.Incomplete == true ? testing.IncompleteReason : null,
+            Untested = testing?.Incomplete == true ? testing.Untested : null,
         };
     }
 

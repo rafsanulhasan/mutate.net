@@ -140,6 +140,16 @@ coverage is its own; in a larger one, tests sorted by name share a batch's cover
 request costs time in proportion to the whole suite; a filter shortens the coverage pass, but each mutant still pays
 that once. See [docs/performance.md](docs/performance.md#large-test-suites).
 
+### Mutant and time budgets
+
+`--max-mutants <n>` (`"maxMutants"`) tests at most n mutants, picked across files and mutator groups. The same
+code gives the same picks on every run. `--time-budget <time>` (`"timeBudget"`: `90s`, `5m`, `1h30m` or seconds)
+starts no new mutant once the mutant phase has run that long. Mutants a budget leaves out are `Ignored` ("Not
+tested: ...") and out of the score. Reused verdicts and uncovered mutants do not use the budget. The run is
+reported as incomplete: an `INCOMPLETE` line in the summary, `"incomplete": true` with the reason and the untested
+count in mutate-report.json, and exit code 4. With `--incremental`, budgeted runs one after another cover the
+whole code base. See [docs/budgets.md](docs/budgets.md).
+
 ### Solution-wide runs
 
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
@@ -168,7 +178,7 @@ command line wins. The console summary, the HTML and Markdown reports and `mutat
 in effect, whether the score passed, and each outcome (killed, survived, timeout, no coverage, compile and runtime
 errors, ignored) as a count and a percentage of all mutants; the HTML report draws the score against the thresholds
 and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
-arguments, 3 score below `--break-at`.
+arguments, 3 score below `--break-at`, 4 incomplete (a budget left mutants untested).
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs).
 Run with `--help` for every option. Options can also come from `mutate.json`, or from another file given with
@@ -186,6 +196,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
   "hitLimitFactor": 100,
+  "maxMutants": 500,
+  "timeBudget": "15m",
   "ilMutation": "off",
   "reporters": ["json", "html", "markdown", "stryker"],
   "thresholds": { "high": 80, "low": 60, "break": 50 },

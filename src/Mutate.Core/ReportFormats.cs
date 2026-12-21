@@ -26,6 +26,12 @@ public static class ReportFormats
         text.AppendLine();
         text.AppendLine(s_invariant, $"Thresholds: {ThresholdsText(thresholds)} · **{(thresholds.Breaks(score.Score) ? "failed" : "passed")}**");
         text.AppendLine();
+        if (report.Incomplete)
+        {
+            text.AppendLine(s_invariant, $"**Incomplete run:** {report.IncompleteReason} The score covers only the mutants that were tested.");
+            text.AppendLine();
+        }
+
         text.AppendLine("| Outcome | Mutants | % of all |");
         text.AppendLine("| --- | ---: | ---: |");
         foreach ((string label, int count, string _) in Outcomes(score, all: true))
@@ -86,6 +92,11 @@ public static class ReportFormats
         html.AppendLine("<style>").AppendLine(Stylesheet).AppendLine("</style></head><body>");
         html.AppendLine("<header><h1>Mutation report</h1>");
         html.AppendLine(s_invariant, $"<p class=\"meta\">mutate.net {E(report.ToolVersion)} · {report.StartedAt.ToString("yyyy-MM-dd HH:mm", s_invariant)} UTC · {(report.EndedAt - report.StartedAt).TotalSeconds:0.0} s</p>");
+        if (report.Incomplete)
+        {
+            html.AppendLine(s_invariant, $"<p class=\"meta\"><b>Incomplete run:</b> {E(report.IncompleteReason ?? "")} The score covers only the mutants that were tested.</p>");
+        }
+
         string? level = thresholds.Breaks(score.Score) ? "danger" : thresholds.Classify(score.Score);
         html.AppendLine("<div class=\"tiles\">");
         Tile(html, "Mutation score", Percent(score.Score), Level("score", level), Verdict(score.Score, thresholds));
