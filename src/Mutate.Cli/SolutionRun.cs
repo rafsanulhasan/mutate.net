@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using MutateNet.Core;
 using MutateNet.CSharp;
+using MutateNet.CSharp.Il;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
@@ -28,7 +29,8 @@ internal static class SolutionRun
         TextWriter Output,
         TextWriter Error,
         DateTimeOffset StartedAt,
-        long Start);
+        long Start,
+        IlMutationMode IlMutation = IlMutationMode.Off);
 
     /// <summary>A project to mutate and what the run learned about it.</summary>
     private sealed class Target(string path, string folder)
@@ -166,7 +168,7 @@ internal static class SolutionRun
 
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
         using var session = new MutateNet.CSharp.Loading.ProjectLoadSession();
-        var module = new CSharpLanguageModule { MSBuildProperties = options.Properties, UseInputsCache = !commandLine.Has("--no-cache"), Session = session };
+        var module = new CSharpLanguageModule { MSBuildProperties = options.Properties, UseInputsCache = !commandLine.Has("--no-cache"), Session = session, IlMutation = context.IlMutation };
         int nextId = 1;
         foreach (Target target in targets)
         {
@@ -225,7 +227,18 @@ internal static class SolutionRun
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.Select(Final)];
         MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds);
-        List<string> reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken).ConfigureAwait(false);
+        // Source-generator output is not on disk: the reports read it from the builds.
+        var generated = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (MutationBuildResult built in targets.Select(t => t.Result).OfType<MutationBuildResult>())
+        {
+            foreach ((string file, string text) in built.SourceTexts)
+            {
+                generated.TryAdd(file, text);
+            }
+        }
+
+        Func<ReportProject, string, string?> readSource = (project, file) => generated.TryGetValue(file, out string? text) ? text : CliApp.ReadSource(project, file);
+        List<string> reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken, readSource).ConfigureAwait(false);
         WriteSummary(context, targets, report, reportPaths, testing);
         if (options.Reporters.Contains("dashboard"))
         {
@@ -239,7 +252,8 @@ internal static class SolutionRun
                 report,
                 context.Output,
                 error,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                readSource).ConfigureAwait(false);
         }
 
         if (targets.Any(t => t.Errors.Count > 0))

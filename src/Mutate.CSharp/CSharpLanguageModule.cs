@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Loading;
 
 namespace MutateNet.CSharp;
@@ -20,6 +21,9 @@ public sealed class CSharpLanguageModule : ILanguageModule
 
     /// <summary>A workspace shared by every project this module loads (a solution run); null loads each on its own.</summary>
     public ProjectLoadSession? Session { get; init; }
+
+    /// <summary>Which code is also (or only, with <see cref="IlMutationMode.All"/>) mutated in IL.</summary>
+    public IlMutationMode IlMutation { get; init; } = IlMutationMode.Off;
 
     /// <inheritdoc />
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
@@ -47,7 +51,14 @@ public sealed class CSharpLanguageModule : ILanguageModule
 
         CSharpMutationResult mutation = MutationEngine.Mutate(
             project.Compilation,
-            new CSharpMutationOptions { ProjectDirectory = Path.GetDirectoryName(project.ProjectPath), Filter = request.Filter, FirstMutantId = request.FirstMutantId },
+            new CSharpMutationOptions
+            {
+                ProjectDirectory = Path.GetDirectoryName(project.ProjectPath),
+                Filter = request.Filter,
+                FirstMutantId = request.FirstMutantId,
+                IlMutation = IlMutation,
+                GeneratorOutput = project.GeneratorOutput,
+            },
             timings,
             cancellationToken);
 
@@ -78,6 +89,8 @@ public sealed class CSharpLanguageModule : ILanguageModule
             Mutants = mutation.Mutants,
             ArtifactPath = artifactPath,
             Errors = errors,
+            Warnings = mutation.Warnings,
+            SourceTexts = mutation.SourceTexts,
             Timings = timings,
             LoadedFromCache = project.FromCache,
         };

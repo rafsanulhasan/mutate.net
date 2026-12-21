@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Emit;
 using MutateNet.Core;
+using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Mutators;
 using MutateNet.CSharp.Placement;
 
@@ -23,6 +24,15 @@ public sealed class CSharpMutationOptions
 
     /// <summary>How many times compile errors may be rolled back before giving up.</summary>
     public int MaxRollbackRounds { get; init; } = 4;
+
+    /// <summary>Which code is mutated in IL after the emit (default: none).</summary>
+    public IlMutationMode IlMutation { get; init; } = IlMutationMode.Off;
+
+    /// <summary>
+    /// The paths of the trees source generators produced. Null: a tree is taken as generator output when its path is
+    /// relative (as a generator driver names them) or the file is otherwise generated.
+    /// </summary>
+    public IReadOnlySet<string>? GeneratorOutput { get; init; }
 }
 
 /// <summary>The mutated compilation and every mutant in it.</summary>
@@ -40,7 +50,21 @@ public sealed class CSharpMutationResult
     /// <summary>How many rollback rounds the emit needed (0 when every mutant compiled first time).</summary>
     public required int RollbackRounds { get; set; }
 
+    /// <summary>The text of generated files that hold IL mutants, by their path in the report (set by <see cref="MutationEngine.Emit"/>).</summary>
+    public IReadOnlyDictionary<string, string> SourceTexts { get; internal set; } = new Dictionary<string, string>();
+
+    /// <summary>Things worth telling the user that did not stop the emit (set by <see cref="MutationEngine.Emit"/>).</summary>
+    public IReadOnlyList<string> Warnings { get; internal set; } = [];
+
     internal RollbackState State { get; init; } = null!;
+
+    internal IlState Il { get; init; } = null!;
+}
+
+/// <summary>What the emit needs to mutate the assembly in IL.</summary>
+internal sealed record IlState(IlMutationMode Mode, FileFilter Files, MutationFilter Filter, IReadOnlySet<string>? GeneratorOutput, List<Mutant> Mutants, PhaseTimings Timings, HashSet<string> SourceMutated, int FirstMutantId = 1)
+{
+    public bool Done { get; set; }
 }
 
 /// <summary>The outcome of emitting a mutated compilation.</summary>
@@ -71,7 +95,7 @@ public static class MutationEngine
     private static readonly Lazy<string> s_runtimeSource = new(LoadRuntimeSource);
 
     /// <summary>Every mutator id the engine knows.</summary>
-    public static IReadOnlyList<MutatorDescriptor> Mutators => MutatorCatalog.Default.Descriptors;
+    public static IReadOnlyList<MutatorDescriptor> Mutators { get; } = [.. MutatorCatalog.Default.Descriptors, .. IlMutators.Descriptors];
 
     /// <summary>Mutates a compilation.</summary>
     public static CSharpMutationResult Mutate(
@@ -87,7 +111,9 @@ public static class MutationEngine
         var fileFilter = new FileFilter(options.ProjectDirectory, options.Filter);
         SyntaxTree[] allTrees = [.. compilation.SyntaxTrees];
         int[] targets = [.. Enumerable.Range(0, allTrees.Length)
-            .Where(i => fileFilter.Includes(allTrees[i], cancellationToken))
+            .Where(i => options.IlMutation != IlMutationMode.All
+                && options.GeneratorOutput?.Contains(allTrees[i].FilePath) != true
+                && fileFilter.Includes(allTrees[i], cancellationToken))
             .OrderBy(i => allTrees[i].FilePath, StringComparer.Ordinal)];
 
         using (timings.Measure("bind-refs"))
@@ -169,6 +195,7 @@ public static class MutationEngine
             UnresolvedErrors = [],
             RollbackRounds = 0,
             State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, options.MaxRollbackRounds, options.FirstMutantId),
+            Il = new IlState(options.IlMutation, fileFilter, options.Filter, options.GeneratorOutput, mutants, timings, [.. targets.Select(i => allTrees[i].FilePath)], options.FirstMutantId),
         };
     }
 
@@ -178,6 +205,10 @@ public static class MutationEngine
     /// traced to its mutant, only those mutants are removed (marked <see cref="MutantStatus.CompileError"/>)
     /// and the emit is retried. The streams are written only once an emit succeeds.
     /// </summary>
+    /// <remarks>
+    /// With IL mutation on, the emitted assembly is then rewritten (timed as <c>il</c> in the timings given to
+    /// <see cref="Mutate"/>, as a part of the emit), and the IL mutants are added to <see cref="CSharpMutationResult.Mutants"/>.
+    /// </remarks>
     public static CSharpEmitOutcome Emit(CSharpMutationResult result, Stream peStream, Stream? pdbStream, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -187,17 +218,26 @@ public static class MutationEngine
 
         while (true)
         {
+            bool il = result.Il is { Mode: not IlMutationMode.Off, Done: false };
             using var pe = new MemoryStream();
-            using MemoryStream? pdb = pdbStream is null ? null : new MemoryStream();
+            using MemoryStream? pdb = pdbStream is null && !il ? null : new MemoryStream();
             EmitResult emit = result.Compilation.Emit(pe, pdb, options: emitOptions, cancellationToken: cancellationToken);
             if (emit.Success)
             {
-                pe.Position = 0;
-                pe.CopyTo(peStream);
-                if (pdb is not null)
+                byte[] assembly = pe.ToArray();
+                byte[]? symbols = pdb?.ToArray();
+                if (il)
                 {
-                    pdb.Position = 0;
-                    pdb.CopyTo(pdbStream!);
+                    using (result.Il.Timings.Measure("il"))
+                    {
+                        (assembly, symbols) = MutateIl(result, assembly, symbols!, cancellationToken);
+                    }
+                }
+
+                peStream.Write(assembly);
+                if (pdbStream is not null)
+                {
+                    pdbStream.Write(symbols);
                 }
 
                 result.UnresolvedErrors = [];
@@ -266,6 +306,74 @@ public static class MutationEngine
             result.Compilation = compilation;
         }
     }
+
+    /// <summary>
+    /// Mutates the emitted assembly in IL and adds its mutants after the source ones. A failure to rewrite keeps the
+    /// assembly as emitted (with its source mutants) and becomes a warning.
+    /// </summary>
+    private static (byte[] Assembly, byte[] Pdb) MutateIl(CSharpMutationResult result, byte[] assembly, byte[] pdb, CancellationToken cancellationToken)
+    {
+        IlState state = result.Il;
+        state.Done = true;
+        var trees = new Dictionary<string, SyntaxTree>(StringComparer.Ordinal);
+        foreach (SyntaxTree tree in result.Compilation.SyntaxTrees)
+        {
+            if (!string.IsNullOrEmpty(tree.FilePath) && !IsRuntimeTree(tree))
+            {
+                trees.TryAdd(tree.FilePath, tree);
+            }
+        }
+
+        bool IsGeneratorOutput(SyntaxTree tree) =>
+            state.GeneratorOutput?.Contains(tree.FilePath) ?? !Path.IsPathFullyQualified(tree.FilePath);
+
+        string ReportPath(SyntaxTree tree)
+        {
+            if (!IsGeneratorOutput(tree))
+            {
+                return state.Files.RelativePath(tree);
+            }
+
+            // <generator assembly>/<generator type>/<hint name>, wherever the load put it.
+            string[] parts = tree.FilePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+            return "generated/" + string.Join('/', parts[Math.Max(0, parts.Length - 3)..]);
+        }
+
+        var request = new IlRewriteRequest
+        {
+            Mode = state.Mode,
+            FirstId = state.FirstMutantId + state.Mutants.Count,
+            Trees = trees,
+            IsGenerated = tree => IsGeneratorOutput(tree) || FileFilter.IsGenerated(tree, cancellationToken),
+            // A file mutated in source is never mutated again in IL: its IL holds the source mutants' switches.
+            IsIncluded = (tree, path) => !state.SourceMutated.Contains(tree.FilePath)
+                && state.Files.IncludesPath(path) && (IsGeneratorOutput(tree) || !path.StartsWith("../", StringComparison.Ordinal)),
+            ReportPath = ReportPath,
+            Enabled = id => !state.Filter.ExcludeMutators.Any(p => MutatorPattern.Matches(p, id)),
+            ReferenceDirectories = [.. result.Compilation.References
+                .OfType<PortableExecutableReference>()
+                .Select(r => Path.GetDirectoryName(r.FilePath))
+                .OfType<string>()
+                .Where(d => d.Length > 0)
+                .Distinct(StringComparer.Ordinal)],
+        };
+
+        try
+        {
+            IlRewriteResult rewritten = IlMutationEngine.Rewrite(assembly, pdb, request, cancellationToken);
+            state.Mutants.AddRange(rewritten.Mutants);
+            result.SourceTexts = rewritten.SourceTexts;
+            result.Warnings = rewritten.Warnings;
+            return (rewritten.Assembly, rewritten.Pdb);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            result.Warnings = [$"IL mutation failed, so only source mutants are tested: {exception.GetType().Name}: {exception.Message}"];
+            return (assembly, pdb);
+        }
+    }
+
+    private static bool IsRuntimeTree(SyntaxTree tree) => tree.FilePath is RuntimePath or RuntimeCountPath;
 
     private static SyntaxTree? PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded, CancellationToken cancellationToken)
     {
@@ -477,7 +585,8 @@ public static class MutationEngine
             {
                 internal static partial class MutantControl
                 {
-                    public const int MutantCount = {{mutantCount}};
+                    // A property, not a constant, so the IL rewrite can count the mutants it adds.
+                    public static int MutantCount { get { return {{mutantCount}}; } }
                 }
             }
             """;

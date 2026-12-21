@@ -66,6 +66,15 @@ public sealed class MutationBuildResult
     /// <summary>Errors that stopped the build, if any.</summary>
     public IReadOnlyList<string> Errors { get; init; } = [];
 
+    /// <summary>Things the user should know that did not stop the build.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
+    /// <summary>
+    /// The text of files that hold mutants but are not on disk (source-generator output), by their path in the
+    /// report, so the reports can show them.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> SourceTexts { get; init; } = new Dictionary<string, string>();
+
     /// <summary>How long each phase took.</summary>
     public required PhaseTimings Timings { get; init; }
 
