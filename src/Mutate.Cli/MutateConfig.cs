@@ -67,7 +67,7 @@ public sealed class MutateConfig
     /// </summary>
     public double? HitLimitFactor { get; set; }
 
-    /// <summary>Reports to write: json, html, markdown, stryker. Empty: json and html.</summary>
+    /// <summary>Reports to write: json, html, markdown, stryker, and dashboard (an upload). Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 
     /// <summary>
@@ -75,6 +75,9 @@ public sealed class MutateConfig
     /// Category=Fast, ...) or as a comma-separated list of names with * wildcards.
     /// </summary>
     public string? TestFilter { get; set; }
+
+    /// <summary>Where the dashboard reporter uploads the report.</summary>
+    public DashboardConfig? Dashboard { get; set; }
 
     /// <summary>Only test mutants in files changed since this git ref (others keep cached verdicts or are ignored).</summary>
     public string? Since { get; set; }

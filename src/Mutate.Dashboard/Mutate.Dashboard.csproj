@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <!--
+    The mutate.net dashboard: a small, self-hostable web app that keeps uploaded mutation reports, shows them,
+    charts the score over time and serves README badges. It is a separate app, not part of the dotnet-mutate tool.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>MutateNet.Dashboard</RootNamespace>
+    <AssemblyName>mutate-dashboard</AssemblyName>
+    <IsPackable>false</IsPackable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
+  </ItemGroup>
+</Project>

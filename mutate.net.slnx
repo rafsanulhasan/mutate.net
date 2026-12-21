@@ -11,6 +11,7 @@
     <Project Path="src/Mutate.Cli/Mutate.Cli.csproj" />
     <Project Path="src/Mutate.Tool/Mutate.Tool.csproj" />
     <Project Path="src/Mutate.App/Mutate.App.csproj" />
+    <Project Path="src/Mutate.Dashboard/Mutate.Dashboard.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Mutate.Core.Tests/Mutate.Core.Tests.csproj" />
@@ -20,6 +21,7 @@
     <Project Path="tests/Mutate.Rust.Tests/Mutate.Rust.Tests.csproj" />
     <Project Path="tests/Mutate.Go.Tests/Mutate.Go.Tests.csproj" />
     <Project Path="tests/Mutate.Python.Tests/Mutate.Python.Tests.csproj" />
+    <Project Path="tests/Mutate.Dashboard.Tests/Mutate.Dashboard.Tests.csproj" />
   </Folder>
   <Folder Name="/solution/">
     <File Path="Directory.Build.props" />
