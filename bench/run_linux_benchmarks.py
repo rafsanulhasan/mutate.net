@@ -136,7 +136,9 @@ def main():
             if i == 0:
                 continue
             with open(args.results, "a") as f:
-                f.write(json.dumps({"name": scenario["name"], "run": i, **r, "tail": output[-4000:]}) + "\n")
+                # The tool's summary sits above its list of survivors, which can be long: keep its lines whole.
+                summary = [line for line in output.splitlines() if line.startswith(("Mutants ", "Score ", "Python coverage"))]
+                f.write(json.dumps({"name": scenario["name"], "run": i, **r, "summary": summary, "tail": output[-4000:]}) + "\n")
 
 
 if __name__ == "__main__":

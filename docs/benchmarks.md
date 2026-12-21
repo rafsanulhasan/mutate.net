@@ -13,7 +13,7 @@ The README has the summary; this page has every number.
 | Memory | 80 GB DDR4-3200 (2 x 32 GB + 1 x 16 GB) |
 | Storage | NVMe SSDs; the repository and the temp folders are on a WD PC SN740 512 GB |
 | Motherboard | MSI MEG Z590 ACE |
-| OS | Windows 11 Pro, build 26300 |
+| OS | Windows 11 Pro, build 26300; Ubuntu 24.04 under WSL 2 (8 logical processors) for the Linux runs |
 | Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0, cargo-mutants 27.1.0, mutmut 3.10.0, Go 1.27.5, Gremlins 0.9.2 |
 
 Nothing else heavy ran during the measurements. Absolute times will differ on other machines; the ratios between
@@ -51,10 +51,10 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 
 | Project | Tool | Mutants | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| C#, Calculator sample | mutate.net (`dotnet mutate`, MSBuild load) | 29 | 6,485 ms | 14.3 s | 708 MB | 15 |
-| C#, Calculator sample | Stryker.NET 5.2.0 | 26 | 10.3 s | 21.6 s | 703 MB | 42 |
-| C#, Mutate.Core with its 30 tests | mutate.net (`dotnet mutate`) | 549 | 11.0 s | 38.0 s | 2.74 GB | 10 |
-| C#, Mutate.Core with its 30 tests | Stryker.NET 5.2.0 | 534 | 28.5 s | 70.4 s | 6.90 GB | 48 |
+| C#, Calculator sample | mutate.net (`dotnet mutate`, MSBuild load) | 29 | 6,454 ms | 13.9 s | 693 MB | 15 |
+| C#, Calculator sample | Stryker.NET 5.2.0 | 26 | 10.1 s | 21.8 s | 691 MB | 42 |
+| C#, Mutate.Core with its tests | mutate.net (`dotnet mutate`) | 594 | 10.9 s | 41.5 s | 2.54 GB | 10 |
+| C#, Mutate.Core with its tests | Stryker.NET 5.2.0 | 580 | 29.6 s | 73.9 s | 6.70 GB | 48 |
 | TypeScript on Vitest | mutate.net (Babel engine) | 46 | 8,008 ms | 30.1 s | 1.74 GB | 55 |
 | TypeScript on Vitest | mutate.net (Rust engine) | 46 | 8,029 ms | 29.4 s | 1.73 GB | 64 |
 | TypeScript on Vitest | StrykerJS 10.2.0 | 45 | 8,859 ms | 25.2 s | 1.41 GB | 34 |
@@ -63,8 +63,11 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 | TypeScript on Jest | StrykerJS 10.2.0 | 45 | 13.9 s | 87.8 s | 5.91 GB | 52 |
 
 - On Mutate.Core, mutate.net reused its cached compiler inputs but not earlier results (`--no-result-cache`); the
-  test project targets two frameworks, so it ran with `--property TargetFramework=net11.0`. Scores: mutate.net
-  49.5 % (51.2 % since ConfigureAwait mutants became testable), Stryker.NET 41.3 %.
+  test project targets two frameworks, so it ran with `--property TargetFramework=net11.0`. Killed: mutate.net 280
+  of 594, Stryker.NET 173 of 580 (38.6 %).
+- The C# rows were measured again on 2026-12-21, after a fix: until then mutate.net asked `dotnet build` for the
+  test project's `TargetPath` with `-getProperty`, which only evaluates the project, so the test project was not
+  built (a clean checkout failed; otherwise the last build's assembly was used). It now builds with `-t:Build`.
 - On the small samples most of the time is starting test hosts and running the baseline, so the gap is smaller.
 - The Stryker runs are in `bench/results/2026-12-19-stryker.json`. StrykerJS ran in copies of the samples with
   `@stryker-mutator/core` and the matching runner plugin installed; the samples themselves were not changed.
@@ -98,49 +101,43 @@ rustc 1.100.1 and cargo-mutants 27.1.0.
 
 ## Python next to mutmut
 
-Whole runs through `bench/Measure-Run.ps1`, start to report, each tool on its own scratch copy. The CPU, core and
+This section is Windows, measured 2026-12-21 with the function-copy engine; mutmut cannot run on Windows, so it is
+compared under Linux in [Linux (WSL 2)](#linux-wsl-2). Whole runs through `bench/Measure-Run.ps1`, start to report, each tool on its own scratch copy. The CPU, core and
 clock figures are machine-wide (see the script): CPU time is the busy time of every core during the run, less what
 the machine used while idle in the second before it, so it counts Python test hosts started through the Store
-Python's app execution alias and the WSL 2 virtual machine that mutmut runs in. Average cores is CPU time divided
+Python's app execution alias, which start outside the measured process tree. Average cores is CPU time divided
 by wall time, peak cores the busiest 240 ms window, and the clock the average `% Processor Performance` of the busy
 cores times the 3.6 GHz base clock. Background programs on the machine add to the peak.
 
 | Project | Tool | Mutants | Killed | Timeouts | Wall time | CPU time | Average cores | Peak cores | Clock |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| python-calculator sample | mutate.net, `monitoring` | 65 | 44 | 0 | 2,135 ms | 6.8 s | 3.2 | 7.6 | 4.61 GHz |
-| python-calculator sample | mutate.net, `switch` | 65 | 44 | 0 | 1,944 ms | 7.1 s | 3.6 | 9.0 | 4.60 GHz |
-| python-calculator sample | mutmut 3.10.0, WSL 2 | 60 | 40 | 0 | 1,427 ms | 3.8 s | 2.6 | 3.5 | 4.63 GHz |
-| more-itertools 11.2.1 | mutate.net, `monitoring` | 4,766 | 3,426 | 348 | 1,447 s | 9,599 s | 6.6 | 12.4 | 4.54 GHz |
-| more-itertools 11.2.1 | mutate.net, `switch` | 4,766 | 3,428 | 347 | 2,040 s | 15,301 s | 7.5 | 13.5 | 4.55 GHz |
-| more-itertools 11.2.1 | mutmut 3.10.0, WSL 2 | 4,439 | 3,832 | 95 | 1,180 s | 6,225 s | 5.3 | 13.8 | 4.58 GHz |
+| python-calculator sample | mutate.net, `monitoring` | 65 | 44 | 0 | 2,071 ms | 7.0 s | 3.4 | 7.2 | 4.59 GHz |
+| python-calculator sample | mutate.net, `switch` | 65 | 44 | 0 | 1,881 ms | 9.3 s | 4.8 | 10.1 | 4.59 GHz |
+| more-itertools 11.2.1 | mutate.net, `monitoring` | 4,766 | 3,418 | 362 | 1,111 s | 9,128 s | 8.2 | 13.4 | 4.50 GHz |
+| more-itertools 11.2.1 | mutate.net, `switch` | 4,766 | 3,422 | 358 | 1,614 s | 11,435 s | 7.1 | 12.6 | 4.51 GHz |
 
-- **Calculator rows** are medians of 5 runs after one warm-up run, the three tools taking turns. **more-itertools
-  rows** are one run each.
+- **Calculator rows** are medians of 5 runs after one warm-up run. **more-itertools rows** are one run each; other
+  programs kept about 3 cores busy during both (2.9 and 3.5 cores measured idle just before), which the CPU
+  figure leaves out but the wall time does not.
 - **more-itertools 11.2.1** is the PyPI source release, unchanged: `more_itertools/more.py` and `recipes.py`
   (about 7,300 lines), 765 tests in `tests/` (21,194 subtests), which pytest runs in 12.9 s on Windows and 9.4 s
   under WSL. mutmut ran with `[tool.mutmut] source_paths = ["more_itertools"]` added to `pyproject.toml`.
 - **mutate.net** ran on Windows with Python 3.13 (the Microsoft Store build) and pytest 9.2.0, as
   `dotnet-mutate.exe run --project <copy> --output <temp> --no-result-cache --python-coverage <mode>`, with 8 test
-  hosts. Its `monitoring` more-itertools run started with about 3.2 cores of background load on the machine, which
-  the CPU figure leaves out but the wall time does not.
-- **mutmut** ran in Ubuntu 24.04 under WSL 2 (8 logical processors visible) with Python 3.14.4 and pytest 9.2.0,
-  as `mutmut run` with its defaults, the `mutants/` folder removed before each run. mutmut 3 needs `fork`, so it
-  cannot run natively on Windows.
-- **mutmut hung** on the mutant `more_itertools.more.xǁ_concurrent_teeǁ__next____mutmut_6` in 2 of 3 runs on
-  more-itertools: the mutant process kept one core busy for over 20 minutes. The run in the table had a watchdog
-  that killed any mutant process older than 2 minutes; it killed that one mutant. The first, unwatched run that
-  finished took 1,984 s.
-- **Where mutate.net's time goes on more-itertools.** Every mutant is written into the expression it changes,
-  behind a `__mutate__(id)` switch, so hot loops evaluate many switches: timed with no mutant active, the
-  instrumented tests took 2.38x as long as the plain ones. Survived mutants (they run every covering test)
-  took 5,303 s of test-host time and timeouts 4,058 s. mutmut switches once per function call.
+  hosts.
+- **Function copies.** The engine writes each module- and class-level function twice: an instrumented copy with
+  every mutant behind a `__mutate__(id)` switch inside the expression it changes, and the original, with a hook.
+  The runtime swaps the instrumented code into the function only while one of that function's mutants is active,
+  so the rest of the test run goes at plain speed. Before this, hot loops evaluated many switches and the
+  instrumented tests took 2.38x as long as plain ones; the Windows `monitoring` run on more-itertools went from
+  1,447 s to 1,111 s and `switch` from 2,040 s to 1,614 s.
 - **Coverage modes.** `switch` runs the instrumented copy and records each switch a test evaluates: exact, but
   the coverage step took 87 s, and the per-test times it measures include the switches. `monitoring` runs a plain
   copy under `sys.monitoring` (Python 3.12+; older Pythons fall back to `switch`) with one LINE event per line and
   test, and counts a mutant reached when any line of its statement ran (Python reports a multi-line literal on its
   first line only). Then the test hosts time every passing test once on the instrumented copy, and each mutant's
-  time limit grows by what the switches add to its tests. The coverage step, timing included, took 38 s. Both
-  modes gave 79.2 %; 31 of 4,766 mutants changed status between them, mostly between killed and timeout.
+  time limit grows by what the switches add to its tests. The coverage step, timing included, took 40 s against
+  85 s for `switch`. The two modes ended within 4 killed mutants of each other.
 
 ## Go next to Gremlins
 
@@ -175,6 +172,66 @@ folder, with its defaults. Measured 2026-12-19 with Go 1.27.5 and Gremlins 0.9.2
   75 timeouts).
 - A Go module that declares `go 1.11` (hako/durafmt) failed under mutate.net: its generated switch file uses a
   `0o` octal literal, which needs Go 1.13 language level. It has no row.
+
+## Linux (WSL 2)
+
+The same projects under Ubuntu 24.04 in WSL 2 on the same machine, measured 2026-12-20 and 2026-12-21. This
+machine's `.wslconfig` gives WSL **8 logical processors** (Windows sees 16) and 39 GB of memory, so mutate.net
+starts 4 test hosts there instead of 8. Toolchains: .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Go 1.27.5,
+Python 3.14.4 with pytest 9.2.0 (mutmut's virtual environment, also used by mutate.net).
+
+Whole runs go through `bench/measure_run.py`, the Linux counterpart of `Measure-Run.ps1`: it makes itself a child
+subreaper so orphaned grandchildren come back to it, kills and reaps whatever is still alive when the command ends,
+and takes **CPU time** from `getrusage(RUSAGE_CHILDREN)` (every process of the tree); **peak memory** is the
+largest sum of resident sets over the tree, sampled every 20 ms; **processes** are those seen in the samples, so
+short-lived ones can be missed and the count is a floor. It also records machine-wide CPU from `/proc/stat`, used for
+the Python rows of the README so they compare with Windows' machine-wide figures. `bench/run_linux_benchmarks.py`
+runs every scenario (one warm-up, then 5 measured runs, except where it says one run) and
+`bench/summarize_results.py` prints the medians.
+
+| Scenario | Runs | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes (sampled) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| C#, Calculator, mutate.net | 5 | 7,449 ms | 12.1 s | 926 MB | 11 |
+| C#, Calculator, Stryker.NET 5.2.0 | 5 | 10.4 s | 16.8 s | 884 MB | 18 |
+| C#, Mutate.Core, mutate.net | 5 | 16.1 s | 39.1 s | 3.23 GB | 8 |
+| C#, Mutate.Core, Stryker.NET 5.2.0 | 5 | 30.7 s | 80.1 s | 7.28 GB | 22 |
+| TypeScript on Vitest, mutate.net (Babel engine) | 5 | 7,057 ms | 17.9 s | 1.06 GB | 47 |
+| TypeScript on Vitest, mutate.net (Rust engine) | 5 | 7,006 ms | 17.8 s | 1.05 GB | 47 |
+| TypeScript on Vitest, StrykerJS 10.2.0 | 5 | 3,491 ms | 12.7 s | 1.42 GB | 14 |
+| TypeScript on Jest, mutate.net (Babel engine) | 5 | 7,864 ms | 20.6 s | 1.97 GB | 6 |
+| TypeScript on Jest, mutate.net (Rust engine) | 5 | 7,746 ms | 20.5 s | 1.96 GB | 6 |
+| TypeScript on Jest, StrykerJS 10.2.0 | 5 | 5,529 ms | 24.8 s | 3.17 GB | 20 |
+| rust-calculator, mutate.net | 5 | 440 ms | 0.5 s | 419 MB | 12 |
+| rust-calculator, cargo-mutants 27.1.0 `-j 8` | 5 | 3,798 ms | 16.5 s | 3.45 GB | 672 |
+| rust-calculator, cargo-mutants 27.1.0 (1 job) | 5 | 15.3 s | 12.0 s | 476 MB | 637 |
+| strsim 0.11.1, mutate.net | 5 | 6,287 ms | 32.6 s | 498 MB | 35 |
+| strsim 0.11.1, cargo-mutants 27.1.0 `-j 8` | 1 | 68.9 s | 439.7 s | 9.05 GB | 10,152 |
+| go-calculator, mutate.net | 5 | 391 ms | 0.6 s | 88 MB | 6 |
+| go-calculator, Gremlins 0.9.2 | 5 | 1,285 ms | 5.0 s | 737 MB | 56 |
+| go-udiff 0.4.2, mutate.net | 5 | 87.3 s | 375.2 s | 14.00 GB | 312 |
+| go-udiff 0.4.2, Gremlins 0.9.2 | 1 | 90.1 s | 621.8 s | 10.71 GB | 4,172 |
+| python-calculator, mutate.net `monitoring` | 5 | 837 ms | 1.5 s | 212 MB | 8 |
+| python-calculator, mutate.net `switch` | 5 | 792 ms | 1.4 s | 211 MB | 8 |
+| python-calculator, mutmut 3.10.0 | 5 | 1,205 ms | 3.2 s | 528 MB | 60 |
+| more-itertools 11.2.1, mutate.net `monitoring` | 1 | 2,678 s | 9,646 s | 13.52 GB | 511 |
+| more-itertools 11.2.1, mutate.net `switch` | 1 | 3,517 s | 12,920 s | 12.81 GB | 507 |
+| more-itertools 11.2.1, mutate.net `monitoring`, `--concurrency 8` | 1 | 1,055 s | 7,472 s | 14.64 GB | 544 |
+| more-itertools 11.2.1, mutmut 3.10.0 | 1 | 1,210 s | 6,365 s | 39.91 GB | 5,179 |
+
+- **Mutant counts match Windows** for every mutate.net row, and so do the killed counts on the samples. On
+  more-itertools the timeouts differ by up to 50, which moves a few mutants between killed and timeout.
+- **Test hosts.** With 4 test hosts mutate.net takes 45 min on more-itertools against mutmut's 20 min (8 workers);
+  with `--concurrency 8` it takes 17.6 min. The coverage step alone took 228 s with 4 hosts and 89 s with 8.
+- **Process start-up** is much cheaper on Linux, so the tools that start a process per mutant gain most:
+  cargo-mutants on strsim 271 s on Windows, 69 s here; Gremlins on go-udiff 812 s against 90 s; StrykerJS is faster
+  than mutate.net here on both TypeScript samples. mutate.net, which keeps a few test hosts warm, changes less.
+- **Rust and Go samples** take under half a second: the copies are reused between runs, so the build is cached.
+- **mutmut** ran as `mutmut run` with its defaults, the `mutants/` folder removed before each run, and with
+  `[tool.mutmut] source_paths = ["more_itertools"]` added to more-itertools' `pyproject.toml`. mutmut 3 needs
+  `fork`, so it cannot run natively on Windows.
+- **mutmut hangs** on the mutant `more_itertools.more.xǁ_concurrent_teeǁ__next____mutmut_6` (in 2 of 3 earlier runs
+  the mutant process kept one core busy for over 20 minutes; its timeout did not stop it). The run in the table had
+  a watchdog that killed any mutant process older than 2 minutes.
 
 ## Whole runs
 
