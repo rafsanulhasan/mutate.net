@@ -68,17 +68,53 @@ int total = a + b;
 MSTest, NUnit or TUnit). JavaScript needs Node.js 20+ with Vitest 5+ or Jest 30+; Go 1.24+; Python 3.10+ with
 pytest; Rust needs cargo.
 
-### Coming from Stryker.NET
+## Migrating from Stryker.NET
 
-Your `stryker-config.json` works as it is: `dotnet mutate` reads it when there is no `mutate.json`, and
-`dotnet mutate -f stryker-config.orders.json` runs a focused config. To convert them for good:
+**1. Run your Stryker config as it is.** Run `dotnet mutate` where you ran `dotnet stryker` (usually the test
+project's folder). With no `mutate.json` there, `stryker-config.json` is converted in memory for the run: no file is
+written, and the run lists every setting it dropped. In a folder whose only project is a test project, the project
+it references is mutated, as in Stryker. Focused configs work with Stryker's `-f` / `--config-file` (or `-c`):
 
 ```shell
-dotnet mutate migrate --source "stryker-config.*.json" --target ./mutate
+cd tests/MyLib.Tests
+dotnet mutate
+dotnet mutate -f stryker-config.orders.json
 ```
 
-Each setting that changes meaning or has no counterpart yet (thresholds, ignore-methods, mutation-level, the
-dashboard) is listed as a note.
+**2. Convert for good.** `migrate` writes a `mutate.json` per Stryker file, rewrites paths for the target folder and
+never changes the Stryker files:
+
+```shell
+dotnet mutate migrate                                                      # -> mutate.json
+dotnet mutate migrate --source stryker-config.orders.json --target ../mutate/orders.json
+dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate  # mutate.orders.json, ...
+dotnet mutate --config ../mutate/mutate.orders.json
+```
+
+`--source` takes a file, a folder or a `*` pattern and can be repeated; `--target` is a file for one source or a
+folder for many (default: beside each source); `--force` overwrites.
+
+**3. How settings map.**
+
+| Stryker.NET | mutate.json |
+| --- | --- |
+| `project` | `project` (found among the test projects' references) |
+| `test-projects` | `testProjects` |
+| `mutate` | `mutate` (same globs; `{10..20}` line spans are dropped) |
+| `ignore-mutations` | `excludeMutators` (`Arithmetic` → `arith.*`, `String` → string literals, `linq.FirstOrDefault` → that method, ...) |
+| `reporters` | `reporters` (`html`, `json`, `markdown`) |
+| `concurrency` | `concurrency` |
+| `additional-timeout` | `timeoutMs` |
+| `configuration`, `target-framework` | `msBuildProperties` |
+| `since.target` | `since` |
+
+**4. Not carried over yet** (each is listed when it is dropped): `thresholds` and `break-at`, `ignore-methods` (use
+`excludeMutators` or `// mutate-disable-next-line`), `mutation-level`, `test-case-filter`, `baseline` and the
+dashboard. `coverage-analysis` is not needed: per-test coverage is always on. Reports go to `.mutate` instead of
+`StrykerOutput`, and `// Stryker disable` comments are not read.
+
+The full guide, with every mutator name, is in
+[docs/migrating-from-stryker.md](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/migrating-from-stryker.md).
 
 ## Why mutate.net instead of Stryker and the others?
 
@@ -114,4 +150,5 @@ samples (3.5 s against 7.0 s on Vitest). All numbers, the method and the Linux r
 
 - Source, issues and full documentation: https://github.com/rafsanulhasan/mutate.net
 - Changelog: https://github.com/rafsanulhasan/mutate.net/blob/main/CHANGELOG.md
+- Migrating from Stryker.NET: https://github.com/rafsanulhasan/mutate.net/blob/main/docs/migrating-from-stryker.md
 - License: MIT

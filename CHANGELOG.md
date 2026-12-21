@@ -6,6 +6,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+## [1.0.0-preview4] - 2026-12-21
+
+### Added
+
+- Stryker.NET migration guide in the NuGet readme and in `docs/migrating-from-stryker.md`.
+
 ## [1.0.0-preview3] - 2026-12-21
 
 ### Added
@@ -37,7 +43,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - First public preview: C#, JavaScript/TypeScript (Vitest, Jest), Rust, Go and Python; mutant schemata, per-test
   coverage, warm test hosts, incremental runs, JSON/HTML/Markdown reports.
 
-[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview3...HEAD
+[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview4...HEAD
+[1.0.0-preview4]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview4
 [1.0.0-preview3]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview3
 [1.0.0-preview2]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview2
 [1.0.0-preview1]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview1

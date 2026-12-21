@@ -6,7 +6,7 @@ each mutant, keeps test hosts warm and reuses results across runs. C# is built o
 TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
-> **Status: 1.0.0-preview3.** mutate.net loads a C# project, compiles every mutant into one assembly,
+> **Status: 1.0.0-preview4.** mutate.net loads a C# project, compiles every mutant into one assembly,
 > records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
@@ -116,6 +116,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
 ```
 
 ### Coming from Stryker.NET
+
+The full guide, with every setting and mutator name, is [docs/migrating-from-stryker.md](docs/migrating-from-stryker.md).
 
 `dotnet mutate` reads a `stryker-config.json` when there is no `mutate.json`, and it can be started from the test
 project's folder as `dotnet stryker` is: it then mutates the project that test project references. `--config` also
