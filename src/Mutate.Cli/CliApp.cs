@@ -78,7 +78,8 @@ public static class CliApp
             {
                 "list-mutators" => ListMutators(commandLine, output, error),
                 "init" => await InitAsync(commandLine, output, error, cancellationToken).ConfigureAwait(false),
-                _ => await RunMutationAsync(commandLine, output, error, cancellationToken).ConfigureAwait(false),
+                "migrate" => await MigrateAsync(commandLine, commandName, output, error, cancellationToken).ConfigureAwait(false),
+                _ => await RunMutationAsync(commandLine, commandName, output, error, cancellationToken).ConfigureAwait(false),
             };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -97,6 +98,15 @@ public static class CliApp
           run              Mutate a project and run its tests against every mutant (default).
           list-mutators    List every mutator id.
           init             Write a starter {MutateConfig.FileName}.
+          migrate          Convert Stryker.NET configs to {MutateConfig.FileName} files.
+
+        Options for migrate:
+          -s, --source <file>           A Stryker.NET config (default: {StrykerConfig.FileName} here). A folder means its
+                                        {StrykerConfig.FileName}; * and ? match several files. Repeatable.
+              --target <file|dir>       Where to write: a .json file for one source, or a folder. Default: beside each
+                                        source, named {MutateConfig.FileName}, or mutate.<name>.json for a focused
+                                        stryker-config.<name>.json. Paths inside are rewritten for the target's folder.
+              --force                   Overwrite existing files.
 
         Options for run:
           -p, --project <path>          The .csproj, package.json, Cargo.toml, go.mod or pyproject.toml to mutate,
@@ -106,7 +116,9 @@ public static class CliApp
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
               --property <name=value>   MSBuild property used to load the project. Repeatable.
-          -c, --config <file>           Config file (default: {MutateConfig.FileName} if present).
+          -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
+                                        -f, --config-file). Default: {MutateConfig.FileName} if present, else
+                                        {StrykerConfig.FileName}, converted on the fly.
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
                                         JavaScript, Rust, Go and Python projects run their own tests instead.
@@ -233,14 +245,142 @@ public static class CliApp
         return Success;
     }
 
-    private static async Task<int> RunMutationAsync(CommandLine commandLine, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    private static async Task<int> MigrateAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        // Sources: --source (repeatable) or positionals; a folder means its stryker-config.json, and a file name may
+        // hold * or ? so that a set of focused configs converts in one go (Windows shells do not expand globs).
+        List<string> requested = [.. commandLine.Values("--source"), .. commandLine.Positionals];
+        if (requested.Count == 0)
+        {
+            requested.Add(StrykerConfig.FileName);
+        }
+
+        var sources = new List<string>();
+        foreach (string item in requested)
+        {
+            string full = Path.GetFullPath(item);
+            string name = Path.GetFileName(full);
+            if (Directory.Exists(full))
+            {
+                sources.Add(Path.Combine(full, StrykerConfig.FileName));
+            }
+            else if (name.AsSpan().IndexOfAny('*', '?') >= 0)
+            {
+                string directory = Path.GetDirectoryName(full)!;
+                string[] matches = Directory.Exists(directory) ? Directory.GetFiles(directory, name) : [];
+                if (matches.Length == 0)
+                {
+                    error.WriteLine($"No file matches {item}.");
+                    return UsageError;
+                }
+
+                Array.Sort(matches, StringComparer.Ordinal);
+                sources.AddRange(matches);
+            }
+            else
+            {
+                sources.Add(full);
+            }
+        }
+
+        if (sources.FirstOrDefault(s => !File.Exists(s)) is { } missing)
+        {
+            error.WriteLine($"{missing} not found. Pass the Stryker config with --source <file>.");
+            return UsageError;
+        }
+
+        // Target: a .json file for one source; otherwise a folder (made if needed) that gets one file per source.
+        string? target = commandLine.Value("--target") is { } t ? Path.GetFullPath(t) : null;
+        bool targetIsFile = target is not null && !Directory.Exists(target) && target.EndsWith(".json", StringComparison.OrdinalIgnoreCase);
+        if (targetIsFile && sources.Count > 1)
+        {
+            error.WriteLine($"--target {commandLine.Value("--target")} is a file, but there are {sources.Count} sources. Give a folder instead.");
+            return UsageError;
+        }
+
+        var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string source in sources)
+        {
+            string destination = target is null ? Path.Combine(Path.GetDirectoryName(source)!, StrykerConfig.TargetFileName(source))
+                : targetIsFile ? target
+                : Path.Combine(target, StrykerConfig.TargetFileName(source));
+            if (!written.Add(destination))
+            {
+                error.WriteLine($"{Path.GetFileName(source)} would also be written to {destination}; rename it or migrate it on its own with --target.");
+                return UsageError;
+            }
+
+            if (File.Exists(destination) && !commandLine.Has("--force"))
+            {
+                error.WriteLine($"{destination} already exists. Use --force to overwrite it.");
+                return Failure;
+            }
+
+            StrykerConfig.ImportResult imported;
+            try
+            {
+                imported = await StrykerConfig.ImportAsync(source, cancellationToken, Path.GetDirectoryName(destination)).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
+            {
+                error.WriteLine($"{Path.GetFileName(source)}: {ex.Message}");
+                return Failure;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+            await imported.Config.WriteAsync(destination, cancellationToken).ConfigureAwait(false);
+            output.WriteLine($"{Path.GetFileName(source)} -> {destination}");
+            foreach (string note in imported.Notes)
+            {
+                output.WriteLine($"  note: {note}");
+            }
+        }
+
+        string example = Path.GetFileName(written.First());
+        output.WriteLine(example == MutateConfig.FileName
+            ? $"Run '{commandName}' from {Path.GetDirectoryName(written.First())}. The Stryker files were left as they were."
+            : $"Run '{commandName} --config {example}' from {Path.GetDirectoryName(written.First())}. The Stryker files were left as they were.");
+        return Success;
+    }
+
+    private static async Task<int> RunMutationAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         long start = Stopwatch.GetTimestamp();
 
-        // Config file first, command line on top.
-        string? configPath = commandLine.Value("--config") ?? (File.Exists(MutateConfig.FileName) ? MutateConfig.FileName : null);
-        MutateConfig config = configPath is null ? new MutateConfig() : await MutateConfig.ReadAsync(configPath, cancellationToken).ConfigureAwait(false);
+        // Config file first, command line on top. A Stryker.NET config is converted when there is no mutate.json.
+        string? configPath = commandLine.Value("--config")
+            ?? (File.Exists(MutateConfig.FileName) ? MutateConfig.FileName
+                : File.Exists(StrykerConfig.FileName) ? StrykerConfig.FileName
+                : null);
+        MutateConfig config;
+        if (configPath is null)
+        {
+            config = new MutateConfig();
+        }
+        else if (await StrykerConfig.IsStrykerConfigAsync(configPath, cancellationToken).ConfigureAwait(false))
+        {
+            try
+            {
+                StrykerConfig.ImportResult imported = await StrykerConfig.ImportAsync(configPath, cancellationToken).ConfigureAwait(false);
+                config = imported.Config;
+                output.WriteLine($"mutate.net {Version}: using {Path.GetFileName(configPath)}, converted ('{commandName} migrate --source {Path.GetFileName(configPath)}' writes it as {StrykerConfig.TargetFileName(configPath)})");
+                foreach (string note in imported.Notes)
+                {
+                    output.WriteLine($"  note: {note}");
+                }
+            }
+            catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or IOException)
+            {
+                error.WriteLine($"{Path.GetFileName(configPath)}: {ex.Message}");
+                return UsageError;
+            }
+        }
+        else
+        {
+            config = await MutateConfig.ReadAsync(configPath, cancellationToken).ConfigureAwait(false);
+        }
+
         string baseDirectory = configPath is null ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(Path.GetFullPath(configPath))!;
 
         string? project = commandLine.Value("--project") is { } p ? Path.GetFullPath(p)
@@ -255,6 +395,22 @@ public static class CliApp
         {
             error.WriteLine(project is null ? "No project given and none found. Use --project <path>." : $"Project not found: {project}");
             return UsageError;
+        }
+
+        // Started from a test project's folder, as Stryker.NET expects: mutate the project it references and run it.
+        string? impliedTestProject = null;
+        if (project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) && TestProjects.IsTestProject(project))
+        {
+            IReadOnlyList<string> referenced = TestProjects.References(project);
+            if (referenced.Count != 1)
+            {
+                error.WriteLine($"{Path.GetFileName(project)} is a test project that references {referenced.Count} projects. Pick the one to mutate with --project, or set \"project\" in {MutateConfig.FileName}.");
+                return UsageError;
+            }
+
+            output.WriteLine($"{Path.GetFileName(project)} is a test project: mutating {Path.GetFileName(referenced[0])}, which it references.");
+            impliedTestProject = project;
+            project = referenced[0];
         }
 
         string outputDirectory = commandLine.Value("--output") is { } o ? Path.GetFullPath(o)
@@ -339,7 +495,8 @@ public static class CliApp
                 ? [.. commandLine.Values("--test-project").Select(Path.GetFullPath)]
                 : config.TestProjects.Count > 0
                     ? [.. config.TestProjects.Select(t => Path.GetFullPath(Path.Combine(baseDirectory, t)))]
-                    : TestProjects.Find(project);
+                    : impliedTestProject is not null ? [impliedTestProject]
+                    : FindTestProjects(project, output);
             if (testProjects.Count == 0)
             {
                 error.WriteLine($"No test project references {Path.GetFileName(project)}. Pass one with --test-project, or --no-test to only build mutants.");
@@ -572,6 +729,19 @@ public static class CliApp
         }
 
         return Success;
+    }
+
+    private static IReadOnlyList<string> FindTestProjects(string project, TextWriter output)
+    {
+        long start = Stopwatch.GetTimestamp();
+        IReadOnlyList<string> found = TestProjects.Find(project);
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+        if (elapsed > TimeSpan.FromSeconds(1))
+        {
+            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Searching for test projects took {elapsed.TotalSeconds:F1} s; list them under \"testProjects\" in {MutateConfig.FileName} to skip it."));
+        }
+
+        return found;
     }
 
     private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options)

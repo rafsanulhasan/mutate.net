@@ -64,6 +64,47 @@ public static class TestProjects
         return targetPath;
     }
 
+    /// <summary>The full paths of the projects a project file references, or none when it cannot be read.</summary>
+    public static IReadOnlyList<string> References(string projectPath)
+    {
+        try
+        {
+            XDocument document = XDocument.Load(projectPath);
+            string directory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
+            return [.. document.Descendants()
+                .Where(e => e.Name.LocalName == "ProjectReference")
+                .Select(e => e.Attribute("Include")?.Value)
+                .OfType<string>()
+                .Select(include => Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar))))];
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// True when a project file looks like a test project: IsTestProject is set, or it references a test SDK or framework
+    /// package. Stryker.NET is run from the test project's folder, so this tells mutate.net it was started there too.
+    /// </summary>
+    public static bool IsTestProject(string projectPath)
+    {
+        try
+        {
+            XDocument document = XDocument.Load(projectPath);
+            return document.Descendants().Any(e =>
+                (e.Name.LocalName == "IsTestProject" && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase))
+                || (e.Name.LocalName == "PackageReference" && e.Attribute("Include")?.Value is { } package && s_testPackages.Any(t => package.StartsWith(t, StringComparison.OrdinalIgnoreCase))))
+                || document.Root?.Attribute("Sdk")?.Value is { } sdk && sdk.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    private static readonly string[] s_testPackages = ["Microsoft.NET.Test.Sdk", "xunit", "MSTest", "NUnit", "TUnit", "Microsoft.Testing.Platform"];
+
     private static bool References(string candidate, string project)
     {
         try
