@@ -18,6 +18,7 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 | Score thresholds | `thresholds` (high, low, break) and `--break-at`; the run exits with a failing code below the break score. From Stryker.NET and StrykerJS. | planned |
 | Stryker report format | A reporter that writes the mutation-testing-report-schema JSON, which Stryker's HTML report, stryker-agent and other tools read. | planned |
 | Regex mutators for JS/TS | The C# `regex.*` mutators for regex literals and `new RegExp(...)`, in both JavaScript engines. From StrykerJS. | planned |
+| Smaller test sandboxes | Hard-links the test output into the sandbox instead of copying ~300 MB per test project, deletes it when the run ends (`--keep-work` keeps it), and reports a full disk in one line instead of a stack trace. Asked for on its own. | done (PR_LINK) |
 | Solution-wide runs | `--solution app.slnx` mutates every non-test project, finds each one's tests and writes one merged report. From Stryker.NET, stryker-netx and StrykerRunner. | planned |
 
 ## 1.0.0-preview6

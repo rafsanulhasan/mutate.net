@@ -176,7 +176,8 @@ int total = a + b;
    (`MutateNet.Runtime.MutantControl`) is compiled in from source, so the project needs no new package.
    It reads the active mutant from a small memory-mapped control file (`MUTATE_CONTROL_FILE`) and can record
    which mutants a test reaches.
-5. **Cover.** The test project is built, copied to a sandbox with the mutated assembly in its place, and
+5. **Cover.** The test project is built and its output put in a sandbox with the mutated assembly in its place
+   (assemblies are hard-linked, not copied, so the sandbox costs next to no disk; it is deleted after the run), and
    started in MTP server mode. Each test runs once on its own with no mutant active, and the control file
    records which mutants it reached. A failing test here stops the run.
 6. **Test.** Mutants no test reaches are `NoCoverage`. For the rest, a pool of warm hosts runs only the

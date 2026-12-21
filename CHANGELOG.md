@@ -22,6 +22,13 @@ its own notes in [docs/release-notes](docs/release-notes).
   their `true`, `false`, negation, `!` removal, `==`/`!=` and `&&`/`||` mutants. They change the value in place
   instead of switching between two copies, which would declare the variable twice.
 
+### Changed
+
+- Test sandboxes take almost no disk space: assemblies and native libraries in a test project's output are
+  hard-linked instead of copied (other files are still copied, and it falls back to copying on drives without
+  hard links). The sandbox is deleted when the run ends, and a crashed run's leftovers are deleted by the next run;
+  `--keep-work` keeps them. Running out of disk space now prints one line that says so, instead of a stack trace.
+
 ### Fixed
 
 - Two mutants that compile on their own but break flow analysis together (`if (true)` with an emptied

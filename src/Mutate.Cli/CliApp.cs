@@ -90,6 +90,12 @@ public static class CliApp
             error.WriteLine("Cancelled.");
             return Failure;
         }
+        catch (Exception ex) when (DiskSpace.IsDiskFull(ex))
+        {
+            error.WriteLine($"Out of disk space: {ex.Message}");
+            error.WriteLine("Free some space on that drive, or point --output (\"output\" in mutate.json) at a drive with more room.");
+            return Failure;
+        }
     }
 
     private static string Help(string commandName) => $"""
@@ -142,6 +148,8 @@ public static class CliApp
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
               --no-result-cache         Run every mutant, ignoring results saved by earlier runs.
+              --keep-work               Keep the test sandboxes under <output>/work after the run (by default they
+                                        are deleted when the run ends, and a crashed run's are deleted by the next).
           -v, --verbose                 Stamp each line with the time since start and show each step's details:
                                         tool start-up, config, projects, the dotnet build command and its output,
                                         and load phases. Without it, steps over 2 s still print their time.
@@ -685,7 +693,7 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work")),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, cancellationToken).ConfigureAwait(false);
                 if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
@@ -729,6 +737,15 @@ public static class CliApp
             {
                 error.WriteLine(ex.Message);
                 return Failure;
+            }
+            finally
+            {
+                // The runners delete their own sandboxes; drop the folder that held them once it is empty.
+                string work = Path.Combine(outputDirectory, "work");
+                if (Directory.Exists(work) && !Directory.EnumerateFileSystemEntries(work).Any())
+                {
+                    Directory.Delete(work);
+                }
             }
         }
 
@@ -820,8 +837,10 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork)
     {
+        // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
+        TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
         int mutantCount = result.Mutants.Count == 0 ? 0 : result.Mutants.Max(m => m.Id);
         var fingerprints = new TestFingerprints();
         var runners = new List<ITestRunner>();
@@ -835,6 +854,7 @@ public static class CliApp
                 WorkingDirectory = Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture)),
                 Concurrency = options.Concurrency,
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
+                KeepWorkingDirectory = keepWork,
             }));
         }
 

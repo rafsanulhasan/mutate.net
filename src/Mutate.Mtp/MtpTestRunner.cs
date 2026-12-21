@@ -26,12 +26,16 @@ public sealed class MtpTestRunnerOptions
 
     /// <summary>The limit for discovery and for each test of the coverage pass.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>Leaves <see cref="WorkingDirectory"/> in place on dispose instead of deleting it, to look into a run.</summary>
+    public bool KeepWorkingDirectory { get; init; }
 }
 
 /// <summary>
 /// Runs a Microsoft.Testing.Platform test project against a mutated assembly. The test output is copied to a
-/// sandbox once, with the mutated assembly in place of the original; every host runs from that copy with its
-/// own control page. Hosts stay warm across mutants and are replaced only after a timeout or a crash.
+/// sandbox once (its assemblies hard-linked where possible), with the mutated assembly in place of the original;
+/// every host runs from that copy with its own control page. Hosts stay warm across mutants and are replaced only
+/// after a timeout or a crash. Disposing the runner stops the hosts and deletes the working directory.
 /// </summary>
 public sealed class MtpTestRunner : ITestRunner
 {
@@ -55,6 +59,9 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>Hosts started so far, replacements included.</summary>
     public int HostsStarted => _nextPage;
+
+    /// <summary>How the sandbox was filled, once the first host has started.</summary>
+    public SandboxStats? Sandbox { get; private set; }
 
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
@@ -203,6 +210,12 @@ public sealed class MtpTestRunner : ITestRunner
 
         _idle.Writer.TryComplete();
         await Task.WhenAll(hosts.Select(h => h.DisposeAsync().AsTask())).ConfigureAwait(false);
+
+        // The sandbox and control pages are only for this run; left behind, each run's copy piles up.
+        if (!_options.KeepWorkingDirectory)
+        {
+            TestSandbox.TryDeleteDirectory(_options.WorkingDirectory);
+        }
     }
 
     private async Task<MtpHost> RentAsync(CancellationToken cancellationToken)
@@ -294,7 +307,8 @@ public sealed class MtpTestRunner : ITestRunner
                 return _sandboxApplication;
             }
 
-            _sandboxApplication = TestSandbox.Create(_options.TestApplicationPath, _options.MutatedAssemblyPath, _options.WorkingDirectory);
+            _sandboxApplication = TestSandbox.Create(_options.TestApplicationPath, _options.MutatedAssemblyPath, _options.WorkingDirectory, out SandboxStats stats);
+            Sandbox = stats;
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;
         }

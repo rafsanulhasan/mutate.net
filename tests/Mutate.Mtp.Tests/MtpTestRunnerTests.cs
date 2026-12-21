@@ -18,6 +18,28 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
         sample.Mutants.First(m => m.Location.StartLine == line && m.ReplacementText.Contains(replacement, StringComparison.Ordinal)).Id;
 
     [Fact]
+    public async Task Disposing_the_runner_deletes_its_sandbox()
+    {
+        string work = sample.NewWorkingDirectory();
+        await using (var runner = new MtpTestRunner(new MtpTestRunnerOptions
+        {
+            TestApplicationPath = sample.TestApplication,
+            MutatedAssemblyPath = sample.MutatedAssembly,
+            MutantCount = sample.Mutants.Count,
+            WorkingDirectory = work,
+            Concurrency = 1,
+        }))
+        {
+            await runner.WarmUpAsync(TestContext.Current.CancellationToken);
+            Assert.True(Directory.Exists(Path.Combine(work, TestSandbox.DirectoryName)));
+            Assert.True(runner.Sandbox!.Value.LinkedFiles > 0);
+        }
+
+        Assert.False(Directory.Exists(work));
+        Assert.True(File.Exists(sample.TestApplication));
+    }
+
+    [Fact]
     public async Task The_coverage_pass_records_which_mutants_each_test_reaches()
     {
         await using MtpTestRunner runner = NewRunner();
