@@ -11,7 +11,6 @@
     <Description>Fast mutation testing for C#, JavaScript/TypeScript, Rust, Go and Python. Run it with 'dotnet mutate run'.</Description>
     <PackageTags>mutation-testing;mutation;testing;roslyn;csharp;dotnet-tool;javascript;typescript;rust;go;python</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageReleaseNotes>https://github.com/rafsanulhasan/mutate.net/releases</PackageReleaseNotes>
     <!-- Roslyn's satellite resources for 13 languages would triple the package; the tool's messages are English. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- A run is a short-lived process: PGO instrumentation costs more at start than it pays back. -->
@@ -22,9 +21,15 @@
   <ItemGroup>
     <ProjectReference Include="..\Mutate.Cli\Mutate.Cli.csproj" />
   </ItemGroup>
+  <!-- nuget.org shows PACKAGE.md (as README.md); the release notes are this version's file in docs/release-notes. -->
   <ItemGroup>
-    <None Include="..\..\README.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="PACKAGE.md" Pack="true" PackagePath="README.md" />
   </ItemGroup>
+  <PropertyGroup>
+    <ReleaseNotesFile>$(MSBuildThisFileDirectory)../../docs/release-notes/$(VersionPrefix.Replace('.0.0.0', '.0.0'))-$(VersionSuffix).md</ReleaseNotesFile>
+    <PackageReleaseNotes Condition="Exists('$(ReleaseNotesFile)')">$([System.IO.File]::ReadAllText('$(ReleaseNotesFile)'))</PackageReleaseNotes>
+    <PackageReleaseNotes Condition="!Exists('$(ReleaseNotesFile)')">https://github.com/rafsanulhasan/mutate.net/blob/main/CHANGELOG.md</PackageReleaseNotes>
+  </PropertyGroup>
 
   <!--
     A release package carries the native engines for every platform, not only the one it was packed on:

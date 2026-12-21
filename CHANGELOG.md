@@ -1,0 +1,43 @@
+# Changelog
+
+All notable changes to mutate.net (the `dotnet-mutate` package). The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are as NuGet shows them. Each release also has
+its own notes in [docs/release-notes](docs/release-notes).
+
+## [Unreleased]
+
+## [1.0.0-preview3] - 2026-12-21
+
+### Added
+
+- Reads Stryker.NET configs: `stryker-config.json` is used when there is no `mutate.json`, and `--config` / `-c`
+  (also `-f` / `--config-file`) takes a Stryker config, converted in memory.
+- `migrate` command with `--source` and `--target` to convert Stryker.NET configs, including focused ones, to
+  mutate.json files.
+- Run from a test project's folder, as with Stryker.NET: the referenced project is mutated.
+- "still ..." progress lines and step durations for slow build, load and test steps.
+- `--verbose` / `-v` with timestamps and per-step details.
+
+## [1.0.0-preview2] - 2026-12-21
+
+### Fixed
+
+- C# test projects that were never built now build before the run.
+- The Go engine works with Go 1.27 export data.
+- The version is shown as NuGet shows it.
+
+### Changed
+
+- Python runs instrumented function copies only while one of their mutants is active (faster runs).
+
+## [1.0.0-preview1] - 2026-12-21 (unlisted)
+
+### Added
+
+- First public preview: C#, JavaScript/TypeScript (Vitest, Jest), Rust, Go and Python; mutant schemata, per-test
+  coverage, warm test hosts, incremental runs, JSON/HTML/Markdown reports.
+
+[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview3...HEAD
+[1.0.0-preview3]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview3
+[1.0.0-preview2]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview2
+[1.0.0-preview1]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview1
