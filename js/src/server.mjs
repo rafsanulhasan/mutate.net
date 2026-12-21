@@ -3,10 +3,13 @@
 //
 //   (on start)                                                  -> {"id":0,"ready":true,"runner":"vitest","mutants":28,"errors":[]}
 //   {"id":1,"cmd":"coverage"}                                   -> {"id":1,"tests":[...],"staticHits":[...],"errors":[...]}
-//   {"id":2,"cmd":"run","mutant":7,"tests":[{"id":"...","file":"..."}]} -> {"id":2,"killedBy":"<test id>"|null,"ran":3}
+//   {"id":2,"cmd":"run","mutant":7,"hitLimit":1000,"tests":[{"id":"...","file":"..."}]}
+//                                                               -> {"id":2,"killedBy":"<test id>"|null,"ran":3,"hitLimit":false}
 //   {"id":3,"cmd":"exit"}
 //
-// A test in the coverage answer is { id, name, file, line, state, duration, hits }. A runner is
+// A test in the coverage answer is { id, name, file, line, state, duration, hits, hitCounts } (hitCounts: how often
+// each of hits was reached); staticHitCounts goes with staticHits. "hitLimit": true in a run answer means the mutant
+// went past its hit limit (an endless loop) and threw. A runner is
 // { name, project, handle(request) } where handle answers "coverage", "run" and "exit".
 import { createInterface } from 'node:readline';
 

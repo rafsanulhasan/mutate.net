@@ -3,6 +3,7 @@
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { analyzeProject, findFiles, instrumentFile } from './project.mjs';
+import { isHitLimitError } from './runtime.mjs';
 
 /** A Vite plugin that serves instrumented code for the files under test. */
 function mutatePlugin(project) {
@@ -61,10 +62,11 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
 
   const specifications = await vitest.globTestSpecifications();
 
-  function provide(active, capture) {
+  function provide(active, capture, hitLimit = 0) {
     for (const p of vitest.projects) {
       p.provide('mutateActive', active);
       p.provide('mutateCapture', capture);
+      p.provide('mutateHitLimit', hitLimit);
     }
   }
 
@@ -72,11 +74,12 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
     provide(0, true);
     results.clear();
     const run = await vitest.runTestSpecifications(specifications, true);
-    const staticHits = new Set();
+    const staticHits = new Map();
     const errors = [];
     for (const module of run.testModules) {
       for (const error of module.errors()) errors.push(`${module.moduleId}: ${error.message}`);
-      for (const id of module.meta()?.mutateStaticHits ?? []) staticHits.add(id);
+      const meta = module.meta() ?? {};
+      (meta.mutateStaticHits ?? []).forEach((id, i) => staticHits.set(id, (staticHits.get(id) ?? 0) + (meta.mutateStaticHitCounts?.[i] ?? 1)));
     }
 
     const tests = [...results.values()].map((test) => ({
@@ -87,13 +90,15 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
       state: test.result().state,
       duration: test.diagnostic()?.duration ?? 0,
       hits: test.meta()?.mutateHits ?? [],
+      hitCounts: test.meta()?.mutateHitCounts ?? [],
     }));
-    return { tests, staticHits: [...staticHits].sort((a, b) => a - b), mutants: project.mutants.length, errors };
+    const staticIds = [...staticHits.keys()].sort((a, b) => a - b);
+    return { tests, staticHits: staticIds, staticHitCounts: staticIds.map((id) => staticHits.get(id)), mutants: project.mutants.length, errors };
   }
 
   // Tests are ids from the coverage pass, or { id, file } when this process did not run the coverage pass itself.
-  async function runMutant(mutant, tests) {
-    provide(mutant, false);
+  async function runMutant(mutant, tests, hitLimit = 0) {
+    provide(mutant, false, hitLimit);
     results.clear();
     const byFile = new Map();
     for (const spec of specifications) byFile.set(spec.moduleId, spec);
@@ -111,7 +116,10 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
 
     const specs = [...files].map(([file, ids]) => byFile.get(file).project.createSpecification(file, { testIds: ids }));
     let killedBy = null;
+    let limitReached = false;
+    const hitLimitIn = (test) => test.meta()?.mutateHitLimit === true || (test.result().errors ?? []).some(isHitLimitError);
     onResult = (test) => {
+      if (hitLimit && hitLimitIn(test)) limitReached = true;
       if (wanted.has(test.id) && test.result().state === 'failed' && killedBy === null) {
         killedBy = test.id;
         vitest.cancelCurrentRun('test-failure').catch(() => {});
@@ -140,7 +148,13 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
       if (broken) killedBy = `${broken.moduleId}: ${broken.errors()[0].message}`;
     }
 
-    return { killedBy, ran: [...results.keys()].filter((id) => wanted.has(id)).length };
+    // Past its hit limit the mutant threw to break out of a loop: the runner reports it as a timeout, not a kill.
+    if (hitLimit && !limitReached) {
+      limitReached = [...results.values()].some(hitLimitIn)
+        || (run?.testModules ?? []).some((module) => module.meta()?.mutateHitLimit === true || module.errors().some(isHitLimitError));
+    }
+
+    return { killedBy, ran: [...results.keys()].filter((id) => wanted.has(id)).length, hitLimit: limitReached };
   }
 
   const testFiles = new Map();
@@ -155,7 +169,7 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
           return result;
         }
         case 'run':
-          return runMutant(request.mutant, request.tests);
+          return runMutant(request.mutant, request.tests, request.hitLimit ?? 0);
         case 'exit':
           await vitest.close();
           return { closed: true };

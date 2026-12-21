@@ -157,6 +157,27 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
         Assert.Equal(2, runner.ProcessesStarted);
     }
 
+    [Fact]
+    public async Task An_endless_loop_stops_at_its_hit_limit_and_the_process_stays_warm()
+    {
+        (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync();
+        await using JavaScriptTestRunner runner = NewRunner(module, result);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        Mutant endless = MutantOn(result, "i++", "i--");
+        TestCoverage sums = coverage.Tests.Single(t => t.TestId == TestId(coverage, "sums"));
+        Assert.True(sums.HitCounts![sums.CoveredMutantIds.ToList().IndexOf(endless.Id)] > 0);
+
+        MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [sums.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
+        MutantRunResult after = await runner.RunMutantAsync(MutantOn(result, "a + b", "a - b").Id, [TestId(coverage, "adds")], TimeSpan.FromSeconds(30), token);
+
+        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+        Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+        Assert.Equal(MutantStatus.Killed, after.Status);
+        Assert.Equal(1, runner.ProcessesStarted);
+    }
+
     private static string FindRepositoryRoot()
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

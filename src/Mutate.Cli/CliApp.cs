@@ -132,6 +132,9 @@ public static class CliApp
               --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
+              --hit-limit-factor <x>    C# and JavaScript: a mutant whose code runs more than this many times as
+                                        often as in the coverage pass (at least 1000 times) is a Timeout at
+                                        once, without waiting for the time limit (default: 100; 0: off).
               --no-test                 Only build the mutated assembly and the report; run no tests.
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
@@ -485,10 +488,11 @@ public static class CliApp
             Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
             TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
             TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
+            HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
         };
-        if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero)
+        if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero || schedulerOptions.HitLimitFactor < 0)
         {
-            error.WriteLine("--concurrency must be at least 1, --timeout-factor above 0 and --timeout-ms at least 0.");
+            error.WriteLine("--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.");
             return UsageError;
         }
 
@@ -628,6 +632,8 @@ public static class CliApp
                 Concurrency = schedulerOptions.Concurrency,
                 TimeoutFactor = schedulerOptions.TimeoutFactor,
                 TimeoutBase = schedulerOptions.TimeoutBase,
+                HitLimitFactor = schedulerOptions.HitLimitFactor,
+                HitLimitFloor = schedulerOptions.HitLimitFloor,
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",

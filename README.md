@@ -107,6 +107,7 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "concurrency": 4,
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
+  "hitLimitFactor": 100,
   "reporters": ["json", "html", "markdown"],
   "since": "main",
   "testRunner": "vitest",
@@ -174,7 +175,11 @@ int total = a + b;
 6. **Test.** Mutants no test reaches are `NoCoverage`. For the rest, a pool of warm hosts runs only the
    covering tests, fastest first, and stops at the first failure. Switching mutants is a write to the control
    file, so hosts never restart. A mutant that runs past its time limit (baseline × 1.5 + 5 s) is a `Timeout`
-   and its host is replaced. Mutants in code that runs once per process (static constructors, static field
+   and its host is replaced. Most such mutants are endless loops, and those stop much sooner: the coverage
+   pass counts how often each mutant's switch is reached, and once the active mutant's code runs more than
+   that count × `hitLimitFactor` (default 100, at least 1000) times, the switch throws and the mutant is a
+   `Timeout` ("hit limit reached") at once, in a host that stays warm. This works for C# and JavaScript;
+   `--hit-limit-factor 0` turns it off. Mutants in code that runs once per process (static constructors, static field
    and property initializers) run every test in a fresh host that has the mutant active from the start.
 
 Every mutant gets a **stable key**: a hash of the file, the enclosing type and member, the member's tokens

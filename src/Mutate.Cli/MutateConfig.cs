@@ -46,6 +46,12 @@ public sealed class MutateConfig
     /// <summary>Milliseconds added to every mutant's time limit.</summary>
     public int? TimeoutMs { get; set; }
 
+    /// <summary>
+    /// A mutant's hit limit is how often the coverage pass reached its code times this (at least 1000); past it the
+    /// mutant is a timeout at once (C# and JavaScript). 0 turns it off.
+    /// </summary>
+    public double? HitLimitFactor { get; set; }
+
     /// <summary>Reports to write: json, html, markdown. Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 

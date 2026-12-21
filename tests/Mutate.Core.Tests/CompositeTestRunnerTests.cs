@@ -2,16 +2,22 @@ namespace MutateNet.Core.Tests;
 
 public sealed class CompositeTestRunnerTests
 {
-    private sealed class Runner(string name, string? killer) : ITestRunner
+    private sealed class Runner(string name, string? killer, IReadOnlyList<int>? staticCounts = null) : ITestRunner
     {
         public List<IReadOnlyList<string>> Runs { get; } = [];
 
-        public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(new CoverageResult([new TestCoverage(name, name, true, TimeSpan.FromMilliseconds(5), [1])], [7]));
+        public List<int> HitLimits { get; } = [];
 
-        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+        public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new CoverageResult([new TestCoverage(name, name, true, TimeSpan.FromMilliseconds(5), [1])], [7], staticCounts));
+
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+            RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
+
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
         {
             Runs.Add(testIds);
+            HitLimits.Add(hitLimit);
             return Task.FromResult(killer is not null && testIds.Contains(killer)
                 ? new MutantRunResult(MutantStatus.Killed, killer, TimeSpan.FromMilliseconds(2))
                 : new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(2)));
@@ -36,5 +42,21 @@ public sealed class CompositeTestRunnerTests
         Assert.Equal(["t"], Assert.Single(second.Runs));
         Assert.Equal((MutantStatus.Killed, "1|t"), (result.Status, result.KillingTestId));
         Assert.Equal(TimeSpan.FromMilliseconds(4), result.Duration);
+    }
+
+    [Fact]
+    public async Task Hit_counts_of_static_mutants_add_up_and_the_hit_limit_reaches_every_project()
+    {
+        var first = new Runner("t", killer: null, staticCounts: [3]);
+        var second = new Runner("t", killer: null, staticCounts: [4]);
+        await using ITestRunner composite = new CompositeTestRunner([first, second]);
+
+        CoverageResult coverage = await composite.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        await composite.RunMutantAsync(7, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(10), freshHost: false, hitLimit: 1234, TestContext.Current.CancellationToken);
+
+        Assert.Equal([7], coverage.StaticMutantIds);
+        Assert.Equal([7], coverage.StaticHitCounts);
+        Assert.Equal([1234], first.HitLimits);
+        Assert.Equal([1234], second.HitLimits);
     }
 }

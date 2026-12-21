@@ -14,6 +14,17 @@ public sealed class SchedulerOptions
     /// <summary>Added to every mutant's limit, to absorb start-up and scheduling noise.</summary>
     public TimeSpan TimeoutBase { get; init; } = TimeSpan.FromSeconds(5);
 
+    /// <summary>
+    /// A mutant's hit limit is the number of times the coverage pass reached its code times this, and at least
+    /// <see cref="HitLimitFloor"/>. Past the limit the run stops and the mutant is a <see cref="MutantStatus.Timeout"/>
+    /// at once (an endless loop), instead of at the time limit. 0 turns the hit limit off. Only runners that count
+    /// hits (C# and JavaScript) use it.
+    /// </summary>
+    public double HitLimitFactor { get; init; } = 100;
+
+    /// <summary>The lowest hit limit, so code the coverage pass reached only a few times still has room to run.</summary>
+    public int HitLimitFloor { get; init; } = 1000;
+
     /// <summary>Earlier verdicts to reuse, and to update with this run's; null runs every mutant.</summary>
     public ResultCache? Cache { get; init; }
 
@@ -99,13 +110,13 @@ public static class MutantScheduler
             async (job, token) =>
             {
                 TimeSpan limit = TimeSpan.FromTicks((long)(job.BaselineTime.Ticks * options.TimeoutFactor)) + options.TimeoutBase;
-                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.Mutant.RunsOncePerProcess, token).ConfigureAwait(false);
+                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.Mutant.RunsOncePerProcess, job.HitLimit, token).ConfigureAwait(false);
                 job.Mutant.Status = result.Status;
                 job.Mutant.KillingTest = result.KillingTestId is { } killer && names.TryGetValue(killer, out string? name) ? name : result.KillingTestId;
                 job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
                 job.Mutant.StatusReason = result.Status switch
                 {
-                    MutantStatus.Timeout => $"Did not finish within {limit.TotalMilliseconds:0} ms.",
+                    MutantStatus.Timeout => result.Reason ?? $"Did not finish within {limit.TotalMilliseconds:0} ms.",
                     MutantStatus.RuntimeError => "The test host failed without reporting a test result.",
                     _ => null,
                 };
@@ -145,6 +156,7 @@ public static class MutantScheduler
         }
 
         var staticIds = new HashSet<int>(coverage.StaticMutantIds);
+        Dictionary<int, long>? hitCounts = HitCounts(coverage);
         var jobs = new List<Job>();
         foreach (Mutant mutant in mutants)
         {
@@ -193,12 +205,58 @@ public static class MutantScheduler
             }
 
             TestCoverage[] ordered = [.. tests.OrderBy(t => t.Duration).ThenBy(t => t.TestId, StringComparer.Ordinal)];
-            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered));
+            int hitLimit = hitCounts is null ? 0 : HitLimit(hitCounts.GetValueOrDefault(mutant.Id), options);
+            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered, hitLimit));
         }
 
         jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
         return (jobs, reused, outOfScope);
     }
 
-    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering);
+    /// <summary>The hit limit for a mutant the coverage pass reached <paramref name="hits"/> times; 0 when the limit is off.</summary>
+    internal static int HitLimit(long hits, SchedulerOptions options)
+    {
+        if (options.HitLimitFactor <= 0)
+        {
+            return 0;
+        }
+
+        double limit = Math.Max(options.HitLimitFloor, hits * options.HitLimitFactor);
+        return limit >= int.MaxValue ? int.MaxValue : Math.Max(1, (int)limit);
+    }
+
+    /// <summary>
+    /// How many times the coverage pass reached each mutant, over every test and outside them, or null when the
+    /// runner does not count hits. A run is limited by the total: its tests are those that reach the mutant (or all).
+    /// </summary>
+    private static Dictionary<int, long>? HitCounts(CoverageResult coverage)
+    {
+        bool counted = coverage.StaticHitCounts is not null;
+        var totals = new Dictionary<int, long>();
+        foreach (TestCoverage test in coverage.Tests)
+        {
+            if (test.HitCounts is { } counts)
+            {
+                counted = true;
+                Add(totals, test.CoveredMutantIds, counts);
+            }
+        }
+
+        if (coverage.StaticHitCounts is { } staticCounts)
+        {
+            Add(totals, coverage.StaticMutantIds, staticCounts);
+        }
+
+        return counted ? totals : null;
+
+        static void Add(Dictionary<int, long> totals, IReadOnlyList<int> ids, IReadOnlyList<int> counts)
+        {
+            for (int i = 0; i < ids.Count && i < counts.Count; i++)
+            {
+                totals[ids[i]] = totals.GetValueOrDefault(ids[i]) + counts[i];
+            }
+        }
+    }
+
+    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, int HitLimit = 0);
 }

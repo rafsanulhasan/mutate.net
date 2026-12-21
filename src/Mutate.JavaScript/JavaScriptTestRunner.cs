@@ -97,12 +97,13 @@ public sealed class JavaScriptTestRunner : ITestRunner
                     TimeSpan.FromMilliseconds(test.GetProperty("duration").GetDouble()),
                     [.. test.GetProperty("hits").EnumerateArray().Select(h => h.GetInt32())],
                     fingerprint,
-                    Path.GetFullPath(file)));
+                    Path.GetFullPath(file),
+                    Ints(test, "hitCounts")));
             }
 
             int[] staticHits = [.. root.GetProperty("staticHits").EnumerateArray().Select(h => h.GetInt32())];
             keep = true;
-            return new CoverageResult(tests, staticHits);
+            return new CoverageResult(tests, staticHits, Ints(root, "staticHitCounts"));
         }
         finally
         {
@@ -112,14 +113,19 @@ public sealed class JavaScriptTestRunner : ITestRunner
 
     /// <summary>Runs the given tests with one mutant active and stops at the first failure.</summary>
     public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
-        RunMutantAsync(mutantId, testIds, timeout, freshHost: false, cancellationToken);
+        RunMutantAsync(mutantId, testIds, timeout, freshHost: false, hitLimit: 0, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>
     /// <paramref name="freshHost"/> is not needed: Vitest and Jest import the test files and the code under test again
-    /// for every run, so code that runs on import already sees the mutant in a warm process.
+    /// for every run, so code that runs on import already sees the mutant in a warm process. Past
+    /// <paramref name="hitLimit"/> the runtime switch throws out of the loop and the process stays warm.
     /// </remarks>
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         TestServerProcess process;
@@ -141,6 +147,11 @@ public sealed class JavaScriptTestRunner : ITestRunner
                 {
                     w.WriteString("cmd", "run");
                     w.WriteNumber("mutant", mutantId);
+                    if (hitLimit > 0)
+                    {
+                        w.WriteNumber("hitLimit", hitLimit);
+                    }
+
                     w.WriteStartArray("tests");
                     foreach (string id in testIds)
                     {
@@ -160,6 +171,11 @@ public sealed class JavaScriptTestRunner : ITestRunner
                 cancellationToken).ConfigureAwait(false);
             TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
             JsonElement root = answer.RootElement;
+            if (root.TryGetProperty("hitLimit", out JsonElement limited) && limited.ValueKind == JsonValueKind.True)
+            {
+                return new MutantRunResult(MutantStatus.Timeout, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
+            }
+
             if (root.TryGetProperty("killedBy", out JsonElement killer) && killer.ValueKind == JsonValueKind.String)
             {
                 return new MutantRunResult(MutantStatus.Killed, killer.GetString(), elapsed);
@@ -198,6 +214,12 @@ public sealed class JavaScriptTestRunner : ITestRunner
         _idle.Writer.TryComplete();
         await Task.WhenAll(processes.Select(p => p.DisposeAsync().AsTask())).ConfigureAwait(false);
     }
+
+    /// <summary>An array of ints, or null when the engine did not send it (an older engine).</summary>
+    private static int[]? Ints(JsonElement element, string name) =>
+        element.TryGetProperty(name, out JsonElement array) && array.ValueKind == JsonValueKind.Array
+            ? [.. array.EnumerateArray().Select(h => h.GetInt32())]
+            : null;
 
     /// <summary>A hash of a test file's text: a cached verdict is reused only while the test file is unchanged.</summary>
     private static string? Fingerprint(string file)
