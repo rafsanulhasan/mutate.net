@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using MutateNet.Core;
 using MutateNet.CSharp;
+using MutateNet.CSharp.Il;
 using MutateNet.Go;
 using MutateNet.JavaScript;
 using MutateNet.Python;
@@ -118,6 +119,9 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
+              --il <mode>               C#: off (default), generated (also mutate source-generated and other
+                                        generated code in IL, after the build) or all (mutate every method in IL
+                                        instead of in source). IL mutators are the il.* ids.
               --property <name=value>   MSBuild property used to load the project. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
                                         -f, --config-file). Default: {MutateConfig.FileName} if present, else
@@ -473,6 +477,13 @@ public static class CliApp
             return UsageError;
         }
 
+        string ilValue = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
+        if (ParseIlMode(ilValue) is not { } ilMode)
+        {
+            error.WriteLine($"Unknown IL mutation mode '{ilValue}'. Use off, generated or all.");
+            return UsageError;
+        }
+
         string? pythonCoverage = (commandLine.Value("--python-coverage") ?? config.PythonCoverage)?.ToLowerInvariant();
         if (pythonCoverage is not null and not ("switch" or "monitoring"))
         {
@@ -605,7 +616,7 @@ public static class CliApp
         }
         else
         {
-            module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache") };
+            module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache"), IlMutation = ilMode };
         }
 
         MutationBuildResult result = await steps.StepAsync(
@@ -615,6 +626,17 @@ public static class CliApp
         foreach (PhaseSample phase in result.Timings.Samples)
         {
             steps.Detail(TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
+        }
+
+        foreach (string warning in result.Warnings)
+        {
+            error.WriteLine($"warning: {warning}");
+        }
+
+        if (ilMode != IlMutationMode.Off)
+        {
+            Mutant[] ilMutants = [.. result.Mutants.Where(m => m.Origin == "il")];
+            output.WriteLine($"IL mutation ({ilValue}): {ilMutants.Length} mutants in {ilMutants.Select(m => m.FilePath).Distinct().Count()} files");
         }
 
         SchedulerResult? testing = null;
@@ -747,12 +769,12 @@ public static class CliApp
             switch (reporter)
             {
                 case "html":
-                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, ReadSource, thresholds), cancellationToken).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, ReadSourceOf(result), thresholds), cancellationToken).ConfigureAwait(false);
                     break;
                 case "stryker":
                     await using (FileStream stream = File.Create(path))
                     {
-                        await StrykerReport.Create(report, thresholds, ReadSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                        await StrykerReport.Create(report, thresholds, ReadSourceOf(result)).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
                     }
 
                     break;
@@ -898,6 +920,18 @@ public static class CliApp
             }
         }
     }
+
+    /// <summary>Reads a report file from disk, or from the build when it is not on disk (source-generator output).</summary>
+    private static Func<ReportProject, string, string?> ReadSourceOf(MutationBuildResult result) =>
+        (project, file) => result.SourceTexts.TryGetValue(file, out string? text) ? text : ReadSource(project, file);
+
+    internal static IlMutationMode? ParseIlMode(string value) => value switch
+    {
+        "off" or "none" or "false" => IlMutationMode.Off,
+        "generated" or "gen" => IlMutationMode.Generated,
+        "all" => IlMutationMode.All,
+        _ => null,
+    };
 
     private static string? ReadSource(ReportProject project, string file)
     {

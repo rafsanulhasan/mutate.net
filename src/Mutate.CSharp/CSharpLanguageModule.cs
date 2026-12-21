@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Loading;
 
 namespace MutateNet.CSharp;
@@ -17,6 +18,9 @@ public sealed class CSharpLanguageModule : ILanguageModule
 
     /// <summary>Reuse cached compiler inputs instead of running an MSBuild design-time build when they are still valid.</summary>
     public bool UseInputsCache { get; init; } = true;
+
+    /// <summary>Which code is also (or only, with <see cref="IlMutationMode.All"/>) mutated in IL.</summary>
+    public IlMutationMode IlMutation { get; init; } = IlMutationMode.Off;
 
     /// <inheritdoc />
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
@@ -44,7 +48,13 @@ public sealed class CSharpLanguageModule : ILanguageModule
 
         CSharpMutationResult mutation = MutationEngine.Mutate(
             project.Compilation,
-            new CSharpMutationOptions { ProjectDirectory = Path.GetDirectoryName(project.ProjectPath), Filter = request.Filter },
+            new CSharpMutationOptions
+            {
+                ProjectDirectory = Path.GetDirectoryName(project.ProjectPath),
+                Filter = request.Filter,
+                IlMutation = IlMutation,
+                GeneratorOutput = project.GeneratorOutput,
+            },
             timings,
             cancellationToken);
 
@@ -75,6 +85,8 @@ public sealed class CSharpLanguageModule : ILanguageModule
             Mutants = mutation.Mutants,
             ArtifactPath = artifactPath,
             Errors = errors,
+            Warnings = mutation.Warnings,
+            SourceTexts = mutation.SourceTexts,
             Timings = timings,
             LoadedFromCache = project.FromCache,
         };

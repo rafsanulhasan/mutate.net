@@ -56,7 +56,7 @@ public sealed class SampleFixture : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    private static string FindRepositoryRoot()
+    internal static string FindRepositoryRoot()
     {
         for (DirectoryInfo? dir = new(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
@@ -69,7 +69,7 @@ public sealed class SampleFixture : IAsyncLifetime
         throw new InvalidOperationException("Could not find the repository root.");
     }
 
-    private static async Task RunAsync(string file, string arguments)
+    internal static async Task RunAsync(string file, string arguments)
     {
         using var process = Process.Start(new ProcessStartInfo(file, arguments) { RedirectStandardOutput = true, RedirectStandardError = true })!;
         Task<string> stdout = process.StandardOutput.ReadToEndAsync();

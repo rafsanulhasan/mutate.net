@@ -37,6 +37,12 @@ public sealed class MutateConfig
     /// <summary>For Python projects: <c>monitoring</c> or <c>switch</c>, how the coverage pass finds the mutants each test reaches. Null: monitoring (switch before Python 3.12).</summary>
     public string? PythonCoverage { get; set; }
 
+    /// <summary>
+    /// For C#: <c>off</c> (default), <c>generated</c> (also mutate generated code in IL) or <c>all</c> (mutate every
+    /// method in IL instead of in source).
+    /// </summary>
+    public string? IlMutation { get; set; }
+
     /// <summary>How many test hosts run mutants at once.</summary>
     public int? Concurrency { get; set; }
 
