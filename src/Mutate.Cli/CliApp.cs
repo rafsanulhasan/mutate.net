@@ -4,6 +4,7 @@ using System.Reflection;
 using MutateNet.Core;
 using MutateNet.CSharp;
 using MutateNet.CSharp.Il;
+using MutateNet.FSharp;
 using MutateNet.Go;
 using MutateNet.JavaScript;
 using MutateNet.Python;
@@ -110,7 +111,7 @@ public static class CliApp
     }
 
     private static string Help(string commandName) => $"""
-        mutate.net {Version}: mutation testing for .NET, JavaScript/TypeScript, Rust, Go and Python
+        mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go and Python
 
         Usage: {commandName} [command] [options]
 
@@ -141,10 +142,10 @@ public static class CliApp
               --force                   Overwrite existing files.
 
         Options for run:
-          -p, --project <path>          The .csproj, package.json, Cargo.toml, go.mod or pyproject.toml to mutate,
-                                        or a folder with one (default: the current folder's only .csproj, else
-                                        its package.json, Cargo.toml, go.mod or pyproject.toml; a .sln or .slnx
-                                        runs the whole solution).
+          -p, --project <path>          The .csproj, .fsproj, package.json, Cargo.toml, go.mod or pyproject.toml to
+                                        mutate, or a folder with one (default: the current folder's only .csproj,
+                                        else its .fsproj, package.json, Cargo.toml, go.mod or pyproject.toml; a .sln
+                                        or .slnx runs the whole solution).
               --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
                                         run each one's test projects and write one report (default: the current
                                         folder's only solution when it has no single project).
@@ -228,7 +229,7 @@ public static class CliApp
                                         The upload key is read from {DashboardReporter.ApiKeyVariable}.
 
         Options for list-mutators:
-              --language <name>         csharp (default), javascript, rust, go or python.
+              --language <name>         csharp (default), fsharp, javascript, rust, go or python.
 
         Other options:
           -h, --help                    Show this help.
@@ -244,6 +245,8 @@ public static class CliApp
           5  --fail-on-survivors is set and a mutant survived
 
         C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
+        F# projects (.fsproj) are compiled with the project's own fsc; their tests run on Microsoft.Testing.Platform,
+        as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
         JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
         Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
         Go modules need Go 1.24 or later; each package's test binary is built once with go test -c.
@@ -270,6 +273,9 @@ public static class CliApp
                     return Failure;
                 }
 
+                break;
+            case "fsharp" or "fs" or "f#":
+                mutators = new FSharpLanguageModule().Mutators;
                 break;
             case "rust" or "rs":
                 try
@@ -308,7 +314,7 @@ public static class CliApp
 
                 break;
             default:
-                error.WriteLine($"Unknown language '{commandLine.Value("--language")}'. Use csharp, javascript, rust, go or python.");
+                error.WriteLine($"Unknown language '{commandLine.Value("--language")}'. Use csharp, fsharp, javascript, rust, go or python.");
                 return UsageError;
         }
 
@@ -336,7 +342,8 @@ public static class CliApp
             Schema = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
             Project = project is null ? null : Path.GetRelativePath(Path.GetDirectoryName(path)!, project),
             Output = ".mutate",
-            Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? [] : ["**/*.cs"],
+            Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? []
+                : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"] : ["**/*.cs"],
             Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
         };
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
@@ -599,7 +606,7 @@ public static class CliApp
 
         // Started from a test project's folder, as Stryker.NET expects: mutate the project it references and run it.
         string? impliedTestProject = null;
-        if (project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) && TestProjects.IsTestProject(project))
+        if ((project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || FSharpLanguageModule.IsProject(project)) && TestProjects.IsTestProject(project))
         {
             IReadOnlyList<string> referenced = TestProjects.References(project);
             if (referenced.Count != 1)
@@ -757,6 +764,10 @@ public static class CliApp
                 error.WriteLine(ex.Message);
                 return Failure;
             }
+        }
+        else if (FSharpLanguageModule.IsProject(project))
+        {
+            module = new FSharpLanguageModule { MSBuildProperties = properties };
         }
         else
         {
@@ -1588,6 +1599,11 @@ public static class CliApp
     private static string? FindProject(string directory, out string? problem)
     {
         string[] projects = Directory.GetFiles(directory, "*.csproj");
+        if (projects.Length == 0)
+        {
+            projects = Directory.GetFiles(directory, "*.fsproj");
+        }
+
         string package = Path.Combine(directory, JavaScriptLanguageModule.ProjectFileName);
         if (projects.Length == 0 && File.Exists(package))
         {
@@ -1621,7 +1637,7 @@ public static class CliApp
 
         problem = projects.Length switch
         {
-            0 => "No .csproj, package.json, Cargo.toml, go.mod or pyproject.toml in the current folder.",
+            0 => "No .csproj, .fsproj, package.json, Cargo.toml, go.mod or pyproject.toml in the current folder.",
             > 1 => "More than one .csproj in the current folder; pick one with --project.",
             _ => null,
         };
