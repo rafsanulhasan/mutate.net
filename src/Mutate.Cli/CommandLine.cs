@@ -46,6 +46,7 @@ internal sealed class CommandLine
         ["--no-cache"] = "--no-cache",
         ["--no-test"] = "--no-test",
         ["--no-result-cache"] = "--no-result-cache",
+        ["--verbose"] = "--verbose", ["-v"] = "--verbose",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "help" };

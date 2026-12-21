@@ -134,6 +134,10 @@ dotnet mutate migrate --source stryker-config.orders.json --target ../mutate/ord
 dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # mutate.orders.json, mutate.cart.json, ...
 ```
 
+If a run seems slow to start, `--verbose` (`-v`) stamps every line with the time since start and shows each step:
+tool start-up, the config and projects it picked, the `dotnet build` command and its output, and the load phases.
+Without it, a step still prints "still building ..." every 10 seconds and how long it took when that was over 2 s.
+
 Paths in the written files are rewritten for the target's folder. Stryker mutator names in `ignore-mutations`
 (`String`, `Arithmetic operators`, `linq.FirstOrDefault`, ...) become `excludeMutators` ids.
 
