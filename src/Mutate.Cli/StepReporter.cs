@@ -1,0 +1,97 @@
+using System.Diagnostics;
+using System.Globalization;
+
+namespace MutateNet.Cli;
+
+/// <summary>
+/// Prints the run's steps so a slow one shows itself: a line when a step starts, "still ..." every few seconds while
+/// it runs, and how long it took. With --verbose every line carries the time since the tool started, and details
+/// (paths, commands, build output) are printed too.
+/// </summary>
+internal sealed class StepReporter(TextWriter output, bool verbose)
+{
+    private static readonly TimeSpan s_heartbeat = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan s_showDuration = TimeSpan.FromSeconds(2);
+    private readonly Lock _lock = new();
+
+    public bool Verbose { get; } = verbose;
+
+    /// <summary>Time since the process started, so tool start-up (loading the runtime and assemblies) is counted.</summary>
+    public static TimeSpan SinceProcessStart()
+    {
+        try
+        {
+            using var self = Process.GetCurrentProcess();
+            return DateTime.Now - self.StartTime;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            return TimeSpan.Zero;
+        }
+    }
+
+    /// <summary>Writes a line, stamped with the time since start when verbose.</summary>
+    public void Line(string text)
+    {
+        lock (_lock)
+        {
+            output.WriteLine(Verbose ? string.Create(CultureInfo.InvariantCulture, $"[{SinceProcessStart().TotalSeconds,7:F1}s] {text}") : text);
+        }
+    }
+
+    /// <summary>Writes a line only when verbose.</summary>
+    public void Detail(string text)
+    {
+        if (Verbose)
+        {
+            Line("  " + text);
+        }
+    }
+
+    /// <summary>Runs a step: announces it, reports while it runs, and says how long it took.</summary>
+    public async Task<T> StepAsync<T>(string label, Func<Task<T>> work, CancellationToken cancellationToken)
+    {
+        Line(label);
+        long start = Stopwatch.GetTimestamp();
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        Task heartbeat = HeartbeatAsync(label, start, stop.Token);
+        try
+        {
+            return await work().ConfigureAwait(false);
+        }
+        finally
+        {
+            await stop.CancelAsync().ConfigureAwait(false);
+            await heartbeat.ConfigureAwait(false);
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+            if (Verbose || elapsed >= s_showDuration)
+            {
+                Line(string.Create(CultureInfo.InvariantCulture, $"  finished {Lower(label)} in {elapsed.TotalSeconds:F1} s"));
+            }
+        }
+    }
+
+    private async Task HeartbeatAsync(string label, long start, CancellationToken cancellationToken)
+    {
+        using var timer = new PeriodicTimer(s_heartbeat);
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            {
+                Line(string.Create(CultureInfo.InvariantCulture, $"  still {Lower(label)} ({Stopwatch.GetElapsedTime(start).TotalSeconds:F0} s)"));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    // "mutate.net 1.0: building X.csproj" -> "building X.csproj"; "Searching ..." -> "searching ...".
+    private static string Lower(string label)
+    {
+        int colon = label.IndexOf(": ", StringComparison.Ordinal);
+        string text = colon >= 0 ? label[(colon + 2)..] : label;
+        return text.Length > 0 ? char.ToLowerInvariant(text[0]) + text[1..] : text;
+    }
+
+}

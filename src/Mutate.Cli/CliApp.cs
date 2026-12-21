@@ -136,6 +136,9 @@ public static class CliApp
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
               --no-result-cache         Run every mutant, ignoring results saved by earlier runs.
+          -v, --verbose                 Stamp each line with the time since start and show each step's details:
+                                        tool start-up, config, projects, the dotnet build command and its output,
+                                        and load phases. Without it, steps over 2 s still print their time.
           -r, --reporter <names>        json, html, markdown; comma-separated or repeated (default: json,html).
 
         Options for list-mutators:
@@ -347,6 +350,8 @@ public static class CliApp
     {
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         long start = Stopwatch.GetTimestamp();
+        var steps = new StepReporter(output, commandLine.Has("--verbose"));
+        steps.Detail(string.Create(CultureInfo.InvariantCulture, $"mutate.net {Version} on .NET {Environment.Version}, {Environment.ProcessorCount} logical cores; tool start-up took {StepReporter.SinceProcessStart().TotalSeconds:F1} s"));
 
         // Config file first, command line on top. A Stryker.NET config is converted when there is no mutate.json.
         string? configPath = commandLine.Value("--config")
@@ -364,10 +369,10 @@ public static class CliApp
             {
                 StrykerConfig.ImportResult imported = await StrykerConfig.ImportAsync(configPath, cancellationToken).ConfigureAwait(false);
                 config = imported.Config;
-                output.WriteLine($"mutate.net {Version}: using {Path.GetFileName(configPath)}, converted ('{commandName} migrate --source {Path.GetFileName(configPath)}' writes it as {StrykerConfig.TargetFileName(configPath)})");
+                steps.Line($"mutate.net {Version}: using {Path.GetFileName(configPath)}, converted ('{commandName} migrate --source {Path.GetFileName(configPath)}' writes it as {StrykerConfig.TargetFileName(configPath)})");
                 foreach (string note in imported.Notes)
                 {
-                    output.WriteLine($"  note: {note}");
+                    steps.Line($"  note: {note}");
                 }
             }
             catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException or IOException)
@@ -408,7 +413,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            output.WriteLine($"{Path.GetFileName(project)} is a test project: mutating {Path.GetFileName(referenced[0])}, which it references.");
+            steps.Line($"{Path.GetFileName(project)} is a test project: mutating {Path.GetFileName(referenced[0])}, which it references.");
             impliedTestProject = project;
             project = referenced[0];
         }
@@ -496,19 +501,28 @@ public static class CliApp
                 : config.TestProjects.Count > 0
                     ? [.. config.TestProjects.Select(t => Path.GetFullPath(Path.Combine(baseDirectory, t)))]
                     : impliedTestProject is not null ? [impliedTestProject]
-                    : FindTestProjects(project, output);
+                    : FindTestProjects(project, steps);
             if (testProjects.Count == 0)
             {
                 error.WriteLine($"No test project references {Path.GetFileName(project)}. Pass one with --test-project, or --no-test to only build mutants.");
                 return UsageError;
             }
 
+            steps.Detail($"config: {(configPath is null ? "none" : Path.GetFullPath(configPath))}");
+            steps.Detail($"project: {project}");
             foreach (string testProject in testProjects)
             {
-                output.WriteLine($"mutate.net {Version}: building {Path.GetFileName(testProject)}");
+                steps.Detail($"test project: {testProject}");
+            }
+
+            foreach (string testProject in testProjects)
+            {
                 try
                 {
-                    testApplications.Add(await TestProjects.BuildAsync(testProject, properties, cancellationToken).ConfigureAwait(false));
+                    testApplications.Add(await steps.StepAsync(
+                        $"mutate.net {Version}: building {Path.GetFileName(testProject)}",
+                        () => TestProjects.BuildAsync(testProject, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
+                        cancellationToken).ConfigureAwait(false));
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -518,7 +532,6 @@ public static class CliApp
             }
         }
 
-        output.WriteLine($"mutate.net {Version}: loading {Path.GetFileName(project)}");
         ILanguageModule module;
         if (javascript)
         {
@@ -575,7 +588,14 @@ public static class CliApp
             module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache") };
         }
 
-        MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken).ConfigureAwait(false);
+        MutationBuildResult result = await steps.StepAsync(
+            $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
+            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        foreach (PhaseSample phase in result.Timings.Samples)
+        {
+            steps.Detail(TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
+        }
 
         SchedulerResult? testing = null;
         string cachePath = Path.Combine(outputDirectory, "mutate-cache.json");
@@ -645,7 +665,7 @@ public static class CliApp
                     })],
                     _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions),
                 };
-                testing = await TestMutantsAsync(result, runners, schedulerOptions, output, cancellationToken).ConfigureAwait(false);
+                testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, cancellationToken).ConfigureAwait(false);
                 if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
                 {
                     output.WriteLine(pythonRunner.CoverageModeUsed == PythonCoverageMode.Monitoring
@@ -731,14 +751,15 @@ public static class CliApp
         return Success;
     }
 
-    private static IReadOnlyList<string> FindTestProjects(string project, TextWriter output)
+    private static IReadOnlyList<string> FindTestProjects(string project, StepReporter steps)
     {
         long start = Stopwatch.GetTimestamp();
         IReadOnlyList<string> found = TestProjects.Find(project);
         TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+        steps.Detail(string.Create(CultureInfo.InvariantCulture, $"found {found.Count} test project(s) in {elapsed.TotalSeconds:F1} s"));
         if (elapsed > TimeSpan.FromSeconds(1))
         {
-            output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Searching for test projects took {elapsed.TotalSeconds:F1} s; list them under \"testProjects\" in {MutateConfig.FileName} to skip it."));
+            steps.Line(string.Create(CultureInfo.InvariantCulture, $"Searching for test projects took {elapsed.TotalSeconds:F1} s; list them under \"testProjects\" in {MutateConfig.FileName} to skip it."));
         }
 
         return found;
@@ -780,12 +801,11 @@ public static class CliApp
         MutationBuildResult result,
         IReadOnlyList<ITestRunner> runners,
         SchedulerOptions options,
-        TextWriter output,
+        StepReporter steps,
         CancellationToken cancellationToken)
     {
         await using var runner = new CompositeTestRunner(runners);
         int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
-        output.WriteLine($"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project");
         int lastShown = 0;
         var progress = new SyncProgress<SchedulerProgress>(p =>
         {
@@ -793,10 +813,15 @@ public static class CliApp
             if (percent >= lastShown + 25 || p.Done == p.Total)
             {
                 lastShown = percent;
-                output.WriteLine($"  {p.Done}/{p.Total} tested");
+                steps.Line($"  {p.Done}/{p.Total} tested");
             }
         });
-        return await MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken).ConfigureAwait(false);
+
+        // The first heartbeat lines before any "tested" line are the baseline and coverage run.
+        return await steps.StepAsync(
+            $"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project",
+            () => MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
     }
 
     private static int? ParseInt(string? value) =>

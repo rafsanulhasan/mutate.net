@@ -40,12 +40,21 @@ public static class TestProjects
     /// Builds a test project and returns its output assembly (<c>TargetPath</c>). Global properties such as
     /// Configuration are passed through, so the test project builds against the same configuration that was mutated.
     /// </summary>
-    public static async Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    public static async Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken, Action<string>? log = null)
     {
         // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path.
         var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath" };
         args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
+        log?.Invoke("dotnet " + string.Join(' ', args.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
         (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
+        if (log is not null)
+        {
+            foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                log("  " + line);
+            }
+        }
+
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         string? targetPath = lines.LastOrDefault(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
         if (exitCode == 0 && targetPath is null && !properties.ContainsKey("TargetFramework"))
