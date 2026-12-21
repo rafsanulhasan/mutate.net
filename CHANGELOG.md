@@ -4,7 +4,7 @@ All notable changes to mutate.net (the `dotnet-mutate` package). The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are as NuGet shows them. Each release also has
 its own notes in [docs/release-notes](docs/release-notes).
 
-## [1.0.0-preview5] - not released yet
+## [1.0.0-preview5] - 2026-12-21
 
 ### Added
 
