@@ -227,6 +227,20 @@ internal static class SolutionRun
         MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds);
         List<string> reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken).ConfigureAwait(false);
         WriteSummary(context, targets, report, reportPaths, testing);
+        if (options.Reporters.Contains("dashboard"))
+        {
+            DashboardConfig dashboard = context.Config.Dashboard ?? new DashboardConfig();
+            await CliApp.UploadToDashboardAsync(
+                commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
+                commandLine.Value("--dashboard-project") ?? dashboard.Project,
+                commandLine.Value("--dashboard-version") ?? dashboard.Version,
+                commandLine.Value("--dashboard-module") ?? dashboard.Module,
+                Path.GetDirectoryName(context.Solution)!,
+                report,
+                context.Output,
+                error,
+                cancellationToken).ConfigureAwait(false);
+        }
 
         if (targets.Any(t => t.Errors.Count > 0))
         {

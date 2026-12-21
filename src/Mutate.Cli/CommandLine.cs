@@ -45,6 +45,10 @@ internal sealed class CommandLine
         ["--threshold-high"] = "--threshold-high",
         ["--threshold-low"] = "--threshold-low",
         ["--break-at"] = "--break-at", ["-b"] = "--break-at",
+        ["--dashboard-url"] = "--dashboard-url",
+        ["--dashboard-project"] = "--dashboard-project",
+        ["--dashboard-version"] = "--dashboard-version",
+        ["--dashboard-module"] = "--dashboard-module",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
