@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.Testing.Platform.ServerMode.Client.Protocol.ServerMode;
 using Microsoft.Testing.Platform.ServerMode.Client;
+using Microsoft.Testing.Platform.ServerMode.Client.Protocol.Extensions.Messages;
 using MutateNet.Core;
 
 namespace MutateNet.Mtp;
@@ -118,14 +119,10 @@ public sealed class HostFailedException(string message, Exception? inner = null)
 public sealed class MtpHost : IAsyncDisposable
 {
     private readonly MtpServerClient _client;
-    private readonly ConcurrentDictionary<string, TestResult> _results = new(StringComparer.Ordinal);
 #pragma warning disable CA2213 // See DisposeAsync.
     private readonly SemaphoreSlim _gate = new(1, 1);
 #pragma warning restore CA2213
-    private readonly Lock _runLock = new();
-    private Action<TestResult>? _onResult;
-    private HashSet<string>? _requested;
-    private long _lastResult;
+    private volatile HostRun? _run;
     private int _disposed;
 
     private MtpHost(MtpServerClient client, ControlPage page, string testApplication)
@@ -246,35 +243,24 @@ public sealed class MtpHost : IAsyncDisposable
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        lock (_runLock)
-        {
-            _requested = new HashSet<string>(testIds, StringComparer.Ordinal);
-            _results.Clear();
-        }
-
         var watch = Stopwatch.StartNew();
-        Interlocked.Exchange(ref _lastResult, 0);
-        _onResult = r =>
-        {
-            Interlocked.Exchange(ref _lastResult, watch.Elapsed.Ticks);
-            if (stopAtFirstFailure && r.Outcome == TestOutcome.Failed)
-            {
-                failed.TrySetResult();
-            }
-        };
-
+        var current = new HostRun(testIds, watch);
+        Task failed = stopAtFirstFailure ? current.Failed : new TaskCompletionSource().Task;
+        _run = current;
         try
         {
-            Task run = _client.RunTestsAsync(testIds, cancellationToken);
+            // The client's own RunTestsAsync keeps the run id to itself, and the id is what tells this run's results
+            // from an earlier run's.
+            var request = new RunRequestArgs(current.Id, [.. testIds.Select(id => new TestNode { Uid = id, DisplayName = id })], GraphFilter: null);
+            Task run = Connection(_client).SendRequestAsync(JsonRpcMethods.TestingRunTests, request, cancellationToken);
             int requestId = LastRequestId(Connection(_client));
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task limit = Task.Delay(timeout, timer.Token);
-            Task finished = await Task.WhenAny(run, failed.Task, limit).ConfigureAwait(false);
-            while (finished == limit && ExtraTime(watch.Elapsed, TimeSpan.FromTicks(Interlocked.Read(ref _lastResult)), timeout) is { Ticks: > 0 } extra)
+            Task finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
+            while (finished == limit && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
             {
                 limit = Task.Delay(extra, timer.Token);
-                finished = await Task.WhenAny(run, failed.Task, limit).ConfigureAwait(false);
+                finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
             }
 
             await timer.CancelAsync().ConfigureAwait(false);
@@ -286,7 +272,7 @@ public sealed class MtpHost : IAsyncDisposable
                 throw new HostTimeoutException(timeout);
             }
 
-            bool stopped = failed.Task.IsCompleted;
+            bool stopped = failed.IsCompleted;
             TimeSpan elapsed = watch.Elapsed;
             if (stopped)
             {
@@ -296,14 +282,14 @@ public sealed class MtpHost : IAsyncDisposable
             {
                 await Wrap(() => run).ConfigureAwait(false);
                 // The last test's failure may have arrived just before the response.
-                stopped = failed.Task.IsCompleted;
+                stopped = failed.IsCompleted;
             }
 
-            return new HostRunResult([.. _results.Values], stopped, stopped ? elapsed : watch.Elapsed);
+            return new HostRunResult(current.Results, stopped, stopped ? elapsed : watch.Elapsed);
         }
         finally
         {
-            _onResult = null;
+            _run = null;
             _gate.Release();
         }
     }
@@ -421,39 +407,7 @@ public sealed class MtpHost : IAsyncDisposable
         }
     }
 
-    private void OnTestNodesUpdated(object? sender, MtpTestNodeUpdateEventArgs e)
-    {
-        HashSet<string>? requested;
-        lock (_runLock)
-        {
-            requested = _requested;
-        }
-
-        foreach (MtpTestNodeUpdate change in e.Changes)
-        {
-            // Only the requested tests count.
-            if (change.Uid is not { } uid || change.NodeType != "action" || (requested is not null && !requested.Contains(uid)))
-            {
-                continue;
-            }
-
-            TestOutcome? outcome = change.ExecutionState switch
-            {
-                "passed" => TestOutcome.Passed,
-                "failed" or "error" or "timed-out" => TestOutcome.Failed,
-                "skipped" => TestOutcome.Skipped,
-                "cancelled" => TestOutcome.Cancelled,
-                _ => null,
-            };
-            if (outcome is null)
-            {
-                continue;
-            }
-
-            TimeSpan duration = change.DurationInMilliseconds is { } ms ? TimeSpan.FromMilliseconds(ms) : TimeSpan.Zero;
-            var result = new TestResult(uid, outcome.Value, duration, change.ErrorMessage);
-            _results[uid] = result;
-            _onResult?.Invoke(result);
-        }
-    }
+    // Handled by the run that is current now, to the end: a failure in e can end that run and let the next one start
+    // while the rest of e is still being read.
+    private void OnTestNodesUpdated(object? sender, MtpTestNodeUpdateEventArgs e) => _run?.Add(e);
 }

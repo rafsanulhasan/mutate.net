@@ -22,6 +22,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   - A run stopped at its first failure went on in the warm test host while the next mutant was tested, so its tests
     could fail, time out or use up the hit limit of a mutant that was not theirs. The host now ends a run before it
     takes the next; one that does not stop within 2 seconds is replaced.
+  - Failures of a stopped run that were still being read could count against the next mutant, which was then reported
+    as killed within a few milliseconds by a test that passes with it. Each result now belongs to the run it came from.
   - Code that fills state the process keeps (a cache, a lazily loaded table) was tested only if the host had not run
     it yet, and could leave a mutated value behind for later mutants. The coverage pass now runs each test twice to
     find such code, and tests that pass only once per process; their mutants run in a fresh host. Expect the coverage
