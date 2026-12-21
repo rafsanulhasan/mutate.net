@@ -25,7 +25,7 @@ namespace MutateNet.Core;
 public sealed class ResultCache
 {
     /// <summary>Bumped when the meaning of an entry changes; files with another version are ignored.</summary>
-    public const int FormatVersion = 2;
+    public const int FormatVersion = 3;
 
     private readonly Dictionary<MutantKey, Entry> _entries;
     private readonly Lock _lock = new();

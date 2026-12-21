@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
+using Microsoft.Testing.Platform.ServerMode.Client.Protocol.ServerMode;
 using Microsoft.Testing.Platform.ServerMode.Client;
 using MutateNet.Core;
 
@@ -97,11 +99,7 @@ public enum TestOutcome
 /// <param name="Tests">The tests that reported a final state.</param>
 /// <param name="StoppedEarly">True when the run was stopped at the first failure.</param>
 /// <param name="Elapsed">Wall-clock time of the request.</param>
-public sealed record HostRunResult(IReadOnlyList<TestResult> Tests, bool StoppedEarly, TimeSpan Elapsed)
-{
-    /// <summary>The first failed test, if any.</summary>
-    public TestResult? FirstFailure => Tests.FirstOrDefault(t => t.Outcome == TestOutcome.Failed);
-}
+public sealed record HostRunResult(IReadOnlyList<TestResult> Tests, bool StoppedEarly, TimeSpan Elapsed);
 
 /// <summary>Thrown when a run exceeds its time limit. The host has been killed and must be replaced.</summary>
 public sealed class HostTimeoutException(TimeSpan timeout) : Exception($"The test run did not finish within {timeout.TotalMilliseconds:0} ms.")
@@ -125,10 +123,9 @@ public sealed class MtpHost : IAsyncDisposable
     private readonly SemaphoreSlim _gate = new(1, 1);
 #pragma warning restore CA2213
     private readonly Lock _runLock = new();
-    private readonly HashSet<Guid> _staleRuns = [];
     private Action<TestResult>? _onResult;
     private HashSet<string>? _requested;
-    private Guid? _currentRun;
+    private long _lastResult;
     private int _disposed;
 
     private MtpHost(MtpServerClient client, ControlPage page, string testApplication)
@@ -142,11 +139,29 @@ public sealed class MtpHost : IAsyncDisposable
     /// <summary>The control page the host's mutated assembly maps.</summary>
     public ControlPage Page { get; }
 
+    /// <summary>
+    /// Mutants judged in this host since its killing tests last passed without a mutant, with the test that killed each
+    /// one (null for a survivor).
+    /// </summary>
+    internal List<(int MutantId, string? KillingTestId)> Unchecked { get; } = [];
+
     /// <summary>The test application this host runs.</summary>
     public string TestApplication { get; }
 
     /// <summary>The host's process id.</summary>
     public int ProcessId => _client.ProcessId;
+
+    /// <summary>
+    /// False once a stopped run did not end in time (see <see cref="StopGrace"/>) or took the host down: its tests may
+    /// still be running, so the host must be replaced instead of taking another run.
+    /// </summary>
+    public bool IsReusable { get; private set; } = true;
+
+    /// <summary>
+    /// How long a run stopped at its first failure may take to end before the host is given up. The tests that were
+    /// already running have to finish; replacing the host costs about as much as this.
+    /// </summary>
+    internal static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(2);
 
     /// <summary>
     /// Starts <paramref name="testApplication"/> (the test project's .dll or apphost) in server mode with
@@ -222,65 +237,69 @@ public sealed class MtpHost : IAsyncDisposable
     }
 
     /// <summary>
-    /// Runs the given tests. With <paramref name="stopAtFirstFailure"/>, the request is cancelled as soon as a
-    /// test fails. When <paramref name="timeout"/> passes first, the host is killed and
+    /// Runs the given tests. With <paramref name="stopAtFirstFailure"/>, the active mutant is switched off and the
+    /// request cancelled as soon as a test fails, and the call returns once the host has really stopped: a host serves
+    /// one request at a time, and tests left over from this run would mix with the next one. When <paramref name="timeout"/> passes first, the host is killed and
     /// <see cref="HostTimeoutException"/> is thrown: a mutant that loops forever ignores cancellation.
     /// </summary>
     public async Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        using var stop = new CancellationTokenSource();
-        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop.Token);
+        var failed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (_runLock)
         {
-            // A run stopped at its first failure is only cancelled: the host may still report on it while the next
-            // run goes. Updates carry their run's id; the first new id seen from here on is this run's.
-            if (_currentRun is { } previous && previous != Guid.Empty)
-            {
-                _staleRuns.Add(previous);
-            }
-
-            _currentRun = null;
             _requested = new HashSet<string>(testIds, StringComparer.Ordinal);
             _results.Clear();
         }
 
-        int failed = 0;
-        _onResult = stopAtFirstFailure
-            ? r =>
-            {
-                if (r.Outcome == TestOutcome.Failed && Interlocked.Exchange(ref failed, 1) == 0)
-                {
-                    stop.Cancel();
-                }
-            }
-            : null;
-
         var watch = Stopwatch.StartNew();
+        Interlocked.Exchange(ref _lastResult, 0);
+        _onResult = r =>
+        {
+            Interlocked.Exchange(ref _lastResult, watch.Elapsed.Ticks);
+            if (stopAtFirstFailure && r.Outcome == TestOutcome.Failed)
+            {
+                failed.TrySetResult();
+            }
+        };
+
         try
         {
-            Task run = _client.RunTestsAsync(testIds, linked.Token);
-            Task finished = await Task.WhenAny(run, Task.Delay(timeout, cancellationToken)).ConfigureAwait(false);
-            if (finished != run)
+            Task run = _client.RunTestsAsync(testIds, cancellationToken);
+            int requestId = LastRequestId(Connection(_client));
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Task limit = Task.Delay(timeout, timer.Token);
+            Task finished = await Task.WhenAny(run, failed.Task, limit).ConfigureAwait(false);
+            while (finished == limit && ExtraTime(watch.Elapsed, TimeSpan.FromTicks(Interlocked.Read(ref _lastResult)), timeout) is { Ticks: > 0 } extra)
+            {
+                limit = Task.Delay(extra, timer.Token);
+                finished = await Task.WhenAny(run, failed.Task, limit).ConfigureAwait(false);
+            }
+
+            await timer.CancelAsync().ConfigureAwait(false);
+            if (finished == limit)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // The request fails once the host is gone; observe that so it is not reported as unobserved.
-                _ = run.ContinueWith(static t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+                Observe(run);
                 await KillAsync().ConfigureAwait(false);
                 throw new HostTimeoutException(timeout);
             }
 
-            try
+            bool stopped = failed.Task.IsCompleted;
+            TimeSpan elapsed = watch.Elapsed;
+            if (stopped)
+            {
+                await StopAsync(run, requestId, cancellationToken).ConfigureAwait(false);
+            }
+            else
             {
                 await Wrap(() => run).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (stop.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-            {
-                // Stopped at the first failure: the results so far are the answer.
+                // The last test's failure may have arrived just before the response.
+                stopped = failed.Task.IsCompleted;
             }
 
-            return new HostRunResult([.. _results.Values], stop.IsCancellationRequested, watch.Elapsed);
+            return new HostRunResult([.. _results.Values], stopped, stopped ? elapsed : watch.Elapsed);
         }
         finally
         {
@@ -288,6 +307,58 @@ public sealed class MtpHost : IAsyncDisposable
             _gate.Release();
         }
     }
+
+    /// <summary>
+    /// How much longer a run at its time limit may go on; zero when it is over. A run whose tests still finish is slow
+    /// (a busy machine), not stuck, so it gets the limit again from its last result, up to three times the limit in all.
+    /// </summary>
+    internal static TimeSpan ExtraTime(TimeSpan elapsed, TimeSpan lastResult, TimeSpan timeout)
+    {
+        if (lastResult <= TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+
+        TimeSpan end = lastResult + timeout < 3 * timeout ? lastResult + timeout : 3 * timeout;
+        return end > elapsed ? end - elapsed : TimeSpan.Zero;
+    }
+
+    /// <summary>
+    /// Ends a run whose verdict is known, and waits for the host to say it has ended. Cancelling the client's call
+    /// would not do: it returns at once, while the host still runs the rest of the request.
+    /// </summary>
+    private async Task StopAsync(Task run, int requestId, CancellationToken cancellationToken)
+    {
+        // Off first, so tests that are still running don't loop in the mutant or reach its hit limit.
+        Page.ActiveMutant = 0;
+        try
+        {
+            await Connection(_client).SendNotificationAsync(JsonRpcMethods.CancelRequest, new CancelRequestArgs(requestId), cancellationToken).ConfigureAwait(false);
+            await run.WaitAsync(StopGrace, cancellationToken).ConfigureAwait(false);
+        }
+        catch (MtpServerErrorException)
+        {
+            // How the host answers a cancelled request: it has ended.
+        }
+        catch (Exception ex) when (ex is TimeoutException or MtpServerClientException or IOException or ObjectDisposedException)
+        {
+            // Still busy, or gone. The failure seen before stands; the host does not.
+            IsReusable = false;
+            Observe(run);
+        }
+    }
+
+    /// <summary>A request fails once its host is gone; observe that so it is not reported as unobserved.</summary>
+    private static void Observe(Task run) =>
+        _ = run.ContinueWith(static t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+
+    // The client offers no way to cancel a request and still wait for its end, so the cancel notification is sent on
+    // its connection directly. Its sources are compiled into this assembly, and requests are sent one at a time.
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_connection")]
+    private static extern ref MtpJsonRpcConnection Connection(MtpServerClient client);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_nextRequestId")]
+    private static extern ref int LastRequestId(MtpJsonRpcConnection connection);
 
     /// <summary>Kills the host process. The host cannot be used afterwards.</summary>
     public async Task KillAsync()
@@ -355,23 +426,12 @@ public sealed class MtpHost : IAsyncDisposable
         HashSet<string>? requested;
         lock (_runLock)
         {
-            if (_staleRuns.Contains(e.RunId))
-            {
-                return;
-            }
-
-            _currentRun ??= e.RunId;
-            if (_currentRun != e.RunId)
-            {
-                return;
-            }
-
             requested = _requested;
         }
 
         foreach (MtpTestNodeUpdate change in e.Changes)
         {
-            // Only tests of this run's request count: a late update from an earlier run must not decide this one.
+            // Only the requested tests count.
             if (change.Uid is not { } uid || change.NodeType != "action" || (requested is not null && !requested.Contains(uid)))
             {
                 continue;

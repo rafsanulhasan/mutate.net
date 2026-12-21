@@ -28,6 +28,14 @@ public interface ITestRunner : IAsyncDisposable
     /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
     Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
         RunMutantAsync(mutantId, testIds, timeout, freshHost: false, cancellationToken);
+
+    /// <summary>
+    /// Called when every mutant has run: finishes checking that the killing tests pass without a mutant, and returns
+    /// the mutants whose verdict is in doubt because the process they ran in turned out to be broken. The scheduler runs
+    /// those again, and the runner then judges each one on its own.
+    /// </summary>
+    Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyCollection<int>>([]);
 }
 
 /// <summary>Per-test results of the coverage pass.</summary>
@@ -53,6 +61,14 @@ public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnly
     /// each request pays it each time). Added to each mutant's time limit; zero when the runner does not measure it.
     /// </summary>
     public TimeSpan RunOverhead { get; init; }
+
+    /// <summary>
+    /// Mutants in code that did less when the same tests ran again in the same process: it fills a cache, a
+    /// <see cref="Lazy{T}"/> or other state that outlives a test. A process that already holds that state may never run
+    /// the mutant, and one that fills it while the mutant is active keeps the mutated value for later mutants, so each
+    /// of these runs every test in a fresh process. Which test reaches such code first is chance.
+    /// </summary>
+    public IReadOnlyCollection<int> ProcessStateMutantIds { get; init; } = [];
 }
 
 /// <summary>Progress of a coverage pass, reported while it runs.</summary>
@@ -90,7 +106,14 @@ public sealed record TestCoverage(
     IReadOnlyList<int> CoveredMutantIds,
     string? Fingerprint = null,
     string? SourceFile = null,
-    IReadOnlyList<int>? HitCounts = null);
+    IReadOnlyList<int>? HitCounts = null)
+{
+    /// <summary>
+    /// False when the test passed the first time but failed when run again in the same process. In a warm process it
+    /// would fail for any mutant, so the mutants it covers run in a fresh one.
+    /// </summary>
+    public bool Repeatable { get; init; } = true;
+}
 
 /// <summary>The outcome of running tests against one mutant.</summary>
 /// <param name="Status">The verdict.</param>

@@ -333,7 +333,11 @@ int total = a + b;
    JavaScript and Python stop the loop in the warm host, and Rust and Go, which run a process per mutant, end that
    process at once (Python's `monitoring` coverage takes the counts from the workers' timing run);
    `--hit-limit-factor 0` turns it off. Mutants in code that runs once per process (static constructors, static field
-   and property initializers) run every test in a fresh host that has the mutant active from the start.
+   and property initializers) run every test in a fresh host that has the mutant active from the start. For C# the
+   coverage pass runs each test twice in the same host to find more such code (caches, lazily loaded tables) and
+   tests that pass only once per process; their mutants run in a fresh host too. The killing
+   tests of a warm host run there again with no mutant active, 25 kills at a time; if one fails, an earlier mutant
+   broke the host, so it is replaced and the mutants judged there are tested again.
 
 Every mutant gets a **stable key**: a hash of the file, the enclosing type and member, the member's tokens
 (not its formatting), the mutator and the mutant's token position. Reformatting or editing another member

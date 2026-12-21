@@ -4,4 +4,6 @@
   <Project Path="Generated.Generator/Generated.Generator.csproj" />
   <Project Path="Generated/Generated.csproj" />
   <Project Path="Generated.Tests/Generated.Tests.csproj" />
+  <Project Path="Stateful/Stateful.csproj" />
+  <Project Path="Stateful.Tests/Stateful.Tests.csproj" />
 </Solution>

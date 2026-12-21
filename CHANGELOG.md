@@ -4,6 +4,26 @@ All notable changes to mutate.net (the `dotnet-mutate` package). The format foll
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions are as NuGet shows them. Each release also has
 its own notes in [docs/release-notes](docs/release-notes).
 
+## [Unreleased]
+
+### Fixed
+
+- C#: verdicts could differ between runs of the same code and tests.
+  - A run stopped at its first failure went on in the warm test host while the next mutant was tested, so its tests
+    could fail, time out or use up the hit limit of a mutant that was not theirs. The host now ends a run before it
+    takes the next; one that does not stop within 2 seconds is replaced.
+  - Code that fills state the process keeps (a cache, a lazily loaded table) was tested only if the host had not run
+    it yet, and could leave a mutated value behind for later mutants. The coverage pass now runs each test twice to
+    find such code, and tests that pass only once per process; their mutants run in a fresh host. Expect the coverage
+    pass to take up to twice as long, and some mutants that wrongly survived to be killed.
+  - A mutant could be reported as killed because an earlier mutant had left the test host in a bad state. The killing
+    tests now run again in the same host with no mutant active, 25 kills at a time; if one fails, the host is replaced
+    and the mutants judged there since the last check are tested again.
+  - A slow run is no longer a timeout while its tests keep finishing, up to three times the time limit.
+  - The killing test in reports was picked at random among the failed ones; it is now the first by name.
+  - Verdicts saved by earlier versions (`mutate-cache.json`, `mutate-incremental.json`) may hold such results, so
+    they are ignored: the first run with this version tests every mutant again.
+
 ## [1.0.0-preview5] - 2026-12-21
 
 ### Added

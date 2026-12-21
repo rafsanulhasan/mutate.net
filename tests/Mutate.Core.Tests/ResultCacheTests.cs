@@ -205,9 +205,9 @@ public sealed class ResultCacheTests : IDisposable
 
     [Theory]
     [InlineData("""{ "version": 1, "entries": [] }""")]
-    [InlineData("""{ "version": 2, "tests": {}, "mutants": [ { "key": "0a", "status": "Survived", "tests": ["missing"] } ] }""")]
+    [InlineData("""{ "version": 3, "tests": {}, "mutants": [ { "key": "0a", "status": "Survived", "tests": ["missing"] } ] }""")]
     [InlineData("""[]""")]
-    [InlineData("""{ "version": 2, "mutants": [ { "key": "zz", "status": "Killed", "tests": [] } ] }""")]
+    [InlineData("""{ "version": 3, "mutants": [ { "key": "zz", "status": "Killed", "tests": [] } ] }""")]
     public void Old_or_damaged_files_and_entries_give_nothing(string json)
     {
         Assert.Equal(0, ResultCache.Parse(System.Text.Encoding.UTF8.GetBytes(json)).Count);

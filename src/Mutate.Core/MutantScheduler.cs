@@ -148,20 +148,42 @@ public static class MutantScheduler
         before = ResourceUse.Now();
         int done = 0;
         progress?.Report(new SchedulerProgress(0, jobs.Count, null));
-        await Parallel.ForEachAsync(
-            jobs,
+        await RunJobsAsync(jobs, rerun: false).ConfigureAwait(false);
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(cancellationToken).ConfigureAwait(false);
+        if (doubtful.Count > 0)
+        {
+            // Already counted as done, so the progress stays at the total.
+            await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true).ConfigureAwait(false);
+        }
+
+        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count - outOfTime, reused, outOfScope)
+        {
+            CoverageUse = coverageUse,
+            MutantUse = ResourceUse.Now() - before,
+            Untested = overMax + outOfTime,
+            IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime),
+        };
+
+        Task RunJobsAsync(List<Job> batch, bool rerun) => Parallel.ForEachAsync(
+            batch,
             new ParallelOptions { MaxDegreeOfParallelism = options.Concurrency, CancellationToken = cancellationToken },
             async (job, token) =>
             {
                 if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(budgetStart) >= budget)
                 {
                     MarkUntested(job.Mutant, $"{MutantBudget.ReasonPrefix} the --time-budget of {MutantBudget.FormatDuration(budget)} ran out before it started.");
+                    if (rerun)
+                    {
+                        // The verdict in doubt must not be reused either.
+                        options.Cache?.Record(job.Mutant, job.Covering);
+                    }
+
                     Interlocked.Increment(ref outOfTime);
                     return;
                 }
 
                 TimeSpan limit = TimeSpan.FromTicks((long)((job.BaselineTime + coverage.RunOverhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
-                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.Mutant.RunsOncePerProcess, job.HitLimit, token).ConfigureAwait(false);
+                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.FreshHost, job.HitLimit, token).ConfigureAwait(false);
                 job.Mutant.Status = result.Status;
                 job.Mutant.KillingTest = result.KillingTestId is { } killer && names.TryGetValue(killer, out string? name) ? name : result.KillingTestId;
                 job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
@@ -172,16 +194,8 @@ public static class MutantScheduler
                     _ => null,
                 };
                 options.Cache?.Record(job.Mutant, job.Covering);
-                progress?.Report(new SchedulerProgress(Interlocked.Increment(ref done), jobs.Count, job.Mutant));
-            }).ConfigureAwait(false);
-
-        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count - outOfTime, reused, outOfScope)
-        {
-            CoverageUse = coverageUse,
-            MutantUse = ResourceUse.Now() - before,
-            Untested = overMax + outOfTime,
-            IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime),
-        };
+                progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
+            });
     }
 
     /// <summary>
@@ -247,8 +261,8 @@ public static class MutantScheduler
     /// <summary>
     /// Pairs each pending mutant with the tests that reach it, fastest first, and marks the rest
     /// <see cref="MutantStatus.NoCoverage"/>. Mutants reached outside any test get every test. Longest jobs go
-    /// first so a slow mutant does not finish the run alone. A mutant that runs once per process and was reached at
-    /// all gets every test, in a fresh host.
+    /// first so a slow mutant does not finish the run alone. A mutant that runs once per process, or in code that
+    /// fills state the process keeps, and was reached at all gets every test, in a fresh host.
     /// </summary>
     internal static (List<Job> Jobs, int Reused, int OutOfScope) Plan(IReadOnlyList<Mutant> mutants, CoverageResult coverage, SchedulerOptions options)
     {
@@ -269,6 +283,7 @@ public static class MutantScheduler
         }
 
         var staticIds = new HashSet<int>(coverage.StaticMutantIds);
+        var processStateIds = new HashSet<int>(coverage.ProcessStateMutantIds);
         Dictionary<int, long>? hitCounts = HitCounts(coverage);
         var jobs = new List<Job>();
         foreach (Mutant mutant in mutants)
@@ -279,9 +294,10 @@ public static class MutantScheduler
             }
 
             bool reached = staticIds.Contains(mutant.Id) || byMutant.ContainsKey(mutant.Id);
+            bool oncePerProcess = mutant.RunsOncePerProcess || processStateIds.Contains(mutant.Id);
             // Code that runs once per process ran during whichever test touched its type first, so per-test
             // coverage says little about it: in a fresh process any test that touches the type runs it again.
-            IReadOnlyList<TestCoverage> tests = staticIds.Contains(mutant.Id) || (reached && mutant.RunsOncePerProcess)
+            IReadOnlyList<TestCoverage> tests = staticIds.Contains(mutant.Id) || (reached && oncePerProcess)
                 ? coverage.Tests
                 : byMutant.TryGetValue(mutant.Id, out List<TestCoverage>? covering) ? covering : [];
             mutant.CoveringTests = tests.Count;
@@ -320,7 +336,8 @@ public static class MutantScheduler
 
             TestCoverage[] ordered = [.. tests.OrderBy(t => t.Duration).ThenBy(t => t.TestId, StringComparer.Ordinal)];
             int hitLimit = hitCounts is null ? 0 : HitLimit(hitCounts.GetValueOrDefault(mutant.Id), options);
-            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered, hitLimit));
+            bool freshHost = oncePerProcess || tests.Any(t => !t.Repeatable);
+            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered, hitLimit, freshHost));
         }
 
         jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
@@ -372,5 +389,5 @@ public static class MutantScheduler
         }
     }
 
-    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, int HitLimit = 0);
+    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, int HitLimit = 0, bool FreshHost = false);
 }
