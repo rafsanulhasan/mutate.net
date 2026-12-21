@@ -42,7 +42,8 @@ public static class TestProjects
     /// </summary>
     public static async Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
-        var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-getProperty:TargetPath" };
+        // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path.
+        var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath" };
         args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
         (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
