@@ -9,6 +9,9 @@ public sealed record LoadedProject(string Name, string ProjectPath, string Assem
 {
     /// <summary>True when the compilation was rebuilt from cached inputs instead of an MSBuild load.</summary>
     public bool FromCache { get; init; }
+
+    /// <summary>The paths of the syntax trees that source generators produced (as in the compilation).</summary>
+    public IReadOnlySet<string> GeneratorOutput { get; init; } = new HashSet<string>();
 }
 
 /// <summary>
@@ -36,7 +39,12 @@ public static class ProjectLoader
         if (useCache && await InputsCache.TryReadAsync(fullPath, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false) is { } cached)
         {
             CSharpCompilation rebuilt = InputsCache.Rebuild(cached, cancellationToken);
-            return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, rebuilt, []) { FromCache = true };
+            var written = new HashSet<string>(cached.Sources, StringComparer.Ordinal);
+            return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, rebuilt, [])
+            {
+                FromCache = true,
+                GeneratorOutput = rebuilt.SyntaxTrees.Select(t => t.FilePath).Where(p => !written.Contains(p)).ToHashSet(StringComparer.Ordinal),
+            };
         }
 
         return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, session, cancellationToken).ConfigureAwait(false);
@@ -114,13 +122,25 @@ public static class ProjectLoader
             warnings.Add($"Could not save the project inputs cache: {exception.Message}");
         }
 
+        var generatorOutput = new HashSet<string>(StringComparer.Ordinal);
+        foreach (SourceGeneratedDocument generated in await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false))
+        {
+            if (generated.FilePath is { } path)
+            {
+                generatorOutput.Add(path);
+            }
+        }
+
         return new LoadedProject(
             project.Name,
             fullPath,
             project.AssemblyName,
             project.OutputFilePath,
             (CSharpCompilation)compilation,
-            warnings);
+            warnings)
+        {
+            GeneratorOutput = generatorOutput,
+        };
     }
 }
 

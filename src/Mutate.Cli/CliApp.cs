@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Reflection;
 using MutateNet.Core;
 using MutateNet.CSharp;
+using MutateNet.CSharp.Il;
 using MutateNet.Go;
 using MutateNet.JavaScript;
 using MutateNet.Python;
@@ -133,6 +134,9 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
+              --il <mode>               C#: off (default), generated (also mutate source-generated and other
+                                        generated code in IL, after the build) or all (mutate every method in IL
+                                        instead of in source). IL mutators are the il.* ids.
               --property <name=value>   MSBuild property used to load the project. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
                                         -f, --config-file). Default: {MutateConfig.FileName} if present, else
@@ -477,7 +481,14 @@ public static class CliApp
                 return UsageError;
             }
 
-            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configPath, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start), cancellationToken).ConfigureAwait(false);
+            string solutionIl = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
+            if (ParseIlMode(solutionIl) is not { } solutionIlMode)
+            {
+                error.WriteLine($"Unknown IL mutation mode '{solutionIl}'. Use off, generated or all.");
+                return UsageError;
+            }
+
+            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configPath, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode), cancellationToken).ConfigureAwait(false);
         }
 
         string? project = commandLine.Value("--project") is { } p ? Path.GetFullPath(p)
@@ -538,6 +549,13 @@ public static class CliApp
         if (jsEngine is not null and not (NodeEngine.Rust or NodeEngine.Babel))
         {
             error.WriteLine($"Unknown JavaScript engine '{jsEngine}'. Use rust or babel.");
+            return UsageError;
+        }
+
+        string ilValue = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
+        if (ParseIlMode(ilValue) is not { } ilMode)
+        {
+            error.WriteLine($"Unknown IL mutation mode '{ilValue}'. Use off, generated or all.");
             return UsageError;
         }
 
@@ -648,7 +666,7 @@ public static class CliApp
         }
         else
         {
-            module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache") };
+            module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache"), IlMutation = ilMode };
         }
 
         MutationBuildResult result = await steps.StepAsync(
@@ -658,6 +676,17 @@ public static class CliApp
         foreach (PhaseSample phase in result.Timings.Samples)
         {
             steps.Detail(TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
+        }
+
+        foreach (string warning in result.Warnings)
+        {
+            error.WriteLine($"warning: {warning}");
+        }
+
+        if (ilMode != IlMutationMode.Off)
+        {
+            Mutant[] ilMutants = [.. result.Mutants.Where(m => m.Origin == "il")];
+            output.WriteLine($"IL mutation ({ilValue}): {ilMutants.Length} mutants in {ilMutants.Select(m => m.FilePath).Distinct().Count()} files");
         }
 
         SchedulerResult? testing = null;
@@ -803,7 +832,7 @@ public static class CliApp
         }
 
         MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds);
-        List<string> reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken).ConfigureAwait(false);
+        List<string> reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken, ReadSourceOf(result)).ConfigureAwait(false);
 
         WriteSummary(output, result, report, thresholds, reportPaths, testing, Stopwatch.GetElapsedTime(start));
 
@@ -819,7 +848,8 @@ public static class CliApp
                 report,
                 output,
                 error,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken,
+                ReadSourceOf(result)).ConfigureAwait(false);
         }
 
         if (result.Errors.Count > 0)
@@ -956,8 +986,9 @@ public static class CliApp
     }
 
     /// <summary>Writes the report in every requested format and returns the paths written.</summary>
-    internal static async Task<List<string>> WriteReportsAsync(MutationReport report, IReadOnlyList<string> reporters, string outputDirectory, MutationThresholds thresholds, CancellationToken cancellationToken)
+    internal static async Task<List<string>> WriteReportsAsync(MutationReport report, IReadOnlyList<string> reporters, string outputDirectory, MutationThresholds thresholds, CancellationToken cancellationToken, Func<ReportProject, string, string?>? readSource = null)
     {
+        readSource ??= ReadSource;
         Directory.CreateDirectory(outputDirectory);
         var reportPaths = new List<string>();
         foreach (string reporter in reporters.Where(r => r != "dashboard"))
@@ -972,12 +1003,12 @@ public static class CliApp
             switch (reporter)
             {
                 case "html":
-                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, ReadSource, thresholds), cancellationToken).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, readSource, thresholds), cancellationToken).ConfigureAwait(false);
                     break;
                 case "stryker":
                     await using (FileStream stream = File.Create(path))
                     {
-                        await StrykerReport.Create(report, thresholds, ReadSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                        await StrykerReport.Create(report, thresholds, readSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
                     }
 
                     break;
@@ -1099,7 +1130,8 @@ public static class CliApp
         MutationReport report,
         TextWriter output,
         TextWriter error,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<ReportProject, string, string?>? readSource = null)
     {
         (DashboardTarget? target, string? problem) = await DashboardReporter.ResolveAsync(
             baseUrl, project, version, module, Environment.GetEnvironmentVariable, DashboardReporter.GitIn(projectDirectory), cancellationToken).ConfigureAwait(false);
@@ -1119,7 +1151,7 @@ public static class CliApp
         try
         {
             using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
-            string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, ReadSource, cancellationToken).ConfigureAwait(false);
+            string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, readSource ?? ReadSource, cancellationToken).ConfigureAwait(false);
             output.WriteLine($"Dashboard         {href ?? target.ReportUri.ToString()}");
         }
         catch (Exception ex) when (ex is HttpRequestException or DashboardUploadException or IOException
@@ -1295,6 +1327,18 @@ public static class CliApp
             }
         }
     }
+
+    /// <summary>Reads a report file from disk, or from the build when it is not on disk (source-generator output).</summary>
+    internal static Func<ReportProject, string, string?> ReadSourceOf(MutationBuildResult result) =>
+        (project, file) => result.SourceTexts.TryGetValue(file, out string? text) ? text : ReadSource(project, file);
+
+    internal static IlMutationMode? ParseIlMode(string value) => value switch
+    {
+        "off" or "none" or "false" => IlMutationMode.Off,
+        "generated" or "gen" => IlMutationMode.Generated,
+        "all" => IlMutationMode.All,
+        _ => null,
+    };
 
     internal static string? ReadSource(ReportProject project, string file)
     {

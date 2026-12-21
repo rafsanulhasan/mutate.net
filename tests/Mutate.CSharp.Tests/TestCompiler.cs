@@ -16,12 +16,15 @@ internal static class TestCompiler
             .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll")
             .Select(p => MetadataReference.CreateFromFile(p))]);
 
-    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs", string[]? preprocessorSymbols = null)
+    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs", string[]? preprocessorSymbols = null) =>
+        Compile([(source, path)], preprocessorSymbols);
+
+    public static CSharpCompilation Compile(IEnumerable<(string Source, string Path)> files, string[]? preprocessorSymbols = null)
     {
-        SyntaxTree tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: preprocessorSymbols), path);
+        var parseOptions = new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: preprocessorSymbols);
         var compilation = CSharpCompilation.Create(
             "Sample" + Guid.NewGuid().ToString("N"),
-            [tree],
+            [.. files.Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path, System.Text.Encoding.UTF8))],
             s_references.Value,
             new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
@@ -32,9 +35,13 @@ internal static class TestCompiler
     private static readonly ConditionalWeakTable<CSharpMutationResult, byte[]> s_assemblies = new();
 
     /// <summary>Mutates and emits (emitting is when compile errors are rolled back), keeping the assembly for <see cref="Load"/>.</summary>
-    public static CSharpMutationResult Mutate(string source, MutationFilter? filter = null, string[]? preprocessorSymbols = null)
+    public static CSharpMutationResult Mutate(string source, MutationFilter? filter = null, string[]? preprocessorSymbols = null) =>
+        Mutate(Compile(source, preprocessorSymbols: preprocessorSymbols), new CSharpMutationOptions { ProjectDirectory = null, Filter = filter ?? MutationFilter.All });
+
+    /// <summary>Mutates and emits a compilation with the given options (IL mutation included).</summary>
+    public static CSharpMutationResult Mutate(CSharpCompilation compilation, CSharpMutationOptions options)
     {
-        CSharpMutationResult result = MutationEngine.Mutate(Compile(source, preprocessorSymbols: preprocessorSymbols), new CSharpMutationOptions { ProjectDirectory = null, Filter = filter ?? MutationFilter.All }, cancellationToken: TestContext.Current.CancellationToken);
+        CSharpMutationResult result = MutationEngine.Mutate(compilation, options, cancellationToken: TestContext.Current.CancellationToken);
         using var pe = new MemoryStream();
         if (MutationEngine.Emit(result, pe, null, TestContext.Current.CancellationToken).Success)
         {

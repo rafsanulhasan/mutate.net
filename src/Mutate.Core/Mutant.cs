@@ -42,6 +42,12 @@ public sealed class Mutant
     /// </summary>
     public bool RunsOncePerProcess { get; init; }
 
+    /// <summary>
+    /// How the mutant was placed when not from source: <c>il</c> for a mutant placed in the compiled assembly's IL
+    /// (code with no hand-written source, such as source-generator output). Null for source mutants.
+    /// </summary>
+    public string? Origin { get; init; }
+
     /// <summary>The current outcome.</summary>
     public MutantStatus Status { get; set; }
 

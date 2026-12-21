@@ -50,15 +50,15 @@ internal sealed class FileFilter
             return false; // linked files belong to another project
         }
 
-        if (_include.Length > 0 && !_include.Any(g => g.IsMatch(relative)))
-        {
-            return false;
-        }
-
-        return !_exclude.Any(g => g.IsMatch(relative));
+        return IncludesPath(relative);
     }
 
-    private static bool IsGenerated(SyntaxTree tree, CancellationToken cancellationToken)
+    /// <summary>True when a path relative to the project matches the include globs and none of the exclude globs.</summary>
+    public bool IncludesPath(string relative) =>
+        (_include.Length == 0 || _include.Any(g => g.IsMatch(relative))) && !_exclude.Any(g => g.IsMatch(relative));
+
+    /// <summary>True for a file that is generated: under obj/, named like generated code, or marked &lt;auto-generated&gt;.</summary>
+    public static bool IsGenerated(SyntaxTree tree, CancellationToken cancellationToken)
     {
         string path = tree.FilePath.Replace('\\', '/');
         if (path.Contains("/obj/", StringComparison.OrdinalIgnoreCase)
