@@ -95,6 +95,53 @@ public sealed class MutantSchedulerTests
     }
 
     [Fact]
+    public async Task The_time_limit_includes_the_runners_fixed_cost_per_request()
+    {
+        Mutant[] mutants = [M(1)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 100, 1)], []) { RunOverhead = TimeSpan.FromMilliseconds(400) }, []);
+        var options = new SchedulerOptions { TimeoutFactor = 2, TimeoutBase = TimeSpan.FromSeconds(1) };
+
+        await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
+
+        // (100 + 400) * 2 + 1000: a suite that finds every test again per request is not cut short.
+        Assert.Equal(TimeSpan.FromMilliseconds(2000), runner.Calls[1].Timeout);
+    }
+
+    [Fact]
+    public async Task A_filter_that_leaves_no_test_is_an_error_not_a_run_without_tests()
+    {
+        Mutant[] mutants = [M(1)];
+        var runner = new FakeRunner(new CoverageResult([], []) { Discovered = 42 }, []);
+
+        NoTestsSelectedException ex = await Assert.ThrowsAsync<NoTestsSelectedException>(() =>
+            MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(42, ex.Discovered);
+        Assert.Empty(runner.Calls);
+    }
+
+    [Fact]
+    public async Task Progress_starts_when_the_mutants_start_and_counts_every_mutant()
+    {
+        Mutant[] mutants = [M(1), M(2), M(3)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 10, 1, 2, 3)], []), []);
+        var reports = new ConcurrentQueue<SchedulerProgress>();
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), new InlineProgress(reports.Enqueue), TestContext.Current.CancellationToken);
+
+        SchedulerProgress[] all = [.. reports];
+        Assert.Equal(4, all.Length);
+        Assert.Equal((0, 3), (all[0].Done, all[0].Total));
+        Assert.Null(all[0].Last);
+        Assert.Equal([1, 2, 3], all.Skip(1).Select(p => p.Done).Order());
+    }
+
+    private sealed class InlineProgress(Action<SchedulerProgress> report) : IProgress<SchedulerProgress>
+    {
+        public void Report(SchedulerProgress value) => report(value);
+    }
+
+    [Fact]
     public async Task The_hit_limit_scales_with_the_hits_of_the_coverage_pass()
     {
         Mutant[] mutants = [M(1), M(2), M(3)];

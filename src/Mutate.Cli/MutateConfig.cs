@@ -58,6 +58,12 @@ public sealed class MutateConfig
     /// <summary>Reports to write: json, html, markdown, stryker. Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 
+    /// <summary>
+    /// C#: run only the tests this selects, in <c>dotnet test --filter</c> syntax (FullyQualifiedName~Orders,
+    /// Category=Fast, ...) or as a comma-separated list of names with * wildcards.
+    /// </summary>
+    public string? TestFilter { get; set; }
+
     /// <summary>Only test mutants in files changed since this git ref (others keep cached verdicts or are ignored).</summary>
     public string? Since { get; set; }
 

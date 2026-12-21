@@ -5,13 +5,16 @@ namespace MutateNet.Mtp.Tests;
 /// <summary>End to end on samples/Calculator: warm server-mode hosts run the real xUnit v3 tests against the mutated assembly.</summary>
 public sealed class MtpTestRunnerTests(SampleFixture sample)
 {
-    private MtpTestRunner NewRunner(int concurrency = 1) => new(new MtpTestRunnerOptions
+    private MtpTestRunner NewRunner(int concurrency = 1, string? filter = null, int? batchSize = null, Action<CoverageProgress>? progress = null) => new(new MtpTestRunnerOptions
     {
         TestApplicationPath = sample.TestApplication,
         MutatedAssemblyPath = sample.MutatedAssembly,
         MutantCount = sample.Mutants.Count,
         WorkingDirectory = sample.NewWorkingDirectory(),
         Concurrency = concurrency,
+        TestFilter = filter is null ? null : TestFilter.Parse(filter),
+        CoverageBatchSize = batchSize,
+        CoverageProgress = progress,
     });
 
     private int MutantOn(int line, string replacement) =>
@@ -140,4 +143,120 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
         Assert.Equal(MutantStatus.Killed, fresh.Status);
         Assert.EndsWith("Limit_is_one_hundred", coverage.Tests.Single(t => t.TestId == fresh.KillingTestId).DisplayName, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Discovery_reads_the_names_and_traits_a_filter_needs()
+    {
+        await using MtpTestRunner runner = NewRunner();
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        DiscoveredTest add = runner.Tests.Values.Single(t => t.DisplayName.EndsWith("Add_adds", StringComparison.Ordinal));
+        Assert.Equal("Calculator.Tests.CalcTests", add.ClassName);
+        Assert.Equal("Add_adds", add.MethodName);
+        Assert.Equal("Calculator.Tests.CalcTests.Add_adds", add.FullyQualifiedName);
+        DiscoveredTest power = runner.Tests.Values.Single(t => t.MethodName == "Power_multiplies");
+        Assert.Contains(new KeyValuePair<string, string>("Category", "Slow"), power.Traits ?? []);
+    }
+
+    [Fact]
+    public async Task A_test_filter_runs_only_the_selected_tests_for_coverage_and_for_mutants()
+    {
+        var reports = new List<CoverageProgress>();
+        await using MtpTestRunner runner = NewRunner(filter: "FullyQualifiedName~Divide|Category=Slow", progress: reports.Add);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(["Divide_by_zero_throws", "Divide_divides", "Power_multiplies"], coverage.Tests.Select(t => t.DisplayName.Split('.')[^1]).Order(StringComparer.Ordinal));
+        Assert.Equal(7, coverage.Discovered);
+        Assert.Equal(3, runner.CoverageRequests);
+        Assert.Equal((0, 3, 7), (reports[0].Done, reports[0].Total, reports[0].Discovered));
+        Assert.Equal(3, reports[^1].Done);
+        // Add (line 5) is reached by no selected test, so the scheduler leaves it without coverage.
+        Assert.DoesNotContain(coverage.Tests.SelectMany(t => t.CoveredMutantIds), id => id == MutantOn(5, "-"));
+
+        // A mutant run gets the uids of selected tests only; asked for every test, the host runs just those.
+        int divide = MutantOn(9, "!=");
+        MutantRunResult killed = await runner.RunMutantAsync(divide, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.Equal(MutantStatus.Killed, killed.Status);
+        Assert.Contains(coverage.Tests, t => t.TestId == killed.KillingTestId);
+    }
+
+    [Fact]
+    public async Task A_test_filter_that_matches_nothing_reports_what_was_found()
+    {
+        await using MtpTestRunner runner = NewRunner(filter: "Category=NoSuchCategory");
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(coverage.Tests);
+        Assert.Equal(7, coverage.Discovered);
+        Assert.Equal(0, runner.CoverageRequests);
+        await Assert.ThrowsAsync<NoTestsSelectedException>(() =>
+            MutantScheduler.RunAsync([.. sample.Mutants.Select(Copy)], runner, new SchedulerOptions { Concurrency = 1 }, null, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Batched_coverage_makes_one_request_per_batch_and_keeps_every_mutant_and_hit()
+    {
+        await using MtpTestRunner exact = NewRunner();
+        await using MtpTestRunner batched = NewRunner(concurrency: 2, batchSize: 3);
+
+        CoverageResult one = await exact.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        CoverageResult many = await batched.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(7, exact.CoverageRequests);
+        Assert.Equal(3, batched.CoverageRequests);
+        // Uids differ between sandboxes; names do not.
+        Assert.Equal(one.Tests.Select(t => t.DisplayName).Order(StringComparer.Ordinal), many.Tests.Select(t => t.DisplayName).Order(StringComparer.Ordinal));
+        Assert.All(many.Tests, t => Assert.True(t.Passed, t.DisplayName));
+        // A test is attributed at least what it reaches itself: every mutant a test reaches still runs that test.
+        foreach (TestCoverage test in one.Tests)
+        {
+            TestCoverage same = many.Tests.Single(t => t.DisplayName == test.DisplayName);
+            Assert.Superset(new HashSet<int>(test.CoveredMutantIds), new HashSet<int>(same.CoveredMutantIds));
+        }
+
+        // The hit counts add up to the same totals, so hit limits do not change.
+        Assert.Equal(Totals(one).OrderBy(p => p.Key), Totals(many).OrderBy(p => p.Key));
+        Assert.True(many.RunOverhead >= TimeSpan.Zero);
+    }
+
+    [Theory]
+    [InlineData(7, 1)]
+    [InlineData(256, 1)]
+    [InlineData(257, 2)]
+    [InlineData(10_200, 40)]
+    [InlineData(1_000_000, 100)]
+    public void The_coverage_batch_grows_with_the_suite_so_the_requests_stay_few(int tests, int batch)
+    {
+        Assert.Equal(batch, MtpTestRunner.CoverageBatchSizeFor(tests));
+        Assert.True((tests + batch - 1) / batch <= Math.Max(MtpTestRunner.ExactCoverageLimit, tests / MtpTestRunner.MaxCoverageBatchSize + 1));
+    }
+
+    private static Dictionary<int, long> Totals(CoverageResult coverage)
+    {
+        var totals = new Dictionary<int, long>();
+        foreach (TestCoverage test in coverage.Tests.Where(t => t.HitCounts is not null))
+        {
+            for (int i = 0; i < test.CoveredMutantIds.Count; i++)
+            {
+                totals[test.CoveredMutantIds[i]] = totals.GetValueOrDefault(test.CoveredMutantIds[i]) + test.HitCounts![i];
+            }
+        }
+
+        return totals;
+    }
+
+    private static Mutant Copy(Mutant m) => new()
+    {
+        Id = m.Id,
+        Key = m.Key,
+        MutatorId = m.MutatorId,
+        Description = m.Description,
+        FilePath = m.FilePath,
+        Location = m.Location,
+        OriginalText = m.OriginalText,
+        ReplacementText = m.ReplacementText,
+        RunsOncePerProcess = m.RunsOncePerProcess,
+    };
 }

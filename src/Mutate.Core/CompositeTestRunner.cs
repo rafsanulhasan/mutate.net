@@ -33,7 +33,13 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners) : IT
             }
         }
 
-        return new CoverageResult(tests, [.. staticIds.Keys], counted ? [.. staticIds.Values] : null);
+        return new CoverageResult(tests, [.. staticIds.Keys], counted ? [.. staticIds.Values] : null)
+        {
+            // A project the filter left empty still counts what it found, so "matches none" names every test.
+            Discovered = results.Any(r => r.Discovered > 0) ? results.Sum(r => r.Discovered > 0 ? r.Discovered : r.Tests.Count) : 0,
+            // A mutant runs each project's tests in turn, so it pays every project's overhead.
+            RunOverhead = results.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.RunOverhead),
+        };
     }
 
     /// <inheritdoc />
