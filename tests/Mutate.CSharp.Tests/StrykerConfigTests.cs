@@ -38,7 +38,7 @@ public sealed class StrykerConfigTests : IDisposable
         StrykerConfig.ImportResult result = Import("""{ "stryker-config": { "project": "Shop.csproj" } }""");
 
         Assert.Equal("../../src/Shop/Shop.csproj", result.Config.Project);
-        Assert.Empty(result.Config.TestProjects);
+        Assert.Equal(["Shop.Tests.csproj"], result.Config.TestProjects);
         Assert.Empty(result.Notes);
     }
 
@@ -168,6 +168,155 @@ public sealed class StrykerConfigTests : IDisposable
         Assert.Equal("../src/Shop/Shop.csproj", orders.Project);
         Assert.Equal(["../tests/Shop.Tests/Shop.Tests.csproj"], orders.TestProjects);
         Assert.True(File.Exists(Path.Combine(target, "mutate.cart.json")));
+    }
+
+    private static async Task<StrykerConfig.ImportResult> ImportFileAsync(string configPath, string json, string workingDirectory)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
+        await File.WriteAllTextAsync(configPath, json, TestContext.Current.CancellationToken);
+
+        // What 'dotnet mutate run' does with a Stryker config: its paths are read from the working directory, and the
+        // result's paths are relative to it.
+        return await StrykerConfig.ImportAsync(configPath, TestContext.Current.CancellationToken, workingDirectory, workingDirectory);
+    }
+
+    [Fact]
+    public async Task Run_from_the_configs_own_folder_reads_its_paths_from_there()
+    {
+        StrykerConfig.ImportResult result = await ImportFileAsync(Path.Combine(TestsFolder, "stryker-config.json"), """
+            { "stryker-config": { "project": "../../src/Shop/Shop.csproj", "test-projects": ["./Shop.Tests.csproj"], "mutate": ["Orders/**/*.cs"] } }
+            """, TestsFolder);
+
+        Assert.Equal("../../src/Shop/Shop.csproj", result.Config.Project);
+        Assert.Equal(["Shop.Tests.csproj"], result.Config.TestProjects);
+        Assert.Equal(["Orders/**/*.cs"], result.Config.Mutate);
+        Assert.Empty(result.Notes);
+    }
+
+    [Fact]
+    public async Task Run_from_a_parent_folder_with_the_config_in_a_subfolder_reads_paths_from_the_working_directory()
+    {
+        // As with 'dotnet stryker -f build/stryker/stryker-config.json' run from the repository root: every path is
+        // from the root, none from build/stryker.
+        File.WriteAllText(Path.Combine(_root, "Shop.sln"), """
+            Microsoft Visual Studio Solution File, Format Version 12.00
+            Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shop", "src\Shop\Shop.csproj", "{11111111-1111-1111-1111-111111111111}"
+            EndProject
+            Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Shop.Tests", "tests\Shop.Tests\Shop.Tests.csproj", "{22222222-2222-2222-2222-222222222222}"
+            EndProject
+            """);
+        StrykerConfig.ImportResult result = await ImportFileAsync(Path.Combine(_root, "build", "stryker", "stryker-config.json"), """
+            {
+              "stryker-config": {
+                "solution": "Shop.sln",
+                "project": "src/Shop/Shop.csproj",
+                "test-projects": ["tests/Shop.Tests/Shop.Tests.csproj", "tests\\Shop.Tests"],
+                "mutate": ["**/*.cs", "!**/Migrations/*.cs"]
+              }
+            }
+            """, _root);
+
+        Assert.Equal("src/Shop/Shop.csproj", result.Config.Project);
+        Assert.Equal(["tests/Shop.Tests/Shop.Tests.csproj"], result.Config.TestProjects);
+        Assert.Equal(["**/*.cs", "!**/Migrations/*.cs"], result.Config.Mutate);
+        Assert.DoesNotContain(result.Notes, n => n.Contains("not found", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Paths_meant_for_the_working_directory_are_not_read_from_the_configs_folder()
+    {
+        // The same config run from its own folder: Stryker would not find these paths, and neither does mutate.net.
+        StrykerConfig.ImportResult result = await ImportFileAsync(Path.Combine(_root, "build", "stryker", "stryker-config.json"), """
+            { "stryker-config": { "test-projects": ["tests/Shop.Tests/Shop.Tests.csproj"] } }
+            """, Path.Combine(_root, "build", "stryker"));
+
+        Assert.Empty(result.Config.TestProjects);
+        Assert.Contains(result.Notes, n => n.StartsWith("test-projects: tests/Shop.Tests/Shop.Tests.csproj was not found", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_bare_project_name_is_searched_for_like_stryker_does()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "src", "Billing"));
+        File.WriteAllText(Path.Combine(_root, "src", "Billing", "Billing.csproj"), """<Project Sdk="Microsoft.NET.Sdk" />""");
+        File.WriteAllText(Path.Combine(_root, "src", "Shop", "Shop.csproj"), """
+            <Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="..\Billing\Billing.csproj" /></ItemGroup></Project>
+            """);
+
+        // Referenced by the test project: found by name. Not referenced: found under the base path.
+        StrykerConfig.ImportResult shop = await ImportFileAsync(Path.Combine(_root, "stryker-config.json"), """
+            { "stryker-config": { "project": "Shop.csproj", "test-projects": ["tests/Shop.Tests"] } }
+            """, _root);
+        StrykerConfig.ImportResult billing = await ImportFileAsync(Path.Combine(_root, "stryker-config.json"), """
+            { "stryker-config": { "project": "billing", "test-projects": ["tests/Shop.Tests"] } }
+            """, _root);
+
+        Assert.Equal("src/Shop/Shop.csproj", shop.Config.Project);
+        Assert.Equal(["tests/Shop.Tests/Shop.Tests.csproj"], shop.Config.TestProjects);
+        Assert.Equal("src/Billing/Billing.csproj", billing.Config.Project);
+        Assert.Empty(billing.Notes);
+    }
+
+    [Fact]
+    public async Task With_test_projects_and_no_project_the_project_in_the_working_directory_is_mutated()
+    {
+        StrykerConfig.ImportResult result = await ImportFileAsync(Path.Combine(_root, "src", "Shop", "stryker-config.json"), """
+            { "stryker-config": { "test-projects": ["../../tests/Shop.Tests/Shop.Tests.csproj"] } }
+            """, Path.Combine(_root, "src", "Shop"));
+
+        Assert.Equal("Shop.csproj", result.Config.Project);
+        Assert.Equal(["../../tests/Shop.Tests/Shop.Tests.csproj"], result.Config.TestProjects);
+    }
+
+    [Fact]
+    public async Task Migrate_assumes_stryker_ran_in_the_configs_folder()
+    {
+        string config = Path.Combine(TestsFolder, "stryker-config.json");
+        File.WriteAllText(config, """{ "stryker-config": { "project": "Shop.csproj", "test-projects": ["Shop.Tests.csproj"] } }""");
+        var output = new StringWriter();
+
+        int exit = await CliApp.RunAsync(["migrate", "--source", config], "dotnet mutate", output, new StringWriter(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliApp.Success, exit);
+        MutateConfig migrated = await MutateConfig.ReadAsync(Path.Combine(TestsFolder, "mutate.json"), TestContext.Current.CancellationToken);
+        Assert.Equal("../../src/Shop/Shop.csproj", migrated.Project);
+        Assert.Equal(["Shop.Tests.csproj"], migrated.TestProjects);
+    }
+
+    [Fact]
+    public async Task Migrate_with_a_base_path_reads_the_paths_from_there_and_writes_them_for_the_target()
+    {
+        // Stryker ran from the repository root with -f build/stryker/stryker-config.json.
+        string config = Path.Combine(_root, "build", "stryker", "stryker-config.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+        File.WriteAllText(config, """{ "stryker-config": { "project": "src/Shop/Shop.csproj", "test-projects": ["tests/Shop.Tests/Shop.Tests.csproj"] } }""");
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        int exit = await CliApp.RunAsync(["migrate", "--source", config, "--base-path", _root], "dotnet mutate", output, error, TestContext.Current.CancellationToken);
+        int missing = await CliApp.RunAsync(["migrate", "--source", config, "--base-path", Path.Combine(_root, "nowhere"), "--force"], "dotnet mutate", new StringWriter(), new StringWriter(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliApp.Success, exit);
+        Assert.Equal(CliApp.UsageError, missing);
+        MutateConfig migrated = await MutateConfig.ReadAsync(Path.Combine(_root, "build", "stryker", "mutate.json"), TestContext.Current.CancellationToken);
+        Assert.Equal("../../src/Shop/Shop.csproj", migrated.Project);
+        Assert.Equal(["../../tests/Shop.Tests/Shop.Tests.csproj"], migrated.TestProjects);
+        Assert.DoesNotContain("note:", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Migrate_without_a_base_path_notes_paths_it_cannot_find_from_the_configs_folder()
+    {
+        string config = Path.Combine(_root, "build", "stryker", "stryker-config.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(config)!);
+        File.WriteAllText(config, """{ "stryker-config": { "test-projects": ["tests/Shop.Tests/Shop.Tests.csproj"] } }""");
+        var output = new StringWriter();
+
+        int exit = await CliApp.RunAsync(["migrate", "--source", config], "dotnet mutate", output, new StringWriter(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliApp.Success, exit);
+        Assert.Contains("note: test-projects: tests/Shop.Tests/Shop.Tests.csproj was not found", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("--base-path", output.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
