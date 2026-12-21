@@ -55,11 +55,13 @@ public static class ReportFormats
     /// A single self-contained HTML page: the score, then each file's source with every mutated line marked by
     /// its worst outcome, and the mutants on that line listed beneath it. <paramref name="readSource"/> returns a
     /// file's text by its path in the report (null when it cannot be read; the mutants are then listed alone).
+    /// Scores are coloured by <paramref name="thresholds"/> (default: high 80, low 60).
     /// </summary>
-    public static string Html(MutationReport report, Func<ReportProject, string, string?> readSource)
+    public static string Html(MutationReport report, Func<ReportProject, string, string?> readSource, MutationThresholds? thresholds = null)
     {
         ArgumentNullException.ThrowIfNull(report);
         ArgumentNullException.ThrowIfNull(readSource);
+        thresholds ??= MutationThresholds.Default;
         MutationScore score = report.Score;
         var html = new StringBuilder();
         html.AppendLine("<!DOCTYPE html>");
@@ -69,8 +71,8 @@ public static class ReportFormats
         html.AppendLine("<header><h1>Mutation report</h1>");
         html.AppendLine(s_invariant, $"<p class=\"meta\">mutate.net {E(report.ToolVersion)} · {report.StartedAt.ToString("yyyy-MM-dd HH:mm", s_invariant)} UTC · {(report.EndedAt - report.StartedAt).TotalSeconds:0.0} s</p>");
         html.AppendLine("<div class=\"tiles\">");
-        Tile(html, "Score", Percent(score.Score), "score");
-        Tile(html, "Covered code", Percent(score.CoveredScore), "score");
+        Tile(html, "Score", Percent(score.Score), Level("score", thresholds.Classify(score.Score)));
+        Tile(html, "Covered code", Percent(score.CoveredScore), Level("score", thresholds.Classify(score.CoveredScore)));
         Tile(html, "Killed", score.Killed, "killed");
         Tile(html, "Survived", score.Survived, "survived");
         Tile(html, "Timeout", score.Timeout, "timeout");
@@ -87,7 +89,7 @@ public static class ReportFormats
                 MutationScore fileScore = MutationScore.From(file.Mutants);
                 bool hasSurvivors = fileScore.Survived > 0;
                 html.AppendLine(s_invariant, $"<details class=\"file\" data-survivors=\"{(hasSurvivors ? "yes" : "no")}\"{(hasSurvivors ? " open" : "")}>");
-                html.AppendLine(s_invariant, $"<summary><span class=\"path\">{E(file.Path)}</span><span class=\"fscore\">{E(Percent(fileScore.Score))}</span><span class=\"counts\">{fileScore.Killed} killed · {fileScore.Survived} survived · {fileScore.NoCoverage} no coverage · {file.Mutants.Count} total</span></summary>");
+                html.AppendLine(s_invariant, $"<summary><span class=\"path\">{E(file.Path)}</span><span class=\"{Level("fscore", thresholds.Classify(fileScore.Score))}\">{E(Percent(fileScore.Score))}</span><span class=\"counts\">{fileScore.Killed} killed · {fileScore.Survived} survived · {fileScore.NoCoverage} no coverage · {file.Mutants.Count} total</span></summary>");
                 WriteFile(html, file, readSource(project, file.Path));
                 html.AppendLine("</details>");
             }
@@ -191,6 +193,8 @@ public static class ReportFormats
     private static void Tile(StringBuilder html, string label, object value, string kind) =>
         html.AppendLine(s_invariant, $"<div class=\"tile {kind}\"><span class=\"value\">{E(Convert.ToString(value, s_invariant) ?? "")}</span><span class=\"label\">{E(label)}</span></div>");
 
+    private static string Level(string kind, string? level) => level is null ? kind : kind + " " + level;
+
     private static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", s_invariant) + "%";
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).Replace("`", "'", StringComparison.Ordinal).ReplaceLineEndings(" ");
@@ -216,6 +220,8 @@ public static class ReportFormats
         .tile .label { color: var(--muted); font-size: 13px; }
         .tile.killed .value { color: var(--killed); } .tile.survived .value { color: var(--survived); }
         .tile.timeout .value { color: var(--timeout); } .tile.nocoverage .value { color: var(--nocoverage); }
+        .score.good .value, .fscore.good { color: var(--killed); } .score.warning .value, .fscore.warning { color: var(--timeout); }
+        .score.danger .value, .fscore.danger { color: var(--survived); }
         .filter { display: inline-block; margin-top: 12px; color: var(--muted); font-size: 14px; }
         details.file { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; overflow: hidden; }
         summary { cursor: pointer; padding: 10px 14px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }

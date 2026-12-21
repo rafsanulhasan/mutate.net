@@ -67,7 +67,9 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | `test-projects`, `test-project` | `testProjects` | Without it, the one `.csproj` in the config's folder, as in Stryker. |
 | `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` line spans are dropped (the whole file is mutated). |
 | `ignore-mutations` | `excludeMutators` | Stryker mutator names map to mutate.net ids; see below. |
-| `reporters` | `reporters` | `html`, `json`, `markdown` kept; `all` is all three; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary). |
+| `reporters` | `reporters` | `html`, `markdown` kept; `json` becomes `json` and `stryker` (Stryker's `json` reporter writes the mutation-testing-report-schema file, which mutate.net's `stryker` reporter writes as `mutation-report.json`); `all` is all four; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary). |
+| `thresholds` (`high`, `low`, `break`) | `thresholds` | Same numbers and defaults (80, 60, 0). A score below `break` exits with code 3 (Stryker uses 1). `break` may be above `low`. |
+| `break-at` | `thresholds.break` | Also `--break-at`/`-b` on the command line. |
 | `concurrency` | `concurrency` | Test hosts at once. |
 | `additional-timeout` | `timeoutMs` | Milliseconds added to every mutant's time limit. |
 | `configuration` | `msBuildProperties.Configuration` | |
@@ -106,7 +108,6 @@ dotnet mutate --config ../mutate/mutate.orders.json
 
 These are dropped, each with a note:
 
-- `thresholds` and `break-at`: no exit code for a low score yet. Check the score in CI from `mutate-report.json`.
 - `ignore-methods`: use `excludeMutators`, or a `// mutate-disable-next-line <ids> -- reason` comment.
 - `mutation-level`: mutate.net runs every mutator that is not excluded.
 - `test-case-filter`, `disable-bail`, `disable-mix-mutants`, `break-on-initial-test-failure`: mutate.net always
@@ -118,7 +119,8 @@ These are dropped, each with a note:
 
 ## 6. Differences to expect
 
-- Output goes to `.mutate` (`mutate-report.html`, `mutate-report.json`) instead of `StrykerOutput`.
+- Output goes to `.mutate` (`mutate-report.html`, `mutate-report.json`, and `mutation-report.json` with the
+  `stryker` reporter) instead of `StrykerOutput`.
 - Mutant counts are counted differently. Stryker's "N mutants created" includes mutants it then drops: those that
   do not compile (`CompileError`) and block removals that repeat a statement removal (`Ignored`, "Removed by block
   already covered filter"). mutate.net does not create the duplicates and reports compile errors apart, so compare

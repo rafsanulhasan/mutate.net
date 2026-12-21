@@ -36,6 +36,9 @@ internal sealed class CommandLine
         ["--python-coverage"] = "--python-coverage",
         ["--source"] = "--source", ["-s"] = "--source",
         ["--target"] = "--target",
+        ["--threshold-high"] = "--threshold-high",
+        ["--threshold-low"] = "--threshold-low",
+        ["--break-at"] = "--break-at", ["-b"] = "--break-at",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)

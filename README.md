@@ -57,7 +57,9 @@ Report            samples/Calculator/.mutate/mutate-report.json
 ```
 
 Test projects are found automatically (the projects that reference the one being mutated) or given with
-`--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown` picks the formats) and
+`--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown,stryker` picks the formats;
+`stryker` writes `mutation-report.json` in Stryker's [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema),
+for any language, so Stryker's HTML viewer, dashboard and other tools can read it) and
 a result cache: the next run reuses a mutant's verdict when the mutant and the tests that cover it are
 unchanged, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
 the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
@@ -92,6 +94,10 @@ cd samples/python-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
+Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) colour the
+score in the reports, and `--break-at <score>` (`-b`; default 0, off) makes a run whose mutation score is below it
+exit with code 3. Exit codes: 0 success, 1 the run failed, 2 bad arguments, 3 score below `--break-at`.
+
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs).
 Run with `--help` for every option. Options can also come from `mutate.json`, or from another file given with
 `--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins.
@@ -107,7 +113,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "concurrency": 4,
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
-  "reporters": ["json", "html", "markdown"],
+  "reporters": ["json", "html", "markdown", "stryker"],
+  "thresholds": { "high": 80, "low": 60, "break": 50 },
   "since": "main",
   "testRunner": "vitest",
   "jsEngine": "rust",
@@ -128,7 +135,7 @@ dotnet mutate -c stryker-config.orders.json
 ```
 
 To convert them for good, `migrate` writes a `mutate.json` per Stryker file and prints a note for each setting that
-was changed or dropped (thresholds, ignore-methods, mutation-level, dashboard and a few others have no counterpart yet):
+was changed or dropped (ignore-methods, mutation-level, dashboard and a few others have no counterpart yet):
 
 ```powershell
 dotnet mutate migrate                                    # stryker-config.json -> mutate.json, same folder

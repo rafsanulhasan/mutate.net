@@ -192,14 +192,19 @@ public static class StrykerConfig
             switch (name)
             {
                 case "html" or "json" or "markdown":
-                    if (!config.Reporters.Contains(name))
+                    // Stryker's json reporter writes the mutation-testing-report-schema file: that is the stryker
+                    // reporter here; mutate.net's own json report comes too.
+                    foreach (string mapped in name == "json" ? (string[])["json", "stryker"] : [name])
                     {
-                        config.Reporters.Add(name);
+                        if (!config.Reporters.Contains(mapped))
+                        {
+                            config.Reporters.Add(mapped);
+                        }
                     }
 
                     break;
                 case "all":
-                    config.Reporters = ["json", "html", "markdown"];
+                    config.Reporters = ["json", "html", "markdown", "stryker"];
                     break;
                 case "progress" or "dots" or "cleartext" or "cleartexttree":
                     // Console output: mutate.net always prints its own summary.
@@ -212,7 +217,7 @@ public static class StrykerConfig
 
         if (dropped.Count > 0)
         {
-            notes.Add($"reporters: {string.Join(", ", dropped)} not supported (mutate.net writes json, html and markdown).");
+            notes.Add($"reporters: {string.Join(", ", dropped)} not supported (mutate.net writes json, html, markdown and stryker).");
         }
 
         // Numbers and build settings.
@@ -234,6 +239,23 @@ public static class StrykerConfig
         if (String(settings, "target-framework") is { } framework)
         {
             config.MSBuildProperties["TargetFramework"] = framework;
+        }
+
+        // Thresholds: the same three numbers; break-at (the command-line name) is taken as thresholds.break.
+        if (TryGet(settings, "thresholds", out JsonElement thresholds) && thresholds.ValueKind == JsonValueKind.Object)
+        {
+            config.Thresholds = new ThresholdsConfig
+            {
+                High = Number(thresholds, "high"),
+                Low = Number(thresholds, "low"),
+                Break = Number(thresholds, "break"),
+            };
+        }
+
+        if (Number(settings, "break-at") is double breakAt)
+        {
+            config.Thresholds ??= new ThresholdsConfig();
+            config.Thresholds.Break = breakAt;
         }
 
         // Incremental runs: since.target (or since: true, which compares with master in Stryker).
@@ -271,8 +293,6 @@ public static class StrykerConfig
         ("coverage-analysis", "mutate.net always records per-test coverage. Dropped."),
         ("mutation-level", "mutate.net has no levels and runs every mutator not excluded. Dropped."),
         ("ignore-methods", "not supported yet; use exclude-mutators or // mutate-disable-next-line comments. Dropped."),
-        ("thresholds", "not supported yet (no exit code for a low score). Dropped."),
-        ("break-at", "not supported yet. Dropped."),
         ("test-case-filter", "not supported. Dropped."),
         ("disable-bail", "mutate.net stops at the first failing test. Dropped."),
         ("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped."),
@@ -398,6 +418,12 @@ public static class StrykerConfig
         !TryGet(element, name, out JsonElement value) ? null
         : value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int n) ? n
         : value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed
+        : null;
+
+    private static double? Number(JsonElement element, string name) =>
+        !TryGet(element, name, out JsonElement value) ? null
+        : value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double n) ? n
+        : value.ValueKind == JsonValueKind.String && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) ? parsed
         : null;
 
     private static List<string> Strings(JsonElement element, string name)

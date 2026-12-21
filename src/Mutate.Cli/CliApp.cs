@@ -23,6 +23,9 @@ public static class CliApp
     /// <summary>Exit code for bad arguments.</summary>
     public const int UsageError = 2;
 
+    /// <summary>Exit code when the run finished but the mutation score is below the break threshold.</summary>
+    public const int ScoreBelowBreak = 3;
+
     /// <summary>The tool's version, written the way NuGet shows the package's version.</summary>
     public static string Version { get; } =
         NormalizeVersion(typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0");
@@ -139,7 +142,11 @@ public static class CliApp
           -v, --verbose                 Stamp each line with the time since start and show each step's details:
                                         tool start-up, config, projects, the dotnet build command and its output,
                                         and load phases. Without it, steps over 2 s still print their time.
-          -r, --reporter <names>        json, html, markdown; comma-separated or repeated (default: json,html).
+          -r, --reporter <names>        json, html, markdown, stryker (mutation-report.json in Stryker's schema);
+                                        comma-separated or repeated (default: json,html).
+              --threshold-high <score>  Scores at or above this are good (default: 80).
+              --threshold-low <score>   Scores at or above this are a warning, below it bad (default: 60).
+          -b, --break-at <score>        Exit with code 3 when the mutation score is below this (default: 0, never).
 
         Options for list-mutators:
               --language <name>         csharp (default), javascript, rust, go or python.
@@ -147,6 +154,8 @@ public static class CliApp
         Other options:
           -h, --help                    Show this help.
               --version                 Show the version.
+
+        Exit codes: 0 success, 1 the run failed, 2 bad arguments, 3 the score is below --break-at.
 
         C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
         JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
@@ -475,11 +484,18 @@ public static class CliApp
             reporters = ["json", "html"];
         }
 
-        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown")) is { } unknownReporter)
+        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker")) is { } unknownReporter)
         {
-            error.WriteLine($"Unknown reporter '{unknownReporter}'. Use json, html or markdown.");
+            error.WriteLine($"Unknown reporter '{unknownReporter}'. Use json, html, markdown or stryker.");
             return UsageError;
         }
+
+        if (ResolveThresholds(commandLine, config, out string? thresholdError) is not { } thresholds)
+        {
+            error.WriteLine(thresholdError);
+            return UsageError;
+        }
+
         var schedulerOptions = new SchedulerOptions
         {
             Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
@@ -715,11 +731,24 @@ public static class CliApp
         var reportPaths = new List<string>();
         foreach (string reporter in reporters)
         {
-            string path = Path.Combine(outputDirectory, reporter switch { "html" => "mutate-report.html", "markdown" => "mutate-report.md", _ => "mutate-report.json" });
+            string path = Path.Combine(outputDirectory, reporter switch
+            {
+                "html" => "mutate-report.html",
+                "markdown" => "mutate-report.md",
+                "stryker" => StrykerReport.FileName,
+                _ => "mutate-report.json",
+            });
             switch (reporter)
             {
                 case "html":
-                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, ReadSource), cancellationToken).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, ReadSource, thresholds), cancellationToken).ConfigureAwait(false);
+                    break;
+                case "stryker":
+                    await using (FileStream stream = File.Create(path))
+                    {
+                        await StrykerReport.Create(report, thresholds, ReadSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                    }
+
                     break;
                 case "markdown":
                     await File.WriteAllTextAsync(path, ReportFormats.Markdown(report), cancellationToken).ConfigureAwait(false);
@@ -748,7 +777,27 @@ public static class CliApp
             return Failure;
         }
 
+        if (thresholds.Breaks(report.Score.Score))
+        {
+            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {thresholds.Break}%. Exiting with code {ScoreBelowBreak}."));
+            return ScoreBelowBreak;
+        }
+
         return Success;
+    }
+
+    /// <summary>
+    /// The thresholds for a run: the command line over mutate.json over Stryker's defaults (high 80, low 60, break 0).
+    /// Null, with the reason, when they are out of range or out of order.
+    /// </summary>
+    internal static MutationThresholds? ResolveThresholds(CommandLine commandLine, MutateConfig config, out string? error)
+    {
+        var thresholds = new MutationThresholds(
+            ParseDouble(commandLine.Value("--threshold-high")) ?? config.Thresholds?.High ?? MutationThresholds.Default.High,
+            ParseDouble(commandLine.Value("--threshold-low")) ?? config.Thresholds?.Low ?? MutationThresholds.Default.Low,
+            ParseDouble(commandLine.Value("--break-at")) ?? config.Thresholds?.Break ?? MutationThresholds.Default.Break);
+        error = thresholds.Validate() is { } reason ? $"{reason} (--threshold-high, --threshold-low, --break-at, or \"thresholds\" in {MutateConfig.FileName})" : null;
+        return error is null ? thresholds : null;
     }
 
     private static IReadOnlyList<string> FindTestProjects(string project, StepReporter steps)
