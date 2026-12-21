@@ -159,9 +159,16 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(_options.CoverageFile, cancellationToken).ConfigureAwait(false));
         var tests = new List<TestCoverage>();
+        var fingerprints = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (JsonElement test in document.RootElement.GetProperty("tests").EnumerateArray())
         {
             string id = test.GetProperty("id").GetString()!;
+            string file = TestFile(id);
+            if (!fingerprints.TryGetValue(file, out string? fingerprint))
+            {
+                fingerprints[file] = fingerprint = Fingerprint(Path.Combine(directory, file));
+            }
+
             int[]? counts = Ints(test, "counts");
             if (counts is not null)
             {
@@ -174,6 +181,7 @@ public sealed partial class PythonTestRunner : ITestRunner
                 test.GetProperty("passed").GetBoolean(),
                 TimeSpan.FromSeconds(test.GetProperty("duration").GetDouble()),
                 [.. test.GetProperty("hits").EnumerateArray().Select(h => h.GetInt32())],
+                fingerprint,
                 HitCounts: counts));
         }
 
@@ -476,6 +484,29 @@ public sealed partial class PythonTestRunner : ITestRunner
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    /// <summary>The file part of a pytest node id (<c>tests/test_calc.py::TestX::test_y</c>), relative to the rootdir.</summary>
+    internal static string TestFile(string nodeId)
+    {
+        int separator = nodeId.IndexOf("::", StringComparison.Ordinal);
+        return separator < 0 ? nodeId : nodeId[..separator];
+    }
+
+    /// <summary>
+    /// A hash of a test file's text, so a cached verdict is reused only while the file that declares the test is
+    /// unchanged (as for JavaScript); null when it cannot be read, which makes the mutant run again.
+    /// </summary>
+    private static string? Fingerprint(string file)
+    {
+        try
+        {
+            return File.Exists(file) ? ResultCache.HashText(File.ReadAllText(file)) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
     }
 
     private static string Tail(string text)

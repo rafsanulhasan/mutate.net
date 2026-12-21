@@ -193,10 +193,11 @@ public static class MutantScheduler
                 continue;
             }
 
-            if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest))
+            if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest, out string? reason))
             {
                 mutant.Status = status;
                 mutant.KillingTest = killingTest;
+                mutant.StatusReason = reason;
                 mutant.Reused = true;
                 reused++;
                 continue;

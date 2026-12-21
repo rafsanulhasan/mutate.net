@@ -1,0 +1,218 @@
+# Incremental file
+
+`--incremental` keeps mutation verdicts in a portable file, `mutate-incremental.json`, that you commit to the
+repository or keep in a CI cache. A later run on any machine, in any folder (a fresh clone, a CI runner), reuses
+each verdict whose mutant and covering tests are unchanged and tests only the rest. It is mutate.net's answer to
+Stryker.NET's `--with-baseline` (a baseline report stored per branch) and StrykerJS's `--incremental` with
+`incrementalFile` (`reports/stryker-incremental.json`).
+
+```powershell
+dotnet mutate --incremental                    # read and update mutate-incremental.json
+dotnet mutate --incremental-file ci/mutants.json
+dotnet mutate --incremental --force            # retest everything, then write a fresh file
+```
+
+```json
+{
+  "incremental": true,
+  "incrementalFile": "mutate-incremental.json"
+}
+```
+
+| Option | mutate.json | Meaning |
+| --- | --- | --- |
+| `--incremental` | `"incremental": true` | Read the incremental file before testing and write it after. Off by default. |
+| `--no-incremental` | `"incremental": false` | Turn it off for one run when mutate.json turns it on. |
+| `--incremental-file <path>` | `"incrementalFile": "<path>"` | Where the file is. Turns incremental on. A command-line path is relative to the current folder; a mutate.json path, to mutate.json. |
+| `--force` | | Reuse nothing: test every mutant, and still write a fresh result cache and incremental file. |
+| `--no-result-cache` | | Reuse nothing and write nothing. Not allowed with `--incremental`. |
+
+**Default location.** `mutate-incremental.json` beside `mutate.json` (or in the current folder when there is
+none), not in the output folder. The output folder (`.mutate`) holds the mutated assembly, sandboxes and reports:
+it is usually git-ignored and wiped by clean builds, so a file you mean to commit or cache must not live there.
+StrykerJS puts its file in `reports/` for the same reason its reports live there; you can do the same with
+`--incremental-file reports/mutate-incremental.json`.
+
+The run prints what it reused:
+
+```
+Incremental file: mutate-incremental.json has 30 verdicts; 1 of 2 mutated files changed since it was written
+...
+Incremental file: wrote mutate-incremental.json: 29 verdicts reused, 1 tested
+Tests     7, 1 mutants tested, 29 reused from earlier runs
+```
+
+Each mutant in `mutate-report.json` has `"reused": true` when its verdict came from an earlier run; the HTML report
+marks it "reused from an earlier run", and the Markdown report counts reused verdicts under the score table.
+
+## When a verdict is reused
+
+Exactly as for the [result cache](milestones/m3.md#result-cache): a mutant's verdict is reused when
+
+1. its **mutant key** is in the file. The key ([MutantKey](../src/Mutate.Core/MutantKey.cs)) is the fingerprint
+   of the mutated code region: a hash of the file's project-relative path, the enclosing member's path and its
+   tokens (whitespace and comments ignored), the mutator and the mutant's position inside the member. Every
+   language computes it the same way. Editing the member gives its mutants new keys, so they are tested again;
+   editing another member, or reformatting, leaves them alone;
+2. the **same tests** cover it now (by full test name, from this run's coverage pass); and
+3. each covering test has the **same fingerprint** as when the verdict was recorded.
+
+Test fingerprints per language:
+
+| Language | A test's fingerprint |
+| --- | --- |
+| C# | The tokens of the class that declares the test (trivia ignored), found from the source location the test framework reports ([TestFingerprints](../src/Mutate.CSharp/TestFingerprints.cs)). |
+| JavaScript/TypeScript | The text of the test file. |
+| Python | The text of the test file (the part of the pytest node id before `::`). |
+| Go | The names and text of the package's `_test.go` files. |
+| Rust | None yet: Rust verdicts are always tested again, in the result cache and in the incremental file alike. |
+
+Text fingerprints normalize line endings, so a Windows checkout with CRLF and a Linux one with LF agree. A test
+without a fingerprint (its source was not found) makes its mutants run again.
+
+Kills, survivors and hit-limit timeouts (an endless loop caught by counting how often the mutant's code ran) are
+recorded. Timeouts by the clock and runtime errors depend on the machine and its load, so they are always tested
+again, as are mutants with no coverage, which take no test time anyway. The coverage pass itself runs every time:
+it is what tells mutate.net which tests cover each mutant now.
+
+**Known limit**, shared with the result cache: the key covers the mutated member only. If a helper it calls
+changes in another member or file, or a test helper outside the test's class (C#) or file (JavaScript, Python)
+changes, a reused verdict can be stale. Run with `--force` now and then (for example nightly, or on the main
+branch) to refresh every verdict.
+
+## File format
+
+```json
+{
+  "version": 2,
+  "files": {
+    "Calculator.cs": "4f61ec16c062448df2d239db4c0aa6bc"
+  },
+  "tests": {
+    "Calculator.Tests.CalcTests.Add_adds": "bec27dabef7e7f4b9cb28042e7602e25",
+    "Calculator.Tests.CalcTests.Power_multiplies": "bec27dabef7e7f4b9cb28042e7602e25"
+  },
+  "mutants": [
+    {
+      "key": "0e5e6ff007b3453ab9598a08f39383d0",
+      "file": "Calculator.cs",
+      "mutator": "conditional.negate",
+      "status": "Killed",
+      "killedBy": "Calculator.Tests.CalcTests.Power_multiplies",
+      "tests": [
+        "Calculator.Tests.CalcTests.Power_multiplies"
+      ]
+    }
+  ]
+}
+```
+
+- `version`: the format version. A file with another version is ignored (every mutant is tested and the file is
+  rewritten).
+- `files`: each mutated file's path, relative to the project, with forward slashes, and the hash (XxHash128, LF
+  line endings) of its content when the file was written. It is informational, for the "N of M mutated files
+  changed" line and for tools; reuse is decided per mutant.
+- `tests`: every covering test by full name, with its fingerprint. Listed once, so changing one test changes one
+  line here plus the entries of the mutants that were tested again.
+- `mutants`: one entry per reusable verdict: the mutant key, its file and mutator (for people reading a diff),
+  the status (`Killed`, `Survived` or `Timeout`), the killing test, the reason of a hit-limit timeout, and the
+  names of the tests that covered it.
+
+The file is written to diff well: keys sorted (files and tests by name, mutants by file then key), two-space
+indentation, `\n` line endings and a final newline, and nothing that changes from run to run on its own: no
+absolute paths, times, durations or tool version. A run that changes nothing writes the same bytes. It is written
+to a temporary file and moved into place, so a cancelled run never leaves half a file. Entries for mutants that
+no longer exist are dropped.
+
+Keep one file per mutated project (one `mutate.json`, one file). A run writes only the entries for its own
+mutants.
+
+## Relation to the result cache
+
+The incremental file and the result cache are one mechanism, [ResultCache](../src/Mutate.Core/ResultCache.cs),
+with one format and one set of rules. Every run (unless `--no-result-cache`) reads and writes the local cache,
+`.mutate/mutate-cache.json`, on that machine. `--incremental` adds a second copy at a path you choose and keep:
+
+- with `--incremental`, the run starts from the incremental file; when that file does not exist yet, it starts
+  from the local cache, so turning incremental on keeps what the machine already knows;
+- at the end it writes the same verdicts to both files.
+
+`--since <git-ref>` combines with it: mutants in unchanged files keep a verdict from the file when one applies
+and are `Ignored` otherwise. With the incremental file, most mutants have a verdict, so `--since` mainly limits
+the first run on a new branch.
+
+## In CI
+
+### Keep the file in the Actions cache
+
+The file belongs to the branch it was made on, like Stryker.NET's per-branch baseline. Restore the newest file
+for this branch, fall back to the main branch's, and save a new one after the run:
+
+```yaml
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet tool install --global dotnet-mutate --prerelease
+
+      - name: Restore incremental file
+        uses: actions/cache/restore@v4
+        with:
+          path: mutate-incremental.json
+          key: mutate-${{ github.ref_name }}-${{ github.sha }}
+          restore-keys: |
+            mutate-${{ github.ref_name }}-
+            mutate-${{ github.event.repository.default_branch }}-
+
+      - run: dotnet mutate --incremental --reporter json,html,markdown
+
+      - name: Save incremental file
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: mutate-incremental.json
+          key: mutate-${{ github.ref_name }}-${{ github.sha }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutation-report
+          path: .mutate/mutate-report.*
+```
+
+Cache keys cannot be overwritten, so the key carries the commit and `restore-keys` picks the newest one for the
+branch. Pull requests can read caches of their base branch, which is what the second restore key is for. To
+refresh every verdict on a schedule, run `dotnet mutate --incremental --force` on `main` nightly.
+
+### Commit the file
+
+Committing `mutate-incremental.json` works without any cache, and every clone starts warm. Let a job on `main`
+update it, so pull requests do not fight over it:
+
+```yaml
+      - run: dotnet mutate --incremental
+      - name: Commit the incremental file
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add mutate-incremental.json
+          git diff --cached --quiet || git commit -m "Update mutate-incremental.json [skip ci]"
+          git push
+```
+
+(The job needs `permissions: contents: write`.) On pull requests, the committed file from the base branch makes
+the run test only what the pull request touched; the file it writes there is discarded with the runner.
+
+## From Stryker
+
+| Stryker | mutate.net |
+| --- | --- |
+| Stryker.NET `--with-baseline`, `baseline` in stryker-config.json | `--incremental`; `migrate` maps `baseline` to `"incremental": true` |
+| Stryker.NET baseline providers (disk, Azure file storage, dashboard) | The file itself: commit it or use your CI's cache |
+| StrykerJS `--incremental`, `incrementalFile` | `--incremental`, `--incremental-file` / `incrementalFile` |
+| StrykerJS `--force` | `--force` |

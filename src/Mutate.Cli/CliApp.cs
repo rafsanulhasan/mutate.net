@@ -154,7 +154,15 @@ public static class CliApp
               --no-test                 Only build the mutated assembly and the report; run no tests.
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
-              --no-result-cache         Run every mutant, ignoring results saved by earlier runs.
+              --no-result-cache         Run every mutant, ignoring results saved by earlier runs, and save none.
+              --incremental             Reuse verdicts from the portable incremental file and update it, so another
+                                        machine or a fresh clone (CI) reuses them: commit it or keep it in a CI cache.
+                                        A verdict is reused while the mutant's code and the tests that cover it are
+                                        unchanged. --no-incremental turns it off when mutate.json turns it on.
+              --incremental-file <path> The incremental file (default: {IncrementalFileName} beside {MutateConfig.FileName},
+                                        else in the current folder). Turns --incremental on.
+              --force                   Test every mutant, reusing nothing, and still write a fresh result cache
+                                        and incremental file.
               --keep-work               Keep the test sandboxes under <output>/work after the run (by default they
                                         are deleted when the run ends, and a crashed run's are deleted by the next).
           -v, --verbose                 Stamp each line with the time since start and show each step's details:
@@ -674,8 +682,17 @@ public static class CliApp
 
         SchedulerResult? testing = null;
         string cachePath = Path.Combine(outputDirectory, "mutate-cache.json");
+        string? incrementalPath = ResolveIncrementalFile(commandLine, config, baseDirectory);
+        bool force = commandLine.Has("--force");
+        if (commandLine.Has("--no-result-cache") && incrementalPath is not null)
+        {
+            error.WriteLine("--no-result-cache and --incremental cannot be used together. Use --force to retest everything and write a fresh incremental file.");
+            return UsageError;
+        }
+
         if (runTests && result.Errors.Count == 0 && result.ArtifactPath is not null && result.Mutants.Any(m => m.Status == MutantStatus.Pending))
         {
+            string projectDirectory = Path.GetDirectoryName(project)!;
             string? since = commandLine.Value("--since") ?? config.Since;
             Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope = null;
             if (since is not null)
@@ -691,13 +708,12 @@ public static class CliApp
                     return UsageError;
                 }
 
-                string projectDirectory = Path.GetDirectoryName(project)!;
                 inScope = (mutant, tests) =>
                     changed.Contains(Path.GetFullPath(Path.Combine(projectDirectory, mutant.FilePath)))
                     || tests.Any(t => t.SourceFile is { } file && changed.Contains(Path.GetFullPath(file)));
             }
 
-            ResultCache? cache = commandLine.Has("--no-result-cache") ? null : await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+            ResultCache? cache = await LoadResultCacheAsync(commandLine, cachePath, incrementalPath, force, result.Mutants, projectDirectory, steps, cancellationToken).ConfigureAwait(false);
             schedulerOptions = new SchedulerOptions
             {
                 Concurrency = schedulerOptions.Concurrency,
@@ -751,7 +767,12 @@ public static class CliApp
                 }
                 if (cache is not null)
                 {
-                    await cache.SaveAsync(cachePath, result.Mutants, cancellationToken).ConfigureAwait(false);
+                    await cache.SaveAsync(cachePath, result.Mutants, cancellationToken, projectDirectory).ConfigureAwait(false);
+                    if (incrementalPath is not null)
+                    {
+                        await cache.SaveAsync(incrementalPath, result.Mutants, cancellationToken, projectDirectory).ConfigureAwait(false);
+                        output.WriteLine($"Incremental file: wrote {RelativeToCurrent(incrementalPath)}: {testing.Reused} verdicts reused, {testing.Tested} tested");
+                    }
                 }
             }
             catch (NoTestsSelectedException ex)
@@ -873,6 +894,82 @@ public static class CliApp
             ParseDouble(commandLine.Value("--break-at")) ?? config.Thresholds?.Break ?? MutationThresholds.Default.Break);
         error = thresholds.Validate() is { } reason ? $"{reason} (--threshold-high, --threshold-low, --break-at, or \"thresholds\" in {MutateConfig.FileName})" : null;
         return error is null ? thresholds : null;
+    }
+
+    /// <summary>
+    /// The incremental file for this run, or null when incremental mode is off. <c>--incremental-file</c> or
+    /// <c>incrementalFile</c> turns it on; <c>--no-incremental</c> or <c>"incremental": false</c> turns it off.
+    /// A path on the command line is relative to the current folder; one in mutate.json, to the config file.
+    /// </summary>
+    internal static string? ResolveIncrementalFile(CommandLine commandLine, MutateConfig config, string baseDirectory)
+    {
+        if (commandLine.Has("--no-incremental"))
+        {
+            return null;
+        }
+
+        if (commandLine.Value("--incremental-file") is { } file)
+        {
+            return Path.GetFullPath(file);
+        }
+
+        bool on = commandLine.Has("--incremental") || config.Incremental == true || (config.Incremental is null && config.IncrementalFile is not null);
+        return on ? Path.GetFullPath(Path.Combine(baseDirectory, config.IncrementalFile ?? IncrementalFileName)) : null;
+    }
+
+    /// <summary>The default incremental file name, beside mutate.json (or in the current folder).</summary>
+    public const string IncrementalFileName = "mutate-incremental.json";
+
+    /// <summary>
+    /// The verdicts this run starts from: the incremental file when it is on (else the local cache, so a first
+    /// incremental run on a machine with a cache still reuses), empty with --force, none with --no-result-cache.
+    /// </summary>
+    private static async Task<ResultCache?> LoadResultCacheAsync(
+        CommandLine commandLine,
+        string cachePath,
+        string? incrementalPath,
+        bool force,
+        IReadOnlyList<Mutant> mutants,
+        string projectDirectory,
+        StepReporter steps,
+        CancellationToken cancellationToken)
+    {
+        if (commandLine.Has("--no-result-cache"))
+        {
+            return null;
+        }
+
+        if (force)
+        {
+            steps.Line(incrementalPath is null
+                ? "--force: testing every mutant; earlier results are not reused"
+                : $"Incremental file: --force, testing every mutant and writing a fresh {RelativeToCurrent(incrementalPath)}");
+            return ResultCache.Empty();
+        }
+
+        if (incrementalPath is null)
+        {
+            return await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+        }
+
+        ResultCache cache = await ResultCache.LoadAsync(incrementalPath, cancellationToken).ConfigureAwait(false);
+        if (cache.Count == 0 && !File.Exists(incrementalPath))
+        {
+            cache = await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+            steps.Line($"Incremental file: {RelativeToCurrent(incrementalPath)} not found; {(cache.Count > 0 ? $"starting from the local cache ({cache.Count} verdicts)" : "testing every mutant")}; it is written at the end");
+            return cache;
+        }
+
+        string[] files = [.. mutants.Select(m => m.FilePath).Distinct(StringComparer.Ordinal)];
+        int changed = cache.FileHashes.Count == 0 ? files.Length : cache.ChangedFiles(files, projectDirectory).Count;
+        steps.Line($"Incremental file: {RelativeToCurrent(incrementalPath)} has {cache.Count} verdicts; {changed} of {files.Length} mutated files changed since it was written");
+        return cache;
+    }
+
+    private static string RelativeToCurrent(string path)
+    {
+        string relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), path);
+        return relative.StartsWith("..", StringComparison.Ordinal) ? path : relative;
     }
 
     private static IReadOnlyList<string> FindTestProjects(string project, StepReporter steps)
