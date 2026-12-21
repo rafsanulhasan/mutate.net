@@ -59,7 +59,7 @@ public sealed class RustRunnerTests : IDisposable
 
         Assert.Equal("rust", result.Language);
         Assert.Equal("rust-calculator", result.ProjectName);
-        Assert.Equal(59, result.Mutants.Count);
+        Assert.Equal(67, result.Mutants.Count);
         Assert.All(result.Mutants, m => Assert.Equal(MutantStatus.Pending, m.Status));
         Assert.Equal(["lib", "test collections"], module.TestBinaries.Select(b => b.DisplayName).Order());
         Assert.Contains(result.Mutants, m => m.OriginalText == "a + b" && m.ReplacementText == "a - b" && m.Location.StartLine == 4);
@@ -74,7 +74,7 @@ public sealed class RustRunnerTests : IDisposable
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(8, coverage.Tests.Count);
+        Assert.Equal(9, coverage.Tests.Count);
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
         Assert.Empty(coverage.StaticMutantIds);
         Mutant minus = result.Mutants.First(m => m.OriginalText == "a + b" && m.ReplacementText == "a - b" && m.Location.StartLine == 4);
@@ -100,6 +100,38 @@ public sealed class RustRunnerTests : IDisposable
 
         Mutant boundary = result.Mutants.First(m => m.MutatorId == "rel.gt-to-ge");
         Assert.Equal(MutantStatus.Survived, (await runner.RunMutantAsync(boundary.Id, all, TimeSpan.FromSeconds(30), freshHost: false, token)).Status);
+    }
+
+    [Fact]
+    public async Task An_endless_loop_stops_at_its_hit_limit()
+    {
+        (RustLanguageModule module, MutationBuildResult result) = await BuildAsync(Sample());
+        await using RustTestRunner runner = Runner(module);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        Mutant endless = result.Mutants.First(m => m.ReplacementText == "i -= 1");
+        TestCoverage power = Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(endless.Id));
+        Assert.Equal("lib > tests::raises_to_a_power", power.DisplayName);
+        // Ten iterations: a line at each power of two and one when the test's thread ends (unless the process ends first).
+        Assert.InRange(power.HitCounts![power.CoveredMutantIds.ToList().IndexOf(endless.Id)], 8, 10);
+
+        MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
+        MutantRunResult unlimited = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromSeconds(3), freshHost: false, hitLimit: 0, token);
+
+        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+        Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+        // Without a limit it runs to the time limit.
+        Assert.Equal(MutantStatus.Timeout, unlimited.Status);
+        Assert.Null(unlimited.Reason);
+    }
+
+    [Fact]
+    public void Reads_coverage_lines()
+    {
+        Assert.Equal(("tests::adds", "3", 17, 64L), RustTestRunner.ParseCoverageLine("tests::adds\t3\t17\t64"));
+        Assert.Equal(("", "0", 2, 1L), RustTestRunner.ParseCoverageLine("\t0\t2\t1"));
+        Assert.Null(RustTestRunner.ParseCoverageLine("tests::adds\t17"));
     }
 
     [Fact]

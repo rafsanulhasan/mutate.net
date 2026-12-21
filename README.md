@@ -185,7 +185,9 @@ int total = a + b;
    and its host is replaced. Most such mutants are endless loops, and those stop much sooner: the coverage
    pass counts how often each mutant's switch is reached, and once the active mutant's code runs more than
    that count × `hitLimitFactor` (default 100, at least 1000) times, the switch throws and the mutant is a
-   `Timeout` ("hit limit reached") at once, in a host that stays warm. This works for C# and JavaScript;
+   `Timeout` ("hit limit reached") at once, in a host that stays warm. This works for every language: C#,
+   JavaScript and Python stop the loop in the warm host, and Rust and Go, which run a process per mutant, end that
+   process at once (Python's `monitoring` coverage takes the counts from the workers' timing run);
    `--hit-limit-factor 0` turns it off. Mutants in code that runs once per process (static constructors, static field
    and property initializers) run every test in a fresh host that has the mutant active from the start.
 

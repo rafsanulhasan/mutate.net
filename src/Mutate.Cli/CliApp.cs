@@ -135,7 +135,7 @@ public static class CliApp
               --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
-              --hit-limit-factor <x>    C# and JavaScript: a mutant whose code runs more than this many times as
+              --hit-limit-factor <x>    A mutant whose code runs more than this many times as
                                         often as in the coverage pass (at least 1000 times) is a Timeout at
                                         once, without waiting for the time limit (default: 100; 0: off).
               --no-test                 Only build the mutated assembly and the report; run no tests.

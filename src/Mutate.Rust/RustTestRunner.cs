@@ -47,7 +47,7 @@ public sealed partial class RustTestRunner : ITestRunner
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
         var tests = new List<TestCoverage>();
-        var staticHits = new HashSet<int>();
+        var staticHits = new Dictionary<int, long>();
         for (int b = 0; b < _options.Binaries.Count; b++)
         {
             TestBinary binary = _options.Binaries[b];
@@ -77,29 +77,30 @@ public sealed partial class RustTestRunner : ITestRunner
             }
 
             Dictionary<string, string> outcomes = Outcomes(run.Output);
-            var hits = new Dictionary<string, HashSet<int>>(StringComparer.Ordinal);
             var known = new HashSet<string>(names, StringComparer.Ordinal);
+            // The last line of each thread and mutant holds the thread's count (a line per power of two and one when
+            // the thread ends): keep the highest, then add up the threads.
+            var counts = new Dictionary<(string Thread, string Serial, int Id), long>();
             foreach (string file in Directory.EnumerateFiles(coverage, "*.txt"))
             {
                 foreach (string line in await File.ReadAllLinesAsync(file, cancellationToken).ConfigureAwait(false))
                 {
-                    int tab = line.LastIndexOf('\t');
-                    if (tab < 0 || !int.TryParse(line.AsSpan(tab + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id))
+                    if (ParseCoverageLine(line) is { } entry)
                     {
-                        continue;
-                    }
-
-                    string thread = line[..tab];
-                    if (known.Contains(thread))
-                    {
-                        (hits.TryGetValue(thread, out HashSet<int>? set) ? set : hits[thread] = []).Add(id);
-                    }
-                    else
-                    {
-                        // Reached outside a test's own thread: every test must run against it.
-                        staticHits.Add(id);
+                        var key = (entry.Thread, entry.Serial, entry.Id);
+                        counts[key] = Math.Max(counts.GetValueOrDefault(key), entry.Count);
                     }
                 }
+            }
+
+            var hits = new Dictionary<string, Dictionary<int, long>>(StringComparer.Ordinal);
+            foreach (((string thread, _, int id), long count) in counts)
+            {
+                // Reached outside a test's own thread: every test must run against it.
+                Dictionary<int, long> into = known.Contains(thread)
+                    ? hits.TryGetValue(thread, out Dictionary<int, long>? set) ? set : hits[thread] = []
+                    : staticHits;
+                into[id] = into.GetValueOrDefault(id) + count;
             }
 
             TimeSpan each = run.Elapsed / names.Length;
@@ -108,16 +109,46 @@ public sealed partial class RustTestRunner : ITestRunner
                 string id = $"{b}:{name}";
                 _tests[id] = (b, name);
                 bool passed = outcomes.TryGetValue(name, out string? outcome) ? outcome is "ok" or "ignored" : run.ExitCode == 0;
-                tests.Add(new TestCoverage(id, $"{binary.DisplayName} > {name}", passed, each, hits.TryGetValue(name, out HashSet<int>? reached) ? [.. reached] : []));
+                Dictionary<int, long> reached = hits.GetValueOrDefault(name) ?? [];
+                tests.Add(new TestCoverage(id, $"{binary.DisplayName} > {name}", passed, each, [.. reached.Keys], HitCounts: [.. reached.Values.Select(Clamp)]));
             }
         }
 
-        return new CoverageResult(tests, [.. staticHits]);
+        return new CoverageResult(tests, [.. staticHits.Keys], [.. staticHits.Values.Select(Clamp)]);
     }
+
+    /// <summary>The exit code of a test process that the runtime switch ended at the hit limit.</summary>
+    internal const int HitLimitExitCode = 86;
+
+    /// <summary>A coverage line: thread name, thread serial, mutant id and the thread's count so far, tab-separated.</summary>
+    internal static (string Thread, string Serial, int Id, long Count)? ParseCoverageLine(string line)
+    {
+        int countTab = line.LastIndexOf('\t');
+        int idTab = countTab > 0 ? line.LastIndexOf('\t', countTab - 1) : -1;
+        int serialTab = idTab > 0 ? line.LastIndexOf('\t', idTab - 1) : -1;
+        if (serialTab < 0
+            || !int.TryParse(line.AsSpan(idTab + 1, countTab - idTab - 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int id)
+            || !long.TryParse(line.AsSpan(countTab + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out long count))
+        {
+            return null;
+        }
+
+        return (line[..serialTab], line[(serialTab + 1)..idTab], id, count);
+    }
+
+    private static int Clamp(long count) => (int)Math.Min(count, int.MaxValue);
 
     /// <inheritdoc />
     /// <remarks>Every run is a fresh process, so <paramref name="freshHost"/> changes nothing.</remarks>
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Every run is a fresh process, so <paramref name="freshHost"/> changes nothing. <c>MUTATE_HIT_LIMIT</c> passes
+    /// <paramref name="hitLimit"/> to the switch, which ends the process with exit code 86 past it.
+    /// </remarks>
+    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         TimeSpan total = TimeSpan.Zero;
@@ -132,11 +163,16 @@ public sealed partial class RustTestRunner : ITestRunner
                 return new MutantRunResult(MutantStatus.Timeout, null, total);
             }
 
-            ProcessResult run = await RunAsync(_options.Binaries[group.Key], filter, mutantId, null, left, cancellationToken).ConfigureAwait(false);
+            ProcessResult run = await RunAsync(_options.Binaries[group.Key], filter, mutantId, null, left, cancellationToken, hitLimit).ConfigureAwait(false);
             total += run.Elapsed;
             if (run.TimedOut)
             {
                 return new MutantRunResult(MutantStatus.Timeout, null, timeout);
+            }
+
+            if (hitLimit > 0 && run.ExitCode == HitLimitExitCode && run.Error.Contains("mutate.net: hit limit reached", StringComparison.Ordinal))
+            {
+                return new MutantRunResult(MutantStatus.Timeout, null, total, MutantRunResult.HitLimitReason(hitLimit));
             }
 
             if (run.ExitCode != 0)
@@ -164,13 +200,14 @@ public sealed partial class RustTestRunner : ITestRunner
         return outcomes;
     }
 
-    private Task<ProcessResult> RunAsync(TestBinary binary, IEnumerable<string> arguments, int? mutant, string? coverage, TimeSpan timeout, CancellationToken cancellationToken)
+    private Task<ProcessResult> RunAsync(TestBinary binary, IEnumerable<string> arguments, int? mutant, string? coverage, TimeSpan timeout, CancellationToken cancellationToken, int hitLimit = 0)
     {
         Interlocked.Increment(ref _processes);
         var environment = new Dictionary<string, string?>
         {
             ["MUTATE_ACTIVE"] = mutant?.ToString(CultureInfo.InvariantCulture),
             ["MUTATE_COVERAGE"] = coverage,
+            ["MUTATE_HIT_LIMIT"] = hitLimit > 0 ? hitLimit.ToString(CultureInfo.InvariantCulture) : null,
             ["CARGO_MANIFEST_DIR"] = _options.PackageDirectory,
             ["RUST_BACKTRACE"] = "0",
         };

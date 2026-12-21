@@ -130,7 +130,7 @@ public sealed class PythonRunnerTests : IDisposable
 
         Assert.Equal("python", result.Language);
         Assert.Equal("calculator", result.ProjectName);
-        Assert.Equal(65, result.Mutants.Count);
+        Assert.Equal(76, result.Mutants.Count);
         Assert.All(result.Mutants, m => Assert.Equal(MutantStatus.Pending, m.Status));
         Assert.Contains(result.Mutants, m => m.FilePath == "calculator/core.py" && m.OriginalText == "a + b" && m.ReplacementText == "a - b" && m.Location.StartLine == 5);
         Assert.Contains(result.Mutants, m => m.MutatorId == "number.increment" && m.ReplacementText == "case 1:");
@@ -146,7 +146,7 @@ public sealed class PythonRunnerTests : IDisposable
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(token);
 
-        Assert.Equal(8, coverage.Tests.Count);
+        Assert.Equal(9, coverage.Tests.Count);
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
         Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
         TestCoverage add = Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(minus.Id));
@@ -167,6 +167,37 @@ public sealed class PythonRunnerTests : IDisposable
         MutantRunResult fresh = await runner.RunMutantAsync(minus.Id, all, TimeSpan.FromSeconds(60), freshHost: true, token);
         Assert.Equal(MutantStatus.Killed, fresh.Status);
         Assert.Equal("tests/test_core.py::test_add", fresh.KillingTestId);
+    }
+
+    [Theory]
+    [InlineData(PythonCoverageMode.Switch)]
+    [InlineData(PythonCoverageMode.Monitoring)]
+    public async Task An_endless_loop_stops_at_its_hit_limit_and_the_worker_stays_warm(PythonCoverageMode mode)
+    {
+        (PythonLanguageModule module, MutationBuildResult result) = await BuildAsync(Sample());
+        await using PythonTestRunner runner = Runner(module, mode);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        Mutant endless = result.Mutants.First(m => m.ReplacementText == "i -= 1");
+        TestCoverage power = Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(endless.Id));
+        Assert.Equal("tests/test_core.py::test_power", power.TestId);
+        // Ten iterations, counted by the switches: in the coverage pass, or (monitoring) when the workers time the tests.
+        Assert.Equal(10, power.HitCounts![power.CoveredMutantIds.ToList().IndexOf(endless.Id)]);
+        int started = runner.ProcessesStarted;
+
+        MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
+        Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
+        MutantRunResult after = await runner.RunMutantAsync(minus.Id, ["tests/test_core.py::test_add"], TimeSpan.FromSeconds(60), freshHost: false, hitLimit: 1000, token);
+        MutantRunResult fresh = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: true, hitLimit: 1000, token);
+
+        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+        Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+        Assert.Equal(MutantStatus.Killed, after.Status);
+        Assert.Equal(MutantStatus.Timeout, fresh.Status);
+        Assert.StartsWith("Hit limit reached", fresh.Reason, StringComparison.Ordinal);
+        // The worker that stopped the loop ran the next mutant too (only the fresh run started a process).
+        Assert.Equal(started + 1 + (mode == PythonCoverageMode.Switch ? 1 : 0), runner.ProcessesStarted);
     }
 
     [Fact]
