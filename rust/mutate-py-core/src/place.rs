@@ -1,9 +1,15 @@
 //! Writes the instrumented code of a file: every mutant in place behind `__mutate__(id)`, and where each
 //! mutant's code sits in the output, so a syntax error there can be blamed on it.
+//!
+//! A module- or class-level function with mutants in its body is written twice: first a copy named
+//! `__mutate_fn_<n>__` with the mutants in its body (no decorators, defaults or annotations), then the original,
+//! untouched but for its header's own mutants and an innermost `@__mutate_hook__(copy, (ids))` decorator, then
+//! `del` of the copy. The runtime swaps the copy's code into the original function while one of those mutants is
+//! active, so the rest of the time the function runs its own code, with no switches in its loops.
 
 use std::collections::HashSet;
 
-use crate::analyze::{Analysis, ID, SWITCH, SiteKind};
+use crate::analyze::{Analysis, HOOK, ID, SWITCH, SiteKind};
 
 /// Where a mutant's code sits in the instrumented output (byte offsets).
 pub struct Placed {
@@ -47,7 +53,60 @@ pub fn place(
         out: String::new(),
         placed: Vec::new(),
     };
-    writer.range(0, analysis.source.len(), &order);
+    let used = std::cell::RefCell::new(vec![false; analysis.sites.len()]);
+    let inside = |s: usize, start: usize, end: usize| {
+        let site = &analysis.sites[s];
+        if used.borrow()[s] {
+            return false;
+        }
+        // A zero-width site on a boundary belongs to the range it starts.
+        site.start >= start && site.end <= end && !(site.start == site.end && site.start == end && end != start)
+    };
+    let mut at = 0;
+    let mut copies = 0;
+    for function in &analysis.functions {
+        if function.outer_start < at {
+            continue;
+        }
+
+        let body: Vec<usize> = order.iter().copied().filter(|&s| inside(s, function.body_start, function.body_end)).collect();
+        let mark = |sites: &[usize]| sites.iter().for_each(|&s| used.borrow_mut()[s] = true);
+        let ids: Vec<u32> = body.iter().flat_map(|&s| by_site[s].iter().map(|&m| number(m))).collect();
+        if ids.is_empty() {
+            continue;
+        }
+
+        let before: Vec<usize> = order.iter().copied().filter(|&s| inside(s, at, function.outer_start)).collect();
+        mark(&before);
+        mark(&body);
+        writer.range(at, function.outer_start, &before);
+        copies += 1;
+        let copy = format!("__mutate_fn_{copies}__");
+        let indent = &function.indent;
+        // The copy, at the definition's place; its body keeps the original's indentation.
+        writer.out.push_str(&format!(
+            "{}def {copy}({}):",
+            if function.is_async { "async " } else { "" },
+            function.parameters
+        ));
+        writer.out.push_str(&analysis.source[function.header_end..function.body_start]);
+        writer.range(function.body_start, function.body_end, &body);
+        writer.out.push('\n');
+        writer.out.push_str(indent);
+        // The original: decorators, then the hook innermost, then the header with its own mutants and the plain body.
+        writer.out.push_str(&analysis.source[function.outer_start..function.def_start]);
+        let list: Vec<String> = ids.iter().map(u32::to_string).collect();
+        writer.out.push_str(&format!("@{HOOK}({copy}, ({},))\n{indent}", list.join(", ")));
+        let header: Vec<usize> = order.iter().copied().filter(|&s| inside(s, function.def_start, function.body_start)).collect();
+        mark(&header);
+        writer.range(function.def_start, function.body_start, &header);
+        writer.out.push_str(&analysis.source[function.body_start..function.body_end]);
+        writer.out.push_str(&format!("\n{indent}del {copy}"));
+        at = function.body_end;
+    }
+
+    let rest: Vec<usize> = order.iter().copied().filter(|&s| !used.borrow()[s] && analysis.sites[s].start >= at).collect();
+    writer.range(at, analysis.source.len(), &rest);
     Instrumented {
         code: writer.out,
         placed: writer.placed,
@@ -245,6 +304,8 @@ mod tests {
     use super::*;
     use crate::analyze::analyze;
 
+    const IMPORT: &str = "from __mutate_runtime__ import __mutate__, __mutate_hook__";
+
     fn instrumented(source: &str, skip: &[u32]) -> String {
         let analysis = analyze(source, "m.py", &|id| !id.starts_with("number")).unwrap();
         place(
@@ -255,12 +316,27 @@ mod tests {
         .code
     }
 
+    /// A module-level `def f(<parameters>):` written as its instrumented copy, the hooked original and the `del`.
+    fn copied(parameters: &str, mutated: &str, original: &str, ids: &str) -> String {
+        format!(
+            "def __mutate_fn_1__({parameters}):\n{mutated}\n@__mutate_hook__(__mutate_fn_1__, ({ids},))\ndef f({parameters}):\n{original}\ndel __mutate_fn_1__\n"
+        )
+    }
+
     #[test]
     fn nests_mutants() {
         let code = instrumented("def f(a, b):\n    return a + b > c\n", &[1]);
         assert_eq!(
             code,
-            "from __mutate_runtime__ import __mutate__\ndef f(a, b):\n    return ((a + b <= c) if __mutate__(2) else (((a - b) if __mutate__(3) else (a + b)) > c))\n"
+            format!(
+                "{IMPORT}\n{}",
+                copied(
+                    "a, b",
+                    "    return ((a + b <= c) if __mutate__(2) else (((a - b) if __mutate__(3) else (a + b)) > c))",
+                    "    return a + b > c",
+                    "2, 3"
+                )
+            )
         );
     }
 
@@ -272,7 +348,15 @@ mod tests {
         );
         assert_eq!(
             code,
-            "\"\"\"Doc.\"\"\"; from __mutate_runtime__ import __mutate__\ndef f(n):\n    if __mutate__(1):\n        n -= 1\n    else:\n        n += 1  # add\n    return n\n"
+            format!(
+                "\"\"\"Doc.\"\"\"; {IMPORT}\n{}",
+                copied(
+                    "n",
+                    "    if __mutate__(1):\n        n -= 1\n    else:\n        n += 1  # add\n    return n",
+                    "    n += 1  # add\n    return n",
+                    "1"
+                )
+            )
         );
     }
 
@@ -282,7 +366,15 @@ mod tests {
         let code = place(&analysis, &|i| i as u32 + 1, &HashSet::new()).code;
         assert_eq!(
             code,
-            "from __mutate_runtime__ import __mutate__\ndef f(x):\n    match x:\n        case 1 if __mutate__(2):\n            return 1\n        case 0 if not __mutate__(1) and not __mutate__(2):\n            return ((2) if __mutate__(3) else (1))\n        case _ if not __mutate__(4):\n            return ((3) if __mutate__(5) else (2))\n"
+            format!(
+                "{IMPORT}\n{}",
+                copied(
+                    "x",
+                    "    match x:\n        case 1 if __mutate__(2):\n            return 1\n        case 0 if not __mutate__(1) and not __mutate__(2):\n            return ((2) if __mutate__(3) else (1))\n        case _ if not __mutate__(4):\n            return ((3) if __mutate__(5) else (2))",
+                    "    match x:\n        case 0:\n            return 1\n        case _:\n            return 2",
+                    "2, 1, 3, 4, 5"
+                )
+            )
         );
     }
 
@@ -294,7 +386,46 @@ mod tests {
         );
         assert_eq!(
             code,
-            "from __mutate_runtime__ import __mutate__\ndef f(x):\n    match x:\n        case 1 if (not __mutate__(1)) and (x):\n            return\n        case _ if not __mutate__(2):\n            return\n"
+            format!(
+                "{IMPORT}\n{}",
+                copied(
+                    "x",
+                    "    match x:\n        case 1 if (not __mutate__(1)) and (x):\n            return\n        case _ if not __mutate__(2):\n            return",
+                    "    match x:\n        case 1 if x:\n            return\n        case _:\n            return",
+                    "1, 2"
+                )
+            )
+        );
+    }
+
+    #[test]
+    fn copies_methods_and_keeps_header_mutants_on_the_original() {
+        let code = instrumented(
+            "class C:\n    @staticmethod\n    def f(a, b=True, *rest, c: bool = False, **kw):\n        return a and b\n\n\nx = True\n",
+            &[],
+        );
+        assert_eq!(
+            code,
+            format!(
+                "{IMPORT}\nclass C:\n    def __mutate_fn_1__(a, b, *rest, c, **kw):\n        return ((a or b) if __mutate__(3) else (a and b))\n    @staticmethod\n    @__mutate_hook__(__mutate_fn_1__, (3,))\n    def f(a, b=((False) if __mutate__(1) else (True)), *rest, c: bool = ((True) if __mutate__(2) else (False)), **kw):\n        return a and b\n    del __mutate_fn_1__\n\n\nx = ((None) if __mutate__(4) else (False) if __mutate__(5) else (True))\n"
+            )
+        );
+    }
+
+    #[test]
+    fn leaves_nested_functions_inside_the_copy() {
+        let code = instrumented("def f():\n    def g():\n        return True\n    return g\n", &[]);
+        assert_eq!(
+            code,
+            format!(
+                "{IMPORT}\n{}",
+                copied(
+                    "",
+                    "    def g():\n        return ((False) if __mutate__(1) else (True))\n    return g",
+                    "    def g():\n        return True\n    return g",
+                    "1"
+                )
+            )
         );
     }
 }

@@ -50,16 +50,39 @@ pub struct Mutation {
     pub is_static: bool,
 }
 
+/// A function defined at module or class level (not inside another function). Its body's mutants run through a
+/// copy of the function, so the original keeps running at full speed when none of them is active.
+pub struct Function {
+    /// Where the definition starts: its first decorator, or `def` / `async def`.
+    pub outer_start: usize,
+    /// Where `def` / `async def` starts.
+    pub def_start: usize,
+    /// Just after the colon that ends the header.
+    pub header_end: usize,
+    /// The body block.
+    pub body_start: usize,
+    pub body_end: usize,
+    /// The indentation of the `def` line.
+    pub indent: String,
+    pub is_async: bool,
+    /// The parameters without defaults or annotations, as the copy declares them.
+    pub parameters: String,
+}
+
 pub struct Analysis {
     pub source: String,
     pub sites: Vec<Site>,
     /// Sorted by position.
     pub mutations: Vec<Mutation>,
+    /// Module- and class-level functions, sorted by position.
+    pub functions: Vec<Function>,
 }
 
 /// The name of the switch the instrumented code calls; a dunder name, so class bodies do not mangle it.
 pub const SWITCH: &str = "__mutate__";
-pub const IMPORT: &str = "from __mutate_runtime__ import __mutate__";
+pub const IMPORT: &str = "from __mutate_runtime__ import __mutate__, __mutate_hook__";
+/// Registers a function's instrumented copy: `@__mutate_hook__(copy, (ids))` on the original.
+pub const HOOK: &str = "__mutate_hook__";
 /// Stands for the mutant's id in a case copy's code.
 pub const ID: &str = "\u{0}id\u{0}";
 
@@ -97,6 +120,7 @@ pub fn analyze(
         path: Vec::new(),
         member: (0, 0),
         member_path: String::new(),
+        functions: Vec::new(),
     };
 
     let import = walker.import_position(root);
@@ -110,8 +134,10 @@ pub fn analyze(
     let Walker {
         mut sites,
         mut mutations,
+        mut functions,
         ..
     } = walker;
+    functions.sort_by_key(|f| f.outer_start);
     if !mutations.is_empty() {
         let (at, text) = match import {
             Some(at) => (at, format!("; {IMPORT}")),
@@ -131,6 +157,7 @@ pub fn analyze(
         source: source.to_string(),
         sites,
         mutations,
+        functions,
     })
 }
 
@@ -163,6 +190,7 @@ struct Walker<'a> {
     /// The enclosing function (or top-level statement) and its path, for the mutant keys.
     member: (usize, usize),
     member_path: String,
+    functions: Vec<Function>,
 }
 
 impl<'a> Walker<'a> {
@@ -430,6 +458,12 @@ impl<'a> Walker<'a> {
             self.visit(parameters, false);
         }
 
+        if self.scopes.iter().all(|s| *s == Scope::Class)
+            && let Some(function) = self.trampoline(node)
+        {
+            self.functions.push(function);
+        }
+
         let saved = (self.member, std::mem::take(&mut self.member_path));
         self.path.push(name);
         self.member = (node.start_byte(), node.end_byte());
@@ -442,6 +476,57 @@ impl<'a> Walker<'a> {
         self.scopes.pop();
         self.path.pop();
         (self.member, self.member_path) = saved;
+    }
+
+    /// The parts of a module- or class-level function its instrumented copy needs.
+    fn trampoline(&self, node: Node<'a>) -> Option<Function> {
+        let body = node.child_by_field_name("body")?;
+        let parameters = node.child_by_field_name("parameters")?;
+        let mut cursor = node.walk();
+        let colon = node
+            .children(&mut cursor)
+            .filter(|c| c.kind() == ":" && c.end_byte() <= body.start_byte())
+            .last()?;
+        let outer = match node.parent() {
+            Some(parent) if parent.kind() == "decorated_definition" => parent,
+            _ => node,
+        };
+        let line_start = self.source[..outer.start_byte()].rfind('\n').map_or(0, |i| i + 1);
+        let indent = &self.source[line_start..outer.start_byte()];
+        // Only a definition that starts its line: the copy goes on the lines before it.
+        if !indent.chars().all(|c| c == ' ' || c == '\t') {
+            return None;
+        }
+
+        let mut names = Vec::new();
+        for parameter in self.children(parameters) {
+            let name = match parameter.kind() {
+                "identifier" => self.text(parameter).to_string(),
+                "keyword_separator" => "*".to_string(),
+                "positional_separator" => "/".to_string(),
+                "list_splat_pattern" | "dictionary_splat_pattern" => self.text(parameter).to_string(),
+                "default_parameter" => self.text(parameter.child_by_field_name("name")?).to_string(),
+                "typed_parameter" | "typed_default_parameter" => {
+                    let inner = parameter
+                        .child_by_field_name("name")
+                        .or_else(|| parameter.named_child(0))?;
+                    self.text(inner).to_string()
+                }
+                _ => return None,
+            };
+            names.push(name);
+        }
+
+        Some(Function {
+            outer_start: outer.start_byte(),
+            def_start: node.start_byte(),
+            header_end: colon.end_byte(),
+            body_start: body.start_byte(),
+            body_end: body.end_byte(),
+            indent: indent.to_string(),
+            is_async: self.text(node).starts_with("async"),
+            parameters: names.join(", "),
+        })
     }
 
     fn class(&mut self, node: Node<'a>) {

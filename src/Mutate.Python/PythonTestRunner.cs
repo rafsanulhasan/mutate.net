@@ -180,7 +180,8 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// <summary>
     /// The plain pass times tests without the <c>__mutate__</c> switches, which slow hot loops down, and by very
     /// different amounts from test to test. Workers (as many as run mutants, so they stay warm for them) run every
-    /// passing test once on the instrumented copy with no mutant active and report each test's time; a mutant's time
+    /// passing test once on the instrumented copy, every function on its instrumented copy and no mutant active, and
+    /// report each test's time (an upper bound: a mutant only switches its own function to the copy); a mutant's time
     /// limit then grows by what the switches add to its tests, so mutants are not stopped as timeouts for that cost.
     /// </summary>
     private async Task CalibrateAsync(List<TestCoverage> tests, CancellationToken cancellationToken)
@@ -212,7 +213,7 @@ public sealed partial class PythonTestRunner : ITestRunner
             limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(120, plainTotal * 20)));
             try
             {
-                string request = JsonSerializer.Serialize(new { mutant = 0, tests = chunk, times = true });
+                string request = JsonSerializer.Serialize(new { mutant = -1, tests = chunk, times = true });
                 await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
                 await worker.Process.StandardInput.FlushAsync(limit.Token).ConfigureAwait(false);
                 if (await worker.ReadAsync(limit.Token).ConfigureAwait(false) is not { } reply)
