@@ -32,7 +32,15 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- C# mutators that close the gaps with Stryker.NET: relational patterns, collection expressions, array
+  initializers, string checks and methods, `yield`/`goto` removal, more operator swaps and the full math table.
+- Regex pattern mutations (`regex.*`).
+- Condition mutants on conditions that declare out variables.
 - Stryker.NET migration guide in the NuGet readme and in `docs/migrating-from-stryker.md`.
+
+### Fixed
+
+- Mutants that break definite assignment together no longer drop every mutant of the method.
 
 ## [1.0.0-preview3] - 2026-12-21
 
