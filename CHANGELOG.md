@@ -6,6 +6,16 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+### Added
+
+- `--include-mutator` and `includeMutators`: turn on C# mutators that are off by default.
+
+### Changed
+
+- The `ConfigureAwait(false)` mutant (`async.configure-await-capture`) is off by default. Any test that reached the
+  await killed it, so it counted as caught even when the same change made by hand passed every test. Scores of
+  projects that use `ConfigureAwait(false)` can go down.
+
 ### Fixed
 
 - C#: verdicts could differ between runs of the same code and tests.

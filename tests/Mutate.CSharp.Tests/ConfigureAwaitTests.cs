@@ -1,3 +1,4 @@
+using MutateNet.Core;
 using System.Reflection;
 
 namespace MutateNet.CSharp.Tests;
@@ -47,10 +48,24 @@ public sealed class ConfigureAwaitTests
 
     private static readonly string[] s_netCore = ["NETCOREAPP"];
 
+    private static readonly MutationFilter s_capture = new() { IncludeMutators = ["async.configure-await-capture"] };
+
+    [Fact]
+    public void ConfigureAwait_false_is_left_alone_unless_the_capture_mutant_is_included()
+    {
+        static int Mutants(MutationFilter filter) =>
+            TestCompiler.Mutate(Source, filter, s_netCore).Mutants.Count(m => m.MutatorId is "async.configure-await-capture" or "bool.false-to-true");
+
+        // Being reached is enough to kill it, so by default it would count as caught what no test checks.
+        Assert.Equal(0, Mutants(MutationFilter.All));
+        Assert.Equal(5, Mutants(new MutationFilter { IncludeMutators = ["async.*"] }));
+        Assert.Equal(0, Mutants(new MutationFilter { IncludeMutators = ["async.*"], ExcludeMutators = ["async.configure-await-capture"] }));
+    }
+
     [Fact]
     public void ConfigureAwait_false_gets_the_capture_mutant_instead_of_a_flag_flip()
     {
-        var mutants = TestCompiler.Mutate(Source, preprocessorSymbols: s_netCore).Mutants;
+        var mutants = TestCompiler.Mutate(Source, s_capture, preprocessorSymbols: s_netCore).Mutants;
         Assert.Equal(5, mutants.Count(m => m.MutatorId == "async.configure-await-capture"));
         Assert.DoesNotContain(mutants, m => m.MutatorId == "bool.false-to-true");
     }
@@ -70,14 +85,14 @@ public sealed class ConfigureAwaitTests
     public void ValueTask_is_mutated_only_where_the_runtime_has_its_overloads()
     {
         // netstandard2.0 has no ValueTask in the base library, so the runtime leaves those overloads out.
-        var mutants = TestCompiler.Mutate(Source).Mutants;
+        var mutants = TestCompiler.Mutate(Source, s_capture).Mutants;
         Assert.Equal(4, mutants.Count(m => m.MutatorId == "async.configure-await-capture"));
     }
 
     [Fact]
     public void Every_await_the_mutant_reaches_fails_and_the_task_exception_comes_first()
     {
-        CSharpMutationResult result = TestCompiler.Mutate(Source, preprocessorSymbols: s_netCore);
+        CSharpMutationResult result = TestCompiler.Mutate(Source, s_capture, preprocessorSymbols: s_netCore);
         Assert.Empty(result.UnresolvedErrors);
         using MutatedAssembly assembly = TestCompiler.Load(result);
         int Id(string method) => result.Mutants.Single(m => m.MutatorId == "async.configure-await-capture" && m.Location.StartLine == LineOf(method)).Id;

@@ -7,7 +7,14 @@ public readonly record struct SourceLocation(int StartLine, int StartColumn, int
 /// <param name="Id">Stable id such as <c>arith.plus-to-minus</c>, used in config, suppressions and reports.</param>
 /// <param name="Group">The group the mutator belongs to, such as <c>arithmetic</c>.</param>
 /// <param name="Description">A one-line description of the change.</param>
-public sealed record MutatorDescriptor(string Id, string Group, string Description);
+public sealed record MutatorDescriptor(string Id, string Group, string Description)
+{
+    /// <summary>
+    /// True for a mutator that makes no mutants unless <see cref="MutationFilter.IncludeMutators"/> asks for it, because
+    /// its verdicts say less than a normal mutant's.
+    /// </summary>
+    public bool OptIn { get; init; }
+}
 
 /// <summary>A single mutant in a source file, independent of the language it came from.</summary>
 public sealed class Mutant
