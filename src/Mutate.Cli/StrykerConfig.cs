@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
 using MutateNet.Core;
 using MutateNet.CSharp;
 using MutateNet.Mtp;
@@ -8,8 +10,8 @@ namespace MutateNet.Cli;
 
 /// <summary>
 /// Reads a Stryker.NET <c>stryker-config.json</c> and turns it into a <see cref="MutateConfig"/>, so a project that
-/// already runs Stryker.NET can switch without rewriting its settings. Paths come out relative to the Stryker file's
-/// folder, so a mutate.json written beside it works from the same place <c>dotnet stryker</c> ran.
+/// already runs Stryker.NET can switch without rewriting its settings. The config's paths are read the way Stryker.NET
+/// reads them, from its base path (the folder <c>dotnet stryker</c> runs in), and written relative to the mutate.json.
 /// </summary>
 public static class StrykerConfig
 {
@@ -65,10 +67,13 @@ public static class StrykerConfig
     public sealed record ImportResult(MutateConfig Config, IReadOnlyList<string> Notes);
 
     /// <summary>
-    /// Reads and converts a stryker-config.json. Paths in the result are relative to <paramref name="targetDirectory"/>,
-    /// the folder the mutate.json will be written to (default: the Stryker file's folder).
+    /// Reads and converts a stryker-config.json. Stryker.NET resolves the relative paths in its config (project,
+    /// test-projects, solution) from its base path, the folder <c>dotnet stryker</c> runs in, not from the config file's
+    /// folder: <paramref name="basePath"/> is that folder (default: the Stryker file's folder, where it usually runs).
+    /// Paths in the result are relative to <paramref name="targetDirectory"/>, the folder the mutate.json is written to
+    /// or resolved from (default: the Stryker file's folder).
     /// </summary>
-    public static async Task<ImportResult> ImportAsync(string path, CancellationToken cancellationToken, string? targetDirectory = null)
+    public static async Task<ImportResult> ImportAsync(string path, CancellationToken cancellationToken, string? targetDirectory = null, string? basePath = null)
     {
         string fullPath = Path.GetFullPath(path);
         if (!fullPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
@@ -78,17 +83,25 @@ public static class StrykerConfig
 
         await using FileStream stream = File.OpenRead(fullPath);
         using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken).ConfigureAwait(false);
-        string baseDirectory = Path.GetDirectoryName(fullPath)!;
-        return Import(document.RootElement, baseDirectory, targetDirectory is null ? baseDirectory : Path.GetFullPath(targetDirectory));
+        string configDirectory = Path.GetDirectoryName(fullPath)!;
+        string baseDirectory = basePath is null ? configDirectory : Path.GetFullPath(basePath);
+        if (!Directory.Exists(baseDirectory))
+        {
+            throw new InvalidOperationException($"The base path {baseDirectory} does not exist.");
+        }
+
+        return Import(document.RootElement, baseDirectory, targetDirectory is null ? configDirectory : Path.GetFullPath(targetDirectory));
     }
 
     /// <summary>
-    /// Converts a parsed stryker-config.json whose paths are relative to <paramref name="baseDirectory"/>; the
-    /// result's paths are relative to <paramref name="targetDirectory"/> (default: the same folder).
+    /// Converts a parsed stryker-config.json whose paths are relative to <paramref name="baseDirectory"/>, Stryker's
+    /// base path (the folder it runs in); the result's paths are relative to <paramref name="targetDirectory"/>
+    /// (default: the same folder).
     /// </summary>
     public static ImportResult Import(JsonElement root, string baseDirectory, string? targetDirectory = null)
     {
-        string target = targetDirectory ?? baseDirectory;
+        baseDirectory = Path.GetFullPath(baseDirectory);
+        string target = Path.GetFullPath(targetDirectory ?? baseDirectory);
         var notes = new List<string>();
         var config = new MutateConfig
         {
@@ -102,48 +115,83 @@ public static class StrykerConfig
             throw new InvalidOperationException("The Stryker config has no \"stryker-config\" object.");
         }
 
-        // Test projects: listed, or (Stryker's default) the one .csproj in the folder it runs from.
+        // Solution: a path from the base path, or (Stryker's default) the one .sln/.slnx in the base path. Stryker runs
+        // in solution mode, mutating every project, when the solution sits in the base path and no test project is set.
+        string? solutionName = String(settings, "solution");
+        string? solution = null;
+        if (solutionName is not null)
+        {
+            solution = FullPath(baseDirectory, solutionName);
+            if (!File.Exists(solution))
+            {
+                notes.Add($"solution: {solutionName} was not found from {baseDirectory}, where Stryker resolves it. Dropped.");
+                solution = null;
+            }
+        }
+        else if (SolutionFiles(baseDirectory) is [string only])
+        {
+            solution = only;
+        }
+
+        // Test projects: listed (each a .csproj, or a folder with one, from the base path), or (Stryker's default) the
+        // one project in the base path.
         List<string> testProjects = Strings(settings, "test-projects");
         if (testProjects.Count == 0 && TryGet(settings, "test-project", out JsonElement single) && single.ValueKind == JsonValueKind.String)
         {
             testProjects.Add(single.GetString()!);
         }
 
-        List<string> testProjectPaths = [.. testProjects.Select(t => ResolveProjectFile(baseDirectory, t)).OfType<string>()];
-        if (testProjects.Count > 0)
+        var testProjectPaths = new List<string>();
+        foreach (string testProject in testProjects)
         {
-            config.TestProjects = [.. testProjectPaths.Select(p => Relative(target, p))];
-            foreach (string missing in testProjects.Where(t => ResolveProjectFile(baseDirectory, t) is null))
+            if (ResolveProjectFile(baseDirectory, testProject) is { } resolved)
             {
-                notes.Add($"test-projects: {missing} was not found; check the path in mutate.json.");
+                testProjectPaths.Add(resolved);
             }
-        }
-        else if (Directory.GetFiles(baseDirectory, "*.csproj") is [string here])
-        {
-            // Stryker's convention. Beside the Stryker file mutate.net finds it the same way; elsewhere, write it down.
-            testProjectPaths.Add(here);
-            if (!string.Equals(Path.GetFullPath(target), Path.GetFullPath(baseDirectory), StringComparison.OrdinalIgnoreCase))
+            else
             {
-                config.TestProjects = [Relative(target, here)];
+                notes.Add($"test-projects: {testProject} was not found from {baseDirectory}, where Stryker resolves it; check the path in mutate.json.");
             }
         }
 
-        // Project under test: Stryker gives a file name to look for among the test projects' references.
+        string? baseProject = ProjectFiles(baseDirectory) is [string here] ? here : null;
+        bool solutionMode = testProjects.Count == 0 && solution is not null
+            && string.Equals(Path.GetDirectoryName(solution), baseDirectory, StringComparison.OrdinalIgnoreCase);
+        if (testProjects.Count == 0 && baseProject is not null && TestProjects.IsTestProject(baseProject))
+        {
+            testProjectPaths.Add(baseProject);
+        }
+
+        config.TestProjects = [.. testProjectPaths.Distinct(StringComparer.OrdinalIgnoreCase).Select(p => Relative(target, p))];
+
+        // Project under test. Stryker's "project" is a name filter, not a path: the project whose path contains it,
+        // among the test projects' references (or the solution's projects in solution mode).
         HashSet<string> referenced = new(testProjectPaths.SelectMany(TestProjects.References), StringComparer.OrdinalIgnoreCase);
         string? projectName = String(settings, "project") ?? String(settings, "project-file");
         if (projectName is not null)
         {
-            string? match = referenced.FirstOrDefault(r => PathEndsWith(r, projectName))
-                ?? ResolveProjectFile(baseDirectory, projectName);
-            if (match is null)
-            {
-                config.Project = projectName;
-                notes.Add($"project: {projectName} is not referenced by the test projects; check the path in mutate.json.");
-            }
-            else
+            if (FindProject(projectName, referenced, solution, baseDirectory, out IReadOnlyList<string> candidates) is { } match)
             {
                 config.Project = Relative(target, match);
             }
+            else if (candidates.Count > 1)
+            {
+                notes.Add($"project: {projectName} matches {candidates.Count} projects ({string.Join(", ", candidates.Select(c => Relative(target, c)))}); set \"project\" in mutate.json to the one to mutate.");
+            }
+            else
+            {
+                notes.Add($"project: {projectName} is not referenced by the test projects and was not found from {baseDirectory}; set \"project\" in mutate.json.");
+            }
+        }
+        else if (testProjects.Count > 0 && baseProject is not null && !testProjectPaths.Contains(baseProject, StringComparer.OrdinalIgnoreCase))
+        {
+            // Stryker's convention: with test projects listed and no project named, the project in the base path is mutated.
+            config.Project = Relative(target, baseProject);
+        }
+        else if (testProjects.Count == 0 && baseProject is not null && !TestProjects.IsTestProject(baseProject))
+        {
+            // Run from the project's own folder: mutate.net finds its test projects.
+            config.Project = Relative(target, baseProject);
         }
         else if (referenced.Count == 1)
         {
@@ -152,6 +200,10 @@ public static class StrykerConfig
         else if (referenced.Count > 1)
         {
             notes.Add($"project: the test projects reference {referenced.Count} projects; set \"project\" in mutate.json to the one to mutate.");
+        }
+        else if (solutionMode)
+        {
+            notes.Add($"solution: Stryker mutates every project of {Path.GetFileName(solution)} from here; mutate.net mutates one project. Set \"project\" in mutate.json, or convert one config per project.");
         }
 
         // Globs: the same syntax and the same base (the project's folder). Stryker's {from..to} line spans are not supported.
@@ -165,7 +217,7 @@ public static class StrykerConfig
             }
             else
             {
-                config.Mutate.Add(glob);
+                config.Mutate.Add(ProjectRelativeGlob(glob, config.Project is null ? null : FullPath(target, config.Project)));
             }
         }
 
@@ -289,7 +341,7 @@ public static class StrykerConfig
 
     private static readonly (string Key, string Note)[] s_unsupported =
     [
-        ("solution", "not needed; mutate.net loads the one project and its test projects. Dropped."),
+        ("solution", "used only to find the project; mutate.net loads the one project and its test projects. Dropped."),
         ("coverage-analysis", "mutate.net always records per-test coverage. Dropped."),
         ("mutation-level", "mutate.net has no levels and runs every mutator not excluded. Dropped."),
         ("ignore-methods", "not supported yet; use exclude-mutators or // mutate-disable-next-line comments. Dropped."),
@@ -441,15 +493,155 @@ public static class StrykerConfig
         };
     }
 
+    private static string FullPath(string baseDirectory, string path) =>
+        Path.GetFullPath(Path.Combine(baseDirectory, path.Replace('\\', Path.DirectorySeparatorChar)));
+
+    // Stryker's FindProjectFile: a project file, or a folder with exactly one .csproj/.fsproj.
     private static string? ResolveProjectFile(string baseDirectory, string path)
     {
-        string full = Path.GetFullPath(Path.Combine(baseDirectory, path.Replace('\\', Path.DirectorySeparatorChar)));
+        string full = FullPath(baseDirectory, path);
         if (File.Exists(full))
         {
             return full;
         }
 
-        return Directory.Exists(full) && Directory.GetFiles(full, "*.csproj") is [string only] ? only : null;
+        return Directory.Exists(full) && ProjectFiles(full) is [string only] ? only : null;
+    }
+
+    private static string[] ProjectFiles(string directory) =>
+        Directory.Exists(directory)
+            ? [.. Directory.GetFiles(directory, "*.*proj").Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase))]
+            : [];
+
+    private static string[] SolutionFiles(string directory) =>
+        [.. Directory.GetFiles(directory, "*.sln*").Where(f => f.EndsWith(".sln", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))];
+
+    private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate", "StrykerOutput"];
+
+    /// <summary>
+    /// Finds Stryker's "project": the project whose path contains the name (Stryker's own match), first among the test
+    /// projects' references, then among the solution's projects, then as a path from the base path, then under the
+    /// base path. Among several matches, the one named exactly wins.
+    /// </summary>
+    private static string? FindProject(string name, IReadOnlyCollection<string> referenced, string? solution, string baseDirectory, out IReadOnlyList<string> candidates)
+    {
+        candidates = [];
+        foreach (IEnumerable<string> source in ProjectSources(referenced, solution, baseDirectory))
+        {
+            List<string> matches = [.. source.Where(p => ContainsName(Relative(baseDirectory, p), name) || PathEndsWith(p, name)).Distinct(StringComparer.OrdinalIgnoreCase)];
+            if (matches.Count == 1)
+            {
+                return matches[0];
+            }
+
+            if (matches.Count > 1)
+            {
+                List<string> exact = [.. matches.Where(p => PathEndsWith(p, name))];
+                if (exact.Count == 1)
+                {
+                    return exact[0];
+                }
+
+                candidates = matches;
+                return null;
+            }
+
+            if (ReferenceEquals(source, referenced) && ResolveProjectFile(baseDirectory, name) is { } path)
+            {
+                // Not a name Stryker would match, but a path from the base path: take it as meant.
+                return path;
+            }
+        }
+
+        return null;
+    }
+
+    private static IEnumerable<IEnumerable<string>> ProjectSources(IReadOnlyCollection<string> referenced, string? solution, string baseDirectory)
+    {
+        yield return referenced;
+        if (solution is not null)
+        {
+            yield return SolutionProjects(solution);
+        }
+
+        yield return ProjectsUnder(baseDirectory, depth: 5);
+    }
+
+    private static bool ContainsName(string path, string name) =>
+        path.Replace('\\', '/').Contains(name.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
+
+    private static IEnumerable<string> ProjectsUnder(string directory, int depth)
+    {
+        foreach (string project in ProjectFiles(directory))
+        {
+            yield return project;
+        }
+
+        if (depth == 0)
+        {
+            yield break;
+        }
+
+        string[] children;
+        try
+        {
+            children = Directory.GetDirectories(directory);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            yield break;
+        }
+
+        foreach (string child in children.Where(c => !s_skippedDirectories.Contains(Path.GetFileName(c), StringComparer.OrdinalIgnoreCase)))
+        {
+            foreach (string project in ProjectsUnder(child, depth - 1))
+            {
+                yield return project;
+            }
+        }
+    }
+
+    /// <summary>The project files a .sln or .slnx lists, as full paths.</summary>
+    internal static IReadOnlyList<string> SolutionProjects(string solution)
+    {
+        string directory = Path.GetDirectoryName(solution)!;
+        IEnumerable<string> paths;
+        if (solution.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase))
+        {
+            paths = XDocument.Load(solution).Descendants()
+                .Where(e => e.Name.LocalName == "Project")
+                .Select(e => (string?)e.Attribute("Path"))
+                .OfType<string>();
+        }
+        else
+        {
+            paths = File.ReadLines(solution)
+                .Select(line => s_slnProject.Match(line))
+                .Where(m => m.Success)
+                .Select(m => m.Groups[1].Value);
+        }
+
+        return [.. paths
+            .Where(p => p.EndsWith("proj", StringComparison.OrdinalIgnoreCase))
+            .Select(p => FullPath(directory, p))
+            .Where(File.Exists)];
+    }
+
+    private static readonly Regex s_slnProject = new("""^Project\("[^"]*"\)\s*=\s*"[^"]*"\s*,\s*"([^"]+)"\s*,""", RegexOptions.CultureInvariant);
+
+    // Stryker matches a mutate glob against the file's path relative to the project, or its full path. A rooted glob
+    // (only the full path can match it) becomes relative to the project, which is how mutate.net matches.
+    private static string ProjectRelativeGlob(string glob, string? project)
+    {
+        bool exclude = glob.StartsWith('!');
+        string pattern = exclude ? glob[1..] : glob;
+        if (project is null || !Path.IsPathRooted(pattern))
+        {
+            return glob;
+        }
+
+        string relative = Path.GetRelativePath(Path.GetDirectoryName(project)!, pattern).Replace('\\', '/');
+        return relative.StartsWith("../", StringComparison.Ordinal) ? glob : (exclude ? "!" : "") + relative;
     }
 
     private static bool PathEndsWith(string path, string name)
