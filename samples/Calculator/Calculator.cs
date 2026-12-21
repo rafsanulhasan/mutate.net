@@ -36,4 +36,15 @@ public static class Calc
     public static int SumOfEvens(IEnumerable<int> values) => values.Where(IsEven).Sum();
 
     public static int Largest(IReadOnlyList<int> values) => values.OrderBy(v => v).Last();
+
+    public static int Power(int value, int exponent)
+    {
+        int result = 1;
+        for (int i = 0; i < exponent; i++)
+        {
+            result *= value;
+        }
+
+        return result;
+    }
 }

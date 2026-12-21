@@ -28,6 +28,7 @@ internal sealed class CommandLine
         ["--concurrency"] = "--concurrency",
         ["--timeout-factor"] = "--timeout-factor",
         ["--timeout-ms"] = "--timeout-ms",
+        ["--hit-limit-factor"] = "--hit-limit-factor",
         ["--since"] = "--since",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
         ["--language"] = "--language",

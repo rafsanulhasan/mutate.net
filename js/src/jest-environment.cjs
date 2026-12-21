@@ -25,6 +25,10 @@ function namePath(test) {
   return names.join(' ');
 }
 
+function addStatic(hits) {
+  for (const [id, count] of hits) state.staticHits.set(id, (state.staticHits.get(id) ?? 0) + count);
+}
+
 class MutateEnvironment extends Base {
   constructor(config, context) {
     super(config, context);
@@ -45,29 +49,30 @@ class MutateEnvironment extends Base {
         if (!this.mutateStarted) {
           // Reached while the test file and the code it imports loaded, or in beforeAll hooks.
           this.mutateStarted = true;
-          for (const id of runtime.hits) state.staticHits.add(id);
+          addStatic(runtime.hits);
         }
 
-        runtime.hits = new Set();
+        runtime.hits = new Map();
         if (state.stopped) event.test.mode = 'skip';
         break;
       case 'test_done': {
         const failed = event.test.errors.length > 0;
         if (failed && state.stopOnFailure) state.stopped = true;
+        const { ids, counts } = runtime.takeHits();
         state.onTest({
           id: this.mutateTestPath + SEPARATOR + namePath(event.test),
           name: namePath(event.test),
           file: this.mutateTestPath,
           state: failed ? 'failed' : 'passed',
           duration: event.test.duration ?? 0,
-          hits: [...runtime.hits],
+          hits: ids,
+          hitCounts: counts,
         });
-        runtime.hits = new Set();
         break;
       }
       case 'run_finish':
-        for (const id of runtime.hits) state.staticHits.add(id);
-        runtime.hits = new Set();
+        addStatic(runtime.hits);
+        runtime.hits = new Map();
         break;
       default:
         break;

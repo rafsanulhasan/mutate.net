@@ -67,6 +67,7 @@ public sealed class MtpTestRunner : ITestRunner
             host.Page.StartCoverage();
             IReadOnlyList<DiscoveredTest> tests = await host.DiscoverAsync(cancellationToken).ConfigureAwait(false);
             int[] staticHits = host.Page.StopCoverage();
+            int[] staticCounts = Counts(host.Page, staticHits);
             Tests = tests.ToDictionary(t => t.Id, StringComparer.Ordinal);
 
             var coverage = new List<TestCoverage>(tests.Count);
@@ -78,10 +79,10 @@ public sealed class MtpTestRunner : ITestRunner
                 TestResult? result = run.Tests.FirstOrDefault(r => r.Id == test.Id);
                 bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
                 TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration : run.Elapsed;
-                coverage.Add(new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath));
+                coverage.Add(new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, Counts(host.Page, hits)));
             }
 
-            return new CoverageResult(coverage, staticHits);
+            return new CoverageResult(coverage, staticHits, staticCounts);
         }
         catch (HostTimeoutException)
         {
@@ -96,10 +97,18 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
     public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
-        RunMutantAsync(mutantId, testIds, timeout, freshHost: false, cancellationToken);
+        RunMutantAsync(mutantId, testIds, timeout, freshHost: false, hitLimit: 0, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Past the hit limit the runtime throws in the mutated code, which fails the test and stops the run; the page
+    /// says why, so the mutant is a timeout, not a kill. The host stays warm: only the test's own call stack unwound.
+    /// </remarks>
+    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         // A fresh host still takes a pool slot, so at most Concurrency test processes run at once.
@@ -112,7 +121,7 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 try
                 {
-                    host = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, cancellationToken).ConfigureAwait(false);
+                    host = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken).ConfigureAwait(false);
                 }
                 catch (HostFailedException)
                 {
@@ -120,10 +129,18 @@ public sealed class MtpTestRunner : ITestRunner
                     return new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
                 }
             }
+            else
+            {
+                host.Page.Activate(mutantId, hitLimit);
+            }
 
-            host.Page.ActiveMutant = mutantId;
             HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, cancellationToken).ConfigureAwait(false);
             host.Page.ActiveMutant = 0;
+            if (host.Page.HitLimitReached)
+            {
+                return new MutantRunResult(MutantStatus.Timeout, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
+            }
+
             if (run.FirstFailure is { } failure)
             {
                 return new MutantRunResult(MutantStatus.Killed, failure.Id, run.Elapsed);
@@ -141,7 +158,10 @@ public sealed class MtpTestRunner : ITestRunner
         catch (HostFailedException)
         {
             keep = freshHost;
-            return new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
+            // The exception the hit limit threw can take the host down (on a thread of the code's own, say).
+            return host.Page.HitLimitReached
+                ? new MutantRunResult(MutantStatus.Timeout, null, TimeSpan.Zero, MutantRunResult.HitLimitReason(hitLimit))
+                : new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
         }
         finally
         {
@@ -223,10 +243,17 @@ public sealed class MtpTestRunner : ITestRunner
         await host.DisposeAsync().ConfigureAwait(false);
     }
 
-    private async Task<MtpHost> StartHostAsync(bool reserved, CancellationToken cancellationToken) =>
-        await StartHostAsync(reserved, track: true, activeMutant: 0, cancellationToken).ConfigureAwait(false);
+    /// <summary>How many times each of <paramref name="ids"/> was reached, read from the page after the capture stopped.</summary>
+    private static int[] Counts(ControlPage page, int[] ids)
+    {
+        int[] counts = page.ReadHitCounts();
+        return [.. ids.Select(id => counts[id])];
+    }
 
-    private async Task<MtpHost> StartHostAsync(bool reserved, bool track, int activeMutant, CancellationToken cancellationToken)
+    private async Task<MtpHost> StartHostAsync(bool reserved, CancellationToken cancellationToken) =>
+        await StartHostAsync(reserved, track: true, activeMutant: 0, hitLimit: 0, cancellationToken).ConfigureAwait(false);
+
+    private async Task<MtpHost> StartHostAsync(bool reserved, bool track, int activeMutant, int hitLimit, CancellationToken cancellationToken)
     {
         try
         {
@@ -234,7 +261,7 @@ public sealed class MtpTestRunner : ITestRunner
             int number = Interlocked.Increment(ref _nextPage);
             ControlPage page = ControlPage.Create(Path.Combine(_options.WorkingDirectory, "control", $"host-{number}.ctl"), _options.MutantCount);
             // Set before the process starts, so static initialization already sees the mutant.
-            page.ActiveMutant = activeMutant;
+            page.Activate(activeMutant, hitLimit);
             MtpHost host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
             if (track)
             {

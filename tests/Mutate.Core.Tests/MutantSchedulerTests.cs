@@ -23,13 +23,26 @@ public sealed class MutantSchedulerTests
     /// <summary>An in-memory runner: a mutant is killed by the tests listed for it, and everything is recorded.</summary>
     private sealed class FakeRunner(CoverageResult coverage, Dictionary<int, string> killers) : ITestRunner
     {
-        public ConcurrentDictionary<int, (IReadOnlyList<string> Tests, TimeSpan Timeout, bool FreshHost)> Calls { get; } = new();
+        public ConcurrentDictionary<int, (IReadOnlyList<string> Tests, TimeSpan Timeout, bool FreshHost, int HitLimit)> Calls { get; } = new();
+
+        /// <summary>Mutants that go past any hit limit they are given (an endless loop).</summary>
+        public HashSet<int> Loops { get; } = [];
 
         public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) => Task.FromResult(coverage);
 
-        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+            RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
+
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
         {
-            Calls[mutantId] = (testIds, timeout, freshHost);
+            Calls[mutantId] = (testIds, timeout, freshHost, hitLimit);
+            if (Loops.Contains(mutantId))
+            {
+                return Task.FromResult(hitLimit > 0
+                    ? new MutantRunResult(MutantStatus.Timeout, null, TimeSpan.FromMilliseconds(3), MutantRunResult.HitLimitReason(hitLimit))
+                    : new MutantRunResult(MutantStatus.Timeout, null, timeout));
+            }
+
             return Task.FromResult(killers.TryGetValue(mutantId, out string? killer) && testIds.Contains(killer)
                 ? new MutantRunResult(MutantStatus.Killed, killer, TimeSpan.FromMilliseconds(3))
                 : new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(3)));
@@ -79,6 +92,61 @@ public sealed class MutantSchedulerTests
         await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
 
         Assert.Equal(TimeSpan.FromMilliseconds(1800), runner.Calls[1].Timeout);
+    }
+
+    [Fact]
+    public async Task The_hit_limit_scales_with_the_hits_of_the_coverage_pass()
+    {
+        Mutant[] mutants = [M(1), M(2), M(3)];
+        var coverage = new CoverageResult(
+            [T("a", 10, 1, 2) with { HitCounts = [30, 2] }, T("b", 10, 1) with { HitCounts = [20] }],
+            StaticMutantIds: [3],
+            StaticHitCounts: [5]);
+        var runner = new FakeRunner(coverage, []);
+        var options = new SchedulerOptions { HitLimitFactor = 100, HitLimitFloor = 1000 };
+
+        await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
+
+        // 30 + 20 hits over both tests, times 100; mutants reached less often get the floor.
+        Assert.Equal(5000, runner.Calls[1].HitLimit);
+        Assert.Equal(1000, runner.Calls[2].HitLimit);
+        Assert.Equal(1000, runner.Calls[3].HitLimit);
+    }
+
+    [Fact]
+    public async Task Without_hit_counts_or_with_a_factor_of_zero_there_is_no_hit_limit()
+    {
+        Mutant[] uncounted = [M(1)];
+        var plain = new FakeRunner(new CoverageResult([T("a", 10, 1)], []), []);
+        Mutant[] off = [M(1)];
+        var counted = new FakeRunner(new CoverageResult([T("a", 10, 1) with { HitCounts = [50] }], []), []);
+
+        await MutantScheduler.RunAsync(uncounted, plain, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+        await MutantScheduler.RunAsync(off, counted, new SchedulerOptions { HitLimitFactor = 0 }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, plain.Calls[1].HitLimit);
+        Assert.Equal(0, counted.Calls[1].HitLimit);
+    }
+
+    [Fact]
+    public async Task A_mutant_stopped_by_its_hit_limit_is_a_timeout_that_says_why()
+    {
+        Mutant[] mutants = [M(1)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 10, 1) with { HitCounts = [3] }], []), []);
+        runner.Loops.Add(1);
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(MutantStatus.Timeout, mutants[0].Status);
+        Assert.StartsWith("Hit limit reached", mutants[0].StatusReason, StringComparison.Ordinal);
+        Assert.Contains("1000", mutants[0].StatusReason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_huge_hit_count_caps_the_limit()
+    {
+        Assert.Equal(int.MaxValue, MutantScheduler.HitLimit(long.MaxValue / 2, new SchedulerOptions()));
+        Assert.Equal(1000, MutantScheduler.HitLimit(0, new SchedulerOptions()));
     }
 
     [Fact]
