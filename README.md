@@ -27,8 +27,9 @@ dotnet mutate run --project src/MyLib/MyLib.csproj
 
 Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
 
-To build the package yourself, run `build/pack.sh` (it cross-builds the engines for every platform; see the
-script for what it needs), then `dotnet nuget push artifacts/package/dotnet-mutate.*.nupkg --source https://api.nuget.org/v3/index.json --api-key <key>`.
+Releases are published by the [Release workflow](.github/workflows/release.yml) with nuget.org Trusted Publishing
+(no stored API key): push a `v*` tag or run it by hand. To build the package locally, run `build/pack.sh`
+(it cross-builds the engines for every platform; see the script for what it needs).
 
 ## Quick start
 
