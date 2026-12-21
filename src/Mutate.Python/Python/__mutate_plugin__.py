@@ -167,7 +167,7 @@ def pytest_runtestloop(session):
             continue
         request = json.loads(line)
         mutant = request["mutant"]
-        _runtime._active = mutant
+        _runtime._activate(mutant)
         os.environ["MUTATE_ACTIVE"] = str(mutant)
         killer = None
         times = {} if request.get("times") else None
@@ -187,7 +187,7 @@ def pytest_runtestloop(session):
                     killer = nodeid
                     break
         finally:
-            _runtime._active = 0
+            _runtime._activate(0)
             os.environ.pop("MUTATE_ACTIVE", None)
         reply = {"killed": killer is not None, "test": killer, "duration": time.perf_counter() - started}
         if times is not None:

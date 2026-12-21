@@ -283,43 +283,51 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 
 ## Benchmarks
 
-Whole runs, start to report, median of 5 runs, on an Intel Core i7-11700K (8 cores / 16 threads), 80 GB
-DDR4-3200, NVMe SSD, Windows 11 Pro (build 26300). Each language runs next to its own established mutation tool.
-The tools' mutator sets differ; mutate.net generates at least as many mutants as the other tool on each project.
+Whole runs, start to report, on one machine: an Intel Core i7-11700K (8 cores / 16 threads), 80 GB DDR4-3200,
+NVMe SSD. **Windows** is Windows 11 Pro (build 26300); **Linux** is Ubuntu 24.04 under WSL 2 on the same machine,
+which this machine's `.wslconfig` limits to **8 logical processors** (Windows sees 16). Each language runs next to
+its own established mutation tool. The tools' mutator sets differ; mutate.net generates at least as many mutants as
+the other tool on each project. Small projects are the median of 5 runs after a warm-up run; the large ones say
+when they are one run.
 
-Each cell shows wall time, CPU time of all processes, peak memory of all processes, mutants, and processes
-started. Killed mutants are shown where they were measured. Memory allocations per phase are in
-[docs/benchmarks.md](docs/benchmarks.md); whole-run figures count peak memory, not allocations.
+Each cell shows wall time, CPU time of all processes, peak memory of all processes, and mutants (with killed or
+caught where measured). **Wall time** is how long the run takes on the clock. **CPU time** is processor time added
+up over every core and every process the run starts, in core-seconds: 8 s wall at 30 s CPU means about 3.75 cores
+were busy on average. **Peak memory** is the largest sum of every live process's working set (Windows) or resident
+set (Linux). Process counts, per-phase CPU and allocations, and how each figure was measured are in
+[docs/benchmarks.md](docs/benchmarks.md).
 
-**Wall time** is how long the run takes on the clock. **CPU time** is processor time added up over every core
-and every process the run starts, in core-seconds: 8 s wall at 30 s CPU means about 3.75 cores were busy on
-average. The Python tables also give **average cores** (CPU time / wall time), **peak cores** (the busiest
-240 ms of the run) and the **average clock speed** of the busy cores, measured for the whole machine (Windows
-reports clock speed per core, not per process).
+mutate.net starts one test host per two logical processors: 8 on Windows here, 4 under this WSL. The other tools
+use their own defaults (cargo-mutants runs with `-j 8`).
 
 ### C#
 
-| App | mutate.net (`dotnet mutate`) | Stryker.NET 5.2.0 |
-| --- | ---: | ---: |
-| Calculator sample | 6.5 s wall<br>14.3 s CPU<br>708 MB peak<br>29 mutants<br>15 processes | 10.3 s wall<br>21.6 s CPU<br>703 MB peak<br>26 mutants<br>42 processes |
-| Mutate.Core with its tests | 11.0 s wall<br>38.0 s CPU<br>2.74 GB peak<br>549 mutants<br>10 processes | 28.5 s wall<br>70.4 s CPU<br>6.90 GB peak<br>534 mutants<br>48 processes |
+| App | OS | mutate.net (`dotnet mutate`) | Stryker.NET 5.2.0 |
+| --- | --- | ---: | ---: |
+| Calculator sample | Windows | 6.5 s wall<br>13.9 s CPU<br>693 MB peak<br>29 mutants, 15 killed | 10.1 s wall<br>21.8 s CPU<br>691 MB peak<br>26 mutants, 9 killed |
+| Calculator sample | Linux | 7.4 s wall<br>12.1 s CPU<br>926 MB peak<br>29 mutants, 15 killed | 10.4 s wall<br>16.8 s CPU<br>884 MB peak<br>26 mutants, 9 killed |
+| Mutate.Core with its tests | Windows | 10.9 s wall<br>41.5 s CPU<br>2.54 GB peak<br>594 mutants, 280 killed | 29.6 s wall<br>73.9 s CPU<br>6.70 GB peak<br>580 mutants, 173 killed |
+| Mutate.Core with its tests | Linux | 16.1 s wall<br>39.1 s CPU<br>3.23 GB peak<br>594 mutants, 280 killed | 30.7 s wall<br>80.1 s CPU<br>7.28 GB peak<br>580 mutants, 173 killed |
 
 Stryker.NET ran with `--test-runner mtp`. On Mutate.Core, mutate.net reused its cached compiler inputs but not
-earlier results. Scores on Mutate.Core: mutate.net 49.5 %, Stryker.NET 41.3 %. The standalone `mutate.exe`, the
-cached and incremental runs, and per-phase CPU and allocations are in
-[docs/benchmarks.md](docs/benchmarks.md#whole-runs).
+earlier results. The standalone `mutate.exe`, the cached and incremental runs, and per-phase CPU and allocations
+are in [docs/benchmarks.md](docs/benchmarks.md#whole-runs).
 
 ### JavaScript/TypeScript
 
-| App | mutate.net (Babel engine) | mutate.net (Rust engine) | StrykerJS 10.2.0 |
-| --- | ---: | ---: | ---: |
-| TypeScript on Vitest | 8.0 s wall<br>30.1 s CPU<br>1.74 GB peak<br>46 mutants<br>55 processes | 8.0 s wall<br>29.4 s CPU<br>1.73 GB peak<br>46 mutants<br>64 processes | 8.9 s wall<br>25.2 s CPU<br>1.41 GB peak<br>45 mutants<br>34 processes |
-| TypeScript on Jest | 9.5 s wall<br>44.9 s CPU<br>3.09 GB peak<br>46 mutants<br>10 processes | 9.6 s wall<br>44.7 s CPU<br>3.08 GB peak<br>46 mutants<br>19 processes | 13.9 s wall<br>87.8 s CPU<br>5.91 GB peak<br>45 mutants<br>52 processes |
+| App | OS | mutate.net (Babel engine) | mutate.net (Rust engine) | StrykerJS 10.2.0 |
+| --- | --- | ---: | ---: | ---: |
+| TypeScript on Vitest | Windows | 8.0 s wall<br>30.1 s CPU<br>1.74 GB peak<br>46 mutants | 8.0 s wall<br>29.4 s CPU<br>1.73 GB peak<br>46 mutants | 8.9 s wall<br>25.2 s CPU<br>1.41 GB peak<br>45 mutants |
+| TypeScript on Vitest | Linux | 7.1 s wall<br>17.9 s CPU<br>1.06 GB peak<br>46 mutants, 28 killed | 7.0 s wall<br>17.8 s CPU<br>1.05 GB peak<br>46 mutants, 28 killed | 3.5 s wall<br>12.7 s CPU<br>1.42 GB peak<br>45 mutants, 28 killed |
+| TypeScript on Jest | Windows | 9.5 s wall<br>44.9 s CPU<br>3.09 GB peak<br>46 mutants | 9.6 s wall<br>44.7 s CPU<br>3.08 GB peak<br>46 mutants | 13.9 s wall<br>87.8 s CPU<br>5.91 GB peak<br>45 mutants |
+| TypeScript on Jest | Linux | 7.9 s wall<br>20.6 s CPU<br>1.97 GB peak<br>46 mutants, 28 killed | 7.7 s wall<br>20.5 s CPU<br>1.96 GB peak<br>46 mutants, 28 killed | 5.5 s wall<br>24.8 s CPU<br>3.17 GB peak<br>45 mutants, 28 killed |
 
 StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.net does not type-check either.
+**StrykerJS is faster on Linux**, where starting Node.js processes is cheap: it gains more from the move than
+mutate.net, whose JavaScript runs go through 4 test hosts there.
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates. The
-engine only matters on large code bases:
+engine only matters on large code bases (Windows):
 
 | Engine alone, Vitest's 65-file bundle (83,098 mutants) | Wall time | CPU time | Allocated | Peak memory |
 | --- | ---: | ---: | ---: | ---: |
@@ -330,52 +338,64 @@ That is about 30 times faster with a ninth of the allocations.
 
 ### Rust
 
-| App | mutate.net (`dotnet mutate`) | cargo-mutants 27.1.0, `-j 8` | cargo-mutants 27.1.0, default (1 job) |
-| --- | ---: | ---: | ---: |
-| rust-calculator sample | 2.2 s wall<br>3.75 s CPU<br>226 MB peak<br>59 mutants, 43 killed<br>62 processes | 22.2 s wall<br>101.7 s CPU<br>1.45 GB peak<br>58 mutants, 43 caught<br>566 processes | 70.7 s wall<br>87.5 s CPU<br>239 MB peak<br>58 mutants<br>531 processes |
-| strsim 0.11.1 | 16.4 s wall<br>99.2 s CPU<br>269 MB peak<br>369 mutants, 226 killed<br>309 processes | 270.8 s wall<br>2,201 s CPU<br>5.83 GB peak<br>363 mutants, 276 caught<br>7,582 processes | not measured: stopped after about 25 minutes with fewer than half its mutants tested |
+| App | OS | mutate.net (`dotnet mutate`) | cargo-mutants 27.1.0, `-j 8` | cargo-mutants 27.1.0, default (1 job) |
+| --- | --- | ---: | ---: | ---: |
+| rust-calculator sample | Windows | 2.2 s wall<br>3.75 s CPU<br>226 MB peak<br>59 mutants, 43 killed | 22.2 s wall<br>101.7 s CPU<br>1.45 GB peak<br>58 mutants, 43 caught | 70.7 s wall<br>87.5 s CPU<br>239 MB peak<br>58 mutants |
+| rust-calculator sample | Linux | 0.44 s wall<br>0.51 s CPU<br>419 MB peak<br>59 mutants, 43 killed | 3.8 s wall<br>16.5 s CPU<br>3.45 GB peak<br>58 mutants, 43 caught | 15.3 s wall<br>12.0 s CPU<br>476 MB peak<br>58 mutants, 43 caught |
+| strsim 0.11.1 | Windows | 16.4 s wall<br>99.2 s CPU<br>269 MB peak<br>369 mutants, 226 killed | 270.8 s wall<br>2,201 s CPU<br>5.83 GB peak<br>363 mutants, 276 caught | not measured: stopped after about 25 minutes with fewer than half its mutants tested |
+| strsim 0.11.1 | Linux | 6.3 s wall<br>32.6 s CPU<br>498 MB peak<br>369 mutants, 226 killed | 68.9 s wall (one run)<br>440 s CPU<br>9.05 GB peak<br>363 mutants, 276 caught | not measured |
 
-cargo-mutants ran with `-j 8`, matching the 8 test hosts mutate.net starts. Its default is one job, shown in the
-last column. mutate.net builds each test binary once with every mutant in it; cargo-mutants rebuilds the crate
-for each mutant. On strsim, mutate.net left 92 mutants without coverage. Details in
-[docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
+mutate.net builds each test binary once with every mutant in it; cargo-mutants rebuilds the crate for each
+mutant, which is why it gains most from Linux's cheaper processes and file system. On strsim, mutate.net left 92
+mutants without coverage. Details in [docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
 
 ### Python
 
-| App | mutate.net, `monitoring` coverage (default) | mutate.net, `switch` coverage | mutmut 3.10.0, under WSL 2 |
-| --- | ---: | ---: | ---: |
-| python-calculator sample (median of 5) | 2.13 s wall<br>6.8 s CPU<br>3.2 cores avg, 7.6 peak<br>4.61 GHz<br>65 mutants, 44 killed | 1.94 s wall<br>7.1 s CPU<br>3.6 cores avg, 9.0 peak<br>4.60 GHz<br>65 mutants, 44 killed | 1.43 s wall<br>3.8 s CPU<br>2.6 cores avg, 3.5 peak<br>4.63 GHz<br>60 mutants, 40 killed |
-| more-itertools 11.2.1 (one run) | 24.1 min wall<br>9,599 s CPU<br>6.6 cores avg, 12.4 peak<br>4.54 GHz<br>4,766 mutants, 3,426 killed, 348 timeouts | 34.0 min wall<br>15,301 s CPU<br>7.5 cores avg, 13.5 peak<br>4.55 GHz<br>4,766 mutants, 3,428 killed, 347 timeouts | 19.7 min wall<br>6,225 s CPU<br>5.3 cores avg, 13.8 peak<br>4.58 GHz<br>4,439 mutants, 3,832 killed, 95 timeouts |
+| App | OS | mutate.net, `monitoring` coverage (default) | mutate.net, `switch` coverage | mutmut 3.10.0 |
+| --- | --- | ---: | ---: | ---: |
+| python-calculator sample | Windows | 2.07 s wall<br>7.0 s CPU<br>65 mutants, 44 killed | 1.88 s wall<br>9.3 s CPU<br>65 mutants, 44 killed | does not run on Windows (needs `fork`) |
+| python-calculator sample | Linux | 0.84 s wall<br>1.6 s CPU<br>212 MB peak<br>65 mutants, 44 killed | 0.79 s wall<br>1.7 s CPU<br>211 MB peak<br>65 mutants, 44 killed | 1.21 s wall<br>3.4 s CPU<br>528 MB peak<br>60 mutants, 40 killed |
+| more-itertools 11.2.1 (one run) | Windows | 18.5 min wall<br>9,128 s CPU<br>4,766 mutants, 3,418 killed, 362 timeouts | 26.9 min wall<br>11,435 s CPU<br>4,766 mutants, 3,422 killed, 358 timeouts | does not run on Windows |
+| more-itertools 11.2.1 (one run) | Linux | 44.6 min wall<br>10,431 s CPU<br>13.5 GB peak<br>4,766 mutants, 3,422 killed, 313 timeouts | 58.6 min wall<br>14,189 s CPU<br>12.8 GB peak<br>4,766 mutants, 3,424 killed, 310 timeouts | 20.2 min wall<br>6,695 s CPU<br>39.9 GB peak<br>4,439 mutants, 3,826 killed, 100 timeouts |
+| more-itertools 11.2.1, `--concurrency 8` (one run) | Linux | 17.6 min wall<br>7,683 s CPU<br>14.6 GB peak<br>4,766 mutants, 3,420 killed, 343 timeouts | | |
 
-**mutmut is faster on both projects.** more-itertools (about 7,300 lines in two modules, 765 tests with 21,194
-subtests) shows where mutate.net's time goes: every mutant sits behind a `__mutate__(id)` switch inside the
-expression it changes, so hot loops evaluate many switches and the instrumented tests run 2.4x slower than plain
-ones; mutmut switches once per function call. That cost is the next thing to redesign.
-
+- **Test hosts decide the Linux result.** Under this WSL mutate.net starts 4 test hosts while mutmut runs 8
+  workers. With `--concurrency 8`, mutate.net takes 17.6 min on more-itertools, faster than mutmut's 20.2 min.
+- **Function copies.** The engine writes each module- and class-level function twice: an instrumented copy with
+  every mutant behind a `__mutate__(id)` switch, and the original. The original runs until one of that function's
+  mutants is active, so tests of other functions run at plain speed. This took the Windows `monitoring` run on
+  more-itertools from 24.1 min to 18.5 min.
 - **Coverage mode.** `--python-coverage monitoring` (the default; `"pythonCoverage"` in mutate.json) runs a plain
-  copy under Python 3.12's `sys.monitoring` and counts a mutant reached when its statement ran; the coverage step
-  took 38 s on more-itertools, timing included, against 87 s for `switch`, which records each switch a test
-  evaluates. Both give a 79.2 % score there. On the small sample `monitoring` costs about 0.2 s more (the plain copy
-  and timing every test once).
-- **mutmut ran under WSL 2**, because it needs `fork`; Windows Python runs the same more-itertools suite 37 % slower
-  than WSL's (12.9 s against 9.4 s), so its timings cross an OS boundary. All figures are machine-wide, so WSL's
-  virtual machine is counted.
-- **mutmut hung** on one `_concurrent_tee` mutant in 2 of 3 runs on more-itertools (its timeout did not stop it).
-  The run in the table had a watchdog that killed any mutant process older than 2 minutes; it killed that one.
-- The more-itertools rows are one run each: a run takes 20 to 34 minutes.
+  copy under Python 3.12's `sys.monitoring` and counts a mutant reached when its statement ran; `switch` records
+  each switch a test evaluates. On more-itertools the coverage step took 40 s against 85 s on Windows. Both give
+  the same score within a few mutants.
+- **Windows Python** is the Store build of Python 3.13; Linux runs Python 3.14.4. The CPU figures in this table
+  are machine-wide, because Store Python test hosts start outside the measured process tree. Other programs kept
+  about 3 cores busy during the Windows more-itertools runs.
+- **mutmut** needed a watchdog on more-itertools: it hangs on one `_concurrent_tee` mutant, and the watchdog kills
+  any mutant process older than 2 minutes.
 
 Details in [docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
 
 ### Go
 
-| App | mutate.net (`dotnet mutate`) | Gremlins 0.9.2 |
-| --- | ---: | ---: |
-| go-calculator sample | 3.1 s wall<br>4.48 s CPU<br>303 MB peak<br>21 mutants, 16 killed<br>49 processes | 7.8 s wall<br>26.2 s CPU<br>1.54 GB peak<br>20 mutants, 15 killed<br>135 processes |
-| go-udiff 0.4.2 | 88.2 s wall<br>514.8 s CPU<br>22.10 GB peak<br>870 mutants, 609 killed<br>2,148 processes | 812.2 s wall (one run)<br>3,628 s CPU<br>54.02 GB peak<br>861 mutants, 601 killed<br>5,671 processes |
+| App | OS | mutate.net (`dotnet mutate`) | Gremlins 0.9.2 |
+| --- | --- | ---: | ---: |
+| go-calculator sample | Windows | 3.1 s wall<br>4.48 s CPU<br>303 MB peak<br>21 mutants, 16 killed | 7.8 s wall<br>26.2 s CPU<br>1.54 GB peak<br>20 mutants, 15 killed |
+| go-calculator sample | Linux | 0.39 s wall<br>0.58 s CPU<br>88 MB peak<br>21 mutants, 16 killed | 1.3 s wall<br>5.0 s CPU<br>737 MB peak<br>20 mutants, 15 killed |
+| go-udiff 0.4.2 | Windows | 88.2 s wall<br>514.8 s CPU<br>22.10 GB peak<br>870 mutants, 609 killed | 812.2 s wall (one run)<br>3,628 s CPU<br>54.02 GB peak<br>861 mutants, 601 killed |
+| go-udiff 0.4.2 | Linux | 87.3 s wall<br>375.2 s CPU<br>14.00 GB peak<br>870 mutants, 609 killed | 90.1 s wall (one run)<br>621.8 s CPU<br>10.71 GB peak<br>861 mutants, 601 killed |
 
 Gremlins ran as `gremlins unleash` with its defaults. On go-udiff both tools start many `go test` processes at
-once, so peak memory is high for both, and mutants that make the tests loop take each tool until its timeout. A Gremlins run on go-udiff took 13 minutes or more, so its column is one run, not a median of 5. Details
-in [docs/benchmarks.md](docs/benchmarks.md#go-next-to-gremlins).
+once, so peak memory is high for both, and mutants that make the tests loop take each tool until its timeout.
+Gremlins is nine times faster on Linux than on Windows, where each of its many `go test` processes is expensive to
+start; on Linux the two tools take the same time on go-udiff, with mutate.net using 4 test hosts. Details in
+[docs/benchmarks.md](docs/benchmarks.md#go-next-to-gremlins).
+
+### Windows, Linux and macOS
+
+mutate.net runs on Windows and Linux: every row above ran on both. macOS is not tested yet; the .NET tool, the
+Rust, Go and Node.js engines and the test runners it drives all run there, but no Mac was available.
 
 The test machine in full, how each number was measured, build times and how to reproduce:
 [docs/benchmarks.md](docs/benchmarks.md).
@@ -400,7 +420,9 @@ The test machine in full, how each number was measured, build times and how to r
 - **M9: Python.** A Python language module: mutate-py-core (tree-sitter) places every mutant behind
   `__mutate__(id)`, pytest workers collect the tests once and run mutant after mutant, and code that runs on
   import gets a fresh process. See [docs/milestones/m9.md](docs/milestones/m9.md).
-- **Next:** benchmarks for Rust, Go and Python next to those languages' own mutation tools.
+- **Benchmarks** for every language on Windows and Linux, next to each language's own mutation tool (above).
+- **Next:** size the test-host pool by physical cores rather than half the logical processors, so machines and
+  VMs without hyper-threading (such as WSL with a processor limit) are not left half idle; test on macOS.
 
 ## License
 
