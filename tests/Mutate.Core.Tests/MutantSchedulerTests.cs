@@ -36,6 +36,11 @@ public sealed class MutantSchedulerTests
         public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
         {
             Calls[mutantId] = (testIds, timeout, freshHost, hitLimit);
+            if (_checked)
+            {
+                return Task.FromResult(Doubtful[mutantId]);
+            }
+
             if (Loops.Contains(mutantId))
             {
                 return Task.FromResult(hitLimit > 0
@@ -47,6 +52,17 @@ public sealed class MutantSchedulerTests
                 ? new MutantRunResult(MutantStatus.Killed, killer, TimeSpan.FromMilliseconds(3))
                 : new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(3)));
         }
+
+        /// <summary>Mutants the runner takes back once all have run, and what they turn out to be.</summary>
+        public Dictionary<int, MutantRunResult> Doubtful { get; } = [];
+
+        public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken)
+        {
+            _checked = true;
+            return Task.FromResult<IReadOnlyCollection<int>>([.. Doubtful.Keys]);
+        }
+
+        private bool _checked;
 
         public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
@@ -66,6 +82,21 @@ public sealed class MutantSchedulerTests
         Assert.Equal(["b"], runner.Calls[2].Tests);
         Assert.Equal([true, true, false], new[] { 1, 2, 3 }.Select(id => runner.Calls[id].FreshHost));
         Assert.Equal(MutantStatus.Killed, mutants[0].Status);
+    }
+
+    [Fact]
+    public async Task A_verdict_the_runner_doubts_is_replaced_by_a_second_run()
+    {
+        Mutant[] mutants = [M(1), M(2)];
+        var coverage = new CoverageResult([T("a", 1, 1, 2)], []);
+        var runner = new FakeRunner(coverage, new() { [1] = "a", [2] = "a" });
+        runner.Doubtful[2] = new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(1));
+
+        SchedulerResult result = await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal([MutantStatus.Killed, MutantStatus.Survived], mutants.Select(m => m.Status));
+        Assert.Null(mutants[1].KillingTest);
+        Assert.Equal(2, result.Tested);
     }
 
     [Fact]

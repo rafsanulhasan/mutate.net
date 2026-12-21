@@ -140,6 +140,16 @@ coverage is its own; in a larger one, tests sorted by name share a batch's cover
 request costs time in proportion to the whole suite; a filter shortens the coverage pass, but each mutant still pays
 that once. See [docs/performance.md](docs/performance.md#large-test-suites).
 
+### Mutant and time budgets
+
+`--max-mutants <n>` (`"maxMutants"`) tests at most n mutants, picked across files and mutator groups. The same
+code gives the same picks on every run. `--time-budget <time>` (`"timeBudget"`: `90s`, `5m`, `1h30m` or seconds)
+starts no new mutant once the mutant phase has run that long. Mutants a budget leaves out are `Ignored` ("Not
+tested: ...") and out of the score. Reused verdicts and uncovered mutants do not use the budget. The run is
+reported as incomplete: an `INCOMPLETE` line in the summary, `"incomplete": true` with the reason and the untested
+count in mutate-report.json, and exit code 4. With `--incremental`, budgeted runs one after another cover the
+whole code base. See [docs/budgets.md](docs/budgets.md).
+
 ### Solution-wide runs
 
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
@@ -168,9 +178,11 @@ command line wins. The console summary, the HTML and Markdown reports and `mutat
 in effect, whether the score passed, and each outcome (killed, survived, timeout, no coverage, compile and runtime
 errors, ignored) as a count and a percentage of all mutants; the HTML report draws the score against the thresholds
 and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
-arguments, 3 score below `--break-at`.
+arguments, 3 score below `--break-at`, 4 the run is incomplete (cancelled, or a budget left mutants untested),
+5 a mutant survived and `--fail-on-survivors` is set.
 
-Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs).
+Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs),
+`report survivors` and `report mutant <id>` (query an existing report).
 Run with `--help` for every option. Options can also come from `mutate.json`, or from another file given with
 `--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins.
 
@@ -186,9 +198,13 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
   "hitLimitFactor": 100,
+  "maxMutants": 500,
+  "timeBudget": "15m",
   "ilMutation": "off",
   "reporters": ["json", "html", "markdown", "stryker"],
   "thresholds": { "high": 80, "low": 60, "break": 50 },
+  "format": "text",
+  "failOnSurvivors": false,
   "since": "main",
   "testFilter": "Category!=Integration",
   "incremental": true,
@@ -201,6 +217,23 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
 
 For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
+
+### Output for agents and CI
+
+`--format json` (`"format": "json"`) sends progress to stderr and prints one compact JSON object on stdout at the end:
+the score and covered score, the thresholds and whether they passed, counts per outcome, the duration, the report
+files, the exit code (and its name) and up to 20 survivors with file, line, mutator, original and replacement. The
+`github` reporter appends a job summary (score against thresholds, outcome table, top survivors) to
+`$GITHUB_STEP_SUMMARY` and, under GitHub Actions, annotates up to 50 survivors on the diff. `report survivors` and
+`report mutant <id>` answer questions from an existing `.mutate/mutate-report.json` without running anything:
+
+```powershell
+dotnet mutate --format json --reporter json,github --fail-on-survivors   # stdout: {"exitCode":5,"result":"survivors","score":61.54,...}
+dotnet mutate report survivors --file "src/Orders/**" --format json
+dotnet mutate report mutant 42
+```
+
+The exit codes, the JSON fields and a workflow example are in [docs/agent-output.md](docs/agent-output.md).
 
 ### Dashboard
 

@@ -30,7 +30,11 @@ internal static class SolutionRun
         TextWriter Error,
         DateTimeOffset StartedAt,
         long Start,
-        IlMutationMode IlMutation = IlMutationMode.Off);
+        IlMutationMode IlMutation = IlMutationMode.Off)
+    {
+        /// <summary>The run's record, for the end-of-run summary and exit code.</summary>
+        public RunRecord Run { get; init; } = new(Output);
+    }
 
     /// <summary>A project to mutate and what the run learned about it.</summary>
     private sealed class Target(string path, string folder)
@@ -226,7 +230,7 @@ internal static class SolutionRun
 
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.Select(Final)];
-        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds);
+        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds, testing);
         // Source-generator output is not on disk: the reports read it from the builds.
         var generated = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (MutationBuildResult built in targets.Select(t => t.Result).OfType<MutationBuildResult>())
@@ -239,7 +243,14 @@ internal static class SolutionRun
 
         Func<ReportProject, string, string?> readSource = (project, file) => generated.TryGetValue(file, out string? text) ? text : CliApp.ReadSource(project, file);
         List<string> reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken, readSource).ConfigureAwait(false);
+        context.Run.Report = report;
+        context.Run.ReportPaths = reportPaths;
+        context.Run.Testing = testing;
         WriteSummary(context, targets, report, reportPaths, testing);
+        if (options.Reporters.Contains(GitHubReporter.Name))
+        {
+            GitHubReporter.WriteAnnotations(report, context.Output, Environment.GetEnvironmentVariable);
+        }
         if (options.Reporters.Contains("dashboard"))
         {
             DashboardConfig dashboard = context.Config.Dashboard ?? new DashboardConfig();
@@ -270,13 +281,12 @@ internal static class SolutionRun
             return CliApp.Failure;
         }
 
-        if (options.Thresholds.Breaks(report.Score.Score))
+        if (testing is { Incomplete: true })
         {
-            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {options.Thresholds.Break}%. Exiting with code {CliApp.ScoreBelowBreak}."));
-            return CliApp.ScoreBelowBreak;
+            context.Run.Completion.MarkIncomplete(testing.IncompleteReason ?? "a budget left mutants untested");
         }
 
-        return CliApp.Success;
+        return context.Run.ScoreExitCode(report, options.Thresholds, error);
     }
 
     /// <summary>
@@ -468,9 +478,12 @@ internal static class SolutionRun
             TimeoutBase = baseOptions.TimeoutBase,
             HitLimitFactor = baseOptions.HitLimitFactor,
             HitLimitFloor = baseOptions.HitLimitFloor,
+            MaxMutants = baseOptions.MaxMutants,
+            TimeBudget = baseOptions.TimeBudget,
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
+            Completion = context.Run.Completion,
         };
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
@@ -576,6 +589,11 @@ internal static class SolutionRun
         {
             text.Append(CliApp.ScoreLines(score, context.Options.Thresholds));
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
+            if (CliApp.IncompleteLine(testing) is { } incomplete)
+            {
+                text.AppendLine(incomplete);
+            }
+
             var survivors = report.Projects
                 .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (Project: p.Name, File: f.Path, Mutant: m))))
                 .ToList();

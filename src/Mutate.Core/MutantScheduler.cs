@@ -36,6 +36,31 @@ public sealed class SchedulerOptions
 
     /// <summary>The status reason given to mutants <see cref="InScope"/> leaves out.</summary>
     public string OutOfScopeReason { get; init; } = "Out of scope for this run.";
+
+    /// <summary>
+    /// The run's completion state: code that stops before every mutant is tested (a budget, for example) marks it
+    /// incomplete here, so the CLI exits with its incomplete-run code. Null when nobody needs to know.
+    /// </summary>
+    public RunCompletion? Completion { get; init; }
+
+    /// <summary>
+    /// The most mutants to run tests against (<c>--max-mutants</c>); null runs every one. Only mutants that need a
+    /// test run count: reused verdicts, out-of-scope and uncovered mutants are free. The ones tested are spread over
+    /// files and mutator groups (<see cref="MutantBudget.Spread"/>); the rest become <see cref="MutantStatus.Ignored"/>
+    /// with a reason starting <see cref="MutantBudget.ReasonPrefix"/>, and the run is incomplete.
+    /// </summary>
+    public int? MaxMutants { get; init; }
+
+    /// <summary>
+    /// How long the mutant phase may run (<c>--time-budget</c>), counted from the end of the coverage pass; null has
+    /// no limit. Mutants then start in <see cref="MutantBudget.Spread"/> order, none starts once the budget is used,
+    /// and those already running finish (each within its own time limit). Mutants that never started are marked like
+    /// those outside <see cref="MaxMutants"/>.
+    /// </summary>
+    public TimeSpan? TimeBudget { get; init; }
+
+    /// <summary>The clock the time budget is measured on; tests replace it.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 }
 
 /// <summary>Progress after each tested mutant.</summary>
@@ -58,6 +83,15 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
 
     /// <summary>Allocations and CPU time of this process while testing mutants (test hosts not included).</summary>
     public ResourceUse? MutantUse { get; init; }
+
+    /// <summary>Mutants that needed a test run but were left untested because a budget (mutants or time) ran out.</summary>
+    public int Untested { get; init; }
+
+    /// <summary>Which budget cut the run short and how much it left, when one did.</summary>
+    public string? IncompleteReason { get; init; }
+
+    /// <summary>True when a budget left mutants untested, so the score covers only part of the code.</summary>
+    public bool Incomplete => Untested > 0;
 }
 
 /// <summary>Thrown when tests fail with no mutant active: mutation results would mean nothing.</summary>
@@ -106,29 +140,48 @@ public static class MutantScheduler
 
         Dictionary<string, string> names = coverage.Tests.ToDictionary(t => t.TestId, t => t.DisplayName, StringComparer.Ordinal);
         (List<Job> jobs, int reused, int outOfScope) = Plan(mutants, coverage, options);
+        int needed = jobs.Count;
+        int overMax = ApplyMaxMutants(ref jobs, options);
+        int outOfTime = 0;
         start = Stopwatch.GetTimestamp();
+        long budgetStart = options.Clock.GetTimestamp();
         before = ResourceUse.Now();
         int done = 0;
         progress?.Report(new SchedulerProgress(0, jobs.Count, null));
-        await RunJobsAsync(jobs, () => Interlocked.Increment(ref done)).ConfigureAwait(false);
+        await RunJobsAsync(jobs, rerun: false).ConfigureAwait(false);
         IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(cancellationToken).ConfigureAwait(false);
         if (doubtful.Count > 0)
         {
             // Already counted as done, so the progress stays at the total.
-            await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], () => jobs.Count).ConfigureAwait(false);
+            await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true).ConfigureAwait(false);
         }
 
-        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count, reused, outOfScope)
+        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count - outOfTime, reused, outOfScope)
         {
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
+            Untested = overMax + outOfTime,
+            IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime),
         };
 
-        Task RunJobsAsync(List<Job> batch, Func<int> finished) => Parallel.ForEachAsync(
+        Task RunJobsAsync(List<Job> batch, bool rerun) => Parallel.ForEachAsync(
             batch,
             new ParallelOptions { MaxDegreeOfParallelism = options.Concurrency, CancellationToken = cancellationToken },
             async (job, token) =>
             {
+                if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(budgetStart) >= budget)
+                {
+                    MarkUntested(job.Mutant, $"{MutantBudget.ReasonPrefix} the --time-budget of {MutantBudget.FormatDuration(budget)} ran out before it started.");
+                    if (rerun)
+                    {
+                        // The verdict in doubt must not be reused either.
+                        options.Cache?.Record(job.Mutant, job.Covering);
+                    }
+
+                    Interlocked.Increment(ref outOfTime);
+                    return;
+                }
+
                 TimeSpan limit = TimeSpan.FromTicks((long)((job.BaselineTime + coverage.RunOverhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
                 MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.FreshHost, job.HitLimit, token).ConfigureAwait(false);
                 job.Mutant.Status = result.Status;
@@ -141,8 +194,68 @@ public static class MutantScheduler
                     _ => null,
                 };
                 options.Cache?.Record(job.Mutant, job.Covering);
-                progress?.Report(new SchedulerProgress(finished(), jobs.Count, job.Mutant));
+                progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
             });
+    }
+
+    /// <summary>
+    /// Keeps the first <see cref="SchedulerOptions.MaxMutants"/> jobs in <see cref="MutantBudget.Spread"/> order and
+    /// marks the rest untested; returns how many it dropped. With a time budget the jobs stay in that order, so the
+    /// ones the budget reaches are spread too; otherwise the longest still go first.
+    /// </summary>
+    internal static int ApplyMaxMutants(ref List<Job> jobs, SchedulerOptions options)
+    {
+        if (options.MaxMutants is not { } max || jobs.Count <= max)
+        {
+            if (options.TimeBudget is not null)
+            {
+                jobs = MutantBudget.Spread(jobs, j => j.Mutant);
+            }
+
+            return 0;
+        }
+
+        List<Job> spread = MutantBudget.Spread(jobs, j => j.Mutant);
+        foreach (Job job in spread.Skip(max))
+        {
+            MarkUntested(job.Mutant, $"{MutantBudget.ReasonPrefix} outside the --max-mutants budget of {max}.");
+        }
+
+        int dropped = spread.Count - Math.Max(0, max);
+        jobs = spread.Take(max).ToList();
+        if (options.TimeBudget is null)
+        {
+            jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
+        }
+
+        return dropped;
+    }
+
+    private static void MarkUntested(Mutant mutant, string reason)
+    {
+        mutant.Status = MutantStatus.Ignored;
+        mutant.StatusReason = reason;
+    }
+
+    private static string? IncompleteReason(SchedulerOptions options, int needed, int overMax, int outOfTime)
+    {
+        if (overMax + outOfTime == 0)
+        {
+            return null;
+        }
+
+        var parts = new List<string>(2);
+        if (overMax > 0)
+        {
+            parts.Add($"--max-mutants {options.MaxMutants} left {overMax} untested");
+        }
+
+        if (outOfTime > 0)
+        {
+            parts.Add($"--time-budget {MutantBudget.FormatDuration(options.TimeBudget!.Value)} ran out with {outOfTime} not started");
+        }
+
+        return $"{string.Join("; ", parts)} ({overMax + outOfTime} of {needed} mutants that needed a test run).";
     }
 
     /// <summary>
