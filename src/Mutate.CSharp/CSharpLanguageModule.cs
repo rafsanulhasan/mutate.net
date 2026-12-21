@@ -18,6 +18,9 @@ public sealed class CSharpLanguageModule : ILanguageModule
     /// <summary>Reuse cached compiler inputs instead of running an MSBuild design-time build when they are still valid.</summary>
     public bool UseInputsCache { get; init; } = true;
 
+    /// <summary>A workspace shared by every project this module loads (a solution run); null loads each on its own.</summary>
+    public ProjectLoadSession? Session { get; init; }
+
     /// <inheritdoc />
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
@@ -39,12 +42,12 @@ public sealed class CSharpLanguageModule : ILanguageModule
         var timings = new PhaseTimings();
         long loadStart = System.Diagnostics.Stopwatch.GetTimestamp();
         ResourceUse loadBefore = ResourceUse.Now();
-        LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, useCache, cancellationToken).ConfigureAwait(false);
+        LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, useCache, Session, cancellationToken).ConfigureAwait(false);
         timings.Add(project.FromCache ? "load (cache)" : "load (msbuild)", System.Diagnostics.Stopwatch.GetElapsedTime(loadStart), ResourceUse.Now() - loadBefore);
 
         CSharpMutationResult mutation = MutationEngine.Mutate(
             project.Compilation,
-            new CSharpMutationOptions { ProjectDirectory = Path.GetDirectoryName(project.ProjectPath), Filter = request.Filter },
+            new CSharpMutationOptions { ProjectDirectory = Path.GetDirectoryName(project.ProjectPath), Filter = request.Filter, FirstMutantId = request.FirstMutantId },
             timings,
             cancellationToken);
 

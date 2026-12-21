@@ -59,4 +59,20 @@ public sealed class CompositeTestRunnerTests
         Assert.Equal([1234], first.HitLimits);
         Assert.Equal([1234], second.HitLimits);
     }
+
+    [Fact]
+    public async Task A_mutant_skips_the_projects_that_cannot_reach_it()
+    {
+        var first = new Runner("t", killer: null);
+        var second = new Runner("t", killer: null);
+        // Only the second runner loads the assembly that holds mutant 7.
+        await using ITestRunner composite = new CompositeTestRunner([first, second], (id, index) => id != 7 || index == 1, coverageConcurrency: 1);
+
+        CoverageResult coverage = await composite.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        await composite.RunMutantAsync(7, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await composite.RunMutantAsync(1, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.Single(first.Runs);
+        Assert.Equal(2, second.Runs.Count);
+    }
 }

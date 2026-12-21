@@ -360,7 +360,7 @@ public static class StrykerConfig
 
     private static readonly (string Key, string Note)[] s_unsupported =
     [
-        ("solution", "used only to find the project; mutate.net loads the one project and its test projects. Dropped."),
+        ("solution", "not needed to mutate one project; to mutate every project of a solution, set \"solution\" in mutate.json or pass --solution. Dropped."),
         ("coverage-analysis", "mutate.net always records per-test coverage. Dropped."),
         ("mutation-level", "mutate.net has no levels and runs every mutator not excluded. Dropped."),
         ("ignore-methods", "not supported yet; use exclude-mutators or // mutate-disable-next-line comments. Dropped."),

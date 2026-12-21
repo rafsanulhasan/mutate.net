@@ -26,38 +26,52 @@ public static partial class TestSandbox
     /// file with its name, and its .pdb when the mutated one exists. Returns the test application's path in the copy.
     /// </summary>
     public static string Create(string testApplicationPath, string mutatedAssemblyPath, string workingDirectory) =>
-        Create(testApplicationPath, mutatedAssemblyPath, workingDirectory, out _);
+        Create(testApplicationPath, [mutatedAssemblyPath], workingDirectory, out _);
 
     /// <summary>
     /// As <see cref="Create(string, string, string)"/>, and says how the files got there: how many were hard-linked
     /// and how many bytes were copied.
     /// </summary>
-    public static string Create(string testApplicationPath, string mutatedAssemblyPath, string workingDirectory, out SandboxStats stats)
+    public static string Create(string testApplicationPath, string mutatedAssemblyPath, string workingDirectory, out SandboxStats stats) =>
+        Create(testApplicationPath, [mutatedAssemblyPath], workingDirectory, out stats);
+
+    /// <summary>
+    /// Like <see cref="Create(string, string, string, out SandboxStats)"/> with several mutated assemblies (one per
+    /// project of a solution): each one that the test output holds replaces the original; the others are skipped.
+    /// At least one must be there.
+    /// </summary>
+    public static string Create(string testApplicationPath, IReadOnlyList<string> mutatedAssemblyPaths, string workingDirectory, out SandboxStats stats)
     {
+        ArgumentNullException.ThrowIfNull(mutatedAssemblyPaths);
         string source = Path.GetDirectoryName(Path.GetFullPath(testApplicationPath))
             ?? throw new ArgumentException("The test application path has no directory.", nameof(testApplicationPath));
-        string target = Path.Combine(Path.GetFullPath(workingDirectory), DirectoryName);
-        string assemblyName = Path.GetFileName(mutatedAssemblyPath);
-        if (!File.Exists(Path.Combine(source, assemblyName)))
+        string[] present = [.. mutatedAssemblyPaths.Where(m => File.Exists(Path.Combine(source, Path.GetFileName(m))))];
+        if (present.Length == 0)
         {
+            string names = string.Join(", ", mutatedAssemblyPaths.Select(Path.GetFileName));
             throw new InvalidOperationException(
-                $"{assemblyName} is not in the test output {source}. Does the test project reference the project being mutated?");
+                $"{names} is not in the test output {source}. Does the test project reference the project being mutated?");
         }
 
+        string target = Path.Combine(Path.GetFullPath(workingDirectory), DirectoryName);
         DeleteDirectory(target);
-        string original = Path.Combine(target, assemblyName);
-        string originalPdb = Path.ChangeExtension(original, ".pdb");
+        string[] originals = [.. present.Select(m => Path.Combine(target, Path.GetFileName(m)))];
         var counter = new Counter();
-        CopyDirectory(source, target, skip: [original, originalPdb], counter);
+        CopyDirectory(source, target, skip: [.. originals, .. originals.Select(o => Path.ChangeExtension(o, ".pdb"))], counter);
 
-        // A plain copy, never a link: these are the only files that differ from the original output.
-        File.Copy(mutatedAssemblyPath, original, overwrite: false);
-        counter.CopiedBytes += new FileInfo(original).Length;
-        string mutatedPdb = Path.ChangeExtension(mutatedAssemblyPath, ".pdb");
-        if (File.Exists(mutatedPdb))
+        // Plain copies, never links: these are the only files that differ from the original output. Without a
+        // mutated .pdb the original one is left out, since it would not match.
+        for (int i = 0; i < present.Length; i++)
         {
-            File.Copy(mutatedPdb, originalPdb, overwrite: false);
-            counter.CopiedBytes += new FileInfo(originalPdb).Length;
+            File.Copy(present[i], originals[i], overwrite: false);
+            counter.CopiedBytes += new FileInfo(originals[i]).Length;
+            string mutatedPdb = Path.ChangeExtension(present[i], ".pdb");
+            if (File.Exists(mutatedPdb))
+            {
+                string originalPdb = Path.ChangeExtension(originals[i], ".pdb");
+                File.Copy(mutatedPdb, originalPdb, overwrite: false);
+                counter.CopiedBytes += new FileInfo(originalPdb).Length;
+            }
         }
 
         stats = new SandboxStats(counter.Linked, counter.Copied, counter.LinkedBytes, counter.CopiedBytes);

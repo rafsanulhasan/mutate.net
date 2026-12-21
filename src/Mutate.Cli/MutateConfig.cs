@@ -16,6 +16,18 @@ public sealed class MutateConfig
     /// <summary>The project to mutate, relative to the config file.</summary>
     public string? Project { get; set; }
 
+    /// <summary>
+    /// A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and
+    /// write one report. Takes the place of <see cref="Project"/>.
+    /// </summary>
+    public string? Solution { get; set; }
+
+    /// <summary>
+    /// For a solution run: globs of the projects to mutate, matched against the project's path relative to the
+    /// solution's folder or its name; a leading <c>!</c> excludes. Empty: every project that is not a test project.
+    /// </summary>
+    public List<string> ProjectFilter { get; set; } = [];
+
     /// <summary>Where the mutated assembly and the report go, relative to the config file.</summary>
     public string? Output { get; set; }
 

@@ -104,7 +104,8 @@ public static class CliApp
         Usage: {commandName} [command] [options]
 
         Commands:
-          run              Mutate a project and run its tests against every mutant (default).
+          run              Mutate a project (or every project of a solution) and run its tests against
+                           every mutant (default).
           list-mutators    List every mutator id.
           init             Write a starter {MutateConfig.FileName}.
           migrate          Convert Stryker.NET configs to {MutateConfig.FileName} files.
@@ -122,7 +123,13 @@ public static class CliApp
         Options for run:
           -p, --project <path>          The .csproj, package.json, Cargo.toml, go.mod or pyproject.toml to mutate,
                                         or a folder with one (default: the current folder's only .csproj, else
-                                        its package.json, Cargo.toml, go.mod or pyproject.toml).
+                                        its package.json, Cargo.toml, go.mod or pyproject.toml; a .sln or .slnx
+                                        runs the whole solution).
+              --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
+                                        run each one's test projects and write one report (default: the current
+                                        folder's only solution when it has no single project).
+              --project-filter <glob>   With --solution: projects to mutate, by path relative to the solution or
+                                        by name; prefix with ! to exclude. Repeatable.
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
@@ -447,6 +454,25 @@ public static class CliApp
         string baseDirectory = strykerBase
             ?? (configPath is null ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(Path.GetFullPath(configPath))!);
 
+        // A solution run: --solution, "solution" in the config, --project naming a solution, or nothing given and the
+        // current folder holding one solution and no single project.
+        if (FindSolution(commandLine, config, baseDirectory, Directory.GetCurrentDirectory()) is { } solution)
+        {
+            if (!File.Exists(solution))
+            {
+                error.WriteLine($"Solution not found: {solution}");
+                return UsageError;
+            }
+
+            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError) is not { } solutionOptions)
+            {
+                error.WriteLine(solutionOptionsError);
+                return UsageError;
+            }
+
+            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configPath, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start), cancellationToken).ConfigureAwait(false);
+        }
+
         string? project = commandLine.Value("--project") is { } p ? Path.GetFullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
             : FindProject(Directory.GetCurrentDirectory(), out string? findError);
@@ -457,7 +483,7 @@ public static class CliApp
 
         if (project is null || !File.Exists(project))
         {
-            error.WriteLine(project is null ? "No project given and none found. Use --project <path>." : $"Project not found: {project}");
+            error.WriteLine(project is null ? "No project given and none found. Use --project <path> or --solution <path>." : $"Project not found: {project}");
             return UsageError;
         }
 
@@ -477,30 +503,18 @@ public static class CliApp
             project = referenced[0];
         }
 
-        string outputDirectory = commandLine.Value("--output") is { } o ? Path.GetFullPath(o)
-            : Path.GetFullPath(Path.Combine(baseDirectory, config.Output ?? ".mutate"));
-
-        IEnumerable<string> globs = commandLine.Values("--mutate").Count > 0 ? commandLine.Values("--mutate") : config.Mutate;
-        var filter = new MutationFilter
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError) is not { } runOptions)
         {
-            IncludeFiles = [.. globs.Where(g => !g.StartsWith('!'))],
-            ExcludeFiles = [.. globs.Where(g => g.StartsWith('!')).Select(g => g[1..])],
-            ExcludeMutators = [.. config.ExcludeMutators, .. commandLine.Values("--exclude-mutator")],
-        };
-
-        var properties = new Dictionary<string, string>(config.MSBuildProperties, StringComparer.OrdinalIgnoreCase);
-        foreach (string property in commandLine.Values("--property"))
-        {
-            int equals = property.IndexOf('=', StringComparison.Ordinal);
-            if (equals <= 0)
-            {
-                error.WriteLine($"--property needs name=value, got '{property}'.");
-                return UsageError;
-            }
-
-            properties[property[..equals]] = property[(equals + 1)..];
+            error.WriteLine(optionsError);
+            return UsageError;
         }
 
+        string outputDirectory = runOptions.OutputDirectory;
+        MutationFilter filter = runOptions.Filter;
+        Dictionary<string, string> properties = runOptions.Properties;
+        string[] reporters = runOptions.Reporters;
+        MutationThresholds thresholds = runOptions.Thresholds;
+        SchedulerOptions schedulerOptions = runOptions.Scheduler;
         bool runTests = !commandLine.Has("--no-test");
         bool javascript = JavaScriptLanguageModule.IsProject(project);
         bool rust = RustLanguageModule.IsProject(project);
@@ -527,52 +541,11 @@ public static class CliApp
             return UsageError;
         }
 
-        IEnumerable<string> reporterValues = commandLine.Values("--reporter").Count > 0 ? commandLine.Values("--reporter") : config.Reporters;
-        string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
-        if (reporters.Length == 0)
+        TestFilter? testFilter = runOptions.TestFilter;
+        if (testFilter is not null && (javascript || rust || go || python))
         {
-            reporters = ["json", "html"];
-        }
-
-        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker")) is { } unknownReporter)
-        {
-            error.WriteLine($"Unknown reporter '{unknownReporter}'. Use json, html, markdown or stryker.");
-            return UsageError;
-        }
-
-        TestFilter? testFilter = null;
-        if ((commandLine.Value("--test-filter") ?? config.TestFilter) is { } filterExpression)
-        {
-            if (!TestFilter.TryParse(filterExpression, out testFilter, out string? filterError))
-            {
-                error.WriteLine($"{filterError} (--test-filter, or \"testFilter\" in {MutateConfig.FileName})");
-                return UsageError;
-            }
-
-            if (javascript || rust || go || python)
-            {
-                steps.Line("note: --test-filter applies to C# test projects only; this project runs all its tests.");
-                testFilter = null;
-            }
-        }
-
-        if (ResolveThresholds(commandLine, config, out string? thresholdError) is not { } thresholds)
-        {
-            error.WriteLine(thresholdError);
-            return UsageError;
-        }
-
-        var schedulerOptions = new SchedulerOptions
-        {
-            Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
-            TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
-            TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
-            HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
-        };
-        if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero || schedulerOptions.HitLimitFactor < 0)
-        {
-            error.WriteLine("--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.");
-            return UsageError;
+            steps.Line("note: --test-filter applies to C# test projects only; this project runs all its tests.");
+            testFilter = null;
         }
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
@@ -823,6 +796,146 @@ public static class CliApp
         }
 
         MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds);
+        List<string> reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken).ConfigureAwait(false);
+
+        WriteSummary(output, result, report, thresholds, reportPaths, testing, Stopwatch.GetElapsedTime(start));
+
+        if (result.Errors.Count > 0)
+        {
+            foreach (string message in result.Errors.Take(20))
+            {
+                error.WriteLine(message);
+            }
+
+            return Failure;
+        }
+
+        if (thresholds.Breaks(report.Score.Score))
+        {
+            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {thresholds.Break}%. Exiting with code {ScoreBelowBreak}."));
+            return ScoreBelowBreak;
+        }
+
+        return Success;
+    }
+
+    /// <summary>The options a project run and a solution run share, resolved from the command line over the config.</summary>
+    internal sealed record RunOptions(
+        string OutputDirectory,
+        MutationFilter Filter,
+        Dictionary<string, string> Properties,
+        string[] Reporters,
+        MutationThresholds Thresholds,
+        SchedulerOptions Scheduler,
+        TestFilter? TestFilter);
+
+    /// <summary>Resolves the shared run options; null, with the reason, when one is invalid.</summary>
+    internal static RunOptions? ParseRunOptions(CommandLine commandLine, MutateConfig config, string baseDirectory, out string? error)
+    {
+        error = null;
+        string outputDirectory = commandLine.Value("--output") is { } o ? Path.GetFullPath(o)
+            : Path.GetFullPath(Path.Combine(baseDirectory, config.Output ?? ".mutate"));
+
+        IEnumerable<string> globs = commandLine.Values("--mutate").Count > 0 ? commandLine.Values("--mutate") : config.Mutate;
+        var filter = new MutationFilter
+        {
+            IncludeFiles = [.. globs.Where(g => !g.StartsWith('!'))],
+            ExcludeFiles = [.. globs.Where(g => g.StartsWith('!')).Select(g => g[1..])],
+            ExcludeMutators = [.. config.ExcludeMutators, .. commandLine.Values("--exclude-mutator")],
+        };
+
+        var properties = new Dictionary<string, string>(config.MSBuildProperties, StringComparer.OrdinalIgnoreCase);
+        foreach (string property in commandLine.Values("--property"))
+        {
+            int equals = property.IndexOf('=', StringComparison.Ordinal);
+            if (equals <= 0)
+            {
+                error = $"--property needs name=value, got '{property}'.";
+                return null;
+            }
+
+            properties[property[..equals]] = property[(equals + 1)..];
+        }
+
+        IEnumerable<string> reporterValues = commandLine.Values("--reporter").Count > 0 ? commandLine.Values("--reporter") : config.Reporters;
+        string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
+        if (reporters.Length == 0)
+        {
+            reporters = ["json", "html"];
+        }
+
+        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker")) is { } unknownReporter)
+        {
+            error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown or stryker.";
+            return null;
+        }
+
+        TestFilter? testFilter = null;
+        if ((commandLine.Value("--test-filter") ?? config.TestFilter) is { } filterExpression
+            && !TestFilter.TryParse(filterExpression, out testFilter, out string? filterError))
+        {
+            error = $"{filterError} (--test-filter, or \"testFilter\" in {MutateConfig.FileName})";
+            return null;
+        }
+
+        if (ResolveThresholds(commandLine, config, out error) is not { } thresholds)
+        {
+            return null;
+        }
+
+        var schedulerOptions = new SchedulerOptions
+        {
+            Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
+            TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
+            TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
+            HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
+        };
+        if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero || schedulerOptions.HitLimitFactor < 0)
+        {
+            error = "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.";
+            return null;
+        }
+
+        return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter);
+    }
+
+    /// <summary>
+    /// The solution to run, or null for a project run: --solution, then "solution" in the config, then --project or
+    /// "project" naming a .sln or .slnx; with neither --project nor "project", the current folder's one solution when
+    /// the folder has no single project of its own.
+    /// </summary>
+    internal static string? FindSolution(CommandLine commandLine, MutateConfig config, string baseDirectory, string currentDirectory)
+    {
+        if (commandLine.Value("--solution") is { } given)
+        {
+            return Path.GetFullPath(given);
+        }
+
+        string? project = commandLine.Value("--project") is { } p ? Path.GetFullPath(p)
+            : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
+            : null;
+        if (project is not null)
+        {
+            return SolutionFile.IsSolution(project) ? project : null;
+        }
+
+        if (config.Solution is { } configured)
+        {
+            return Path.GetFullPath(Path.Combine(baseDirectory, configured));
+        }
+
+        if (FindProject(currentDirectory, out _) is not null)
+        {
+            return null;
+        }
+
+        string[] solutions = [.. Directory.EnumerateFiles(currentDirectory).Where(SolutionFile.IsSolution)];
+        return solutions.Length == 1 ? solutions[0] : null;
+    }
+
+    /// <summary>Writes the report in every requested format and returns the paths written.</summary>
+    internal static async Task<List<string>> WriteReportsAsync(MutationReport report, IReadOnlyList<string> reporters, string outputDirectory, MutationThresholds thresholds, CancellationToken cancellationToken)
+    {
         Directory.CreateDirectory(outputDirectory);
         var reportPaths = new List<string>();
         foreach (string reporter in reporters)
@@ -861,25 +974,7 @@ public static class CliApp
             reportPaths.Add(path);
         }
 
-        WriteSummary(output, result, report, thresholds, reportPaths, testing, Stopwatch.GetElapsedTime(start));
-
-        if (result.Errors.Count > 0)
-        {
-            foreach (string message in result.Errors.Take(20))
-            {
-                error.WriteLine(message);
-            }
-
-            return Failure;
-        }
-
-        if (thresholds.Breaks(report.Score.Score))
-        {
-            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {thresholds.Break}%. Exiting with code {ScoreBelowBreak}."));
-            return ScoreBelowBreak;
-        }
-
-        return Success;
+        return reportPaths;
     }
 
     /// <summary>
@@ -966,7 +1061,7 @@ public static class CliApp
         return cache;
     }
 
-    private static string RelativeToCurrent(string path)
+    internal static string RelativeToCurrent(string path)
     {
         string relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), path);
         return relative.StartsWith("..", StringComparison.Ordinal) ? path : relative;
@@ -1075,7 +1170,7 @@ public static class CliApp
         : string.Create(CultureInfo.InvariantCulture, $"{span.TotalSeconds:0}s");
 
     /// <summary>Prints the coverage pass's progress: how many tests the filter chose, then tests run so far.</summary>
-    private static Action<CoverageProgress> CoverageProgressPrinter(StepReporter steps, TestFilter? filter)
+    internal static Action<CoverageProgress> CoverageProgressPrinter(StepReporter steps, TestFilter? filter)
     {
         var throttle = new ProgressThrottle();
         var gate = new Lock();
@@ -1126,7 +1221,7 @@ public static class CliApp
         value is null ? null : double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double n) ? n : -1;
 
     /// <summary>Reports on the calling thread, under a lock, instead of posting to a synchronization context.</summary>
-    private sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>
+    internal sealed class SyncProgress<T>(Action<T> handler) : IProgress<T>
     {
         private readonly Lock _lock = new();
 
@@ -1139,13 +1234,13 @@ public static class CliApp
         }
     }
 
-    private static string? ReadSource(ReportProject project, string file)
+    internal static string? ReadSource(ReportProject project, string file)
     {
         string path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.Path)!, file));
         return File.Exists(path) ? File.ReadAllText(path) : null;
     }
 
-    private static string TimingLine(string phase, TimeSpan duration, ResourceUse? use) =>
+    internal static string TimingLine(string phase, TimeSpan duration, ResourceUse? use) =>
         use is { } u
             ? string.Create(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms   cpu {u.CpuTime.TotalMilliseconds,8:F0} ms   alloc {u.AllocatedBytes / 1048576.0,8:F1} MB")
             : string.Create(CultureInfo.InvariantCulture, $"  {phase,-12} {duration.TotalMilliseconds,8:F0} ms");
@@ -1230,7 +1325,7 @@ public static class CliApp
         return text.ToString();
     }
 
-    private static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
+    internal static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
 
     private static string? FindProject(string directory, out string? problem)
     {

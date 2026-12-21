@@ -20,7 +20,14 @@ public interface ILanguageModule
 /// <param name="ProjectPath">The project file to mutate.</param>
 /// <param name="OutputDirectory">Where the mutated artifact is written.</param>
 /// <param name="Filter">Which files and mutators take part.</param>
-public sealed record MutationBuildRequest(string ProjectPath, string OutputDirectory, MutationFilter Filter);
+public sealed record MutationBuildRequest(string ProjectPath, string OutputDirectory, MutationFilter Filter)
+{
+    /// <summary>
+    /// The id of the first mutant (C#). A solution run gives each project the ids after the previous project's, so
+    /// mutated assemblies that a test project loads together share one control page without clashing.
+    /// </summary>
+    public int FirstMutantId { get; init; } = 1;
+}
 
 /// <summary>Limits a run to some files and mutators.</summary>
 public sealed record MutationFilter
