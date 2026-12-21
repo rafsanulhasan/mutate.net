@@ -27,6 +27,15 @@ public static class CliApp
     /// <summary>Exit code when the run finished but the mutation score is below the break threshold.</summary>
     public const int ScoreBelowBreak = 3;
 
+    /// <summary>
+    /// Exit code when the run stopped before testing every mutant it set out to test (cancelled, or a budget ran
+    /// out): the score is partial and is not judged. Code that stops a run early marks it with <see cref="RunCompletion"/>.
+    /// </summary>
+    public const int Incomplete = 4;
+
+    /// <summary>Exit code when <c>--fail-on-survivors</c> is set and at least one mutant survived.</summary>
+    public const int SurvivorsFound = 5;
+
     /// <summary>The tool's version, written the way NuGet shows the package's version.</summary>
     public static string Version { get; } =
         NormalizeVersion(typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0");
@@ -83,7 +92,8 @@ public static class CliApp
                 "list-mutators" => ListMutators(commandLine, output, error),
                 "init" => await InitAsync(commandLine, output, error, cancellationToken).ConfigureAwait(false),
                 "migrate" => await MigrateAsync(commandLine, commandName, output, error, cancellationToken).ConfigureAwait(false),
-                _ => await RunMutationAsync(commandLine, commandName, output, error, cancellationToken).ConfigureAwait(false),
+                "report" => await ReportQuery.RunAsync(commandLine, commandName, output, error, cancellationToken).ConfigureAwait(false),
+                _ => await RunWithSummaryAsync(commandLine, commandName, output, error, cancellationToken).ConfigureAwait(false),
             };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -110,6 +120,15 @@ public static class CliApp
           list-mutators    List every mutator id.
           init             Write a starter {MutateConfig.FileName}.
           migrate          Convert Stryker.NET configs to {MutateConfig.FileName} files.
+          report survivors List the surviving mutants of an existing report.
+          report mutant <id>
+                           Show one mutant of an existing report: status, location, change, tests.
+
+        Options for report:
+              --report <path>           The report to read (default: .mutate/mutate-report.json).
+              --file <glob>             report survivors: only files matching the glob (relative to the project,
+                                        or project/file). Repeatable.
+              --format <text|json>      Text (default) or JSON.
 
         Options for migrate:
           -s, --source <file>           A Stryker.NET config (default: {StrykerConfig.FileName} here). A folder means its
@@ -180,8 +199,15 @@ public static class CliApp
                                         tool start-up, config, projects, the dotnet build command and its output,
                                         and load phases. Without it, steps over 2 s still print their time.
           -r, --reporter <names>        json, html, markdown, stryker (mutation-report.json in Stryker's schema),
+                                        github (a Markdown job summary appended to $GITHUB_STEP_SUMMARY, else
+                                        <output>/{GitHubReporter.FileName}, and ::warning annotations for up to
+                                        {GitHubReporter.MaxAnnotations} survivors when GITHUB_ACTIONS=true),
                                         dashboard (uploads the report to a mutate.net dashboard); comma-separated
                                         or repeated (default: json,html).
+              --format <text|json>      json: progress goes to stderr, and stdout carries one JSON summary of the
+                                        run at the end (score, thresholds, counts, reports, survivors, exit code),
+                                        for agents and CI (default: text; "format" in {MutateConfig.FileName}).
+              --fail-on-survivors       Exit with code 5 when any mutant survived ("failOnSurvivors": true).
               --threshold-high <score>  Mutation scores (0-100) at or above this are good (default: 80).
               --threshold-low <score>   Scores at or above this are a warning, below it bad (default: 60).
           -b, --break-at <score>        Exit with code 3 when the mutation score is below this (default: 0, never).
@@ -201,7 +227,13 @@ public static class CliApp
           -h, --help                    Show this help.
               --version                 Show the version.
 
-        Exit codes: 0 success, 1 the run failed, 2 bad arguments, 3 the score is below --break-at.
+        Exit codes:
+          0  success
+          1  the run failed (project did not load or build, tests fail without mutants, a project failed)
+          2  bad arguments or config
+          3  the mutation score is below --break-at
+          4  the run is incomplete (cancelled, or stopped before testing every mutant); the score is not judged
+          5  --fail-on-survivors is set and a mutant survived
 
         C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
         JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
@@ -416,7 +448,42 @@ public static class CliApp
         return Success;
     }
 
-    private static async Task<int> RunMutationAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    /// <summary>
+    /// Runs a mutation run and, with <c>--format json</c>, prints its one-line JSON summary on stdout at the end,
+    /// whatever the outcome (progress goes to stderr then). A cancelled run exits with <see cref="Incomplete"/>.
+    /// </summary>
+    private static async Task<int> RunWithSummaryAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        var run = new RunRecord(output);
+        if (RunRecord.ParseFormat(commandLine.Value("--format")) is not { } format)
+        {
+            error.WriteLine($"Unknown format '{commandLine.Value("--format")}'. Use text or json.");
+            return UsageError;
+        }
+
+        run.UseFormat(format, error);
+        run.FailOnSurvivors = commandLine.Has("--fail-on-survivors");
+        int code;
+        try
+        {
+            code = await RunMutationAsync(commandLine, commandName, run.Human, error, run, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            error.WriteLine($"Cancelled. Exiting with code {Incomplete}.");
+            run.Completion.MarkIncomplete("cancelled");
+            code = Incomplete;
+        }
+
+        if (run.Format == OutputFormat.Json)
+        {
+            output.WriteLine(run.ToJson(code));
+        }
+
+        return code;
+    }
+
+    private static async Task<int> RunMutationAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, RunRecord run, CancellationToken cancellationToken)
     {
         DateTimeOffset startedAt = DateTimeOffset.UtcNow;
         long start = Stopwatch.GetTimestamp();
@@ -461,6 +528,20 @@ public static class CliApp
             config = await MutateConfig.ReadAsync(configPath, cancellationToken).ConfigureAwait(false);
         }
 
+        // The output format and --fail-on-survivors may come from the config too; the command line wins.
+        if (commandLine.Value("--format") is null && config.Format is not null)
+        {
+            if (RunRecord.ParseFormat(config.Format) is not { } configFormat)
+            {
+                error.WriteLine($"Unknown format '{config.Format}' in {Path.GetFileName(configPath)}. Use text or json.");
+                return UsageError;
+            }
+
+            run.UseFormat(configFormat, error);
+        }
+
+        run.FailOnSurvivors |= config.FailOnSurvivors == true;
+
         // A mutate.json's paths are relative to its own folder; a Stryker config's to the folder Stryker runs in.
         string baseDirectory = strykerBase
             ?? (configPath is null ? Directory.GetCurrentDirectory() : Path.GetDirectoryName(Path.GetFullPath(configPath))!);
@@ -488,7 +569,10 @@ public static class CliApp
                 return UsageError;
             }
 
-            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configPath, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode), cancellationToken).ConfigureAwait(false);
+            run.Kind = "solution";
+            run.Target = solution;
+            run.Thresholds = solutionOptions.Thresholds;
+            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configPath, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run }, cancellationToken).ConfigureAwait(false);
         }
 
         string? project = commandLine.Value("--project") is { } p ? Path.GetFullPath(p)
@@ -527,6 +611,8 @@ public static class CliApp
             return UsageError;
         }
 
+        run.Target = project;
+        run.Thresholds = runOptions.Thresholds;
         string outputDirectory = runOptions.OutputDirectory;
         MutationFilter filter = runOptions.Filter;
         Dictionary<string, string> properties = runOptions.Properties;
@@ -733,6 +819,7 @@ public static class CliApp
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
+                Completion = run.Completion,
             };
 
             try
@@ -833,8 +920,15 @@ public static class CliApp
 
         MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds);
         List<string> reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken, ReadSourceOf(result)).ConfigureAwait(false);
+        run.Report = report;
+        run.ReportPaths = reportPaths;
+        run.Testing = testing;
 
         WriteSummary(output, result, report, thresholds, reportPaths, testing, Stopwatch.GetElapsedTime(start));
+        if (reporters.Contains(GitHubReporter.Name))
+        {
+            GitHubReporter.WriteAnnotations(report, output, Environment.GetEnvironmentVariable);
+        }
 
         if (reporters.Contains("dashboard"))
         {
@@ -862,13 +956,7 @@ public static class CliApp
             return Failure;
         }
 
-        if (thresholds.Breaks(report.Score.Score))
-        {
-            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {thresholds.Break}%. Exiting with code {ScoreBelowBreak}."));
-            return ScoreBelowBreak;
-        }
-
-        return Success;
+        return run.ScoreExitCode(report, thresholds, error);
     }
 
     /// <summary>The options a project run and a solution run share, resolved from the command line over the config.</summary>
@@ -916,9 +1004,9 @@ public static class CliApp
             reporters = ["json", "html"];
         }
 
-        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "dashboard")) is { } unknownReporter)
+        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
         {
-            error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker or dashboard.";
+            error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, github or dashboard.";
             return null;
         }
 
@@ -986,13 +1074,19 @@ public static class CliApp
     }
 
     /// <summary>Writes the report in every requested format and returns the paths written.</summary>
-    internal static async Task<List<string>> WriteReportsAsync(MutationReport report, IReadOnlyList<string> reporters, string outputDirectory, MutationThresholds thresholds, CancellationToken cancellationToken, Func<ReportProject, string, string?>? readSource = null)
+    internal static async Task<List<string>> WriteReportsAsync(MutationReport report, IReadOnlyList<string> reporters, string outputDirectory, MutationThresholds thresholds, CancellationToken cancellationToken, Func<ReportProject, string, string?>? readSource = null, Func<string, string?>? environment = null)
     {
         readSource ??= ReadSource;
         Directory.CreateDirectory(outputDirectory);
         var reportPaths = new List<string>();
         foreach (string reporter in reporters.Where(r => r != "dashboard"))
         {
+            if (reporter == GitHubReporter.Name)
+            {
+                reportPaths.Add(await GitHubReporter.WriteSummaryAsync(report, thresholds, outputDirectory, environment ?? Environment.GetEnvironmentVariable, cancellationToken).ConfigureAwait(false));
+                continue;
+            }
+
             string path = Path.Combine(outputDirectory, reporter switch
             {
                 "html" => "mutate-report.html",

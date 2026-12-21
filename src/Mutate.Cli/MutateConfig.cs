@@ -97,6 +97,15 @@ public sealed class MutateConfig
     /// <summary>The incremental file, relative to the config file (default: mutate-incremental.json). Setting it turns <see cref="Incremental"/> on unless that is false.</summary>
     public string? IncrementalFile { get; set; }
 
+    /// <summary>
+    /// <c>text</c> (default) or <c>json</c>: with json, progress goes to stderr and one JSON summary of the run is
+    /// printed on stdout at the end, for agents and CI.
+    /// </summary>
+    public string? Format { get; set; }
+
+    /// <summary>Exit with code 5 when any mutant survived (after the other checks pass).</summary>
+    public bool? FailOnSurvivors { get; set; }
+
     /// <summary>MSBuild global properties for loading the project (Configuration, TargetFramework, ...).</summary>
     public Dictionary<string, string> MSBuildProperties { get; set; } = [];
 

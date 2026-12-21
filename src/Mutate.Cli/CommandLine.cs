@@ -50,6 +50,9 @@ internal sealed class CommandLine
         ["--dashboard-project"] = "--dashboard-project",
         ["--dashboard-version"] = "--dashboard-version",
         ["--dashboard-module"] = "--dashboard-module",
+        ["--format"] = "--format",
+        ["--report"] = "--report",
+        ["--file"] = "--file",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
@@ -64,9 +67,10 @@ internal sealed class CommandLine
         ["--incremental"] = "--incremental",
         ["--no-incremental"] = "--no-incremental",
         ["--verbose"] = "--verbose", ["-v"] = "--verbose",
+        ["--fail-on-survivors"] = "--fail-on-survivors",
     };
 
-    private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "help" };
+    private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "report", "help" };
 
     public static CommandLine Parse(IReadOnlyList<string> args)
     {
