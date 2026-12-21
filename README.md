@@ -92,8 +92,9 @@ cd samples/python-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
-Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`). Run with `--help` for every option.
-Options can also come from `mutate.json`; the command line wins.
+Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs).
+Run with `--help` for every option. Options can also come from `mutate.json`, or from another file given with
+`--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins.
 
 ```json
 {
@@ -113,6 +114,28 @@ Options can also come from `mutate.json`; the command line wins.
   "pythonCoverage": "monitoring"
 }
 ```
+
+### Coming from Stryker.NET
+
+`dotnet mutate` reads a `stryker-config.json` when there is no `mutate.json`, and it can be started from the test
+project's folder as `dotnet stryker` is: it then mutates the project that test project references. `--config` also
+takes a Stryker config, recognized by its `"stryker-config"` object, so focused configs keep working as they are:
+
+```powershell
+dotnet mutate -c stryker-config.orders.json
+```
+
+To convert them for good, `migrate` writes a `mutate.json` per Stryker file and prints a note for each setting that
+was changed or dropped (thresholds, ignore-methods, mutation-level, dashboard and a few others have no counterpart yet):
+
+```powershell
+dotnet mutate migrate                                    # stryker-config.json -> mutate.json, same folder
+dotnet mutate migrate --source stryker-config.orders.json --target ../mutate/orders.json
+dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # mutate.orders.json, mutate.cart.json, ...
+```
+
+Paths in the written files are rewritten for the target's folder. Stryker mutator names in `ignore-mutations`
+(`String`, `Arithmetic operators`, `linq.FirstOrDefault`, ...) become `excludeMutators` ids.
 
 Suppress mutants on the next line with a reviewable comment:
 

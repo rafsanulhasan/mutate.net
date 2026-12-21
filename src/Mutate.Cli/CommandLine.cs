@@ -23,7 +23,7 @@ internal sealed class CommandLine
         ["--mutate"] = "--mutate", ["-m"] = "--mutate",
         ["--exclude-mutator"] = "--exclude-mutator",
         ["--property"] = "--property",
-        ["--config"] = "--config", ["-c"] = "--config",
+        ["--config"] = "--config", ["-c"] = "--config", ["--config-file"] = "--config", ["-f"] = "--config",
         ["--test-project"] = "--test-project", ["-t"] = "--test-project",
         ["--concurrency"] = "--concurrency",
         ["--timeout-factor"] = "--timeout-factor",
@@ -34,6 +34,8 @@ internal sealed class CommandLine
         ["--test-runner"] = "--test-runner",
         ["--js-engine"] = "--js-engine",
         ["--python-coverage"] = "--python-coverage",
+        ["--source"] = "--source", ["-s"] = "--source",
+        ["--target"] = "--target",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
@@ -46,7 +48,7 @@ internal sealed class CommandLine
         ["--no-result-cache"] = "--no-result-cache",
     };
 
-    private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "help" };
+    private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "help" };
 
     public static CommandLine Parse(IReadOnlyList<string> args)
     {
