@@ -59,7 +59,7 @@ public sealed class GoRunnerTests : IDisposable
 
         Assert.Equal("go", result.Language);
         Assert.Equal("example.com/calculator", result.ProjectName);
-        Assert.Equal(21, result.Mutants.Count);
+        Assert.Equal(26, result.Mutants.Count);
         Assert.All(result.Mutants, m => Assert.Equal(MutantStatus.Pending, m.Status));
         Assert.Equal(["example.com/calculator", "example.com/calculator/stats"], module.TestBinaries.Select(b => b.ImportPath).Order());
         Assert.Contains(result.Mutants, m => m.FilePath == "calc.go" && m.OriginalText == "a + b" && m.ReplacementText == "a - b" && m.Location.StartLine == 13);
@@ -73,11 +73,11 @@ public sealed class GoRunnerTests : IDisposable
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(7, coverage.Tests.Count);
+        Assert.Equal(8, coverage.Tests.Count);
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
         Mutant minus = result.Mutants.First(m => m.ReplacementText == "a - b");
         Assert.Equal("example.com/calculator > TestAdd", Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(minus.Id)).DisplayName);
-        Mutant plain = result.Mutants.First(m => m.MutatorId == "assign.to-plain");
+        Mutant plain = result.Mutants.First(m => m.MutatorId == "assign.to-plain" && m.FilePath != "calc.go");
         Assert.Equal("example.com/calculator/stats > TestSum", Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(plain.Id)).DisplayName);
         Mutant negate = result.Mutants.First(m => m.OriginalText == "-value");
         Assert.DoesNotContain(coverage.Tests, t => t.CoveredMutantIds.Contains(negate.Id));
@@ -99,6 +99,37 @@ public sealed class GoRunnerTests : IDisposable
 
         Mutant boundary = result.Mutants.First(m => m.MutatorId == "rel.gt-to-ge");
         Assert.Equal(MutantStatus.Survived, (await runner.RunMutantAsync(boundary.Id, all, TimeSpan.FromSeconds(30), freshHost: false, token)).Status);
+    }
+
+    [Fact]
+    public async Task An_endless_loop_stops_at_its_hit_limit()
+    {
+        (GoLanguageModule module, MutationBuildResult result) = await BuildAsync(Sample());
+        await using GoTestRunner runner = Runner(module);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        Mutant endless = result.Mutants.First(m => m.MutatorId == "update.inc-to-dec" && m.OriginalText == "i++");
+        TestCoverage power = Assert.Single(coverage.Tests, t => t.CoveredMutantIds.Contains(endless.Id));
+        Assert.Equal("example.com/calculator > TestPower", power.DisplayName);
+        // Ten iterations, recorded at each power of two.
+        Assert.Equal(8, power.HitCounts![power.CoveredMutantIds.ToList().IndexOf(endless.Id)]);
+
+        MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
+        MutantRunResult unlimited = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromSeconds(3), freshHost: false, hitLimit: 0, token);
+
+        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+        Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+        Assert.Equal(MutantStatus.Timeout, unlimited.Status);
+        Assert.Null(unlimited.Reason);
+    }
+
+    [Fact]
+    public void Reads_coverage_counts()
+    {
+        Dictionary<int, long> counts = GoTestRunner.ReadCoverage(["3 1", "3 2", "5 1", "3 4", "7", "x"]);
+
+        Assert.Equal(new Dictionary<int, long> { [3] = 4, [5] = 1, [7] = 1 }, counts);
     }
 
     [Fact]

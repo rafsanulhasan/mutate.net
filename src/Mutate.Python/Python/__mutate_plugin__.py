@@ -2,7 +2,9 @@
 
 With MUTATE_COVERAGE set it writes each test's outcome and the mutants it reached to that file. With
 MUTATE_WORKER=1 it collects the tests once, then runs requests from mutate.net, one JSON line each on standard
-input ({"mutant": id, "tests": [node ids]}), and answers each with one line on standard output.
+input ({"mutant": id, "tests": [node ids], "hitLimit": n}), and answers each with one line on standard output
+({"killed": bool, "test": node id, "hitLimit": true when the mutant passed its hit limit, ...}). A request with
+"counts" also answers how often each test reached each mutant's switch.
 """
 
 import json
@@ -20,6 +22,10 @@ if _WORKER:
     # Copies taken before pytest captures the standard streams.
     _requests = os.fdopen(os.dup(0), "r", encoding="utf-8")
     _replies = os.fdopen(os.dup(1), "w", encoding="utf-8")
+
+if _runtime._exit_at_limit:
+    # A fresh process with a hit limit: the switch writes its marker here, past pytest's capture of fd 2.
+    _runtime._stderr = os.dup(2)
 
 _outcomes = {}
 
@@ -145,13 +151,20 @@ def pytest_runtest_logreport(report):
 def pytest_sessionfinish(session):
     if _runtime._coverage is None or _WORKER:
         return
-    hits, static = (_monitor.hits, _monitor.static) if _monitor is not None else (_runtime._hits, _runtime._static)
-    tests = [
-        {"id": nodeid, "passed": passed, "duration": duration, "hits": sorted(hits.get(nodeid, ()))}
-        for nodeid, (passed, duration) in _outcomes.items()
-    ]
+    tests = []
+    if _monitor is not None:
+        # Lines, not switches: no counts (a worker counts the switches when it times the instrumented code).
+        for nodeid, (passed, duration) in _outcomes.items():
+            tests.append({"id": nodeid, "passed": passed, "duration": duration, "hits": sorted(_monitor.hits.get(nodeid, ()))})
+        data = {"tests": tests, "static": sorted(_monitor.static)}
+    else:
+        for nodeid, (passed, duration) in _outcomes.items():
+            hits = sorted(_runtime._hits.get(nodeid, {}).items())
+            tests.append({"id": nodeid, "passed": passed, "duration": duration, "hits": [h[0] for h in hits], "counts": [h[1] for h in hits]})
+        static = sorted(_runtime._static.items())
+        data = {"tests": tests, "static": [s[0] for s in static], "staticCounts": [s[1] for s in static]}
     with open(_runtime._coverage, "w", encoding="utf-8") as file:
-        json.dump({"tests": tests, "static": sorted(static)}, file)
+        json.dump(data, file)
 
 
 @pytest.hookimpl(tryfirst=True)
@@ -167,10 +180,12 @@ def pytest_runtestloop(session):
             continue
         request = json.loads(line)
         mutant = request["mutant"]
-        _runtime._activate(mutant)
+        _runtime._activate(mutant, request.get("hitLimit") or 0)
         os.environ["MUTATE_ACTIVE"] = str(mutant)
         killer = None
+        limited = False
         times = {} if request.get("times") else None
+        counts = {} if request.get("counts") else None
         started = time.perf_counter()
         try:
             for nodeid in request["tests"]:
@@ -179,18 +194,29 @@ def pytest_runtestloop(session):
                     continue
                 if hasattr(item, "_initrequest"):
                     item._initrequest()
+                if counts is not None:
+                    _runtime._counts = {}
                 begun = time.perf_counter()
                 reports = runtestprotocol(item, nextitem=None, log=False)
                 if times is not None:
                     times[nodeid] = time.perf_counter() - begun
+                if counts is not None:
+                    counts[nodeid] = {str(k): v for k, v in _runtime._counts.items()}
+                    _runtime._counts = None
+                if _runtime._limit_reached:
+                    limited = True
+                    break
                 if any(report.failed for report in reports):
                     killer = nodeid
                     break
         finally:
+            _runtime._counts = None
             _runtime._activate(0)
             os.environ.pop("MUTATE_ACTIVE", None)
-        reply = {"killed": killer is not None, "test": killer, "duration": time.perf_counter() - started}
+        reply = {"killed": killer is not None, "test": killer, "hitLimit": limited, "duration": time.perf_counter() - started}
         if times is not None:
             reply["times"] = times
+        if counts is not None:
+            reply["counts"] = counts
         _reply(reply)
     return True

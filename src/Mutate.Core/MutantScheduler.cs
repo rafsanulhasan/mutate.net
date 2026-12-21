@@ -17,8 +17,8 @@ public sealed class SchedulerOptions
     /// <summary>
     /// A mutant's hit limit is the number of times the coverage pass reached its code times this, and at least
     /// <see cref="HitLimitFloor"/>. Past the limit the run stops and the mutant is a <see cref="MutantStatus.Timeout"/>
-    /// at once (an endless loop), instead of at the time limit. 0 turns the hit limit off. Only runners that count
-    /// hits (C# and JavaScript) use it.
+    /// at once (an endless loop), instead of at the time limit. 0 turns the hit limit off. Every language's runner
+    /// counts hits.
     /// </summary>
     public double HitLimitFactor { get; init; } = 100;
 

@@ -39,3 +39,9 @@ func TestDescribe(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestPower(t *testing.T) {
+	if got := Power(2, 10); got != 1024 {
+		t.Fatalf("Power(2, 10) = %d", got)
+	}
+}
