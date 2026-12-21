@@ -56,6 +56,7 @@ internal sealed class MutatorCatalog
         new MethodSwapMutator(),
         new AsyncMutator(),
         new CheckedMutator(),
+        new RegexMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

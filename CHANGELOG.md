@@ -15,6 +15,12 @@ its own notes in [docs/release-notes](docs/release-notes).
   other operators, `>>>`, bool `^` → `==`, `~(a ^ b)`, `+x` → `-x`, `-1` → `1`, `checked(x)` → `x`, emptying an
   `if` or loop body that is a single `return value;`, and Stryker's math swaps (trigonometric functions, `Pow`,
   `Log`, `BitIncrement`, ...).
+- Regular expression mutations on the pattern of `new Regex(...)` and the static `Regex` methods: anchors,
+  quantifiers (removed, made lazy, bounds moved), character classes (negated, a member removed, ranges narrowed or
+  widened, `[\w\W]`), `\d`/`\w`/`\s` shorthands, `\p{...}` categories, capturing groups and lookarounds.
+- Conditions that declare out variables (`!d.TryGetValue(k, out var v)`, `int.TryParse(s, out n) && n > 0`) now get
+  their `true`, `false`, negation, `!` removal, `==`/`!=` and `&&`/`||` mutants. They change the value in place
+  instead of switching between two copies, which would declare the variable twice.
 
 ### Fixed
 

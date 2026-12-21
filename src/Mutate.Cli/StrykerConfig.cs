@@ -315,7 +315,7 @@ public static class StrykerConfig
         ["initializer"] = ["initializer.*"],
         ["arraycreation"] = ["initializer.array-to-empty"],
         ["collectionexpression"] = ["initializer.collection-expression-to-empty", "initializer.empty-collection-expression-to-default"],
-        ["regex"] = [],
+        ["regex"] = ["regex.*"],
         ["nullcoalescing"] = ["null.*", "assign.coalesce-to-plain"],
         ["math"] = ["math.*"],
         ["conditional"] = ["conditional.*"],

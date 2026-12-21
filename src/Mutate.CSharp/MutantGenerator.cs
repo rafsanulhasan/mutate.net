@@ -16,6 +16,7 @@ namespace MutateNet.CSharp;
 /// <param name="MutatorId">The mutator id.</param>
 /// <param name="Description">Human-readable description.</param>
 /// <param name="Suppressed">True when an inline comment disables this mutator here.</param>
+/// <param name="Shape">How the mutant is placed: by switching the site, or by changing its value in place.</param>
 internal sealed record GeneratedMutation(
     SyntaxNode Site,
     SyntaxNode SiteReplacement,
@@ -23,7 +24,8 @@ internal sealed record GeneratedMutation(
     SyntaxNode Replacement,
     string MutatorId,
     string Description,
-    bool Suppressed);
+    bool Suppressed,
+    MutationShape Shape = MutationShape.Replace);
 
 /// <summary>Walks one syntax tree once and returns every mutation that can be placed, in source order.</summary>
 internal static partial class MutantGenerator
@@ -49,7 +51,7 @@ internal static partial class MutantGenerator
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            bool? placeable = null; // node-level guards, computed once and only when a mutator proposes something
+            Placeability? placeable = null; // node-level guards, computed once and only when a mutator proposes something
 
             foreach (IMutator mutator in mutators)
             {
@@ -63,21 +65,33 @@ internal static partial class MutantGenerator
                     }
 
                     // Most mutators replace the node they were called for; a few (conditions, bodies) replace a part of it.
+                    Placeability placeability;
                     if (candidate.Original == node)
                     {
-                        placeable ??= IsPlaceable(node, model, cancellationToken);
-                        if (placeable == false)
+                        placeability = placeable ??= GetPlaceability(node, model, cancellationToken);
+                        if (placeability == Placeability.No)
                         {
                             break;
                         }
                     }
-                    else if (!IsPlaceable(candidate.Original, model, cancellationToken))
+                    else
+                    {
+                        placeability = GetPlaceability(candidate.Original, model, cancellationToken);
+                        if (placeability == Placeability.No)
+                        {
+                            continue;
+                        }
+                    }
+
+                    MutationShape shape = MutationShape.Replace;
+                    if (placeability == Placeability.InPlaceOnly && (shape = InPlaceShape(candidate, model, cancellationToken)) == MutationShape.Replace)
                     {
                         continue;
                     }
 
-                    if (TryCreate(candidate, mutator.RequiresTypeCheck, model, cancellationToken) is { } generated)
+                    if (TryCreate(candidate, mutator.RequiresTypeCheck && shape == MutationShape.Replace, model, cancellationToken) is { } created)
                     {
+                        GeneratedMutation generated = shape == MutationShape.Replace ? created : created with { Shape = shape };
                         bool suppressed = IsSuppressed(suppressions, tree, node, candidate.MutatorId);
                         result.Add(suppressed ? generated with { Suppressed = true } : generated);
                     }
@@ -88,10 +102,85 @@ internal static partial class MutantGenerator
         return result;
     }
 
-    private static bool IsPlaceable(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken) =>
-        !PlacementGuards.IsInConstantContext(node)
-        && !DeclaresOutsideItsScope(node)
-        && !PlacementGuards.IsInExpressionTree(node, model, cancellationToken);
+    private enum Placeability
+    {
+        No,
+        Yes,
+
+        /// <summary>The node declares out variables: switching it would declare them twice, but its value can change in place.</summary>
+        InPlaceOnly,
+    }
+
+    private static Placeability GetPlaceability(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken)
+    {
+        if (PlacementGuards.IsInConstantContext(node) || PlacementGuards.IsInExpressionTree(node, model, cancellationToken))
+        {
+            return Placeability.No;
+        }
+
+        if (!DeclaresOutsideItsScope(node))
+        {
+            return Placeability.Yes;
+        }
+
+        return node is ExpressionSyntax && PlacementGuards.DeclaresOnlyOutVariables(node) ? Placeability.InPlaceOnly : Placeability.No;
+    }
+
+    /// <summary>
+    /// The in-place form of a mutant on a bool expression that declares out variables, or <see cref="MutationShape.Replace"/>
+    /// when it has none: a condition becoming true, false or its negation is a function of the value the expression
+    /// still computes once, and "A &amp;&amp; B" ↔ "A || B" keeps A, the part that declares, in one place.
+    /// </summary>
+    private static MutationShape InPlaceShape(MutationCandidate candidate, SemanticModel model, CancellationToken cancellationToken)
+    {
+        if (candidate.Original is not ExpressionSyntax original
+            || model.GetTypeInfo(original, cancellationToken).Type?.SpecialType != SpecialType.System_Boolean)
+        {
+            return MutationShape.Replace;
+        }
+
+        return candidate.MutatorId switch
+        {
+            "conditional.to-true" => MutationShape.True,
+            "conditional.to-false" => MutationShape.False,
+            "conditional.negate" or "logic.remove-not" or "eq.eq-to-ne" or "eq.ne-to-eq" => MutationShape.Negate,
+            "logic.and-to-or" when original is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalAndExpression } and
+                && CanSwapOperator(and) => MutationShape.AndToOr,
+            "logic.or-to-and" when original is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalOrExpression } or
+                && CanSwapOperator(or) => MutationShape.OrToAnd,
+            _ => MutationShape.Replace,
+        };
+    }
+
+    /// <summary>
+    /// True when <c>&amp;&amp;</c> and <c>||</c> can swap in place: the right operand declares nothing, and it reads no
+    /// out variable that the left operand assigns only on some paths (<c>a || !d.TryGetValue(k, out v)</c>: after the
+    /// swap, the right operand would run when the call did not).
+    /// </summary>
+    private static bool CanSwapOperator(BinaryExpressionSyntax binary)
+    {
+        if (PlacementGuards.DeclaresVariables(binary.Right))
+        {
+            return false;
+        }
+
+        HashSet<string> conditional = [];
+        foreach (SingleVariableDesignationSyntax designation in binary.Left.DescendantNodes().OfType<SingleVariableDesignationSyntax>())
+        {
+            for (SyntaxNode? node = designation.Parent; node is not null && node != binary; node = node.Parent)
+            {
+                if (node is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalAndExpression or (int)SyntaxKind.LogicalOrExpression or (int)SyntaxKind.CoalesceExpression }
+                    or ConditionalExpressionSyntax or ConditionalAccessExpressionSyntax)
+                {
+                    conditional.Add(designation.Identifier.ValueText);
+                    break;
+                }
+            }
+        }
+
+        return conditional.Count == 0
+            || !binary.Right.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(n => conditional.Contains(n.Identifier.ValueText));
+    }
 
     /// <summary>
     /// True when switching the node would put a declaration in two branches, or hide it from code that follows. A

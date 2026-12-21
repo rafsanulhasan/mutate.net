@@ -278,7 +278,7 @@ public static class MutationEngine
                 sites[mutation.Site] = list = [];
             }
 
-            list.Add(new PlacedMutation(id, mutation.SiteReplacement));
+            list.Add(new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape));
         }
 
         if (sites.Count == 0)

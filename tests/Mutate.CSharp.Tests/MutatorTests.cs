@@ -139,12 +139,12 @@ public sealed class MutatorTests
     }
 
     [Fact]
-    public void Expressions_that_declare_variables_are_not_wrapped()
+    public void Expressions_that_declare_variables_are_not_switched()
     {
         var result = TestCompiler.Mutate("""
             public static class C
             {
-                public static bool M(string s) => int.TryParse(s, out var v) && v > 0;
+                public static bool M(object o) => o is int v && v > 0;
             }
             """);
         Assert.DoesNotContain(result.Mutants, m => m.MutatorId == "logic.and-to-or");

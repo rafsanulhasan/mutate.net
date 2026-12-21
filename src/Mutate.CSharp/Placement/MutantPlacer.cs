@@ -6,7 +6,29 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 namespace MutateNet.CSharp.Placement;
 
 /// <summary>A mutation ready to place: the site to wrap, what to put there when the mutant is active, and its id.</summary>
-internal readonly record struct PlacedMutation(int Id, SyntaxNode Replacement);
+internal readonly record struct PlacedMutation(int Id, SyntaxNode Replacement, MutationShape Shape = MutationShape.Replace);
+
+/// <summary>How a mutant is placed.</summary>
+internal enum MutationShape
+{
+    /// <summary>The site is switched between the original and the replacement.</summary>
+    Replace,
+
+    /// <summary>A bool expression is or-ed with the switch: true while the mutant is active.</summary>
+    True,
+
+    /// <summary>A bool expression is and-ed with the negated switch: false while the mutant is active.</summary>
+    False,
+
+    /// <summary>A bool expression is xor-ed with the switch: negated while the mutant is active.</summary>
+    Negate,
+
+    /// <summary><c>A &amp;&amp; B</c> becomes <c>A ? (Is(id) || B) : (Is(id) &amp;&amp; B)</c>, so A appears once.</summary>
+    AndToOr,
+
+    /// <summary><c>A || B</c> becomes <c>A ? (!Is(id) || B) : (!Is(id) &amp;&amp; B)</c>, so A appears once.</summary>
+    OrToAnd,
+}
 
 /// <summary>
 /// Rewrites a tree into mutant schemata: every site becomes a switch on the active mutant id, so one
@@ -52,6 +74,7 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
                 // A for incrementor must be a statement expression: a call that takes the switch is one.
                 InvocationExpression(s_discardMethod, ArgumentList(SingletonSeparatedList(Argument(PlaceExpression(expression, mutations)))))
                     .WithTriviaFrom(expression),
+            ExpressionSyntax expression when mutations[0].Shape != MutationShape.Replace => PlaceInPlace(expression, mutations),
             ExpressionSyntax expression => PlaceExpression(expression, mutations),
             _ => visited,
         } as SyntaxNode;
@@ -71,6 +94,52 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
             ExpressionSyntax branch = ParenthesizedExpression(((ExpressionSyntax)mutation.Replacement).WithoutTrivia())
                 .WithAdditionalAnnotations(new SyntaxAnnotation(BranchAnnotationKind, Id(mutation.Id)));
             result = ConditionalExpression(IsActive(mutation.Id), branch, result);
+        }
+
+        return ParenthesizedExpression(result)
+            .WithAdditionalAnnotations(new SyntaxAnnotation(SiteAnnotationKind, Ids(mutations)))
+            .WithTriviaFrom(original);
+    }
+
+    /// <summary>
+    /// Changes a bool expression's value in place instead of switching between two copies of it, for expressions that
+    /// declare out variables (one copy per branch would declare them twice). Only one mutant is active at a time, so
+    /// <c>((x | Is(1)) &amp; !Is(2)) ^ Is(3)</c> is x, true, false or !x.
+    /// </summary>
+    private static ParenthesizedExpressionSyntax PlaceInPlace(ExpressionSyntax original, List<PlacedMutation> mutations)
+    {
+        ExpressionSyntax result = original.WithoutTrivia();
+        foreach (PlacedMutation mutation in mutations)
+        {
+            if (mutation.Shape is not (MutationShape.AndToOr or MutationShape.OrToAnd) || result is not BinaryExpressionSyntax visited)
+            {
+                continue;
+            }
+
+            // The branch that only runs while the mutant is active takes the right operand without its own mutants.
+            ExpressionSyntax plainRight = ParenthesizedExpression(((BinaryExpressionSyntax)mutation.Replacement).Right.WithoutTrivia());
+            ExpressionSyntax right = ParenthesizedExpression(visited.Right.WithoutTrivia());
+            ExpressionSyntax active = IsActive(mutation.Id);
+            ExpressionSyntax inactive = PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, IsActive(mutation.Id));
+            (ExpressionSyntax whenTrue, ExpressionSyntax whenFalse) = mutation.Shape == MutationShape.AndToOr
+                ? (BinaryExpression(SyntaxKind.LogicalOrExpression, active, right), BinaryExpression(SyntaxKind.LogicalAndExpression, active, plainRight))
+                : (BinaryExpression(SyntaxKind.LogicalOrExpression, inactive, plainRight), BinaryExpression(SyntaxKind.LogicalAndExpression, inactive, right));
+            result = ConditionalExpression(
+                ParenthesizedExpression(visited.Left.WithoutTrivia()),
+                ParenthesizedExpression(whenTrue),
+                ParenthesizedExpression(whenFalse));
+        }
+
+        foreach (PlacedMutation mutation in mutations)
+        {
+            result = mutation.Shape switch
+            {
+                MutationShape.True => BinaryExpression(SyntaxKind.BitwiseOrExpression, ParenthesizedExpression(result), IsActive(mutation.Id)),
+                MutationShape.False => BinaryExpression(
+                    SyntaxKind.BitwiseAndExpression, ParenthesizedExpression(result), PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, IsActive(mutation.Id))),
+                MutationShape.Negate => BinaryExpression(SyntaxKind.ExclusiveOrExpression, ParenthesizedExpression(result), IsActive(mutation.Id)),
+                _ => result,
+            };
         }
 
         return ParenthesizedExpression(result)

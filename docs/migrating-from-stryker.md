@@ -98,7 +98,7 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | `Block` | `block.*` |
 | `Conditional` | `conditional.*` |
 | `Checked` | `checked.remove` |
-| `Regex` | none yet (dropped with a note) |
+| `Regex` | `regex.*` |
 
 `dotnet mutate list-mutators` lists every id.
 
@@ -123,8 +123,9 @@ These are dropped, each with a note:
   do not compile (`CompileError`) and block removals that repeat a statement removal (`Ignored`, "Removed by block
   already covered filter"). mutate.net does not create the duplicates and reports compile errors apart, so compare
   Stryker's Killed + Survived + Timeout + NoCoverage with mutate.net's mutants minus compile errors.
-- Mutator sets differ a little: mutate.net also turns every `if` and loop condition into `true` and `false`, and
-  removes assignments; Stryker.NET mutates regular expressions, which mutate.net does not yet, and conditions that
-  declare a variable (`TryGetValue(key, out var v)`, `x is Foo f`) get no condition or negation mutants in mutate.net.
+- Mutator sets differ a little: mutate.net also turns every `if` and loop condition into `true` and `false`,
+  removes assignments, and mutates the patterns of static `Regex` calls (`Regex.IsMatch(s, "...")`) as well as
+  `new Regex("...")`. Conditions that declare a pattern variable (`x is Foo f && f.Ok`) get no condition mutants in
+  either tool, since `true` would read `f` unassigned.
 - Results are cached in `.mutate/mutate-cache.json`; `--no-result-cache` runs every mutant again.
 - A Stryker inline comment (`// Stryker disable ...`) is not read; use `// mutate-disable-next-line`.

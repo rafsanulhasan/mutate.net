@@ -65,6 +65,27 @@ internal static class PlacementGuards
     }
 
     /// <summary>
+    /// True when every declaration in the node is an out argument (<c>out var v</c>, <c>out int n</c>, <c>out _</c>):
+    /// those are assigned whenever the call runs, whatever the expression's value.
+    /// </summary>
+    public static bool DeclaresOnlyOutVariables(SyntaxNode node)
+    {
+        foreach (SyntaxNode descendant in node.DescendantNodesAndSelf(static n => n is not AnonymousFunctionExpressionSyntax))
+        {
+            switch (descendant)
+            {
+                case DeclarationExpressionSyntax { Parent: ArgumentSyntax argument } when argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword):
+                case VariableDesignationSyntax { Parent: DeclarationExpressionSyntax { Parent: ArgumentSyntax outer } } when outer.RefKindKeyword.IsKind(SyntaxKind.OutKeyword):
+                    break;
+                case VariableDesignationSyntax or DeclarationExpressionSyntax or VariableDeclaratorSyntax:
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// True when the expression is a piece of a <c>?.</c> chain (it starts with <c>.Name</c> or <c>[i]</c>
     /// bound to a receiver outside it). Such a piece cannot be wrapped in a conditional.
     /// </summary>
