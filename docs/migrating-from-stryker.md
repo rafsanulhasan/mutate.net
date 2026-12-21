@@ -114,8 +114,10 @@ These are dropped, each with a note:
   stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.
 - `coverage-analysis`: per-test coverage is always on.
 - `baseline` and the dashboard (`dashboard-url`, `project-info`): use the result cache (on by default) and `since`.
-- `solution`, `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see
+- `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see
   each step with timings.
+- `solution`: not needed to mutate one project. To mutate every project of a solution, as Stryker.NET does with
+  `--solution` and no project, set `"solution"` in `mutate.json` or pass `--solution`.
 
 ## 6. Differences to expect
 

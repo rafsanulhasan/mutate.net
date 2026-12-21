@@ -112,6 +112,87 @@ public static class TestProjects
         }
     }
 
+    /// <summary>
+    /// True when a project in a solution should be treated as a test project and not mutated: it looks like one to
+    /// <see cref="IsTestProject"/>, says it is a Microsoft.Testing.Platform application, or its name ends in
+    /// <c>.Tests</c> or <c>.Test</c> (which also catches IsTestProject set in a Directory.Build.props).
+    /// </summary>
+    public static bool LooksLikeTestProject(string projectPath)
+    {
+        string name = Path.GetFileNameWithoutExtension(projectPath);
+        if (name.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".Test", StringComparison.OrdinalIgnoreCase) || IsTestProject(projectPath))
+        {
+            return true;
+        }
+
+        try
+        {
+            XDocument document = XDocument.Load(projectPath);
+            return document.Descendants().Any(e =>
+                e.Name.LocalName is "IsTestingPlatformApplication" or "EnableMSTestRunner" or "UseMicrosoftTestingPlatformRunner" or "EnableNUnitRunner" or "TestingPlatformDotnetTestSupport"
+                && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>The projects a project references, directly or through other references, as full paths.</summary>
+    public static IReadOnlySet<string> ReferenceClosure(string projectPath)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var pending = new Stack<string>(References(projectPath));
+        while (pending.TryPop(out string? next))
+        {
+            if (seen.Add(next) && File.Exists(next))
+            {
+                foreach (string reference in References(next))
+                {
+                    pending.Push(reference);
+                }
+            }
+        }
+
+        return seen;
+    }
+
+    /// <summary>
+    /// Builds a whole solution once (MSBuild builds its projects in parallel and each shared project only once).
+    /// Returns the exit code and the build output.
+    /// </summary>
+    public static async Task<(int ExitCode, string Output)> BuildSolutionAsync(string solutionPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken, Action<string>? log = null)
+    {
+        var args = new List<string> { "build", solutionPath, "-nologo", "-v:q" };
+        args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
+        log?.Invoke("dotnet " + string.Join(' ', args.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
+        (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
+        if (log is not null)
+        {
+            foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                log("  " + line);
+            }
+        }
+
+        return (exitCode, output);
+    }
+
+    /// <summary>
+    /// The output assembly (<c>TargetPath</c>) of a project that is already built, read by evaluating the project
+    /// without building it, so several can be read at once. Null when it is not there (not built, or several
+    /// target frameworks and none chosen).
+    /// </summary>
+    public static async Task<string?> BuiltTargetPathAsync(string projectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    {
+        var args = new List<string> { "msbuild", projectPath, "-nologo", "-getProperty:TargetPath" };
+        args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
+        (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
+        string? targetPath = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .LastOrDefault(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        return exitCode == 0 && targetPath is not null && File.Exists(targetPath) ? targetPath : null;
+    }
+
     private static readonly string[] s_testPackages = ["Microsoft.NET.Test.Sdk", "xunit", "MSTest", "NUnit", "TUnit", "Microsoft.Testing.Platform"];
 
     private static bool References(string candidate, string project)

@@ -10,9 +10,15 @@ public sealed class MtpTestRunnerOptions
     public required string TestApplicationPath { get; init; }
 
     /// <summary>The mutated assembly to put in place of the original in the sandbox.</summary>
-    public required string MutatedAssemblyPath { get; init; }
+    public string? MutatedAssemblyPath { get; init; }
 
-    /// <summary>The number of mutants in the mutated assembly (the highest id).</summary>
+    /// <summary>
+    /// More mutated assemblies, for a solution run: each one the test output holds replaces its original. Their
+    /// mutant ids must not overlap (and <see cref="MutantCount"/> is the highest over all of them).
+    /// </summary>
+    public IReadOnlyList<string> MutatedAssemblyPaths { get; init; } = [];
+
+    /// <summary>The number of mutants in the mutated assemblies (the highest id).</summary>
     public required int MutantCount { get; init; }
 
     /// <summary>A directory the runner may delete and fill: the sandbox copy and the control pages go here.</summary>
@@ -294,7 +300,8 @@ public sealed class MtpTestRunner : ITestRunner
                 return _sandboxApplication;
             }
 
-            _sandboxApplication = TestSandbox.Create(_options.TestApplicationPath, _options.MutatedAssemblyPath, _options.WorkingDirectory);
+            string[] mutated = [.. new[] { _options.MutatedAssemblyPath }.OfType<string>(), .. _options.MutatedAssemblyPaths];
+            _sandboxApplication = TestSandbox.Create(_options.TestApplicationPath, mutated, _options.WorkingDirectory);
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;
         }

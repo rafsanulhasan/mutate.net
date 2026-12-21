@@ -20,7 +20,15 @@ public sealed record LoadedProject(string Name, string ProjectPath, string Assem
 public static class ProjectLoader
 {
     /// <summary>Loads one C# project, from the inputs cache when it is valid.</summary>
-    public static async Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, CancellationToken cancellationToken)
+    public static Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, CancellationToken cancellationToken) =>
+        LoadAsync(projectPath, properties, useCache, session: null, cancellationToken);
+
+    /// <summary>
+    /// Loads one C# project, from the inputs cache when it is valid. With a <paramref name="session"/>, an MSBuild
+    /// load goes through the session's workspace, so loading several projects of a solution starts the build host
+    /// once and reuses projects already loaded as references.
+    /// </summary>
+    public static async Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, ProjectLoadSession? session, CancellationToken cancellationToken)
     {
         string fullPath = Path.GetFullPath(projectPath);
         string fingerprint = InputsCache.Fingerprint(fullPath, properties);
@@ -31,13 +39,13 @@ public static class ProjectLoader
             return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, rebuilt, []) { FromCache = true };
         }
 
-        return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false);
+        return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, session, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Forgets the cached inputs of a project.</summary>
     public static void InvalidateCache(string projectPath) => InputsCache.Delete(Path.GetFullPath(projectPath));
 
-    private static async Task<LoadedProject> LoadWithMSBuildAsync(string fullPath, IReadOnlyDictionary<string, string>? properties, string fingerprint, string sourceSet, CancellationToken cancellationToken)
+    internal static MSBuildWorkspace CreateWorkspace(IReadOnlyDictionary<string, string>? properties)
     {
         var msbuildProperties = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -53,17 +61,37 @@ public static class ProjectLoader
             }
         }
 
-        using MSBuildWorkspace workspace = MSBuildWorkspace.Create(msbuildProperties);
-        var warnings = new List<string>();
-        using var _ = workspace.RegisterWorkspaceFailedHandler(e =>
-        {
-            lock (warnings)
-            {
-                warnings.Add($"{e.Diagnostic.Kind}: {e.Diagnostic.Message}");
-            }
-        });
+        return MSBuildWorkspace.Create(msbuildProperties);
+    }
 
-        Project project = await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+    private static async Task<LoadedProject> LoadWithMSBuildAsync(string fullPath, IReadOnlyDictionary<string, string>? properties, string fingerprint, string sourceSet, ProjectLoadSession? session, CancellationToken cancellationToken)
+    {
+        MSBuildWorkspace? owned = session is null ? CreateWorkspace(properties) : null;
+        try
+        {
+            MSBuildWorkspace workspace = owned ?? session!.Workspace(properties);
+            var warnings = new List<string>();
+            using var _ = workspace.RegisterWorkspaceFailedHandler(e =>
+            {
+                lock (warnings)
+                {
+                    warnings.Add($"{e.Diagnostic.Kind}: {e.Diagnostic.Message}");
+                }
+            });
+
+            // A project an earlier load brought in as a reference is in the workspace already.
+            Project project = workspace.CurrentSolution.Projects.FirstOrDefault(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))
+                ?? await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return await CompileAsync(project, fullPath, fingerprint, sourceSet, warnings, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            owned?.Dispose();
+        }
+    }
+
+    private static async Task<LoadedProject> CompileAsync(Project project, string fullPath, string fingerprint, string sourceSet, List<string> warnings, CancellationToken cancellationToken)
+    {
         if (project.Language != LanguageNames.CSharp)
         {
             throw new NotSupportedException($"{project.Name} is a {project.Language} project; only C# is supported.");
@@ -93,5 +121,24 @@ public static class ProjectLoader
             project.OutputFilePath,
             (CSharpCompilation)compilation,
             warnings);
+    }
+}
+
+/// <summary>
+/// One MSBuildWorkspace for every project a run loads, created on first use: a solution run starts the build host
+/// once instead of once per project. Projects are loaded one after another; the workspace is not shared across threads.
+/// </summary>
+public sealed class ProjectLoadSession : IDisposable
+{
+    private MSBuildWorkspace? _workspace;
+
+    internal MSBuildWorkspace Workspace(IReadOnlyDictionary<string, string>? properties) =>
+        _workspace ??= ProjectLoader.CreateWorkspace(properties);
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _workspace?.Dispose();
+        _workspace = null;
     }
 }

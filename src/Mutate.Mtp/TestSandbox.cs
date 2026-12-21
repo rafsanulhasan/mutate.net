@@ -8,10 +8,27 @@ public static class TestSandbox
     /// <paramref name="workingDirectory"/> (replacing an earlier copy), then overwrites the file with the mutated
     /// assembly's name, and its .pdb when the mutated one exists. Returns the test application's path in the copy.
     /// </summary>
-    public static string Create(string testApplicationPath, string mutatedAssemblyPath, string workingDirectory)
+    public static string Create(string testApplicationPath, string mutatedAssemblyPath, string workingDirectory) =>
+        Create(testApplicationPath, [mutatedAssemblyPath], workingDirectory);
+
+    /// <summary>
+    /// Like <see cref="Create(string, string, string)"/> with several mutated assemblies (one per project of a
+    /// solution): each one that the test output holds replaces the original; the others are skipped. At least one
+    /// must be there.
+    /// </summary>
+    public static string Create(string testApplicationPath, IReadOnlyList<string> mutatedAssemblyPaths, string workingDirectory)
     {
+        ArgumentNullException.ThrowIfNull(mutatedAssemblyPaths);
         string source = Path.GetDirectoryName(Path.GetFullPath(testApplicationPath))
             ?? throw new ArgumentException("The test application path has no directory.", nameof(testApplicationPath));
+        string[] present = [.. mutatedAssemblyPaths.Where(m => File.Exists(Path.Combine(source, Path.GetFileName(m))))];
+        if (present.Length == 0)
+        {
+            string names = string.Join(", ", mutatedAssemblyPaths.Select(Path.GetFileName));
+            throw new InvalidOperationException(
+                $"{names} is not in the test output {source}. Does the test project reference the project being mutated?");
+        }
+
         string target = Path.Combine(Path.GetFullPath(workingDirectory), "sandbox");
         if (Directory.Exists(target))
         {
@@ -19,25 +36,20 @@ public static class TestSandbox
         }
 
         CopyDirectory(source, target);
-
-        string assemblyName = Path.GetFileName(mutatedAssemblyPath);
-        string original = Path.Combine(target, assemblyName);
-        if (!File.Exists(original))
+        foreach (string mutatedAssemblyPath in present)
         {
-            throw new InvalidOperationException(
-                $"{assemblyName} is not in the test output {source}. Does the test project reference the project being mutated?");
-        }
-
-        File.Copy(mutatedAssemblyPath, original, overwrite: true);
-        string mutatedPdb = Path.ChangeExtension(mutatedAssemblyPath, ".pdb");
-        string originalPdb = Path.ChangeExtension(original, ".pdb");
-        if (File.Exists(mutatedPdb))
-        {
-            File.Copy(mutatedPdb, originalPdb, overwrite: true);
-        }
-        else if (File.Exists(originalPdb))
-        {
-            File.Delete(originalPdb);
+            string original = Path.Combine(target, Path.GetFileName(mutatedAssemblyPath));
+            File.Copy(mutatedAssemblyPath, original, overwrite: true);
+            string mutatedPdb = Path.ChangeExtension(mutatedAssemblyPath, ".pdb");
+            string originalPdb = Path.ChangeExtension(original, ".pdb");
+            if (File.Exists(mutatedPdb))
+            {
+                File.Copy(mutatedPdb, originalPdb, overwrite: true);
+            }
+            else if (File.Exists(originalPdb))
+            {
+                File.Delete(originalPdb);
+            }
         }
 
         return Path.Combine(target, Path.GetFileName(testApplicationPath));

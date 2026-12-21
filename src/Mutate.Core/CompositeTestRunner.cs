@@ -4,7 +4,14 @@ namespace MutateNet.Core;
 /// Presents several test runners (one per test project) as one. Test ids are prefixed with the runner's index
 /// so they stay unique; a mutant runs each project's covering tests in turn and stops at the first kill.
 /// </summary>
-public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners) : ITestRunner
+/// <param name="runners">The runners, one per test project.</param>
+/// <param name="canReach">
+/// For a solution run, where each runner holds only some of the mutated assemblies: whether runner <c>index</c> can
+/// reach mutant <c>id</c> at all. A mutant that every test must run against (static code) then skips the runners
+/// that do not load its assembly. Null: every runner can reach every mutant.
+/// </param>
+/// <param name="coverageConcurrency">How many runners run their coverage pass at once (0: all of them).</param>
+public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func<int, int, bool>? canReach = null, int coverageConcurrency = 0) : ITestRunner
 {
     private const char Separator = '|';
 
@@ -16,7 +23,19 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners) : IT
             return await runners[0].RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        CoverageResult[] results = await Task.WhenAll(runners.Select(r => r.RunCoveragePassAsync(cancellationToken))).ConfigureAwait(false);
+        using var gate = new SemaphoreSlim(coverageConcurrency > 0 ? coverageConcurrency : runners.Count);
+        CoverageResult[] results = await Task.WhenAll(runners.Select(async r =>
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                return await r.RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        })).ConfigureAwait(false);
         var tests = new List<TestCoverage>();
         var staticIds = new SortedDictionary<int, int>();
         bool counted = false;
@@ -51,7 +70,13 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners) : IT
 
         var total = TimeSpan.Zero;
         MutantRunResult? last = null;
-        foreach (IGrouping<int, string> group in testIds.GroupBy(Index).OrderBy(g => g.Key))
+        IEnumerable<IGrouping<int, string>> groups = testIds.GroupBy(Index).OrderBy(g => g.Key).ToList();
+        if (canReach is not null && groups.Where(g => canReach(mutantId, g.Key)).ToList() is { Count: > 0 } reachable)
+        {
+            groups = reachable;
+        }
+
+        foreach (IGrouping<int, string> group in groups)
         {
             MutantRunResult result = await runners[group.Key]
                 .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken)
