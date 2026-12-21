@@ -46,7 +46,8 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version-file: go/mutate-go-core/go.mod
+          # The newest Go, so the engine reads current export data directly (older Go writes older formats).
+          go-version: stable
           cache: false
 
       - uses: actions/setup-python@v5 # cargo-zigbuild runs Zig from the ziglang Python package
