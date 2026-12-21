@@ -134,6 +134,10 @@ public static class CliApp
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
                                         JavaScript, Rust, Go and Python projects run their own tests instead.
+              --test-filter <expr>      C#: run only the tests this selects (alias --test-case-filter), with the syntax
+                                        of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
+                                        ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
+                                        list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
               --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
               --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
                                         (default: rust when it is built for this platform, else babel).
@@ -528,6 +532,22 @@ public static class CliApp
             return UsageError;
         }
 
+        TestFilter? testFilter = null;
+        if ((commandLine.Value("--test-filter") ?? config.TestFilter) is { } filterExpression)
+        {
+            if (!TestFilter.TryParse(filterExpression, out testFilter, out string? filterError))
+            {
+                error.WriteLine($"{filterError} (--test-filter, or \"testFilter\" in {MutateConfig.FileName})");
+                return UsageError;
+            }
+
+            if (javascript || rust || go || python)
+            {
+                steps.Line("note: --test-filter applies to C# test projects only; this project runs all its tests.");
+                testFilter = null;
+            }
+        }
+
         if (ResolveThresholds(commandLine, config, out string? thresholdError) is not { } thresholds)
         {
             error.WriteLine(thresholdError);
@@ -720,7 +740,7 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work")),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, steps),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, cancellationToken).ConfigureAwait(false);
                 if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
@@ -733,6 +753,11 @@ public static class CliApp
                 {
                     await cache.SaveAsync(cachePath, result.Mutants, cancellationToken).ConfigureAwait(false);
                 }
+            }
+            catch (NoTestsSelectedException ex)
+            {
+                error.WriteLine($"--test-filter \"{testFilter?.Expression}\" matches none of the {ex.Discovered} tests found. Check the names with 'dotnet test --list-tests', or loosen the filter.");
+                return UsageError;
             }
             catch (BaselineFailedException ex)
             {
@@ -864,7 +889,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, StepReporter steps)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -882,6 +907,8 @@ public static class CliApp
                 Concurrency = options.Concurrency,
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = keepWork,
+                TestFilter = testFilter,
+                CoverageProgress = CoverageProgressPrinter(steps, testFilter),
             }));
         }
 
@@ -908,14 +935,21 @@ public static class CliApp
     {
         await using var runner = new CompositeTestRunner(runners);
         int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
-        int lastShown = 0;
+        var throttle = new ProgressThrottle();
+        long mutantsStart = 0;
         var progress = new SyncProgress<SchedulerProgress>(p =>
         {
-            int percent = p.Done * 100 / p.Total;
-            if (percent >= lastShown + 25 || p.Done == p.Total)
+            if (p.Last is null)
             {
-                lastShown = percent;
-                steps.Line($"  {p.Done}/{p.Total} tested");
+                // The coverage pass is over; the time left is estimated from here.
+                mutantsStart = Stopwatch.GetTimestamp();
+                return;
+            }
+
+            if (throttle.ShouldShow(p.Done, p.Total))
+            {
+                TimeSpan elapsed = Stopwatch.GetElapsedTime(mutantsStart);
+                steps.Line($"  {MutantProgressLine(p.Done, p.Total, elapsed)}");
             }
         });
 
@@ -924,6 +958,68 @@ public static class CliApp
             $"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project",
             () => MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken),
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>"1200/4000 mutants tested (30%), 2m10s elapsed, about 5m03s left".</summary>
+    internal static string MutantProgressLine(int done, int total, TimeSpan elapsed)
+    {
+        string line = string.Create(CultureInfo.InvariantCulture, $"{done}/{total} mutants tested ({done * 100 / Math.Max(1, total)}%), {Duration(elapsed)} elapsed");
+        if (done > 0 && done < total)
+        {
+            line += ", about " + Duration(TimeSpan.FromTicks(elapsed.Ticks / done * (total - done))) + " left";
+        }
+
+        return line;
+    }
+
+    private static string Duration(TimeSpan span) =>
+        span.TotalHours >= 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalHours}h{span.Minutes:00}m")
+        : span.TotalMinutes >= 1 ? string.Create(CultureInfo.InvariantCulture, $"{(int)span.TotalMinutes}m{span.Seconds:00}s")
+        : string.Create(CultureInfo.InvariantCulture, $"{span.TotalSeconds:0}s");
+
+    /// <summary>Prints the coverage pass's progress: how many tests the filter chose, then tests run so far.</summary>
+    private static Action<CoverageProgress> CoverageProgressPrinter(StepReporter steps, TestFilter? filter)
+    {
+        var throttle = new ProgressThrottle();
+        var gate = new Lock();
+        long start = Stopwatch.GetTimestamp();
+        return p =>
+        {
+            lock (gate)
+            {
+                if (p.Done == 0)
+                {
+                    steps.Line(filter is null
+                        ? $"  {p.Source}: {p.Total} tests; coverage pass"
+                        : $"  {p.Source}: --test-filter selected {p.Total} of {p.Discovered} tests; coverage pass");
+                }
+                else if (throttle.ShouldShow(p.Done, p.Total))
+                {
+                    steps.Line(string.Create(CultureInfo.InvariantCulture, $"  {p.Source}: coverage {p.Done}/{p.Total} tests ({p.Done * 100 / Math.Max(1, p.Total)}%), {Duration(Stopwatch.GetElapsedTime(start))} elapsed"));
+                }
+            }
+        };
+    }
+
+    /// <summary>Lets a progress line through every 10% or every 15 seconds, and at the end, so a long phase never looks stuck.</summary>
+    private sealed class ProgressThrottle
+    {
+        private static readonly TimeSpan s_interval = TimeSpan.FromSeconds(15);
+        private int _lastPercent;
+        private long _lastTime = Stopwatch.GetTimestamp();
+
+        public bool ShouldShow(int done, int total)
+        {
+            int percent = done * 100 / Math.Max(1, total);
+            if (done < total && percent < _lastPercent + 10 && Stopwatch.GetElapsedTime(_lastTime) < s_interval)
+            {
+                return false;
+            }
+
+            _lastPercent = percent;
+            _lastTime = Stopwatch.GetTimestamp();
+            return true;
+        }
     }
 
     private static int? ParseInt(string? value) =>

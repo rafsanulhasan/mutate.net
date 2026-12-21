@@ -29,6 +29,20 @@ public sealed class MtpTestRunnerOptions
 
     /// <summary>Leaves <see cref="WorkingDirectory"/> in place on dispose instead of deleting it, to look into a run.</summary>
     public bool KeepWorkingDirectory { get; init; }
+
+    /// <summary>Selects the tests to run, in the coverage pass and so for every mutant; null runs every test.</summary>
+    public TestFilter? TestFilter { get; init; }
+
+    /// <summary>
+    /// How many tests share one run request in the coverage pass; null picks it from the number of tests in the
+    /// suite, selected or not (one per request up to <see cref="MtpTestRunner.ExactCoverageLimit"/> tests). Frameworks such as xUnit find every test
+    /// again for each request, so a request costs time in proportion to the size of the suite: one per test makes the
+    /// pass grow with the square of it. The tests of a batch share its coverage.
+    /// </summary>
+    public int? CoverageBatchSize { get; init; }
+
+    /// <summary>Called as the coverage pass goes, after each batch of tests.</summary>
+    public Action<CoverageProgress>? CoverageProgress { get; init; }
 }
 
 /// <summary>
@@ -46,6 +60,7 @@ public sealed class MtpTestRunner : ITestRunner
     private string? _sandboxApplication;
     private int _nextPage;
     private int _starting;
+    private int _coverageRequests;
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public MtpTestRunner(MtpTestRunnerOptions options)
@@ -60,11 +75,101 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>Hosts started so far, replacements included.</summary>
     public int HostsStarted => _nextPage;
 
+    /// <summary>The run requests the coverage pass made (one per batch of tests).</summary>
+    public int CoverageRequests => _coverageRequests;
+
     /// <summary>How the sandbox was filled, once the first host has started.</summary>
     public SandboxStats? Sandbox { get; private set; }
 
+    /// <summary>Up to this many tests, the automatic coverage batch size is 1: each test's coverage is its own.</summary>
+    public const int ExactCoverageLimit = 256;
+
+    /// <summary>The automatic coverage batch size is at most this.</summary>
+    public const int MaxCoverageBatchSize = 100;
+
+    /// <summary>
+    /// The number of tests that share a coverage run request, so that the pass makes at most about
+    /// <see cref="ExactCoverageLimit"/> requests (and never batches more than <see cref="MaxCoverageBatchSize"/> tests).
+    /// </summary>
+    public static int CoverageBatchSizeFor(int tests) =>
+        Math.Clamp((tests + ExactCoverageLimit - 1) / ExactCoverageLimit, 1, MaxCoverageBatchSize);
+
     /// <inheritdoc />
+    /// <remarks>
+    /// One host discovers the tests (what it reaches meanwhile is static coverage); the test filter picks among them.
+    /// The selected tests, sorted by name so that a batch holds the tests of the same classes, then run in batches on
+    /// every host at once, each batch in one request with coverage on. A test is attributed what its batch reached;
+    /// the batch's hit counts go to its first test, so the totals the hit limit is derived from stay exact.
+    /// </remarks>
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
+    {
+        IReadOnlyList<DiscoveredTest> discovered;
+        int[] staticHits;
+        int[] staticCounts;
+        MtpHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
+        bool keep = true;
+        try
+        {
+            host.Page.ActiveMutant = 0;
+            host.Page.StartCoverage();
+            discovered = await host.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            staticHits = host.Page.StopCoverage();
+            staticCounts = Counts(host.Page, staticHits);
+        }
+        catch (HostTimeoutException)
+        {
+            keep = false;
+            throw;
+        }
+        finally
+        {
+            await ReturnAsync(host, keep).ConfigureAwait(false);
+        }
+
+        Tests = discovered.ToDictionary(t => t.Id, StringComparer.Ordinal);
+        DiscoveredTest[] selected = _options.TestFilter is { } filter
+            ? [.. discovered.Where(t => filter.Matches(t.ToTestInfo()))]
+            : [.. discovered];
+        int discoveredCount = _options.TestFilter is null ? 0 : discovered.Count;
+        if (selected.Length == 0)
+        {
+            return new CoverageResult([], staticHits, staticCounts) { Discovered = discoveredCount };
+        }
+
+        Array.Sort(selected, static (a, b) =>
+        {
+            int byName = string.Compare(a.FullyQualifiedName, b.FullyQualifiedName, StringComparison.Ordinal);
+            return byName != 0 ? byName : string.Compare(a.Id, b.Id, StringComparison.Ordinal);
+        });
+        // A request costs time in proportion to the whole suite (the framework finds every test again), filtered or not.
+        int size = Math.Max(1, _options.CoverageBatchSize ?? CoverageBatchSizeFor(discovered.Count));
+        DiscoveredTest[][] batches = [.. selected.Chunk(size)];
+        var results = new CoverageBatch[batches.Length];
+        string source = Path.GetFileNameWithoutExtension(_options.TestApplicationPath);
+        int done = 0;
+        _options.CoverageProgress?.Invoke(new CoverageProgress(source, 0, selected.Length, discovered.Count));
+        await Parallel.ForEachAsync(
+            Enumerable.Range(0, batches.Length),
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.Concurrency), CancellationToken = cancellationToken },
+            async (index, token) =>
+            {
+                results[index] = await RunCoverageBatchAsync(batches[index], token).ConfigureAwait(false);
+                int now = Interlocked.Add(ref done, batches[index].Length);
+                _options.CoverageProgress?.Invoke(new CoverageProgress(source, now, selected.Length, discovered.Count));
+            }).ConfigureAwait(false);
+
+        // What a request typically cost beyond its tests' own time: the framework's fixed cost per request.
+        TimeSpan[] overheads = [.. results.Select(r => r.Overhead < TimeSpan.Zero ? TimeSpan.Zero : r.Overhead).Order()];
+        return new CoverageResult([.. results.SelectMany(r => r.Tests)], staticHits, staticCounts)
+        {
+            Discovered = discoveredCount,
+            RunOverhead = overheads[overheads.Length / 2],
+        };
+    }
+
+    private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead);
+
+    private async Task<CoverageBatch> RunCoverageBatchAsync(DiscoveredTest[] batch, CancellationToken cancellationToken)
     {
         MtpHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
         bool keep = true;
@@ -72,24 +177,34 @@ public sealed class MtpTestRunner : ITestRunner
         {
             host.Page.ActiveMutant = 0;
             host.Page.StartCoverage();
-            IReadOnlyList<DiscoveredTest> tests = await host.DiscoverAsync(cancellationToken).ConfigureAwait(false);
-            int[] staticHits = host.Page.StopCoverage();
-            int[] staticCounts = Counts(host.Page, staticHits);
-            Tests = tests.ToDictionary(t => t.Id, StringComparer.Ordinal);
-
-            var coverage = new List<TestCoverage>(tests.Count);
-            foreach (DiscoveredTest test in tests)
+            // The limit of one test, and some room for each further test of the batch.
+            TimeSpan timeout = _options.CoverageTimeout + (TimeSpan.FromSeconds(10) * (batch.Length - 1));
+            Interlocked.Increment(ref _coverageRequests);
+            HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+            int[] hits = host.Page.StopCoverage();
+            int[] counts = Counts(host.Page, hits);
+            var byId = new Dictionary<string, TestResult>(run.Tests.Count, StringComparer.Ordinal);
+            foreach (TestResult result in run.Tests)
             {
-                host.Page.StartCoverage();
-                HostRunResult run = await host.RunAsync([test.Id], stopAtFirstFailure: false, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
-                int[] hits = host.Page.StopCoverage();
-                TestResult? result = run.Tests.FirstOrDefault(r => r.Id == test.Id);
-                bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
-                TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration : run.Elapsed;
-                coverage.Add(new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, Counts(host.Page, hits)));
+                byId[result.Id] = result;
             }
 
-            return new CoverageResult(coverage, staticHits, staticCounts);
+            var tests = new TestCoverage[batch.Length];
+            TimeSpan testTime = TimeSpan.Zero;
+            for (int i = 0; i < batch.Length; i++)
+            {
+                DiscoveredTest test = batch[i];
+                TestResult? result = byId.GetValueOrDefault(test.Id);
+                bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
+                TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration
+                    : batch.Length == 1 ? run.Elapsed
+                    : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
+                testTime += duration;
+                tests[i] = new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, i == 0 ? counts : null);
+            }
+
+            // Tests of a batch may run in parallel, so this undercounts the overhead rather than overstating it.
+            return new CoverageBatch(tests, run.Elapsed - testTime);
         }
         catch (HostTimeoutException)
         {
