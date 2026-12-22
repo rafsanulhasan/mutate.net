@@ -13,6 +13,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   JavaScript/TypeScript) and archives. The Windows installer, apt and Homebrew let you choose the languages; a project in a language
   that was left out gets a message with the command that adds it. The dashboard is a package of its own,
   `mutate-dashboard`. See [docs/installation.md](docs/installation.md).
+- F# mutators level with C#: 223 (30 before), every C# mutator whose syntax exists in F#, under the same ids. New are
+  statement and block removal, condition → `true`/`false`, the `List`/`Seq`/`Array`/`Set` functions and LINQ, string,
+  math and regex mutators, options, patterns, `Checked`, `ConfigureAwait`, and the `strong` and `all` profiles.
+  `--mutator-profile`, `--mutation-level` and `--include-mutator` now apply to F#.
+- [docs/mutators.md](docs/mutators.md): every mutator by language, with the ones common to all languages.
 - VSTest support: test projects without a Microsoft.Testing.Platform entry point (xUnit v2, NUnit, MSTest with
   Microsoft.NET.Test.Sdk 17+) run in VSTest's own `testhost`, kept warm between mutants. The platform is detected per
   test project. `.runsettings` files and data collectors are not used.
@@ -55,6 +60,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Tests on Microsoft.Testing.Platform whose display name leaves out the class (TUnit, custom display names) are
   reported with it, and tests that still share a name are numbered (`Adds #2`), so the result cache can tell them
   apart. Cached verdicts that such tests cover run once more.
+
+### Changed
+
+- F# projects are type-checked before they are mutated: changes that would not compile (`-` on strings) are no longer
+  tried, which saves a second compile, and expressions over several lines and the holes of interpolated strings are
+  mutated.
 
 ## [1.0.0-preview6] - 2026-12-22
 

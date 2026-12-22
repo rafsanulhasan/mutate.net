@@ -1,0 +1,76 @@
+using System.Diagnostics;
+using MutateNet.Core;
+
+namespace MutateNet.FSharp.Tests;
+
+/// <summary>
+/// Every/EveryMutator.fs has something for every F# mutator to change. All of it must compile, and the program must
+/// behave as the change says when one of its mutants is active.
+/// </summary>
+public sealed class EveryMutatorTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "mutate-fsharp-tests", Guid.NewGuid().ToString("n"));
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    [Fact]
+    public async Task Every_mutator_finds_something_compiles_and_changes_the_program()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(_root);
+        string source = Path.Combine(AppContext.BaseDirectory, "Every");
+        foreach (string file in Directory.EnumerateFiles(source))
+        {
+            File.Copy(file, Path.Combine(_root, Path.GetFileName(file)));
+        }
+
+        var module = new FSharpLanguageModule();
+        MutationFilter filter = MutationFilter.All with { Profile = MutatorProfile.All };
+        MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(Path.Combine(_root, "Every.fsproj"), Path.Combine(_root, "out"), filter), cancellationToken);
+
+        Assert.Empty(result.Errors);
+        Assert.Empty(result.Warnings);
+        Assert.Empty(result.Mutants.Where(m => m.Status == MutantStatus.CompileError).Select(m => $"{m.Location.StartLine} {m.MutatorId}: {m.OriginalText} -> {m.ReplacementText}: {m.StatusReason}"));
+        Assert.Empty(module.Mutators.Select(m => m.Id).Except(result.Mutants.Select(m => m.MutatorId)));
+
+        string program = Path.Combine(_root, "bin", "Debug", "net10.0", "Every.dll");
+        string original = await RunAsync(program, 0, cancellationToken);
+        File.Copy(result.ArtifactPath!, program, overwrite: true);
+        Assert.Equal(original, await RunAsync(program, 0, cancellationToken));
+
+        (string MutatorId, string Original, string Expected)[] cases =
+        [
+            ("conditional.to-false", "a > 0\n        && b > 0", "longCondition: not both"),
+            ("linq.orderby-to-orderbydescending", "List.sortBy", "ordered: B.3,A.2"),
+            ("statement.remove-throw", "invalidArg (nameof age) \"negative\"", "validate: -1"),
+            ("exception.to-base", "invalidArg (nameof age) \"negative\"", "validate: Exception"),
+            ("switch.remove-arm", "Square side -> side * side", "area: MatchFailureException"),
+            ("statement.remove-expression", "i <- i * 2", "loop: 3"),
+            ("statement.remove-yield-return", "yield i * 10", "numbersTo: 0,2,1,2"),
+            ("statement.remove-yield-return", "yield item", "page: <t>,end"),
+            ("switch.remove-arm", "1 -> return! async { return \"one\" }", "compute: 1"),
+            ("async.configure-await-capture", "source.ConfigureAwait(false)", "load: InvalidOperationException"),
+            ("async.configure-await-release", "Task.Delay(1).ConfigureAwait(true)", "threadAfterAwait: another thread"),
+            ("with.remove", "{ customer with Age = customer.Age + 1 }", "older: 3"),
+        ];
+        await Parallel.ForEachAsync(cases, cancellationToken, async (c, token) =>
+        {
+            Assert.DoesNotContain(c.Expected + "\n", original, StringComparison.Ordinal);
+            // The same line can be there twice (Task.Delay(1) in load, which has no context to leave): the last one is meant for it.
+            Mutant mutant = c.MutatorId == "async.configure-await-release"
+                ? result.Mutants.Last(m => m.MutatorId == c.MutatorId && m.OriginalText.ReplaceLineEndings("\n") == c.Original)
+                : result.Mutants.First(m => m.MutatorId == c.MutatorId && m.OriginalText.ReplaceLineEndings("\n") == c.Original);
+            Assert.Contains(c.Expected + "\n", await RunAsync(program, mutant.Id, token), StringComparison.Ordinal);
+        });
+    }
+
+    private static async Task<string> RunAsync(string program, int mutant, CancellationToken cancellationToken)
+    {
+        var start = new ProcessStartInfo("dotnet", [program]) { RedirectStandardOutput = true };
+        start.Environment["MUTATE_ACTIVE_MUTANT"] = mutant.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        using Process process = Process.Start(start)!;
+        string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
+        await process.WaitForExitAsync(cancellationToken);
+        return output.ReplaceLineEndings("\n");
+    }
+}

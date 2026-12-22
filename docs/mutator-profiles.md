@@ -1,4 +1,4 @@
-# Mutator profiles (C#)
+# Mutator profiles (C# and F#)
 
 The default C# mutators are chosen so that most surviving mutants point at a real gap in the tests. Stronger
 profiles add mutators that find more weak tests (boundary checks that only test one side, unchecked default
@@ -32,12 +32,12 @@ dotnet mutate --mutator-profile all --exclude-mutator constant.*
 - `--include-mutator <id or group.*>` (`"includeMutators"`, repeatable) turns on single opt-in ids or groups without
   the rest of their profile. Includes from `mutate.json` and the command line add up.
 - `--exclude-mutator` (`"excludeMutators"`) always wins, whatever the profile or the includes say.
-- `// mutate-disable-next-line <ids>` comments work for the new ids too.
+- `// mutate-disable-next-line <ids>` comments (C#) work for the new ids too.
 - `dotnet mutate list-mutators` prints each id with the profile that turns it on;
   `list-mutators --mutator-profile strong` prints only what that profile runs.
 - A Stryker.NET config's `mutation-level` becomes `"mutationLevel"` (below).
 
-Profiles and levels apply to C# (source mutation). The F#, JavaScript, Rust, Go and Python engines ignore them
+Profiles and levels apply to C# (source mutation) and, from preview7, to F#. The JavaScript, Rust, Go and Python engines ignore them
 (`list-mutators --language <name>` still prints a level for each of their ids).
 
 ## Mutation levels (Stryker.NET style)
@@ -91,7 +91,12 @@ string-method and collection-expression mutators. Note that Stryker.NET's own de
 | `return.empty-collection` | strong | A returned array, `IEnumerable<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `ICollection<T>` or `IList<T>` → `Array.Empty<T>()`; a returned `List<T>`, `HashSet<T>`, `Dictionary<K, V>` (and other concrete `System.Collections.*` collections) → `new T()`. |
 | `exception.to-base` | strong | `throw new ArgumentException(m)` → `throw new Exception(m)` (a leading string argument is kept as the message), in throw statements and throw expressions. Removing a throw is the default `statement.remove-throw`. |
 
-The return-value mutators cover `return x;` and expression bodies (`=> x`) of methods, local functions, properties,
+F# has these mutators too, in its own syntax (`<>` for `!=`, a `match` arm, `{ x with A = 1 }`, `raise (XException m)`
+and `invalidArg`). It lacks `switch.remove-section` (F# has one `match`), and `constant.zero-to-one` and
+`constant.to-zero`, which it has as `number.zero-to-one` and `number.to-zero` in the default profile.
+[mutators.md](mutators.md) lists both languages' mutators in full.
+
+In C#, the return-value mutators cover `return x;` and expression bodies (`=> x`) of methods, local functions, properties,
 indexers and operators, not lambdas. They skip literals (the literal mutators cover those), values that are already
 empty or default, and values that assign something (`return TryGet(k, out v);`: the caller relies on `v`).
 

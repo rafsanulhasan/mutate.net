@@ -207,6 +207,32 @@ folder, with its defaults. Measured 2026-12-19 with Go 1.27.5 and Gremlins 0.9.2
 - A Go module that declares `go 1.11` (hako/durafmt) failed under mutate.net: its generated switch file uses a
   `0o` octal literal, which needs Go 1.13 language level. It has no row.
 
+## F#, preview6 against preview7
+
+preview7 brings the F# mutators level with C# (223, up from 30), so it finds more mutants and type-checks the project
+first. Measured 2026-12-22 in a cloud container (4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101) with Release builds of the
+tool from main before and after the change, the default profile and an empty result cache; whole runs from start to report.
+
+| Project | Version | Runs | Mutants | Compile errors | Wall time (median) | Time per mutant |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| `samples/fsharp-calculator` | before | 4 | 71 | 1 | 8.2 s | 115 ms |
+| | after | 4 | 90 | 0 | 8.9 s | 99 ms |
+| The sample 25 times over (50 files, 1,725 lines) | before | 3 | 1,775 | 25 | 38.4 s | 21.6 ms |
+| | after | 3 | 2,250 | 0 | 46.7 s | 20.8 ms |
+
+The phases of the last run of each on the larger project:
+
+| Phase | Before | After |
+| --- | ---: | ---: |
+| Analyze (parse, type-check from preview7, find mutants) | 0.6 s | 3.8 s |
+| Compile with fsc | 6.1 s (two builds) | 4.7 s (one build) |
+| Coverage pass | 6.1 s | 6.0 s |
+| Mutants | 23.7 s | 26.5 s |
+
+The type check costs 2 to 3 s, and about half of that comes back: changes that cannot compile are no longer tried, so
+the second compile is gone. The larger project is written by `python3 bench/generate_fsharp_project.py <folder>`. No
+other F# tool was timed.
+
 ## Linux (WSL 2)
 
 The same projects under Ubuntu 24.04 in WSL 2 on the same machine, measured 2026-12-20 and 2026-12-21. This
