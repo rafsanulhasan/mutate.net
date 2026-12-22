@@ -12,6 +12,10 @@ namespace MutateNet.Mtp;
 /// <param name="watch">The run's clock.</param>
 internal sealed class HostRun(IEnumerable<string> testIds, Stopwatch watch)
 {
+    // TUnit's reason for a test it left out because one it depends on ([DependsOn]) failed. That one runs along with it,
+    // requested or not.
+    private const string FailedDependency = "Skipped due to failed dependencies";
+
     private readonly HashSet<string> _requested = new(testIds, StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, TestResult> _results = new(StringComparer.Ordinal);
     private readonly TaskCompletionSource _failed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -48,6 +52,7 @@ internal sealed class HostRun(IEnumerable<string> testIds, Stopwatch watch)
             {
                 "passed" => TestOutcome.Passed,
                 "failed" or "error" or "timed-out" => TestOutcome.Failed,
+                "skipped" when change.ErrorMessage == FailedDependency => TestOutcome.Failed,
                 "skipped" => TestOutcome.Skipped,
                 "cancelled" => TestOutcome.Cancelled,
                 _ => null,

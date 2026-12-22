@@ -47,3 +47,4 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 | VSTest support | Run test projects that are not on Microsoft.Testing.Platform (xUnit v2, NUnit, MSTest) in VSTest's own host, kept warm. | done, on main; not on NuGet yet |
 | Kill confirmation | Rerun the failing tests of a killed mutant on the original code, to catch flaky tests. From Walker. | done, on main; not on NuGet yet |
 | Suggested tests for survivors | An opt-in step that asks an LLM to propose a test that would kill a surviving mutant. From JitTest. | done, on main; not on NuGet yet: `report suggest-tests` |
+| TUnit support | `[Explicit]`, `[DependsOn]`, filters, test names and reports of TUnit projects handled as TUnit means them, and 40 ms less per test request on Linux for every MTP framework. | done, local; not on main or NuGet yet |
