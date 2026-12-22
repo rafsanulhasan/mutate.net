@@ -175,7 +175,7 @@ unit tests keep the cores busy.
   no longer waits for the end-to-end tests. A survivor pays at most two extra requests (about 40 ms each on Bank).
   Each stage gets its own time limit from its tests' baseline. Mutants in static initializers, which need a fresh
   host, still run in one request. `--test-stages 1` restores one request per mutant.
-- **More hosts for C#.** The default is one host per logical core (at most 16). The coverage pass measures how busy
+- **More hosts for C# and F#.** The default is one host per logical core (at most 16). The coverage pass measures how busy
   the hosts kept the machine (their processes' CPU time over the pass's wall time); when they left cores idle, the
   mutant phase runs more hosts, cores × busy-share inverted, up to twice the cores (at most 24). The run prints
   the decision ("the hosts kept 72% of the cores busy in the coverage pass: running 6 at once instead of 4"). An

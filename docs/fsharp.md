@@ -88,8 +88,8 @@ rest, interpolated strings, quotations (`<@ ... @>`), named arguments (`f(name =
   `fsc` run per round (rounds stop after 12). A project with many string `+` on variables pays a second compile.
 - **Solutions.** `--solution` mutates C# projects only; run F# projects one at a time with `--project`.
 - **Signature files** (`.fsi`) are compiled as they are; their implementation files are mutated.
-- **Test fingerprints** for the result cache and the incremental file read C# test sources; F# tests get no
-  fingerprint, so mutants that F# tests cover are tested again on every run (nothing is reused for them). C# test
+- **Test fingerprints** for the result cache and the incremental file: an F# test file is fingerprinted as a
+  whole, so any edit to it re-tests every mutant its tests cover (C# tests are fingerprinted per class). C# test
   projects over an F# library are fingerprinted as usual.
 - `--il` (IL mutation) is C# only. `--test-filter` works, since F# tests run on the same MTP runner.
 - Not yet mutated: `match` arms and guards beyond their expressions, `while` conditions, statement removal

@@ -199,7 +199,7 @@ public static class CliApp
                                         monitoring, which runs the plain code under sys.monitoring, Python 3.12+,
                                         and counts a mutant reached when its statement ran; switch records each
                                         mutant's own switch, exact but slower; older Pythons always use switch).
-              --concurrency <n>         Test hosts running mutants at once (default: C#: one per logical core, at
+              --concurrency <n>         Test hosts running mutants at once (default: C# and F#: one per logical core, at
                                         most 16, raised up to twice the cores (at most 24) when the coverage pass
                                         finds the hosts leaving cores idle; other languages: half the cores).
               --test-stages <n>         Split a mutant's covering tests, fastest first, into up to n run requests;
@@ -939,7 +939,7 @@ public static class CliApp
                 MaxTestStages = schedulerOptions.MaxTestStages,
                 Timings = schedulerOptions.Timings,
                 // Only the C# runner grows its pool for automatic concurrency.
-                MaxConcurrency = module is CSharpLanguageModule ? schedulerOptions.MaxConcurrency : null,
+                MaxConcurrency = module is CSharpLanguageModule or FSharpLanguageModule ? schedulerOptions.MaxConcurrency : null,
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -1097,21 +1097,6 @@ public static class CliApp
         return run.ScoreExitCode(report, thresholds, error);
     }
 
-    /// <summary>
-    /// <see cref="Incomplete"/>, with a note on <paramref name="error"/>, when a budget left mutants untested;
-    /// otherwise <see cref="Success"/>. A failed run and a score below the break threshold take precedence.
-    /// </summary>
-    internal static int IncompleteExit(SchedulerResult? testing, TextWriter error)
-    {
-        if (testing is not { Incomplete: true })
-        {
-            return Success;
-        }
-
-        error.WriteLine($"Incomplete run: {testing.IncompleteReason} Exiting with code {Incomplete}.");
-        return Incomplete;
-    }
-
     /// <summary>The summary line for a run a budget cut short, or null.</summary>
     internal static string? IncompleteLine(SchedulerResult? testing) =>
         testing is { Incomplete: true } ? $"INCOMPLETE {testing.IncompleteReason} The score covers only the mutants that were tested." : null;
@@ -1141,7 +1126,9 @@ public static class CliApp
     /// </summary>
     internal static int? AutoMaxConcurrency(bool csharp) => csharp ? Math.Clamp(Environment.ProcessorCount * 2, 1, 24) : null;
 
-    private static bool IsCSharp(string project) => project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
+    // C# and F# projects run on warm MTP hosts, which get one per core and the automatic raise.
+    private static bool IsCSharp(string project) =>
+        project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || project.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase);
 
     internal static RunOptions? ParseRunOptions(CommandLine commandLine, MutateConfig config, string baseDirectory, out string? error, int? defaultConcurrency = null, int? autoMaxConcurrency = null)
     {

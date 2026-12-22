@@ -74,8 +74,8 @@ Stryker.NET's `--with-baseline` and StrykerJS's `--incremental`. It holds only p
 hashes and test names, sorted and with `\n` line endings, so it diffs well. A verdict is reused while the mutant's
 code (its stable key) and the fingerprints of the tests that cover it are unchanged; `--force` retests everything
 and still writes a fresh file. The run prints how many verdicts it reused and tested, and each mutant in
-`mutate-report.json` says `"reused": true` or `false`. Every language takes part except Rust and F# test projects
-(a C# test project over an F# library takes part), whose tests have no fingerprint yet. Details, the file format
+`mutate-report.json` says `"reused": true` or `false`. Every language takes part except Rust, whose tests have no fingerprint yet (F# test files are fingerprinted
+whole). Details, the file format
 and GitHub Actions examples (actions/cache, or committing the file): [docs/incremental.md](docs/incremental.md).
 
 ```powershell
@@ -158,7 +158,7 @@ A mutant's covering tests run fastest first, in up to `--test-stages` (`"testSta
 first request of the fast tests, then slower ones only when nothing failed. A mutant a unit test kills no longer
 waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant.
 
-C# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
+C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
 the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to twice the cores (at most
 24). An explicit `--concurrency` is kept as given. See [docs/performance.md](docs/performance.md#enterprise-solutions).
 

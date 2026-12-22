@@ -10,11 +10,13 @@ namespace MutateNet.CSharp;
 /// <summary>
 /// Fingerprints a C# test by the tokens of the class that declares it (trivia ignored), so reformatting or
 /// editing comments keeps the fingerprint, while a change to the test, its data, or a helper in the same class
-/// changes it. Helpers in other files are not seen: the result cache documents that limit.
+/// changes it. Helpers in other files are not seen: the result cache documents that limit. An F# test file is
+/// fingerprinted as a whole, so any change to it changes the fingerprint of every test in it.
 /// </summary>
 public sealed class TestFingerprints
 {
     private readonly ConcurrentDictionary<string, SyntaxTree?> _trees = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, string?> _files = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The fingerprint of the test declared at <paramref name="line"/> (1-based) of <paramref name="filePath"/>,
@@ -25,6 +27,12 @@ public sealed class TestFingerprints
         if (filePath is null || line is null || line < 1)
         {
             return null;
+        }
+
+        if (filePath.EndsWith(".fs", StringComparison.OrdinalIgnoreCase))
+        {
+            // F#: no C# syntax to narrow it to a class, so the whole file's text (line endings ignored) stands in.
+            return _files.GetOrAdd(filePath, static path => File.Exists(path) ? FileFingerprint(File.ReadAllText(path)) : null);
         }
 
         SyntaxTree? tree = _trees.GetOrAdd(filePath, static path =>
@@ -54,6 +62,17 @@ public sealed class TestFingerprints
         foreach (SyntaxToken t in type.DescendantTokens())
         {
             hash.Append(t.Text);
+        }
+
+        return hash.Build().ToString();
+    }
+
+    private static string FileFingerprint(string text)
+    {
+        MutantKeyBuilder hash = MutantKeyBuilder.Create();
+        foreach (string line in text.Split('\n'))
+        {
+            hash.Append(line.TrimEnd('\r'));
         }
 
         return hash.Build().ToString();
