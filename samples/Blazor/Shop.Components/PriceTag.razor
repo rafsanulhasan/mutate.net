@@ -1,0 +1,11 @@
+<span class="price">@Text</span>
+
+@code {
+    [Parameter] public decimal Amount { get; set; }
+
+    [CascadingParameter] public string? Currency { get; set; }
+
+    private string Text { get; set; } = "";
+
+    protected override void OnParametersSet() => Text = $"{Amount:0} {Currency}";
+}

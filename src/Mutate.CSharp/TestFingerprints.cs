@@ -10,7 +10,7 @@ namespace MutateNet.CSharp;
 /// <summary>
 /// Fingerprints a C# test by the tokens of the class that declares it (trivia ignored), so reformatting or
 /// editing comments keeps the fingerprint, while a change to the test, its data, or a helper in the same class
-/// changes it. Helpers in other files are not seen: the result cache documents that limit. An F# test file is
+/// changes it. Helpers in other files are not seen: the result cache documents that limit. An F# or Razor test file is
 /// fingerprinted as a whole, so any change to it changes the fingerprint of every test in it.
 /// </summary>
 public sealed class TestFingerprints
@@ -29,9 +29,9 @@ public sealed class TestFingerprints
             return null;
         }
 
-        if (filePath.EndsWith(".fs", StringComparison.OrdinalIgnoreCase))
+        if (filePath.EndsWith(".fs", StringComparison.OrdinalIgnoreCase) || filePath.EndsWith(".razor", StringComparison.OrdinalIgnoreCase))
         {
-            // F#: no C# syntax to narrow it to a class, so the whole file's text (line endings ignored) stands in.
+            // F#, or a bUnit test written in Razor: no C# syntax to narrow it to a class, so the whole file's text (line endings ignored) stands in.
             return _files.GetOrAdd(filePath, static path => File.Exists(path) ? FileFingerprint(File.ReadAllText(path)) : null);
         }
 

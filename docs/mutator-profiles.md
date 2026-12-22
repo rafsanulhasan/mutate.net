@@ -99,6 +99,7 @@ F# has these mutators too, in its own syntax (`<>` for `!=`, a `match` arm, `{ x
 and `invalidArg`). It lacks `switch.remove-section` (F# has one `match`), and `constant.zero-to-one` and
 `constant.to-zero`, which it has as `number.zero-to-one` and `number.to-zero` in the default profile.
 [mutators.md](mutators.md) lists both languages' mutators in full.
+| `blazor.remove-markup`, `blazor.remove-static-attribute`, `blazor.remove-key`, `blazor.remove-render-mode` | strong | Removes static text or elements, a plain HTML attribute, `@key` or `@rendermode` from a `.razor` file. See [blazor.md](blazor.md). |
 
 In C#, the return-value mutators cover `return x;` and expression bodies (`=> x`) of methods, local functions, properties,
 indexers and operators, not lambdas. They skip literals (the literal mutators cover those), values that are already

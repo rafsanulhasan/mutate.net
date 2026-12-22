@@ -126,6 +126,8 @@ pytest; Rust needs cargo.
 - **IL mutation for generated code:** `--il generated` also mutates source-generator output (System.Text.Json
   contexts, `[GeneratedRegex]`, your own generators) in the compiled assembly with Mono.Cecil, behind the same
   switches as source mutants.
+- **Blazor components:** `.razor` files are mutated, C# and markup, with mutators for event handlers, `@bind`,
+  component parameters, output and rendering, and tested with bUnit.
 - **Stryker.NET configs run as they are** (see below), and `migrate` converts them to `mutate.json`.
 - **Reviewable suppressions** with `// mutate-disable-next-line <mutators> -- reason`.
 
@@ -137,6 +139,7 @@ pytest; Rust needs cargo.
 | Language | Mutators | Groups |
 | --- | ---: | --- |
 | C# | 227 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`) |
+| C#, Blazor | 17 | event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; static markup, `@key` and `@rendermode` are opt-in |
 | C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
 | C#, for FsCheck and CsCheck tests | 17 | swapped arguments and operands, the other end of a list, statement order, wrong state, removed locks and atomic operations, `Equals` and `GetHashCode`, rounding, slower loops |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |

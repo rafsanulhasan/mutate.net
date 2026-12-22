@@ -23,7 +23,7 @@ Milestone 1 does not run tests yet: these numbers cover load, generate, place an
    rebuild the compilation directly: parallel parse, file references, only the generators that matter.
    The cache is used only while its fingerprint matches: the project file, every `Directory.Build.*`,
    `Directory.Packages.props`, `global.json` and `NuGet.config` above it, the restore output, the MSBuild
-   properties, the tool build and the set of `.cs` files. If a cached build fails, the run falls back to a
+   properties, the tool build and the set of `.cs`, `.razor` and `.cshtml` files. If a cached build fails, the run falls back to a
    full MSBuild load once before reporting an error. `--no-cache` forces the full load.
 2. **Optimistic emit.** The separate "check" pass bound every mutated file before emitting, then emit bound
    them again. Placement guards make compile errors rare, so the engine now emits once and only rolls back
@@ -421,3 +421,24 @@ What is left is starting a test process per mutant and loading the libraries in 
 on 4 cores ([figures](benchmarks.md#architecture-mutants)). To spend less, exclude single ids
 (`--exclude-mutator arch.make-public`), use `--max-mutants`, or keep the strong profile for a nightly run. `--timings`
 shows the start-ups as `host start (architecture)`.
+
+## Blazor components
+
+`.razor` files need no second compile or extra pass. Razor's source generator already runs when the project is loaded;
+its output is mutated in place, in the same single build as the `.cs` files. What is added is reading each `.razor` file once and
+matching the generated code to it, one file per core.
+
+On `samples/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
+
+| Phase | Time |
+| --- | ---: |
+| Load (MSBuild, Razor's generator included) | 4,272 ms |
+| Generate, `.razor` matching included | 374 ms |
+| Place and emit | 784 ms |
+| Coverage pass (7 bUnit tests) | 2,672 ms |
+| Test 138 mutants | 2,045 ms |
+
+- A cached load still has to run Razor's generator: about 1.4 s on this sample, against 3.5 to 4.3 s through MSBuild.
+- Adding a `.razor` or `.cshtml` file now drops the cached compiler inputs, as adding a `.cs` file does.
+- A project without `.razor` files pays one file-name check per generated file.
+- All the markup of a component is one method, so an edit to it tests that component's markup mutants again.

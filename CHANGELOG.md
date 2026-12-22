@@ -55,6 +55,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   the design rules that NetArchTest and ArchUnitNET tests check: dependencies between layers, projects and packages,
   sealed, internal, names, namespaces, immutability, attributes. Each is a changed copy of the original assembly that
   only the architecture tests run against. `--architecture-tests` (`architectureTests`) names further such tests.
+- Blazor: `.razor` files are mutated, `@code` and markup, with mutants reported at their place in the file; 17
+  `blazor.*` mutators (event handlers, `@bind`, component parameters, child content, output, attributes,
+  `EventCallback`, `StateHasChanged`, `ShouldRender`), 4 of them in the `strong` profile. Tested with bUnit. Before,
+  `.razor` files got no mutants, so scores of Blazor projects will change. See [docs/blazor.md](docs/blazor.md).
 
 ### Changed
 
