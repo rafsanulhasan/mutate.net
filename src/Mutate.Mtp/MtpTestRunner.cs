@@ -27,6 +27,13 @@ public sealed class MtpTestRunnerOptions
     /// <summary>How many warm hosts run mutants at once.</summary>
     public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
 
+    /// <summary>
+    /// The most hosts the pool may grow to when the scheduler runs more mutants at once than <see cref="Concurrency"/>
+    /// (automatic concurrency, see <see cref="SchedulerOptions.MaxConcurrency"/>); null or less: <see cref="Concurrency"/>.
+    /// Hosts only start when a run finds none idle, so the pool never holds more than the runs going at once.
+    /// </summary>
+    public int? MaxConcurrency { get; init; }
+
     /// <summary>Computes a fingerprint of a test's source for the result cache; null leaves tests without one.</summary>
     public Func<DiscoveredTest, string?>? Fingerprint { get; init; }
 
@@ -49,6 +56,9 @@ public sealed class MtpTestRunnerOptions
 
     /// <summary>Called as the coverage pass goes, after each batch of tests.</summary>
     public Action<CoverageProgress>? CoverageProgress { get; init; }
+
+    /// <summary>Records the sandbox copy, host start-ups and stops, discovery and coverage requests; null records nothing.</summary>
+    public RunTimings? Timings { get; init; }
 }
 
 /// <summary>
@@ -118,7 +128,11 @@ public sealed class MtpTestRunner : ITestRunner
         {
             host.Page.ActiveMutant = 0;
             host.Page.StartCoverage();
-            discovered = await host.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            using (_options.Timings?.Measure("discovery"))
+            {
+                discovered = await host.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            }
+
             staticHits = host.Page.StopCoverage();
             staticCounts = Counts(host.Page, staticHits);
         }
@@ -142,6 +156,9 @@ public sealed class MtpTestRunner : ITestRunner
             return new CoverageResult([], staticHits, staticCounts) { Discovered = discoveredCount };
         }
 
+        // Start every host now, so the CPU they use running the batches is measured over the same window for each.
+        await WarmUpAsync(cancellationToken).ConfigureAwait(false);
+        CpuWindow window = CpuWindow.Start(HostProcessIds());
         Array.Sort(selected, static (a, b) =>
         {
             int byName = string.Compare(a.FullyQualifiedName, b.FullyQualifiedName, StringComparison.Ordinal);
@@ -166,10 +183,17 @@ public sealed class MtpTestRunner : ITestRunner
 
         // What a request typically cost beyond its tests' own time: the framework's fixed cost per request.
         TimeSpan[] overheads = [.. results.Select(r => r.Overhead < TimeSpan.Zero ? TimeSpan.Zero : r.Overhead).Order()];
+        double? utilization = window.Utilization(HostProcessIds(), minimumRequests: batches.Length, hosts: _options.Concurrency);
+        if (utilization is { } u)
+        {
+            _options.Timings?.Note("coverage request", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"hosts used {u * 100:F0}% of the machine's {Environment.ProcessorCount} cores"));
+        }
+
         return new CoverageResult([.. results.SelectMany(r => r.Tests)], staticHits, staticCounts)
         {
             Discovered = discoveredCount,
             RunOverhead = overheads[overheads.Length / 2],
+            HostCpuUtilization = utilization,
         };
     }
 
@@ -187,6 +211,7 @@ public sealed class MtpTestRunner : ITestRunner
             TimeSpan timeout = _options.CoverageTimeout + (TimeSpan.FromSeconds(10) * (batch.Length - 1));
             Interlocked.Increment(ref _coverageRequests);
             HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+            _options.Timings?.Add("coverage request", run.Elapsed);
             int[] hits = host.Page.StopCoverage();
             int[] counts = Counts(host.Page, hits);
             var byId = new Dictionary<string, TestResult>(run.Tests.Count, StringComparer.Ordinal);
@@ -295,7 +320,10 @@ public sealed class MtpTestRunner : ITestRunner
         {
             if (!ReferenceEquals(host, pooled))
             {
-                await host.DisposeAsync().ConfigureAwait(false);
+                using (_options.Timings?.Measure("host stop"))
+                {
+                    await host.DisposeAsync().ConfigureAwait(false);
+                }
             }
 
             await ReturnAsync(pooled, keep).ConfigureAwait(false);
@@ -349,7 +377,7 @@ public sealed class MtpTestRunner : ITestRunner
         bool start;
         lock (_lock)
         {
-            start = _all.Count + _starting < _options.Concurrency;
+            start = _all.Count + _starting < Math.Max(_options.Concurrency, _options.MaxConcurrency ?? 0);
             if (start)
             {
                 _starting++;
@@ -359,6 +387,14 @@ public sealed class MtpTestRunner : ITestRunner
         return start
             ? await StartHostAsync(reserved: true, cancellationToken).ConfigureAwait(false)
             : await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private int[] HostProcessIds()
+    {
+        lock (_lock)
+        {
+            return [.. _all.Select(h => h.ProcessId)];
+        }
     }
 
     private async Task ReturnAsync(MtpHost host, bool keep)
@@ -374,7 +410,10 @@ public sealed class MtpTestRunner : ITestRunner
             _all.Remove(host);
         }
 
-        await host.DisposeAsync().ConfigureAwait(false);
+        using (_options.Timings?.Measure("host stop"))
+        {
+            await host.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>How many times each of <paramref name="ids"/> was reached, read from the page after the capture stopped.</summary>
@@ -396,7 +435,12 @@ public sealed class MtpTestRunner : ITestRunner
             ControlPage page = ControlPage.Create(Path.Combine(_options.WorkingDirectory, "control", $"host-{number}.ctl"), _options.MutantCount);
             // Set before the process starts, so static initialization already sees the mutant.
             page.Activate(activeMutant, hitLimit);
-            MtpHost host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
+            MtpHost host;
+            using (_options.Timings?.Measure(track ? "host start" : "host start (fresh)"))
+            {
+                host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
+            }
+
             if (track)
             {
                 lock (_lock)
@@ -429,7 +473,14 @@ public sealed class MtpTestRunner : ITestRunner
             }
 
             string[] mutated = [.. new[] { _options.MutatedAssemblyPath }.OfType<string>(), .. _options.MutatedAssemblyPaths];
-            _sandboxApplication = TestSandbox.Create(_options.TestApplicationPath, mutated, _options.WorkingDirectory, out SandboxStats stats);
+            SandboxStats stats;
+            using (_options.Timings?.Measure("sandbox copy"))
+            {
+                _sandboxApplication = TestSandbox.Create(_options.TestApplicationPath, mutated, _options.WorkingDirectory, out stats);
+            }
+
+            _options.Timings?.Note("sandbox copy", string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"{stats.LinkedFiles} files linked ({stats.LinkedBytes / 1048576.0:F1} MB), {stats.CopiedFiles} copied ({stats.CopiedBytes / 1048576.0:F1} MB)"));
             Sandbox = stats;
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;

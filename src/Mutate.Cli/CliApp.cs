@@ -175,7 +175,12 @@ public static class CliApp
                                         monitoring, which runs the plain code under sys.monitoring, Python 3.12+,
                                         and counts a mutant reached when its statement ran; switch records each
                                         mutant's own switch, exact but slower; older Pythons always use switch).
-              --concurrency <n>         Test hosts running mutants at once (default: half the logical cores).
+              --concurrency <n>         Test hosts running mutants at once (default: C#: one per logical core, at
+                                        most 16, raised up to twice the cores (at most 24) when the coverage pass
+                                        finds the hosts leaving cores idle; other languages: half the cores).
+              --test-stages <n>         Split a mutant's covering tests, fastest first, into up to n run requests;
+                                        the slower ones run only when the faster ones killed nothing (default: 3;
+                                        1: one request). See docs/performance.md.
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000).
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
@@ -205,6 +210,9 @@ public static class CliApp
           -v, --verbose                 Stamp each line with the time since start and show each step's details:
                                         tool start-up, config, projects, the dotnet build command and its output,
                                         and load phases. Without it, steps over 2 s still print their time.
+              --timings                 Print where the run spent its time at the end: build, load, emit, sandbox
+                                        copy, host start-ups, discovery, coverage and mutant requests, reports
+                                        ("timings": true). The JSON report's "phases" always carry them.
           -r, --reporter <names>        json, html, markdown, stryker (mutation-report.json in Stryker's schema),
                                         github (a Markdown job summary appended to $GITHUB_STEP_SUMMARY, else
                                         <output>/{GitHubReporter.FileName}, and ::warning annotations for up to
@@ -564,7 +572,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError) is not { } solutionOptions)
+            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true), AutoMaxConcurrency(csharp: true)) is not { } solutionOptions)
             {
                 error.WriteLine(solutionOptionsError);
                 return UsageError;
@@ -613,7 +621,7 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsCSharp(project)), AutoMaxConcurrency(IsCSharp(project))) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
@@ -627,6 +635,8 @@ public static class CliApp
         string[] reporters = runOptions.Reporters;
         MutationThresholds thresholds = runOptions.Thresholds;
         SchedulerOptions schedulerOptions = runOptions.Scheduler;
+        RunTimings timings = schedulerOptions.Timings ?? new RunTimings();
+        bool showTimings = commandLine.Has("--timings") || config.Timings == true;
         bool runTests = !commandLine.Has("--no-test");
         bool javascript = JavaScriptLanguageModule.IsProject(project);
         bool rust = RustLanguageModule.IsProject(project);
@@ -694,6 +704,7 @@ public static class CliApp
             {
                 try
                 {
+                    using RunTimings.Scope buildScope = timings.Measure("build tests");
                     testApplications.Add(await steps.StepAsync(
                         $"mutate.net {Version}: building {Path.GetFileName(testProject)}",
                         () => TestProjects.BuildAsync(testProject, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
@@ -826,6 +837,10 @@ public static class CliApp
                 HitLimitFloor = schedulerOptions.HitLimitFloor,
                 MaxMutants = schedulerOptions.MaxMutants,
                 TimeBudget = schedulerOptions.TimeBudget,
+                MaxTestStages = schedulerOptions.MaxTestStages,
+                Timings = schedulerOptions.Timings,
+                // Only the C# runner grows its pool for automatic concurrency.
+                MaxConcurrency = module is CSharpLanguageModule ? schedulerOptions.MaxConcurrency : null,
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -928,13 +943,22 @@ public static class CliApp
             }
         }
 
-        MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds, testing);
-        List<string> reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken, ReadSourceOf(result)).ConfigureAwait(false);
+        MutationReport report = MutationReport.Create(Version, startedAt, DateTimeOffset.UtcNow, [result], thresholds, testing, timings);
+        List<string> reportPaths;
+        using (timings.Measure("reports"))
+        {
+            reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken, ReadSourceOf(result)).ConfigureAwait(false);
+        }
+
         run.Report = report;
         run.ReportPaths = reportPaths;
         run.Testing = testing;
 
         WriteSummary(output, result, report, thresholds, reportPaths, testing, Stopwatch.GetElapsedTime(start));
+        if (showTimings)
+        {
+            output.Write(TimingsReport.Format([result], testing, timings, schedulerOptions.Concurrency, Stopwatch.GetElapsedTime(start)));
+        }
         if (reporters.Contains(GitHubReporter.Name))
         {
             GitHubReporter.WriteAnnotations(report, output, Environment.GetEnvironmentVariable);
@@ -1004,7 +1028,23 @@ public static class CliApp
         TestFilter? TestFilter);
 
     /// <summary>Resolves the shared run options; null, with the reason, when one is invalid.</summary>
-    internal static RunOptions? ParseRunOptions(CommandLine commandLine, MutateConfig config, string baseDirectory, out string? error)
+    /// <summary>
+    /// The default number of test hosts. C# (MTP) hosts spend much of each request waiting (on the request round trip,
+    /// on test fixtures, on I/O the tests do), so they start at one per logical core, at most 16; other languages keep
+    /// half the logical cores. See docs/performance.md.
+    /// </summary>
+    internal static int DefaultConcurrency(bool csharp) =>
+        csharp ? Math.Clamp(Environment.ProcessorCount, 1, 16) : Math.Max(1, Environment.ProcessorCount / 2);
+
+    /// <summary>
+    /// How far automatic concurrency may raise the hosts of a C# run when the coverage pass finds them leaving cores
+    /// idle: twice the logical cores, at most 24. Null for other languages (no automatic concurrency).
+    /// </summary>
+    internal static int? AutoMaxConcurrency(bool csharp) => csharp ? Math.Clamp(Environment.ProcessorCount * 2, 1, 24) : null;
+
+    private static bool IsCSharp(string project) => project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase);
+
+    internal static RunOptions? ParseRunOptions(CommandLine commandLine, MutateConfig config, string baseDirectory, out string? error, int? defaultConcurrency = null, int? autoMaxConcurrency = null)
     {
         error = null;
         string outputDirectory = commandLine.Value("--output") is { } o ? Path.GetFullPath(o)
@@ -1071,13 +1111,23 @@ public static class CliApp
 
         var schedulerOptions = new SchedulerOptions
         {
-            Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
+            Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? defaultConcurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
+            // An explicit --concurrency (or "concurrency") is kept as given.
+            MaxConcurrency = commandLine.Value("--concurrency") is null && config.Concurrency is null ? autoMaxConcurrency : null,
             TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
             TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
             HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
             MaxMutants = ParseInt(commandLine.Value("--max-mutants")) ?? config.MaxMutants,
             TimeBudget = timeBudget,
+            MaxTestStages = ParseInt(commandLine.Value("--test-stages")) ?? config.TestStages ?? TestStages.DefaultMaxStages,
+            Timings = new RunTimings(),
         };
+        if (schedulerOptions.MaxTestStages < 1)
+        {
+            error = "--test-stages (\"testStages\") must be at least 1.";
+            return null;
+        }
+
         if (schedulerOptions.MaxMutants is < 1)
         {
             error = "--max-mutants (\"maxMutants\") must be at least 1.";
@@ -1339,10 +1389,12 @@ public static class CliApp
                 MutantCount = mutantCount,
                 WorkingDirectory = Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture)),
                 Concurrency = options.Concurrency,
+                MaxConcurrency = options.MaxConcurrency,
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter),
+                Timings = options.Timings,
             }));
         }
 
@@ -1377,6 +1429,11 @@ public static class CliApp
             {
                 // The coverage pass is over; the time left is estimated from here.
                 mutantsStart = Stopwatch.GetTimestamp();
+                if (AutoConcurrencyLine(p, options.Concurrency) is { } line)
+                {
+                    steps.Line(line);
+                }
+
                 return;
             }
 
@@ -1389,10 +1446,16 @@ public static class CliApp
 
         // The first heartbeat lines before any "tested" line are the baseline and coverage run.
         return await steps.StepAsync(
-            $"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project",
+            $"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project{(options.MaxConcurrency > options.Concurrency ? $" (up to {options.MaxConcurrency} when the cores stay idle)" : "")}",
             () => MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken),
             cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>The line that says automatic concurrency raised the hosts, or null when it did not.</summary>
+    internal static string? AutoConcurrencyLine(SchedulerProgress start, int configured) =>
+        start.Concurrency > configured && start.HostCpuUtilization is { } used
+            ? string.Create(CultureInfo.InvariantCulture, $"  the hosts kept {used * 100:F0}% of the cores busy in the coverage pass: running {start.Concurrency} at once instead of {configured} (--concurrency fixes the number)")
+            : null;
 
     /// <summary>"1200/4000 mutants tested (30%), 2m10s elapsed, about 5m03s left".</summary>
     internal static string MutantProgressLine(int done, int total, TimeSpan elapsed)

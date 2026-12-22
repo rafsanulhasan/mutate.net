@@ -140,6 +140,20 @@ coverage is its own; in a larger one, tests sorted by name share a batch's cover
 request costs time in proportion to the whole suite; a filter shortens the coverage pass, but each mutant still pays
 that once. See [docs/performance.md](docs/performance.md#large-test-suites).
 
+### Phase timings, test stages and host count
+
+`--timings` (`"timings": true`) prints where the run spent its time: the build, load, emit, coverage and mutant
+phases, then what the test hosts did (start-ups, discovery, coverage requests, killed and surviving mutants, summed
+over hosts), with hints on the biggest costs. The JSON report's `phases` always carry the same figures.
+
+A mutant's covering tests run fastest first, in up to `--test-stages` (`"testStages"`, default 3) run requests: a
+first request of the fast tests, then slower ones only when nothing failed. A mutant a unit test kills no longer
+waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant.
+
+C# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
+the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to twice the cores (at most
+24). An explicit `--concurrency` is kept as given. See [docs/performance.md](docs/performance.md#enterprise-solutions).
+
 ### Mutant and time budgets
 
 `--max-mutants <n>` (`"maxMutants"`) tests at most n mutants, picked across files and mutator groups. The same
@@ -198,6 +212,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
   "hitLimitFactor": 100,
+  "testStages": 3,
+  "timings": false,
   "maxMutants": 500,
   "timeBudget": "15m",
   "ilMutation": "off",
@@ -520,7 +536,8 @@ and more) and with StrykerJS, by features, mutators and speed, and what it could
 
 What is coming in the next previews is in [docs/release-plan.md](docs/release-plan.md).
 
-mutate.net starts one test host per two logical processors: 8 on Windows here, 4 under this WSL. The other tools
+In these runs mutate.net started one test host per two logical processors: 8 on Windows here, 4 under this WSL.
+C# runs now start one per core (see [Phase timings, test stages and host count](#phase-timings-test-stages-and-host-count)). The other tools
 use their own defaults (cargo-mutants runs with `-j 8`).
 
 ### C#

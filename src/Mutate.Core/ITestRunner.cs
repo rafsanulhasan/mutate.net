@@ -53,6 +53,13 @@ public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnly
     /// each request pays it each time). Added to each mutant's time limit; zero when the runner does not measure it.
     /// </summary>
     public TimeSpan RunOverhead { get; init; }
+
+    /// <summary>
+    /// The share of the machine's logical cores (0 to 1) the runner's test hosts kept busy during the coverage pass;
+    /// null when the runner does not measure it. Well below 1, the hosts mostly wait, and more of them at once finish
+    /// sooner (see <see cref="SchedulerOptions.MaxConcurrency"/>).
+    /// </summary>
+    public double? HostCpuUtilization { get; init; }
 }
 
 /// <summary>Progress of a coverage pass, reported while it runs.</summary>

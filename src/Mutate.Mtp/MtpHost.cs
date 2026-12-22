@@ -120,15 +120,16 @@ public sealed class HostFailedException(string message, Exception? inner = null)
 public sealed class MtpHost : IAsyncDisposable
 {
     private readonly MtpServerClient _client;
-    private readonly ConcurrentDictionary<string, TestResult> _results = new(StringComparer.Ordinal);
 #pragma warning disable CA2213 // See DisposeAsync.
     private readonly SemaphoreSlim _gate = new(1, 1);
 #pragma warning restore CA2213
     private readonly Lock _runLock = new();
     private readonly HashSet<Guid> _staleRuns = [];
-    private Action<TestResult>? _onResult;
-    private HashSet<string>? _requested;
     private Guid? _currentRun;
+
+    // The run in progress: its own results and callback, so that an update still being read when the run ends (a
+    // batch of a hundred results, say) can only ever write into the run it belongs to, never into the next one.
+    private RunState? _run;
     private int _disposed;
 
     private MtpHost(MtpServerClient client, ControlPage page, string testApplication)
@@ -232,6 +233,7 @@ public sealed class MtpHost : IAsyncDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         using var stop = new CancellationTokenSource();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stop.Token);
+        RunState state;
         lock (_runLock)
         {
             // A run stopped at its first failure is only cancelled: the host may still report on it while the next
@@ -242,20 +244,27 @@ public sealed class MtpHost : IAsyncDisposable
             }
 
             _currentRun = null;
-            _requested = new HashSet<string>(testIds, StringComparer.Ordinal);
-            _results.Clear();
+            int failed = 0;
+            state = new RunState(
+                new HashSet<string>(testIds, StringComparer.Ordinal),
+                stopAtFirstFailure
+                    ? r =>
+                    {
+                        if (r.Outcome == TestOutcome.Failed && Interlocked.Exchange(ref failed, 1) == 0)
+                        {
+                            try
+                            {
+                                stop.Cancel();
+                            }
+                            catch (ObjectDisposedException)
+                            {
+                                // The run is already over.
+                            }
+                        }
+                    }
+                    : null);
+            _run = state;
         }
-
-        int failed = 0;
-        _onResult = stopAtFirstFailure
-            ? r =>
-            {
-                if (r.Outcome == TestOutcome.Failed && Interlocked.Exchange(ref failed, 1) == 0)
-                {
-                    stop.Cancel();
-                }
-            }
-            : null;
 
         var watch = Stopwatch.StartNew();
         try
@@ -280,11 +289,19 @@ public sealed class MtpHost : IAsyncDisposable
                 // Stopped at the first failure: the results so far are the answer.
             }
 
-            return new HostRunResult([.. _results.Values], stop.IsCancellationRequested, watch.Elapsed);
+            return new HostRunResult([.. state.Results.Values], stop.IsCancellationRequested, watch.Elapsed);
         }
         finally
         {
-            _onResult = null;
+            lock (_runLock)
+            {
+                // Late updates of this run land nowhere; the next run brings its own state.
+                if (ReferenceEquals(_run, state))
+                {
+                    _run = null;
+                }
+            }
+
             _gate.Release();
         }
     }
@@ -352,7 +369,7 @@ public sealed class MtpHost : IAsyncDisposable
 
     private void OnTestNodesUpdated(object? sender, MtpTestNodeUpdateEventArgs e)
     {
-        HashSet<string>? requested;
+        RunState? run;
         lock (_runLock)
         {
             if (_staleRuns.Contains(e.RunId))
@@ -366,13 +383,18 @@ public sealed class MtpHost : IAsyncDisposable
                 return;
             }
 
-            requested = _requested;
+            run = _run;
+        }
+
+        if (run is null)
+        {
+            return;
         }
 
         foreach (MtpTestNodeUpdate change in e.Changes)
         {
             // Only tests of this run's request count: a late update from an earlier run must not decide this one.
-            if (change.Uid is not { } uid || change.NodeType != "action" || (requested is not null && !requested.Contains(uid)))
+            if (change.Uid is not { } uid || change.NodeType != "action" || !run.Requested.Contains(uid))
             {
                 continue;
             }
@@ -392,8 +414,18 @@ public sealed class MtpHost : IAsyncDisposable
 
             TimeSpan duration = change.DurationInMilliseconds is { } ms ? TimeSpan.FromMilliseconds(ms) : TimeSpan.Zero;
             var result = new TestResult(uid, outcome.Value, duration, change.ErrorMessage);
-            _results[uid] = result;
-            _onResult?.Invoke(result);
+            run.Results[uid] = result;
+            run.OnResult?.Invoke(result);
         }
+    }
+
+    /// <summary>One run request's tests, results and stop-at-first-failure callback.</summary>
+    private sealed class RunState(HashSet<string> requested, Action<TestResult>? onResult)
+    {
+        public HashSet<string> Requested { get; } = requested;
+
+        public ConcurrentDictionary<string, TestResult> Results { get; } = new(StringComparer.Ordinal);
+
+        public Action<TestResult>? OnResult { get; } = onResult;
     }
 }

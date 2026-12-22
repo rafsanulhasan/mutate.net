@@ -82,6 +82,15 @@ public sealed class MutateConfig
     /// </summary>
     public string? TimeBudget { get; set; }
 
+    /// <summary>
+    /// The most run requests a mutant's covering tests are split into, fastest first, each next one only when nothing
+    /// failed yet (default 3; 1 runs them in one request).
+    /// </summary>
+    public int? TestStages { get; set; }
+
+    /// <summary>Print where the run spent its time, phase by phase, at the end (like <c>--timings</c>).</summary>
+    public bool? Timings { get; set; }
+
     /// <summary>Reports to write: json, html, markdown, stryker, and dashboard (an upload). Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 

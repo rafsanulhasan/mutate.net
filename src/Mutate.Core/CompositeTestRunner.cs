@@ -58,6 +58,8 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
             Discovered = results.Any(r => r.Discovered > 0) ? results.Sum(r => r.Discovered > 0 ? r.Discovered : r.Tests.Count) : 0,
             // A mutant runs each project's tests in turn, so it pays every project's overhead.
             RunOverhead = results.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.RunOverhead),
+            // The passes may run side by side, so their shares of the machine add up; unknown if any is unknown.
+            HostCpuUtilization = results.All(r => r.HostCpuUtilization is not null) ? results.Sum(r => r.HostCpuUtilization!.Value) : null,
         };
     }
 

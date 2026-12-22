@@ -8,6 +8,21 @@ public sealed class SchedulerOptions
     /// <summary>How many mutants run at once. Match the runner's host count.</summary>
     public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
 
+    /// <summary>
+    /// Automatic concurrency: when set above <see cref="Concurrency"/>, and the coverage pass found the hosts kept
+    /// well under <see cref="TargetUtilization"/> of the cores busy (<see cref="CoverageResult.HostCpuUtilization"/>),
+    /// the mutants run on more hosts at once, up to this many: hosts that wait leave cores idle. Null keeps
+    /// <see cref="Concurrency"/> (an explicit <c>--concurrency</c>). The runner's pool must be allowed to grow as far.
+    /// </summary>
+    public int? MaxConcurrency { get; init; }
+
+    /// <summary>
+    /// The share of the cores automatic concurrency aims for, as the coverage pass measures it. The coverage pass runs
+    /// every test with coverage on and keeps the hosts busier than the mutant runs that follow (which stop at their
+    /// first failure and wait on more round trips), so it aims for every core.
+    /// </summary>
+    public const double TargetUtilization = 1.0;
+
     /// <summary>A mutant's limit is its covering tests' baseline time times this, plus <see cref="TimeoutBase"/>.</summary>
     public double TimeoutFactor { get; init; } = 1.5;
 
@@ -59,6 +74,17 @@ public sealed class SchedulerOptions
     /// </summary>
     public TimeSpan? TimeBudget { get; init; }
 
+    /// <summary>
+    /// The most run requests a mutant's covering tests are split into, fastest tests first, each next one only when the
+    /// one before killed nothing (<c>--test-stages</c>; see <see cref="TestStages"/>). 1 runs them all in one request.
+    /// Only runners that measure their overhead per request (<see cref="CoverageResult.RunOverhead"/>) are split, and
+    /// never a mutant that needs a fresh process.
+    /// </summary>
+    public int MaxTestStages { get; init; } = TestStages.DefaultMaxStages;
+
+    /// <summary>Where the mutant phase spends its time (requests, verdicts, stages skipped); null records nothing.</summary>
+    public RunTimings? Timings { get; init; }
+
     /// <summary>The clock the time budget is measured on; tests replace it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 }
@@ -67,7 +93,14 @@ public sealed class SchedulerOptions
 /// <param name="Done">Mutants tested so far.</param>
 /// <param name="Total">Mutants that need a test run.</param>
 /// <param name="Last">The mutant just finished; null in the first report, made when the mutants start (after the coverage pass).</param>
-public sealed record SchedulerProgress(int Done, int Total, Mutant? Last);
+public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
+{
+    /// <summary>How many mutants run at once (in the first report: after automatic concurrency chose).</summary>
+    public int Concurrency { get; init; }
+
+    /// <summary>The share of the cores the hosts kept busy in the coverage pass, when measured.</summary>
+    public double? HostCpuUtilization { get; init; }
+}
 
 /// <summary>What a scheduling run did.</summary>
 /// <param name="Tests">Tests found by the coverage pass.</param>
@@ -89,6 +122,15 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
 
     /// <summary>Which budget cut the run short and how much it left, when one did.</summary>
     public string? IncompleteReason { get; init; }
+
+    /// <summary>The runner's fixed cost of one run request, as the coverage pass measured it; zero when not measured.</summary>
+    public TimeSpan RunOverhead { get; init; }
+
+    /// <summary>How many mutants ran at once: <see cref="SchedulerOptions.Concurrency"/>, or more by automatic concurrency.</summary>
+    public int Concurrency { get; init; }
+
+    /// <summary>The share of the cores the hosts kept busy in the coverage pass, when measured.</summary>
+    public double? HostCpuUtilization { get; init; }
 
     /// <summary>True when a budget left mutants untested, so the score covers only part of the code.</summary>
     public bool Incomplete => Untested > 0;
@@ -147,10 +189,11 @@ public static class MutantScheduler
         long budgetStart = options.Clock.GetTimestamp();
         before = ResourceUse.Now();
         int done = 0;
-        progress?.Report(new SchedulerProgress(0, jobs.Count, null));
+        int concurrency = AutoConcurrency(options.Concurrency, options.MaxConcurrency, coverage.HostCpuUtilization);
+        progress?.Report(new SchedulerProgress(0, jobs.Count, null) { Concurrency = concurrency, HostCpuUtilization = coverage.HostCpuUtilization });
         await Parallel.ForEachAsync(
             jobs,
-            new ParallelOptions { MaxDegreeOfParallelism = options.Concurrency, CancellationToken = cancellationToken },
+            new ParallelOptions { MaxDegreeOfParallelism = concurrency, CancellationToken = cancellationToken },
             async (job, token) =>
             {
                 if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(budgetStart) >= budget)
@@ -160,8 +203,7 @@ public static class MutantScheduler
                     return;
                 }
 
-                TimeSpan limit = TimeSpan.FromTicks((long)((job.BaselineTime + coverage.RunOverhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
-                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, job.TestIds, limit, job.Mutant.RunsOncePerProcess, job.HitLimit, token).ConfigureAwait(false);
+                (MutantRunResult result, TimeSpan limit) = await RunJobAsync(job, runner, coverage.RunOverhead, options, token).ConfigureAwait(false);
                 job.Mutant.Status = result.Status;
                 job.Mutant.KillingTest = result.KillingTestId is { } killer && names.TryGetValue(killer, out string? name) ? name : result.KillingTestId;
                 job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
@@ -180,8 +222,84 @@ public static class MutantScheduler
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
             Untested = overMax + outOfTime,
+            RunOverhead = coverage.RunOverhead,
+            Concurrency = concurrency,
+            HostCpuUtilization = coverage.HostCpuUtilization,
             IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime),
         };
+    }
+
+    /// <summary>
+    /// How many mutants to run at once: <paramref name="current"/>, raised toward <paramref name="max"/> when the hosts
+    /// kept only <paramref name="utilization"/> of the cores busy, in proportion to what
+    /// <see cref="SchedulerOptions.TargetUtilization"/> would take.
+    /// </summary>
+    internal static int AutoConcurrency(int current, int? max, double? utilization)
+    {
+        if (max is not { } limit || limit <= current || utilization is not { } used || used <= 0 || used >= SchedulerOptions.TargetUtilization)
+        {
+            return current;
+        }
+
+        double wanted = Math.Ceiling(current * SchedulerOptions.TargetUtilization / used);
+        return wanted >= limit ? limit : Math.Max(current, (int)wanted);
+    }
+
+    /// <summary>
+    /// Runs a job's tests against its mutant, stage by stage (<see cref="Job.Stages"/>): the next stage only when every
+    /// test so far passed. Returns the verdict, with the time of every stage that ran, and the time limit of the last.
+    /// </summary>
+    internal static async Task<(MutantRunResult Result, TimeSpan Limit)> RunJobAsync(Job job, ITestRunner runner, TimeSpan overhead, SchedulerOptions options, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<int> stages = job.Stages is { Count: > 0 } s ? s : [job.TestIds.Count];
+        TimeSpan total = TimeSpan.Zero;
+        MutantRunResult? result = null;
+        TimeSpan limit = TimeSpan.Zero;
+        int start = 0;
+        int ran = 0;
+        foreach (int end in stages)
+        {
+            IReadOnlyList<string> ids = stages.Count == 1 ? job.TestIds : [.. job.TestIds.Skip(start).Take(end - start)];
+            TimeSpan baseline = stages.Count == 1 ? job.BaselineTime : Baseline(job, start, end);
+            limit = TimeSpan.FromTicks((long)((baseline + overhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
+            long requestStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            result = await runner.RunMutantAsync(job.Mutant.Id, ids, limit, job.Mutant.RunsOncePerProcess, job.HitLimit, cancellationToken).ConfigureAwait(false);
+            options.Timings?.Add("mutant run", System.Diagnostics.Stopwatch.GetElapsedTime(requestStart));
+            total += result.Duration;
+            ran++;
+            start = end;
+            if (result.Status != MutantStatus.Survived)
+            {
+                break;
+            }
+        }
+
+        if (options.Timings is { } timings)
+        {
+            timings.Add("mutant " + result!.Status.ToString().ToLowerInvariant(), total);
+            if (stages.Count > 1)
+            {
+                timings.Add("staged mutant", total);
+                if (ran < stages.Count)
+                {
+                    // The tests of the stages left out, at their baseline time: what the early stop saved.
+                    timings.Add("stages skipped", Baseline(job, start, job.TestIds.Count), stages.Count - ran);
+                }
+            }
+        }
+
+        return (result! with { Duration = total }, limit);
+    }
+
+    private static TimeSpan Baseline(Job job, int from, int to)
+    {
+        TimeSpan sum = TimeSpan.Zero;
+        for (int i = from; i < to && i < job.Ordered.Count; i++)
+        {
+            sum += job.Ordered[i].Duration;
+        }
+
+        return sum;
     }
 
     /// <summary>
@@ -320,7 +438,11 @@ public static class MutantScheduler
 
             TestCoverage[] ordered = [.. tests.OrderBy(t => t.Duration).ThenBy(t => t.TestId, StringComparer.Ordinal)];
             int hitLimit = hitCounts is null ? 0 : HitLimit(hitCounts.GetValueOrDefault(mutant.Id), options);
-            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered, hitLimit));
+            // A fresh process per request would cost a host start per stage: those run in one request.
+            IReadOnlyList<int> stages = mutant.RunsOncePerProcess
+                ? [ordered.Length]
+                : TestStages.Split([.. ordered.Select(t => t.Duration)], coverage.RunOverhead, options.MaxTestStages);
+            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered, hitLimit) { Ordered = ordered, Stages = stages });
         }
 
         jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
@@ -372,5 +494,12 @@ public static class MutantScheduler
         }
     }
 
-    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, int HitLimit = 0);
+    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, int HitLimit = 0)
+    {
+        /// <summary>The covering tests in the order of <see cref="TestIds"/>, fastest first.</summary>
+        public IReadOnlyList<TestCoverage> Ordered { get; init; } = [];
+
+        /// <summary>Where each run request ends in <see cref="TestIds"/> (see <see cref="TestStages.Split"/>); empty: one request.</summary>
+        public IReadOnlyList<int> Stages { get; init; } = [];
+    }
 }

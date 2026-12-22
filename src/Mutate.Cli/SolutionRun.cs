@@ -167,7 +167,11 @@ internal static class SolutionRun
         var testFailures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (runTests)
         {
-            await BuildTestsAsync(context, usedTests, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
+            using (context.Options.Scheduler.Timings?.Measure("build tests"))
+            {
+                await BuildTestsAsync(context, usedTests, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
+            }
+
         }
 
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
@@ -230,7 +234,8 @@ internal static class SolutionRun
 
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.Select(Final)];
-        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds, testing);
+        RunTimings timings = options.Scheduler.Timings ?? new RunTimings();
+        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds, testing, timings);
         // Source-generator output is not on disk: the reports read it from the builds.
         var generated = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (MutationBuildResult built in targets.Select(t => t.Result).OfType<MutationBuildResult>())
@@ -242,11 +247,21 @@ internal static class SolutionRun
         }
 
         Func<ReportProject, string, string?> readSource = (project, file) => generated.TryGetValue(file, out string? text) ? text : CliApp.ReadSource(project, file);
-        List<string> reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken, readSource).ConfigureAwait(false);
+        List<string> reportPaths;
+        using (timings.Measure("reports"))
+        {
+            reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken, readSource).ConfigureAwait(false);
+        }
+
         context.Run.Report = report;
         context.Run.ReportPaths = reportPaths;
         context.Run.Testing = testing;
         WriteSummary(context, targets, report, reportPaths, testing);
+        if (context.CommandLine.Has("--timings") || context.Config.Timings == true)
+        {
+            context.Output.Write(TimingsReport.Format(results, testing, timings, options.Scheduler.Concurrency, Stopwatch.GetElapsedTime(context.Start)));
+        }
+
         if (options.Reporters.Contains(GitHubReporter.Name))
         {
             GitHubReporter.WriteAnnotations(report, context.Output, Environment.GetEnvironmentVariable);
@@ -410,10 +425,12 @@ internal static class SolutionRun
                 MutantCount = mutantCount,
                 WorkingDirectory = Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)),
                 Concurrency = baseOptions.Concurrency,
+                MaxConcurrency = baseOptions.MaxConcurrency,
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = commandLine.Has("--keep-work"),
                 TestFilter = testFilter,
                 CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter),
+                Timings = baseOptions.Timings,
             })));
             reaches.Add(reached);
         }
@@ -480,6 +497,9 @@ internal static class SolutionRun
             HitLimitFloor = baseOptions.HitLimitFloor,
             MaxMutants = baseOptions.MaxMutants,
             TimeBudget = baseOptions.TimeBudget,
+            MaxTestStages = baseOptions.MaxTestStages,
+            Timings = baseOptions.Timings,
+            MaxConcurrency = baseOptions.MaxConcurrency,
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -490,6 +510,11 @@ internal static class SolutionRun
         int lastShown = 0;
         var progress = new CliApp.SyncProgress<SchedulerProgress>(p =>
         {
+            if (p.Last is null && CliApp.AutoConcurrencyLine(p, options.Concurrency) is { } line)
+            {
+                steps.Line(line);
+            }
+
             if (p.Total == 0)
             {
                 return;
