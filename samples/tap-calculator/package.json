@@ -1,0 +1,9 @@
+{
+  "name": "tap-calculator",
+  "private": true,
+  "scripts": { "test": "node --import tsx --test test/*.test.ts" },
+  "devDependencies": {
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}
