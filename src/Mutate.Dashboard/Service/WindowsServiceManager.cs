@@ -73,6 +73,7 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
 
     public void Stop()
     {
+        using Process? process = FindProcess();
         (int exitCode, string output) = runner.Run("sc.exe", "stop", Name);
         if (exitCode == ServiceNotActive)
         {
@@ -85,12 +86,30 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
         }
 
         WaitFor(1, "stop");
+
+        // The service is stopped a moment before its process has ended and let go of the program's files.
+        process?.WaitForExit(s_timeout);
     }
 
     private static ServicePaths FromProgramData(string folder)
     {
         string directory = Path.Combine(folder, Name);
         return new ServicePaths(directory, Path.Combine(directory, "data"));
+    }
+
+    private Process? FindProcess()
+    {
+        // The process id is the last "name : number" line whose number is decimal; FLAGS after it has none.
+        (int exitCode, string output) = runner.Run("sc.exe", "queryex", Name);
+        int id = exitCode == 0 ? Numbers(output).LastOrDefault() : 0;
+        try
+        {
+            return id > 0 ? Process.GetProcessById(id) : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
     }
 
     private void WaitFor(int state, string verb)
@@ -108,8 +127,16 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
         }
     }
 
+    private static int[] Numbers(string output) =>
+        [.. output.Split('\n')
+            .Select(line => line.Split(':', 2))
+            .Where(parts => parts.Length == 2)
+            .Select(parts => parts[1].Trim().Split(' ')[0])
+            .Select(text => int.TryParse(text, out int number) ? number : -1)
+            .Where(number => number >= 0)];
+
     private static ServiceException Failed(string verb) =>
-        new($"The service did not {verb}. Look in the Windows event log (Application, sources {Name} and .NET Runtime).");
+        new($"The service did not {verb}. Look in the Windows event log (Application, source {Name}).");
 
     // The number after STATE (1 stopped, 2 starting, 3 stopping, 4 running): the words around it can be translated.
     private int? QueryState()
@@ -121,12 +148,7 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
         }
 
         // TYPE is the first "name : number" line and STATE the second.
-        int[] numbers = [.. output.Split('\n')
-            .Select(line => line.Split(':', 2))
-            .Where(parts => parts.Length == 2)
-            .Select(parts => parts[1].Trim().Split(' ')[0])
-            .Select(text => int.TryParse(text, out int number) ? number : -1)
-            .Where(number => number >= 0)];
+        int[] numbers = Numbers(output);
         return exitCode == 0 && numbers.Length > 1
             ? numbers[1]
             : throw new ServiceException($"'sc.exe query {Name}' failed with exit code {exitCode}. {output}".TrimEnd());

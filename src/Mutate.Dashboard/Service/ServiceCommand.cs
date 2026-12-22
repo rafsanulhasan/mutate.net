@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using Microsoft.Extensions.Hosting.WindowsServices;
+
 namespace MutateNet.Dashboard;
 
 /// <summary>
@@ -46,6 +49,17 @@ internal static class ServiceCommand
         }
 
         return Run(args, manager, Environment.IsPrivilegedProcess, ProgramPath(), output, error);
+    }
+
+    /// <summary>Tells why the dashboard did not start or stopped: on the console, and for a Windows service in the event log.</summary>
+    public static void ReportFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        Console.Error.WriteLine($"mutate-dashboard failed: {exception.Message}");
+        if (OperatingSystem.IsWindows() && WindowsServiceHelpers.IsWindowsService())
+        {
+            EventLog.WriteEntry(ServiceName, exception.ToString(), EventLogEntryType.Error);
+        }
     }
 
     internal static int Run(string[] args, IServiceManager manager, bool elevated, string? program, TextWriter output, TextWriter error)
@@ -168,10 +182,28 @@ internal static class ServiceCommand
 
             if (purge)
             {
-                Directory.Delete(folder, recursive: true);
+                Delete(folder);
             }
 
             output.WriteLine($"  {(purge ? "Deleted" : "Kept")}: {folder}");
+        }
+    }
+
+    // A process that is just ending can hold its files a little longer than its service exists.
+    private static void Delete(string folder)
+    {
+        var watch = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && watch.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                Thread.Sleep(250);
+            }
         }
     }
 

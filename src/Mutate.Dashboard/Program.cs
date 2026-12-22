@@ -30,6 +30,16 @@ if (args is ["service", .. var serviceArgs])
     return ServiceCommand.Run(serviceArgs, Console.Out, Console.Error);
 }
 
-WebApplication app = await DashboardApp.BuildAsync(DashboardApp.CreateBuilder(args)).ConfigureAwait(false);
-await app.RunAsync().ConfigureAwait(false);
-return 0;
+try
+{
+    WebApplication app = await DashboardApp.BuildAsync(DashboardApp.CreateBuilder(args)).ConfigureAwait(false);
+    await app.RunAsync().ConfigureAwait(false);
+    return 0;
+}
+catch (Exception ex)
+{
+    // A port in use, unreadable settings: say so and exit. Left unhandled, Windows' crash reporting would keep the
+    // failed process alive for seconds, with its files locked and its service still "running".
+    ServiceCommand.ReportFailure(ex);
+    return 1;
+}

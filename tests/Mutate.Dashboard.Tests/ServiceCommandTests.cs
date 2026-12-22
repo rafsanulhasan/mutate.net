@@ -287,7 +287,7 @@ public sealed class ServiceCommandTests : IDisposable
         {
             string call = $"{file} {string.Join(' ', args)}";
             Calls.Add(call);
-            return Query is not null && args[0] == "query" ? Query() : Answers.GetValueOrDefault(call);
+            return Query is not null && args[0] == "query" ? Query() : Answers.GetValueOrDefault(call, (0, ""));
         }
     }
 }
