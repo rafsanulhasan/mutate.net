@@ -302,6 +302,29 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
 - The Bank solution's latency is simulated (`Task.Delay`); real I/O also uses CPU, so the gain from more hosts on a
   real solution is likely smaller than here.
 
+## 1.0.0-preview7 as a whole
+
+preview7 adds features, not speed. With all of them merged, whole runs next to preview6 on one 4 vCPU Linux container
+(medians; the method and every row are in [benchmarks.md](benchmarks.md#100-preview7-every-feature-together)):
+
+| Project | preview6 | preview7 | What changed |
+| --- | ---: | ---: | --- |
+| Bank.Application | 174.1 s | 183.4 s | Same mutants |
+| Mutate.Core | 84.0 s | 73.1 s | Same mutants |
+| Calculator | 5.6 s | 5.4 s | Same mutants |
+| Blazor sample | 6.8 s | 6.4 s | 138 mutants tested, 40 before: `.razor` files are new |
+| F# sample | 7.6 s | 7.4 s | 77 mutants tested, 57 before: more mutators |
+
+The differences on the same mutants are within what runs vary by on this machine: Bank.Application took 182 to 215 s with
+preview7 and 172 to 191 s with preview6 (3 runs each).
+
+What makes a preview7 run take longer than a preview6 one is work it did not do before:
+
+- **`arch.*` mutants** need a test process each, about 0.3 s ([Architecture tests](#architecture-tests)).
+- **`property.*` mutants** and the 30 s time limit apply to projects where FsCheck or CsCheck code is found. It is found by
+  text, so a test file that only mentions such code in a string turns them on too: Mutate.Core's own tests do that, and the
+  run took 143 s instead of 73 s. `--exclude-mutator property.*` turns the mutants off ([property-testing.md](property-testing.md)).
+
 ## JavaScript test runners
 
 How long the runners added in 1.0.0-preview7 take per phase, from `--timings`: the TypeScript calculator (46 mutants,

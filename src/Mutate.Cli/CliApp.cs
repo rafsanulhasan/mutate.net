@@ -169,11 +169,11 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
-              --mutator-profile <name>  C#: default, strong (adds opt-in mutators: full relational matrix, switch arm,
+              --mutator-profile <name>  C#, F#: default, strong (adds opt-in mutators: full relational matrix, switch arm,
                                         with, date/time, string comparison, culture, optional argument, return value,
                                         exception and 0/1 constant mutants) or all (also n+1 and -n constants).
                                         See list-mutators for each id's profile.
-              --mutation-level <level>  C#: Stryker.NET's levels instead of a profile: Basic, Standard, Advanced
+              --mutation-level <level>  C#, F#: Stryker.NET's levels instead of a profile: Basic, Standard, Advanced
                                         (adds math, regex, string-method mutators and the strong profile) or
                                         Complete (every mutator). See list-mutators for each id's level.
               --include-mutator <id>    Turn on an opt-in mutator id or group (return.*) without its whole profile.

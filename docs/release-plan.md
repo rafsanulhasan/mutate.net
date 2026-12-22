@@ -42,17 +42,19 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 
 ## 1.0.0-preview7
 
+Every feature below is done, and they are tested together. None is on NuGet or in a package manager yet.
+
 | Feature | What it adds | Status |
 | --- | --- | --- |
-| VSTest support | Run test projects that are not on Microsoft.Testing.Platform (xUnit v2, NUnit, MSTest) in VSTest's own host, kept warm. | done, on main; not on NuGet yet |
-| Kill confirmation | Rerun the failing tests of a killed mutant on the original code, to catch flaky tests. From Walker. | done, on main; not on NuGet yet |
-| Suggested tests for survivors | An opt-in step that asks an LLM to propose a test that would kill a surviving mutant. From JitTest. | done, on main; not on NuGet yet: `report suggest-tests` |
-| JavaScript test runners | Mocha, Jasmine, Karma, Cucumber, Tap and a test command next to Vitest and Jest, so every runner of StrykerJS works. Asked for on its own. | done, local branch; not on NuGet yet |
-| Dashboard as a service and container | `mutate-dashboard service install` (Windows service, systemd, launchd), stand-alone archives, and a smaller image for amd64 and arm64 that a workflow can push to Docker Hub. Asked for on its own. | done, local; tested on Windows 11 and Ubuntu 24.04, not on a real Mac yet; nothing published |
-| Standalone installers | A Windows installer (winget), `.deb` packages (apt), Homebrew formulas and npm packages, with a choice of languages; the dashboard as a package of its own. The .NET tool on NuGet stays as it is. Asked for on its own. | done locally; nothing published ([installation.md](installation.md), [publishing-installers.md](publishing-installers.md)) |
-| TOON and PDF reporters | `--reporter toon` writes a compact report for language models, `--reporter pdf` one to print or attach (asked for during preview7). | done, on the local branch `preview7-reporters`; not on NuGet yet |
-| TUnit support | `[Explicit]`, `[DependsOn]`, filters, test names and reports of TUnit projects handled as TUnit means them, and 40 ms less per test request on Linux for every MTP framework. | done, local; not on main or NuGet yet |
-| F# mutators level with C# | Every C# mutator whose syntax exists in F# (223, up from 30), profiles and mutation levels for F#, and [a list of all mutators by language](mutators.md). Asked for on its own. | done, not on main yet |
-| FsCheck and CsCheck tests | The same generated inputs in every run, and 17 `property.*` mutators that turn on for the kinds of tests found. See [property-testing.md](property-testing.md). | done, local branch; not on main or NuGet yet |
-| Mutators for architecture tests (C#) | Mutants that break the design rules NetArchTest and ArchUnitNET tests check, run against those tests only. | done, on a local branch; not merged yet: [architecture-tests.md](architecture-tests.md) |
-| Blazor and bUnit | Mutate `.razor` files (C# and markup), with `blazor.*` mutators for event handlers, binding, parameters, output and rendering. Asked for on its own. | done, local commits only; not on NuGet yet |
+| VSTest support | Run test projects that are not on Microsoft.Testing.Platform (xUnit v2, NUnit, MSTest) in VSTest's own host, kept warm. | done |
+| Kill confirmation | Rerun the failing tests of a killed mutant on the original code, to catch flaky tests. From Walker. | done: [kill-confirmation.md](kill-confirmation.md) |
+| Suggested tests for survivors | An opt-in step that asks an LLM to propose a test that would kill a surviving mutant. From JitTest. | done: [suggested-tests.md](suggested-tests.md) |
+| JavaScript test runners | Mocha, Jasmine, Karma, Cucumber, Tap and a test command next to Vitest and Jest, so every runner of StrykerJS works. Asked for on its own. | done: [javascript-test-runners.md](javascript-test-runners.md) |
+| Dashboard as a service and container | `mutate-dashboard service install` (Windows service, systemd, launchd), stand-alone archives, and a smaller image for amd64 and arm64 that a workflow can push to Docker Hub. Asked for on its own. | done; tested on Windows 11 and Ubuntu 24.04, not on a real Mac: [dashboard.md](dashboard.md) |
+| Standalone installers | A Windows installer (winget), `.deb` packages (apt), Homebrew formulas and npm packages, with a choice of languages; the dashboard as a package of its own. The .NET tool on NuGet stays as it is. Asked for on its own. | done; not run on macOS or Linux arm64: [installation.md](installation.md), [publishing-installers.md](publishing-installers.md) |
+| TOON and PDF reporters | `--reporter toon` writes a compact report for language models, `--reporter pdf` one to print or attach (asked for during preview7). | done: [reports.md](reports.md) |
+| TUnit support | `[Explicit]`, `[DependsOn]`, filters, test names and reports of TUnit projects handled as TUnit means them, and 40 ms less per test request on Linux for every MTP framework. | done |
+| F# mutators level with C# | Every C# mutator whose syntax exists in F# (223, up from 30), profiles and mutation levels for F#, and [a list of all mutators by language](mutators.md). Asked for on its own. | done: [fsharp.md](fsharp.md) |
+| FsCheck and CsCheck tests | The same generated inputs in every run, and 17 `property.*` mutators that turn on for the kinds of tests found. | done: [property-testing.md](property-testing.md) |
+| Mutators for architecture tests (C#) | Mutants that break the design rules NetArchTest and ArchUnitNET tests check, run against those tests only. | done: [architecture-tests.md](architecture-tests.md) |
+| Blazor and bUnit | Mutate `.razor` files (C# and markup), with `blazor.*` mutators for event handlers, binding, parameters, output and rendering. Asked for on its own. | done: [blazor.md](blazor.md) |
