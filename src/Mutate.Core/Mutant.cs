@@ -75,6 +75,13 @@ public sealed class Mutant
     /// <summary>True when the verdict came from the result cache instead of a test run.</summary>
     public bool Reused { get; set; }
 
+    /// <summary>
+    /// True when <c>--confirm-kills</c> ran the killing test on the original code and it passed there, so the mutant
+    /// is what made it fail. Written to the report as <c>"killConfirmed": true</c>, and left out otherwise.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KillConfirmed { get; set; }
+
     /// <summary>The test that killed the mutant (its full name), when one did.</summary>
     public string? KillingTest { get; set; }
 

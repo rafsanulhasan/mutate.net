@@ -503,6 +503,7 @@ internal static class SolutionRun
             MaxMutants = baseOptions.MaxMutants,
             TimeBudget = baseOptions.TimeBudget,
             IgnoreStatic = baseOptions.IgnoreStatic,
+            ConfirmKills = baseOptions.ConfirmKills,
             MaxTestStages = baseOptions.MaxTestStages,
             Timings = baseOptions.Timings,
             MaxConcurrency = baseOptions.MaxConcurrency,
@@ -635,6 +636,11 @@ internal static class SolutionRun
             if (ReportFormats.StaticLine(report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))) is { } statics)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
+            }
+
+            if (CliApp.ConfirmLine(testing) is { } confirm)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
             }
 
             var survivors = report.Projects

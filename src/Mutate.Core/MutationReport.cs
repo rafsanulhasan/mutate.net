@@ -46,6 +46,12 @@ public sealed class MutationReport
     public int? Untested { get; init; }
 
     /// <summary>
+    /// With <c>--confirm-kills</c>: the killing tests that failed on the original code too (flaky), by name. Null when
+    /// kills were not confirmed. Confirmed kills are marked <c>"killConfirmed": true</c> on the mutant.
+    /// </summary>
+    public IReadOnlyList<string>? FlakyTests { get; init; }
+
+    /// <summary>
     /// How many mutants the equivalent-mutant filters dropped (not placed, not tested, not in the score). Each
     /// project lists them in <see cref="ReportProject.EquivalentMutants"/>. Null in reports from before 1.0.0-preview6.
     /// </summary>
@@ -105,6 +111,7 @@ public sealed class MutationReport
             Incomplete = testing?.Incomplete == true,
             IncompleteReason = testing?.Incomplete == true ? testing.IncompleteReason : null,
             Untested = testing?.Incomplete == true ? testing.Untested : null,
+            FlakyTests = testing is { ConfirmedKills: > 0 } or { RetestedKills: > 0 } ? testing.FlakyTests : null,
         };
     }
 

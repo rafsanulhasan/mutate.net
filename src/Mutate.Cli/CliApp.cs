@@ -218,6 +218,10 @@ public static class CliApp
               --time-budget <time>      Start no new mutant once the mutant phase (after the coverage pass) has run
                                         this long: 90s, 5m, 1h30m or seconds. Running ones finish; the rest are
                                         Ignored as untested and the run is incomplete (exit code 4).
+              --confirm-kills           After the mutant phase, run each killing test again on the original code
+                                        (no mutant, a fresh process). A test that fails there is flaky: each mutant
+                                        it killed is tested again without it, and survives if nothing else kills it.
+              --confirm-runs <n>        How many times --confirm-kills runs the killing tests (default: 2).
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -936,6 +940,7 @@ public static class CliApp
                 MaxMutants = schedulerOptions.MaxMutants,
                 TimeBudget = schedulerOptions.TimeBudget,
                 IgnoreStatic = schedulerOptions.IgnoreStatic,
+                ConfirmKills = schedulerOptions.ConfirmKills,
                 MaxTestStages = schedulerOptions.MaxTestStages,
                 Timings = schedulerOptions.Timings,
                 // Only the C# runner grows its pool for automatic concurrency.
@@ -1097,6 +1102,27 @@ public static class CliApp
         return run.ScoreExitCode(report, thresholds, error);
     }
 
+    /// <summary>How many times <c>--confirm-kills</c> runs the killing tests on the original code unless told otherwise.</summary>
+    internal const int DefaultConfirmRuns = 2;
+
+    /// <summary>The summary line of <c>--confirm-kills</c>, or null when it did not run.</summary>
+    internal static string? ConfirmLine(SchedulerResult testing)
+    {
+        if (testing.ConfirmedKills + testing.RetestedKills == 0 && testing.FlakyTests.Count == 0)
+        {
+            return null;
+        }
+
+        string line = string.Create(CultureInfo.InvariantCulture, $"{testing.ConfirmedKills} kills confirmed on the original code in {testing.ConfirmTime.TotalSeconds:0.0} s");
+        if (testing.FlakyTests.Count == 0)
+        {
+            return line + "; no killing test failed without its mutant.";
+        }
+
+        return line + $"; {testing.FlakyTests.Count} flaky test(s) also fail without a mutant ({string.Join(", ", testing.FlakyTests.Take(5))}{(testing.FlakyTests.Count > 5 ? ", ..." : "")}): "
+            + $"{testing.RetestedKills} mutant(s) tested again without them, {testing.UnconfirmedKills} now survive.";
+    }
+
     /// <summary>The summary line for a run a budget cut short, or null.</summary>
     internal static string? IncompleteLine(SchedulerResult? testing) =>
         testing is { Incomplete: true } ? $"INCOMPLETE {testing.IncompleteReason} The score covers only the mutants that were tested." : null;
@@ -1240,12 +1266,21 @@ public static class CliApp
             MaxMutants = ParseInt(commandLine.Value("--max-mutants")) ?? config.MaxMutants,
             TimeBudget = timeBudget,
             IgnoreStatic = commandLine.Has("--ignore-static") || config.IgnoreStatic == true,
+            ConfirmKills = commandLine.Has("--confirm-kills") || config.ConfirmKills == true || commandLine.Value("--confirm-runs") is not null
+                ? ParseInt(commandLine.Value("--confirm-runs")) ?? config.ConfirmRuns ?? DefaultConfirmRuns
+                : 0,
             MaxTestStages = ParseInt(commandLine.Value("--test-stages")) ?? config.TestStages ?? TestStages.DefaultMaxStages,
             Timings = new RunTimings(),
         };
         if (schedulerOptions.MaxTestStages < 1)
         {
             error = "--test-stages (\"testStages\") must be at least 1.";
+            return null;
+        }
+
+        if (schedulerOptions.ConfirmKills < 0 || (commandLine.Value("--confirm-runs") is not null && schedulerOptions.ConfirmKills < 1))
+        {
+            error = "--confirm-runs (\"confirmRuns\") must be at least 1.";
             return null;
         }
 
@@ -1702,6 +1737,11 @@ public static class CliApp
             if (ReportFormats.StaticLine(result.Mutants) is { } statics)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
+            }
+
+            if (ConfirmLine(testing) is { } confirm)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
             }
 
             text.AppendLine();

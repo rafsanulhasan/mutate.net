@@ -172,6 +172,14 @@ reported as incomplete: an `INCOMPLETE` line in the summary, `"incomplete": true
 count in mutate-report.json, and exit code 4. With `--incremental`, budgeted runs one after another cover the
 whole code base. See [docs/budgets.md](docs/budgets.md).
 
+### Kill confirmation
+
+`--confirm-kills` (`"confirmKills": true`) runs each test that killed a mutant again on the original code, in a fresh
+process, `--confirm-runs` times (default 2). A kill whose test passes there is confirmed (`"killConfirmed": true` in
+the report). A test that fails there is flaky: each mutant it killed is tested again without it, and survives if no
+other test kills it. The summary's `Confirmed` line and the report's `flakyTests` name the flaky tests. See
+[docs/kill-confirmation.md](docs/kill-confirmation.md).
+
 ### Static mutants
 
 A static mutant sits in code that runs once per process, while it starts or loads the code: C# static constructors,
@@ -242,6 +250,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "maxMutants": 500,
   "timeBudget": "15m",
   "ignoreStatic": false,
+  "confirmKills": false,
+  "confirmRuns": 2,
   "ilMutation": "off",
   "reporters": ["json", "html", "markdown", "stryker"],
   "thresholds": { "high": 80, "low": 60, "break": 50 },
