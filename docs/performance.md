@@ -276,3 +276,24 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
   for a slow fixture the first time it is used in a host.
 - The Bank solution's latency is simulated (`Task.Delay`); real I/O also uses CPU, so the gain from more hosts on a
   real solution is likely smaller than here.
+
+## Architecture tests
+
+Architecture tests read the compiled assembly, so their `arch.*` mutants ([architecture-tests.md](architecture-tests.md))
+cannot share one build behind the run-time switch, and cannot share a process either: NetArchTest and ArchUnitNET keep
+what they read. What keeps them affordable:
+
+- **No compiling.** A mutant is a Mono.Cecil edit of the original assembly, made when a host is free to test it. Finding
+  the mutants takes 60 to 120 ms on a small project and about 0.24 s on `Mutate.CSharp` (389 KB). With `arch.*` excluded,
+  or no architecture tests, the step is skipped.
+- **One mutant per group of similar types**, so their number follows the design (namespaces, suffixes, projects) and not
+  the number of types: 60 on `Mutate.CSharp` with the default profile.
+- **Only the architecture tests run**, in one request, on `--concurrency` sandboxes that are reused: between two
+  mutants only the changed assembly is written.
+- **Verdicts are cached by design.** Editing a method body reuses them all. On the sample's solution, a second run
+  tested 0 mutants and reused 50.
+
+What is left is starting a test process per mutant and loading the libraries in it: about 0.3 s per mutant with 4 hosts
+on 4 cores ([figures](benchmarks.md#architecture-mutants)). To spend less, exclude single ids
+(`--exclude-mutator arch.make-public`), use `--max-mutants`, or keep the strong profile for a nightly run. `--timings`
+shows the start-ups as `host start (architecture)`.

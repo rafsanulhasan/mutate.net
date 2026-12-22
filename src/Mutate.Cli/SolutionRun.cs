@@ -177,6 +177,7 @@ internal static class SolutionRun
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
         using var session = new MutateNet.CSharp.Loading.ProjectLoadSession();
         var module = new CSharpLanguageModule { MSBuildProperties = options.Properties, UseInputsCache = !commandLine.Has("--no-cache"), Session = session, IlMutation = context.IlMutation };
+        var architecture = ArchitectureTestSelection.Find([.. testApplications.Values], options.ArchitectureTests);
         int nextId = 1;
         foreach (Target target in targets)
         {
@@ -190,11 +191,20 @@ internal static class SolutionRun
             {
                 MutationBuildResult result = await steps.StepAsync(
                     $"{label}: loading {Path.GetFileName(target.Path)} and placing mutants",
-                    () => module.BuildAsync(new MutationBuildRequest(target.Path, target.Folder, options.Filter) { FirstMutantId = nextId }, cancellationToken),
+                    () => module.BuildAsync(new MutationBuildRequest(target.Path, target.Folder, options.Filter)
+                    {
+                        FirstMutantId = nextId,
+                        ArchitectureTestApplications = [.. target.TestProjects.Where(testApplications.ContainsKey).Select(t => testApplications[t]).Where(architecture.Applications.Contains)],
+                    }, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
                 foreach (PhaseSample phase in result.Timings.Samples)
                 {
                     steps.Detail(CliApp.TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
+                }
+
+                foreach (string warning in result.Warnings)
+                {
+                    error.WriteLine($"warning: {target.Name}: {warning}");
                 }
 
                 foreach (string line in CliApp.EquivalentDetails(result.EquivalentMutants, target.Name + "/"))
@@ -215,13 +225,18 @@ internal static class SolutionRun
             }
         }
 
+        if (ArchitectureTestSelection.Line(architecture, targets.SelectMany(t => t.Result?.Mutants ?? [])) is { } architectureLine)
+        {
+            steps.Line(architectureLine);
+        }
+
         // 3. Test every project's mutants together.
         SchedulerResult? testing = null;
         Target[] mutated = [.. targets.Where(t => t.Mutated)];
         string cachePath = Path.Combine(options.OutputDirectory, "mutate-cache.json");
         if (runTests && mutated.Any(t => t.Result!.Mutants.Any(m => m.Status == MutantStatus.Pending)))
         {
-            (int code, testing) = await TestAsync(context, mutated, usedTests, testApplications, testFailures, cachePath, cancellationToken).ConfigureAwait(false);
+            (int code, testing) = await TestAsync(context, mutated, usedTests, testApplications, testFailures, architecture, cachePath, cancellationToken).ConfigureAwait(false);
             if (code != CliApp.Success)
             {
                 return code;
@@ -377,6 +392,7 @@ internal static class SolutionRun
         string[] testProjects,
         Dictionary<string, string> applications,
         Dictionary<string, string> failures,
+        ArchitectureTestSelection architecture,
         string cachePath,
         CancellationToken cancellationToken)
     {
@@ -434,10 +450,16 @@ internal static class SolutionRun
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = commandLine.Has("--keep-work"),
                 TestFilter = testFilter,
+                LeaveOut = architecture.For(application),
                 CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter),
                 Timings = baseOptions.Timings,
             })));
             reaches.Add(reached);
+            if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, fingerprints) is { } architectureRunner)
+            {
+                runners.Add(new IsolatedRunner(testProject, architectureRunner));
+                reaches.Add(reached);
+            }
         }
 
         if (runners.Count == 0)
@@ -543,7 +565,7 @@ internal static class SolutionRun
             try
             {
                 testing = await steps.StepAsync(
-                    $"mutate.net {CliApp.Version}: testing {pending} mutants of {mutated.Length} project(s) with {runners.Count} test project(s), {options.Concurrency} host(s) at once",
+                    $"mutate.net {CliApp.Version}: testing {pending} mutants of {mutated.Length} project(s) with {runners.Select(r => r.TestProject).Distinct(StringComparer.OrdinalIgnoreCase).Count()} test project(s), {options.Concurrency} host(s) at once",
                     () => MutantScheduler.RunAsync(mutants, runner, options, progress, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
             }
@@ -688,7 +710,7 @@ internal static class SolutionRun
     /// One test project's runner, kept from taking the whole run down: when its tests fail with no mutant active, or
     /// its host does not start, it records why and offers no tests, so only the projects it tests are affected.
     /// </summary>
-    private sealed class IsolatedRunner(string testProject, MtpTestRunner inner) : ITestRunner
+    private sealed class IsolatedRunner(string testProject, ITestRunner inner) : ITestRunner
     {
         public string TestProject { get; } = testProject;
 

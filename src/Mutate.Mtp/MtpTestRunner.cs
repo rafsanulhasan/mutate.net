@@ -49,6 +49,12 @@ public sealed class MtpTestRunnerOptions
     public TestFilter? TestFilter { get; init; }
 
     /// <summary>
+    /// Tests to leave out as if they were not there: architecture tests, which read the assembly from disk and would judge
+    /// the mutated one, with its added types (see <see cref="ArchitectureTestRunner"/>). Null leaves none out.
+    /// </summary>
+    public Func<DiscoveredTest, bool>? LeaveOut { get; init; }
+
+    /// <summary>
     /// How many tests share one run request in the coverage pass; null picks it from the number of tests in the
     /// suite, selected or not (one per request up to <see cref="MtpTestRunner.ExactCoverageLimit"/> tests). Frameworks such as xUnit find every test
     /// again for each request, so a request costs time in proportion to the size of the suite: one per test makes the
@@ -175,6 +181,11 @@ public sealed class MtpTestRunner : ITestRunner
         DiscoveredTest[] selected = _options.TestFilter is { } filter
             ? [.. discovered.Where(t => filter.Matches(t.ToTestInfo()))]
             : [.. discovered];
+        if (_options.LeaveOut is { } leaveOut)
+        {
+            selected = [.. selected.Where(t => !leaveOut(t))];
+        }
+
         int discoveredCount = _options.TestFilter is null ? 0 : discovered.Count;
         if (selected.Length == 0)
         {

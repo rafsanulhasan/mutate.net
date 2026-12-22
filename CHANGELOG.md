@@ -18,6 +18,15 @@ its own notes in [docs/release-notes](docs/release-notes).
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
   is sent unless this command runs.
+- Mutators for architecture tests (C#): 13 `arch.*` mutators (6 by default, 7 with `--mutator-profile strong`) break
+  the design rules that NetArchTest and ArchUnitNET tests check: dependencies between layers, projects and packages,
+  sealed, internal, names, namespaces, immutability, attributes. Each is a changed copy of the original assembly that
+  only the architecture tests run against. `--architecture-tests` (`architectureTests`) names further such tests.
+
+### Fixed
+
+- Architecture tests run against the original assembly. A rule over every type of the assembly saw mutate.net's own
+  types and stopped the run ("Tests fail without any mutant active").
 
 ## [1.0.0-preview6] - 2026-12-22
 

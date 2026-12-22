@@ -210,6 +210,20 @@ dotnet mutate report suggest-tests --mutant 42 --dry-run
 
 See [docs/suggested-tests.md](docs/suggested-tests.md).
 
+### Architecture tests (C#)
+
+Tests that use NetArchTest or ArchUnitNET get mutants of their own: `arch.*` mutants break one design rule each (the
+domain uses the infrastructure, a handler is no longer sealed, a repository becomes public), so a rule that is missing,
+or that matches no type any more, shows up as a survivor. The tests are found on their own; `--architecture-tests <expr>`
+(`"architectureTests"`, same syntax as `--test-filter`) adds rules written with plain reflection, and
+`--exclude-mutator arch.*` turns the mutants off. They run against the original assembly, never the one with mutate.net's
+switch in it, at about 0.3 s per mutant. See [docs/architecture-tests.md](docs/architecture-tests.md).
+
+```powershell
+cd samples/Architecture
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop -t Shop.Tests
+```
+
 ### Static mutants
 
 A static mutant sits in code that runs once per process, while it starts or loads the code: C# static constructors,
@@ -458,6 +472,7 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
+| Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
@@ -483,7 +498,8 @@ More mutators find more weak tests, at the cost of more mutants to run and more 
 ...), switch arm and section removal, `x with { ... }` → `x`, date/time sign flips (`AddDays(n)` → `AddDays(-n)`),
 `StringComparison` and culture swaps, dropping optional and format-provider arguments, type-driven return values
 (`""`, empty collections, `default`), `throw new XException(...)` → `throw new Exception(...)`, and `0` ↔ `1`/`n` → `0`
-constants; `all` also adds `n` → `n + 1` and `n` → `-n`. To pick single ids or groups instead,
+constants, and seven more `arch.*` mutators for architecture tests; `all` also adds `n` → `n + 1` and `n` → `-n`.
+To pick single ids or groups instead,
 `--include-mutator return.*` (`"includeMutators"`); `--exclude-mutator` still wins. Stryker.NET's levels work
 too: `--mutation-level Basic|Standard|Advanced|Complete` (`"mutationLevel"`) picks mutators by level instead of a
 profile, and a Stryker config's `mutation-level` is kept. `list-mutators` shows each id's
@@ -605,8 +621,8 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | --- | --- |
 | `src/Mutate.Core` | Language-neutral core: mutants, stable keys, outcomes, scores, the report model, `ILanguageModule`, `ITestRunner`, the scheduler |
 | `src/Mutate.Runtime` | The runtime switch compiled into every mutated assembly (kept C# 7.3 / netstandard2.0 compatible) |
-| `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading, IL mutation of the emitted assembly (Mono.Cecil) |
-| `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform and VSTest projects: sandbox, warm test hosts, control file |
+| `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading, IL mutation of the emitted assembly and architecture mutants (Mono.Cecil) |
+| `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform and VSTest projects: sandbox, warm test hosts, control file, and the separate runner for architecture tests |
 | `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runner (Vitest or Jest); drives the `mutate-js` engine |
 | `js/` | `mutate-js`, the Node.js engine: warm Vitest and Jest drivers, and the Babel mutators and schemata (the fallback) |
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
@@ -622,7 +638,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
+| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), and a small layered solution with NetArchTest and ArchUnitNET tests (`Architecture`), used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends
@@ -674,6 +690,10 @@ use their own defaults (cargo-mutants runs with `-j 8`).
 Stryker.NET ran with `--test-runner mtp`. On Mutate.Core, mutate.net reused its cached compiler inputs but not
 earlier results. The standalone `mutate.exe`, the cached and incremental runs, and per-phase CPU and allocations
 are in [docs/benchmarks.md](docs/benchmarks.md#whole-runs).
+
+Architecture tests cost about 0.3 s per `arch.*` mutant, on another machine (4 cores): the `samples/Architecture` run
+takes 4.5 s without them, 9.2 s with the default ones (15 mutants) and 10.7 s with the strong ones (32). Stryker.NET has
+no such mutators; its run there takes 10.6 s. See [docs/benchmarks.md](docs/benchmarks.md#architecture-mutants).
 
 ### JavaScript/TypeScript
 
@@ -794,6 +814,7 @@ The test machine in full, how each number was measured, build times and how to r
   filters; the TypeScript checker (`--ts-checker`); `--format json`, the `github` reporter, `--fail-on-survivors`
   (exit code 5) and `report survivors` / `report mutant`; the `strong` and `all` C# mutator profiles and Stryker.NET's
   mutation levels (`--mutation-level`). See [docs/release-plan.md](docs/release-plan.md).
+- **1.0.0-preview7** (in progress): mutators for architecture tests (`arch.*`, C#).
 - **Next:** preview7 (see [docs/release-plan.md](docs/release-plan.md)); test on macOS.
 
 ## Releases

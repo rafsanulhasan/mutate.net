@@ -90,6 +90,7 @@ string-method and collection-expression mutators. Note that Stryker.NET's own de
 | `return.empty-string` | strong | A returned string → `""`. |
 | `return.empty-collection` | strong | A returned array, `IEnumerable<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `ICollection<T>` or `IList<T>` → `Array.Empty<T>()`; a returned `List<T>`, `HashSet<T>`, `Dictionary<K, V>` (and other concrete `System.Collections.*` collections) → `new T()`. |
 | `exception.to-base` | strong | `throw new ArgumentException(m)` → `throw new Exception(m)` (a leading string argument is kept as the message), in throw statements and throw expressions. Removing a throw is the default `statement.remove-throw`. |
+| `arch.skip-layer`, `arch.peer-dependency`, `arch.dependent-dependency`, `arch.package-dependency`, `arch.drop-interface-prefix`, `arch.make-mutable`, `arch.remove-attribute` | strong | Break a design rule, for architecture tests only (six more `arch.*` run by default). See [architecture-tests.md](architecture-tests.md). |
 
 The return-value mutators cover `return x;` and expression bodies (`=> x`) of methods, local functions, properties,
 indexers and operators, not lambdas. They skip literals (the literal mutators cover those), values that are already
@@ -97,7 +98,7 @@ empty or default, and values that assign something (`return TryGet(k, out v);`: 
 
 ## Compiling
 
-Every opt-in mutant is placed in the same mutant schemata as the default ones (`MutantControl.Is(id) ? mutant :
+Every opt-in mutant but the `arch.*` ones (changed copies of the compiled assembly) is placed in the same mutant schemata as the default ones (`MutantControl.Is(id) ? mutant :
 original`), and proposed only where the semantic model says it compiles: the replacement must bind to the same type
 (and, for calls, to a real method; for `argument.remove-optional`, to the same method), literals that the compiler
 converts as constants (`byte b = 5`, `mode == 0` on an enum) are left alone, and constant contexts (case labels,

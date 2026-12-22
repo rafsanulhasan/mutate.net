@@ -1,4 +1,8 @@
 <Solution>
+  <Project Path="Architecture/Shop/Shop.csproj" />
+  <Project Path="Architecture/Shop.Shipping/Shop.Shipping.csproj" />
+  <Project Path="Architecture/Shop.Tests/Shop.Tests.csproj" />
+  <Project Path="Architecture/Shop.Rules.Tests/Shop.Rules.Tests.csproj" />
   <Project Path="Calculator/Calculator.csproj" />
   <Project Path="Calculator.Tests/Calculator.Tests.csproj" />
   <Project Path="Generated.Generator/Generated.Generator.csproj" />

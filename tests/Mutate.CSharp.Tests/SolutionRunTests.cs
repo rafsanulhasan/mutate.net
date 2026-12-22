@@ -34,8 +34,8 @@ public sealed class SolutionSample : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>Copies samples/Solution and the samples' build settings under <paramref name="root"/>.</summary>
-    public static void CopySample(string root)
+    /// <summary>Copies samples/Solution (or another sample folder) and the samples' build settings under <paramref name="root"/>.</summary>
+    public static void CopySample(string root, string sample = "Solution")
     {
         string samples = Path.Combine(RepositoryRoot(), "samples");
         foreach (string file in new[] { "Directory.Build.props", "Directory.Packages.props" })
@@ -43,7 +43,7 @@ public sealed class SolutionSample : IAsyncLifetime
             File.Copy(Path.Combine(samples, file), Path.Combine(root, file), overwrite: true);
         }
 
-        string source = Path.Combine(samples, "Solution");
+        string source = Path.Combine(samples, sample);
         foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
             string relative = Path.GetRelativePath(source, file);
@@ -52,7 +52,7 @@ public sealed class SolutionSample : IAsyncLifetime
                 continue;
             }
 
-            string target = Path.Combine(root, "Solution", relative);
+            string target = Path.Combine(root, sample, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target, overwrite: true);
         }

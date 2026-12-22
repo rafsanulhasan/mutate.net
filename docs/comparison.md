@@ -27,7 +27,8 @@ banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local
   the 1.0 to 1.5× a user measured on a real enterprise solution: too few test hosts, and kills that waited for slow
   tests. preview6 fixes both (one host per core, raised when hosts wait on I/O, and test stages).
 - **mutate.net has the most C# mutators** (227 ids by default, 268 with `--mutator-profile all`, plus 37 IL
-  mutators, against Stryker.NET's 26), and supports Stryker.NET's mutation levels.
+  mutators and, in preview7, 13 for architecture tests, against Stryker.NET's 26), and supports
+  Stryker.NET's mutation levels.
   For JavaScript it has 72 ids against StrykerJS's 18 mutators, regex mutators included since preview5.
 - **preview5 adopted the five top ideas** below (hit limit, thresholds, the Stryker report format, JS regex
   mutators, solution-wide runs) and added an own dashboard, IL mutation of generated code, a portable incremental
@@ -97,6 +98,10 @@ run at a time, each from a clean checkout and with no cached results. Medians of
   preview6 386.5 s, one run each. The rows above mutate Bank.Application only, as the preview6 table does.
 - **Kill confirmation** (`--confirm-kills`, off by default) took about 2 s on Mutate.Core: 1,629 kills
   confirmed, no flaky test found, 70 s for the whole run instead of 68 s (2 runs).
+- **Architecture tests** (`samples/Architecture`, 11 tests, on a container of the same size, medians of 3 runs):
+  9.2 s with the default `arch.*` mutators, 10.7 s with the strong ones, 4.5 s without them. Stryker.NET 5.2.0 takes
+  10.6 s there (1 run) and makes no mutants for such tests. Before preview7 mutate.net stopped on this sample, because a
+  rule over every type saw its switch types.
 - The other C# tools were not run again; their numbers are in the preview3 table.
 
 ### C#, preview3 and preview5
@@ -227,6 +232,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Static mutants | Flagged, fresh process, `--ignore-static` (preview6) | No | `ignoreStatic` | No | No | No |
 | Kill confirmation (flaky tests) | `--confirm-kills` (preview7) | No | No | No | No | `--confirm-kills` |
 | Suggested tests for survivors | `report suggest-tests`, opt-in LLM (preview7) | No | No | No | No | No |
+| Architecture tests (NetArchTest, ArchUnitNET) | Found on their own, 13 `arch.*` mutators, run on the original assembly (preview7) | No mutators for them | n/a | No mutators for them | No mutators for them | No mutators for them |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | No | No | No | No |
 
@@ -234,7 +240,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 
 | Tool | Mutators | What they cover |
 | --- | --- | --- |
-| mutate.net, C# | 227 ids in 20 groups by default (preview5; 140 in preview3), 268 with `--mutator-profile all` (preview6), plus 37 `il.*` with `--il` | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code |
+| mutate.net, C# | 227 ids in 20 groups by default (preview5; 140 in preview3), 268 with `--mutator-profile all` (preview6), plus 37 `il.*` with `--il`, plus 13 `arch.*` for architecture tests (preview7; 6 by default) | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code |
 | Stryker.NET 5.2.0 | 26 | Binary expression, boolean, negate condition, conditional, assignment, prefix and postfix unary, checked, string, string empty, string method, string method to constant, interpolated string, LINQ, math, collection expression, array creation, initializer, object creation, block, statement, null coalescing, regex, is-pattern, relational and binary patterns |
 | stryker-netx 3.3.13 | 26 default, 43 Stronger, 50 All | The Stryker.NET 4.14.1 set, plus operator deletion, inline constants, constant replacement, full relational matrix, type-driven return, constructor null, naked receiver, argument propagation, match guard, switch arm deletion, `with` expression, member variable, method body replacement, async/await, ConfigureAwait, WhenAll to WhenAny, DateTime, Span/Memory, exception swap, unary operator insertion |
 | FrameShift 0.29.168 | 38 | Arithmetic, relational, equality, logical and bitwise operators and assignments, increment and decrement, unary, negation, boolean, numeric, string and nullable literals, conditional, null coalescing, checked context, parenthesization, statement removal, optional argument removal, collection initializer, LINQ, Math, string methods, case conversion, `CultureInfo`, format provider, `StringComparer` and `StringComparison`, 10 regex mutators |

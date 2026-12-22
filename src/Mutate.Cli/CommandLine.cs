@@ -42,6 +42,7 @@ internal sealed class CommandLine
         ["--test-stages"] = "--test-stages",
         ["--since"] = "--since",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
+        ["--architecture-tests"] = "--architecture-tests",
         ["--incremental-file"] = "--incremental-file",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
         ["--language"] = "--language",

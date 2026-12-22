@@ -27,6 +27,12 @@ public sealed record MutationBuildRequest(string ProjectPath, string OutputDirec
     /// mutated assemblies that a test project loads together share one control page without clashing.
     /// </summary>
     public int FirstMutantId { get; init; } = 1;
+
+    /// <summary>
+    /// The built test applications that hold architecture tests over the project (C#). Empty: no architecture mutants
+    /// are made, since only such tests can kill them.
+    /// </summary>
+    public IReadOnlyList<string> ArchitectureTestApplications { get; init; } = [];
 }
 
 /// <summary>Limits a run to some files and mutators.</summary>
@@ -102,6 +108,9 @@ public sealed class MutationBuildResult
     /// tested, and do not count in the score.
     /// </summary>
     public IReadOnlyList<EquivalentMutant> EquivalentMutants { get; init; } = [];
+
+    /// <summary>The mutants that are changed copies of the original assembly instead of being placed in <see cref="ArtifactPath"/>; null when there are none.</summary>
+    public IAssemblyVariants? Variants { get; init; }
 
     /// <summary>How long each phase took.</summary>
     public required PhaseTimings Timings { get; init; }

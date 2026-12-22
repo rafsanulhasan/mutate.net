@@ -199,6 +199,10 @@ public static class CliApp
                                         of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
+              --architecture-tests <expr>
+                                        C#: tests that check the design by reading assemblies, besides those that use
+                                        NetArchTest or ArchUnitNET (found on their own). Same syntax as --test-filter.
+                                        They run against the original assembly, and the arch.* mutants are for them.
               --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
               --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
                                         (default: rust when it is built for this platform, else babel).
@@ -876,9 +880,10 @@ public static class CliApp
             module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache"), IlMutation = ilMode };
         }
 
+        var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
         MutationBuildResult result = await steps.StepAsync(
             $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
-            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken),
+            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
         foreach (PhaseSample phase in result.Timings.Samples)
         {
@@ -904,6 +909,11 @@ public static class CliApp
         {
             Mutant[] ilMutants = [.. result.Mutants.Where(m => m.Origin == "il")];
             output.WriteLine($"IL mutation ({ilValue}): {ilMutants.Length} mutants in {ilMutants.Select(m => m.FilePath).Distinct().Count()} files");
+        }
+
+        if (ArchitectureTestSelection.Line(architecture, result.Mutants) is { } architectureLine)
+        {
+            steps.Line(architectureLine);
         }
 
         SchedulerResult? testing = null;
@@ -991,7 +1001,7 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, steps),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, architecture, steps),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, cancellationToken).ConfigureAwait(false);
                 if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
@@ -1145,7 +1155,8 @@ public static class CliApp
         string[] Reporters,
         MutationThresholds Thresholds,
         SchedulerOptions Scheduler,
-        TestFilter? TestFilter);
+        TestFilter? TestFilter,
+        TestFilter? ArchitectureTests = null);
 
     /// <summary>Resolves the shared run options; null, with the reason, when one is invalid.</summary>
     /// <summary>
@@ -1248,6 +1259,14 @@ public static class CliApp
             return null;
         }
 
+        TestFilter? architectureTests = null;
+        if ((commandLine.Value("--architecture-tests") ?? config.ArchitectureTests) is { } architectureExpression
+            && !TestFilter.TryParse(architectureExpression, out architectureTests, out string? architectureError))
+        {
+            error = $"{architectureError} (--architecture-tests, or \"architectureTests\" in {MutateConfig.FileName})";
+            return null;
+        }
+
         if (ResolveThresholds(commandLine, config, out error) is not { } thresholds)
         {
             return null;
@@ -1306,7 +1325,7 @@ public static class CliApp
             return null;
         }
 
-        return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter);
+        return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, architectureTests);
     }
 
     /// <summary>
@@ -1539,7 +1558,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, StepReporter steps)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, ArchitectureTestSelection architecture, StepReporter steps)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -1559,9 +1578,14 @@ public static class CliApp
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
+                LeaveOut = architecture.For(testApplications[i]),
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter),
                 Timings = options.Timings,
             }));
+            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, fingerprints) is { } architectureRunner)
+            {
+                runners.Add(architectureRunner);
+            }
         }
 
         return runners;
