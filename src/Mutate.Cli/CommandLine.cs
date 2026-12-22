@@ -36,6 +36,7 @@ internal sealed class CommandLine
         ["--hit-limit-factor"] = "--hit-limit-factor",
         ["--max-mutants"] = "--max-mutants",
         ["--time-budget"] = "--time-budget",
+        ["--test-stages"] = "--test-stages",
         ["--since"] = "--since",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
         ["--incremental-file"] = "--incremental-file",
@@ -74,6 +75,7 @@ internal sealed class CommandLine
         ["--incremental"] = "--incremental",
         ["--no-incremental"] = "--no-incremental",
         ["--verbose"] = "--verbose", ["-v"] = "--verbose",
+        ["--timings"] = "--timings",
         ["--fail-on-survivors"] = "--fail-on-survivors",
         ["--ts-checker"] = "--ts-checker",
     };

@@ -126,3 +126,153 @@ What is left: each mutant is one run request, and with xUnit that request pays f
 does not lower that cost per request (the framework still finds every test); `--mutate`, `--since` and the result
 cache lower the number of mutants. Testing several mutants in one request would need the host to switch the active
 mutant per test, which needs a hook into each framework.
+
+## Enterprise solutions
+
+A user measured mutate.net at only 1.0 to 1.5 times Stryker.NET's speed on a banking solution (several projects, 322
+tests), against about 2 times on Mutate.Core. Reproduced with a generated solution of the same shape,
+`bench/enterprise/Bank` (checked in; `python3 bench/enterprise/generate.py` writes it again): Domain, Application and Infrastructure class
+libraries with project references, dependency injection, in-memory repositories with simulated latency, records,
+LINQ, async; 147 files, 8,200 lines. Its `Bank.Application.Tests` holds 368 xUnit v3 tests on Microsoft.Testing.Platform:
+unit tests of validators and calculators (well under a millisecond each), service tests on a shared seeded fixture,
+theories, and end-to-end tests of month-end and reporting that take 50 to 400 ms each and cover most of the code.
+
+```sh
+python3 bench/enterprise/generate.py
+cd bench/enterprise/Bank
+dotnet mutate --project src/Bank.Application/Bank.Application.csproj \
+  --test-project tests/Bank.Application.Tests/Bank.Application.Tests.csproj --timings
+```
+
+### Where the time went (before)
+
+On 4 cores with the defaults (2 hosts), 3,236 mutants tested: load, generate and emit took 6 s, the coverage pass
+8 s, the mutants 590 s, 97% of the run. In the mutant phase:
+
+- **Kills paid for the integration tests.** A mutant's covering tests were sorted fastest first, but they went to
+  the host in one run request, and xUnit runs a request's tests in its own order, test collections in parallel.
+  Stopping at the first failure only cancels the request; the slow end-to-end tests that had started meanwhile ran
+  on. 1,967 kills came from a test of a few milliseconds, yet a killed mutant cost about 200 ms of host time.
+- **Survivors run every covering test**, and the end-to-end tests cover most of the code: a survivor cost about
+  0.9 s. Stryker.NET pays this too; it is the floor of any tool that runs the tests.
+- **The hosts were mostly idle.** The tests wait on (simulated) I/O: 4 hosts kept 72% of the 4 cores busy in the
+  coverage pass, so the default of 2 left more than half the machine idle. Half the cores is a good default for CPU-bound unit tests, not for service and integration tests.
+- **More mutants than Stryker.NET** (3,236 tested against 2,411 at `--mutation-level Complete`): mutate.net has more
+  mutators and does not skip blocks Stryker.NET considers already covered. This is work, not waste.
+- **A wrong verdict**: a host handling an update of about a hundred test results kept going through it after its
+  run had ended, outside the lock, and wrote the rest into the next run's results, calling the next run's callback.
+  The next mutant was then "killed" at once (0 to 3 ms) by a test of the run before. 7 of 3,236 mutants on Bank.
+
+Small samples hide all of this: their tests are uniform and fast, so a request is short whatever its order, and
+unit tests keep the cores busy.
+
+### What changed
+
+- **Test stages** (`--test-stages`, `"testStages"`, default 3). The covering tests, fastest first, are split into up
+  to three run requests: the first holds the fast tests up to the request's fixed cost (at least 20 ms of baseline
+  time), each later one up to 4 times the time before it, and a last stage shorter than a request's fixed cost joins
+  the one before. The next request is sent only when the one before killed nothing, so a mutant a unit test kills
+  no longer waits for the end-to-end tests. A survivor pays at most two extra requests (about 40 ms each on Bank).
+  Each stage gets its own time limit from its tests' baseline. Mutants in static initializers, which need a fresh
+  host, still run in one request. `--test-stages 1` restores one request per mutant.
+- **More hosts for C#.** The default is one host per logical core (at most 16). The coverage pass measures how busy
+  the hosts kept the machine (their processes' CPU time over the pass's wall time); when they left cores idle, the
+  mutant phase runs more hosts, cores × busy-share inverted, up to twice the cores (at most 24). The run prints
+  the decision ("the hosts kept 72% of the cores busy in the coverage pass: running 6 at once instead of 4"). An
+  explicit `--concurrency` or `"concurrency"` is kept as given. Other languages keep half the cores.
+- **The stale-update fix.** Each run owns its results and callback; an update reads its run once, under the lock,
+  and an update for a finished run is dropped.
+- **`--timings`** (`"timings": true`) prints where the time went, and the JSON report's `phases` always carry the
+  same figures (`run:` entries, with counts).
+
+### Reading `--timings`
+
+```text
+Phase timings (wall clock):
+  build tests                   700 ms
+  load (msbuild)               3768 ms
+  generate                     3512 ms
+  emit                         2699 ms
+  coverage pass                6984 ms   368 tests, 184 requests, 40 ms fixed cost per request
+  mutants                    209232 ms   3236 tested on 5 host(s) (the coverage pass kept 73% of 4 cores busy), 323 ms per mutant per host
+  reports                       133 ms
+  total                      229591 ms
+Test hosts (summed over hosts running at once):
+  sandbox copy                12 ms   61 files linked (6.5 MB), 4 copied (0.6 MB)
+  host start                2409 ms        5 x   mean   482 ms   max   814 ms
+  discovery                  527 ms
+  coverage request         21407 ms      184 x   mean   116 ms   max  1805 ms   hosts used 73% of the machine's 4 cores
+  host start (fresh)        9803 ms       16 x   mean   613 ms   max   960 ms
+  mutant run             1045875 ms     5000 x   mean   209 ms   max  3678 ms
+  mutant killed           242160 ms     2423 x   mean   100 ms   max  2653 ms
+  mutant survived         790998 ms      793 x   mean   997 ms   max  3102 ms
+  staged mutant           981566 ms     2660 x   mean   369 ms   max  3102 ms
+  stages skipped         3310393 ms     3074 x   mean  1077 ms   max  6425 ms
+  hint: survivors took 76% of the mutant time (997 ms each): ...
+```
+
+- The first block is wall clock, in order. `build tests` is the `dotnet build` of the test projects (1 to 2 s when
+  they are up to date). The load phases are the same as in the JSON report. `coverage pass` gives the fixed cost of
+  one run request (what a request costs beyond its tests' own time); `mutants` gives the hosts used and the cost of
+  a mutant on one host.
+- The second block is summed over the hosts, so it can exceed the wall clock. `mutant run` counts run requests
+  (with stages, more than mutants). `mutant killed`, `survived` and `timeout` are what each verdict cost, all stages
+  together. `stages skipped` is the baseline time of the stages a kill made unnecessary: the time the stages saved,
+  roughly. `host start (fresh)` is the hosts started for mutants in static initializers.
+- Hints name the biggest cost: survivors (slow tests that cover much of the code), timeouts, fresh hosts, the build.
+
+### Tuning
+
+- **Survivors dominate**: narrow the run (`--mutate`, `--since`, `--test-filter "Category!=EndToEnd"` when the slow
+  tests are worth less per second), or let more hosts run when the tests wait on I/O (`--concurrency`).
+- **Hosts at 100% CPU**: tests are CPU bound; more hosts than cores will not help. Lower `--concurrency` if the
+  machine is shared.
+- **Shared CI runners** where the coverage pass is not representative: set `--concurrency`; automatic concurrency
+  then stays off.
+- **Many timeouts**: lower `--timeout-ms` when the tests are fast (the default adds 5 s to each limit).
+- **`--test-stages`**: 3 suits suites that mix unit and integration tests. 1 suits suites of uniform tests where
+  every request costs the same, or frameworks with a high fixed cost per request (shown as the coverage pass's
+  "fixed cost per request").
+
+### After
+
+4 logical cores (a shared Linux VM, so the numbers are noisy), .NET 11, `dotnet mutate` Release build, a run with
+`--no-result-cache`, wall clock from start to report, the median of 3 runs unless one is given. "Before" is
+origin/main (1.0.0-preview5) with its defaults (2 hosts); "after" is this branch with its defaults (4 hosts,
+raised automatically). Stryker.NET 5.2.0 ran with `--test-runner mtp --skip-version-check -r json
+--mutation-level Complete` from the test project's folder.
+
+| Project | Before | After | Stryker.NET 5.2 | After vs before | After vs Stryker.NET |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bank (368 tests, 3,236 mutants tested; Stryker.NET 2,411) | 605.8 s | 196.9 s (6 hosts) | 995.5 s (2 runs: 995.5 / 1,010 s) | 3.1x | 5.1x |
+| Bank, after, `--concurrency 2` (stages only) | | 545.0 s (1 run) | | 1.11x | |
+| Bank, after, `--concurrency 2 --test-stages 1` | | 609.9 s (1 run) | | 0.99x | |
+| Mutate.Core (149 tests, 1,793 mutants tested; Stryker.NET 1,281) | 74.9 s | 41.0 s (7 hosts) | 194.1 s | 1.8x | 4.7x |
+| Calculator sample (7 tests, 30 mutants tested; Stryker.NET 18) | 7.4 s | 7.3 s | 15.4 s | 1.0x | 2.1x |
+
+Before, mutate.net was 1.6 times Stryker.NET's speed on Bank, the user's 1.0 to 1.5 times; on Mutate.Core 2.6
+times. Bank's runs: before 591.1 / 605.8 / 634.7 s, after 173.1 / 196.9 / 206.9 s. On Bank's mutant phase at 2 hosts,
+stages cut the host time of killed mutants from 483 s to 251 s, but added about 100 s to the survivors (three
+requests instead of one, and xUnit can no longer overlap a stage's slow tests with the fast ones), so stages alone
+save about 11%. Most of the gain is the host count: at 4 hosts and up, the cores the waiting hosts leave idle get used.
+
+Verdicts: every mutant has the same status in the three "after" runs of Bank but for 4 loop mutants (a hit-limit
+timeout one run, killed by the overflow the loop causes in another). Against "before", 7 to 11 mutants per run go
+from Killed to Survived: each was "killed" in 0.1 to 9 ms, by a test of the previous run (the stale-update race);
+which mutants it hits changes from run to run (the three "before" runs differ from each other in 16 to 19 verdicts,
+the "after" runs in at most 4). A further 4 to 8 loop mutants go from Timeout to Killed and one RuntimeError (a stale
+update that ended a run) is Killed. On Mutate.Core and the Calculator the verdicts match but for 1 or 2
+timing-dependent mutants per run, the same spread as between two "before" runs.
+
+### What is left
+
+- Survivors run every covering test; on Bank they are three quarters of the mutant time and set the floor. Only
+  fewer survivors (better tests), fewer mutants, or a narrower `--test-filter` lower it.
+- Automatic concurrency decides once, from the coverage pass; a suite whose coverage pass is CPU bound but whose
+  mutants wait on I/O (or the other way round) gets a poor guess. Changing the host count during the mutant phase,
+  from the hosts' measured utilization, would follow the run.
+- Mutants in static initializers need a fresh host and run all their tests in one request, unstaged.
+- A test's baseline time does not include its class or collection fixture, so a stage of "fast" tests can still pay
+  for a slow fixture the first time it is used in a host.
+- The Bank solution's latency is simulated (`Task.Delay`); real I/O also uses CPU, so the gain from more hosts on a
+  real solution is likely smaller than here.
