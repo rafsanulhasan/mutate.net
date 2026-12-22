@@ -24,6 +24,12 @@ if (args is ["--health-check"])
     }
 }
 
+// 'mutate-dashboard service install' and friends: run it in the background, started with the machine.
+if (args is ["service", .. var serviceArgs])
+{
+    return ServiceCommand.Run(serviceArgs, Console.Out, Console.Error);
+}
+
 WebApplication app = await DashboardApp.BuildAsync(DashboardApp.CreateBuilder(args)).ConfigureAwait(false);
 await app.RunAsync().ConfigureAwait(false);
 return 0;

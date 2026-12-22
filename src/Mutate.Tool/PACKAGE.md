@@ -114,7 +114,8 @@ pytest; Rust needs cargo.
   `--ignore-static`; `--ts-checker` turns JS/TS mutants that don't type-check into compile errors.
 - **Reports:** HTML, JSON, Markdown, and Stryker's mutation-testing-report-schema (`--reporter stryker`), which
   Stryker's HTML report and other tools read.
-- **Own dashboard:** a self-hosted ASP.NET Core app (`src/Mutate.Dashboard`, SQLite, Docker image) keeps every
+- **Own dashboard:** a self-hosted ASP.NET Core app (`src/Mutate.Dashboard`, SQLite; a Windows,
+  systemd or launchd service, or a container) keeps every
   report per project and branch, charts the score over time and serves README badges; `--reporter dashboard`
   uploads a run.
 - **IL mutation for generated code:** `--il generated` also mutates source-generator output (System.Text.Json

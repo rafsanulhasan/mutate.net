@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.Configuration.Json;
 using MutateNet.Core;
 
 namespace MutateNet.Dashboard;
@@ -12,6 +13,9 @@ internal static partial class DashboardApp
     /// <summary>The header that carries the upload key.</summary>
     public const string ApiKeyHeader = "X-Api-Key";
 
+    /// <summary>Names a settings file to read on top of <c>appsettings.json</c>.</summary>
+    public const string SettingsOption = "--settings";
+
     private const int HistoryLimit = 200;
 
     private static readonly string s_version =
@@ -21,9 +25,48 @@ internal static partial class DashboardApp
     /// <summary>A builder with the dashboard's services; tests change it (test server, settings) before <see cref="BuildAsync"/>.</summary>
     public static WebApplicationBuilder CreateBuilder(string[] args)
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+        ArgumentNullException.ThrowIfNull(args);
+        string? settings = SettingsFile(args);
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            Args = args,
+            // A service starts in a folder of the system's choosing, so appsettings.json is taken from beside the program.
+            ContentRootPath = settings is null ? null : AppContext.BaseDirectory,
+        });
+        if (settings is not null)
+        {
+            AddSettingsFile(builder.Configuration, settings);
+        }
+
+        // Each does nothing unless that service manager started the process.
+        builder.Services.AddWindowsService(o => o.ServiceName = ServiceCommand.ServiceName);
+        builder.Services.AddSystemd();
         builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, DashboardJsonContext.Default));
         return builder;
+    }
+
+    /// <summary>The value of <c>--settings &lt;file&gt;</c>: a settings file kept outside the program's folder.</summary>
+    private static string? SettingsFile(string[] args)
+    {
+        int at = Array.IndexOf(args, SettingsOption);
+        return at < 0 ? null
+            : at + 1 < args.Length ? Path.GetFullPath(args[at + 1])
+            : throw new ArgumentException($"{SettingsOption} needs a file.");
+    }
+
+    // After appsettings.json, so it wins over the defaults; before environment variables and the command line.
+    private static void AddSettingsFile(ConfigurationManager configuration, string file)
+    {
+        var source = new JsonConfigurationSource { Path = file, Optional = false };
+        source.ResolveFileProvider();
+        IList<IConfigurationSource> sources = configuration.Sources;
+        int last = sources.Count;
+        while (last > 0 && sources[last - 1] is not JsonConfigurationSource)
+        {
+            last--;
+        }
+
+        sources.Insert(last, source);
     }
 
     /// <summary>Registers the services that depend on configuration, builds the app, creates the database and maps the endpoints.</summary>

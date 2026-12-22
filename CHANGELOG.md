@@ -18,6 +18,15 @@ its own notes in [docs/release-notes](docs/release-notes).
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
   is sent unless this command runs.
+- Dashboard as a background service: `mutate-dashboard service install|uninstall|start|stop|status` registers a Windows
+  service, a systemd unit or a launchd daemon with its own settings file and an upload key; `--settings <file>` reads
+  settings from outside the program's folder.
+- `build/dashboard.sh` packs the dashboard as a self-contained program for Windows, Linux and macOS, and
+  `.github/workflows/dashboard-image.yml` builds its image for linux/amd64 and linux/arm64 and can push it to Docker Hub.
+
+### Changed
+
+- The dashboard's container image is built on .NET's chiseled Ubuntu image: 133 MB instead of 313 MB, without a shell.
 
 ## [1.0.0-preview6] - 2026-12-22
 

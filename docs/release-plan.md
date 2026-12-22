@@ -47,3 +47,4 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 | VSTest support | Run test projects that are not on Microsoft.Testing.Platform (xUnit v2, NUnit, MSTest) in VSTest's own host, kept warm. | done, on main; not on NuGet yet |
 | Kill confirmation | Rerun the failing tests of a killed mutant on the original code, to catch flaky tests. From Walker. | done, on main; not on NuGet yet |
 | Suggested tests for survivors | An opt-in step that asks an LLM to propose a test that would kill a surviving mutant. From JitTest. | done, on main; not on NuGet yet: `report suggest-tests` |
+| Dashboard as a service and container | `mutate-dashboard service install` (Windows service, systemd, launchd), stand-alone archives, and a smaller image for amd64 and arm64 that a workflow can push to Docker Hub. Asked for on its own. | done, local; Windows and macOS not run on a real machine yet, nothing published |

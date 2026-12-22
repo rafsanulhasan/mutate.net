@@ -12,7 +12,112 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 
 ## Run it
 
-### With dotnet
+| | Best for | Starts with the machine |
+| --- | --- | --- |
+| [Background service](#as-a-background-service) | A Windows, Linux or macOS machine without Docker | Yes |
+| [Container](#as-a-container) | A server or cluster that runs containers | With `--restart unless-stopped` |
+| [From source](#from-source) | Trying it out, working on it | No |
+
+### As a background service
+
+`mutate-dashboard` is one program that needs no .NET on the machine, and it registers itself with the system's own
+service manager: a Windows service, a systemd unit or a launchd daemon, always named `mutate-dashboard`.
+
+`build/dashboard.sh` packs it for each platform (`artifacts/dashboard/mutate-dashboard-<version>-<rid>.zip` or
+`.tar.gz`). Unpack it in a folder that only administrators can write to, then install the service, from an elevated
+terminal on Windows:
+
+```powershell
+& "C:\Program Files\mutate-dashboard\mutate-dashboard.exe" service install
+```
+
+or with sudo on Linux and macOS:
+
+```bash
+sudo /opt/mutate-dashboard/mutate-dashboard service install
+```
+
+```text
+mutate-dashboard is installed: http://localhost:5080
+  Settings: /etc/mutate-dashboard/settings.json
+  Reports:  /var/lib/mutate-dashboard/dashboard.db
+  Upload key (shown only now; MUTATE_DASHBOARD_API_KEY for uploads): 9fa51642cfe2...
+mutate-dashboard is started.
+```
+
+The first install makes an upload key and shows it once; the settings file keeps only its hash. The dashboard listens
+on this machine only. To let others reach it, choose the address (and open the port in the firewall):
+
+```bash
+sudo mutate-dashboard service install --urls http://0.0.0.0:5080
+```
+
+| Command | What it does |
+| --- | --- |
+| `service install [--urls <urls>] [--no-start]` | Registers and starts the service. Run it again after an upgrade, or to change the address: settings, keys and reports are kept. |
+| `service uninstall [--purge]` | Removes the service. `--purge` also deletes its settings and every report. |
+| `service start`, `service stop` | Starts or stops it. |
+| `service status` | Exit code 0: running, 3: stopped, 4: not installed. Needs no administrator rights. |
+
+`uninstall` and `stop` succeed when there is nothing to do, and nothing ever asks a question, so installers can call
+them. Without a service manager (in a container, for example) `install` and `start` exit with code 5.
+
+| | Windows | Linux (systemd) | macOS |
+| --- | --- | --- | --- |
+| Settings | `%ProgramData%\mutate-dashboard\settings.json` | `/etc/mutate-dashboard/settings.json` | `/Library/Application Support/mutate-dashboard/settings.json` |
+| Reports | `%ProgramData%\mutate-dashboard\data` | `/var/lib/mutate-dashboard` | `/Library/Application Support/mutate-dashboard/data` |
+| Runs as | `NT SERVICE\mutate-dashboard`, its own virtual account | `mutate-dashboard`, a system user made for it | `_www` |
+| Log | Event log, Application, source `mutate-dashboard` (warnings and errors) | `journalctl -u mutate-dashboard` | `/Library/Logs/mutate-dashboard/dashboard.log` |
+| After a crash | Restarted | Restarted | Restarted |
+
+The settings file takes everything under [Configuration](#configuration), plus `Urls`. After changing it, run
+`service stop` and `service start`. To upgrade, stop the service, replace the program's files and run `service install`
+again. On Linux the unit may write only to `/var/lib/mutate-dashboard`; to keep the reports elsewhere, add the folder to
+`ReadWritePaths` with `systemctl edit mutate-dashboard`. Ports below 1024 need a reverse proxy in front on Linux and macOS.
+
+The systemd service is tested on Ubuntu 24.04. The Windows service and the launchd daemon have unit tests, but have not
+been run on a real machine yet.
+
+### As a container
+
+Build from the repository root (the image needs `Directory.Build.props` and `src/Mutate.Core`):
+
+```bash
+docker build -f src/Mutate.Dashboard/Dockerfile -t mutate-dashboard .
+docker run -d --name mutate-dashboard --restart unless-stopped -p 8080:8080 \
+  -v mutate-dashboard:/data \
+  -e Dashboard__ApiKeys=<key> \
+  mutate-dashboard
+```
+
+or with Compose:
+
+```yaml
+services:
+  dashboard:
+    image: mutate-dashboard
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    environment:
+      Dashboard__ApiKeys: ${MUTATE_DASHBOARD_API_KEY:?set a key}
+    volumes: ["reports:/data"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+volumes:
+  reports:
+```
+
+The image listens on port 8080, keeps the database in the `/data` volume (`/data/dashboard.db`) and has a health check
+(`GET /health`). It is built on .NET's chiseled Ubuntu image: it runs as a non-root user (1654), has no shell or
+package manager, and works with a read-only file system and no capabilities. A folder mounted on `/data` instead of a
+volume must be writable by user 1654. Back up the volume to back up every report.
+
+For linux/amd64 and linux/arm64 in one image: `docker buildx build --platform linux/amd64,linux/arm64 ...`; it needs no
+emulation. The [Dashboard workflow](../.github/workflows/dashboard-image.yml) does that and pushes to Docker Hub once
+the repository has a Docker Hub account and token configured.
+
+### From source
 
 Needs the .NET 11 SDK (the repository's `global.json`).
 
@@ -21,36 +126,18 @@ export Dashboard__ApiKeys="$(openssl rand -hex 24)"   # keep it: CI needs it to 
 dotnet run --project src/Mutate.Dashboard -c Release --urls http://0.0.0.0:5000
 ```
 
-Reports go to `src/Mutate.Dashboard/data/dashboard.db` unless `Dashboard__Database` points elsewhere. To run a
-build instead of the source:
+Reports go to `src/Mutate.Dashboard/data/dashboard.db` unless `Dashboard__Database` points elsewhere.
 
-```bash
-dotnet publish src/Mutate.Dashboard -c Release -o /opt/mutate-dashboard
-cd /opt/mutate-dashboard && Dashboard__ApiKeys=<key> ASPNETCORE_URLS=http://0.0.0.0:5000 ./mutate-dashboard
-```
-
-### With Docker
-
-Build from the repository root (the image needs `Directory.Build.props` and `src/Mutate.Core`):
-
-```bash
-docker build -f src/Mutate.Dashboard/Dockerfile -t mutate-dashboard .
-docker run -d --name mutate-dashboard -p 8080:8080 \
-  -v mutate-dashboard:/data \
-  -e Dashboard__ApiKeys=<key> \
-  mutate-dashboard
-```
-
-The image listens on port 8080, runs as a non-root user, keeps the database in the `/data` volume
-(`/data/dashboard.db`) and has a health check (`GET /health`). Back up the volume to back up every report.
+### Behind a reverse proxy
 
 Behind a reverse proxy that terminates TLS, set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` so the links the
 dashboard writes (the upload answer, the badge snippet) use the public `https://` address.
 
 ## Configuration
 
-Settings live in the `Dashboard` section of `appsettings.json`, or in environment variables named
-`Dashboard__<Setting>` (two underscores for each level).
+Settings live in the `Dashboard` section of `appsettings.json`, in a file named with `--settings <file>` (which wins over
+`appsettings.json`; the service's `settings.json` is one), or in environment variables named `Dashboard__<Setting>` (two
+underscores for each level), which win over both.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -83,7 +170,7 @@ compared with every configured hash in constant time. To keep the key itself out
 its hash instead, written `sha256:<64 hex digits>`:
 
 ```bash
-dotnet run --project src/Mutate.Dashboard -- hash-key <key>      # or: printf %s '<key>' | sha256sum
+mutate-dashboard hash-key <key>      # or: printf %s '<key>' | sha256sum
 ```
 
 A global key works for every project; a project key only for its project (compared without regard to case).
