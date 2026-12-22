@@ -16,6 +16,9 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
     // Wait between looks at a service that is starting or stopping.
     internal TimeSpan PollInterval { get; init; } = TimeSpan.FromMilliseconds(250);
 
+    // How long a started service must stay up. Windows calls it running before it listens, so a port in use shows only then.
+    internal TimeSpan SettleTime { get; init; } = TimeSpan.FromSeconds(2);
+
     public ServiceState GetState() => QueryState() switch
     {
         null => ServiceState.NotInstalled,
@@ -57,6 +60,15 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
     {
         runner.Check("sc.exe", "start", Name);
         WaitFor(4, "start");
+        var watch = Stopwatch.StartNew();
+        while (watch.Elapsed < SettleTime)
+        {
+            Thread.Sleep(PollInterval);
+            if (QueryState() != 4)
+            {
+                throw Failed("start");
+            }
+        }
     }
 
     public void Stop()
@@ -89,12 +101,15 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
             // Stopped again while starting: it failed.
             if ((state == 4 && now == 1) || watch.Elapsed > s_timeout)
             {
-                throw new ServiceException($"The service did not {verb}. Look in the Windows event log (Application, source {Name}).");
+                throw Failed(verb);
             }
 
             Thread.Sleep(PollInterval);
         }
     }
+
+    private static ServiceException Failed(string verb) =>
+        new($"The service did not {verb}. Look in the Windows event log (Application, sources {Name} and .NET Runtime).");
 
     // The number after STATE (1 stopped, 2 starting, 3 stopping, 4 running): the words around it can be translated.
     private int? QueryState()

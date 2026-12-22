@@ -158,9 +158,14 @@ internal static class ServiceCommand
             output.WriteLine($"{ServiceName} is removed.");
         }
 
-        string[] folders = [.. new[] { manager.Paths.SettingsDirectory, manager.Paths.DataDirectory }.Distinct().Where(Directory.Exists)];
-        foreach (string folder in folders)
+        foreach (string folder in new[] { manager.Paths.SettingsDirectory, manager.Paths.DataDirectory })
         {
+            // On Windows and macOS the data is inside the settings folder, and gone with it.
+            if (!Directory.Exists(folder))
+            {
+                continue;
+            }
+
             if (purge)
             {
                 Directory.Delete(folder, recursive: true);

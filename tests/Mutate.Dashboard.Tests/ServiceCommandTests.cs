@@ -77,6 +77,16 @@ public sealed class ServiceCommandTests : IDisposable
         Assert.Equal(kept, Directory.Exists(manager.Paths.DataDirectory));
     }
 
+    [Fact]
+    public void Purge_deletes_data_that_is_inside_the_settings_folder()
+    {
+        var manager = new FakeManager(_root) { Paths = new(Path.Combine(_root, "all"), Path.Combine(_root, "all", "data")) };
+        Run(manager, "install");
+
+        Assert.Equal(0, Run(manager, "uninstall", "--purge").ExitCode);
+        Assert.False(Directory.Exists(manager.Paths.SettingsDirectory));
+    }
+
     [Theory]
     [InlineData("uninstall", 0)]
     [InlineData("stop", 0)]
@@ -136,7 +146,7 @@ public sealed class ServiceCommandTests : IDisposable
         manager.Install("/opt/my 100% tools/mutate-dashboard");
 
         string unit = File.ReadAllText(Path.Combine(_root, "etc/systemd/system/mutate-dashboard.service"));
-        Assert.Contains($"ExecStart=\"/opt/my 100%% tools/mutate-dashboard\" --settings \"{manager.Paths.SettingsFile}\"", unit, StringComparison.Ordinal);
+        Assert.Contains($"ExecStart=\"/opt/my 100%% tools/mutate-dashboard\" --settings \"{manager.Paths.SettingsFile.Replace("\\", "\\\\", StringComparison.Ordinal)}\"", unit, StringComparison.Ordinal);
         Assert.Contains("User=mutate-dashboard", unit, StringComparison.Ordinal);
         Assert.Equal(["systemctl daemon-reload", "systemctl enable --quiet mutate-dashboard.service"], runner.Calls[^2..]);
         Assert.Equal(ServiceState.Running, manager.GetState());
@@ -196,6 +206,16 @@ public sealed class ServiceCommandTests : IDisposable
     }
 
     [Fact]
+    public void Windows_reports_a_service_that_stops_right_after_it_started()
+    {
+        var states = new Queue<int>([4, 4, 1]);
+        var runner = new FakeRunner { Query = () => (0, Query(states.Dequeue(), "STATE")) };
+        var manager = new WindowsServiceManager(runner, _root) { PollInterval = TimeSpan.Zero, SettleTime = TimeSpan.FromMinutes(1) };
+
+        Assert.Contains("did not start", Assert.Throws<ServiceException>(manager.Start).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_settings_file_wins_over_the_defaults_and_loses_to_the_command_line()
     {
         string file = Path.Combine(_root, "settings.json");
@@ -233,7 +253,7 @@ public sealed class ServiceCommandTests : IDisposable
 
         public string? StartError { get; init; }
 
-        public ServicePaths Paths { get; } = new(Path.Combine(root, "settings"), Path.Combine(root, "data"));
+        public ServicePaths Paths { get; init; } = new(Path.Combine(root, "settings"), Path.Combine(root, "data"));
 
         public ServiceState GetState() => State;
 
@@ -258,13 +278,16 @@ public sealed class ServiceCommandTests : IDisposable
     {
         public Dictionary<string, (int ExitCode, string Output)> Answers { get; } = [];
 
+        /// <summary>Answers 'sc.exe query', for a state that changes.</summary>
+        public Func<(int ExitCode, string Output)>? Query { get; init; }
+
         public List<string> Calls { get; } = [];
 
         public (int ExitCode, string Output) Run(string file, params string[] args)
         {
             string call = $"{file} {string.Join(' ', args)}";
             Calls.Add(call);
-            return Answers.GetValueOrDefault(call);
+            return Query is not null && args[0] == "query" ? Query() : Answers.GetValueOrDefault(call);
         }
     }
 }
