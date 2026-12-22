@@ -51,6 +51,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   has: random, model-based, metamorphic, specification, parallel, equality, regression and performance.
   `--exclude-mutator property.*` turns them off. Test projects with parallel or performance tests get a mutant time
   limit of 30 s instead of 5 s unless `--timeout-ms` is set.
+- Mutators for architecture tests (C#): 13 `arch.*` mutators (6 by default, 7 with `--mutator-profile strong`) break
+  the design rules that NetArchTest and ArchUnitNET tests check: dependencies between layers, projects and packages,
+  sealed, internal, names, namespaces, immutability, attributes. Each is a changed copy of the original assembly that
+  only the architecture tests run against. `--architecture-tests` (`architectureTests`) names further such tests.
 
 ### Changed
 
@@ -71,6 +75,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 - F# projects are type-checked before they are mutated: changes that would not compile (`-` on strings) are no longer
   tried, which saves a second compile, and expressions over several lines and the holes of interpolated strings are
   mutated.
+
+### Fixed
+
+- Architecture tests run against the original assembly. A rule over every type of the assembly saw mutate.net's own
+  types and stopped the run ("Tests fail without any mutant active").
 
 ## [1.0.0-preview6] - 2026-12-22
 

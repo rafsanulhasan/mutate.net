@@ -102,7 +102,7 @@ public static class MutationEngine
     private static readonly Lazy<string> s_propertyRuntimeSource = new(() => LoadRuntimeSource(PropertyRuntimeResourceName));
 
     /// <summary>Every mutator id the engine knows.</summary>
-    public static IReadOnlyList<MutatorDescriptor> Mutators { get; } = [.. MutatorCatalog.Default.Descriptors, .. IlMutators.Descriptors];
+    public static IReadOnlyList<MutatorDescriptor> Mutators { get; } = [.. MutatorCatalog.Default.Descriptors, .. IlMutators.Descriptors, .. Architecture.ArchitectureMutators.Descriptors];
 
     /// <summary>Every equivalent-mutant filter: mutants they prove unable to change behaviour are not placed.</summary>
     public static IReadOnlyList<MutatorDescriptor> EquivalentFilters => Equivalence.EquivalentMutantFilters.Descriptors;

@@ -358,6 +358,34 @@ What each one downloads and takes on disk (x64):
 | apt, C# only | 49 MB | 149 MB |
 | apt or npm, JavaScript/TypeScript only | 34 MB, 48 MB | 106 MB |
 
+## Architecture mutants
+
+What the `arch.*` mutants of [architecture tests](architecture-tests.md) cost. **Not the machine above:** a cloud
+container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, 2026-12-22, a local Release build of preview7 with
+`--no-result-cache` and 4 test hosts. `samples/Architecture`: the `Shop` project (a 7 KB assembly) with the 11 tests of
+`Shop.Tests` (xUnit v3, NetArchTest and ArchUnitNET), median of 3 runs. Stryker.NET ran once, with
+`--test-runner mtp --mutation-level Complete`.
+
+| Run | Mutants | Of them `arch.*` | Killed | Wall time | Mutant phase |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| mutate.net, `--exclude-mutator arch.*` | 14 | 0 | 11 | 4.5 s | 0.26 s |
+| mutate.net, default profile | 29 | 15 | 18 | 9.2 s | 4.9 s |
+| mutate.net, `--mutator-profile strong` | 46 | 32 | 27 | 10.7 s | 6.5 s |
+| Stryker.NET 5.2.0 | 13 | 0 | 8 | 10.6 s | |
+
+On a larger assembly, `src/Mutate.CSharp` (389 KB) with a test project of two NetArchTest rules, only `arch.*` mutants
+on, one run each:
+
+| Profile | `arch.*` mutants | Killed | Finding them | Mutant phase | Per mutant |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| default | 60 | 2 | 0.23 s | 15.9 s | 0.27 s |
+| strong | 75 | 2 | 0.24 s | 19.2 s | 0.26 s |
+
+- **Per mutant** is the mutant phase divided by the mutants, so with 4 test processes at once. Each needs a process of
+  its own; an ordinary mutant reuses a warm one.
+- Only 2 of 60 are killed in the second table because two rules check very little. That is what the mutants are for.
+- Every other mutant phase on this page is without `arch.*` mutants: a project without architecture tests gets none.
+
 ## C# phases (`dotnet mutate`, in-process CPU and allocations)
 
 | Phase | Calculator, MSBuild load | Calculator, cached inputs | Mutate.Core | Mutate.CSharp |

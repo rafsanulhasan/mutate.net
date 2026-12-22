@@ -43,6 +43,7 @@ internal sealed class CommandLine
         ["--since"] = "--since",
         ["--property-seed"] = "--property-seed",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
+        ["--architecture-tests"] = "--architecture-tests",
         ["--incremental-file"] = "--incremental-file",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",
         ["--language"] = "--language",

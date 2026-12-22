@@ -327,7 +327,7 @@ internal static partial class MutantGenerator
     private static partial Regex SuppressionPattern();
 
     /// <summary>Maps a (0-based) line to the mutator patterns disabled on it; null means all mutators.</summary>
-    private static Dictionary<int, string[]?> ReadSuppressions(SyntaxNode root, SyntaxTree tree)
+    internal static Dictionary<int, string[]?> ReadSuppressions(SyntaxNode root, SyntaxTree tree)
     {
         var map = new Dictionary<int, string[]?>();
         foreach (SyntaxTrivia trivia in root.DescendantTrivia())
@@ -351,7 +351,7 @@ internal static partial class MutantGenerator
         return map;
     }
 
-    private static bool IsSuppressed(Dictionary<int, string[]?> suppressions, SyntaxTree tree, SyntaxNode node, string mutatorId)
+    internal static bool IsSuppressed(Dictionary<int, string[]?> suppressions, SyntaxTree tree, SyntaxNode node, string mutatorId)
     {
         if (suppressions.Count == 0)
         {

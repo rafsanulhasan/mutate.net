@@ -164,6 +164,12 @@ public sealed class MutateConfig
     /// </summary>
     public JsonElement? PropertySeed { get; set; }
 
+    /// <summary>
+    /// C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain
+    /// reflection, say), in the syntax of <see cref="TestFilter"/>.
+    /// </summary>
+    public string? ArchitectureTests { get; set; }
+
     /// <summary>Where the dashboard reporter uploads the report.</summary>
     public DashboardConfig? Dashboard { get; set; }
 

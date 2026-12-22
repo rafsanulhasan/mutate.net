@@ -298,7 +298,7 @@ public static class MutantScheduler
                 job.Mutant.StatusReason = result.Status switch
                 {
                     MutantStatus.Timeout => result.Reason ?? $"Did not finish within {limit.TotalMilliseconds:0} ms.",
-                    MutantStatus.RuntimeError => "The test host failed without reporting a test result.",
+                    MutantStatus.RuntimeError => result.Reason ?? "The test host failed without reporting a test result.",
                     _ => null,
                 };
                 options.Cache?.Record(job.Mutant, job.Covering);
