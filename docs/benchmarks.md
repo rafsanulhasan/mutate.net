@@ -402,3 +402,39 @@ almost empty database. Memory is the resident set right after that.
 | systemd service (self-contained, linux-x64) | 107 MB unpacked, 48 MB as `.tar.gz` | 478 ms (`service start`) | 78 MB |
 | Windows service (self-contained, win-x64), on a Windows 11 PC | 113 MB unpacked, 49 MB as `.zip` | 451 ms, median of 5; `service start` then waits 2 s more | 62 MB working set |
 | Container (linux/amd64) | 133 MB (313 MB in preview6) | 546 ms (`docker run`) | 78 MB |
+
+## TUnit and faster test requests (preview7)
+
+Measured 2026-12-22 in a cloud container (4 vCPUs, 2.1 GHz Xeon, Ubuntu 24.04, .NET SDK 11.0.101), not on the machine
+above. "This branch" is a Release build of the TUnit branch and "main" one of the commit it started from (b727f7d). One
+run at a time through `bench/measure_run.py`, the tools taking turns, each run from clean build output with `--no-cache
+--no-result-cache`; medians of 5 runs after a warm-up unless a row says otherwise. Raw runs:
+`bench/results/2026-12-22-tunit-linux.jsonl`.
+
+`samples/TUnit`, TUnit 1.95.10. preview6 stops when a project has an `[Explicit]` test that fails, so the first three
+rows are a copy without the sample's three:
+
+| Project | Tool | Mutants tested | Killed or timed out | Wall time | CPU time | Peak memory | vs Stryker.NET |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TUnit/Orders (14 tests) | **mutate.net, this branch** | 41 | 37 | **8.3 s** | 18.9 s | 835 MB | **1.4×** |
+| TUnit/Orders | mutate.net 1.0.0-preview6 | 41 | 37 | 8.9 s | 20.0 s | 886 MB | 1.3× |
+| TUnit/Orders | Stryker.NET 5.2.0, MTP runner | 29 | 25 | 11.5 s | 15.7 s | 389 MB | |
+| TUnit/Orders with its `[Explicit]` tests | **mutate.net, this branch** (1 run) | 41 | 37 | **8.4 s** | 18.5 s | 841 MB | **1.4×** |
+| TUnit/Orders with its `[Explicit]` tests | mutate.net 1.0.0-preview6 | stops: "Tests fail without any mutant active" | | failed | | | |
+| TUnit/Orders with its `[Explicit]` tests | Stryker.NET 5.2.0, MTP runner (1 run) | 31 | 26 | 11.5 s | 15.3 s | 394 MB | |
+
+What the [40 ms per test request](performance.md#delayed-acknowledgements-on-linux) saved, on xUnit v3 projects. The
+time per mutant is host time; a run has several hosts:
+
+| Project | Build | Runs | Wall time | Hosts | Per surviving mutant | Per killed mutant | Peak memory |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator (7 tests) | main | 5 | 6.6 s | 4 | 42 ms | 61 ms | 612 MB |
+| Calculator | this branch | 5 | 6.6 s | 4 | 7 ms | 29 ms | 610 MB |
+| Mutate.Core (176 tests) | main | 3 | 50.6 s | 8 | 112 ms | 64 ms | 2.30 GB |
+| Mutate.Core | this branch | 3 | 52.1 s | 6 | 73 ms | 42 ms | 1.85 GB |
+| Mutate.Core, `--concurrency 4` | main | 2 | 71.9 s | 4 | | | |
+| Mutate.Core, `--concurrency 4` | this branch | 2 | 54.5 s | 4 | | | |
+| Bank.Application (368 tests) | main | 2 | 195.7 s | auto | 1,023 ms | 120 ms | 2.03 GB |
+| Bank.Application | this branch | 2 | 195.7 s | auto | 1,005 ms | 100 ms | 1.90 GB |
+
+With the automatic host count, whole runs did not get faster. The differences above are within what runs vary by.

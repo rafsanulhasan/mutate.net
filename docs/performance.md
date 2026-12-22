@@ -331,3 +331,24 @@ The app inside is portable IL, compiled once, so an arm64 image is built on an a
 The stand-alone program is a single file but not trimmed or compressed: compressing it would shrink its 106 MB on disk
 but adds decompression to every start, and the archives it ships in are compressed already. Its start time, memory and
 size are in [benchmarks.md](benchmarks.md#the-dashboard).
+
+## Delayed acknowledgements on Linux
+
+Every run request to a Microsoft.Testing.Platform host took 40 ms more than its tests on Linux, whatever the framework
+(found with TUnit, 2026-12-22). A host writes each message as two small packets, the header and the body. Its socket
+holds the second back until the first is acknowledged (Nagle's algorithm), and Linux delays an acknowledgement by
+40 ms when the receiver has nothing to send. The host's end is Microsoft.Testing.Platform's code, so mutate.net changes its own: it
+asks for immediate acknowledgements (`TCP_QUICKACK`) with each request and again with each update that arrives
+(`src/Mutate.Mtp/QuickAck.cs`), because the kernel drops the setting on its own. Windows, macOS and
+VSTest hosts are unchanged, and were not measured.
+
+- **Per request**: a surviving mutant on Calculator went from 42 ms to 7 ms of host time, and killed mutants on Mutate.Core
+  from 64 ms to 42 ms.
+- **Fixed host count**: Mutate.Core with `--concurrency 4` went from 71.9 s to 54.5 s, 1.3 times as fast.
+- **Automatic host count**: no faster. The wait left the cores idle, and the coverage pass answered that with more
+  hosts: on Mutate.Core it saw 50% of the cores busy and went from 4 hosts to 8. It now sees 78% and starts 6, for the
+  same wall time (about 50 s) with 1.85 GB of memory instead of 2.30 GB. The cores are the limit either way.
+- **Slow tests**: on Bank a survivor takes a second, so 40 ms does not show (195.7 s before and after).
+
+TUnit hosts also wrote an HTML and a JSON report after every request; those are switched off. The numbers are in
+[benchmarks.md](benchmarks.md#tunit-and-faster-test-requests-preview7).

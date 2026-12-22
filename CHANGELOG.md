@@ -37,6 +37,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   models: 73% fewer tokens than `mutate-report.json` on a report of 2,623 mutants.
 - `pdf` reporter: `mutate-report.pdf`, an A4 report with the score against the thresholds, a table of files and every
   undetected mutant as a before and after. No new package: the writer is part of the tool.
+- TUnit support, tested with TUnit 1.95: `[Explicit]` tests are left out as in a normal TUnit run (one of them used to
+  stop the whole run as a failing test), `--test-filter` matches the class name without its constructor arguments,
+  a mutant that fails only the test another one depends on (`[DependsOn]`) is killed, and TUnit's HTML, JSON, JUnit and
+  GitHub reports are switched off in test hosts.
 
 ### Changed
 
@@ -44,6 +48,13 @@ its own notes in [docs/release-notes](docs/release-notes).
   `step_definitions/`, `features/support/`, `features/steps/`, `*Spec.*`, `*_test.*`, `*-spec.*`, `*.conf.*`,
   `.mocharc.*` and `cucumber.{js,mjs,cjs}`.
 - The dashboard's container image is built on .NET's chiseled Ubuntu image: 133 MB instead of 313 MB, without a shell.
+- Test hosts on Microsoft.Testing.Platform answer about 40 ms sooner per request on Linux, whatever the framework: on
+  the Calculator sample (xUnit v3) a surviving mutant takes 7 ms instead of 42 ms. With a fixed `--concurrency 4`,
+  Mutate.Core takes 54.5 s instead of 71.9 s; with the automatic host count it takes as long as before, on fewer hosts
+  and with less memory.
+- Tests on Microsoft.Testing.Platform whose display name leaves out the class (TUnit, custom display names) are
+  reported with it, and tests that still share a name are numbered (`Adds #2`), so the result cache can tell them
+  apart. Cached verdicts that such tests cover run once more.
 
 ## [1.0.0-preview6] - 2026-12-22
 

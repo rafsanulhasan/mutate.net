@@ -32,9 +32,12 @@ public sealed record DiscoveredTest(
 
     /// <summary>
     /// The name in reports and in the result cache, which must tell the tests of a project apart: the display name,
-    /// with the class in front when the framework's display name leaves it out and the platform is VSTest.
+    /// with the class in front when the framework's display name leaves it out.
     /// </summary>
     public string ReportName { get; init; } = DisplayName;
+
+    /// <summary>The method with its parameter types, <c>Adds(System.Int32,System.Int32)</c>, as MTP reports it.</summary>
+    internal string? MethodSignature { get; init; }
 
     /// <summary>What a <see cref="TestFilter"/> sees of the test.</summary>
     public TestInfo ToTestInfo() => new(FullyQualifiedName, DisplayName, Traits ?? [], ClassName, MethodName);
@@ -44,13 +47,35 @@ public sealed record DiscoveredTest(
     {
         IReadOnlyDictionary<string, object?> properties = node.Node;
         string? type = properties.TryGetValue("location.type", out object? t) ? t as string : null;
-        string? method = properties.TryGetValue("location.method", out object? m) ? m as string : null;
+        string? signature = properties.TryGetValue("location.method", out object? m) ? m as string : null;
+        string? method = signature;
         if (method is not null && method.IndexOf('(', StringComparison.Ordinal) is int paren and > 0)
         {
             method = method[..paren];
         }
 
-        return new DiscoveredTest(uid, node.DisplayName ?? uid, node.FilePath, node.LineStart, node.LineEnd, type, method, ReadTraits(properties));
+        // TUnit puts the arguments of the class behind its name: "Shop.Tests.CartTests(3)".
+        string? className = type is not null && type.EndsWith(')') && type.IndexOf('(', StringComparison.Ordinal) is int open and > 0 ? type[..open] : type;
+        string displayName = node.DisplayName ?? uid;
+        return new DiscoveredTest(uid, displayName, node.FilePath, node.LineStart, node.LineEnd, className, method, ReadTraits(properties))
+        {
+            ReportName = className is null || displayName.StartsWith(className, StringComparison.Ordinal) ? displayName : $"{type}.{displayName}",
+            MethodSignature = signature,
+        };
+    }
+
+    /// <summary>
+    /// Numbers the tests that share a report name (a repeated test, data rows that print alike), in the order given:
+    /// <c>Adds</c>, <c>Adds #2</c>.
+    /// </summary>
+    internal static IReadOnlyList<DiscoveredTest> WithUniqueReportNames(IEnumerable<DiscoveredTest> tests)
+    {
+        var seen = new Dictionary<string, int>(StringComparer.Ordinal);
+        return [.. tests.Select(t =>
+        {
+            int number = seen[t.ReportName] = seen.GetValueOrDefault(t.ReportName) + 1;
+            return number == 1 ? t : t with { ReportName = $"{t.ReportName} #{number}" };
+        })];
     }
 
     // On the wire: "traits": [ { "Category": "Fast" }, { "Owner": "me" } ].
@@ -124,7 +149,16 @@ public sealed class HostFailedException(string message, Exception? inner = null)
 /// </summary>
 public sealed class MtpHost : TestHost
 {
+    // TUnit writes an HTML and a JSON report after every run request, and on a CI server it adds to the job's summary
+    // and uploads artifacts. Each request here is a fraction of a run, so none of that is wanted.
+    private static readonly string[] s_disabledReports =
+    [
+        "TUNIT_DISABLE_HTML_REPORTER", "TUNIT_DISABLE_JSON_REPORT", "TUNIT_DISABLE_GITHUB_REPORTER",
+        "TUNIT_DISABLE_JUNIT_REPORTER", "TUNIT_DISABLE_ARTIFACT_UPLOAD",
+    ];
+
     private readonly MtpServerClient _client;
+    private readonly QuickAck _quickAck;
     private int _requestId;
     private int _disposed;
 
@@ -132,6 +166,7 @@ public sealed class MtpHost : TestHost
         : base(page, testApplication)
     {
         _client = client;
+        _quickAck = new QuickAck(Connection(client));
         _client.TestNodesUpdated += OnTestNodesUpdated;
     }
 
@@ -156,6 +191,10 @@ public sealed class MtpHost : TestHost
         options.EnvironmentVariables["MUTATE_ACTIVE_MUTANT"] = null;
         options.EnvironmentVariables["MUTATE_CAPTURE_COVERAGE"] = null;
         options.EnvironmentVariables["DOTNET_TieredPGO"] = "0";
+        foreach (string report in s_disabledReports)
+        {
+            options.EnvironmentVariables[report] = "true";
+        }
 
         MtpServerClient client;
         try
@@ -208,7 +247,7 @@ public sealed class MtpHost : TestHost
             Gate.Release();
         }
 
-        return [.. tests.Values.OrderBy(t => t.Id, StringComparer.Ordinal)];
+        return DiscoveredTest.WithUniqueReportNames(TUnitExplicit.Exclude(TestApplication, [.. tests.Values.OrderBy(t => t.Id, StringComparer.Ordinal)]));
     }
 
     /// <inheritdoc />
@@ -219,6 +258,7 @@ public sealed class MtpHost : TestHost
         var request = new RunRequestArgs(run.Id, [.. testIds.Select(id => new TestNode { Uid = id, DisplayName = id })], GraphFilter: null);
         Task sent = Connection(_client).SendRequestAsync(JsonRpcMethods.TestingRunTests, request, cancellationToken);
         _requestId = LastRequestId(Connection(_client));
+        _quickAck.Arm();
         return Wrap(() => sent);
     }
 
@@ -307,5 +347,9 @@ public sealed class MtpHost : TestHost
 
     // Handled by the run that is current now, to the end: a failure in e can end that run and let the next one start
     // while the rest of e is still being read.
-    private void OnTestNodesUpdated(object? sender, MtpTestNodeUpdateEventArgs e) => CurrentRun?.Add(e);
+    private void OnTestNodesUpdated(object? sender, MtpTestNodeUpdateEventArgs e)
+    {
+        _quickAck.Arm();
+        CurrentRun?.Add(e);
+    }
 }

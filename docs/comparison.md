@@ -132,6 +132,29 @@ local `preview7-js-runners` branch, no caches, StrykerJS with `perTest` coverage
 - **Jasmine 7** is newer than what StrykerJS's Jasmine runner asks for (below 7), but it ran.
 - preview6 has none of these runners.
 
+### TUnit (preview7)
+
+`samples/TUnit` (TUnit 1.95.10), measured on 2026-12-22 on another 4 vCPU container (2.1 GHz Xeon) with a local build that
+includes the TUnit work, so not comparable with the table above. Medians of 5 runs after a warm-up unless noted. The first
+three rows are a copy of the sample without its `[Explicit]` tests, which preview6 cannot run.
+
+| Project | Tool | Mutants tested | Killed or timed out | Wall time | CPU time | Peak memory | vs Stryker.NET |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| TUnit/Orders (14 tests) | **mutate.net, this branch** | 41 | 37 | **8.3 s** | 18.9 s | 835 MB | **1.4×** |
+| TUnit/Orders | mutate.net 1.0.0-preview6 | 41 | 37 | 8.9 s | 20.0 s | 886 MB | 1.3× |
+| TUnit/Orders | Stryker.NET 5.2.0, MTP runner | 29 | 25 | 11.5 s | 15.7 s | 389 MB | |
+| TUnit/Orders with its `[Explicit]` tests | **mutate.net, this branch** (1 run) | 41 | 37 | **8.4 s** | 18.5 s | 841 MB | **1.4×** |
+| TUnit/Orders with its `[Explicit]` tests | mutate.net 1.0.0-preview6 | stops: "Tests fail without any mutant active" | | failed | | | |
+| TUnit/Orders with its `[Explicit]` tests | Stryker.NET 5.2.0, MTP runner (1 run) | 31 | 26 | 11.5 s | 15.3 s | 394 MB | |
+
+- **mutate.net leaves `[Explicit]` tests out**, as a normal TUnit run does. Stryker.NET tested two more mutants when the
+  sample had them.
+- **The same work took 40 ms off every test request on Linux.** It shortens runs with a fixed `--concurrency` (Mutate.Core at
+  4 hosts: 54.5 s, before 71.9 s), not the default runs in the table above. See
+  [performance.md](performance.md#delayed-acknowledgements-on-linux).
+- stryker-netx, Walker, StrykerRunner and Faultify drive VSTest only, and TUnit runs on Microsoft.Testing.Platform only,
+  so they cannot run these projects. FrameShift was not tried.
+
 ### C#, preview3 and preview5
 
 | Project | Tool | Mutants | Killed | Wall time | CPU time | Peak memory | Processes |
@@ -263,6 +286,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | TypeScript type check | `--ts-checker` (preview6) | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | No | No | No | No |
 | Install | .NET tool; also winget, apt, Homebrew and npm packages with a choice of languages (preview7, built but not published yet) | .NET tool | npm | .NET tool | .NET tool | .NET tool |
+| TUnit projects | Yes; `[Explicit]` tests left out (preview7) | Yes, with `--test-runner mtp` | n/a | No (VSTest only) | Not tried | No (VSTest only) |
 
 ## Mutators
 

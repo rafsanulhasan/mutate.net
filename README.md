@@ -169,6 +169,18 @@ dotnet mutate --project web/package.json --test-command "npm run test:unit"     
 All but Tap and the test command keep their processes warm between mutants and have per-test coverage. Versions,
 mutate.json names and limits: [docs/javascript-test-runners.md](docs/javascript-test-runners.md).
 
+### TUnit projects
+
+TUnit projects need no option either. Tests marked `[Explicit]` are left out, as in a normal TUnit run. A test runs
+together with the tests it depends on (`[DependsOn]`), and a mutant that fails one of those is killed. TUnit's own
+HTML, JSON, JUnit and GitHub reports are switched off while mutants run. On the sample below (14 tests) a run takes
+8.3 s, and 11.5 s with Stryker.NET 5.2.0; see [docs/benchmarks.md](docs/benchmarks.md#tunit-and-faster-test-requests-preview7).
+
+```powershell
+cd samples/TUnit
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Orders
+```
+
 ### Choosing tests
 
 `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -674,7 +686,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and Tap (`*-calculator`), a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
+| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and Tap (`*-calculator`), a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`) and one with a TUnit project (`TUnit`), used for end-to-end runs |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, .deb, Homebrew, npm and winget packages) |
 | `docs/spikes/` | Milestone 0 spike notes |
 
