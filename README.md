@@ -3,14 +3,15 @@
 A fast mutation testing tool for .NET (C# and F#), JavaScript/TypeScript, Rust, Go and Python. It aims to finish a typical run several
 times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
-TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
+TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
 > **Status: 1.0.0-preview6.** mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
 > test hosts, on Microsoft.Testing.Platform (MTP; xUnit v3, MSTest, NUnit or TUnit) or, from preview7, on VSTest
 > (any framework with an adapter, such as xUnit v2, NUnit and MSTest). It finds out by itself which one a project uses.
-> JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
+> JavaScript and TypeScript projects run on warm Vitest or Jest processes or, from preview7, on
+> Mocha, Jasmine, Karma, Cucumber, Tap or any test command: point `--project` at a `package.json`.
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
@@ -84,7 +85,10 @@ dotnet mutate --incremental            # reads and updates mutate-incremental.js
 dotnet mutate --incremental --force    # retests every mutant, writes a fresh file
 ```
 
-For JavaScript or TypeScript (Node.js 20+, and Vitest 5+ or Jest 30+ in the project; `samples/jest-calculator` is the Jest twin):
+For JavaScript or TypeScript (Node.js 20+, with Vitest 5+ or Jest 30+ in the project; from preview7 also
+Mocha 8.2+, Jasmine 4+, Karma, Cucumber 9+, Tap or any test command). The runner is found from `package.json`; the
+options and limits of each are in [docs/javascript-test-runners.md](docs/javascript-test-runners.md). `samples/` has
+the same calculator for each of them:
 
 ```powershell
 cd samples/js-calculator
@@ -291,7 +295,9 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "testFilter": "Category!=Integration",
   "incremental": true,
   "incrementalFile": "mutate-incremental.json",
-  "testRunner": "vitest",
+  "testRunner": "mocha",
+  "testRunnerConfig": ".mocharc.json",
+  "testNodeArgs": ["--import tsx"],
   "jsEngine": "rust",
   "checker": "typescript",
   "pythonCoverage": "monitoring"
@@ -607,8 +613,8 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.Runtime` | The runtime switch compiled into every mutated assembly (kept C# 7.3 / netstandard2.0 compatible) |
 | `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading, IL mutation of the emitted assembly (Mono.Cecil) |
 | `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform and VSTest projects: sandbox, warm test hosts, control file |
-| `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runner (Vitest or Jest); drives the `mutate-js` engine |
-| `js/` | `mutate-js`, the Node.js engine: warm Vitest and Jest drivers, and the Babel mutators and schemata (the fallback) |
+| `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runners (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap, command); drives the `mutate-js` engine |
+| `js/` | `mutate-js`, the Node.js engine: warm drivers for the test runners, and the Babel mutators and schemata (the fallback) |
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
 | `src/Mutate.Rust` | Rust language module and test runner: copies the package, builds the tests with cargo and runs the test binaries |
 | `rust/mutate-rust-core` | The Rust engine (syn): finds the mutants of a Cargo package and writes them into its sources; shipped as `rust/native/<rid>/` |
@@ -622,7 +628,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
+| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and Tap (`*-calculator`), a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends

@@ -36,8 +36,9 @@ Without `--ignore-static`, a static mutant that something reaches runs every tes
 - **C# and F#**: a fresh test host (Microsoft.Testing.Platform) started with the mutant already active, so the
   static initializer sees it.
 - **Python**: a fresh `pytest` process instead of a warm worker.
-- **JavaScript**: the warm Vitest/Jest process imports the test files and the code under test again for every run,
-  so top-level code already sees the mutant.
+- **JavaScript**: the warm Vitest or Jest process imports the test files and the code under test again for every run,
+  so top-level code already sees the mutant. Mocha, Jasmine and Cucumber get a new worker process and Karma reloads
+  its page. With Tap and the command runner every run is a new process; they cannot tell which mutants are static.
 - **Go and Rust**: every run is a fresh process of the test binary anyway; in Go the mutant runs every test of the
   module.
 

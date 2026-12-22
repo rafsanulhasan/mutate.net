@@ -15,13 +15,16 @@ banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local
   232 s), 2.3× on a small VSTest project (9.0 s against 20.6 s) and 1.6× on the Calculator sample (10.1 s against
   16.4 s), with more mutants tested each time.
 - **preview7 is about as fast as preview6** (0.9 to 1.1× on every project). It adds features, not speed: VSTest
-  support, kill confirmation and suggested tests.
+  support, more JavaScript test runners, kill confirmation and suggested tests.
 - **Of the other C# engines, two failed on Mutate.Core** (FrameShift, stryker-netx) and Walker covered only 105
   mutants in 5 minutes. Faultify does not run on Linux and has had no release since 2021. The rest are wrappers
   around Stryker.NET, a report reader, an LLM test generator and an F#-only tool (mutate.net supports F# itself since preview6).
 - **On the JavaScript samples preview7 is 1.2× faster than StrykerJS 10.2.0 on Vitest** (3.4 s against 4.1 s) **and
   2.3× on Jest** (3.3 s against 7.5 s). preview3 was slower than StrykerJS on both, because it waited out two
   endless loops; the hit limit of preview5 (idea 1 below) fixed that.
+- **preview7 runs every test runner StrykerJS supports.** On the same sample it is 1.6× faster than StrykerJS on
+  Mocha, 1.7× on Cucumber, 2.3× on Jasmine and 3.5× on Karma, level on Tap, and slower with a plain test command
+  (19.0 s against 15.3 s), where it runs two commands at once and StrykerJS three.
 - **On the large solution preview6 was measured at 5.1× Stryker.NET** (197 s against 995 s on a generated
   banking-style solution with 368 tests and slow end-to-end tests). preview5 was only 1.6× faster there, close to
   the 1.0 to 1.5× a user measured on a real enterprise solution: too few test hosts, and kills that waited for slow
@@ -98,6 +101,36 @@ run at a time, each from a clean checkout and with no cached results. Medians of
 - **Kill confirmation** (`--confirm-kills`, off by default) took about 2 s on Mutate.Core: 1,629 kills
   confirmed, no flaky test found, 70 s for the whole run instead of 68 s (2 runs).
 - The other C# tools were not run again; their numbers are in the preview3 table.
+
+### preview7, the other JavaScript test runners
+
+The TypeScript calculator again (7 tests), once per runner, on 2026-12-22: a 4 vCPU container, Release build of the
+local `preview7-js-runners` branch, no caches, StrykerJS with `perTest` coverage and its default concurrency, median of
+5 runs after a warm-up. It is another container than the table above, so compare only within this table.
+
+| Project | Tool | Mutants tested | Killed | Wall time | CPU time | Peak memory | vs StrykerJS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| mocha-calculator, Mocha 12 | **mutate.net 1.0.0-preview7** | 36 | 28 | **1.68 s** | 3.4 s | 374 MB | **1.6×** |
+| mocha-calculator, Mocha 12 | StrykerJS 10.2.0 | 37 | 28 | 2.64 s | 6.0 s | 534 MB | |
+| jasmine-calculator, Jasmine 7 | **mutate.net 1.0.0-preview7** | 36 | 28 | **1.07 s** | 1.6 s | 368 MB | **2.3×** |
+| jasmine-calculator, Jasmine 7 | StrykerJS 10.2.0 | 37 | 28 | 2.44 s | 5.6 s | 496 MB | |
+| karma-calculator, Karma | **mutate.net 1.0.0-preview7** | 36 | 28 | **3.29 s** | 5.7 s | 2.34 GB | **3.5×** |
+| karma-calculator, Karma | StrykerJS 10.2.0 | 37 | 28 | 11.64 s | 11.5 s | 4.82 GB | |
+| cucumber-calculator, Cucumber 12 | **mutate.net 1.0.0-preview7** | 36 | 28 | **1.62 s** | 2.6 s | 395 MB | **1.7×** |
+| cucumber-calculator, Cucumber 12 | StrykerJS 10.2.0 | 37 | 28 | 2.76 s | 6.2 s | 548 MB | |
+| tap-calculator, Tap | **mutate.net 1.0.0-preview7** | 36 | 28 | **3.54 s** | 8.3 s | 347 MB | **1.0×** |
+| tap-calculator, Tap | StrykerJS 10.2.0 | 37 | 28 | 3.50 s | 9.7 s | 716 MB | |
+| mocha-calculator, command `npm test` | **mutate.net 1.0.0-preview7** | 46 | 28 | **19.0 s** | 49.8 s | 768 MB | **0.8×** |
+| mocha-calculator, command `npm test` | StrykerJS 10.2.0 | 45 | 28 | 15.3 s | 41.6 s | 960 MB | |
+
+- **The command runner is slower by default** because mutate.net runs half the cores' worth of commands at once
+  (2 here) and StrykerJS one fewer than the cores (3). With `--concurrency 3` mutate.net took 14.9 s (3 runs), about
+  the same as StrykerJS.
+- **Tap is level:** both tools start a Node.js process per test file for every mutant, and that is most of the time.
+- **Cucumber was measured on version 12.** With Cucumber 13.3.0 StrykerJS 10.2.0 stopped in its first test run here
+  ("Failed to import formatter file"), and its formatter file was empty afterwards; mutate.net runs on 13.
+- **Jasmine 7** is newer than what StrykerJS's Jasmine runner asks for (below 7), but it ran.
+- preview6 has none of these runners.
 
 ### C#, preview3 and preview5
 
@@ -182,9 +215,9 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 
 | Tool | Version, release | What it is | How it runs mutants | Test runners | Result here |
 | --- | --- | --- | --- | --- | --- |
-| **mutate.net** (`dotnet-mutate`) | 1.0.0-preview7 (local build; preview6 is the published one), Dec 2026 | Fast mutation testing for C#, F#, JS/TS, Rust, Go and Python | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest (preview7); Vitest, Jest; cargo, go test, pytest | Ran on everything |
+| **mutate.net** (`dotnet-mutate`) | 1.0.0-preview7 (local build; preview6 is the published one), Dec 2026 | Fast mutation testing for C#, F#, JS/TS, Rust, Go and Python | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest (preview7); Vitest, Jest, and from preview7 Mocha, Jasmine, Karma, Cucumber, Tap, command; cargo, go test, pytest | Ran on everything |
 | **Stryker.NET** (`dotnet-stryker`) | 5.2.0, Nov 2026 | The reference .NET tool | Mutant schemata, per-test coverage, mutation levels, since/baseline incremental | VSTest, MTP | Ran on both C# projects |
-| **StrykerJS** (`@stryker-mutator/core`) | 10.2.0 | The reference JS/TS tool | Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode | Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command | Ran on both JS samples |
+| **StrykerJS** (`@stryker-mutator/core`) | 10.2.0 | The reference JS/TS tool | Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode | Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command | Ran on every JS sample (Cucumber 12, not 13) |
 | **stryker-netx** (`dotnet-stryker-netx`) | 3.3.13, Jun 2026 | Community fork of Stryker.NET 4.14.1 for .NET 10 with `.slnx` support | Schemata; 26/43/50 mutators by `--mutation-profile`; 5 equivalent-mutant filters | VSTest only; test projects net8.0 to net10.0 | Calculator ran; Mutate.Core failed |
 | **FrameShift** (`NetEvolve.FrameShift.Execution`) | 0.29.168, Oct 2026 | Execution check for the FrameShift analyzer | Recompiles the given source files once per mutant against a built test output and reads the test host's exit code | Any (runs the test host) | Calculator ran with a workaround; Mutate.Core failed |
 | **Walker** (`Walker.Cli`) | 0.1.0-preview.3, Oct 2026 | Diff-aware mutation testing for CI and AI agents | One `dotnet build` per mutant of the changed lines; mutant and time budgets; isolated worktree; JSON for agents | VSTest only | Ran on both, with 6 operators |
