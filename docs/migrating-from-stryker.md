@@ -100,7 +100,7 @@ dotnet mutate --config ../mutate/mutate.orders.json
 
 | Stryker.NET (`stryker-config`) | mutate.json | Notes |
 | --- | --- | --- |
-| `project` | `project` | A name, looked up as Stryker does (see "Where the config's paths are read from"), then written as a path. |
+| `project` (or `project-file`) | `project` | A name, looked up as Stryker does (see "Where the config's paths are read from"), then written as a path. |
 | `test-projects`, `test-project` | `testProjects` | From the base path. Without it, the one test project in the base path, as in Stryker. Always written as paths. |
 | `solution` | (none) | Read from the base path to find `project`, then dropped. |
 | `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` line spans are dropped (the whole file is mutated). |
@@ -113,7 +113,8 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | `additional-timeout` | `timeoutMs` | Milliseconds added to every mutant's time limit. |
 | `configuration` | `msBuildProperties.Configuration` | |
 | `target-framework` | `msBuildProperties.TargetFramework` | |
-| `since.target` (or `since: true`) | `since` | `since: true` means `master`, as in Stryker. |
+| `since.target` (or `since: true`) | `since` | `since: true` means `master`, as in Stryker. `since.ignore-changes-in` is dropped. |
+| `baseline` | `incremental` | `true`; see "What does not carry over yet". |
 | `test-case-filter` | `testFilter` | The same `dotnet test --filter` syntax, also `--test-filter`/`--test-case-filter` on the command line. See below. |
 
 `ignore-mutations` names, by enum or display name, any case:
@@ -139,6 +140,7 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | `Statement` | `statement.*` |
 | `Block` | `block.*` |
 | `Conditional` | `conditional.*` |
+| `NegateConditional` | `conditional.negate` |
 | `Checked` | `checked.remove` |
 | `Regex` | `regex.*` |
 
@@ -167,9 +169,11 @@ These are dropped, each with a note:
 - `disable-bail`, `disable-mix-mutants`, `break-on-initial-test-failure`: mutate.net always
   stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.
 - `coverage-analysis`: per-test coverage is always on.
-- The dashboard (`dashboard-url`, `project-info`). `baseline` is mapped to `"incremental": true`: one portable
-  `mutate-incremental.json` replaces the per-branch baseline report; keep it per branch with a CI cache or commit it
-  (see [incremental.md](incremental.md)). Its `provider` settings are dropped.
+- The Stryker dashboard (`dashboard-url`, `project-info`). mutate.net has its own, self-hosted dashboard
+  (`dashboard.baseUrl`, `dashboard.project`, `dashboard.version`; see [dashboard.md](dashboard.md)).
+- `baseline` is mapped to `"incremental": true`: one portable `mutate-incremental.json` replaces the per-branch
+  baseline report; keep it per branch with a CI cache or commit it (see [incremental.md](incremental.md)). Its
+  `provider` settings are dropped.
 - `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see each step
   with timings.
 - `solution`: not needed to mutate one project. To mutate every project of a solution, as Stryker.NET does with

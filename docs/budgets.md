@@ -72,13 +72,14 @@ of budgeted runs covers the whole code base. On the Calculator sample, `--max-mu
 A run in which a budget left mutants untested is incomplete:
 
 - The console summary prints an `INCOMPLETE` line that names the budget and how many mutants it left. The run
-  ends with `Incomplete run: ... Exiting with code 4.`
+  ends with `The run is incomplete (...). Exiting with code 4.`
 - `mutate-report.json` has `"incomplete": true`, `"incompleteReason"` (the same text) and `"untested"` (the
   count). A complete run has `"incomplete": false` and neither of the other two fields.
 - The Markdown and HTML reports show an "Incomplete run" note.
-- The exit code is **4**. A failed run (1) and a score below `--break-at` (3) take precedence.
+- The exit code is **4**. Only a failed run (1) takes precedence; an incomplete run's score is not judged, so it
+  never exits with 3 (below `--break-at`) or 5 (`--fail-on-survivors`).
 
 A budget that covers every mutant that needs a test run leaves the run complete, with exit code 0.
 
-Budgets sit in the scheduler that every language shares, so they work the same for C#, JavaScript/TypeScript,
+Budgets sit in the scheduler that every language shares, so they work the same for C#, F#, JavaScript/TypeScript,
 Rust, Go and Python, and for solution runs, where the budget is for the whole solution.

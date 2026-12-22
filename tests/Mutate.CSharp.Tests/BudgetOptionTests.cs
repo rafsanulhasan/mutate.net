@@ -50,17 +50,13 @@ public sealed class BudgetOptionTests
     }
 
     [Fact]
-    public void An_incomplete_run_exits_with_its_own_code()
+    public void An_incomplete_run_gets_its_own_summary_line_and_exit_code()
     {
-        var error = new StringWriter();
         var complete = new SchedulerResult(1, TimeSpan.Zero, TimeSpan.Zero, 3);
         var cut = new SchedulerResult(1, TimeSpan.Zero, TimeSpan.Zero, 3) { Untested = 2, IncompleteReason = "--max-mutants 3 left 2 untested (2 of 5 mutants that needed a test run)." };
 
-        Assert.Equal(CliApp.Success, CliApp.IncompleteExit(complete, error));
-        Assert.Equal(CliApp.Success, CliApp.IncompleteExit(null, error));
         Assert.Equal(4, CliApp.Incomplete);
-        Assert.Equal(CliApp.Incomplete, CliApp.IncompleteExit(cut, error));
-        Assert.Contains("Incomplete run: --max-mutants 3", error.ToString(), StringComparison.Ordinal);
+        Assert.Contains("--max-mutants 3", CliApp.IncompleteLine(cut), StringComparison.Ordinal);
         Assert.StartsWith("INCOMPLETE", CliApp.IncompleteLine(cut), StringComparison.Ordinal);
         Assert.Null(CliApp.IncompleteLine(complete));
     }

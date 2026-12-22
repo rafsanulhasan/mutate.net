@@ -62,6 +62,7 @@ Test fingerprints per language:
 | Language | A test's fingerprint |
 | --- | --- |
 | C# | The tokens of the class that declares the test (trivia ignored), found from the source location the test framework reports ([TestFingerprints](../src/Mutate.CSharp/TestFingerprints.cs)). |
+| F# | The whole test file's text (line endings ignored): any change to an F# test file re-tests the mutants its tests cover. C# tests over an F# library are fingerprinted as above. |
 | JavaScript/TypeScript | The text of the test file. |
 | Python | The text of the test file (the part of the pytest node id before `::`). |
 | Go | The names and text of the package's `_test.go` files. |
