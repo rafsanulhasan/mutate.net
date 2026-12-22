@@ -194,7 +194,7 @@ public static class CliApp
                                         {StrykerConfig.FileName}, converted on the fly. A Stryker config's paths are
                                         read from the current folder, as Stryker.NET reads them.
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
-          -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
+          -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
                                         JavaScript, Rust, Go and Python projects run their own tests instead.
               --test-filter <expr>      C#: run only the tests this selects (alias --test-case-filter), with the syntax
                                         of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
@@ -1676,7 +1676,7 @@ public static class CliApp
     private static IReadOnlyList<string> FindTestProjects(string project, StepReporter steps)
     {
         long start = Stopwatch.GetTimestamp();
-        IReadOnlyList<string> found = TestProjects.Find(project);
+        IReadOnlyList<string> found = TestProjects.Find(project, steps.Detail);
         TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
         steps.Detail(string.Create(CultureInfo.InvariantCulture, $"found {found.Count} test project(s) in {elapsed.TotalSeconds:F1} s"));
         if (elapsed > TimeSpan.FromSeconds(1))

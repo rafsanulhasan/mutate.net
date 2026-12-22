@@ -718,7 +718,7 @@ internal static class SolutionRun
     /// One test project's runner, kept from taking the whole run down: when its tests fail with no mutant active, or
     /// its host does not start, it records why and offers no tests, so only the projects it tests are affected.
     /// </summary>
-    private sealed class IsolatedRunner(string testProject, ITestRunner inner) : ITestRunner
+    internal sealed class IsolatedRunner(string testProject, ITestRunner inner) : ITestRunner
     {
         public string TestProject { get; } = testProject;
 
@@ -750,6 +750,10 @@ internal static class SolutionRun
 
         public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
             inner.RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
+
+        // A runner whose coverage pass failed ran no mutant, so it has no verdict to doubt.
+        public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) =>
+            Failure is null ? inner.FindDoubtfulVerdictsAsync(cancellationToken) : Task.FromResult<IReadOnlyCollection<int>>([]);
 
         public ValueTask DisposeAsync() => inner.DisposeAsync();
     }

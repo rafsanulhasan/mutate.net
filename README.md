@@ -72,7 +72,7 @@ Survived:
 Report            samples/Calculator/.mutate/mutate-report.json
 ```
 
-Test projects are found automatically (the projects that reference the one being mutated) or given with
+Test projects are found automatically (the test projects that reference the one being mutated) or given with
 `--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown,stryker,toon,pdf` picks the formats;
 `stryker` writes `mutation-report.json` in Stryker's [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema),
 for any language, so Stryker's HTML viewer, dashboard and other tools can read it; `toon` and `pdf` are described

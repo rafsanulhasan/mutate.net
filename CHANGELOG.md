@@ -84,6 +84,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 - Architecture tests run against the original assembly. A rule over every type of the assembly saw mutate.net's own
   types and stopped the run ("Tests fail without any mutant active").
+- Without `--test-project`, a project that references the mutated one but holds no tests is no longer run as a test
+  project, which ended the run with "did not start in server mode".
+- `--solution` runs test the kills of a broken warm host again at the end, as project runs do.
 
 ## [1.0.0-preview6] - 2026-12-22
 

@@ -8,7 +8,7 @@ cd samples/fsharp-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Calculator
 ```
 
-Point `--project` at the `.fsproj` (or its folder). Test projects are found as for C# (the projects, `.csproj` or
+Point `--project` at the `.fsproj` (or its folder). Test projects are found as for C# (the test projects, `.csproj` or
 `.fsproj`, that reference it) or given with `--test-project`; they run on MTP (xUnit v3, MSTest, NUnit or TUnit
 with their MTP runner) or on VSTest. A C# test project over an F# library works too. Starting from the test project's folder
 mutates the one project it references, as for C#.
