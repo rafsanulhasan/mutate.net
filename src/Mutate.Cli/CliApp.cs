@@ -117,7 +117,7 @@ public static class CliApp
         Commands:
           run              Mutate a project (or every project of a solution) and run its tests against
                            every mutant (default).
-          list-mutators    List every mutator id.
+          list-mutators    List every mutator id, with the profile and the mutation level that turn it on.
           init             Write a starter {MutateConfig.FileName}.
           migrate          Convert Stryker.NET configs to {MutateConfig.FileName} files.
           report survivors List the surviving mutants of an existing report.
@@ -153,8 +153,15 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
-              --include-mutator <id>    C#: turn on a mutator that is off by default (list-mutators marks them), such
-                                        as async.configure-await-capture. Repeatable; --exclude-mutator wins.
+              --mutator-profile <name>  C#: default, strong (adds opt-in mutators: full relational matrix, switch arm,
+                                        with, date/time, string comparison, culture, optional argument, return value,
+                                        exception and 0/1 constant mutants) or all (also n+1 and -n constants).
+                                        See list-mutators for each id's profile.
+              --mutation-level <level>  C#: Stryker.NET's levels instead of a profile: Basic, Standard, Advanced
+                                        (adds math, regex, string-method mutators and the strong profile) or
+                                        Complete (every mutator). See list-mutators for each id's level.
+              --include-mutator <id>    Turn on an opt-in mutator id or group (return.*) without its whole profile.
+                                        Repeatable; --exclude-mutator still wins.
               --keep-equivalent         C#: keep mutants that cannot change behaviour (x * 1 -> x / 1, b < 300 ->
                                         b <= 300 on a byte, ...). By default they are not placed or tested, only
                                         counted in the summary and the report (listed with --verbose).
@@ -253,6 +260,8 @@ public static class CliApp
 
         Options for list-mutators:
               --language <name>         csharp (default), javascript, rust, go or python.
+              --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
+              --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
         Other options:
           -h, --help                    Show this help.
@@ -336,10 +345,34 @@ public static class CliApp
                 return UsageError;
         }
 
+        if (commandLine.Value("--mutator-profile") is { } profileText)
+        {
+            if (MutatorProfiles.Parse(profileText) is not { } profile)
+            {
+                error.WriteLine($"Unknown mutator profile '{profileText}'. Use {string.Join(", ", MutatorProfiles.Names)}.");
+                return UsageError;
+            }
+
+            mutators = [.. mutators.Where(m => m.Profile <= profile)];
+        }
+
+        if (commandLine.Value("--mutation-level") is { } levelText)
+        {
+            if (MutationLevels.Parse(levelText) is not { } level)
+            {
+                error.WriteLine($"Unknown mutation level '{levelText}'. Use {string.Join(", ", MutationLevels.Names)}.");
+                return UsageError;
+            }
+
+            mutators = [.. mutators.Where(m => MutationLevels.Of(m) <= level)];
+        }
+
         int width = mutators.Max(m => m.Id.Length);
+        int profileWidth = MutatorProfiles.Names.Max(n => n.Length);
+        int levelWidth = MutationLevels.Names.Max(n => n.Length);
         foreach (MutatorDescriptor descriptor in mutators)
         {
-            output.WriteLine($"{descriptor.Id.PadRight(width)}  {descriptor.Description}{(descriptor.OptIn ? " [off by default: --include-mutator]" : "")}");
+            output.WriteLine($"{descriptor.Id.PadRight(width)}  {MutatorProfiles.Name(descriptor.Profile).PadRight(profileWidth)}  {MutationLevels.Of(descriptor).ToString().PadRight(levelWidth)}  {descriptor.Description}");
         }
 
         if (ReferenceEquals(mutators, MutationEngine.Mutators))
@@ -1110,6 +1143,37 @@ public static class CliApp
             KeepEquivalent = commandLine.Has("--keep-equivalent") || config.KeepEquivalent == true,
             DisabledEquivalentFilters = [.. config.DisableEquivalentFilters, .. commandLine.Values("--disable-equivalent-filter")],
         };
+
+        if ((commandLine.Value("--mutator-profile") ?? config.MutatorProfile) is { } profileText)
+        {
+            if (MutatorProfiles.Parse(profileText) is not { } profile)
+            {
+                error = $"--mutator-profile (\"mutatorProfile\") must be {string.Join(", ", MutatorProfiles.Names)}, got '{profileText}'.";
+                return null;
+            }
+
+            filter = filter with { Profile = profile };
+        }
+
+        if ((commandLine.Value("--mutation-level") ?? config.MutationLevel) is { } levelText)
+        {
+            if (MutationLevels.Parse(levelText) is not { } level)
+            {
+                error = $"--mutation-level (\"mutationLevel\") must be {string.Join(", ", MutationLevels.Names)}, got '{levelText}'.";
+                return null;
+            }
+
+            if (commandLine.Value("--mutator-profile") is not null && commandLine.Value("--mutation-level") is not null)
+            {
+                error = "Give --mutator-profile or --mutation-level, not both.";
+                return null;
+            }
+
+            // A level on the command line wins over a profile in mutate.json, and the other way round.
+            filter = commandLine.Value("--mutator-profile") is not null && commandLine.Value("--mutation-level") is null
+                ? filter
+                : filter with { Level = level };
+        }
 
         var properties = new Dictionary<string, string>(config.MSBuildProperties, StringComparer.OrdinalIgnoreCase);
         foreach (string property in commandLine.Values("--property"))

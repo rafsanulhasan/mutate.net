@@ -220,6 +220,9 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "excludeMutators": ["string.*"],
   "keepEquivalent": false,
   "disableEquivalentFilters": ["equivalent.order-then-count"],
+  "mutatorProfile": "default",
+  "mutationLevel": null,
+  "includeMutators": ["return.*"],
   "msBuildProperties": { "Configuration": "Debug" },
   "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
   "concurrency": 4,
@@ -308,7 +311,7 @@ dotnet mutate -c stryker-config.orders.json
 ```
 
 To convert them for good, `migrate` writes a `mutate.json` per Stryker file and prints a note for each setting that
-was changed or dropped (ignore-methods, mutation-level, dashboard and a few others have no counterpart yet):
+was changed or dropped (ignore-methods, dashboard and a few others have no counterpart yet):
 
 ```powershell
 dotnet mutate migrate                                    # stryker-config.json -> mutate.json, same folder
@@ -406,7 +409,7 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }` |
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
-| Async | `x.ConfigureAwait(false)` → resume on the caller's context (off by default), `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
+| Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
@@ -424,6 +427,19 @@ are left alone). `--keep-equivalent` (`"keepEquivalent": true`) turns them off, 
 (`"disableEquivalentFilters"`) one of them. Real code rarely holds such mutants: none of the 9,203 mutants of
 mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filtered. See
 [docs/equivalent-mutants.md](docs/equivalent-mutants.md).
+
+### Stronger mutator profile (C#)
+
+More mutators find more weak tests, at the cost of more mutants to run and more equivalent ones. They are opt-in:
+`--mutator-profile strong` (`"mutatorProfile": "strong"`) adds the full relational matrix (`<` → `>`, `==`, `!=`,
+...), switch arm and section removal, `x with { ... }` → `x`, date/time sign flips (`AddDays(n)` → `AddDays(-n)`),
+`StringComparison` and culture swaps, dropping optional and format-provider arguments, type-driven return values
+(`""`, empty collections, `default`), `throw new XException(...)` → `throw new Exception(...)`, and `0` ↔ `1`/`n` → `0`
+constants; `all` also adds `n` → `n + 1` and `n` → `-n`. To pick single ids or groups instead,
+`--include-mutator return.*` (`"includeMutators"`); `--exclude-mutator` still wins. Stryker.NET's levels work
+too: `--mutation-level Basic|Standard|Advanced|Complete` (`"mutationLevel"`) picks mutators by level instead of a
+profile, and a Stryker config's `mutation-level` is kept. `list-mutators` shows each id's
+profile (`--mutator-profile strong` lists only what that profile runs). See [docs/mutator-profiles.md](docs/mutator-profiles.md).
 
 ### IL mutation: generated code
 
@@ -459,8 +475,8 @@ at the await. mutate.net's `async.configure-await-capture` mutant instead behave
 completes as the task does, with its result or its exception, then fails as that caller would deadlock. Any test
 that reaches the await kills it, with the same result on every run; the plain flag flip is not made. Because
 being reached is enough, such a kill does not show that a test checks for the change (the same change made by hand
-can pass every test), so this mutator is off by default. Turn it on with
-`--include-mutator async.configure-await-capture` or `"includeMutators": ["async.configure-await-capture"]`.
+can pass every test). It is on by default; turn it off with `--exclude-mutator async.configure-await-capture` or
+`"excludeMutators": ["async.configure-await-capture"]`.
 
 `ConfigureAwait(true)` → `false` has the same problem the other way round: it only shows when the await captures a
 context (a SynchronizationContext or a non-default TaskScheduler), and then only when the task is still running,
