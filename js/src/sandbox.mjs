@@ -17,6 +17,7 @@ const FINGERPRINTED = /\.([cm]?[jt]sx?|json|feature|html|css|ya?ml|vue|svelte)$/
 
 export function createSandbox(root, project, { directory = path.join(root, '.mutate', 'sandbox', String(process.pid)) } = {}) {
   rmSync(directory, { recursive: true, force: true });
+  removeAbandoned(path.dirname(directory));
   mkdirSync(directory, { recursive: true });
   const unmutated = [];
 
@@ -90,11 +91,25 @@ export function createSandbox(root, project, { directory = path.join(root, '.mut
       try {
         rmSync(directory, { recursive: true, force: true, maxRetries: 3 });
         rmdirSync(path.dirname(directory));
+        rmdirSync(path.join(root, '.mutate'));
       } catch {
-        // Another process still has its copy next to this one, or a file is in use.
+        // Another process still has its copy next to this one, a file is in use, or .mutate holds reports.
       }
     },
   };
+}
+
+/** Removes the copies of processes that are gone without having cleaned up. */
+function removeAbandoned(parent) {
+  if (!existsSync(parent)) return;
+  for (const name of readdirSync(parent)) {
+    if (!/^\d+$/.test(name)) continue;
+    try {
+      process.kill(Number(name), 0);
+    } catch (error) {
+      if (error.code === 'ESRCH') rmSync(path.join(parent, name), { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
 }
 
 /** Relative paths in a tsconfig that leave the project would point into .mutate from the copy: makes them absolute. */

@@ -14,18 +14,71 @@ public sealed class VitestBabelRunnerTests() : JavaScriptRunnerTests("js-calcula
 /// <summary>Jest with the Babel engine.</summary>
 public sealed class JestBabelRunnerTests() : JavaScriptRunnerTests("jest-calculator", "jest", NodeEngine.Babel);
 
+/// <summary>Mocha, with tsx and a .mocharc.json that asks for a Node.js option.</summary>
+public sealed class MochaRunnerTests() : JavaScriptRunnerTests("mocha-calculator", "mocha", NodeEngine.Rust);
+
+/// <summary>Jasmine, with tsx.</summary>
+public sealed class JasmineRunnerTests() : JavaScriptRunnerTests("jasmine-calculator", "jasmine", NodeEngine.Rust);
+
+/// <summary>Karma with Jasmine in headless Chrome, bundled by esbuild.</summary>
+public sealed class KarmaRunnerTests() : JavaScriptRunnerTests("karma-calculator", "karma", NodeEngine.Rust)
+{
+    protected override string? TestFile => null;
+
+    protected override bool CanRun => ChromePath() is not null;
+
+    /// <summary>karma-chrome-launcher looks in the same places.</summary>
+    private static string? ChromePath()
+    {
+        if (Environment.GetEnvironmentVariable("CHROME_BIN") is { Length: > 0 } configured)
+        {
+            return File.Exists(configured) ? configured : null;
+        }
+
+        string[] names = OperatingSystem.IsWindows()
+            ? [.. new[] { "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)" }.Select(v => Path.Combine(Environment.GetEnvironmentVariable(v) ?? "", "Google", "Chrome", "Application", "chrome.exe"))]
+            : OperatingSystem.IsMacOS()
+                ? ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]
+                : [.. (Environment.GetEnvironmentVariable("PATH") ?? "").Split(':').SelectMany(d => new[] { "google-chrome", "google-chrome-stable" }.Select(n => Path.Combine(d, n)))];
+        return names.FirstOrDefault(File.Exists);
+    }
+}
+
+/// <summary>Cucumber: the same seven tests as scenarios.</summary>
+public sealed class CucumberRunnerTests() : JavaScriptRunnerTests("cucumber-calculator", "@cucumber/cucumber", NodeEngine.Rust)
+{
+    protected override string RunnerName => "cucumber";
+
+    protected override string? TestFile => "features/calc.feature";
+
+    protected override string TestSuffix(string name) => $"> {name} (line ";
+}
+
 /// <summary>
 /// End to end on a sample: the mutate-js engine finds the mutants and warm test processes run the sample's real
-/// tests against them. Both samples hold the same code and tests, so the outcomes must match. Skipped when Node.js
+/// tests against them. All samples hold the same code and tests, so the outcomes must match. Skipped when Node.js
 /// or the sample's npm packages are missing.
 /// </summary>
 public abstract class JavaScriptRunnerTests(string sampleName, string framework, string analysis)
 {
+    /// <summary>The name the engine reports; the package's name unless they differ.</summary>
+    protected virtual string RunnerName => framework;
+
+    /// <summary>The file all tests are in, or null when the framework does not say.</summary>
+    protected virtual string? TestFile => "test/calc.test.ts";
+
+    /// <summary>False when something other than an npm package is missing.</summary>
+    protected virtual bool CanRun => true;
+
+    /// <summary>What a test's display name contains, given its name.</summary>
+    protected virtual string TestSuffix(string name) => name;
+
     private readonly string _sample = Path.Combine(FindRepositoryRoot(), "samples", sampleName);
 
     private async Task<(JavaScriptLanguageModule Module, MutationBuildResult Result)> AnalyzeSampleAsync(MutationFilter? filter = null, string? checker = null)
     {
         Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", framework)), $"Run 'npm ci' in samples/{sampleName} first.");
+        Assert.SkipUnless(CanRun, "No Chrome found. Install it or set CHROME_BIN.");
         NodeEngine engine;
         try
         {
@@ -57,8 +110,10 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
     private static Mutant MutantOn(MutationBuildResult result, string original, string replacement) =>
         result.Mutants.First(m => m.OriginalText == original && m.ReplacementText == replacement);
 
-    private static string TestId(CoverageResult coverage, string name) =>
-        coverage.Tests.Single(t => t.DisplayName.EndsWith(name, StringComparison.Ordinal)).TestId;
+    private TestCoverage Test(CoverageResult coverage, string name) =>
+        coverage.Tests.Single(t => TestSuffix(name) is var text && (text == name ? t.DisplayName.EndsWith(text, StringComparison.Ordinal) : t.DisplayName.Contains(text, StringComparison.Ordinal)));
+
+    private string TestId(CoverageResult coverage, string name) => Test(coverage, name).TestId;
 
     [Fact]
     public async Task The_sample_is_analyzed_into_mutants_of_its_source_file_only()
@@ -111,15 +166,15 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(framework, runner.Runner);
+        Assert.Equal(RunnerName, runner.Runner);
         Assert.Equal(7, coverage.Tests.Count);
         Assert.All(coverage.Tests, t => Assert.True(t.Passed, t.DisplayName));
-        TestCoverage adds = coverage.Tests.Single(t => t.DisplayName.EndsWith("adds", StringComparison.Ordinal));
-        Assert.StartsWith("test/calc.test.ts > calc", adds.DisplayName, StringComparison.Ordinal);
+        TestCoverage adds = Test(coverage, "adds");
+        Assert.StartsWith(TestFile is null ? "calc" : TestFile + " > ", adds.DisplayName, StringComparison.Ordinal);
         // add() on lines 1 to 3: its body and its sum.
-        Assert.Equal(result.Mutants.Where(m => m.Location.StartLine is >= 1 and <= 3).Select(m => m.Id), adds.CoveredMutantIds);
+        Assert.Equal(result.Mutants.Where(m => m.Location.StartLine is >= 1 and <= 3).Select(m => m.Id), adds.CoveredMutantIds.Order());
         Assert.NotNull(adds.Fingerprint);
-        Assert.Equal(Path.Combine(_sample, "test", "calc.test.ts"), adds.SourceFile, ignoreCase: OperatingSystem.IsWindows());
+        Assert.Equal(TestFile is null ? null : Path.GetFullPath(Path.Combine(_sample, TestFile)), adds.SourceFile, ignoreCase: OperatingSystem.IsWindows());
         // LIMIT = 2 * 50 runs when the module is imported, before any test.
         Assert.Equal([MutantOn(result, "2 * 50", "2 / 50").Id], coverage.StaticMutantIds);
         // isEven and largest have no test.
@@ -138,11 +193,14 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
 
         MutantRunResult plus = await runner.RunMutantAsync(MutantOn(result, "a + b", "a - b").Id, [TestId(coverage, "adds")], TimeSpan.FromSeconds(30), token);
         MutantRunResult lessOrEqual = await runner.RunMutantAsync(MutantOn(result, "value < min", "value <= min").Id, [TestId(coverage, "keeps values in range")], TimeSpan.FromSeconds(30), token);
-        MutantRunResult limit = await runner.RunMutantAsync(MutantOn(result, "2 * 50", "2 / 50").Id, all, TimeSpan.FromSeconds(30), token);
+        MutantRunResult limit = await runner.RunMutantAsync(MutantOn(result, "2 * 50", "2 / 50").Id, all, TimeSpan.FromSeconds(30), freshHost: true, token);
+        MutantRunResult after = await runner.RunMutantAsync(MutantOn(result, "value < min", "value <= min").Id, all, TimeSpan.FromSeconds(30), token);
 
         Assert.Equal((MutantStatus.Killed, TestId(coverage, "adds")), (plus.Status, plus.KillingTestId));
         Assert.Equal(MutantStatus.Survived, lessOrEqual.Status);
         Assert.Equal((MutantStatus.Killed, TestId(coverage, "has a limit of one hundred")), (limit.Status, limit.KillingTestId));
+        // The code loaded for the mutant before is gone again.
+        Assert.Equal(MutantStatus.Survived, after.Status);
         Assert.Equal(1, runner.ProcessesStarted);
     }
 
@@ -192,10 +250,10 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
         // condition on line 24 (not its 'negative' string, which is not returned) and everything on line 25.
         Assert.Equal(
             filtered.Mutants.Where(m => m.Location.StartLine == 1).Select(m => m.Id),
-            coverage.Tests.Single(t => t.DisplayName.EndsWith("adds", StringComparison.Ordinal)).CoveredMutantIds);
+            Test(coverage, "adds").CoveredMutantIds);
         Assert.Equal(
             filtered.Mutants.Where(m => m.Location.StartLine == 23 || (m.Location.StartLine == 24 && m.MutatorId != "string.to-empty") || m.Location.StartLine == 25).Select(m => m.Id).Order(),
-            coverage.Tests.Single(t => t.DisplayName.EndsWith("describes zero", StringComparison.Ordinal)).CoveredMutantIds.Order());
+            Test(coverage, "describes zero").CoveredMutantIds.Order());
     }
 
     [Fact]
@@ -235,7 +293,21 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
         Assert.Equal(1, runner.ProcessesStarted);
     }
 
-    private static string FindRepositoryRoot()
+    [Fact]
+    public async Task Nothing_is_left_behind_in_the_project()
+    {
+        (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync();
+        await using (JavaScriptTestRunner runner = NewRunner(module, result))
+        {
+            CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+            // A timeout kills the process before it can clean up.
+            await runner.RunMutantAsync(MutantOn(result, "i++", "i--").Id, [TestId(coverage, "sums")], TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+        }
+
+        Assert.False(Directory.Exists(Path.Combine(_sample, ".mutate", "sandbox")));
+    }
+
+    internal static string FindRepositoryRoot()
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {

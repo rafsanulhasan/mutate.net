@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
@@ -11,7 +12,7 @@ public sealed class TestServerTimeoutException(TimeSpan timeout) : Exception($"T
 public sealed class TestServerFailedException(string message) : Exception(message);
 
 /// <summary>
-/// One warm <c>mutate-js test</c> process (Vitest or Jest). Requests are JSON lines on standard input; answers are lines on
+/// One warm <c>mutate-js test</c> process. Requests are JSON lines on standard input; answers are lines on
 /// standard output that start with <c>@@mutate </c>, so anything the tests print is skipped. One request at a time.
 /// </summary>
 internal sealed class TestServerProcess : IAsyncDisposable
@@ -20,11 +21,14 @@ internal sealed class TestServerProcess : IAsyncDisposable
     private readonly Process _process;
     private readonly StringBuilder _stderr = new();
     private readonly Lock _stderrLock = new();
+    private readonly string _sandbox;
     private int _nextId;
 
-    private TestServerProcess(Process process)
+    private TestServerProcess(Process process, string root)
     {
         _process = process;
+        // Where the engine's sandbox.mjs puts the instrumented copy; the engine removes it unless it is killed.
+        _sandbox = Path.Combine(root, ".mutate", "sandbox", process.Id.ToString(CultureInfo.InvariantCulture));
         _process.ErrorDataReceived += (_, e) =>
         {
             if (e.Data is null)
@@ -49,14 +53,14 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <summary>The number of mutants the process found; it must match the language module's.</summary>
     public int Mutants { get; private set; }
 
-    /// <summary>The test framework the process drives: <c>vitest</c> or <c>jest</c>.</summary>
+    /// <summary>The test framework the process drives.</summary>
     public string Runner { get; private set; } = "";
 
     /// <summary>Starts a process and waits until its test runner is ready.</summary>
     public static async Task<TestServerProcess> StartAsync(NodeEngine engine, string root, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
     {
         Process process = NodeEngine.StartProcess(engine.StartInfo(root, ["test", .. arguments]));
-        var server = new TestServerProcess(process);
+        var server = new TestServerProcess(process, root);
         try
         {
             using JsonDocument ready = await server.ReadAnswerAsync(0, timeout, cancellationToken).ConfigureAwait(false);
@@ -182,5 +186,23 @@ internal sealed class TestServerProcess : IAsyncDisposable
 
         Kill();
         _process.Dispose();
+        DeleteSandbox();
+    }
+
+    private void DeleteSandbox()
+    {
+        try
+        {
+            if (Directory.Exists(_sandbox))
+            {
+                // Links (node_modules) are removed, not followed.
+                Directory.Delete(_sandbox, recursive: true);
+                Directory.Delete(Path.GetDirectoryName(_sandbox)!);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Another process's copy lies next to it, or a file is still in use: the next run removes it.
+        }
     }
 }

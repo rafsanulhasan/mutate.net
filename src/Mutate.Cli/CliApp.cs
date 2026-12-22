@@ -199,7 +199,16 @@ public static class CliApp
                                         of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
-              --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
+              --test-runner <name>      For JavaScript: vitest, jest, mocha, jasmine, karma, cucumber, tap (each test
+                                        file run with node: node-tap, node:test, tape) or command (default: from
+                                        package.json).
+              --test-runner-config <f>  For mocha, jasmine, karma and cucumber: the runner's config file, relative to
+                                        the project (default: the one the runner finds).
+              --test-command <command>  For the command runner: the shell command that runs the tests (default:
+                                        npm test). Selects that runner. Every mutant runs the whole command.
+              --test-files <glob>       For tap: the test files. Repeatable. Default: test folders and *.test.* files.
+              --test-node-args <args>   For mocha, jasmine, karma, cucumber and tap: Node.js options for the test
+                                        processes, such as "--import tsx". Repeatable.
               --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
                                         (default: rust when it is built for this platform, else babel).
               --checker <name>          For TypeScript: typescript type-checks every mutant with the project's own
@@ -729,9 +738,11 @@ public static class CliApp
         bool go = GoLanguageModule.IsProject(project);
         bool python = PythonLanguageModule.IsProject(project);
         string? testRunner = commandLine.Value("--test-runner") ?? config.TestRunner;
-        if (testRunner is not null and not ("vitest" or "jest"))
+        string? testCommand = commandLine.Value("--test-command") ?? config.TestCommand;
+        testRunner = testRunner?.ToLowerInvariant() ?? (testCommand is null ? null : JavaScriptTestRunnerOptions.CommandRunner);
+        if (testRunner is not null && !JavaScriptTestRunnerOptions.Runners.Contains(testRunner))
         {
-            error.WriteLine($"Unknown test runner '{testRunner}'. Use vitest or jest.");
+            error.WriteLine($"Unknown test runner '{testRunner}'. Use {string.Join(", ", JavaScriptTestRunnerOptions.Runners.SkipLast(1))} or {JavaScriptTestRunnerOptions.Runners[^1]}.");
             return UsageError;
         }
 
@@ -965,7 +976,7 @@ public static class CliApp
             {
                 IReadOnlyList<ITestRunner> runners = module switch
                 {
-                    JavaScriptLanguageModule js => [JavaScriptRunner(js, result, filter, testRunner, schedulerOptions)],
+                    JavaScriptLanguageModule js => [JavaScriptRunner(js, result, filter, testRunner, testCommand, commandLine, config, schedulerOptions)],
                     RustLanguageModule rs => [new RustTestRunner(new RustTestRunnerOptions
                     {
                         Binaries = rs.TestBinaries,
@@ -1567,7 +1578,7 @@ public static class CliApp
         return runners;
     }
 
-    private static JavaScriptTestRunner JavaScriptRunner(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, string? testRunner, SchedulerOptions options) =>
+    private static JavaScriptTestRunner JavaScriptRunner(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, string? testRunner, string? testCommand, CommandLine commandLine, MutateConfig config, SchedulerOptions options) =>
         new(new JavaScriptTestRunnerOptions
         {
             Engine = module.Engine,
@@ -1575,6 +1586,15 @@ public static class CliApp
             Filter = filter,
             ExpectedMutants = result.Mutants.Count,
             Runner = testRunner,
+            RunnerConfig = commandLine.Value("--test-runner-config") ?? config.TestRunnerConfig,
+            Command = testCommand,
+            TestFiles = commandLine.Values("--test-files") is { Count: > 0 } files ? files : config.TestFiles,
+            // One value may hold several options, as they are written on a command line.
+            NodeArguments =
+            [
+                .. (commandLine.Values("--test-node-args") is { Count: > 0 } arguments ? arguments : config.TestNodeArgs)
+                    .SelectMany(value => value.Split(' ', StringSplitOptions.RemoveEmptyEntries)),
+            ],
             Concurrency = options.Concurrency,
         });
 
