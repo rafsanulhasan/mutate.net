@@ -43,6 +43,7 @@ internal sealed class CommandLine
         ["--language"] = "--language",
         ["--test-runner"] = "--test-runner",
         ["--js-engine"] = "--js-engine",
+        ["--checker"] = "--checker",
         ["--python-coverage"] = "--python-coverage",
         ["--source"] = "--source", ["-s"] = "--source",
         ["--target"] = "--target",
@@ -74,6 +75,7 @@ internal sealed class CommandLine
         ["--no-incremental"] = "--no-incremental",
         ["--verbose"] = "--verbose", ["-v"] = "--verbose",
         ["--fail-on-survivors"] = "--fail-on-survivors",
+        ["--ts-checker"] = "--ts-checker",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "report", "help" };
