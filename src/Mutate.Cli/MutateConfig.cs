@@ -85,6 +85,12 @@ public sealed class MutateConfig
     /// </summary>
     public string? TimeBudget { get; set; }
 
+    /// <summary>
+    /// Don't test static mutants (code that runs once per process: static initializers, module top-level code,
+    /// import-time code, Go init); they are Ignored and leave the score. <c>--ignore-static</c>.
+    /// </summary>
+    public bool? IgnoreStatic { get; set; }
+
     /// <summary>Reports to write: json, html, markdown, stryker, and dashboard (an upload). Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 

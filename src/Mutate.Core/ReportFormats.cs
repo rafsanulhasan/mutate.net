@@ -47,6 +47,12 @@ public static class ReportFormats
             text.AppendLine(s_invariant, $"{reused} of {score.Total} verdicts were reused from an earlier run (result cache or incremental file).");
         }
 
+        if (StaticLine(report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))) is { } statics)
+        {
+            text.AppendLine();
+            text.AppendLine(statics);
+        }
+
         var survivors = report.Projects
             .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (File: f.Path, Mutant: m))))
             .ToList();
@@ -59,7 +65,7 @@ public static class ReportFormats
             text.AppendLine("| --- | --- | --- | ---: |");
             foreach ((string file, Mutant mutant) in survivors.Take(maxSurvivors))
             {
-                text.AppendLine(s_invariant, $"| `{Cell(file)}:{mutant.Location.StartLine}` | `{Cell(mutant.OriginalText)}` → `{Cell(mutant.ReplacementText)}` | {mutant.MutatorId} | {mutant.CoveringTests?.ToString(s_invariant) ?? ""} |");
+                text.AppendLine(s_invariant, $"| `{Cell(file)}:{mutant.Location.StartLine}` | `{Cell(mutant.OriginalText)}` → `{Cell(mutant.ReplacementText)}` | {mutant.MutatorId}{(mutant.Static ? " (static)" : "")} | {mutant.CoveringTests?.ToString(s_invariant) ?? ""} |");
             }
 
             if (survivors.Count > maxSurvivors)
@@ -113,6 +119,11 @@ public static class ReportFormats
         }
 
         html.AppendLine("</ul>");
+        if (StaticLine(report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))) is { } statics)
+        {
+            html.AppendLine(s_invariant, $"<p class=\"meta static-note\">{E(statics)}</p>");
+        }
+
         html.AppendLine("<label class=\"filter\"><input type=\"checkbox\" id=\"only-survivors\"> Show only files with survivors</label></header><main>");
 
         foreach (ReportProject project in report.Projects)
@@ -180,6 +191,53 @@ public static class ReportFormats
     /// </summary>
     public static string Breakdown(MutationScore score) =>
         string.Join(" · ", Outcomes(score, all: false).Select(o => o.Count == 0 ? $"{o.Label} 0%" : $"{o.Label} {Share(score, o.Count)} ({o.Count.ToString(s_invariant)})"));
+
+    /// <summary>
+    /// One line on the static mutants (<see cref="Mutant.Static"/>): how many there are, how many were tested and in
+    /// how much test time, and how many were ignored. Null when there are none.
+    /// </summary>
+    public static string? StaticLine(IEnumerable<Mutant> mutants)
+    {
+        ArgumentNullException.ThrowIfNull(mutants);
+        int total = 0, ignored = 0, tested = 0;
+        double milliseconds = 0;
+        foreach (Mutant mutant in mutants)
+        {
+            if (!mutant.Static)
+            {
+                continue;
+            }
+
+            total++;
+            if (mutant.Status == MutantStatus.Ignored && mutant.StatusReason == SchedulerOptions.IgnoredStaticReason)
+            {
+                ignored++;
+            }
+            else if (mutant.TestMilliseconds is { } ms && !mutant.Reused)
+            {
+                tested++;
+                milliseconds += ms;
+            }
+        }
+
+        if (total == 0)
+        {
+            return null;
+        }
+
+        var parts = new List<string>();
+        if (tested > 0)
+        {
+            parts.Add(string.Create(s_invariant, $"{tested} tested against every test, {milliseconds / 1000:0.0} s of test time"));
+        }
+
+        if (ignored > 0)
+        {
+            parts.Add(string.Create(s_invariant, $"{ignored} ignored (--ignore-static)"));
+        }
+
+        return string.Create(s_invariant, $"{total} static {(total == 1 ? "mutant" : "mutants")} (code that runs once per process){(parts.Count > 0 ? ": " + string.Join(", ", parts) : "")}");
+    }
 
     private static IEnumerable<(string Label, int Count, string Css)> Outcomes(MutationScore score, bool all)
     {
@@ -306,6 +364,11 @@ public static class ReportFormats
             if (mutant.CoveringTests is { } covering && mutant.Status is not MutantStatus.NoCoverage)
             {
                 detail += (detail.Length > 0 ? " · " : "") + covering.ToString(s_invariant) + (covering == 1 ? " test" : " tests");
+            }
+
+            if (mutant.Static)
+            {
+                detail += (detail.Length > 0 ? " · " : "") + "static (code that runs once per process)";
             }
 
             if (mutant.Reused)

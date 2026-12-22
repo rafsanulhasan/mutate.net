@@ -191,6 +191,10 @@ public static class CliApp
               --time-budget <time>      Start no new mutant once the mutant phase (after the coverage pass) has run
                                         this long: 90s, 5m, 1h30m or seconds. Running ones finish; the rest are
                                         Ignored as untested and the run is incomplete (exit code 4).
+              --ignore-static           Don't test static mutants (code that runs once per process: static
+                                        constructors and initializers, module top-level code, Python import-time
+                                        code, Go package variables and init). They are Ignored and leave the score;
+                                        without it they run every test in a fresh process.
               --no-test                 Only build the mutated assembly and the report; run no tests.
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
@@ -829,6 +833,7 @@ public static class CliApp
                 HitLimitFloor = schedulerOptions.HitLimitFloor,
                 MaxMutants = schedulerOptions.MaxMutants,
                 TimeBudget = schedulerOptions.TimeBudget,
+                IgnoreStatic = schedulerOptions.IgnoreStatic,
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -1081,6 +1086,7 @@ public static class CliApp
             HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
             MaxMutants = ParseInt(commandLine.Value("--max-mutants")) ?? config.MaxMutants,
             TimeBudget = timeBudget,
+            IgnoreStatic = commandLine.Has("--ignore-static") || config.IgnoreStatic == true,
         };
         if (schedulerOptions.MaxMutants is < 1)
         {
@@ -1519,6 +1525,11 @@ public static class CliApp
             {
                 text.AppendLine(incomplete);
             }
+            if (ReportFormats.StaticLine(result.Mutants) is { } statics)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
+            }
+
             text.AppendLine();
             IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
             if (survivors.Any())

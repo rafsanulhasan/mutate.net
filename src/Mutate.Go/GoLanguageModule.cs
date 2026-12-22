@@ -261,6 +261,7 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
                     location.GetProperty("spanLength").GetInt32()),
                 OriginalText = m.GetProperty("originalText").GetString()!,
                 ReplacementText = m.GetProperty("replacementText").GetString()!,
+                RunsOncePerProcess = m.TryGetProperty("static", out JsonElement isStatic) && isStatic.GetBoolean(),
                 Status = MutantStatus.Pending,
             });
         }

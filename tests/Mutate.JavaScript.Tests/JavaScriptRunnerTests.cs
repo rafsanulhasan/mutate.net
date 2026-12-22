@@ -116,6 +116,32 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
     }
 
     [Fact]
+    public async Task Top_level_module_code_is_a_static_mutant_that_ignore_static_leaves_untested()
+    {
+        (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync();
+        await using JavaScriptTestRunner runner = NewRunner(module, result);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        Mutant limit = MutantOn(result, "2 * 50", "2 / 50");
+        Mutant plus = MutantOn(result, "a + b", "a - b");
+
+        SchedulerResult ignoring = await MutantScheduler.RunAsync([limit, plus], runner, new SchedulerOptions { Concurrency = 1, IgnoreStatic = true }, null, token);
+
+        Assert.True(limit.Static);
+        Assert.False(plus.Static);
+        Assert.Equal((MutantStatus.Ignored, "static mutant (--ignore-static)"), (limit.Status, limit.StatusReason));
+        Assert.Equal(MutantStatus.Killed, plus.Status);
+        Assert.Equal((1, 1), (ignoring.Tested, ignoring.StaticIgnored));
+
+        limit.Status = MutantStatus.Pending;
+        limit.StatusReason = null;
+        SchedulerResult testing = await MutantScheduler.RunAsync([limit], runner, new SchedulerOptions { Concurrency = 1 }, null, token);
+
+        Assert.Equal(MutantStatus.Killed, limit.Status);
+        Assert.Equal(7, limit.CoveringTests);
+        Assert.Equal(1, testing.StaticTested);
+    }
+
+    [Fact]
     public async Task A_run_with_another_filter_numbers_mutants_afresh_instead_of_reusing_cached_code()
     {
         // The first run instruments every mutator; the second leaves out arithmetic, which shifts every later id.
