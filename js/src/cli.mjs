@@ -3,6 +3,7 @@
 //   mutate-js instrument --root <dir> [--mutate <glob>]... [--exclude-mutator <id>]...   -> JSON on stdout
 //   mutate-js test --root <dir> [--runner vitest|jest] [--mutate <glob>]... [--exclude-mutator <id>]... [--max-workers <n>]
 //                                                                                         -> JSON lines (see server.mjs)
+//   mutate-js instrument ... --checker typescript [--checker-batch <n>]  -> also type-checks every mutant (ts-checker.mjs)
 //   mutate-js list-mutators
 // `vitest` and `jest` are kept as shorthands for `test --runner vitest|jest`.
 import { existsSync, readFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { analyzeProject, findFiles } from './project.mjs';
 import { serve } from './server.mjs';
 import { startVitestRunner } from './vitest-runner.mjs';
 import { startJestRunner } from './jest-runner.mjs';
+import { createTypeScriptChecker } from './ts-checker.mjs';
 
 function parseArgs(argv) {
   const options = { mutate: [], excludeMutators: [] };
@@ -25,6 +27,9 @@ function parseArgs(argv) {
     else if (arg === '--exclude-mutator') options.excludeMutators.push(value());
     else if (arg === '--max-workers') options.maxWorkers = Number(value());
     else if (arg === '--runner') options.runner = value();
+    else if (arg === '--checker') options.checker = value();
+    else if (arg === '--ts-checker') options.checker = 'typescript';
+    else if (arg === '--checker-batch') options.checkerBatch = Number(value());
     else throw new Error(`Unknown option ${arg}`);
   }
 
@@ -70,12 +75,23 @@ function startRunner(options) {
   }
 }
 
+/** Runs the --checker over the found mutants, marking the ones that do not compile; null without a checker. */
+function runChecker(options, mutants) {
+  if (!options.checker) return null;
+  if (options.checker !== 'typescript') throw new Error(`Unknown checker '${options.checker}'. Use typescript.`);
+  const started = performance.now();
+  const checker = createTypeScriptChecker(options.root, options.checkerBatch > 0 ? { maxBatch: options.checkerBatch } : {});
+  const result = checker.check(mutants);
+  return { name: 'typescript', version: checker.ts.version, ...result, checkMs: result.durationMs, durationMs: Math.round(performance.now() - started) };
+}
+
 const { command, options } = parseArgs(process.argv.slice(2));
 switch (command) {
   case 'instrument': {
     const files = findFiles(options.root, options.mutate);
     const { mutants, errors } = analyzeProject(options.root, files, options);
-    process.stdout.write(JSON.stringify({ files, mutants, errors }));
+    const checker = runChecker(options, mutants);
+    process.stdout.write(JSON.stringify({ files, mutants, errors, ...(checker ? { checker } : {}) }));
     break;
   }
   case 'test':
@@ -89,6 +105,6 @@ switch (command) {
     for (const m of catalog) process.stdout.write(`${m.id}\t${m.description}\n`);
     break;
   default:
-    process.stderr.write('Usage: mutate-js instrument|test|list-mutators --root <dir> [--runner vitest|jest] [--mutate <glob>]...\n');
+    process.stderr.write('Usage: mutate-js instrument|test|list-mutators --root <dir> [--runner vitest|jest] [--mutate <glob>]... [--checker typescript]\n');
     process.exit(2);
 }

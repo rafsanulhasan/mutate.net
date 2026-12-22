@@ -23,7 +23,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
 {
     private readonly string _sample = Path.Combine(FindRepositoryRoot(), "samples", sampleName);
 
-    private async Task<(JavaScriptLanguageModule Module, MutationBuildResult Result)> AnalyzeSampleAsync(MutationFilter? filter = null)
+    private async Task<(JavaScriptLanguageModule Module, MutationBuildResult Result)> AnalyzeSampleAsync(MutationFilter? filter = null, string? checker = null)
     {
         Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", framework)), $"Run 'npm ci' in samples/{sampleName} first.");
         NodeEngine engine;
@@ -37,7 +37,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
             throw;
         }
 
-        var module = new JavaScriptLanguageModule(engine);
+        var module = new JavaScriptLanguageModule(engine) { Checker = checker };
         MutationBuildResult result = await module.BuildAsync(
             new MutationBuildRequest(Path.Combine(_sample, "package.json"), Path.Combine(_sample, ".mutate"), filter ?? MutationFilter.All),
             TestContext.Current.CancellationToken);
@@ -70,6 +70,37 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
         Assert.All(result.Mutants, m => Assert.Equal("src/calc.ts", m.FilePath));
         Assert.Equal(result.Mutants.Count, result.Mutants.Select(m => m.Key).Distinct().Count());
         Assert.Contains(result.Mutants, m => m.OriginalText == "a + b" && m.ReplacementText == "a - b" && m.Location.StartLine == 2);
+    }
+
+    [Fact]
+    public async Task The_typescript_checker_rejects_the_mutants_that_do_not_compile()
+    {
+        Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", "typescript")), $"Run 'npm ci' in samples/{sampleName} first.");
+        (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync(checker: JavaScriptLanguageModule.TypeScriptChecker);
+
+        // Emptying a function with a return type, and an arrow that must return a boolean or a number returning undefined.
+        Mutant[] rejected = [.. result.Mutants.Where(m => m.Status == MutantStatus.CompileError)];
+        Assert.Equal(7, rejected.Length);
+        Assert.Equal(5, rejected.Count(m => m.MutatorId == "block.removal"));
+        Assert.Equal(2, rejected.Count(m => m.MutatorId == "arrow.to-undefined"));
+        Assert.StartsWith("TS2322: Type 'undefined' is not assignable to type 'boolean'.", MutantOn(result, "value % 2 === 0", "undefined").StatusReason, StringComparison.Ordinal);
+        Assert.Equal(MutantStatus.Pending, MutantOn(result, "a + b", "a - b").Status);
+        Assert.Equal(result.Mutants.Count - 7, result.Mutants.Count(m => m.Status == MutantStatus.Pending));
+
+        TypeScriptCheck check = Assert.IsType<TypeScriptCheck>(module.LastCheck);
+        Assert.Equal((result.Mutants.Count, 7, 0, 1), (check.Checked, check.Rejected, check.Skipped, check.Files));
+        Assert.InRange(check.Checks, 2, result.Mutants.Count);
+        Assert.Equal(["analyze", "typecheck"], result.Timings.Phases.Select(p => p.Key));
+    }
+
+    [Fact]
+    public async Task Without_a_checker_every_mutant_is_tested()
+    {
+        (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync();
+
+        Assert.Null(module.LastCheck);
+        Assert.DoesNotContain(result.Mutants, m => m.Status == MutantStatus.CompileError);
+        Assert.Equal(["analyze"], result.Timings.Phases.Select(p => p.Key));
     }
 
     [Fact]

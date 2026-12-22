@@ -47,6 +47,32 @@ public sealed class JavaScriptLanguageModuleTests
         Assert.Equal("Disabled by a mutate-disable-next-line comment.", mutants[1].StatusReason);
     }
 
+    [Fact]
+    public void The_checker_output_becomes_a_summary()
+    {
+        const string json = """
+            { "files": [], "errors": [], "mutants": [],
+              "checker": { "name": "typescript", "version": "5.9.3", "checked": 46, "rejected": 7, "skipped": 2, "checks": 24, "files": 1, "durationMs": 1350, "checkMs": 900 } }
+            """;
+
+        TypeScriptCheck check = Assert.IsType<TypeScriptCheck>(JavaScriptLanguageModule.ParseCheck(json));
+
+        Assert.Equal(new TypeScriptCheck("5.9.3", 46, 7, 2, 1, 24, TimeSpan.FromMilliseconds(1350)), check);
+        Assert.Equal(
+            "TypeScript checker (typescript 5.9.3): 7 of 46 mutants do not compile and are not tested; 24 checks in 1 files, 1350 ms; 2 mutants in JavaScript files not checked",
+            check.Summary);
+        Assert.Null(JavaScriptLanguageModule.ParseCheck(InstrumentOutput));
+    }
+
+    [Fact]
+    public void The_checker_is_passed_to_the_engine_only_when_set()
+    {
+        Assert.Empty(new JavaScriptLanguageModule(new NodeEngine("node", "cli.mjs")).CheckerArguments());
+        Assert.Equal(
+            ["--checker", "typescript"],
+            new JavaScriptLanguageModule(new NodeEngine("node", "cli.mjs")) { Checker = JavaScriptLanguageModule.TypeScriptChecker }.CheckerArguments());
+    }
+
     [Theory]
     [InlineData("package.json", true)]
     [InlineData("web/PACKAGE.JSON", true)]
