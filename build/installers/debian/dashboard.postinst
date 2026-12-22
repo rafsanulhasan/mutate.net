@@ -1,0 +1,8 @@
+#!/bin/sh
+# Registers the dashboard as a systemd service, or starts it on the new version after an upgrade. The first install
+# prints the upload key, which cannot be read again. Without systemd (a container) only the files are installed.
+set -e
+if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
+    /usr/lib/mutate-dashboard/mutate-dashboard service install ||
+        echo "mutate-dashboard: the service did not start; run 'sudo mutate-dashboard service install' to see why." >&2
+fi

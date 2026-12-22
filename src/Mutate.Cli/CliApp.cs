@@ -317,6 +317,12 @@ public static class CliApp
 
     private static int ListMutators(CommandLine commandLine, TextWriter output, TextWriter error)
     {
+        if (InstalledComponents.ForLanguage(commandLine.Value("--language")) is { } component && InstalledComponents.Current.MissingMessage(component) is { } missing)
+        {
+            error.WriteLine(missing);
+            return Failure;
+        }
+
         IReadOnlyList<MutatorDescriptor> mutators;
         switch (commandLine.Value("--language")?.ToLowerInvariant())
         {
@@ -409,7 +415,7 @@ public static class CliApp
             output.WriteLine($"{descriptor.Id.PadRight(width)}  {MutatorProfiles.Name(descriptor.Profile).PadRight(profileWidth)}  {MutationLevels.Of(descriptor).ToString().PadRight(levelWidth)}  {descriptor.Description}");
         }
 
-        if (ReferenceEquals(mutators, MutationEngine.Mutators))
+        if (InstalledComponents.ForLanguage(commandLine.Value("--language")) == "csharp")
         {
             output.WriteLine();
             output.WriteLine("Equivalent-mutant filters (mutants they match are not placed; --keep-equivalent or --disable-equivalent-filter <id> keeps them):");
@@ -683,6 +689,12 @@ public static class CliApp
             run.Kind = "solution";
             run.Target = solution;
             run.Thresholds = solutionOptions.Thresholds;
+            if (InstalledComponents.Current.MissingMessage("csharp") is { } noCSharp)
+            {
+                error.WriteLine(noCSharp);
+                return Failure;
+            }
+
             return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configPath, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -720,6 +732,12 @@ public static class CliApp
         {
             error.WriteLine(optionsError);
             return UsageError;
+        }
+
+        if (InstalledComponents.Current.MissingMessage(InstalledComponents.ForProject(project)) is { } missingComponent)
+        {
+            error.WriteLine(missingComponent);
+            return Failure;
         }
 
         run.Target = project;

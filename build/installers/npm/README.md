@@ -1,0 +1,31 @@
+# mutate-net
+
+Fast mutation testing for **JavaScript and TypeScript**, on Vitest 5+ and Jest 30+.
+
+```shell
+npm install --save-dev mutate-net
+npx mutate-net
+```
+
+It makes small, deliberate bugs in your code (`a + b` becomes `a - b`, `x > 0` becomes `x >= 0`) and runs your tests
+against each one. A bug that no test notices points at a gap in your tests. The report is
+`.mutate/mutate-report.html`.
+
+```shell
+npx mutate-net run --since main        # only files changed since main
+npx mutate-net run --break-at 70       # exit code 3 below a score of 70
+npx mutate-net run --ts-checker        # leave out mutants that do not type-check
+npx mutate-net --help
+```
+
+Settings can live in a `mutate.json` (`npx mutate-net init` writes one).
+
+Needs Node.js 20 or later, on Windows, macOS or Linux with glibc, x64 or arm64. No .NET is needed. The program comes in
+a package of its own per platform (`@mutate-net/linux-x64`, ...), which npm picks; do not install with
+`--omit=optional`.
+
+This package covers JavaScript and TypeScript. For C#, F#, Rust, Go and Python, install mutate.net
+[another way](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md).
+
+[Documentation](https://github.com/rafsanulhasan/mutate.net#readme) ·
+[Changelog](https://github.com/rafsanulhasan/mutate.net/blob/main/CHANGELOG.md) · MIT

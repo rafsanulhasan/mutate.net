@@ -30,9 +30,22 @@ dotnet mutate run --project src/MyLib/MyLib.csproj
 
 Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
 
+Standalone packages need no .NET to run mutate.net and let you pick the languages. They are built from this repository
+and **not published yet**:
+
+| | Command, once published |
+| --- | --- |
+| Windows | `winget install RafsanulHasan.MutateNet` (some languages: `--custom "/COMPONENTS=csharp,js"`) |
+| Debian, Ubuntu | `sudo apt install mutate-net` (some languages: `mutate-net-csharp mutate-net-js`) |
+| macOS, Linux | `brew install rafsanulhasan/mutate/mutate-net` (some languages: `--without-rust`) |
+| JavaScript/TypeScript projects | `npm install --save-dev mutate-net`, then `npx mutate-net` |
+
+[docs/installation.md](docs/installation.md) has every way to install, the components and the unattended switches.
+
 Releases are published by the [Release workflow](.github/workflows/release.yml) with nuget.org Trusted Publishing
 (no stored API key): push a `v*` tag or run it by hand. To build the package locally, run `build/pack.sh`
-(it cross-builds the engines for every platform; see the script for what it needs).
+(it cross-builds the engines for every platform; see the script for what it needs), then `build/installers.sh` for the
+standalone packages. [docs/publishing-installers.md](docs/publishing-installers.md) covers publishing those.
 
 ## Quick start
 
@@ -648,6 +661,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
 | `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and Tap (`*-calculator`), a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
+| `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, .deb, Homebrew, npm and winget packages) |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends

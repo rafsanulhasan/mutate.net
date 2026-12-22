@@ -262,6 +262,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Suggested tests for survivors | `report suggest-tests`, opt-in LLM (preview7) | No | No | No | No | No |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | No | No | No | No |
+| Install | .NET tool; also winget, apt, Homebrew and npm packages with a choice of languages (preview7, built but not published yet) | .NET tool | npm | .NET tool | .NET tool | .NET tool |
 
 ## Mutators
 

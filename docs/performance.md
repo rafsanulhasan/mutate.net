@@ -52,7 +52,9 @@ takes about 1.5 s: most of that is JIT-compiling Roslyn.
   does not grow with project size; on large projects generate and emit run file-parallel.
 - **The `dotnet mutate` tool** would get the standalone binary's speed from RID-specific, ReadyToRun tool
   packages (`ToolPackageRuntimeIdentifiers`). That needs the RID packages split from the multi-targeted
-  framework-dependent package; it is a packaging change, not a code change.
+  framework-dependent package; it is a packaging change, not a code change. The
+  [standalone packages](installation.md) have it already: 4.8 s against 6.2 s on the Calculator sample
+  ([benchmarks](benchmarks.md#standalone-packages-next-to-the-net-tool)).
 - **A warm compile server** (like the C# compiler's VBCSCompiler) that keeps Roslyn loaded between runs would
   remove the remaining start-up and warm-up cost in watch-mode or IDE use.
 - **First run** stays bound by the MSBuild design-time build. It happens once per change to the project's
