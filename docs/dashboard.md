@@ -75,8 +75,11 @@ The settings file takes everything under [Configuration](#configuration), plus `
 again. On Linux the unit may write only to `/var/lib/mutate-dashboard`; to keep the reports elsewhere, add the folder to
 `ReadWritePaths` with `systemctl edit mutate-dashboard`. Ports below 1024 need a reverse proxy in front on Linux and macOS.
 
-The systemd service is tested on Ubuntu 24.04. The Windows service and the launchd daemon have unit tests, but have not
-been run on a real machine yet.
+`service start` and `service install` fail when the dashboard cannot start, for example because its port is in use; the
+log has the reason. On Windows they take about 2.5 seconds, because they wait to see that the service stays up.
+
+Tested on Windows 11 and on Ubuntu 24.04 (systemd). The launchd daemon has unit tests, but has not been run on a real
+Mac yet.
 
 ### As a container
 
