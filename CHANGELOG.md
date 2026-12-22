@@ -32,6 +32,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   settings from outside the program's folder.
 - `build/dashboard.sh` packs the dashboard as a self-contained program for Windows, Linux and macOS, and
   `.github/workflows/dashboard-image.yml` builds its image for linux/amd64 and linux/arm64 and can push it to Docker Hub.
+- `toon` reporter: `mutate-report.toon`, the score and every mutant in
+  [TOON](https://github.com/toon-format/spec) (specification 4.4), a compact text form of JSON for language
+  models: 73% fewer tokens than `mutate-report.json` on a report of 2,623 mutants.
+- `pdf` reporter: `mutate-report.pdf`, an A4 report with the score against the thresholds, a table of files and every
+  undetected mutant as a before and after. No new package: the writer is part of the tool.
 
 ### Changed
 

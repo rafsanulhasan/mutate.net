@@ -74,6 +74,11 @@ Code that stops a run early marks it incomplete through `RunCompletion.MarkIncom
   are relative to `$GITHUB_WORKSPACE`. With `--format json` they are printed on stderr with the other human lines; the
   runner reads workflow commands from both streams.
 
+## The `toon` reporter
+
+`--reporter toon` writes the whole report to `<output>/mutate-report.toon` in TOON, a compact text form of JSON for
+language models (about a quarter of the tokens of `mutate-report.json` on our own code). See [reports.md](reports.md#toon).
+
 ## Querying a report
 
 These read `.mutate/mutate-report.json` (or `--report <path>`) and run nothing.

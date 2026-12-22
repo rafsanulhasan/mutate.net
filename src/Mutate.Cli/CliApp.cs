@@ -266,6 +266,9 @@ public static class CliApp
                                         copy, host start-ups, discovery, coverage and mutant requests, reports
                                         ("timings": true). The JSON report's "phases" always carry them.
           -r, --reporter <names>        json, html, markdown, stryker (mutation-report.json in Stryker's schema),
+                                        toon ({ToonReport.FileName}, a compact form for language models),
+                                        pdf ({PdfReport.FileName}: the score, a table of files and every
+                                        undetected mutant, to print or attach),
                                         github (a Markdown job summary appended to $GITHUB_STEP_SUMMARY, else
                                         <output>/{GitHubReporter.FileName}, and ::warning annotations for up to
                                         {GitHubReporter.MaxAnnotations} survivors when GITHUB_ACTIONS=true),
@@ -1263,9 +1266,9 @@ public static class CliApp
             reporters = ["json", "html"];
         }
 
-        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
+        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "toon" or "pdf" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
         {
-            error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, github or dashboard.";
+            error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, toon, pdf, github or dashboard.";
             return null;
         }
 
@@ -1391,6 +1394,8 @@ public static class CliApp
                 "html" => "mutate-report.html",
                 "markdown" => "mutate-report.md",
                 "stryker" => StrykerReport.FileName,
+                "toon" => ToonReport.FileName,
+                "pdf" => PdfReport.FileName,
                 _ => "mutate-report.json",
             });
             switch (reporter)
@@ -1402,6 +1407,16 @@ public static class CliApp
                     await using (FileStream stream = File.Create(path))
                     {
                         await StrykerReport.Create(report, thresholds, readSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    break;
+                case "toon":
+                    await File.WriteAllTextAsync(path, ToonReport.Create(report, thresholds), cancellationToken).ConfigureAwait(false);
+                    break;
+                case "pdf":
+                    await using (FileStream stream = File.Create(path))
+                    {
+                        PdfReport.Write(report, stream, readSource, thresholds);
                     }
 
                     break;

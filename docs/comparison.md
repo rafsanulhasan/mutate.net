@@ -15,7 +15,7 @@ banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local
   232 s), 2.3× on a small VSTest project (9.0 s against 20.6 s) and 1.6× on the Calculator sample (10.1 s against
   16.4 s), with more mutants tested each time.
 - **preview7 is about as fast as preview6** (0.9 to 1.1× on every project). It adds features, not speed: VSTest
-  support, more JavaScript test runners, kill confirmation and suggested tests.
+  support, more JavaScript test runners, kill confirmation, suggested tests, and TOON and PDF reports.
 - **Of the other C# engines, two failed on Mutate.Core** (FrameShift, stryker-netx) and Walker covered only 105
   mutants in 5 minutes. Faultify does not run on Linux and has had no release since 2021. The rest are wrappers
   around Stryker.NET, a report reader, an LLM test generator and an F#-only tool (mutate.net supports F# itself since preview6).
@@ -250,7 +250,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Mutant or time budget | `--max-mutants`, `--time-budget` (preview6) | No | No | No | Per-mutant timeout | `--max-mutants`, total budget |
 | Solution-wide run | `--solution`, `--project-filter` (preview5) | `--solution` | n/a | `--solution`, `--all-projects` | No | No |
 | Equivalent-mutant filters | 11 filters, compile check per mutant (preview6) | Compile check | Checker plugins | 5 filters | Build check | No |
-| Reports | JSON, HTML, Markdown, Stryker schema, own dashboard (preview5), GitHub job summary, JSON summary on stdout (preview6) | JSON, HTML, dashboard | JSON, HTML, dashboard, and more | JSON, HTML, dashboard | Console, HTML, Markdown, GitHub summary | Text, JSON |
+| Reports | JSON, HTML, Markdown, Stryker schema, own dashboard (preview5), GitHub job summary, JSON summary on stdout (preview6), TOON, PDF (preview7) | JSON, HTML, dashboard | JSON, HTML, dashboard, and more | JSON, HTML, dashboard | Console, HTML, Markdown, GitHub summary | Text, JSON |
 | Report format | Own JSON schema, and mutation-testing-report-schema (preview5) | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | Own | Own |
 | Languages | C#, F# (preview6), JS/TS, Rust, Go, Python | C# | JS/TS | C# | C# | C# |
 | Test filter | `--test-filter`, `dotnet test --filter` syntax (preview5) | `--test-case-filter` | n/a | `--test-case-filter` | No | No |

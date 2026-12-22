@@ -223,6 +223,13 @@ Test hosts (summed over hosts running at once):
   roughly. `host start (fresh)` is the hosts started for mutants in static initializers.
 - Hints name the biggest cost: survivors (slow tests that cover much of the code), timeouts, fresh hosts, the build.
 
+### What the reports cost
+
+Reports are written once, at the end, so they hardly count. On a report of 2,623 mutants the first `toon` file takes
+about 0.1 s and the first `pdf` a little less, two to three times as long as `json`, in a run of over a minute.
+`--timings` shows them on the `reports` line, and nothing is spent on a reporter that is not asked for. The figures for
+every format are in [benchmarks.md](benchmarks.md#report-formats).
+
 ### Tuning
 
 - **Survivors dominate**: narrow the run (`--mutate`, `--since`, `--test-filter "Category!=EndToEnd"` when the slow

@@ -160,21 +160,33 @@ public static class ReportFormats
     public static string Verdict(double? score, MutationThresholds thresholds)
     {
         ArgumentNullException.ThrowIfNull(thresholds);
+        string symbol = score is null ? "–" : thresholds.Breaks(score) ? "❌" : thresholds.Classify(score) switch
+        {
+            "good" => "✅",
+            "warning" => "⚠",
+            _ => "❌",
+        };
+        return symbol + " " + VerdictText(score, thresholds);
+    }
+
+    /// <summary><see cref="Verdict"/> without the symbol.</summary>
+    internal static string VerdictText(double? score, MutationThresholds thresholds)
+    {
         if (score is null)
         {
-            return "– no score";
+            return "no score";
         }
 
         if (thresholds.Breaks(score))
         {
-            return $"❌ below break {Number(thresholds.Break)}%: the run fails";
+            return $"below break {Number(thresholds.Break)}%: the run fails";
         }
 
         return thresholds.Classify(score) switch
         {
-            "good" => $"✅ good: at or above high {Number(thresholds.High)}%",
-            "warning" => $"⚠ warning: between low {Number(thresholds.Low)}% and high {Number(thresholds.High)}%",
-            _ => $"❌ bad: below low {Number(thresholds.Low)}%",
+            "good" => $"good: at or above high {Number(thresholds.High)}%",
+            "warning" => $"warning: between low {Number(thresholds.Low)}% and high {Number(thresholds.High)}%",
+            _ => $"bad: below low {Number(thresholds.Low)}%",
         };
     }
 
@@ -239,7 +251,7 @@ public static class ReportFormats
         return string.Create(s_invariant, $"{total} static {(total == 1 ? "mutant" : "mutants")} (code that runs once per process){(parts.Count > 0 ? ": " + string.Join(", ", parts) : "")}");
     }
 
-    private static IEnumerable<(string Label, int Count, string Css)> Outcomes(MutationScore score, bool all)
+    internal static IEnumerable<(string Label, int Count, string Css)> Outcomes(MutationScore score, bool all)
     {
         yield return ("Killed", score.Killed, "killed");
         yield return ("Survived", score.Survived, "survived");
@@ -311,10 +323,10 @@ public static class ReportFormats
         html.AppendLine(s_invariant, $"<p class=\"thresholds\">Thresholds: {E(ThresholdsText(thresholds))} <span class=\"pill {(passed ? "pass" : "fail")}\">{(passed ? "✅ passed" : "❌ failed: below break")}</span></p></div>");
     }
 
-    private static string Share(MutationScore score, int count) =>
+    internal static string Share(MutationScore score, int count) =>
         count == 0 ? "0%" : score.PercentOfTotal(count).ToString("0.0", s_invariant) + "%";
 
-    private static string Number(double value) => value.ToString("0.##", s_invariant);
+    internal static string Number(double value) => value.ToString("0.##", s_invariant);
 
     private static void WriteFile(StringBuilder html, ReportFile file, string? source)
     {
@@ -404,7 +416,7 @@ public static class ReportFormats
         _ => "other",
     };
 
-    private static string Label(MutantStatus status) => status switch
+    internal static string Label(MutantStatus status) => status switch
     {
         MutantStatus.NoCoverage => "No coverage",
         MutantStatus.CompileError => "Compile error",
@@ -417,7 +429,7 @@ public static class ReportFormats
 
     private static string Level(string kind, string? level) => level is null ? kind : kind + " " + level;
 
-    private static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", s_invariant) + "%";
+    internal static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", s_invariant) + "%";
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).Replace("`", "'", StringComparison.Ordinal).ReplaceLineEndings(" ");
 
