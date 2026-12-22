@@ -10,10 +10,10 @@ public readonly record struct SourceLocation(int StartLine, int StartColumn, int
 public sealed record MutatorDescriptor(string Id, string Group, string Description)
 {
     /// <summary>
-    /// True for a mutator that makes no mutants unless <see cref="MutationFilter.IncludeMutators"/> asks for it, because
-    /// its verdicts say less than a normal mutant's.
+    /// The smallest profile that turns the mutator on: <see cref="MutatorProfile.Default"/> mutators always run (unless
+    /// excluded); the others are opt-in, through <c>--mutator-profile</c> or <c>--include-mutator</c>.
     /// </summary>
-    public bool OptIn { get; init; }
+    public MutatorProfile Profile { get; init; } = MutatorProfile.Default;
 }
 
 /// <summary>A single mutant in a source file, independent of the language it came from.</summary>

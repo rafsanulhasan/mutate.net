@@ -100,12 +100,6 @@ public static class MutationEngine
     /// <summary>Every mutator id the engine knows.</summary>
     public static IReadOnlyList<MutatorDescriptor> Mutators { get; } = [.. MutatorCatalog.Default.Descriptors, .. IlMutators.Descriptors];
 
-    private static readonly HashSet<string> s_optIn = [.. Mutators.Where(m => m.OptIn).Select(m => m.Id)];
-
-    private static bool IsEnabled(MutationFilter filter, string id) =>
-        !filter.ExcludeMutators.Any(p => MutatorPattern.Matches(p, id))
-        && (!s_optIn.Contains(id) || filter.IncludeMutators.Any(p => MutatorPattern.Matches(p, id)));
-
     /// <summary>Every equivalent-mutant filter: mutants they prove unable to change behaviour are not placed.</summary>
     public static IReadOnlyList<MutatorDescriptor> EquivalentFilters => Equivalence.EquivalentMutantFilters.Descriptors;
 
@@ -140,7 +134,7 @@ public static class MutationEngine
         var equivalent = new List<FilteredMutation>?[targets.Length];
         using (timings.Measure("generate"))
         {
-            Func<string, bool> enabled = id => IsEnabled(options.Filter, id);
+            Func<string, bool> enabled = MutatorSelection.For(options.Filter);
             Func<string, bool> filterEnabled = id => !options.Filter.DisabledEquivalentFilters.Any(p => MutatorPattern.Matches(p, id));
             Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
             {
@@ -381,7 +375,7 @@ public static class MutationEngine
             IsIncluded = (tree, path) => !state.SourceMutated.Contains(tree.FilePath)
                 && state.Files.IncludesPath(path) && (IsGeneratorOutput(tree) || !path.StartsWith("../", StringComparison.Ordinal)),
             ReportPath = ReportPath,
-            Enabled = id => IsEnabled(state.Filter, id),
+            Enabled = MutatorSelection.For(state.Filter),
             ReferenceDirectories = [.. result.Compilation.References
                 .OfType<PortableExecutableReference>()
                 .Select(r => Path.GetDirectoryName(r.FilePath))

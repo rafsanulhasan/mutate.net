@@ -26,6 +26,8 @@ internal sealed class CommandLine
         ["--exclude-mutator"] = "--exclude-mutator",
         ["--include-mutator"] = "--include-mutator",
         ["--disable-equivalent-filter"] = "--disable-equivalent-filter",
+        ["--mutator-profile"] = "--mutator-profile",
+        ["--mutation-level"] = "--mutation-level",
         ["--il"] = "--il",
         ["--property"] = "--property",
         ["--config"] = "--config", ["-c"] = "--config", ["--config-file"] = "--config", ["-f"] = "--config",

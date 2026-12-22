@@ -48,18 +48,16 @@ public sealed class ConfigureAwaitTests
 
     private static readonly string[] s_netCore = ["NETCOREAPP"];
 
-    private static readonly MutationFilter s_capture = new() { IncludeMutators = ["async.configure-await-capture"] };
+    private static readonly MutationFilter s_capture = MutationFilter.All;
 
     [Fact]
-    public void ConfigureAwait_false_is_left_alone_unless_the_capture_mutant_is_included()
+    public void ConfigureAwait_false_is_mutated_by_default_and_can_be_excluded()
     {
         static int Mutants(MutationFilter filter) =>
             TestCompiler.Mutate(Source, filter, s_netCore).Mutants.Count(m => m.MutatorId is "async.configure-await-capture" or "bool.false-to-true");
 
-        // Being reached is enough to kill it, so by default it would count as caught what no test checks.
-        Assert.Equal(0, Mutants(MutationFilter.All));
-        Assert.Equal(5, Mutants(new MutationFilter { IncludeMutators = ["async.*"] }));
-        Assert.Equal(0, Mutants(new MutationFilter { IncludeMutators = ["async.*"], ExcludeMutators = ["async.configure-await-capture"] }));
+        Assert.Equal(5, Mutants(MutationFilter.All));
+        Assert.Equal(0, Mutants(new MutationFilter { ExcludeMutators = ["async.configure-await-capture"] }));
     }
 
     [Fact]

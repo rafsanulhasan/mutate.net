@@ -37,8 +37,20 @@ public sealed class MutateConfig
     /// <summary>Mutator ids or <c>group.*</c> patterns to skip.</summary>
     public List<string> ExcludeMutators { get; set; } = [];
 
-    /// <summary>For C#: mutator ids or <c>group.*</c> patterns to turn on that are off by default.</summary>
+    /// <summary>Opt-in mutator ids or <c>group.*</c> patterns to run on top of <see cref="MutatorProfile"/>.</summary>
     public List<string> IncludeMutators { get; set; } = [];
+
+    /// <summary>
+    /// For C#: <c>default</c>, <c>strong</c> (adds the opt-in mutators) or <c>all</c> (adds the noisiest constant
+    /// mutators too). Null: default.
+    /// </summary>
+    public string? MutatorProfile { get; set; }
+
+    /// <summary>
+    /// For C#: Stryker.NET's mutation level, <c>Basic</c>, <c>Standard</c>, <c>Advanced</c> or <c>Complete</c>, used
+    /// instead of <see cref="MutatorProfile"/>. Null: the profile decides.
+    /// </summary>
+    public string? MutationLevel { get; set; }
 
     /// <summary>C#: keep mutants the equivalent-mutant filters prove cannot change behaviour (default false: they are dropped and counted).</summary>
     public bool? KeepEquivalent { get; set; }
