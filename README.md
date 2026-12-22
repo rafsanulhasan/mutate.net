@@ -134,6 +134,19 @@ cd samples/VsTest
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Pricing
 ```
 
+### Blazor components (bUnit)
+
+Blazor projects need no setup: `.razor` files are mutated, both their C# and their markup, and bUnit tests run like any
+others. The `blazor.*` mutators remove an event handler, a component parameter, child content, an `@expression` or a
+dynamic attribute, make `@bind` one-way, skip an `EventCallback` or a requested render, and force `ShouldRender`. Mutants are
+reported at their place in the `.razor` file, and `@* mutate-disable-next-line *@` leaves a line out. If your
+`mutate.json` lists only `**/*.cs`, add `**/*.razor`. See [docs/blazor.md](docs/blazor.md).
+
+```powershell
+cd samples/Blazor
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop.Components
+```
+
 ### Choosing tests
 
 `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -458,6 +471,7 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
+| Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
@@ -622,7 +636,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
+| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`), a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), and Blazor components with bUnit tests (`Blazor`), used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends
@@ -670,6 +684,10 @@ use their own defaults (cargo-mutants runs with `-j 8`).
 | Calculator sample | Linux | 7.4 s wall<br>12.1 s CPU<br>926 MB peak<br>29 mutants, 15 killed | 10.4 s wall<br>16.8 s CPU<br>884 MB peak<br>26 mutants, 9 killed |
 | Mutate.Core with its tests | Windows | 10.9 s wall<br>41.5 s CPU<br>2.54 GB peak<br>594 mutants, 280 killed | 29.6 s wall<br>73.9 s CPU<br>6.70 GB peak<br>580 mutants, 173 killed |
 | Mutate.Core with its tests | Linux | 16.1 s wall<br>39.1 s CPU<br>3.23 GB peak<br>594 mutants, 280 killed | 30.7 s wall<br>80.1 s CPU<br>7.28 GB peak<br>580 mutants, 173 killed |
+
+Blazor components with bUnit, on another machine (a 4-vCPU Linux container): 17.3 s for 146 mutants, 100 of them in
+`.razor` files, against 23.4 s for Stryker.NET's 40, none of them in `.razor` files. See
+[docs/benchmarks.md](docs/benchmarks.md#blazor-components-with-bunit).
 
 Stryker.NET ran with `--test-runner mtp`. On Mutate.Core, mutate.net reused its cached compiler inputs but not
 earlier results. The standalone `mutate.exe`, the cached and incremental runs, and per-phase CPU and allocations

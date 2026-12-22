@@ -1,0 +1,30 @@
+@* A stepper: two buttons around an input, clamped to [0, Max]. *@
+<div class="picker" @attributes="Extra">
+    <button class="minus" disabled="@(Value <= 0)" @onclick="Decrease">-</button>
+    <input type="number" @bind="Value" @bind:event="oninput" />
+    <button class="plus" disabled="@(Value >= Max)" @onclick="Increase">+</button>
+    @if (Value == Max)
+    {
+        <em class="limit">Limit reached</em>
+    }
+</div>
+
+@code {
+    [Parameter] public int Max { get; set; } = 5;
+
+    [Parameter] public int Value { get; set; }
+
+    [Parameter] public EventCallback<int> ValueChanged { get; set; }
+
+    [Parameter(CaptureUnmatchedValues = true)] public IReadOnlyDictionary<string, object>? Extra { get; set; }
+
+    private Task Increase() => Change(Value + 1);
+
+    private Task Decrease() => Change(Value - 1);
+
+    private async Task Change(int value)
+    {
+        Value = Math.Clamp(value, 0, Max);
+        await ValueChanged.InvokeAsync(Value);
+    }
+}

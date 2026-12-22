@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
+using MutateNet.CSharp.Mutators.Blazor;
 using MutateNet.CSharp.Mutators.Strong;
 
 namespace MutateNet.CSharp.Mutators;
@@ -73,6 +74,10 @@ internal sealed class MutatorCatalog
         new OptionalArgumentMutator(),
         new ReturnValueMutator(),
         new ExceptionMutator(),
+
+        // Blazor components: C# in any file, then the markup of .razor files.
+        new ComponentMutator(),
+        new RazorMarkupMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

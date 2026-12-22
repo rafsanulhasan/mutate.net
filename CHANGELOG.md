@@ -18,6 +18,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
   is sent unless this command runs.
+- Blazor: `.razor` files are mutated, `@code` and markup, with mutants reported at their place in the file; 17
+  `blazor.*` mutators (event handlers, `@bind`, component parameters, child content, output, attributes,
+  `EventCallback`, `StateHasChanged`, `ShouldRender`), 4 of them in the `strong` profile. Tested with bUnit. Before,
+  `.razor` files got no mutants, so scores of Blazor projects will change. See [docs/blazor.md](docs/blazor.md).
 
 ## [1.0.0-preview6] - 2026-12-22
 

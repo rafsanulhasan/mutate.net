@@ -430,7 +430,8 @@ public static class CliApp
             Project = project is null ? null : Path.GetRelativePath(Path.GetDirectoryName(path)!, project),
             Output = ".mutate",
             Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? []
-                : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"] : ["**/*.cs"],
+                : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"]
+                : project is not null && HasRazorFiles(project) ? ["**/*.cs", "**/*.razor"] : ["**/*.cs"],
             Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
         };
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
@@ -1111,6 +1112,11 @@ public static class CliApp
 
         return run.ScoreExitCode(report, thresholds, error);
     }
+
+    /// <summary>True when the project's folder holds Blazor components, whose files a <c>**/*.cs</c> glob would leave out.</summary>
+    private static bool HasRazorFiles(string project) =>
+        Path.GetDirectoryName(Path.GetFullPath(project)) is { } directory
+        && Directory.EnumerateFiles(directory, "*.razor", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Any();
 
     /// <summary>How many times <c>--confirm-kills</c> runs the killing tests on the original code unless told otherwise.</summary>
     internal const int DefaultConfirmRuns = 2;

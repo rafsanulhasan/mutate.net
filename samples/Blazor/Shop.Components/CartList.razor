@@ -1,0 +1,31 @@
+@implements IDisposable
+@inject CartService Cart
+
+<Panel Title="Your cart" Open="true">
+    @if (Cart.Items.Count == 0)
+    {
+        <p class="empty">Nothing here yet.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (CartItem item in Cart.Items)
+            {
+                <li @key="item.Name" class="item">
+                    <span class="name">@item.Name</span>
+                    <QuantityPicker Value="item.Quantity" Max="10" ValueChanged="quantity => Cart.SetQuantity(item.Name, quantity)" />
+                    <a href="#" class="remove" @onclick="() => Cart.Remove(item.Name)" @onclick:preventDefault="true">Remove</a>
+                </li>
+            }
+        </ul>
+        <strong class="total">@Cart.Total.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)</strong>
+    }
+</Panel>
+
+@code {
+    protected override void OnInitialized() => Cart.Changed += OnCartChanged;
+
+    private void OnCartChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => Cart.Changed -= OnCartChanged;
+}

@@ -90,6 +90,7 @@ string-method and collection-expression mutators. Note that Stryker.NET's own de
 | `return.empty-string` | strong | A returned string → `""`. |
 | `return.empty-collection` | strong | A returned array, `IEnumerable<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `ICollection<T>` or `IList<T>` → `Array.Empty<T>()`; a returned `List<T>`, `HashSet<T>`, `Dictionary<K, V>` (and other concrete `System.Collections.*` collections) → `new T()`. |
 | `exception.to-base` | strong | `throw new ArgumentException(m)` → `throw new Exception(m)` (a leading string argument is kept as the message), in throw statements and throw expressions. Removing a throw is the default `statement.remove-throw`. |
+| `blazor.remove-markup`, `blazor.remove-static-attribute`, `blazor.remove-key`, `blazor.remove-render-mode` | strong | Removes static text or elements, a plain HTML attribute, `@key` or `@rendermode` from a `.razor` file. See [blazor.md](blazor.md). |
 
 The return-value mutators cover `return x;` and expression bodies (`=> x`) of methods, local functions, properties,
 indexers and operators, not lambdas. They skip literals (the literal mutators cover those), values that are already

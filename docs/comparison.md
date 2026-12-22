@@ -99,6 +99,20 @@ run at a time, each from a clean checkout and with no cached results. Medians of
   confirmed, no flaky test found, 70 s for the whole run instead of 68 s (2 runs).
 - The other C# tools were not run again; their numbers are in the preview3 table.
 
+#### Blazor with bUnit (preview7)
+
+`samples/Blazor`, 7 bUnit tests, on a 4-vCPU container like the one above, 2026-12-22; medians of 5 runs after a warm-up, each from
+a clean checkout, with a local build that adds Blazor support.
+
+| Tool | Mutants | Of them in `.razor` files | Tested | Killed | Wall time | CPU time | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| mutate.net, preview7 with Blazor support | 146 | 100 | 138 | 88 | 17.3 s | 37.9 s | 1.46 GB |
+| mutate.net 1.0.0-preview6 | 46 | 0 | 40 | 25 | 16.2 s | 35.6 s | 1.27 GB |
+| Stryker.NET 5.2.0, MTP runner | 40 | 0 | 30 | 19 | 23.4 s | 42.0 s | 1.00 GB |
+
+mutate.net is 1.4× faster than Stryker.NET here while testing 4.6 times as many mutants. Stryker.NET 5.2.0 made no mutants in
+`.razor` files, so an untested button or a missing parameter in one does not show in its report.
+
 ### C#, preview3 and preview5
 
 | Project | Tool | Mutants | Killed | Wall time | CPU time | Peak memory | Processes |
@@ -227,6 +241,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Static mutants | Flagged, fresh process, `--ignore-static` (preview6) | No | `ignoreStatic` | No | No | No |
 | Kill confirmation (flaky tests) | `--confirm-kills` (preview7) | No | No | No | No | `--confirm-kills` |
 | Suggested tests for survivors | `report suggest-tests`, opt-in LLM (preview7) | No | No | No | No | No |
+| Blazor `.razor` files | C# and markup, 17 `blazor.*` mutators, tested with bUnit (preview7) | No (`.cs` and code-behind only) | n/a | Not tried | Not tried | Not tried |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | No | No | No | No |
 
@@ -240,6 +255,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | FrameShift 0.29.168 | 38 | Arithmetic, relational, equality, logical and bitwise operators and assignments, increment and decrement, unary, negation, boolean, numeric, string and nullable literals, conditional, null coalescing, checked context, parenthesization, statement removal, optional argument removal, collection initializer, LINQ, Math, string methods, case conversion, `CultureInfo`, format provider, `StringComparer` and `StringComparison`, 10 regex mutators |
 | Walker 0.1.0-preview.3 | 6 | Conditional boundary, equality, null handling, boolean logic, return value, arithmetic, plus custom faults from a manifest |
 | Faultify 0.2.0 | 9 analyzers | Arithmetic, comparison, logical and bitwise opcodes, boolean branches, boolean, number and string constants, arrays, variables, all on IL |
+| mutate.net, Blazor | 13 more ids by default, 4 more with `strong` (preview7) | Event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, dynamic attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; opt-in: static markup and attributes, `@key`, `@rendermode` |
 | mutate.net, F# | 30 ids (preview6) | arith, rel, eq, logic, bit, unary, conditional, bool, string, number, collection (list and array emptying) |
 | Sabota 0.5.2 (F#) | 9 categories | Arithmetic, boolean, conditional, control flow, equality, option, relational boundary and reversal, return list value, plus custom union-case swaps |
 | mutate.net, JS/TS | 72 ids in 19 groups (preview5; 58 before) | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14) |

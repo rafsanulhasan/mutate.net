@@ -72,6 +72,25 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 - The Stryker runs are in `bench/results/2026-12-19-stryker.json`. StrykerJS ran in copies of the samples with
   `@stryker-mutator/core` and the matching runner plugin installed; the samples themselves were not changed.
 
+## Blazor components with bUnit
+
+`samples/Blazor`: a Razor class library (6 components in `.razor` files, one of them with code-behind, a component and a service in
+plain C#) and its 7 bUnit tests on xUnit v3. **Not the machine above:** a cloud container with 4 vCPUs on Ubuntu 24.04,
+.NET SDK 11.0.101, measured 2026-12-22 through `bench/measure_run.py`. Every run started without `bin`, `obj` or cached
+results, so it includes the build; medians of 5 runs after a warm-up run, the tools taking turns.
+
+| Tool | Mutants | Of them in `.razor` files | Tested | Killed | Wall time | CPU time | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| mutate.net, preview7 with Blazor support | 146 | 100 | 138 | 88 | 17.3 s | 37.9 s | 1.46 GB |
+| mutate.net 1.0.0-preview6 | 46 | 0 | 40 | 25 | 16.2 s | 35.6 s | 1.27 GB |
+| Stryker.NET 5.2.0, MTP runner | 40 | 0 | 30 | 19 | 23.4 s | 42.0 s | 1.00 GB |
+
+- Neither Stryker.NET nor preview6 makes a mutant in a `.razor` file: both skip generated code, which is what Razor
+  turns those files into. They mutate only the three `.cs` files.
+- With 3.4 times the mutants tested, preview7 takes 1.1 s longer than preview6. Most of a run on a project this small
+  is building and starting test hosts.
+- The raw figures are in `bench/results/2026-12-22-blazor.jsonl`.
+
 ## Rust, next to cargo-mutants
 
 Same method: whole runs through `bench/Measure-Run.ps1`, start to report, median of 5 runs after one warm-up run,
