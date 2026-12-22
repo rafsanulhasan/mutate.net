@@ -1,0 +1,23 @@
+{
+  "name": "mutate-net",
+  "version": "0.0.0-version",
+  "description": "Fast mutation testing for JavaScript and TypeScript, on Vitest and Jest.",
+  "keywords": ["mutation-testing", "mutation", "testing", "vitest", "jest", "typescript", "stryker"],
+  "license": "MIT",
+  "homepage": "https://github.com/rafsanulhasan/mutate.net#readme",
+  "bugs": "https://github.com/rafsanulhasan/mutate.net/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/rafsanulhasan/mutate.net.git" },
+  "bin": {
+    "mutate-net": "mutate-net.js",
+    "mutate": "mutate-net.js"
+  },
+  "files": ["mutate-net.js"],
+  "engines": { "node": ">=20" },
+  "optionalDependencies": {
+    "@mutate-net/win-x64": "0.0.0-version",
+    "@mutate-net/linux-x64": "0.0.0-version",
+    "@mutate-net/linux-arm64": "0.0.0-version",
+    "@mutate-net/darwin-x64": "0.0.0-version",
+    "@mutate-net/darwin-arm64": "0.0.0-version"
+  }
+}

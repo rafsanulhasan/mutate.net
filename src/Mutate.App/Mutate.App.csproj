@@ -15,6 +15,8 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <PublishReadyToRun>true</PublishReadyToRun>
+    <!-- As in the dotnet tool: the messages are English, so Roslyn's 13 satellite languages stay out. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- A run is a short-lived process: PGO instrumentation costs more at start than it pays back. -->
     <TieredPGO>false</TieredPGO>
     <ServerGarbageCollector>true</ServerGarbageCollector>
@@ -25,6 +27,11 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Mutate.Tool\Program.cs" Link="Program.cs" />
+  </ItemGroup>
+
+  <!-- Only 'report suggest-tests' uses the Claude SDK, and it waits on the network: precompiled it is 35 MB. -->
+  <ItemGroup>
+    <PublishReadyToRunExclude Include="Anthropic.dll" />
   </ItemGroup>
 
   <!--

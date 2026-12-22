@@ -8,6 +8,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- Standalone packages that need no .NET, built by `build/installers.sh` and not published yet: a per-user Windows installer
+  with winget manifests, `.deb` packages with an apt repository, Homebrew formulas, npm packages (`mutate-net`, for
+  JavaScript/TypeScript) and archives. The Windows installer, apt and Homebrew let you choose the languages; a project in a language
+  that was left out gets a message with the command that adds it. The dashboard is a package of its own,
+  `mutate-dashboard`. See [docs/installation.md](docs/installation.md).
 - VSTest support: test projects without a Microsoft.Testing.Platform entry point (xUnit v2, NUnit, MSTest with
   Microsoft.NET.Test.Sdk 17+) run in VSTest's own `testhost`, kept warm between mutants. The platform is detected per
   test project. `.runsettings` files and data collectors are not used.

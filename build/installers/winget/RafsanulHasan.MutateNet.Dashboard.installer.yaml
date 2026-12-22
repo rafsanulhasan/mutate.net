@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+PackageIdentifier: RafsanulHasan.MutateNet.Dashboard
+PackageVersion: @VERSION@
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: nullsoft
+Scope: machine
+InstallModes:
+- interactive
+- silent
+UpgradeBehavior: install
+ElevationRequirement: elevatesSelf
+Commands:
+- mutate-dashboard
+ReleaseDate: @DATE@
+AppsAndFeaturesEntries:
+- DisplayName: mutate.net dashboard
+  ProductCode: mutate-dashboard
+Installers:
+- Architecture: x64
+  InstallerUrl: @URL@/mutate-dashboard-@VERSION@-win-x64-setup.exe
+  InstallerSha256: "@SHA_mutate-dashboard_setup@"
+ManifestType: installer
+ManifestVersion: 1.12.0

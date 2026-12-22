@@ -252,6 +252,28 @@ runs every scenario (one warm-up, then 5 measured runs, except where it says one
 | TypeScript on Jest, Babel engine | `dotnet mutate` | 46 | 9,536 ms | 44.9 s | 3.09 GB | 48.1 MB | 10 |
 | TypeScript on Jest, Rust engine | `dotnet mutate` | 46 | 9,611 ms | 44.7 s | 3.08 GB | 48.2 MB | 19 |
 
+## Standalone packages next to the .NET tool
+
+Whole runs of the same commit as the .NET tool (`dotnet-mutate`) and as the standalone program that the installers, apt,
+Homebrew and npm carry. Linux container, 4 cores of an Intel Xeon at 2.30 GHz, 2026-12-22; median of 5 runs after a warm-up (fastest to
+slowest), alternating the two, with `--no-result-cache`:
+
+| Run | .NET tool | Standalone |
+| --- | ---: | ---: |
+| C#, Calculator sample | 6.20 s (5.67 to 7.70) | 4.77 s (4.35 to 6.81) |
+| TypeScript on Jest | 2.57 s (2.53 to 2.75) | 2.53 s (2.44 to 2.69) |
+| Go, go-calculator | 0.41 s (0.41 to 0.44) | 0.36 s (0.33 to 0.37) |
+
+What each one downloads and takes on disk (x64):
+
+| Package | Download | Installed |
+| --- | ---: | ---: |
+| .NET tool (every platform in one package) | 125 MB | |
+| Windows installer | 74 MB | |
+| apt, every language | 71 MB | 213 MB |
+| apt, C# only | 49 MB | 149 MB |
+| apt or npm, JavaScript/TypeScript only | 34 MB, 48 MB | 106 MB |
+
 ## C# phases (`dotnet mutate`, in-process CPU and allocations)
 
 | Phase | Calculator, MSBuild load | Calculator, cached inputs | Mutate.Core | Mutate.CSharp |

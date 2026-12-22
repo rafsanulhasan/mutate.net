@@ -1,0 +1,6 @@
+#!/bin/sh
+# 'apt purge' deletes the reports and the settings too.
+set -e
+if [ "$1" = purge ]; then
+    rm -rf /var/lib/mutate-dashboard /etc/mutate-dashboard
+fi
