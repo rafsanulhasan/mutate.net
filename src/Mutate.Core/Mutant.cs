@@ -14,6 +14,12 @@ public sealed record MutatorDescriptor(string Id, string Group, string Descripti
     /// excluded); the others are opt-in, through <c>--mutator-profile</c> or <c>--include-mutator</c>.
     /// </summary>
     public MutatorProfile Profile { get; init; } = MutatorProfile.Default;
+
+    /// <summary>
+    /// True when the mutator only makes sense with a certain kind of test: no profile or level turns it on. It runs
+    /// when <see cref="TestLibraryMutators"/> finds that kind of test, or when <c>--include-mutator</c> names it.
+    /// </summary>
+    public bool NeedsTestLibrary { get; init; }
 }
 
 /// <summary>A single mutant in a source file, independent of the language it came from.</summary>

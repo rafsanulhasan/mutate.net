@@ -111,6 +111,9 @@ pytest; Rust needs cargo.
 - **Stronger mutators and Stryker.NET levels:** `--mutator-profile strong|all` adds 41 opt-in C# mutators (38 for F#) (full
   relational matrix, constants, switch arms, `with`, date/time, culture and `StringComparison`, optional arguments,
   return values, exceptions); `--mutation-level Basic|Standard|Advanced|Complete` picks mutators as Stryker.NET does.
+- **FsCheck and CsCheck tests:** the same generated inputs in every run, so verdicts don't change by chance
+  (`--property-seed`), and 17 mutators that turn on for the kinds of tests a project has: model-based, metamorphic,
+  specification, parallel, equality, regression and performance tests.
 - **Fewer useless mutants:** 11 equivalent-mutant filters drop C# mutants that cannot change behaviour; static
   mutants (code that runs once per process) are flagged and run in a fresh process, or skipped with
   `--ignore-static`; `--ts-checker` turns JS/TS mutants that don't type-check into compile errors.
@@ -135,6 +138,7 @@ pytest; Rust needs cargo.
 | --- | ---: | --- |
 | C# | 227 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`) |
 | C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
+| C#, for FsCheck and CsCheck tests | 17 | swapped arguments and operands, the other end of a list, statement order, wrong state, removed locks and atomic operations, `Equals` and `GetHashCode`, rounding, slower loops |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
 | F# | 185 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`) |
 | F#, opt-in | 38 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions |

@@ -177,7 +177,8 @@ public static class CliApp
                                         (adds math, regex, string-method mutators and the strong profile) or
                                         Complete (every mutator). See list-mutators for each id's level.
               --include-mutator <id>    Turn on an opt-in mutator id or group (return.*) without its whole profile.
-                                        Repeatable; --exclude-mutator still wins.
+                                        Repeatable; --exclude-mutator still wins. The property.* ids turn on by
+                                        themselves when the test projects use FsCheck or CsCheck.
               --keep-equivalent         C#: keep mutants that cannot change behaviour (x * 1 -> x / 1, b < 300 ->
                                         b <= 300 on a byte, ...). By default they are not placed or tested, only
                                         counted in the summary and the report (listed with --verbose).
@@ -227,6 +228,7 @@ public static class CliApp
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000). C#: a run whose tests keep
                                         finishing is slow, not stuck, and gets up to three times the limit.
+                                        With FsCheck or CsCheck tests that use threads or time code: 30000.
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
                                         often as in the coverage pass (at least 1000 times) is a Timeout at
                                         once, without waiting for the time limit (default: 100; 0: off).
@@ -241,6 +243,9 @@ public static class CliApp
                                         (no mutant, a fresh process). A test that fails there is flaky: each mutant
                                         it killed is tested again without it, and survives if nothing else kills it.
               --confirm-runs <n>        How many times --confirm-kills runs the killing tests (default: 2).
+              --property-seed <n>       C#: the seed FsCheck and CsCheck tests generate their inputs from, the same
+                                        in every run (default: 0), so that verdicts repeat. random leaves them
+                                        random. A test that sets its own seed keeps it.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -396,7 +401,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            mutators = [.. mutators.Where(m => m.Profile <= profile)];
+            mutators = [.. mutators.Where(m => m.Profile <= profile && !m.NeedsTestLibrary)];
         }
 
         if (commandLine.Value("--mutation-level") is { } levelText)
@@ -407,15 +412,16 @@ public static class CliApp
                 return UsageError;
             }
 
-            mutators = [.. mutators.Where(m => MutationLevels.Of(m) <= level)];
+            mutators = [.. mutators.Where(m => MutationLevels.Of(m) <= level && !m.NeedsTestLibrary)];
         }
 
         int width = mutators.Max(m => m.Id.Length);
         int profileWidth = MutatorProfiles.Names.Max(n => n.Length);
+        const string byTests = "tests"; // on when the test projects hold the kind of test the mutator is for
         int levelWidth = MutationLevels.Names.Max(n => n.Length);
         foreach (MutatorDescriptor descriptor in mutators)
         {
-            output.WriteLine($"{descriptor.Id.PadRight(width)}  {MutatorProfiles.Name(descriptor.Profile).PadRight(profileWidth)}  {MutationLevels.Of(descriptor).ToString().PadRight(levelWidth)}  {descriptor.Description}");
+            output.WriteLine($"{descriptor.Id.PadRight(width)}  {(descriptor.NeedsTestLibrary ? byTests : MutatorProfiles.Name(descriptor.Profile)).PadRight(profileWidth)}  {(descriptor.NeedsTestLibrary ? byTests : MutationLevels.Of(descriptor).ToString()).PadRight(levelWidth)}  {descriptor.Description}");
         }
 
         if (InstalledComponents.ForLanguage(commandLine.Value("--language")) == "csharp")
@@ -830,6 +836,11 @@ public static class CliApp
                 steps.Detail($"test project: {testProject}");
             }
 
+            if (IsCSharp(project) && !FSharpLanguageModule.IsProject(project))
+            {
+                filter = IncludeTestLibraryMutators(filter, testProjects, steps);
+            }
+
             foreach (string testProject in testProjects)
             {
                 try
@@ -976,7 +987,7 @@ public static class CliApp
             {
                 Concurrency = schedulerOptions.Concurrency,
                 TimeoutFactor = schedulerOptions.TimeoutFactor,
-                TimeoutBase = schedulerOptions.TimeoutBase,
+                TimeoutBase = runOptions.TimeoutBase(TestLibraryMutators.HasThreadedTests(filter)),
                 HitLimitFactor = schedulerOptions.HitLimitFactor,
                 HitLimitFloor = schedulerOptions.HitLimitFloor,
                 MaxMutants = schedulerOptions.MaxMutants,
@@ -1023,7 +1034,7 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, steps),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, TestLibraryMutators.HasThreadedTests(filter), steps),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, cancellationToken).ConfigureAwait(false);
                 if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
@@ -1177,7 +1188,22 @@ public static class CliApp
         string[] Reporters,
         MutationThresholds Thresholds,
         SchedulerOptions Scheduler,
-        TestFilter? TestFilter);
+        TestFilter? TestFilter,
+        long? PropertySeed = PropertyTestInputs.DefaultSeed)
+    {
+        /// <summary>
+        /// <see cref="SchedulerOptions.TimeoutBase"/>, or 30 seconds when the tests start threads of their own
+        /// (CsCheck's SampleParallel) or measure time (Faster) and the user set no limit: with a test host on every
+        /// core, such a test takes several times as long as in the coverage pass.
+        /// </summary>
+        internal TimeSpan TimeoutBase(bool threadedTests) =>
+            threadedTests && !TimeoutGiven && Scheduler.TimeoutBase < s_threadedTimeoutBase ? s_threadedTimeoutBase : Scheduler.TimeoutBase;
+
+        /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
+        internal bool TimeoutGiven { get; init; }
+
+        private static readonly TimeSpan s_threadedTimeoutBase = TimeSpan.FromSeconds(30);
+    }
 
     /// <summary>Resolves the shared run options; null, with the reason, when one is invalid.</summary>
     /// <summary>
@@ -1280,6 +1306,24 @@ public static class CliApp
             return null;
         }
 
+        long? propertySeed = PropertyTestInputs.DefaultSeed;
+        if ((commandLine.Value("--property-seed") ?? config.PropertySeed?.ToString()) is { } seedText)
+        {
+            if (long.TryParse(seedText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long seed))
+            {
+                propertySeed = seed;
+            }
+            else if (string.Equals(seedText, "random", StringComparison.OrdinalIgnoreCase))
+            {
+                propertySeed = null;
+            }
+            else
+            {
+                error = $"--property-seed (\"propertySeed\") must be a whole number or random, got '{seedText}'.";
+                return null;
+            }
+        }
+
         if (ResolveThresholds(commandLine, config, out error) is not { } thresholds)
         {
             return null;
@@ -1338,8 +1382,43 @@ public static class CliApp
             return null;
         }
 
-        return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter);
+        return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed)
+        {
+            TimeoutGiven = (commandLine.Value("--timeout-ms") ?? config.TimeoutMs?.ToString(CultureInfo.InvariantCulture)) is not null,
+        };
     }
+
+    /// <summary>
+    /// <paramref name="filter"/> with the mutators written for the FsCheck and CsCheck tests in
+    /// <paramref name="testProjects"/>, and a line that says so.
+    /// </summary>
+    internal static MutationFilter IncludeTestLibraryMutators(MutationFilter filter, IEnumerable<string> testProjects, StepReporter steps)
+    {
+        IReadOnlyList<TestLibraryMatch> matches = TestLibraryMutators.Detect(testProjects);
+        MutationFilter extended = TestLibraryMutators.Include(filter, matches);
+        if (!ReferenceEquals(extended, filter))
+        {
+            string[] kinds = [.. matches.SelectMany(m => m.Patterns).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(p => p.Split('.')[1])];
+            steps.Line($"{string.Join(" and ", matches.Select(m => m.Library))} tests found: added the property.* mutators for {string.Join(", ", kinds)} (--exclude-mutator property.* turns them off).");
+        }
+
+        return extended;
+    }
+
+    /// <summary>Says what became of the random inputs of a test project's FsCheck and CsCheck tests.</summary>
+    internal static Action<PropertyTestInputsResult> PropertyInputsPrinter(StepReporter steps, string testApplication, long? seed) => result =>
+    {
+        string name = Path.GetFileNameWithoutExtension(testApplication);
+        if (result.Fixed.Count > 0)
+        {
+            steps.Detail(string.Create(CultureInfo.InvariantCulture, $"{name}: {string.Join(" and ", result.Fixed)} inputs come from seed {seed}, the same in every run"));
+        }
+
+        foreach (string library in result.Unsupported)
+        {
+            steps.Line($"note: this version of {library} in {name} is not known, so its tests use random inputs and verdicts may differ between runs.");
+        }
+    };
 
     /// <summary>
     /// The solution to run, or null for a project run: --solution, then "solution" in the config, then --project or
@@ -1583,7 +1662,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, StepReporter steps)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, bool threadedTests, StepReporter steps)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -1603,6 +1682,9 @@ public static class CliApp
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
+                PropertySeed = propertySeed,
+                HitCountsVary = threadedTests,
+                PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter),
                 Timings = options.Timings,
             }));

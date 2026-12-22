@@ -4,6 +4,9 @@
   <Project Path="Generated.Generator/Generated.Generator.csproj" />
   <Project Path="Generated/Generated.csproj" />
   <Project Path="Generated.Tests/Generated.Tests.csproj" />
+  <Project Path="PropertyBased/Ledger/Ledger.csproj" />
+  <Project Path="PropertyBased/Ledger.CsCheck.Tests/Ledger.CsCheck.Tests.csproj" />
+  <Project Path="PropertyBased/Ledger.FsCheck.Tests/Ledger.FsCheck.Tests.csproj" />
   <Project Path="Stateful/Stateful.csproj" />
   <Project Path="Stateful.Tests/Stateful.Tests.csproj" />
   <Project Path="TUnit/Orders/Orders.csproj" />

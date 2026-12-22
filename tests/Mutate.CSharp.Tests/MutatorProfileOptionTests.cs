@@ -124,7 +124,8 @@ public sealed class MutatorProfileOptionTests
             Assert.True(counts[i] > counts[i - 1], $"level {i} runs {counts[i]}, level {i - 1} {counts[i - 1]}");
         }
 
-        Assert.Equal(MutationEngine.Mutators.Count, counts[^1]);
+        // The rest wait for a kind of test, not for a level (see TestLibraryMutators).
+        Assert.Equal(MutationEngine.Mutators.Count(d => !d.NeedsTestLibrary), counts[^1]);
     }
 
     [Fact]

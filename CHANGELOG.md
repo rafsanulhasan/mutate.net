@@ -46,6 +46,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   stop the whole run as a failing test), `--test-filter` matches the class name without its constructor arguments,
   a mutant that fails only the test another one depends on (`[DependsOn]`) is killed, and TUnit's HTML, JSON, JUnit and
   GitHub reports are switched off in test hosts.
+- FsCheck and CsCheck: their tests get the same generated inputs in every run (`--property-seed <n|random>`,
+  `propertySeed`, default 0), and 17 `property.*` C# mutators turn on by themselves for the kinds of tests a project
+  has: random, model-based, metamorphic, specification, parallel, equality, regression and performance.
+  `--exclude-mutator property.*` turns them off. Test projects with parallel or performance tests get a mutant time
+  limit of 30 s instead of 5 s unless `--timeout-ms` is set.
 
 ### Changed
 

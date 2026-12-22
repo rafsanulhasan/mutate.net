@@ -61,7 +61,8 @@ public static class MutatorProfiles
     /// <summary>
     /// True when <paramref name="descriptor"/> runs under <paramref name="filter"/>: it is not excluded, and either its
     /// profile is within the filter's profile (its level within the filter's <see cref="MutationFilter.Level"/>, when
-    /// one is set) or an include pattern names it.
+    /// one is set) or an include pattern names it. One that <see cref="MutatorDescriptor.NeedsTestLibrary"/> runs only
+    /// through an include pattern.
     /// </summary>
     public static bool IsEnabled(MutatorDescriptor descriptor, MutationFilter filter)
     {
@@ -72,7 +73,8 @@ public static class MutatorProfiles
             return false;
         }
 
-        bool selected = filter.Level is { } level ? MutationLevels.Of(descriptor) <= level : descriptor.Profile <= filter.Profile;
+        bool selected = !descriptor.NeedsTestLibrary
+            && (filter.Level is { } level ? MutationLevels.Of(descriptor) <= level : descriptor.Profile <= filter.Profile);
         return selected || filter.IncludeMutators.Any(p => Matches(p, descriptor.Id));
     }
 }

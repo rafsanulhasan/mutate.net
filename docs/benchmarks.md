@@ -293,6 +293,30 @@ runs every scenario (one warm-up, then 5 measured runs, except where it says one
   the mutant process kept one core busy for over 20 minutes; its timeout did not stop it). The run in the table had
   a watchdog that killed any mutant process older than 2 minutes.
 
+## FsCheck and CsCheck tests
+
+`samples/PropertyBased` (a library of 5 files) with its CsCheck 5.0.2 project (10 tests, every kind CsCheck has) and
+its FsCheck 3.6.0 project (6 properties), measured on 2026-12-22 on another machine than the rest of this page: a cloud
+container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101. Release build of the local preview7 work, `--no-cache
+--no-result-cache`; Stryker.NET with `--test-runner mtp`. Medians of 5 runs after a warm-up run.
+
+| Tests | Tool | Mutants tested | Killed or timeout | Wall time | CPU time | Peak memory |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| CsCheck | mutate.net | 108 | 91 | 19.3 s | 52.5 s | 1.04 GB |
+| CsCheck | mutate.net, `--exclude-mutator property.*` | 80 | 68 | 15.3 s | 37.5 s | 914 MB |
+| CsCheck | Stryker.NET 5.2.0 | 39 | 33 | 16.6 s | 26.9 s | 427 MB |
+| FsCheck | mutate.net | 45 (57 not covered) | 39 | 9.9 s | 16.9 s | 721 MB |
+| FsCheck | mutate.net, `--exclude-mutator property.*` | 32 (48 not covered) | 27 | 9.1 s | 15.2 s | 703 MB |
+| FsCheck | Stryker.NET 5.2.0 | 19 (20 not covered) | 17 | 13.5 s | 18.0 s | 394 MB |
+
+- With the `property.*` mutators the CsCheck run is slower than Stryker.NET's (19.3 s against 16.6 s), testing 2.8
+  times as many mutants. Without them it is 1.1 times as fast. On the FsCheck project mutate.net is 1.4 times as fast
+  with them and 1.5 times without.
+- Survivors of the parallel test cost the most: 7 mutants that `SampleParallel` cannot tell from the original take 3 to
+  5 s each.
+- Every mutant had the same verdict in all 5 runs of each row.
+- Stryker.NET warned that 1 CsCheck test fails before any mutant is active and went on without it.
+
 ## Whole runs
 
 | Run | Front end | Mutants | Wall time | CPU time (all processes) | Peak memory (all processes) | Tool peak memory | Processes |

@@ -52,6 +52,9 @@ internal static class SolutionRun
 
         public MutationBuildResult? Result { get; set; }
 
+        /// <summary>Its tests run threads of their own or measure time.</summary>
+        public bool ThreadedTests { get; set; }
+
         public bool Mutated => Result is { ArtifactPath: not null, Errors.Count: 0 };
     }
 
@@ -186,11 +189,13 @@ internal static class SolutionRun
                 continue;
             }
 
+            MutationFilter filter = runTests ? CliApp.IncludeTestLibraryMutators(options.Filter, target.TestProjects, steps) : options.Filter;
+            target.ThreadedTests = TestLibraryMutators.HasThreadedTests(filter);
             try
             {
                 MutationBuildResult result = await steps.StepAsync(
                     $"{label}: loading {Path.GetFileName(target.Path)} and placing mutants",
-                    () => module.BuildAsync(new MutationBuildRequest(target.Path, target.Folder, options.Filter) { FirstMutantId = nextId }, cancellationToken),
+                    () => module.BuildAsync(new MutationBuildRequest(target.Path, target.Folder, filter) { FirstMutantId = nextId }, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
                 foreach (PhaseSample phase in result.Timings.Samples)
                 {
@@ -434,6 +439,9 @@ internal static class SolutionRun
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = commandLine.Has("--keep-work"),
                 TestFilter = testFilter,
+                PropertySeed = context.Options.PropertySeed,
+                HitCountsVary = mutated.Any(t => t.ThreadedTests),
+                PropertyInputsFixed = CliApp.PropertyInputsPrinter(steps, application, context.Options.PropertySeed),
                 CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter),
                 Timings = baseOptions.Timings,
             })));
@@ -497,7 +505,7 @@ internal static class SolutionRun
         {
             Concurrency = baseOptions.Concurrency,
             TimeoutFactor = baseOptions.TimeoutFactor,
-            TimeoutBase = baseOptions.TimeoutBase,
+            TimeoutBase = context.Options.TimeoutBase(mutated.Any(t => t.ThreadedTests)),
             HitLimitFactor = baseOptions.HitLimitFactor,
             HitLimitFloor = baseOptions.HitLimitFloor,
             MaxMutants = baseOptions.MaxMutants,
