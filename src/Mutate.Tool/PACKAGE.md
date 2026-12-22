@@ -43,7 +43,7 @@ dotnet mutate --incremental                     # reuse verdicts from mutate-inc
 dotnet mutate --solution app.slnx               # every project of a solution, one report
 dotnet mutate --test-filter "Category!=Slow"    # run only some tests (dotnet test --filter syntax)
 dotnet mutate --break-at 70                     # exit with code 3 when the score is below 70
-dotnet mutate --project web/package.json        # JavaScript/TypeScript on Vitest or Jest
+dotnet mutate --project web/package.json        # JavaScript/TypeScript, any StrykerJS test runner
 dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyproject.toml (Python)
 ```
 
@@ -71,15 +71,17 @@ int total = a + b;
 `dotnet mutate --help` lists every option; `dotnet mutate list-mutators` lists the mutators.
 
 **Requirements:** the .NET 10 or 11 SDK. C# and F# test projects run on Microsoft.Testing.Platform
-(xUnit v3, MSTest, NUnit, TUnit) or VSTest (xUnit v2, NUnit, MSTest; Microsoft.NET.Test.Sdk 17+). JavaScript needs Node.js 20+ with Vitest 5+ or Jest 30+; Go 1.24+; Python 3.10+ with
+(xUnit v3, MSTest, NUnit, TUnit) or VSTest (xUnit v2, NUnit, MSTest; Microsoft.NET.Test.Sdk 17+). JavaScript needs Node.js 20+ with Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
+Karma, Cucumber 9+, Tap or any test command; Go 1.24+; Python 3.10+ with
 pytest; Rust needs cargo.
 
 ## Features
 
 - **Fast by design:** every mutant is compiled into one build (mutant schemata) and switched on at run time; each
-  mutant runs only the tests that reach it, in warm Microsoft.Testing.Platform or VSTest hosts (or warm Vitest, Jest and
-  pytest workers).
-- **Six languages, one tool:** C#, F#, JavaScript/TypeScript (Vitest, Jest), Rust (cargo), Go (go test) and
+  mutant runs only the tests that reach it, in warm Microsoft.Testing.Platform or VSTest hosts (or warm JavaScript
+  and pytest workers).
+- **Six languages, one tool:** C#, F#, JavaScript/TypeScript (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap or
+  any test command), Rust (cargo), Go (go test) and
   Python (pytest), with the same options, config file and reports.
 - **Fast on large solutions too:** one test host per core, raised when hosts wait on I/O, and covering tests run
   fastest first in stages, so a kill doesn't wait for slow tests. `--timings` shows where a run spends its time.
@@ -202,7 +204,7 @@ Stryker.NET and StrykerJS are mature and widely used, and they have features mut
 - **All mutants in one build.** Every mutant is compiled into the code at once (mutant schemata) and switched on at
   run time, so the project is built once, not once per mutant.
 - **Only the tests that matter.** It records which tests reach each mutant and runs only those.
-- **Warm test hosts.** Tests run in long-lived Microsoft.Testing.Platform or VSTest hosts (or warm Vitest, Jest and pytest
+- **Warm test hosts.** Tests run in long-lived Microsoft.Testing.Platform or VSTest hosts (or warm JavaScript and pytest
   workers) instead of a new process per mutant.
 - **Incremental runs.** Results are cached and reused when neither the code nor its tests changed; `--since`
   limits a run to what a branch changed, and `--incremental` keeps the results in a portable file that CI and

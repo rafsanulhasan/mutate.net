@@ -1,0 +1,11 @@
+{
+  "name": "jasmine-calculator",
+  "private": true,
+  "scripts": { "test": "jasmine" },
+  "devDependencies": {
+    "@types/jasmine": "7.0.0",
+    "jasmine": "7.1.0",
+    "tsx": "4.23.16",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,5 +1,5 @@
-// The runtime switch the instrumented code calls (__mutate$.is(id)), as the Vitest setup file and the Jest runner
-// install it. The prelude both engines place in every file only makes a plain switch when neither has set one.
+// The runtime switch the instrumented code calls (__mutate$.is(id)), as the Vitest setup file, the Jest runner and
+// the test workers install it. The prelude both engines place in every file only makes a plain switch when neither has set one.
 //
 // With coverage on, it counts how often each mutant is reached. With a mutant active and a hit limit set, it counts
 // the active mutant's hits; past the limit it flags the run and throws, so a mutant that makes a loop endless stops
@@ -9,7 +9,8 @@
 /** The message of the error thrown past the hit limit; the runner looks for it in test errors. */
 export const HIT_LIMIT_MESSAGE = 'mutate.net: the active mutant\'s code ran more often than its hit limit allows (likely an endless loop).';
 
-export function createRuntime() {
+/** `limitMessage` is a parameter so the function's source can run on its own in a browser page (karma-client.mjs). */
+export function createRuntime(limitMessage = HIT_LIMIT_MESSAGE) {
   const s = {
     active: 0,
     capture: false,
@@ -18,12 +19,16 @@ export function createRuntime() {
     hitLimit: 0,
     hitCount: 0,
     limitReached: false,
+    /** Called once when the limit is reached, for a process that may be killed before it can report. */
+    onLimit: undefined,
     is(id) {
       if (s.capture) s.hits.set(id, (s.hits.get(id) ?? 0) + 1);
       if (id !== s.active) return false;
       if (s.hitLimit !== 0 && ++s.hitCount > s.hitLimit) {
+        const first = !s.limitReached;
         s.limitReached = true;
-        throw new Error(HIT_LIMIT_MESSAGE);
+        if (first) s.onLimit?.();
+        throw new Error(limitMessage);
       }
 
       return true;

@@ -61,8 +61,23 @@ public sealed class MutateConfig
     /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
     public List<string> TestProjects { get; set; } = [];
 
-    /// <summary>For JavaScript projects: <c>vitest</c> or <c>jest</c>. Null picks it from package.json.</summary>
+    /// <summary>
+    /// For JavaScript projects: <c>vitest</c>, <c>jest</c>, <c>mocha</c>, <c>jasmine</c>, <c>karma</c>, <c>cucumber</c>,
+    /// <c>tap</c> or <c>command</c>. Null picks it from package.json.
+    /// </summary>
     public string? TestRunner { get; set; }
+
+    /// <summary>For Mocha, Jasmine, Karma and Cucumber: the test runner's config file, relative to the project. Null: the one the runner finds itself.</summary>
+    public string? TestRunnerConfig { get; set; }
+
+    /// <summary>For the <c>command</c> test runner: the shell command that runs the tests (null: <c>npm test</c>). Setting it selects that runner.</summary>
+    public string? TestCommand { get; set; }
+
+    /// <summary>For the <c>tap</c> test runner: globs of the test files. Empty: files in test folders and <c>*.test.*</c> or <c>*.spec.*</c> files.</summary>
+    public List<string> TestFiles { get; set; } = [];
+
+    /// <summary>For Mocha, Jasmine, Karma, Cucumber and Tap: Node.js options for the test processes, such as <c>--import tsx</c>.</summary>
+    public List<string> TestNodeArgs { get; set; } = [];
 
     /// <summary>For JavaScript projects: <c>rust</c> or <c>babel</c>, the engine that finds and places mutants. Null takes Rust when it is built for this platform.</summary>
     public string? JsEngine { get; set; }

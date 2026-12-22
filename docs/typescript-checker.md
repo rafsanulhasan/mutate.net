@@ -28,7 +28,7 @@ or in `mutate.json`:
   install is not used, so the check matches the project's TypeScript version. Without it the run stops with
   `'typescript' is not installed in <folder>`.
 
-It works with both engines that find mutants (Rust and Babel) and with Vitest and Jest: the checker runs in the
+It works with both engines that find mutants (Rust and Babel) and with every test runner: the checker runs in the
 mutate-js engine (`js/src/ts-checker.mjs`) right after the mutants are found, over their text changes, and is
 independent of the instrumented code. Mutants in `.js` files are not checked.
 

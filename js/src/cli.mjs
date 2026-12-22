@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 // mutate-js: the JavaScript/TypeScript engine mutate.net drives.
 //   mutate-js instrument --root <dir> [--mutate <glob>]... [--exclude-mutator <id>]...   -> JSON on stdout
-//   mutate-js test --root <dir> [--runner vitest|jest] [--mutate <glob>]... [--exclude-mutator <id>]... [--max-workers <n>]
+//   mutate-js test --root <dir> [--runner <name>] [--mutate <glob>]... [--exclude-mutator <id>]... [--max-workers <n>]
+//                  [--runner-config <file>] [--node-arg <arg>]... [--test-file <glob>]... [--command <command>]
 //                                                                                         -> JSON lines (see server.mjs)
+//     runners: vitest, jest, mocha, jasmine, karma, cucumber, tap, command (default: from package.json)
 //   mutate-js instrument ... --checker typescript [--checker-batch <n>]  -> also type-checks every mutant (ts-checker.mjs)
 //   mutate-js list-mutators
 // `vitest` and `jest` are kept as shorthands for `test --runner vitest|jest`.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { catalog } from './mutators.mjs';
@@ -14,10 +16,13 @@ import { analyzeProject, findFiles } from './project.mjs';
 import { serve } from './server.mjs';
 import { startVitestRunner } from './vitest-runner.mjs';
 import { startJestRunner } from './jest-runner.mjs';
+import { startWorkerRunner } from './worker-runner.mjs';
+import { startCommandRunner, startTapRunner } from './process-runner.mjs';
+import { detectRunner, RUNNERS } from './detect-runner.mjs';
 import { createTypeScriptChecker } from './ts-checker.mjs';
 
 function parseArgs(argv) {
-  const options = { mutate: [], excludeMutators: [] };
+  const options = { mutate: [], excludeMutators: [], nodeArgs: [], testFiles: [] };
   const [command, ...rest] = argv;
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
@@ -27,6 +32,10 @@ function parseArgs(argv) {
     else if (arg === '--exclude-mutator') options.excludeMutators.push(value());
     else if (arg === '--max-workers') options.maxWorkers = Number(value());
     else if (arg === '--runner') options.runner = value();
+    else if (arg === '--runner-config') options.config = path.resolve(options.root ?? '.', value());
+    else if (arg === '--node-arg') options.nodeArgs.push(value());
+    else if (arg === '--test-file') options.testFiles.push(value());
+    else if (arg === '--command') options.command = value();
     else if (arg === '--checker') options.checker = value();
     else if (arg === '--ts-checker') options.checker = 'typescript';
     else if (arg === '--checker-batch') options.checkerBatch = Number(value());
@@ -46,21 +55,11 @@ function supportFile(name) {
   throw new Error(`${name} not found next to mutate-js.`);
 }
 
-/** Vitest or Jest, from the project's package.json; Vitest wins when it has both. */
-export function detectRunner(root) {
-  let pkg = {};
-  try {
-    pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
-  } catch {
-    // No package.json: look at node_modules below.
-  }
-
-  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
-  if ('vitest' in deps) return 'vitest';
-  if ('jest' in deps) return 'jest';
-  if (existsSync(path.join(root, 'node_modules', 'vitest'))) return 'vitest';
-  if (existsSync(path.join(root, 'node_modules', 'jest'))) return 'jest';
-  throw new Error('Neither Vitest nor Jest is installed in this project. Add one, or pass --runner.');
+/** The --runner-config path as the test worker sees it: relative, so it names the file in the project's copy. */
+function inSandbox({ root, config }) {
+  if (!config) return undefined;
+  const relative = path.relative(root, config);
+  return relative.startsWith('..') || path.isAbsolute(relative) ? config : relative;
 }
 
 function startRunner(options) {
@@ -70,8 +69,18 @@ function startRunner(options) {
       return startVitestRunner({ ...options, setupFile: supportFile('vitest-setup.mjs') });
     case 'jest':
       return startJestRunner({ ...options, environmentFile: supportFile('jest-environment.cjs'), transformerFile: supportFile('jest-transformer.cjs') });
+    case 'mocha':
+    case 'jasmine':
+    case 'cucumber':
+    case 'karma':
+      // Karma loads its page again for every run; the others keep what they imported.
+      return startWorkerRunner({ ...options, config: inSandbox(options), runner, reloads: runner === 'karma', workerFile: supportFile('test-worker.mjs') });
+    case 'tap':
+      return startTapRunner({ ...options, hookFile: supportFile('tap-hook.mjs') });
+    case 'command':
+      return startCommandRunner(options);
     default:
-      throw new Error(`Unknown test runner '${runner}'. Use vitest or jest.`);
+      throw new Error(`Unknown test runner '${runner}'. Use ${RUNNERS.join(', ')}.`);
   }
 }
 
@@ -105,6 +114,6 @@ switch (command) {
     for (const m of catalog) process.stdout.write(`${m.id}\t${m.description}\n`);
     break;
   default:
-    process.stderr.write('Usage: mutate-js instrument|test|list-mutators --root <dir> [--runner vitest|jest] [--mutate <glob>]... [--checker typescript]\n');
+    process.stderr.write('Usage: mutate-js instrument|test|list-mutators --root <dir> [--runner <name>] [--mutate <glob>]... [--checker typescript]\n');
     process.exit(2);
 }

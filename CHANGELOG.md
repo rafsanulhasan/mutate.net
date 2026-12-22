@@ -18,6 +18,16 @@ its own notes in [docs/release-notes](docs/release-notes).
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
   is sent unless this command runs.
+- JavaScript test runners: Mocha (8.2+), Jasmine (4+), Karma (also through Angular's `ng test`), Cucumber (9+), Tap
+  (node-tap, `node:test`, tape) and any test command, next to Vitest and Jest: every runner StrykerJS supports.
+  Detected from `package.json`; `--test-runner` (`testRunner`), `--test-runner-config` (`testRunnerConfig`),
+  `--test-command` (`testCommand`), `--test-files` (`testFiles`) and `--test-node-args` (`testNodeArgs`) override it.
+
+### Changed
+
+- JavaScript/TypeScript: more test and config files are left out of mutation by default: `spec/`,
+  `step_definitions/`, `features/support/`, `features/steps/`, `*Spec.*`, `*_test.*`, `*-spec.*`, `*.conf.*`,
+  `.mocharc.*` and `cucumber.{js,mjs,cjs}`.
 
 ## [1.0.0-preview6] - 2026-12-22
 

@@ -57,7 +57,7 @@ for rid in "${!go_targets[@]}"; do
     go build -trimpath -ldflags="-s -w" -o "$native/go/native/$rid/$exe" .)
 done
 
-# The Babel engine and the Vitest/Jest hooks are bundled from js/ by the build when its packages are installed.
+# The Babel engine and the test runner hooks are bundled from js/ by the build when its packages are installed.
 (cd "$root/js" && npm ci --silent)
 
 dotnet pack "$root/src/Mutate.Tool/Mutate.Tool.csproj" -c Release -o "$out" -p:MutateNativeRoot="$native"

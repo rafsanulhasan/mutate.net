@@ -9,7 +9,8 @@ export const DEFAULT_INCLUDE = ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'];
 export const DEFAULT_EXCLUDE = [
   '**/node_modules/**', '**/dist/**', '**/build/**', '**/coverage/**', '**/.mutate/**',
   '**/*.{test,spec}.*', '**/__tests__/**', '**/test/**', '**/tests/**',
-  '**/*.d.ts', '**/*.config.*', '**/vitest.*', '**/vite.*',
+  '**/spec/**', '**/*[_-]{test,spec}.*', '**/*Spec.*', '**/step_definitions/**', '**/features/{support,steps}/**',
+  '**/*.d.ts', '**/*.config.*', '**/*.conf.*', '**/.mocharc.*', '**/cucumber.{js,mjs,cjs}', '**/vitest.*', '**/vite.*',
 ];
 
 function matchesAny(file, patterns) {

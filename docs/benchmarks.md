@@ -72,6 +72,40 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 - The Stryker runs are in `bench/results/2026-12-19-stryker.json`. StrykerJS ran in copies of the samples with
   `@stryker-mutator/core` and the matching runner plugin installed; the samples themselves were not changed.
 
+## The other JavaScript test runners, next to StrykerJS
+
+Mocha, Jasmine, Karma, Cucumber, Tap and the command runner are new in 1.0.0-preview7 (not published yet; see
+[javascript-test-runners.md](javascript-test-runners.md)). **These rows are from another machine** than the rest of
+this page: a cloud container with 4 vCPUs, .NET SDK 11.0.101, on 2026-12-22. Do not compare them with the Vitest and
+Jest rows above. Each project is the same TypeScript calculator with 7 tests (`samples/<runner>-calculator`; the
+command runner used the Mocha one). Whole runs through `bench/measure_run.py`, median of 5 after a warm-up run,
+mutate.net with `--no-cache --no-result-cache`, StrykerJS with `coverageAnalysis: perTest`, both with their default
+concurrency.
+
+| Test runner | Tool | Mutants tested | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes (sampled) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Mocha 12 | mutate.net | 36 | 1,680 ms | 3.4 s | 374 MB | 12 |
+| Mocha 12 | StrykerJS 10.2.0 | 37 | 2,635 ms | 6.0 s | 534 MB | 12 |
+| Jasmine 7 | mutate.net | 36 | 1,068 ms | 1.6 s | 368 MB | 10 |
+| Jasmine 7 | StrykerJS 10.2.0 | 37 | 2,436 ms | 5.6 s | 496 MB | 11 |
+| Karma, Chromium | mutate.net | 36 | 3,293 ms | 5.7 s | 2.34 GB | 32 |
+| Karma, Chromium | StrykerJS 10.2.0 | 37 | 11.6 s | 11.5 s | 4.82 GB | 68 |
+| Cucumber 12 | mutate.net | 36 | 1,621 ms | 2.6 s | 395 MB | 10 |
+| Cucumber 12 | StrykerJS 10.2.0 | 37 | 2,764 ms | 6.2 s | 548 MB | 14 |
+| Tap (`node:test`) | mutate.net | 36 | 3,538 ms | 8.3 s | 347 MB | 58 |
+| Tap (`node:test`) | StrykerJS 10.2.0 | 37 | 3,498 ms | 9.7 s | 716 MB | 50 |
+| Command, `npm test` | mutate.net | 46 | 19.0 s | 49.8 s | 768 MB | 245 |
+| Command, `npm test` | StrykerJS 10.2.0 | 45 | 15.3 s | 41.6 s | 960 MB | 233 |
+
+- **Both tools killed 28 mutants on every runner.** mutate.net makes 46 mutants and StrykerJS 45; mutants that no
+  test reaches are not in the table's counts. The command runner has no coverage, so it tests all of them.
+- **Command:** mutate.net runs 2 commands at once here and StrykerJS 3. With `--concurrency 3` mutate.net took 14.9 s
+  (median of 3 runs).
+- **Cucumber** is version 12, because StrykerJS 10.2.0 failed in its first test run with Cucumber 13.3.0.
+- **Jasmine 7** is outside the range StrykerJS's Jasmine runner declares (below 7), but it ran.
+- The raw runs are in `bench/results/2026-12-22-js-runners.jsonl`. Where the time goes per phase is in
+  [performance.md](performance.md#javascript-test-runners).
+
 ## Rust, next to cargo-mutants
 
 Same method: whole runs through `bench/Measure-Run.ps1`, start to report, median of 5 runs after one warm-up run,

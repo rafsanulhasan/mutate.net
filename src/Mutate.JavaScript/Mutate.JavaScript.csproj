@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
     <RootNamespace>MutateNet.JavaScript</RootNamespace>
-    <Description>JavaScript/TypeScript language module of mutate.net: drives the mutate-js engine (Babel schemata) and warm Vitest processes.</Description>
+    <Description>JavaScript/TypeScript language module of mutate.net: drives the mutate-js engine (Babel schemata) and the project's test runner (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap or a command).</Description>
     <JsEngineDirectory>$(MSBuildThisFileDirectory)..\..\js\</JsEngineDirectory>
     <JsCoreDirectory>$(MSBuildThisFileDirectory)..\..\rust\mutate-js-core\</JsCoreDirectory>
     <JsCoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">mutate-js-core.exe</JsCoreName>
@@ -22,8 +22,8 @@
   </ItemGroup>
 
   <!--
-    The engine ships as one bundled file (js/dist/mutate-js.mjs) plus the Vitest setup file (and the runtime switch it imports) and the Jest environment
-    and transformer, copied to js/ next to
+    The engine ships as one bundled file (js/dist/mutate-js.mjs) plus the Vitest setup file (and the runtime switch it imports) the Jest environment
+    and transformer, and the test worker and Tap hook (js/dist/*.mjs), copied to js/ next to
     the tool. The bundle is rebuilt when the engine's sources change and its npm packages are installed; without
     them (a .NET-only checkout) the build goes on, and the tool falls back to MUTATE_JS_ENGINE or the source tree.
   -->
@@ -63,7 +63,7 @@
     <ItemGroup>
       <None Include="$(JsEngineDirectory)dist\mutate-js.mjs" Condition="Exists('$(JsEngineDirectory)dist\mutate-js.mjs')"
             Link="js\mutate-js.mjs" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-      <JsEngineSupport Include="$(JsEngineDirectory)src\vitest-setup.mjs;$(JsEngineDirectory)src\runtime.mjs;$(JsEngineDirectory)src\jest-environment.cjs;$(JsEngineDirectory)src\jest-transformer.cjs" />
+      <JsEngineSupport Include="$(JsEngineDirectory)src\vitest-setup.mjs;$(JsEngineDirectory)src\runtime.mjs;$(JsEngineDirectory)src\jest-environment.cjs;$(JsEngineDirectory)src\jest-transformer.cjs;$(JsEngineDirectory)dist\test-worker.mjs;$(JsEngineDirectory)dist\tap-hook.mjs" />
       <None Include="@(JsEngineSupport)" Condition="Exists('$(JsEngineDirectory)dist\mutate-js.mjs')"
             Link="js\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     </ItemGroup>
