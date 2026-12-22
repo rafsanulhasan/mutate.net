@@ -46,6 +46,15 @@ public sealed record MutationFilter
 
     /// <summary>Mutator ids (or <c>group.*</c> prefixes) to turn on that are off by default (<see cref="MutatorDescriptor.OptIn"/>). C# only; <see cref="ExcludeMutators"/> wins.</summary>
     public IReadOnlyList<string> IncludeMutators { get; init; } = [];
+
+    /// <summary>
+    /// C#: keep the mutants the equivalent-mutant filters would drop (those proven unable to change behaviour, such
+    /// as <c>x * 1</c> → <c>x / 1</c>). False (default): they are not placed, only counted.
+    /// </summary>
+    public bool KeepEquivalent { get; init; }
+
+    /// <summary>C#: equivalent-mutant filter ids (or <c>equivalent.*</c>) turned off, so their mutants are kept.</summary>
+    public IReadOnlyList<string> DisabledEquivalentFilters { get; init; } = [];
 }
 
 /// <summary>The result of building one project's mutants.</summary>
@@ -77,6 +86,12 @@ public sealed class MutationBuildResult
     /// report, so the reports can show them.
     /// </summary>
     public IReadOnlyDictionary<string, string> SourceTexts { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>
+    /// Mutants dropped because a filter proved them equivalent to the original code: they were neither placed nor
+    /// tested, and do not count in the score.
+    /// </summary>
+    public IReadOnlyList<EquivalentMutant> EquivalentMutants { get; init; } = [];
 
     /// <summary>How long each phase took.</summary>
     public required PhaseTimings Timings { get; init; }
