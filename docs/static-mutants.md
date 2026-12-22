@@ -14,6 +14,7 @@ The core marks a mutant static in two ways, so every language gets the same trea
    | Language | Static code |
    | --- | --- |
    | C# | static constructors, static field and property initializers, `[ModuleInitializer]` methods (source and IL mutation) |
+   | F# | module-level values (`let limit = 10` in a module), `static let` and `static member val` |
    | Python | module-level (import-time) code, outside any function |
    | Go | package-level `var` initializers and `func init()`, outside function literals that run later (one called on the spot still counts) |
    | JavaScript/TypeScript | (none: found by coverage, below) |
@@ -32,8 +33,8 @@ not static, but still runs every test in a fresh process, since its load-time ef
 
 Without `--ignore-static`, a static mutant that something reaches runs every test, and:
 
-- **C#**: a fresh test host (Microsoft.Testing.Platform) started with the mutant already active, so the static
-  initializer sees it.
+- **C# and F#**: a fresh test host (Microsoft.Testing.Platform) started with the mutant already active, so the
+  static initializer sees it.
 - **Python**: a fresh `pytest` process instead of a warm worker.
 - **JavaScript**: the warm Vitest/Jest process imports the test files and the code under test again for every run,
   so top-level code already sees the mutant.

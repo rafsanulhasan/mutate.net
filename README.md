@@ -6,8 +6,8 @@ each mutant, keeps test hosts warm and reuses results across runs. C# is built o
 TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
-> **Status: 1.0.0-preview5.** mutate.net loads a C# project, compiles every mutant into one assembly,
-> records which tests reach each mutant, and runs only those tests against it in warm
+> **Status: 1.0.0-preview5; 1.0.0-preview6 is the next release.** mutate.net loads a C# project, compiles every
+> mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
@@ -74,9 +74,9 @@ Stryker.NET's `--with-baseline` and StrykerJS's `--incremental`. It holds only p
 hashes and test names, sorted and with `\n` line endings, so it diffs well. A verdict is reused while the mutant's
 code (its stable key) and the fingerprints of the tests that cover it are unchanged; `--force` retests everything
 and still writes a fresh file. The run prints how many verdicts it reused and tested, and each mutant in
-`mutate-report.json` says `"reused": true` or `false`. Every language takes part except Rust, whose tests have no
-fingerprint yet. Details, the file format and GitHub Actions examples (actions/cache, or committing the file):
-[docs/incremental.md](docs/incremental.md).
+`mutate-report.json` says `"reused": true` or `false`. Every language takes part except Rust and F# test projects
+(a C# test project over an F# library takes part), whose tests have no fingerprint yet. Details, the file format
+and GitHub Actions examples (actions/cache, or committing the file): [docs/incremental.md](docs/incremental.md).
 
 ```powershell
 dotnet mutate --incremental            # reads and updates mutate-incremental.json
@@ -175,10 +175,10 @@ whole code base. See [docs/budgets.md](docs/budgets.md).
 ### Static mutants
 
 A static mutant sits in code that runs once per process, while it starts or loads the code: C# static constructors,
-static field and property initializers and `[ModuleInitializer]` methods; JavaScript/TypeScript top-level module
-code; Python import-time code; Go package-level variable initializers and `init` functions. Per-test coverage cannot
-say which test needs it, so mutate.net runs every test against it, in a fresh process with the mutant active from
-the start. Such mutants are marked `"static": true` in mutate-report.json (and in the Stryker report), tagged in the
+static field and property initializers and `[ModuleInitializer]` methods; F# module-level values, `static let` and
+`static member val`; JavaScript/TypeScript top-level module code; Python import-time code; Go package-level
+variable initializers and `init` functions. Per-test coverage cannot say which test needs it, so mutate.net runs
+every test against it, in a fresh process with the mutant active from the start. Such mutants are marked `"static": true` in mutate-report.json (and in the Stryker report), tagged in the
 HTML and Markdown reports, and counted in the summary (`Static    3 static mutants ...: 3 tested against every
 test, 2.1 s of test time`). `--ignore-static` (`"ignoreStatic": true`) skips them, as StrykerJS's `ignoreStatic`
 does: they become `Ignored` ("static mutant (--ignore-static)") and leave the score. See
@@ -212,7 +212,7 @@ command line wins. The console summary, the HTML and Markdown reports and `mutat
 in effect, whether the score passed, and each outcome (killed, survived, timeout, no coverage, compile and runtime
 errors, ignored) as a count and a percentage of all mutants; the HTML report draws the score against the thresholds
 and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
-arguments, 3 score below `--break-at`, 4 the run is incomplete (cancelled, or a budget left mutants untested),
+arguments or config, 3 score below `--break-at`, 4 the run is incomplete (cancelled, or a budget left mutants untested),
 5 a mutant survived and `--fail-on-survivors` is set.
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs),
@@ -382,7 +382,7 @@ int total = a + b;
    and its host is replaced. Most such mutants are endless loops, and those stop much sooner: the coverage
    pass counts how often each mutant's switch is reached, and once the active mutant's code runs more than
    that count × `hitLimitFactor` (default 100, at least 1000) times, the switch throws and the mutant is a
-   `Timeout` ("hit limit reached") at once, in a host that stays warm. This works for every language: C#,
+   `Timeout` ("hit limit reached") at once, in a host that stays warm. This works for every language: C#, F#,
    JavaScript and Python stop the loop in the warm host, and Rust and Go, which run a process per mutant, end that
    process at once (Python's `monitoring` coverage takes the counts from the workers' timing run);
    `--hit-limit-factor 0` turns it off. Mutants in code that runs once per process (static constructors, static field
@@ -406,7 +406,7 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | Relational and equality | `<` → `<=` and `>=`, `==` ↔ `!=` |
 | Logical and bitwise | `&&` ↔ `\|\|`, `!x` → `x`, `&` ↔ `\|`, `<<` ↔ `>>` |
 | Conditions | the condition of `if`, `while`, `do`, `for` and `?:` → `true`, `false`, `!(condition)` |
-| Unary | `++` ↔ `--` (also in `for` incrementors), `-x` → `x`, `~x` → `x` |
+| Unary | `++` ↔ `--` (also in `for` incrementors), `-x` → `x`, `~x` → `x`, `checked(x)` → `x` |
 | Assignment | `+=` ↔ `-=`, `*=` ↔ `/=`, `??=` → `=` |
 | Null | `a ?? b` → `a`, `b` or `b ?? a` |
 | Patterns | `x is P` ↔ `x is not P`, `and` ↔ `or` |
@@ -414,7 +414,7 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | String | `"text"` → `""`, `""` → `"mutate.net"`, `$"..."` → `""`, `string.Empty` → `"mutate.net"`, `StartsWith` ↔ `EndsWith`, `ToUpper` ↔ `ToLower`, `PadLeft` ↔ `PadRight`, ... |
 | Math | `Floor` ↔ `Ceiling`, `Min` ↔ `Max`, `Sin` ↔ `Cos`, `Exp` ↔ `Log`, ... |
 | LINQ | `First` ↔ `Last`, `First` → `FirstOrDefault`, `Any` ↔ `All`, `OrderBy` ↔ `OrderByDescending`, `Skip` ↔ `Take`, `Sum` → `Max`, remove `Distinct()`, ... |
-| Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }` |
+| Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }`, `[1, 2]` → `[]`, `[]` → `[default]` |
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
@@ -502,7 +502,7 @@ The Babel and the Rust engine find the same mutants:
 
 | Group | Examples |
 | --- | --- |
-| Operators | arithmetic, relational, equality, logical, bitwise and assignment swaps, as in C# |
+| Operators | arithmetic, relational, equality, logical, bitwise and assignment swaps, as in C#, and `??` → `&&` |
 | Conditions | the condition of `if`, `while`, `do`, `for` and `?:`, and any comparison or `&&`/`\|\|` → `true`, `false` |
 | Unary | `++` ↔ `--`, `!x` → `x`, `-x` → `x`, `+x` → `-x`, `~x` → `x` |
 | Literals | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, `` `text` `` → ``` `` ```, `[a]` → `[]`, `[]` → `["mutate.net"]`, `{ a: 1 }` → `{}` |
@@ -644,7 +644,8 @@ are in [docs/benchmarks.md](docs/benchmarks.md#whole-runs).
 | TypeScript on Jest | Windows | 9.5 s wall<br>44.9 s CPU<br>3.09 GB peak<br>46 mutants | 9.6 s wall<br>44.7 s CPU<br>3.08 GB peak<br>46 mutants | 13.9 s wall<br>87.8 s CPU<br>5.91 GB peak<br>45 mutants |
 | TypeScript on Jest | Linux | 7.9 s wall<br>20.6 s CPU<br>1.97 GB peak<br>46 mutants, 28 killed | 7.7 s wall<br>20.5 s CPU<br>1.96 GB peak<br>46 mutants, 28 killed | 5.5 s wall<br>24.8 s CPU<br>3.17 GB peak<br>45 mutants, 28 killed |
 
-StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.net does not type-check either.
+StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.net does not type-check by default
+(`--ts-checker` turns it on).
 **StrykerJS is faster on Linux**, where starting Node.js processes is cheap: it gains more from the move than
 mutate.net, whose JavaScript runs go through 4 test hosts there.
 
@@ -742,13 +743,18 @@ The test machine in full, how each number was measured, build times and how to r
 - **M9: Python.** A Python language module: mutate-py-core (tree-sitter) places every mutant behind
   `__mutate__(id)`, pytest workers collect the tests once and run mutant after mutant, and code that runs on
   import gets a fresh process. See [docs/milestones/m9.md](docs/milestones/m9.md).
-- **Benchmarks** for every language on Windows and Linux, next to each language's own mutation tool (above).
+- **Benchmarks** for C#, JavaScript/TypeScript, Rust, Go and Python on Windows and Linux, next to each language's
+  own mutation tool (above).
 - **1.0.0-preview5:** an own dashboard, IL mutation for generated code, a portable incremental file, the hit limit
   for endless loops in every language, score thresholds with a failing exit code, killed % against survived % in
-  every report, the Stryker report format, JS/TS regex mutators, solution-wide runs and `--test-filter`. Next come
-  preview6 and preview7; see [docs/release-plan.md](docs/release-plan.md).
-- **Next:** size the test-host pool by physical cores rather than half the logical processors, so machines and
-  VMs without hyper-threading (such as WSL with a processor limit) are not left half idle; test on macOS.
+  every report, the Stryker report format, JS/TS regex mutators, solution-wide runs and `--test-filter`.
+- **1.0.0-preview6 (the next release, not out yet):** F# projects; one C# test host per logical core (at most 16),
+  raised automatically when the hosts leave cores idle; test stages (`--test-stages`, default 3); `--timings`;
+  mutant and time budgets (`--max-mutants`, `--time-budget`, exit code 4); `--ignore-static`; C# equivalent-mutant
+  filters; the TypeScript checker (`--ts-checker`); `--format json`, the `github` reporter, `--fail-on-survivors`
+  (exit code 5) and `report survivors` / `report mutant`; the `strong` and `all` C# mutator profiles and Stryker.NET's
+  mutation levels (`--mutation-level`). See [docs/release-plan.md](docs/release-plan.md).
+- **Next:** preview7 (see [docs/release-plan.md](docs/release-plan.md)); test on macOS.
 
 ## Releases
 

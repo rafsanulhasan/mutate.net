@@ -40,7 +40,7 @@ tools are the useful part.
   `node bench/format-results.mjs bench/results/<date>.json`.
 - The comparison runs use each tool's defaults (concurrency, coverage analysis). Stryker.NET runs with
   `--test-runner mtp` because the projects use Microsoft.Testing.Platform; StrykerJS with `coverageAnalysis: perTest`
-  and no type checker, as mutate.net does not type-check either.
+  and no type checker, as mutate.net does not type-check by default (`--ts-checker` turns it on).
 
 Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores / 16 threads), 80 GB RAM, Microsoft Windows 11 Pro 10.0.26300.0; .NET SDK 11.0.101, Node.js v24.11.1, rustc 1.100.1 (20ddd0171 2026-11-25). Median of 5 runs after one warm-up run.
 

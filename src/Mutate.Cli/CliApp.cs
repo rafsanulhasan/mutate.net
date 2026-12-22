@@ -131,6 +131,11 @@ public static class CliApp
                                         or project/file). Repeatable.
               --format <text|json>      Text (default) or JSON.
 
+        Options for init:
+          -p, --project <path>          The project to name in the file (default: the one in the file's folder).
+          -c, --config <file>           Where to write (default: {MutateConfig.FileName} here).
+              --force                   Overwrite an existing file.
+
         Options for migrate:
           -s, --source <file>           A Stryker.NET config (default: {StrykerConfig.FileName} here). A folder means its
                                         {StrykerConfig.FileName}; * and ? match several files. Repeatable.
