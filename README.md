@@ -1,8 +1,8 @@
 # mutate.net
 
-A fast mutation testing tool for .NET, JavaScript/TypeScript, Rust, Go and Python. It aims to finish a typical run several
+A fast mutation testing tool for .NET (C# and F#), JavaScript/TypeScript, Rust, Go and Python. It aims to finish a typical run several
 times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
-each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn; JavaScript and
+each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
@@ -13,6 +13,7 @@ Python on tree-sitter and pytest. All of them sit behind the same language-neutr
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
+> F# projects compile their mutants with the project's own fsc and run on the same MTP hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
 ## Install
@@ -102,6 +103,13 @@ For Go (Go 1.24 or later):
 ```powershell
 cd samples/go-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+```
+
+For F# (an `.fsproj` with test projects on MTP, F# or C#; see [docs/fsharp.md](docs/fsharp.md)):
+
+```powershell
+cd samples/fsharp-calculator
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Calculator
 ```
 
 For Python (3.10 or later, with pytest in the project's `.venv` or in the `python` on the PATH; `MUTATE_PYTHON`
@@ -541,6 +549,16 @@ boundary negations and `break` → `continue`:
 | Calls | each argument to `None` and removed, `dict(a=…)` keywords renamed, `.lower()` ↔ `.upper()` and the other mirrored string methods, `deepcopy` → `copy` |
 | Statements | `a = b` → `a = None`, `+=` ↔ `-=` and the other augmented assignments, `a += b` → `a = b`, `break` → `return` and `continue`, `continue` → `break`, a `case` removed, `lambda: x` → `lambda: None` |
 
+The F# set (`dotnet mutate list-mutators --language fsharp`) is found on FSharp.Compiler.Service's syntax tree and
+placed as `(if MutantControl.Is n then mutated else original)` on the expression's own line; mutants that do not
+type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
+
+| Group | Examples |
+| --- | --- |
+| Operators | `+` ↔ `-`, `*` ↔ `/`, `%` → `*`, `<` → `<=` and `>=` (and the other relational pairs), `=` ↔ `<>`, `&&` ↔ `\|\|`, `&&&` ↔ `\|\|\|` |
+| Unary and conditions | `-x` → `x`, `not x` → `x`, `if c then` → `if not (c) then` |
+| Literals and collections | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0` (`0` → `1`) in their own type, `[ a; b ]` → `[]`, `[\| a \|]` → `[\|\|]` |
+
 ## Repository layout
 
 | Path | What it is |
@@ -558,12 +576,13 @@ boundary negations and `break` → `continue`:
 | `go/mutate-go-core` | The Go engine (go/types, standard library only): finds the mutants of a Go module and writes them into its sources; shipped as `go/native/<rid>/` |
 | `src/Mutate.Python` | Python language module and test runner: copies the project, compiles the instrumented files and runs pytest workers with mutate.net's plugin |
 | `rust/mutate-py-core` | The Python engine (tree-sitter): finds the mutants of a Python project and writes them into its sources; shipped as `python/native/<rid>/` |
+| `src/Mutate.FSharp` | F# language module: reads the project's fsc command line from MSBuild, finds mutants with FSharp.Compiler.Service, places schemata and compiles them with fsc; tests run on `Mutate.Mtp` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module and a small Python package, used for end-to-end runs |
+| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package and a small F# library with F# xUnit v3 tests (`fsharp-calculator`), used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends

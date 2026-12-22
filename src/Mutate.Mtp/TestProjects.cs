@@ -222,7 +222,7 @@ public static class TestProjects
         IEnumerable<string> directories;
         try
         {
-            files = Directory.EnumerateFiles(directory, "*.csproj");
+            files = [.. Directory.EnumerateFiles(directory, "*.csproj"), .. Directory.EnumerateFiles(directory, "*.fsproj")];
             directories = depth > 0 ? Directory.EnumerateDirectories(directory) : [];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
