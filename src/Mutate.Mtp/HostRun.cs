@@ -66,4 +66,24 @@ internal sealed class HostRun(IEnumerable<string> testIds, Stopwatch watch)
             }
         }
     }
+
+    /// <summary>
+    /// Takes one result. A test case can report several (the rows of a theory that cannot be told apart): their times
+    /// add up, and one failure fails it.
+    /// </summary>
+    public void Add(TestResult result)
+    {
+        if (!_requested.Contains(result.Id))
+        {
+            return;
+        }
+
+        _results.AddOrUpdate(result.Id, result, (_, earlier) =>
+            (earlier.Outcome == TestOutcome.Failed ? earlier : result) with { Duration = earlier.Duration + result.Duration });
+        Interlocked.Exchange(ref _lastResult, watch.Elapsed.Ticks);
+        if (result.Outcome == TestOutcome.Failed)
+        {
+            _failed.TrySetResult();
+        }
+    }
 }

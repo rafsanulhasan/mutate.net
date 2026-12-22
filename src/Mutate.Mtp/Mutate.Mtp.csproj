@@ -4,7 +4,7 @@
     <RootNamespace>MutateNet.Mtp</RootNamespace>
     <!-- The generated P/Invoke stubs for hard links (TestSandbox) use pointers. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Description>Runs Microsoft.Testing.Platform test projects against a mutated assembly through warm server-mode hosts.</Description>
+    <Description>Runs Microsoft.Testing.Platform and VSTest test projects against a mutated assembly through warm test hosts.</Description>
   </PropertyGroup>
   <ItemGroup>
     <!-- Source-only: compiles the MTP server-mode client into this assembly as internal types. -->

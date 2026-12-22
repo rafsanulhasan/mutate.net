@@ -6,4 +6,8 @@
   <Project Path="Generated.Tests/Generated.Tests.csproj" />
   <Project Path="Stateful/Stateful.csproj" />
   <Project Path="Stateful.Tests/Stateful.Tests.csproj" />
+  <Project Path="VsTest/Pricing/Pricing.csproj" />
+  <Project Path="VsTest/Pricing.MSTest.Tests/Pricing.MSTest.Tests.csproj" />
+  <Project Path="VsTest/Pricing.NUnit.Tests/Pricing.NUnit.Tests.csproj" />
+  <Project Path="VsTest/Pricing.Xunit2.Tests/Pricing.Xunit2.Tests.csproj" />
 </Solution>

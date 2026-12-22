@@ -44,5 +44,6 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 
 | Feature | What it adds | Status |
 | --- | --- | --- |
+| VSTest support | Run test projects that are not on Microsoft.Testing.Platform (xUnit v2, NUnit, MSTest) in VSTest's own host, kept warm. | done (local, not yet pushed) |
 | Kill confirmation | Rerun the failing tests of a killed mutant on the original code, to catch flaky tests. From Walker. | done (local, not yet pushed) |
 | Suggested tests for survivors | An opt-in step that asks an LLM to propose a test that would kill a surviving mutant. From JitTest. | done (local, not yet pushed): `report suggest-tests` |

@@ -1,0 +1,166 @@
+using System.Diagnostics;
+
+namespace MutateNet.Mtp;
+
+/// <summary>
+/// One warm test process with its own control page, whatever test platform it speaks: <see cref="MtpHost"/> for
+/// Microsoft.Testing.Platform, <see cref="VsTestHost"/> for VSTest. Requests are served one at a time; the process
+/// stays up between them, so switching mutants costs a write to the page.
+/// </summary>
+public abstract class TestHost : IAsyncDisposable
+{
+    private volatile HostRun? _run;
+
+    private protected TestHost(ControlPage page, string testApplication)
+    {
+        Page = page;
+        TestApplication = testApplication;
+    }
+
+    /// <summary>The control page the host's mutated assembly maps.</summary>
+    public ControlPage Page { get; }
+
+    /// <summary>The test application this host runs.</summary>
+    public string TestApplication { get; }
+
+    /// <summary>The host's process id.</summary>
+    public abstract int ProcessId { get; }
+
+    /// <summary>
+    /// Mutants judged in this host since its killing tests last passed without a mutant, with the test that killed each
+    /// one (null for a survivor).
+    /// </summary>
+    internal List<(int MutantId, string? KillingTestId)> Unchecked { get; } = [];
+
+    /// <summary>
+    /// False once a stopped run did not end in time (see <see cref="StopGrace"/>) or took the host down: its tests may
+    /// still be running, so the host must be replaced instead of taking another run.
+    /// </summary>
+    public bool IsReusable { get; protected set; } = true;
+
+    /// <summary>
+    /// How long a run stopped at its first failure may take to end before the host is given up. The tests that were
+    /// already running have to finish; replacing the host costs about as much as this.
+    /// </summary>
+    internal static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>Held by the request being served. Never disposed: a run that killed the host still releases it on the way out.</summary>
+    private protected SemaphoreSlim Gate { get; } = new(1, 1);
+
+    /// <summary>The run being served, to which results belong; null between runs.</summary>
+    private protected HostRun? CurrentRun => _run;
+
+    /// <summary>Discovers every test.</summary>
+    public abstract Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken);
+
+    /// <summary>Kills the host process. The host cannot be used afterwards.</summary>
+    public abstract Task KillAsync();
+
+    /// <inheritdoc />
+    public abstract ValueTask DisposeAsync();
+
+    /// <summary>Sends a run request. The task ends when the host says the run has, or with a <see cref="HostFailedException"/>.</summary>
+    /// <param name="run">Takes the results.</param>
+    /// <param name="testIds">The tests to run.</param>
+    /// <param name="stopAtFirstFailure">The rest of the tests does not matter once one has failed.</param>
+    /// <param name="cancellationToken">Gives the run up.</param>
+    private protected abstract Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Ends a run whose verdict is known and waits for it to end, at most <see cref="StopGrace"/>. Sets
+    /// <see cref="IsReusable"/> to false when it does not.
+    /// </summary>
+    private protected abstract Task StopRunAsync(Task run, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Runs the given tests. With <paramref name="stopAtFirstFailure"/>, the active mutant is switched off and the
+    /// request cancelled as soon as a test fails, and the call returns once the host has really stopped: a host serves
+    /// one request at a time, and tests left over from this run would mix with the next one. When <paramref name="timeout"/> passes first, the host is killed and
+    /// <see cref="HostTimeoutException"/> is thrown: a mutant that loops forever ignores cancellation.
+    /// </summary>
+    public async Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(testIds);
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var watch = Stopwatch.StartNew();
+        var current = new HostRun(testIds, watch);
+        Task failed = stopAtFirstFailure ? current.Failed : new TaskCompletionSource().Task;
+        _run = current;
+        try
+        {
+            Task run = SendRunAsync(current, testIds, stopAtFirstFailure, cancellationToken);
+            using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Task limit = Task.Delay(timeout, timer.Token);
+            Task finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
+            while (finished == limit && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
+            {
+                limit = Task.Delay(extra, timer.Token);
+                finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
+            }
+
+            await timer.CancelAsync().ConfigureAwait(false);
+            if (finished == limit)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Observe(run);
+                await KillAsync().ConfigureAwait(false);
+                throw new HostTimeoutException(timeout);
+            }
+
+            bool stopped = failed.IsCompleted;
+            TimeSpan elapsed = watch.Elapsed;
+            if (stopped)
+            {
+                // Off first, so tests that are still running don't loop in the mutant or reach its hit limit.
+                Page.ActiveMutant = 0;
+                await StopRunAsync(run, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                await run.ConfigureAwait(false);
+                // The last test's failure may have arrived just before the response.
+                stopped = failed.IsCompleted;
+            }
+
+            return new HostRunResult(current.Results, stopped, stopped ? elapsed : watch.Elapsed);
+        }
+        finally
+        {
+            _run = null;
+            Gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// How much longer a run at its time limit may go on; zero when it is over. A run whose tests still finish is slow
+    /// (a busy machine), not stuck, so it gets the limit again from its last result, up to three times the limit in all.
+    /// </summary>
+    internal static TimeSpan ExtraTime(TimeSpan elapsed, TimeSpan lastResult, TimeSpan timeout)
+    {
+        if (lastResult <= TimeSpan.Zero)
+        {
+            return TimeSpan.Zero;
+        }
+
+        TimeSpan end = lastResult + timeout < 3 * timeout ? lastResult + timeout : 3 * timeout;
+        return end > elapsed ? end - elapsed : TimeSpan.Zero;
+    }
+
+    /// <summary>A request fails once its host is gone; observe that so it is not reported as unobserved.</summary>
+    private protected static void Observe(Task run) =>
+        _ = run.ContinueWith(static t => t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+
+    /// <summary>Kills a process and its children, if it is still there.</summary>
+    private protected static void KillProcess(int processId)
+    {
+        try
+        {
+            using Process process = Process.GetProcessById(processId);
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Already gone.
+        }
+    }
+}

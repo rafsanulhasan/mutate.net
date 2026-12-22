@@ -8,12 +8,13 @@ Python on tree-sitter and pytest. All of them sit behind the same language-neutr
 
 > **Status: 1.0.0-preview6.** mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
-> Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
+> test hosts, on Microsoft.Testing.Platform (MTP; xUnit v3, MSTest, NUnit or TUnit) or, from preview7, on VSTest
+> (any framework with an adapter, such as xUnit v2, NUnit and MSTest). It finds out by itself which one a project uses.
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
-> F# projects compile their mutants with the project's own fsc and run on the same MTP hosts: point it at an `.fsproj`.
+> F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
 ## Install
@@ -105,7 +106,7 @@ cd samples/go-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
-For F# (an `.fsproj` with test projects on MTP, F# or C#; see [docs/fsharp.md](docs/fsharp.md)):
+For F# (an `.fsproj` with F# or C# test projects; see [docs/fsharp.md](docs/fsharp.md)):
 
 ```powershell
 cd samples/fsharp-calculator
@@ -120,12 +121,25 @@ cd samples/python-calculator
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
+### VSTest projects
+
+A test project without a Microsoft.Testing.Platform entry point (`Microsoft.NET.Test.Sdk` and an adapter, as most
+xUnit v2, NUnit and MSTest projects are) runs on VSTest, with no option to set. mutate.net starts the `testhost` in
+the project's output itself and keeps it open, so mutants are switched in a warm process there too. It needs
+Microsoft.NET.Test.Sdk 17.0 or later. Two things differ from `dotnet test`: a `.runsettings` file is not read, and
+data collectors do not run. Tests marked explicit are left out, as in `dotnet test`.
+
+```powershell
+cd samples/VsTest
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Pricing
+```
+
 ### Choosing tests
 
 `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
 tests it selects, in the coverage pass and so for every mutant: mutants that only unselected tests reach become
 `NoCoverage`. It takes the syntax of `dotnet test --filter`, and mutate.net evaluates it itself against the tests the
-host discovers, so it means the same for xUnit v3, MSTest, NUnit and TUnit on Microsoft.Testing.Platform:
+host discovers, so it means the same for every test framework, on Microsoft.Testing.Platform and on VSTest:
 
 ```powershell
 dotnet mutate --test-filter "FullyQualifiedName~MyApp.Tests.Orders"
@@ -399,7 +413,7 @@ int total = a + b;
    which mutants a test reaches.
 5. **Cover.** The test project is built and its output put in a sandbox with the mutated assembly in its place
    (assemblies are hard-linked, not copied, so the sandbox costs next to no disk; it is deleted after the run), and
-   started in MTP server mode. The tests (those `--test-filter` selects) run once with no mutant active, and the
+   started in MTP server mode, or in VSTest's `testhost` kept open between runs. The tests (those `--test-filter` selects) run once with no mutant active, and the
    control file records which mutants each reached: each test on its own in a suite of up to 256 tests, in batches
    of neighbouring tests in a larger one, spread over the hosts. A failing test here stops the run.
 6. **Test.** Mutants no test reaches are `NoCoverage`. For the rest, a pool of warm hosts runs only the
@@ -592,7 +606,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.Core` | Language-neutral core: mutants, stable keys, outcomes, scores, the report model, `ILanguageModule`, `ITestRunner`, the scheduler |
 | `src/Mutate.Runtime` | The runtime switch compiled into every mutated assembly (kept C# 7.3 / netstandard2.0 compatible) |
 | `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading, IL mutation of the emitted assembly (Mono.Cecil) |
-| `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform projects: sandbox, warm server-mode hosts, control file |
+| `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform and VSTest projects: sandbox, warm test hosts, control file |
 | `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runner (Vitest or Jest); drives the `mutate-js` engine |
 | `js/` | `mutate-js`, the Node.js engine: warm Vitest and Jest drivers, and the Babel mutators and schemata (the fallback) |
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
@@ -608,7 +622,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package and a small F# library with F# xUnit v3 tests (`fsharp-calculator`), used for end-to-end runs |
+| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends

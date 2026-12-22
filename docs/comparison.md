@@ -4,7 +4,7 @@ How mutate.net compares with the other mutation testing tools for .NET on NuGet,
 JavaScript/TypeScript: what each tool is, which mutators it has, how fast it runs on the same projects, and what
 mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0-preview3; mutate.net was measured
 again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1.0.0-preview6 on a large
-banking-style solution (2026-12-22, rows marked preview6). The feature table shows what preview5 and preview6 added.
+banking-style solution (2026-12-22, rows marked preview6). The feature table shows what preview5 and preview6 added, and what preview7 (not released yet) adds.
 
 ## Summary
 
@@ -136,7 +136,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 
 | Tool | Version, release | What it is | How it runs mutants | Test runners | Result here |
 | --- | --- | --- | --- | --- | --- |
-| **mutate.net** (`dotnet-mutate`) | 1.0.0-preview3, Dec 2026 | Fast mutation testing for C#, JS/TS, Rust, Go and Python | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest; Vitest, Jest; cargo, go test, pytest | Ran on everything |
+| **mutate.net** (`dotnet-mutate`) | 1.0.0-preview3, Dec 2026 | Fast mutation testing for C#, JS/TS, Rust, Go and Python | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest (preview7); Vitest, Jest; cargo, go test, pytest | Ran on everything |
 | **Stryker.NET** (`dotnet-stryker`) | 5.2.0, Nov 2026 | The reference .NET tool | Mutant schemata, per-test coverage, mutation levels, since/baseline incremental | VSTest, MTP | Ran on both C# projects |
 | **StrykerJS** (`@stryker-mutator/core`) | 10.2.0 | The reference JS/TS tool | Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode | Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command | Ran on both JS samples |
 | **stryker-netx** (`dotnet-stryker-netx`) | 3.3.13, Jun 2026 | Community fork of Stryker.NET 4.14.1 for .NET 10 with `.slnx` support | Schemata; 26/43/50 mutators by `--mutation-profile`; 5 equivalent-mutant filters | VSTest only; test projects net8.0 to net10.0 | Calculator ran; Mutate.Core failed |
@@ -164,6 +164,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Per-test coverage | Yes | Yes | Yes | Yes | No | Coverage-based test choice |
 | Endless-loop detection | Hit limit, every language (preview5) | Timeout only | Hit limit | Timeout only | Timeout only | Timeout only |
 | Microsoft.Testing.Platform | Yes | Yes | n/a | No | Yes | No |
+| VSTest | Yes (preview7) | Yes | n/a | Yes | Yes | Yes |
 | .NET 11 projects | Yes | Yes | n/a | No | Yes | Yes |
 | Incremental runs | Result cache, `--since`, portable incremental file (preview5) | `--since`, baseline | Incremental file | `--since`, baseline | No | Git diff only |
 | Score thresholds, failing exit code | Yes (preview5), shown in every report | Yes | Yes | Yes | No (by design) | Exit codes 0 to 3 |

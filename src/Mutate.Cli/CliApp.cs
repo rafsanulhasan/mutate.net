@@ -296,9 +296,9 @@ public static class CliApp
              untested); the score is not judged
           5  --fail-on-survivors is set and a mutant survived
 
-        C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
-        F# projects (.fsproj) are compiled with the project's own fsc; their tests run on Microsoft.Testing.Platform,
-        as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
+        C# test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2,
+        NUnit, MSTest; Microsoft.NET.Test.Sdk 17 or later), whichever the project uses. No .runsettings file is read.
+        F# projects (.fsproj) are compiled with the project's own fsc; their tests run as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
         JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
         Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
         Go modules need Go 1.24 or later; each package's test binary is built once with go test -c.

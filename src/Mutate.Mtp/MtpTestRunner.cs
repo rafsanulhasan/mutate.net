@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using System.Threading.Channels;
 using MutateNet.Core;
 
@@ -63,7 +64,7 @@ public sealed class MtpTestRunnerOptions
 }
 
 /// <summary>
-/// Runs a Microsoft.Testing.Platform test project against a mutated assembly. The test output is copied to a
+/// Runs a Microsoft.Testing.Platform or VSTest test project against a mutated assembly. The test output is copied to a
 /// sandbox once (its assemblies hard-linked where possible), with the mutated assembly in place of the original;
 /// every host runs from that copy with its own control page. Hosts stay warm across mutants and are replaced only
 /// after a timeout or a crash. Disposing the runner stops the hosts and deletes the working directory.
@@ -74,10 +75,14 @@ public sealed class MtpTestRunner : ITestRunner
         string.CompareOrdinal(a.Name, b.Name) is int byName and not 0 ? byName : string.CompareOrdinal(a.Id, b.Id));
 
     private readonly MtpTestRunnerOptions _options;
-    private readonly Channel<MtpHost> _idle = Channel.CreateUnbounded<MtpHost>();
-    private readonly List<MtpHost> _all = [];
+    private readonly Channel<TestHost> _idle = Channel.CreateUnbounded<TestHost>();
+    private readonly List<TestHost> _all = [];
     private readonly Lock _lock = new();
     private string? _sandboxApplication;
+    private volatile bool _vsTest;
+    private volatile bool _mtpStarted;
+    // VSTest runs a test by its whole test case, not its id: what the first host discovered, for every host.
+    private readonly ConcurrentDictionary<string, JsonElement> _vsTestCases = new(StringComparer.Ordinal);
     private int _nextPage;
     private int _starting;
     private int _coverageRequests;
@@ -96,6 +101,9 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>Hosts started so far, replacements included.</summary>
     public int HostsStarted => _nextPage;
+
+    /// <summary>True when the test project runs on VSTest, known once the first host has started.</summary>
+    public bool UsesVsTest => _vsTest;
 
     /// <summary>The run requests the coverage pass made (one per batch of tests).</summary>
     public int CoverageRequests => _coverageRequests;
@@ -139,7 +147,7 @@ public sealed class MtpTestRunner : ITestRunner
         IReadOnlyList<DiscoveredTest> discovered;
         int[] staticHits;
         int[] staticCounts;
-        MtpHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
+        TestHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
         bool keep = true;
         try
         {
@@ -196,7 +204,7 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 // Each host takes a fixed share of the batches, in order, instead of the next one waiting: a test can
                 // reach other code after another test ran in its process, and that must not vary from run to run.
-                MtpHost laneHost = await RentAsync(token).ConfigureAwait(false);
+                TestHost laneHost = await RentAsync(token).ConfigureAwait(false);
                 bool ok = false;
                 try
                 {
@@ -240,7 +248,7 @@ public sealed class MtpTestRunner : ITestRunner
 
     private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
-    private async Task<CoverageBatch> RunCoverageBatchAsync(MtpHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
+    private async Task<CoverageBatch> RunCoverageBatchAsync(TestHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
     {
         host.Page.ActiveMutant = 0;
         host.Page.StartCoverage();
@@ -268,7 +276,7 @@ public sealed class MtpTestRunner : ITestRunner
                 : batch.Length == 1 ? run.Elapsed
                 : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
             testTime += duration;
-            tests[i] = new TestCoverage(test.Id, test.DisplayName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, i == 0 ? counts : null);
+            tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, i == 0 ? counts : null);
         }
 
         // Tests of a batch may run in parallel, so this undercounts the overhead rather than overstating it.
@@ -330,7 +338,7 @@ public sealed class MtpTestRunner : ITestRunner
     /// Whether tests that failed with a mutant active pass in the same host once the mutant is off. When they do not,
     /// the host is broken (an earlier mutant left bad state in the process), and the failures prove nothing.
     /// </summary>
-    private async Task<bool> PassWithoutMutantAsync(MtpHost host, string[] testIds, CancellationToken cancellationToken)
+    private async Task<bool> PassWithoutMutantAsync(TestHost host, string[] testIds, CancellationToken cancellationToken)
     {
         try
         {
@@ -347,7 +355,7 @@ public sealed class MtpTestRunner : ITestRunner
     /// Runs a host's killing tests so far without a mutant. False when the host is broken and must be replaced: every
     /// verdict since the last check is then in doubt, survivors too, since a broken host can hide a mutant as well.
     /// </summary>
-    private async Task<bool> CheckHostAsync(MtpHost host, CancellationToken cancellationToken)
+    private async Task<bool> CheckHostAsync(TestHost host, CancellationToken cancellationToken)
     {
         string[] killers = [.. host.Unchecked.Select(u => u.KillingTestId).OfType<string>().Distinct(StringComparer.Ordinal)];
         if (killers.Length > 0 && !await PassWithoutMutantAsync(host, killers, cancellationToken).ConfigureAwait(false))
@@ -368,8 +376,8 @@ public sealed class MtpTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken)
     {
-        var idle = new List<MtpHost>();
-        while (_idle.Reader.TryRead(out MtpHost? host))
+        var idle = new List<TestHost>();
+        while (_idle.Reader.TryRead(out TestHost? host))
         {
             idle.Add(host);
         }
@@ -383,8 +391,8 @@ public sealed class MtpTestRunner : ITestRunner
     private async Task<MutantRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         // A fresh host still takes a pool slot, so at most Concurrency test processes run at once.
-        MtpHost pooled = await RentAsync(cancellationToken).ConfigureAwait(false);
-        MtpHost host = pooled;
+        TestHost pooled = await RentAsync(cancellationToken).ConfigureAwait(false);
+        TestHost host = pooled;
         bool keep = true;
         try
         {
@@ -415,7 +423,7 @@ public sealed class MtpTestRunner : ITestRunner
 
             // Tests run in parallel, so which of several failures came first is chance: name the first by name.
             if (run.Tests.Where(t => t.Outcome == TestOutcome.Failed)
-                .MinBy(t => (Tests.GetValueOrDefault(t.Id)?.DisplayName, t.Id), s_byName) is { } failure)
+                .MinBy(t => (Tests.GetValueOrDefault(t.Id)?.ReportName, t.Id), s_byName) is { } failure)
             {
                 if (!freshHost && keep)
                 {
@@ -484,8 +492,8 @@ public sealed class MtpTestRunner : ITestRunner
             _starting += missing;
         }
 
-        MtpHost[] started = await Task.WhenAll(Enumerable.Range(0, missing).Select(_ => StartHostAsync(reserved: true, cancellationToken))).ConfigureAwait(false);
-        foreach (MtpHost host in started)
+        TestHost[] started = await Task.WhenAll(Enumerable.Range(0, missing).Select(_ => StartHostAsync(reserved: true, cancellationToken))).ConfigureAwait(false);
+        foreach (TestHost host in started)
         {
             _idle.Writer.TryWrite(host);
         }
@@ -494,7 +502,7 @@ public sealed class MtpTestRunner : ITestRunner
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        MtpHost[] hosts;
+        TestHost[] hosts;
         lock (_lock)
         {
             hosts = [.. _all];
@@ -511,9 +519,9 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
-    private async Task<MtpHost> RentAsync(CancellationToken cancellationToken)
+    private async Task<TestHost> RentAsync(CancellationToken cancellationToken)
     {
-        if (_idle.Reader.TryRead(out MtpHost? idle))
+        if (_idle.Reader.TryRead(out TestHost? idle))
         {
             return idle;
         }
@@ -541,7 +549,7 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
-    private async Task ReturnAsync(MtpHost host, bool keep)
+    private async Task ReturnAsync(TestHost host, bool keep)
     {
         if (keep)
         {
@@ -574,10 +582,10 @@ public sealed class MtpTestRunner : ITestRunner
         return [.. ids.Select(id => counts[id])];
     }
 
-    private async Task<MtpHost> StartHostAsync(bool reserved, CancellationToken cancellationToken) =>
+    private async Task<TestHost> StartHostAsync(bool reserved, CancellationToken cancellationToken) =>
         await StartHostAsync(reserved, track: true, activeMutant: 0, hitLimit: 0, cancellationToken).ConfigureAwait(false);
 
-    private async Task<MtpHost> StartHostAsync(bool reserved, bool track, int activeMutant, int hitLimit, CancellationToken cancellationToken)
+    private async Task<TestHost> StartHostAsync(bool reserved, bool track, int activeMutant, int hitLimit, CancellationToken cancellationToken)
     {
         try
         {
@@ -586,10 +594,10 @@ public sealed class MtpTestRunner : ITestRunner
             ControlPage page = ControlPage.Create(Path.Combine(_options.WorkingDirectory, "control", $"host-{number}.ctl"), _options.MutantCount);
             // Set before the process starts, so static initialization already sees the mutant.
             page.Activate(activeMutant, hitLimit);
-            MtpHost host;
+            TestHost host;
             using (_options.Timings?.Measure(track ? "host start" : "host start (fresh)"))
             {
-                host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
+                host = await StartPlatformHostAsync(application, page, activeMutant, hitLimit, cancellationToken).ConfigureAwait(false);
             }
 
             if (track)
@@ -614,6 +622,32 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
+    /// <summary>
+    /// Starts a host on the platform the test project uses. A project that fails to start in MTP server mode but has
+    /// VSTest's host in its output is run through that instead, for the rest of the run.
+    /// </summary>
+    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, int activeMutant, int hitLimit, CancellationToken cancellationToken)
+    {
+        if (!_vsTest)
+        {
+            try
+            {
+                MtpHost host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
+                _mtpStarted = true;
+                return host;
+            }
+            catch (HostFailedException) when (!_mtpStarted && VsTestHost.IsAvailable(application))
+            {
+                _vsTest = true;
+                // The failed start took the page with it.
+                page = ControlPage.Create(page.Path, _options.MutantCount);
+                page.Activate(activeMutant, hitLimit);
+            }
+        }
+
+        return await VsTestHost.StartAsync(application, page, _vsTestCases, cancellationToken).ConfigureAwait(false);
+    }
+
     private string PrepareSandbox()
     {
         lock (_lock)
@@ -633,6 +667,7 @@ public sealed class MtpTestRunner : ITestRunner
             _options.Timings?.Note("sandbox copy", string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"{stats.LinkedFiles} files linked ({stats.LinkedBytes / 1048576.0:F1} MB), {stats.CopiedFiles} copied ({stats.CopiedBytes / 1048576.0:F1} MB)"));
             Sandbox = stats;
+            _vsTest = VsTestHost.IsVsTestProject(_sandboxApplication);
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;
         }

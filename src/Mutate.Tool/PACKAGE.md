@@ -70,14 +70,14 @@ int total = a + b;
 
 `dotnet mutate --help` lists every option; `dotnet mutate list-mutators` lists the mutators.
 
-**Requirements:** the .NET 10 or 11 SDK. C# test projects must run on Microsoft.Testing.Platform (xUnit v3,
-MSTest, NUnit or TUnit). JavaScript needs Node.js 20+ with Vitest 5+ or Jest 30+; Go 1.24+; Python 3.10+ with
+**Requirements:** the .NET 10 or 11 SDK. C# and F# test projects run on Microsoft.Testing.Platform
+(xUnit v3, MSTest, NUnit, TUnit) or VSTest (xUnit v2, NUnit, MSTest; Microsoft.NET.Test.Sdk 17+). JavaScript needs Node.js 20+ with Vitest 5+ or Jest 30+; Go 1.24+; Python 3.10+ with
 pytest; Rust needs cargo.
 
 ## Features
 
 - **Fast by design:** every mutant is compiled into one build (mutant schemata) and switched on at run time; each
-  mutant runs only the tests that reach it, in warm Microsoft.Testing.Platform hosts (or warm Vitest, Jest and
+  mutant runs only the tests that reach it, in warm Microsoft.Testing.Platform or VSTest hosts (or warm Vitest, Jest and
   pytest workers).
 - **Six languages, one tool:** C#, F#, JavaScript/TypeScript (Vitest, Jest), Rust (cargo), Go (go test) and
   Python (pytest), with the same options, config file and reports.
@@ -202,7 +202,7 @@ Stryker.NET and StrykerJS are mature and widely used, and they have features mut
 - **All mutants in one build.** Every mutant is compiled into the code at once (mutant schemata) and switched on at
   run time, so the project is built once, not once per mutant.
 - **Only the tests that matter.** It records which tests reach each mutant and runs only those.
-- **Warm test hosts.** Tests run in long-lived Microsoft.Testing.Platform hosts (or warm Vitest, Jest and pytest
+- **Warm test hosts.** Tests run in long-lived Microsoft.Testing.Platform or VSTest hosts (or warm Vitest, Jest and pytest
   workers) instead of a new process per mutant.
 - **Incremental runs.** Results are cached and reused when neither the code nor its tests changed; `--since`
   limits a run to what a branch changed, and `--incremental` keeps the results in a portable file that CI and
