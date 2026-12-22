@@ -29,13 +29,16 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 
 | Feature | What it adds | Status |
 | --- | --- | --- |
-| Output for agents and CI | A short JSON summary on stdout, stable exit codes (passed, survivors, infrastructure error, incomplete), a GitHub Actions job-summary reporter, and commands that query a report (survivors, one mutant). From Walker, FrameShift and stryker-agent. | planned |
-| Mutant and time budgets | `--max-mutants` and `--time-budget`, spreading the chosen mutants across files and reporting the run as incomplete when the budget ends. From Walker. | planned |
-| Static mutants | Flag, or optionally skip, mutants in static initializers that need a fresh process. From StrykerJS. | planned |
-| Equivalent-mutant filters | Skip mutants that cannot change behaviour, such as `x * 1` or `!!b`, and those the semantic model proves identical. From stryker-netx. | planned |
-| Stronger mutator profile | Opt-in mutators: constant replacement, the full relational matrix, switch-arm deletion, `with`-expression removal, `DateTime` add sign, `StringComparison`, culture and format-provider arguments, optional-argument removal, type-driven return values, exception swap. From stryker-netx and FrameShift. | planned |
-| TypeScript checker | Type-check each JS/TS mutant and report the ones that cannot compile as compile errors. From StrykerJS. | planned |
-| F# support | An F# language module. From Sabota. | planned |
+| Output for agents and CI | A short JSON summary on stdout, stable exit codes (passed, survivors, infrastructure error, incomplete), a GitHub Actions job-summary reporter, and commands that query a report (survivors, one mutant). From Walker, FrameShift and stryker-agent. | done (PR 52) |
+| Mutant and time budgets | `--max-mutants` and `--time-budget`, spreading the chosen mutants across files and reporting the run as incomplete when the budget ends. From Walker. | done (PR 53) |
+| Static mutants | Flag, or optionally skip, mutants in static initializers that need a fresh process. From StrykerJS. | done (PR 57) |
+| Equivalent-mutant filters | Skip mutants that cannot change behaviour, such as `x * 1` or `!!b`, and those the semantic model proves identical. From stryker-netx. | done (PR 58) |
+| Stronger mutator profile | Opt-in mutators: constant replacement, the full relational matrix, switch-arm deletion, `with`-expression removal, `DateTime` add sign, `StringComparison`, culture and format-provider arguments, optional-argument removal, type-driven return values, exception swap. Also Stryker.NET's mutation levels (Basic, Standard, Advanced, Complete), asked for during preview6. From stryker-netx and FrameShift. | done (PR 61) |
+| TypeScript checker | Type-check each JS/TS mutant and report the ones that cannot compile as compile errors. From StrykerJS. | done (PR 59) |
+| F# support | An F# language module. From Sabota. | done (PR 62, PR 63) |
+| Speed on large real projects | Added during preview6 after an enterprise trial measured preview5 at only 1.0 to 1.5× Stryker.NET: more test hosts, test stages, `--timings`, and a banking-style benchmark solution. | done (PR 60) |
+| ConfigureAwait mutant on by default | Keep `async.configure-await-capture` on, with `--exclude-mutator` to opt out (asked for during preview6). | done (PR 61) |
+| Consistent C# verdicts | Same results on every run of the same code and tests, and no false kills (asked for during preview6). | done (PR 54, PR 56) |
 
 ## 1.0.0-preview7
 

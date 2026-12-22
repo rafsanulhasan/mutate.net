@@ -6,35 +6,54 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+## [1.0.0-preview6] - 2026-12-22
+
 ### Added
 
-- `--include-mutator` and `includeMutators`: turn on C# mutators that are off by default.
+- F# support: `.fsproj` projects with F# or C# test projects on MTP, parsed with FSharp.Compiler.Service, compiled
+  with the project's own fsc; 30 mutators (`list-mutators --language fsharp`).
+- Output for agents and CI: `--format json` (`format`), the `github` reporter, `report survivors` and
+  `report mutant <id>`, `--fail-on-survivors` (`failOnSurvivors`); exit codes 4 (incomplete) and 5 (survivors).
+- Budgets: `--max-mutants` (`maxMutants`) and `--time-budget` (`timeBudget`); untested mutants are `Ignored` and the
+  run is incomplete.
+- Static mutants: marked `"static": true` and run in a fresh process; `--ignore-static` (`ignoreStatic`).
+- Equivalent-mutant filters for C# (11, `equivalent.*`); `--keep-equivalent` (`keepEquivalent`) and
+  `--disable-equivalent-filter` (`disableEquivalentFilters`).
+- Mutator profiles for C#: `--mutator-profile default|strong|all` (`mutatorProfile`) with 41 opt-in mutators, and
+  `--include-mutator` (`includeMutators`).
+- Stryker.NET mutation levels: `--mutation-level Basic|Standard|Advanced|Complete` (`mutationLevel`); a Stryker
+  config's `mutation-level` is carried over.
+- TypeScript checker: `--ts-checker`, `--checker typescript|none` (`checker`).
+- Test stages: `--test-stages` (`testStages`, default 3).
+- Phase timings: `--timings` (`timings`).
+- `bench/enterprise`: a generated banking-style solution for performance work.
 
 ### Changed
 
-- The `ConfigureAwait(false)` mutant (`async.configure-await-capture`) is off by default. Any test that reached the
-  await killed it, so it counted as caught even when the same change made by hand passed every test. Scores of
-  projects that use `ConfigureAwait(false)` can go down.
+- C# and F# runs start one test host per logical core (at most 16; it was half the cores) and raise it up to twice
+  the cores when the coverage pass finds idle cores. On a banking-style solution a run went from 606 s to 197 s.
+- A mutant's covering tests run fastest first in stages; slower stages run only if nothing failed yet.
+- The C# coverage pass runs each test twice, to find code that keeps state in the process; it can take up to twice
+  as long.
+- Verdicts saved by earlier versions (`mutate-cache.json`, `mutate-incremental.json`) are ignored once.
+- F# test files are fingerprinted, so their verdicts are reused.
 
 ### Fixed
 
-- C#: verdicts could differ between runs of the same code and tests.
-  - A run stopped at its first failure went on in the warm test host while the next mutant was tested, so its tests
-    could fail, time out or use up the hit limit of a mutant that was not theirs. The host now ends a run before it
-    takes the next; one that does not stop within 2 seconds is replaced.
-  - Failures of a stopped run that were still being read could count against the next mutant, which was then reported
-    as killed within a few milliseconds by a test that passes with it. Each result now belongs to the run it came from.
-  - Code that fills state the process keeps (a cache, a lazily loaded table) was tested only if the host had not run
-    it yet, and could leave a mutated value behind for later mutants. The coverage pass now runs each test twice to
-    find such code, and tests that pass only once per process; their mutants run in a fresh host. Expect the coverage
-    pass to take up to twice as long, and some mutants that wrongly survived to be killed.
-  - A mutant could be reported as killed because an earlier mutant had left the test host in a bad state. The killing
-    tests now run again in the same host with no mutant active, 25 kills at a time; if one fails, the host is replaced
-    and the mutants judged there since the last check are tested again.
+- C#: verdicts could differ between runs of the same code and tests, and some mutants were reported as killed
+  although every test passed with them.
+  - A run stopped at its first failure went on in the warm test host while the next mutant was tested. The host now
+    ends a run before it takes the next; one that does not stop within 2 seconds is replaced.
+  - Failures of a stopped run that were still being read could count against the next mutant. Each result now
+    belongs to the run it came from.
+  - Code that fills state the process keeps could be skipped or leave a mutated value behind. Its mutants now run in
+    a fresh host.
+  - A mutant could be reported as killed because an earlier mutant had broken the host. Killing tests now run again
+    with no mutant active, 25 kills at a time, and a broken host's mutants are tested again.
   - A slow run is no longer a timeout while its tests keep finishing, up to three times the time limit.
-  - The killing test in reports was picked at random among the failed ones; it is now the first by name.
-  - Verdicts saved by earlier versions (`mutate-cache.json`, `mutate-incremental.json`) may hold such results, so
-    they are ignored: the first run with this version tests every mutant again.
+  - The killing test in reports is the first failed one by name, not a random one.
+- C#: a crash binding a lone `?.` call, `new T?()` mutants that did not compile, enum `== 0` constants.
+- Rust: test ids could change between runs, because cargo lists test binaries in the order their builds finish.
 
 ## [1.0.0-preview5] - 2026-12-21
 
@@ -115,7 +134,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 - First public preview: C#, JavaScript/TypeScript (Vitest, Jest), Rust, Go and Python; mutant schemata, per-test
   coverage, warm test hosts, incremental runs, JSON/HTML/Markdown reports.
 
-[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview4...HEAD
+[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview6...HEAD
+[1.0.0-preview6]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview6
+[1.0.0-preview5]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview5
 [1.0.0-preview4]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview4
 [1.0.0-preview3]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview3
 [1.0.0-preview2]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview2

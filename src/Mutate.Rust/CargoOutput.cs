@@ -67,6 +67,19 @@ internal static class CargoOutput
             }
         }
 
+        // cargo lists artifacts as their builds finish, which varies between runs; test ids carry the binary's
+        // index, so the library's own tests come first and the rest by kind and name.
+        binaries.Sort((a, b) =>
+        {
+            int byLib = (a.Kind == "lib" ? 0 : 1).CompareTo(b.Kind == "lib" ? 0 : 1);
+            if (byLib != 0)
+            {
+                return byLib;
+            }
+
+            int byKind = string.CompareOrdinal(a.Kind, b.Kind);
+            return byKind != 0 ? byKind : string.CompareOrdinal(a.Name, b.Name);
+        });
         return (binaries, errors);
     }
 

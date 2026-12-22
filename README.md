@@ -6,7 +6,7 @@ each mutant, keeps test hosts warm and reuses results across runs. C# is built o
 TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
-> **Status: 1.0.0-preview5; 1.0.0-preview6 is the next release.** mutate.net loads a C# project, compiles every
+> **Status: 1.0.0-preview6.** mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
 > Microsoft.Testing.Platform (MTP) test hosts. Test projects must run on MTP (xUnit v3, MSTest, NUnit or TUnit).
 > JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
@@ -748,7 +748,7 @@ The test machine in full, how each number was measured, build times and how to r
 - **1.0.0-preview5:** an own dashboard, IL mutation for generated code, a portable incremental file, the hit limit
   for endless loops in every language, score thresholds with a failing exit code, killed % against survived % in
   every report, the Stryker report format, JS/TS regex mutators, solution-wide runs and `--test-filter`.
-- **1.0.0-preview6 (the next release, not out yet):** F# projects; one C# test host per logical core (at most 16),
+- **1.0.0-preview6:** F# projects; one C# test host per logical core (at most 16),
   raised automatically when the hosts leave cores idle; test stages (`--test-stages`, default 3); `--timings`;
   mutant and time budgets (`--max-mutants`, `--time-budget`, exit code 4); `--ignore-static`; C# equivalent-mutant
   filters; the TypeScript checker (`--ts-checker`); `--format json`, the `github` reporter, `--fail-on-survivors`
@@ -760,6 +760,9 @@ The test machine in full, how each number was measured, build times and how to r
 
 What changed in each preview is in the [CHANGELOG](CHANGELOG.md) and in [docs/release-notes](docs/release-notes).
 
+- **1.0.0-preview6** (released 2026-12-22): F#, agent and CI output, budgets, static mutants, equivalent-mutant
+  filters, mutator profiles and Stryker.NET mutation levels, a TypeScript checker, much faster runs on large
+  solutions, and consistent C# verdicts. See [the release notes](docs/release-notes/1.0.0-preview6.md).
 - **1.0.0-preview5** (released 2026-12-21): see [the release notes](docs/release-notes/1.0.0-preview5.md).
 - **1.0.0-preview4:** the C# mutators that closed the gaps with Stryker.NET, regex mutations and condition mutants
   on out variables. **Bug fix:** two mutants that compiled alone but broke definite assignment together

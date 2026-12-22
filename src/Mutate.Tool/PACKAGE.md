@@ -1,6 +1,6 @@
 # dotnet-mutate
 
-Fast mutation testing for **C#**, **JavaScript/TypeScript**, **Rust**, **Go** and **Python**, as one .NET tool.
+Fast mutation testing for **C#**, **F#**, **JavaScript/TypeScript**, **Rust**, **Go** and **Python**, as one .NET tool.
 
 ```shell
 dotnet tool install --global dotnet-mutate --prerelease
@@ -79,8 +79,11 @@ pytest; Rust needs cargo.
 - **Fast by design:** every mutant is compiled into one build (mutant schemata) and switched on at run time; each
   mutant runs only the tests that reach it, in warm Microsoft.Testing.Platform hosts (or warm Vitest, Jest and
   pytest workers).
-- **Five languages, one tool:** C#, JavaScript/TypeScript (Vitest, Jest), Rust (cargo), Go (go test) and Python
-  (pytest), with the same options, config file and reports.
+- **Six languages, one tool:** C#, F#, JavaScript/TypeScript (Vitest, Jest), Rust (cargo), Go (go test) and
+  Python (pytest), with the same options, config file and reports.
+- **Fast on large solutions too:** one test host per core, raised when hosts wait on I/O, and covering tests run
+  fastest first in stages, so a kill doesn't wait for slow tests. `--timings` shows where a run spends its time.
+  On a banking-style solution with slow end-to-end tests: 197 s against Stryker.NET's 995 s.
 - **Endless loops stop at once:** a hit limit ends a test as soon as a mutant runs far more often than in the
   coverage pass, in every language, instead of waiting out the timeout (`--hit-limit-factor`, 0 turns it off).
 - **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
@@ -94,6 +97,16 @@ pytest; Rust needs cargo.
 - **Score thresholds:** `--threshold-high`, `--threshold-low` and `--break-at`, shown in every report with each
   outcome as a count and a percentage (killed % against survived %, and the rest). A score below `--break-at`
   exits with code 3.
+- **For agents and CI:** `--format json` prints one JSON summary on stdout, the `github` reporter writes a job
+  summary and annotates survivors, `report survivors` / `report mutant <id>` query a report, and exit codes are
+  stable (3 score below `--break-at`, 4 incomplete, 5 survivors with `--fail-on-survivors`).
+- **Budgets:** `--max-mutants` and `--time-budget` test a spread sample of mutants and report the run as incomplete.
+- **Stronger mutators and Stryker.NET levels:** `--mutator-profile strong|all` adds 41 opt-in C# mutators (full
+  relational matrix, constants, switch arms, `with`, date/time, culture and `StringComparison`, optional arguments,
+  return values, exceptions); `--mutation-level Basic|Standard|Advanced|Complete` picks mutators as Stryker.NET does.
+- **Fewer useless mutants:** 11 equivalent-mutant filters drop C# mutants that cannot change behaviour; static
+  mutants (code that runs once per process) are flagged and run in a fresh process, or skipped with
+  `--ignore-static`; `--ts-checker` turns JS/TS mutants that don't type-check into compile errors.
 - **Reports:** HTML, JSON, Markdown, and Stryker's mutation-testing-report-schema (`--reporter stryker`), which
   Stryker's HTML report and other tools read.
 - **Own dashboard:** a self-hosted ASP.NET Core app (`src/Mutate.Dashboard`, SQLite, Docker image) keeps every
@@ -107,12 +120,15 @@ pytest; Rust needs cargo.
 
 ## Mutators
 
-`dotnet mutate list-mutators` lists them all (`--language javascript`, `rust`, `go` or `python` for the others).
+`dotnet mutate list-mutators` lists them all, with each one's profile and mutation level (`--language fsharp`,
+`javascript`, `rust`, `go` or `python` for the others).
 
 | Language | Mutators | Groups |
 | --- | ---: | --- |
 | C# | 227 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`) |
+| C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
+| F# | 30 | arithmetic, relational, equality, logical, bitwise, unary negate, condition negation, boolean/string/number literals, list and array emptying |
 | JavaScript/TypeScript | 72 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14) |
 | Rust | 58 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards |
 | Go | 40 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue` |
@@ -164,10 +180,10 @@ folder for many (default: beside each source); `--force` overwrites.
 | `thresholds`, `break-at` | `thresholds` (`high`, `low`, `break`) |
 | `test-case-filter` | `testFilter` |
 | `baseline` | `incremental` |
+| `mutation-level` | `mutationLevel` (same levels) |
 
 **4. Not carried over yet** (each is listed when it is dropped): `ignore-methods` (use
-`excludeMutators` or `// mutate-disable-next-line`), `mutation-level` and the
-dashboard. `coverage-analysis` is not needed: per-test coverage is always on. Reports go to `.mutate` instead of
+`excludeMutators` or `// mutate-disable-next-line`) and Stryker's hosted dashboard (mutate.net has its own). `coverage-analysis` is not needed: per-test coverage is always on. Reports go to `.mutate` instead of
 `StrykerOutput`, and `// Stryker disable` comments are not read.
 
 The full guide, with every mutator name, is in
