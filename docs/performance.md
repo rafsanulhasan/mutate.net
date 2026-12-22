@@ -276,3 +276,39 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
   for a slow fixture the first time it is used in a host.
 - The Bank solution's latency is simulated (`Task.Delay`); real I/O also uses CPU, so the gain from more hosts on a
   real solution is likely smaller than here.
+
+## JavaScript test runners
+
+How long the runners added in 1.0.0-preview7 take per phase, from `--timings`: the TypeScript calculator (46 mutants,
+7 tests), 4 vCPU Linux container, 2 processes at once (the default there), no caches, median of 3 runs after a
+warm-up, 2026-12-22. Next to StrykerJS they are in
+[benchmarks.md](benchmarks.md#the-other-javascript-test-runners-next-to-strykerjs).
+
+| Runner | Analyze | Coverage | Mutants | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Jasmine 7 | 143 ms | 390 ms | 467 ms | 1,152 ms |
+| Cucumber 13 | 137 ms | 458 ms | 782 ms | 1,564 ms |
+| Mocha 12 | 136 ms | 608 ms | 750 ms | 1,690 ms |
+| Karma, Chromium | 139 ms | 1,436 ms | 1,446 ms | 3,174 ms |
+| Tap (`node:test`) | 114 ms | 337 ms | 2,841 ms | 3,527 ms |
+| Command, `npm test` | 107 ms | 607 ms | 17,921 ms | 18,811 ms |
+
+- **Mocha, Jasmine and Cucumber** load the framework, the TypeScript loader and the tests once per worker process
+  and switch mutants in memory. A new worker is needed only for a static mutant, or after a mutant ended the process.
+- **Karma** pays for the server and the browser once per process, in the coverage phase, and then reloads the page for
+  each run.
+- **Tap** starts a Node.js process per test file and mutant, so start-up is most of the mutant phase. Coverage is per
+  file: many small test files let a mutant run fewer tests, but each costs a process.
+- **Command** runs everything for every mutant and has no hit limit, so the two endless loops of this sample wait out
+  their time limit. Prefer any other runner that fits the project.
+
+### Tuning
+
+- `--concurrency` defaults to half the logical cores for JavaScript, and unlike for C# it is not raised automatically.
+  With the command runner on 4 cores, `--concurrency 3` cut the run from 19.0 s to 14.9 s.
+- `--test-node-args "--import tsx"` applies to every test process. With Tap a slow loader is paid for in each one.
+
+### What is left
+
+- A higher default concurrency for the Tap and command runners, whose processes are short-lived.
+- Tap could keep processes warm for test files that allow it.

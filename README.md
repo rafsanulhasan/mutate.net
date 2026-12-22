@@ -138,6 +138,23 @@ cd samples/VsTest
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Pricing
 ```
 
+### JavaScript test runners
+
+mutate.net runs JavaScript and TypeScript tests with every runner StrykerJS supports: Vitest and Jest, and from
+preview7 also Mocha, Jasmine, Karma (including Angular's `ng test`), Cucumber, Tap (node-tap, `node:test`, tape) and,
+for anything else, a test command. `package.json` decides which one; these options override it:
+
+```powershell
+dotnet mutate --project web/package.json --test-runner cucumber                 # when the project has several
+dotnet mutate --project web/package.json --test-runner-config test/.mocharc.json # the runner's own config file
+dotnet mutate --project web/package.json --test-node-args "--import tsx"        # Node.js options for the test processes
+dotnet mutate --project web/package.json --test-runner tap --test-files "test/*.test.js"
+dotnet mutate --project web/package.json --test-command "npm run test:unit"     # any command: every mutant runs it whole
+```
+
+All but Tap and the test command keep their processes warm between mutants and have per-test coverage. Versions,
+mutate.json names and limits: [docs/javascript-test-runners.md](docs/javascript-test-runners.md).
+
 ### Choosing tests
 
 `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -694,6 +711,23 @@ StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.ne
 (`--ts-checker` turns it on).
 **StrykerJS is faster on Linux**, where starting Node.js processes is cheap: it gains more from the move than
 mutate.net, whose JavaScript runs go through 4 test hosts there.
+
+The test runners new in preview7 (not published yet) were measured on another machine, a 4 vCPU Linux container, so
+compare these rows only with each other. Same calculator and 7 tests, median of 5 runs, 28 mutants killed by both
+tools on every runner:
+
+| Test runner | mutate.net | StrykerJS 10.2.0 | mutate.net's speed |
+| --- | ---: | ---: | ---: |
+| Mocha 12 | 1.7 s wall<br>3.4 s CPU<br>374 MB peak | 2.6 s wall<br>6.0 s CPU<br>534 MB peak | 1.6× |
+| Jasmine 7 | 1.1 s wall<br>1.6 s CPU<br>368 MB peak | 2.4 s wall<br>5.6 s CPU<br>496 MB peak | 2.3× |
+| Karma, Chromium | 3.3 s wall<br>5.7 s CPU<br>2.34 GB peak | 11.6 s wall<br>11.5 s CPU<br>4.82 GB peak | 3.5× |
+| Cucumber 12 | 1.6 s wall<br>2.6 s CPU<br>395 MB peak | 2.8 s wall<br>6.2 s CPU<br>548 MB peak | 1.7× |
+| Tap (`node:test`) | 3.5 s wall<br>8.3 s CPU<br>347 MB peak | 3.5 s wall<br>9.7 s CPU<br>716 MB peak | 1.0× |
+| Command, `npm test` | 19.0 s wall<br>49.8 s CPU<br>768 MB peak | 15.3 s wall<br>41.6 s CPU<br>960 MB peak | 0.8× |
+
+The command runner is slower because mutate.net runs 2 commands at once there and StrykerJS 3; with `--concurrency 3`
+it took 14.9 s. Details are in
+[docs/benchmarks.md](docs/benchmarks.md#the-other-javascript-test-runners-next-to-strykerjs).
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates. The
 engine only matters on large code bases (Windows):
