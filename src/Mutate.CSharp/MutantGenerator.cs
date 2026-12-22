@@ -225,7 +225,8 @@ internal static partial class MutantGenerator
         switch (candidate.Original)
         {
             case StatementSyntax:
-                return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description, false);
+                return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description, false,
+                    candidate.MutatorId == Mutators.Property.PerformanceMutator.SlowId ? MutationShape.Slow : MutationShape.Replace);
 
             case ExpressionSyntax expression:
                 // The part of a conditional access after ?. (.Any() in xs?.Any()) has no receiver of its own: it can
@@ -245,6 +246,12 @@ internal static partial class MutantGenerator
                     // x += 1; cannot become a conditional expression statement, so the whole statement switches.
                     StatementSyntax siteReplacement = statement.WithExpression((ExpressionSyntax)candidate.Replacement).WithoutTrivia();
                     return new(statement, siteReplacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false);
+                }
+
+                // void Post() => Interlocked.Increment(ref _posted); is how such code is written, so these go there too.
+                if (candidate.MutatorId.StartsWith("property.parallel.", StringComparison.Ordinal) && PlacementGuards.CanDiscardValue(expression, model, cancellationToken))
+                {
+                    return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.Discard);
                 }
 
                 return PlacementGuards.CanPlaceAsExpression(expression, model, cancellationToken)

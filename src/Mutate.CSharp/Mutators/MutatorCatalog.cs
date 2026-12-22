@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
+using MutateNet.CSharp.Mutators.Property;
 using MutateNet.CSharp.Mutators.Strong;
 
 namespace MutateNet.CSharp.Mutators;
@@ -73,6 +74,16 @@ internal sealed class MutatorCatalog
         new OptionalArgumentMutator(),
         new ReturnValueMutator(),
         new ExceptionMutator(),
+
+        // For FsCheck and CsCheck tests: on when the test projects hold such tests (TestLibraryMutators).
+        new AlgebraMutator(),
+        new StatefulMutator(),
+        new MetamorphicMutator(),
+        new SpecificationMutator(),
+        new ParallelMutator(),
+        new EqualityMutator(),
+        new RegressionMutator(),
+        new PerformanceMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

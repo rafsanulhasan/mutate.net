@@ -26,6 +26,9 @@ banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local
   banking-style solution with 368 tests and slow end-to-end tests). preview5 was only 1.6× faster there, close to
   the 1.0 to 1.5× a user measured on a real enterprise solution: too few test hosts, and kills that waited for slow
   tests. preview6 fixes both (one host per core, raised when hosts wait on I/O, and test stages).
+- **FsCheck and CsCheck tests get the same generated inputs in every run** (preview7), which Stryker.NET does not do:
+  on a small library where few inputs reach one branch, no verdict changed in 8 runs, against 5 of 11 with
+  Stryker.NET 5.2.0 on CsCheck and 3 of 11 on FsCheck. See [performance.md](performance.md#fscheck-and-cscheck-tests).
 - **mutate.net has the most C# mutators** (227 ids by default, 268 with `--mutator-profile all`, plus 37 IL
   mutators, against Stryker.NET's 26), and supports Stryker.NET's mutation levels.
   For JavaScript it has 72 ids against StrykerJS's 18 mutators, regex mutators included since preview5.
@@ -97,6 +100,9 @@ run at a time, each from a clean checkout and with no cached results. Medians of
   preview6 386.5 s, one run each. The rows above mutate Bank.Application only, as the preview6 table does.
 - **Kill confirmation** (`--confirm-kills`, off by default) took about 2 s on Mutate.Core: 1,629 kills
   confirmed, no flaky test found, 70 s for the whole run instead of 68 s (2 runs).
+- **FsCheck and CsCheck projects** (`samples/PropertyBased`, medians of 5 runs): 19.3 s for 108 mutants on the CsCheck
+  tests (Stryker.NET 16.6 s for 39) and 9.9 s for 45 on the FsCheck tests (Stryker.NET 13.5 s for 19). Details in
+  [benchmarks.md](benchmarks.md#fscheck-and-cscheck-tests).
 - The other C# tools were not run again; their numbers are in the preview3 table.
 
 ### C#, preview3 and preview5
@@ -227,6 +233,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Static mutants | Flagged, fresh process, `--ignore-static` (preview6) | No | `ignoreStatic` | No | No | No |
 | Kill confirmation (flaky tests) | `--confirm-kills` (preview7) | No | No | No | No | `--confirm-kills` |
 | Suggested tests for survivors | `report suggest-tests`, opt-in LLM (preview7) | No | No | No | No | No |
+| FsCheck and CsCheck tests | Fixed inputs, 17 mutators for each kind of test (preview7) | Runs them with random inputs; verdicts change between runs | n/a | Not checked | Not checked | Not checked |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | No | No | No | No |
 
@@ -235,6 +242,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Tool | Mutators | What they cover |
 | --- | --- | --- |
 | mutate.net, C# | 227 ids in 20 groups by default (preview5; 140 in preview3), 268 with `--mutator-profile all` (preview6), plus 37 `il.*` with `--il` | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code |
+| mutate.net, C#, FsCheck and CsCheck tests | 17 `property.*` ids (preview7), on when such tests are found | algebra (3), stateful (2), metamorphic, specification, parallel (3), equality (3), regression (3), performance |
 | Stryker.NET 5.2.0 | 26 | Binary expression, boolean, negate condition, conditional, assignment, prefix and postfix unary, checked, string, string empty, string method, string method to constant, interpolated string, LINQ, math, collection expression, array creation, initializer, object creation, block, statement, null coalescing, regex, is-pattern, relational and binary patterns |
 | stryker-netx 3.3.13 | 26 default, 43 Stronger, 50 All | The Stryker.NET 4.14.1 set, plus operator deletion, inline constants, constant replacement, full relational matrix, type-driven return, constructor null, naked receiver, argument propagation, match guard, switch arm deletion, `with` expression, member variable, method body replacement, async/await, ConfigureAwait, WhenAll to WhenAny, DateTime, Span/Memory, exception swap, unary operator insertion |
 | FrameShift 0.29.168 | 38 | Arithmetic, relational, equality, logical and bitwise operators and assignments, increment and decrement, unary, negation, boolean, numeric, string and nullable literals, conditional, null coalescing, checked context, parenthesization, statement removal, optional argument removal, collection initializer, LINQ, Math, string methods, case conversion, `CultureInfo`, format provider, `StringComparer` and `StringComparison`, 10 regex mutators |

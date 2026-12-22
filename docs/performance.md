@@ -276,3 +276,35 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
   for a slow fixture the first time it is used in a host.
 - The Bank solution's latency is simulated (`Task.Delay`); real I/O also uses CPU, so the gain from more hosts on a
   real solution is likely smaller than here.
+
+## FsCheck and CsCheck tests
+
+Property-based tests take their inputs from the clock, so what a mutant's run finds is partly chance. Measured on
+2026-12-22 (4 vCPUs, Ubuntu 24.04) on a small library with one branch that about 1 input in 150 reaches, tested by two
+MSTest properties of 100 inputs each, 8 runs per row:
+
+| Tests | Tool | Mutants | Verdicts that changed between runs | Score, lowest to highest |
+| --- | --- | ---: | ---: | --- |
+| CsCheck 5.0.2 | mutate.net | 14 | 0 | 21% |
+| CsCheck 5.0.2 | mutate.net, `--property-seed random` | 14 | 6 | 21 to 36% |
+| CsCheck 5.0.2 | Stryker.NET 5.2.0, VSTest runner | 11 | 5 | 18 to 36% |
+| FsCheck 3.3.4 | mutate.net | 14 | 0 | 64% |
+| FsCheck 3.3.4 | mutate.net, `--property-seed random` | 14 | 3 | 57 to 64% |
+| FsCheck 3.3.4 | Stryker.NET 5.2.0, VSTest runner | 11 | 3 | 45 to 55% |
+
+The seed does not make a test stronger: the CsCheck score is the low end of what random inputs give, because seed 0
+does not reach the branch within 100 inputs. It makes the score repeatable, and the survivors say which case the
+generator should reach more often.
+
+What else such tests changed in the runner:
+
+- **Hit counts that vary.** The coverage pass runs each test twice, and code that runs less often the second time
+  marks its mutants for a fresh test host each, since something stayed in the process. `Faster` and `SampleParallel`
+  run code as often as time and the scheduler decide, so in 2 of 10 runs of the CsCheck sample about 30 mutants got a fresh
+  host for nothing, and a run took 35 s instead of 15 to 19 s. In projects with such tests only code that is no
+  longer reached at all counts now; the 20 runs since took 13.7 to 20.0 s.
+- **The time limit** is 30 s plus 1.5 times the tests' time in those projects. `SampleParallel` takes 3 to 8 s with a
+  test host on every core, against under 1 s alone, and passed the usual 5 s now and then.
+- **`property.performance.slow-down`** wraps the whole method, mutant switches included. Slowing a clean copy of the
+  body, as other mutants are placed, had no effect on short loops: in a loop that adds up numbers the
+  switches took about 85 times as long as the loop itself.

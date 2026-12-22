@@ -14,6 +14,15 @@ internal enum MutationShape
     /// <summary>The site is switched between the original and the replacement.</summary>
     Replace,
 
+    /// <summary>Like <see cref="Replace"/>, for the body of a void lambda or member: the value of the switch is thrown away.</summary>
+    Discard,
+
+    /// <summary>
+    /// A block that runs as it is, with its other mutants' switches, and takes longer while the mutant is active. Run
+    /// without the switches, as a replacement is, a short loop would be faster than the original, not slower.
+    /// </summary>
+    Slow,
+
     /// <summary>A bool expression is or-ed with the switch: true while the mutant is active.</summary>
     True,
 
@@ -46,6 +55,8 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     private static readonly ExpressionSyntax s_isMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.Is");
     private static readonly ExpressionSyntax s_discardMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.Discard");
 
+    private static readonly ExpressionSyntax s_slowMethod = ParseExpression("global::MutateNet.Runtime.PropertyMutants.Slow");
+
     private readonly IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> _sites;
 
     private MutantPlacer(IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> sites) => _sites = sites;
@@ -70,8 +81,8 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
         return visited switch
         {
             StatementSyntax statement => PlaceStatement(statement, mutations, node.Parent),
-            ExpressionSyntax expression when node.Parent is ForStatementSyntax loop && loop.Incrementors.Contains((ExpressionSyntax)node) =>
-                // A for incrementor must be a statement expression: a call that takes the switch is one.
+            ExpressionSyntax expression when mutations[0].Shape == MutationShape.Discard || (node.Parent is ForStatementSyntax loop && loop.Incrementors.Contains((ExpressionSyntax)node)) =>
+                // A for incrementor and a void body must be a statement expression: a call that takes the switch is one.
                 InvocationExpression(s_discardMethod, ArgumentList(SingletonSeparatedList(Argument(PlaceExpression(expression, mutations)))))
                     .WithTriviaFrom(expression),
             ExpressionSyntax expression when mutations[0].Shape != MutationShape.Replace => PlaceInPlace(expression, mutations),
@@ -150,9 +161,20 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     private static StatementSyntax PlaceStatement(StatementSyntax original, List<PlacedMutation> mutations, SyntaxNode? parent)
     {
         StatementSyntax result = original is BlockSyntax ? original.WithoutTrivia() : Block(original.WithoutTrivia());
+        foreach (PlacedMutation slow in mutations.Where(m => m.Shape == MutationShape.Slow))
+        {
+            // using (Slow(Is(id))) { ... }
+            result = Block(UsingStatement(null, InvocationExpression(s_slowMethod, ArgumentList(SingletonSeparatedList(Argument(IsActive(slow.Id))))), result));
+        }
+
         for (int i = mutations.Count - 1; i >= 0; i--)
         {
             PlacedMutation mutation = mutations[i];
+            if (mutation.Shape == MutationShape.Slow)
+            {
+                continue;
+            }
+
             var replacement = (StatementSyntax)mutation.Replacement;
             BlockSyntax branch = (replacement is BlockSyntax block ? block : Block(replacement.WithoutTrivia()))
                 .WithAdditionalAnnotations(new SyntaxAnnotation(BranchAnnotationKind, Id(mutation.Id)));

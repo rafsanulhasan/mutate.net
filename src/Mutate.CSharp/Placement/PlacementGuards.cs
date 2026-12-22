@@ -147,6 +147,16 @@ internal static class PlacementGuards
         return !HasUnboundConditionalAccess(expression);
     }
 
+    /// <summary>
+    /// True when the expression is the whole body of a void lambda or member and has a value, so that a call that takes
+    /// the value can switch it (<see cref="MutationShape.Discard"/>).
+    /// </summary>
+    public static bool CanDiscardValue(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken) =>
+        expression.Parent is ArrowExpressionClauseSyntax or AnonymousFunctionExpressionSyntax
+        && IsVoidBody(expression.Parent, model, cancellationToken)
+        && model.GetTypeInfo(expression, cancellationToken).Type is not (null or { SpecialType: SpecialType.System_Void })
+        && !HasUnboundConditionalAccess(expression);
+
     /// <summary>True when the expression sits in a lambda that is converted to an expression tree.</summary>
     public static bool IsInExpressionTree(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken)
     {

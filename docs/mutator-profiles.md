@@ -37,6 +37,9 @@ dotnet mutate --mutator-profile all --exclude-mutator constant.*
   `list-mutators --mutator-profile strong` prints only what that profile runs.
 - A Stryker.NET config's `mutation-level` becomes `"mutationLevel"` (below).
 
+The `property.*` mutators belong to no profile or level: FsCheck and CsCheck tests turn them on, or
+`--include-mutator`. See [property-testing.md](property-testing.md).
+
 Profiles and levels apply to C# (source mutation). The F#, JavaScript, Rust, Go and Python engines ignore them
 (`list-mutators --language <name>` still prints a level for each of their ids).
 

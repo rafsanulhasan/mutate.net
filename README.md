@@ -489,6 +489,25 @@ too: `--mutation-level Basic|Standard|Advanced|Complete` (`"mutationLevel"`) pic
 profile, and a Stryker config's `mutation-level` is kept. `list-mutators` shows each id's
 profile (`--mutator-profile strong` lists only what that profile runs). See [docs/mutator-profiles.md](docs/mutator-profiles.md).
 
+### FsCheck and CsCheck tests (C#)
+
+Property-based tests generate random inputs, so a mutant that only some inputs reveal would be killed in one run and
+survive the next. mutate.net gives FsCheck and CsCheck tests the same inputs in every run (`--property-seed <n>`,
+`"propertySeed"`, default 0; `random` leaves them random), and turns on mutators made for the kinds of tests it finds:
+
+| Kind of test | Mutators |
+| --- | --- |
+| Any FsCheck or CsCheck test | swap two arguments, `a - b` → `b - a`, `a.CompareTo(b)` → `b.CompareTo(a)` |
+| Model-based | add or remove at the other end of a list, lose the second write to a dictionary key |
+| Metamorphic | swap two neighbouring statements that use the same state |
+| Specification, state machine | `State.Sent` → `State.Settled` |
+| Parallel | remove a `lock`, `Interlocked.Increment(ref x)` → a plain read and write, `ConcurrentDictionary.AddOrUpdate` → a lookup, then a write |
+| Equality | `GetHashCode` by identity, `Equals` by reference, `Equals` without one of its members |
+| Regression (`Check.Hash`) | no rounding, the other midpoint rounding, `float` precision |
+| Performance (`Faster`) | a method with a loop takes ten times as long |
+
+`--exclude-mutator property.*` turns them off. See [docs/property-testing.md](docs/property-testing.md).
+
 ### IL mutation: generated code
 
 Code with no hand-written source, such as source-generator output (System.Text.Json contexts, `[GeneratedRegex]`,
@@ -622,7 +641,7 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
+| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`), a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), and a C# library with CsCheck and FsCheck tests of every kind (`PropertyBased`), used for end-to-end runs |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends

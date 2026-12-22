@@ -59,6 +59,21 @@ public sealed class MtpTestRunnerOptions
     /// <summary>Called as the coverage pass goes, after each batch of tests.</summary>
     public Action<CoverageProgress>? CoverageProgress { get; init; }
 
+    /// <summary>
+    /// The seed FsCheck and CsCheck tests generate their inputs from, the same in every run (see
+    /// <see cref="PropertyTestInputs"/>); null leaves them random.
+    /// </summary>
+    public long? PropertySeed { get; init; } = PropertyTestInputs.DefaultSeed;
+
+    /// <summary>Called once, before the first host starts, when the test project uses FsCheck or CsCheck and <see cref="PropertySeed"/> is set.</summary>
+    public Action<PropertyTestInputsResult>? PropertyInputsFixed { get; init; }
+
+    /// <summary>
+    /// True when tests run code as often as time or thread scheduling decides (CsCheck's <c>Faster</c> and
+    /// <c>SampleParallel</c>), so that a lower count the second time is no sign of state left in the process.
+    /// </summary>
+    public bool HitCountsVary { get; init; }
+
     /// <summary>Records the sandbox copy, host start-ups and stops, discovery and coverage requests; null records nothing.</summary>
     public RunTimings? Timings { get; init; }
 }
@@ -79,6 +94,8 @@ public sealed class MtpTestRunner : ITestRunner
     private readonly List<TestHost> _all = [];
     private readonly Lock _lock = new();
     private string? _sandboxApplication;
+    // Part of every fingerprint, so a verdict reached with other inputs is not reused.
+    private string _inputs = "";
     private volatile bool _vsTest;
     private volatile bool _mtpStarted;
     // VSTest runs a test by its whole test case, not its id: what the first host discovered, for every host.
@@ -246,6 +263,9 @@ public sealed class MtpTestRunner : ITestRunner
         };
     }
 
+    private string? Fingerprint(DiscoveredTest test) =>
+        _options.Fingerprint?.Invoke(test) is { } fingerprint ? fingerprint + _inputs : null;
+
     private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
     private async Task<CoverageBatch> RunCoverageBatchAsync(TestHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
@@ -276,7 +296,7 @@ public sealed class MtpTestRunner : ITestRunner
                 : batch.Length == 1 ? run.Elapsed
                 : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
             testTime += duration;
-            tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, _options.Fingerprint?.Invoke(test), test.FilePath, i == 0 ? counts : null);
+            tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, Fingerprint(test), test.FilePath, i == 0 ? counts : null);
         }
 
         // Tests of a batch may run in parallel, so this undercounts the overhead rather than overstating it.
@@ -309,7 +329,8 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         // A test that broke off early reached less for that reason alone.
-        int[] processState = failedAgain.Count > 0 ? [] : [.. hits.Where((_, i) => countsAgain[i] < counts[i])];
+        // Where time or the scheduler decides how often code runs, only code no longer reached at all says something.
+        int[] processState = failedAgain.Count > 0 ? [] : [.. hits.Where((_, i) => countsAgain[i] < (_options.HitCountsVary ? Math.Min(counts[i], 1) : counts[i]))];
         return new CoverageBatch(tests, overhead, processState);
     }
 
@@ -667,6 +688,14 @@ public sealed class MtpTestRunner : ITestRunner
             _options.Timings?.Note("sandbox copy", string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"{stats.LinkedFiles} files linked ({stats.LinkedBytes / 1048576.0:F1} MB), {stats.CopiedFiles} copied ({stats.CopiedBytes / 1048576.0:F1} MB)"));
             Sandbox = stats;
+            if (_options.PropertySeed is { } seed
+                && PropertyTestInputs.Fix(Path.GetDirectoryName(_sandboxApplication)!, seed) is { } inputs
+                && inputs.Fixed.Count + inputs.Unsupported.Count > 0)
+            {
+                _inputs = inputs.Fixed.Count > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|seed={seed}") : "";
+                _options.PropertyInputsFixed?.Invoke(inputs);
+            }
+
             _vsTest = VsTestHost.IsVsTestProject(_sandboxApplication);
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;

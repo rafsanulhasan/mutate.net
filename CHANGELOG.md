@@ -18,6 +18,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
   is sent unless this command runs.
+- FsCheck and CsCheck: their tests get the same generated inputs in every run (`--property-seed <n|random>`,
+  `propertySeed`, default 0), and 17 `property.*` C# mutators turn on by themselves for the kinds of tests a project
+  has: random, model-based, metamorphic, specification, parallel, equality, regression and performance.
+  `--exclude-mutator property.*` turns them off. Test projects with parallel or performance tests get a mutant time
+  limit of 30 s instead of 5 s unless `--timeout-ms` is set.
 
 ## [1.0.0-preview6] - 2026-12-22
 

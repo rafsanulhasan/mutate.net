@@ -1,0 +1,89 @@
+using MutateNet.Core;
+
+namespace MutateNet.Core.Tests;
+
+public sealed class TestLibraryMutatorsTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("mutate-libraries-").FullName;
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private string Project(string name, string package, params (string File, string Text)[] files)
+    {
+        string directory = Directory.CreateDirectory(Path.Combine(_root, name)).FullName;
+        string project = Path.Combine(directory, name + ".csproj");
+        File.WriteAllText(project, $"""<Project><ItemGroup><PackageReference Include="{package}" /></ItemGroup></Project>""");
+        foreach ((string file, string text) in files)
+        {
+            string path = Path.Combine(directory, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text);
+        }
+
+        return project;
+    }
+
+    private static string[] Groups(TestLibraryMatch match) => [.. match.Patterns.Select(p => p.Split('.')[1])];
+
+    [Theory]
+    [InlineData("gen.Sample(x => x > 0);", "algebra")]
+    [InlineData("gen.SampleModelBased(a, b);", "algebra,specification,stateful")]
+    [InlineData("gen.SampleMetamorphic(m);", "algebra,metamorphic")]
+    [InlineData("gen.SampleParallel(a);", "algebra,parallel,stateful")]
+    [InlineData("gen.Equality(f => f);", "algebra,equality")]
+    [InlineData("Check.Hash(h => h.Add(x), 1);", "algebra,regression")]
+    [InlineData("Check.Faster(a, b);", "algebra,performance")]
+    [InlineData("Spec.From(x);", "algebra,specification")]
+    public void Each_kind_of_CsCheck_test_turns_on_its_mutators(string test, string groups)
+    {
+        TestLibraryMatch match = Assert.Single(TestLibraryMutators.Detect([Project("Tests", "CsCheck", ("T.cs", test))]));
+
+        Assert.Equal("CsCheck", match.Library);
+        Assert.Equal(groups.Split(','), Groups(match));
+    }
+
+    [Theory]
+    [InlineData("T.cs", "class Queue : Machine<Q, int[]> { }", "algebra,specification,stateful")]
+    [InlineData("T.cs", "class Queue : ICommandGenerator<Q, int> { }", "algebra,specification,stateful")]
+    [InlineData("Nested/T.fs", "Async.Parallel [ a; b ]", "algebra,parallel")]
+    public void Each_kind_of_FsCheck_test_turns_on_its_mutators(string file, string test, string groups)
+    {
+        TestLibraryMatch match = Assert.Single(TestLibraryMutators.Detect([Project("Tests", "FsCheck.Xunit.v3", (file, test))]));
+
+        Assert.Equal("FsCheck", match.Library);
+        Assert.Equal(groups.Split(','), Groups(match));
+    }
+
+    [Fact]
+    public void Other_test_projects_and_build_output_turn_on_nothing()
+    {
+        Assert.Empty(TestLibraryMutators.Detect([Project("Tests", "xunit.v3", ("T.cs", "Parallel.For(0, 1, f);"), ("obj/G.cs", "using CsCheck;"))]));
+        Assert.Empty(TestLibraryMutators.Detect([Path.Combine(_root, "missing", "Missing.csproj")]));
+    }
+
+    [Fact]
+    public void The_patterns_join_the_users_own_and_an_exclusion_or_the_Basic_level_wins()
+    {
+        IReadOnlyList<TestLibraryMatch> matches = [new("CsCheck", ["property.algebra.*"])];
+        var descriptor = new MutatorDescriptor("property.algebra.swap-operands", "property", "") { NeedsTestLibrary = true };
+        MutationFilter user = MutationFilter.All with { IncludeMutators = ["time.*"] };
+
+        MutationFilter extended = TestLibraryMutators.Include(user, matches);
+
+        Assert.Equal(["time.*", "property.algebra.*"], extended.IncludeMutators);
+        Assert.True(MutatorProfiles.IsEnabled(descriptor, extended));
+        Assert.False(MutatorProfiles.IsEnabled(descriptor, user));
+        Assert.False(MutatorProfiles.IsEnabled(descriptor, extended with { ExcludeMutators = ["property.*"] }));
+        Assert.Same(user, TestLibraryMutators.Include(user, []));
+        MutationFilter basic = user with { Level = MutationLevel.Basic };
+        Assert.Same(basic, TestLibraryMutators.Include(basic, matches));
+    }
+
+    [Fact]
+    public void Tests_that_use_threads_or_measure_time_are_known()
+    {
+        Assert.True(TestLibraryMutators.HasThreadedTests(MutationFilter.All with { IncludeMutators = ["property.parallel.*"] }));
+        Assert.True(TestLibraryMutators.HasThreadedTests(MutationFilter.All with { IncludeMutators = ["property.performance.*"] }));
+        Assert.False(TestLibraryMutators.HasThreadedTests(MutationFilter.All with { IncludeMutators = ["property.algebra.*"] }));
+    }
+}

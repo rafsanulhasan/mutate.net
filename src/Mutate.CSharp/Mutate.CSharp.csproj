@@ -16,6 +16,8 @@
   <ItemGroup>
     <!-- The runtime switch is compiled into every mutated assembly from source. -->
     <EmbeddedResource Include="..\Mutate.Runtime\MutantControl.cs" LogicalName="MutateNet.Runtime.MutantControl.cs" Link="Runtime\MutantControl.cs" />
+    <!-- Added only to assemblies with property.* mutants. -->
+    <EmbeddedResource Include="..\Mutate.Runtime\PropertyMutants.cs" LogicalName="MutateNet.Runtime.PropertyMutants.cs" Link="Runtime\PropertyMutants.cs" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />

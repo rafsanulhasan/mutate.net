@@ -41,6 +41,7 @@ internal sealed class CommandLine
         ["--time-budget"] = "--time-budget",
         ["--test-stages"] = "--test-stages",
         ["--since"] = "--since",
+        ["--property-seed"] = "--property-seed",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
         ["--incremental-file"] = "--incremental-file",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",

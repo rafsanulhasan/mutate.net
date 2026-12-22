@@ -143,6 +143,12 @@ public sealed class MutateConfig
     /// </summary>
     public string? TestFilter { get; set; }
 
+    /// <summary>
+    /// The seed FsCheck and CsCheck tests generate their inputs from, a whole number (default 0), or <c>random</c> to
+    /// leave them random (<c>--property-seed</c>).
+    /// </summary>
+    public JsonElement? PropertySeed { get; set; }
+
     /// <summary>Where the dashboard reporter uploads the report.</summary>
     public DashboardConfig? Dashboard { get; set; }
 
