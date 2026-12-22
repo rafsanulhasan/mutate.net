@@ -69,6 +69,13 @@ public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnly
     /// of these runs every test in a fresh process. Which test reaches such code first is chance.
     /// </summary>
     public IReadOnlyCollection<int> ProcessStateMutantIds { get; init; } = [];
+
+    /// <summary>
+    /// The share of the machine's logical cores (0 to 1) the runner's test hosts kept busy during the coverage pass;
+    /// null when the runner does not measure it. Well below 1, the hosts mostly wait, and more of them at once finish
+    /// sooner (see <see cref="SchedulerOptions.MaxConcurrency"/>).
+    /// </summary>
+    public double? HostCpuUtilization { get; init; }
 }
 
 /// <summary>Progress of a coverage pass, reported while it runs.</summary>

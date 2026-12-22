@@ -55,7 +55,14 @@ public sealed class MutationReport
     /// Builds a report from build results, recording <paramref name="thresholds"/> (default: high 80, low 60, break
     /// off) and, from <paramref name="testing"/>, whether a budget left the run incomplete.
     /// </summary>
-    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null, SchedulerResult? testing = null)
+    /// <param name="toolVersion">The tool's version.</param>
+    /// <param name="startedAt">When the run started.</param>
+    /// <param name="endedAt">When it ended.</param>
+    /// <param name="results">The build result of each project.</param>
+    /// <param name="thresholds">The score thresholds.</param>
+    /// <param name="testing">What the test phase did, when tests ran.</param>
+    /// <param name="timings">Where the run spent its time beyond the build phases; added to the phases as <c>run:</c> entries.</param>
+    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null, SchedulerResult? testing = null, RunTimings? timings = null)
     {
         ArgumentNullException.ThrowIfNull(results);
         var projects = new List<ReportProject>(results.Count);
@@ -76,6 +83,11 @@ public sealed class MutationReport
                 AllocatedBytes = p.Use?.AllocatedBytes,
                 CpuMilliseconds = p.Use?.CpuTime.TotalMilliseconds,
             }));
+        }
+
+        if (timings is not null)
+        {
+            phases.AddRange(timings.Entries.Select(e => new ReportPhase("run:" + e.Name, e.Total.TotalMilliseconds) { Count = e.Count }));
         }
 
         MutationScore score = MutationScore.From(results.SelectMany(r => r.Mutants));
@@ -113,6 +125,9 @@ public sealed record ReportPhase(string Name, double Milliseconds)
 
     /// <summary>CPU time the tool used during the phase, when measured (child processes not included).</summary>
     public double? CpuMilliseconds { get; init; }
+
+    /// <summary>For a <c>run:</c> phase, how many times it happened (its milliseconds are the sum); otherwise null.</summary>
+    public int? Count { get; init; }
 }
 
 /// <summary>
