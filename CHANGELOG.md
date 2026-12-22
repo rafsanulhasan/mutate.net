@@ -22,12 +22,18 @@ its own notes in [docs/release-notes](docs/release-notes).
   (node-tap, `node:test`, tape) and any test command, next to Vitest and Jest: every runner StrykerJS supports.
   Detected from `package.json`; `--test-runner` (`testRunner`), `--test-runner-config` (`testRunnerConfig`),
   `--test-command` (`testCommand`), `--test-files` (`testFiles`) and `--test-node-args` (`testNodeArgs`) override it.
+- Dashboard as a background service: `mutate-dashboard service install|uninstall|start|stop|status` registers a Windows
+  service, a systemd unit or a launchd daemon with its own settings file and an upload key; `--settings <file>` reads
+  settings from outside the program's folder.
+- `build/dashboard.sh` packs the dashboard as a self-contained program for Windows, Linux and macOS, and
+  `.github/workflows/dashboard-image.yml` builds its image for linux/amd64 and linux/arm64 and can push it to Docker Hub.
 
 ### Changed
 
 - JavaScript/TypeScript: more test and config files are left out of mutation by default: `spec/`,
   `step_definitions/`, `features/support/`, `features/steps/`, `*Spec.*`, `*_test.*`, `*-spec.*`, `*.conf.*`,
   `.mocharc.*` and `cucumber.{js,mjs,cjs}`.
+- The dashboard's container image is built on .NET's chiseled Ubuntu image: 133 MB instead of 313 MB, without a shell.
 
 ## [1.0.0-preview6] - 2026-12-22
 

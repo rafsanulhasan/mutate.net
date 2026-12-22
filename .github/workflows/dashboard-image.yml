@@ -1,0 +1,78 @@
+name: Dashboard
+
+# Builds the dashboard's container image and its stand-alone archives. The image is pushed to Docker Hub for a v* tag
+# once the repository has these, and never before:
+#   variable DOCKERHUB_USERNAME   the Docker Hub account that signs in
+#   secret   DOCKERHUB_TOKEN      an access token of that account with Read & Write
+#   variable DOCKERHUB_IMAGE      optional; default <DOCKERHUB_USERNAME>/mutate-dashboard
+# The version comes from Directory.Build.props. A preview also moves the 'preview' tag, a release 'latest'.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Push the image to Docker Hub (off builds and tests only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dashboard-image
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Container image
+    runs-on: ubuntu-latest
+    env:
+      DOCKERFILE: src/Mutate.Dashboard/Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and test on this machine
+        run: |
+          docker build -f "$DOCKERFILE" -t mutate-dashboard:test .
+          docker run -d --name test --read-only --cap-drop ALL -p 8080:8080 mutate-dashboard:test
+          for _ in $(seq 30); do curl -fs http://localhost:8080/health && exit 0; sleep 1; done
+          docker logs test
+          exit 1
+
+      - name: Push for linux/amd64 and linux/arm64
+        if: vars.DOCKERHUB_USERNAME != '' && (github.event_name == 'push' || inputs.publish)
+        env:
+          DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          IMAGE: ${{ vars.DOCKERHUB_IMAGE || format('{0}/mutate-dashboard', vars.DOCKERHUB_USERNAME) }}
+        run: |
+          version="$(build/version.sh)"
+          moving=latest
+          [[ "$version" == *-* ]] && moving=preview
+          echo "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          docker buildx create --use
+          docker buildx build -f "$DOCKERFILE" --platform linux/amd64,linux/arm64 --push \
+            --label "org.opencontainers.image.version=$version" --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$IMAGE:$version" -t "$IMAGE:$moving" .
+
+  archives:
+    name: Stand-alone archives
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - run: build/dashboard.sh artifacts/dashboard
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutate-dashboard
+          path: artifacts/dashboard/*

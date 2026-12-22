@@ -254,7 +254,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Report format | Own JSON schema, and mutation-testing-report-schema (preview5) | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | Own | Own |
 | Languages | C#, F# (preview6), JS/TS, Rust, Go, Python | C# | JS/TS | C# | C# | C# |
 | Test filter | `--test-filter`, `dotnet test --filter` syntax (preview5) | `--test-case-filter` | n/a | `--test-case-filter` | No | No |
-| Dashboard | Own, self-hosted, with badges and history (preview5) | Stryker dashboard service | Stryker dashboard service | Stryker dashboard service | No | No |
+| Dashboard | Own, self-hosted, with badges and history (preview5); as a Windows, systemd or launchd service or a container (preview7) | Stryker dashboard service | Stryker dashboard service | Stryker dashboard service | No | No |
 | Source-generated code | IL mutation, `--il generated` (preview5) | No | n/a | No | No | No |
 | Mutation levels or profiles | Profiles `default`/`strong`/`all` and Stryker's levels (preview6) | Levels | n/a | Levels and profiles | No | No |
 | Static mutants | Flagged, fresh process, `--ignore-static` (preview6) | No | `ignoreStatic` | No | No | No |

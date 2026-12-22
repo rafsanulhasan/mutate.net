@@ -48,3 +48,4 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 | Kill confirmation | Rerun the failing tests of a killed mutant on the original code, to catch flaky tests. From Walker. | done, on main; not on NuGet yet |
 | Suggested tests for survivors | An opt-in step that asks an LLM to propose a test that would kill a surviving mutant. From JitTest. | done, on main; not on NuGet yet: `report suggest-tests` |
 | JavaScript test runners | Mocha, Jasmine, Karma, Cucumber, Tap and a test command next to Vitest and Jest, so every runner of StrykerJS works. Asked for on its own. | done, local branch; not on NuGet yet |
+| Dashboard as a service and container | `mutate-dashboard service install` (Windows service, systemd, launchd), stand-alone archives, and a smaller image for amd64 and arm64 that a workflow can push to Docker Hub. Asked for on its own. | done, local; tested on Windows 11 and Ubuntu 24.04, not on a real Mac yet; nothing published |

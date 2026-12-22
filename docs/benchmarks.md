@@ -342,3 +342,15 @@ runs every scenario (one warm-up, then 5 measured runs, except where it says one
 | Rust engine, nothing changed | 336 ms | 313 ms | 48.4 MB | 2 |
 | Node engine bundle (`npm run build`, esbuild) | 631 ms | 688 ms | 184 MB | 5 |
 | Standalone `mutate.exe` (`dotnet publish`, ReadyToRun, single file) | 64.2 s | 422.2 s | 6.52 GB | 19 |
+
+## The dashboard
+
+Measured on another machine than the rest of this page: a cloud container with 4 vCPUs on Ubuntu 24.04 and Docker
+29.10 (`vfs` storage driver). Median of 7 starts, from the command to the first answer of `GET /health`, with an
+almost empty database. Memory is the resident set right after that.
+
+| | Size | Start | Memory, idle |
+| --- | ---: | ---: | ---: |
+| systemd service (self-contained, linux-x64) | 107 MB unpacked, 48 MB as `.tar.gz` | 478 ms (`service start`) | 78 MB |
+| Windows service (self-contained, win-x64), on a Windows 11 PC | 113 MB unpacked, 49 MB as `.zip` | 451 ms, median of 5; `service start` then waits 2 s more | 62 MB working set |
+| Container (linux/amd64) | 133 MB (313 MB in preview6) | 546 ms (`docker run`) | 78 MB |

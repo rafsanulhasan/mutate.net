@@ -312,3 +312,13 @@ warm-up, 2026-12-22. Next to StrykerJS they are in
 
 - A higher default concurrency for the Tap and command runners, whose processes are short-lived.
 - Tap could keep processes warm for test files that allow it.
+
+## The dashboard's image and program
+
+The image went from 313 MB to 133 MB by moving from `aspnet:11.0` (258 MB) to `aspnet:11.0-resolute-chiseled` (129 MB)
+and by keeping only the linux-x64 and linux-arm64 builds of SQLite, of the 31 platforms its package carries.
+The app inside is portable IL, compiled once, so an arm64 image is built on an amd64 machine without emulation.
+
+The stand-alone program is a single file but not trimmed or compressed: compressing it would shrink its 106 MB on disk
+but adds decompression to every start, and the archives it ships in are compressed already. Its start time, memory and
+size are in [benchmarks.md](benchmarks.md#the-dashboard).
