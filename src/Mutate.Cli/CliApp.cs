@@ -124,12 +124,22 @@ public static class CliApp
           report survivors List the surviving mutants of an existing report.
           report mutant <id>
                            Show one mutant of an existing report: status, location, change, tests.
+          report suggest-tests
+                           Ask Claude for a test that would kill each surviving or uncovered mutant of an
+                           existing report, and write them to a Markdown file. Opt-in: sends the mutant's
+                           source and an example test file to the Claude API.
 
         Options for report:
               --report <path>           The report to read (default: .mutate/mutate-report.json).
               --file <glob>             report survivors: only files matching the glob (relative to the project,
                                         or project/file). Repeatable.
               --format <text|json>      Text (default) or JSON.
+              --mutant <id>             report suggest-tests: only this mutant (run id or key). Repeatable.
+              --max-suggestions <n>     report suggest-tests: at most n mutants, survivors first (default: {TestSuggestions.DefaultMax}).
+              --model <id>              report suggest-tests: the Claude model (default: {ClaudeTestSuggester.DefaultModel}).
+              --output <file>           report suggest-tests: where to write (default: .mutate/suggested-tests.md).
+              --dry-run                 report suggest-tests: write the prompts instead; nothing is sent.
+                                        Credentials: ANTHROPIC_API_KEY, or 'ant auth login'.
 
         Options for init:
           -p, --project <path>          The project to name in the file (default: the one in the file's folder).

@@ -6,6 +6,16 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+### Added
+
+- Kill confirmation: `--confirm-kills` (`confirmKills`) runs each killing test again on the original code,
+  `--confirm-runs` (`confirmRuns`, default 2) times; confirmed kills are `"killConfirmed": true`, flaky tests are
+  listed under `flakyTests`, and mutants killed only by them are tested again without them.
+- Suggested tests for survivors: `report suggest-tests` asks Claude (default `claude-opus-5-6`, `--model`) for a test
+  that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
+  `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
+  is sent unless this command runs.
+
 ## [1.0.0-preview6] - 2026-12-22
 
 ### Added

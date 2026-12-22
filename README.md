@@ -180,6 +180,22 @@ the report). A test that fails there is flaky: each mutant it killed is tested a
 other test kills it. The summary's `Confirmed` line and the report's `flakyTests` name the flaky tests. See
 [docs/kill-confirmation.md](docs/kill-confirmation.md).
 
+### Suggested tests for survivors
+
+`report suggest-tests` asks Claude for a test that would kill each surviving (then uncovered) mutant of an existing
+report and writes the drafts to `.mutate/suggested-tests.md`: a sentence on which input tells the original from the
+mutant, and the test, in the style of an existing test file it finds next to the code. It is opt-in and the only
+command that sends code anywhere: the mutant, its source file and that test file go to the Claude API.
+`--dry-run` writes the prompts instead, so you can see what would be sent.
+
+```powershell
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+dotnet mutate report suggest-tests --max-suggestions 10        # default model claude-opus-5-6; --model to change
+dotnet mutate report suggest-tests --mutant 42 --dry-run
+```
+
+See [docs/suggested-tests.md](docs/suggested-tests.md).
+
 ### Static mutants
 
 A static mutant sits in code that runs once per process, while it starts or loads the code: C# static constructors,

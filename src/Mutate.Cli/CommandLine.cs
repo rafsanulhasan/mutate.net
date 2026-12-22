@@ -62,6 +62,9 @@ internal sealed class CommandLine
         ["--format"] = "--format",
         ["--report"] = "--report",
         ["--file"] = "--file",
+        ["--mutant"] = "--mutant",
+        ["--max-suggestions"] = "--max-suggestions",
+        ["--model"] = "--model",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
@@ -82,6 +85,7 @@ internal sealed class CommandLine
         ["--timings"] = "--timings",
         ["--fail-on-survivors"] = "--fail-on-survivors",
         ["--ts-checker"] = "--ts-checker",
+        ["--dry-run"] = "--dry-run",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "report", "help" };

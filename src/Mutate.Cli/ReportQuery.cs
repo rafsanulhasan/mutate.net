@@ -7,7 +7,8 @@ namespace MutateNet.Cli;
 
 /// <summary>
 /// <c>report survivors</c> and <c>report mutant &lt;id&gt;</c>: questions answered from an existing
-/// mutate-report.json, without running anything, as text or JSON.
+/// mutate-report.json, without running anything, as text or JSON. <c>report suggest-tests</c> asks a model for tests
+/// that would kill the survivors (see <see cref="TestSuggestions"/>).
 /// </summary>
 internal static class ReportQuery
 {
@@ -18,10 +19,11 @@ internal static class ReportQuery
     public static async Task<int> RunAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
         string? subcommand = commandLine.Positionals.Count > 0 ? commandLine.Positionals[0] : null;
-        if (subcommand is not ("survivors" or "mutant"))
+        if (subcommand is not ("survivors" or "mutant" or "suggest-tests"))
         {
             error.WriteLine($"Usage: {commandName} report survivors [--report <path>] [--file <glob>] [--format json|text]");
             error.WriteLine($"       {commandName} report mutant <id> [--report <path>] [--format json|text]");
+            error.WriteLine($"       {commandName} report suggest-tests [--report <path>] [--file <glob>] [--mutant <id>] [--max-suggestions <n>] [--model <id>] [--output <file>] [--dry-run]");
             return CliApp.UsageError;
         }
 
@@ -54,6 +56,11 @@ internal static class ReportQuery
         {
             error.WriteLine($"{path} is empty.");
             return CliApp.Failure;
+        }
+
+        if (subcommand == "suggest-tests")
+        {
+            return await TestSuggestions.RunAsync(commandLine, path, report, output, error, format, cancellationToken).ConfigureAwait(false);
         }
 
         if (subcommand == "survivors")

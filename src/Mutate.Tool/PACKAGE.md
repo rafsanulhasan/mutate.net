@@ -100,6 +100,11 @@ pytest; Rust needs cargo.
 - **For agents and CI:** `--format json` prints one JSON summary on stdout, the `github` reporter writes a job
   summary and annotates survivors, `report survivors` / `report mutant <id>` query a report, and exit codes are
   stable (3 score below `--break-at`, 4 incomplete, 5 survivors with `--fail-on-survivors`).
+- **Kill confirmation:** `--confirm-kills` reruns each killing test on the original code, so a flaky test's kill
+  doesn't count: confirmed kills are marked in the report and flaky tests are named.
+- **Suggested tests for survivors:** `report suggest-tests` asks Claude for a test that kills each surviving mutant,
+  in the style of your existing tests, and writes the drafts to `.mutate/suggested-tests.md`. Opt-in, with
+  `--dry-run` to see what would be sent.
 - **Budgets:** `--max-mutants` and `--time-budget` test a spread sample of mutants and report the run as incomplete.
 - **Stronger mutators and Stryker.NET levels:** `--mutator-profile strong|all` adds 41 opt-in C# mutators (full
   relational matrix, constants, switch arms, `with`, date/time, culture and `StringComparison`, optional arguments,
