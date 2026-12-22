@@ -5,7 +5,7 @@ own section lists what it has on top. A change has the same id in C# and F#, and
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
-| C# | 305 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
+| C# | 352 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
 | F# | 223 | 22 | [F#](#f) |
 | JavaScript and TypeScript | 72 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
 | Rust | 58 | 22 | [Rust](#rust) |
@@ -14,6 +14,10 @@ own section lists what it has on top. A change has the same id in C# and F#, and
 
 - `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
+- C#'s 352 are 268 for any project, 37 for compiled code (`il.*`), and three sets that wait for what they are made for:
+  17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
+  [property-testing.md](property-testing.md)) and 13 for architecture tests (`arch.*`,
+  [architecture-tests.md](architecture-tests.md)).
 - **Profile** and **Level** say when a C# or F# mutator runs: `default` ones always, `strong` and `all` ones with
   `--mutator-profile` or `--include-mutator`; levels are for `--mutation-level`. See
   [mutator-profiles.md](mutator-profiles.md). The other languages run all of theirs.
@@ -60,6 +64,19 @@ The [Common Mutators](#common-mutators), and these.
 <!-- mutators:csharp -->
 | Kind | Id | Change | Profile | Level |
 | --- | --- | --- | --- | --- |
+| `arch` | `arch.dependent-dependency` | a type uses a project that depends on its own project | strong | Advanced |
+|  | `arch.drop-interface-prefix` | IOrders → Orders | strong | Advanced |
+|  | `arch.drop-suffix` | OrderHandler → Order, for a suffix that several types share | default | Standard |
+|  | `arch.make-mutable` | a readonly field of an immutable type → not readonly | strong | Advanced |
+|  | `arch.make-public` | internal type → public type | default | Standard |
+|  | `arch.move-namespace` | a type with a shared suffix moves to the parent namespace | default | Standard |
+|  | `arch.package-dependency` | a type uses a package that only other projects of the solution use | strong | Advanced |
+|  | `arch.peer-dependency` | namespaces A and B both use C, but not each other → A uses B (two features or two adapters get tied) | strong | Advanced |
+|  | `arch.remove-attribute` | an attribute that several types carry is removed from one | strong | Advanced |
+|  | `arch.reverse-dependency` | namespace B uses A → A also uses B (a layer depends on the one above it) | default | Standard |
+|  | `arch.sibling-dependency` | a type uses a project of the solution that is unrelated to its own project | default | Standard |
+|  | `arch.skip-layer` | namespace A uses B and B uses C → A also uses C (a layer is skipped) | strong | Advanced |
+|  | `arch.unseal` | sealed class → class | default | Standard |
 | `argument` | `argument.remove-optional` | drop an argument to an optional parameter: M(a, b) → M(a) | strong | Advanced |
 | `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= | default | Standard |
 |  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= | default | Standard |
@@ -76,6 +93,23 @@ The [Common Mutators](#common-mutators), and these.
 | `bit` | `bit.shl-to-ushr`, `bit.ushr-to-shl` | \<\< ↔ \>\>\> | default | Basic |
 |  | `bit.shr-to-ushr`, `bit.ushr-to-shr` | \>\> ↔ \>\>\> | default | Basic |
 |  | `bit.xor-to-not` | a ^ b → \~(a ^ b) | default | Basic |
+| `blazor` | `blazor.bind-one-way` | @bind keeps showing the value but no longer writes it back | default | Standard |
+|  | `blazor.remove-attribute` | remove an attribute whose value is C#, or @attributes | default | Standard |
+|  | `blazor.remove-child-content` | do not pass child content (a RenderFragment) to a component | default | Standard |
+|  | `blazor.remove-event-handler` | remove an event handler: @onclick="Save" | default | Standard |
+|  | `blazor.remove-event-modifier` | remove @onclick:preventDefault or @onclick:stopPropagation | default | Standard |
+|  | `blazor.remove-key` | remove @key | strong | Advanced |
+|  | `blazor.remove-markup` | remove static text or elements | strong | Advanced |
+|  | `blazor.remove-output` | do not render @expression | default | Standard |
+|  | `blazor.remove-parameter` | do not pass a parameter to a component, so its default applies | default | Standard |
+|  | `blazor.remove-ref` | do not set the @ref field | default | Standard |
+|  | `blazor.remove-render-mode` | remove @rendermode | strong | Advanced |
+|  | `blazor.remove-static-attribute` | remove a plain HTML attribute: class="total" | strong | Advanced |
+|  | `blazor.should-render-false` | ShouldRender returns false | default | Standard |
+|  | `blazor.should-render-true` | ShouldRender returns true | default | Standard |
+|  | `blazor.skip-bind-after` | do not call the @bind:after callback | default | Standard |
+|  | `blazor.skip-callback` | do not raise an EventCallback: Changed.InvokeAsync(x) → Task.CompletedTask | default | Standard |
+|  | `blazor.skip-state-has-changed` | InvokeAsync(StateHasChanged) → InvokeAsync(() =\> \{ \}) | default | Standard |
 | `block` | `block.remove` | \{ body \} → \{ \} (or return default) | default | Basic |
 | `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true | default | Standard |
 | `checked` | `checked.remove` | checked(x) → x | default | Standard |
@@ -166,6 +200,23 @@ The [Common Mutators](#common-mutators), and these.
 |  | `pattern.le-to-lt`, `pattern.lt-to-le` | is \<= x ↔ is \< x | default | Basic |
 |  | `pattern.negate` | x is P → x is not P | default | Basic |
 |  | `pattern.remove-not` | x is not P → x is P | default | Basic |
+| `property.algebra` | `property.algebra.reverse-compare` | a.CompareTo(b) → b.CompareTo(a) | tests | tests |
+|  | `property.algebra.swap-arguments` | f(a, b) → f(b, a), for two arguments of one type | tests | tests |
+|  | `property.algebra.swap-operands` | a - b → b - a (also /, % and string +) | tests | tests |
+| `property.equality` | `property.equality.identity-hash` | GetHashCode returns the object's identity hash: equal values get different hash codes | tests | tests |
+|  | `property.equality.ignore-member` | Equals ignores one of the members it compares: a && b → a && true | tests | tests |
+|  | `property.equality.reference-equals` | Equals compares references instead of values | tests | tests |
+| `property.metamorphic` | `property.metamorphic.swap-statements` | swap two neighbouring statements that use the same state | tests | tests |
+| `property.parallel` | `property.parallel.check-then-act` | ConcurrentDictionary GetOrAdd, AddOrUpdate and TryAdd → a lookup, then a write | tests | tests |
+|  | `property.parallel.interlocked-to-plain` | Interlocked.Increment(ref x) and the like → a plain read, then a write | tests | tests |
+|  | `property.parallel.remove-lock` | lock (x) \{ ... \} → \{ ... \}, for a section that changes something (fails when two threads are inside) | tests | tests |
+| `property.performance` | `property.performance.slow-down` | a method with a loop takes ten times as long | tests | tests |
+| `property.regression` | `property.regression.midpoint-rounding` | MidpointRounding.ToEven ↔ AwayFromZero | tests | tests |
+|  | `property.regression.remove-rounding` | Math.Round(x, n) → x | tests | tests |
+|  | `property.regression.single-precision` | return a double → return it rounded to a float | tests | tests |
+| `property.specification` | `property.specification.wrong-state` | State.A → State.B where a state is assigned, returned or passed on | tests | tests |
+| `property.stateful` | `property.stateful.keep-first-value` | d\[key\] = value → d.TryAdd(key, value): a second write to a key is lost | tests | tests |
+|  | `property.stateful.other-end` | add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast | tests | tests |
 | `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |
 |  | `regex.class-child-removal` | remove one member of a character class (\[abc\] → \[bc\]) | default | Advanced |
 |  | `regex.class-negation` | \[abc\] ↔ \[^abc\] | default | Advanced |
@@ -435,6 +486,9 @@ alone is in [fsharp.md](fsharp.md).
 | `initializer.array-to-empty`, `initializer.collection-to-empty`, `initializer.collection-expression-to-empty`, `initializer.empty-collection-expression-to-default` | F# writes collections as `[ ... ]` and `[\| ... \|]`: the `collection.*` mutators change those the same way. |
 | `constant.zero-to-one`, `constant.to-zero` | F# has the same changes as `number.zero-to-one` and `number.to-zero`, in the default profile. |
 | `il.*` | `--il` reads C# projects only. |
+| `blazor.*` | Razor components (`.razor` files) are C#. |
+| `arch.*` | Finding the source of a type uses Roslyn, which reads C# only. In a run over an F# project architecture tests are left out. |
+| `property.*` | Written for C# syntax. FsCheck tests of an F# project run, with the ordinary F# mutators. |
 
 ## JavaScript and TypeScript
 
