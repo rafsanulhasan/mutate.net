@@ -106,7 +106,7 @@ pytest; Rust needs cargo.
   in the style of your existing tests, and writes the drafts to `.mutate/suggested-tests.md`. Opt-in, with
   `--dry-run` to see what would be sent.
 - **Budgets:** `--max-mutants` and `--time-budget` test a spread sample of mutants and report the run as incomplete.
-- **Stronger mutators and Stryker.NET levels:** `--mutator-profile strong|all` adds 41 opt-in C# mutators (full
+- **Stronger mutators and Stryker.NET levels:** `--mutator-profile strong|all` adds 41 opt-in C# mutators (38 for F#) (full
   relational matrix, constants, switch arms, `with`, date/time, culture and `StringComparison`, optional arguments,
   return values, exceptions); `--mutation-level Basic|Standard|Advanced|Complete` picks mutators as Stryker.NET does.
 - **Fewer useless mutants:** 11 equivalent-mutant filters drop C# mutants that cannot change behaviour; static
@@ -133,7 +133,8 @@ pytest; Rust needs cargo.
 | C# | 227 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`) |
 | C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
-| F# | 30 | arithmetic, relational, equality, logical, bitwise, unary negate, condition negation, boolean/string/number literals, list and array emptying |
+| F# | 185 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`) |
+| F#, opt-in | 38 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions |
 | JavaScript/TypeScript | 72 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14) |
 | Rust | 58 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards |
 | Go | 40 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue` |

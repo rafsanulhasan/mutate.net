@@ -1,8 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using MutateNet.Core;
 
-namespace MutateNet.CSharp.Mutators;
+namespace MutateNet.Core;
 
 /// <summary>
 /// Mutations of a .NET regular expression pattern: anchors, quantifiers, character classes, shorthands (<c>\d</c>),

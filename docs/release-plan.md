@@ -47,3 +47,4 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 | VSTest support | Run test projects that are not on Microsoft.Testing.Platform (xUnit v2, NUnit, MSTest) in VSTest's own host, kept warm. | done, on main; not on NuGet yet |
 | Kill confirmation | Rerun the failing tests of a killed mutant on the original code, to catch flaky tests. From Walker. | done, on main; not on NuGet yet |
 | Suggested tests for survivors | An opt-in step that asks an LLM to propose a test that would kill a surviving mutant. From JitTest. | done, on main; not on NuGet yet: `report suggest-tests` |
+| F# mutators level with C# | Every C# mutator whose syntax exists in F# (223, up from 30), profiles and mutation levels for F#, and [a list of all mutators by language](mutators.md). Asked for on its own. | done, not on main yet |

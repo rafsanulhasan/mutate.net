@@ -438,7 +438,8 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 
 ## Mutators
 
-`dotnet mutate list-mutators` prints all of them. The C# set covers what Stryker.NET mutates, and more:
+[docs/mutators.md](docs/mutators.md) lists every mutator by language, with the ones common to all of them first, and
+`dotnet mutate list-mutators` prints them. The C# set covers what Stryker.NET mutates, and more:
 
 | Group | Examples |
 | --- | --- |
@@ -476,7 +477,7 @@ are left alone). `--keep-equivalent` (`"keepEquivalent": true`) turns them off, 
 mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filtered. See
 [docs/equivalent-mutants.md](docs/equivalent-mutants.md).
 
-### Stronger mutator profile (C#)
+### Stronger mutator profile (C# and F#)
 
 More mutators find more weak tests, at the cost of more mutants to run and more equivalent ones. They are opt-in:
 `--mutator-profile strong` (`"mutatorProfile": "strong"`) adds the full relational matrix (`<` → `>`, `==`, `!=`,
@@ -589,15 +590,19 @@ boundary negations and `break` → `continue`:
 | Calls | each argument to `None` and removed, `dict(a=…)` keywords renamed, `.lower()` ↔ `.upper()` and the other mirrored string methods, `deepcopy` → `copy` |
 | Statements | `a = b` → `a = None`, `+=` ↔ `-=` and the other augmented assignments, `a += b` → `a = b`, `break` → `return` and `continue`, `continue` → `break`, a `case` removed, `lambda: x` → `lambda: None` |
 
-The F# set (`dotnet mutate list-mutators --language fsharp`) is found on FSharp.Compiler.Service's syntax tree and
-placed as `(if MutantControl.Is n then mutated else original)` on the expression's own line; mutants that do not
-type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
+The F# set (`dotnet mutate list-mutators --language fsharp`) has every C# mutator whose syntax exists in F#, under
+the same id: 223 mutators since preview7, 30 before. They are found with FSharp.Compiler.Service's syntax tree and
+types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
+See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 
 | Group | Examples |
 | --- | --- |
-| Operators | `+` ↔ `-`, `*` ↔ `/`, `%` → `*`, `<` → `<=` and `>=` (and the other relational pairs), `=` ↔ `<>`, `&&` ↔ `\|\|`, `&&&` ↔ `\|\|\|` |
-| Unary and conditions | `-x` → `x`, `not x` → `x`, `if c then` → `if not (c) then` |
-| Literals and collections | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0` (`0` → `1`) in their own type, `[ a; b ]` → `[]`, `[\| a \|]` → `[\|\|]` |
+| Operators and conditions | the C# ones: `+` ↔ `-`, `<` → `<=` and `>=`, `=` ↔ `<>`, `&&` ↔ `\|\|`, `&&&` ↔ `\|\|\|`, `not x` → `x`, an `if`, `while` or `when` condition → `true`, `false` or negated |
+| Statements and blocks | removes `x <- y`, calls that return unit, `do!`, `yield`, `raise` and `failwith`, and whole bodies |
+| Collections and LINQ | `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, `[ a; b ]` ↔ `[]` |
+| Literals, strings, math, regex | `true` ↔ `false`, `"text"` ↔ `""`, numbers → `0`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
+| Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)` |
+| `strong` profile | match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, optional arguments, exception types |
 
 ## Repository layout
 
@@ -794,6 +799,7 @@ The test machine in full, how each number was measured, build times and how to r
   filters; the TypeScript checker (`--ts-checker`); `--format json`, the `github` reporter, `--fail-on-survivors`
   (exit code 5) and `report survivors` / `report mutant`; the `strong` and `all` C# mutator profiles and Stryker.NET's
   mutation levels (`--mutation-level`). See [docs/release-plan.md](docs/release-plan.md).
+- **preview7, so far:** F# mutators level with C# (223, up from 30), with mutator profiles and mutation levels.
 - **Next:** preview7 (see [docs/release-plan.md](docs/release-plan.md)); test on macOS.
 
 ## Releases

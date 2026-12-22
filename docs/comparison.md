@@ -33,7 +33,8 @@ banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local
   mutators, solution-wide runs) and added an own dashboard, IL mutation of generated code, a portable incremental
   file and a test filter. **preview6 adopted ideas 6 to 11 and 13**: agent and CI output, budgets, static
   mutants, equivalent-mutant filters, a stronger mutator profile, a TypeScript checker and F# support. **preview7
-  adopts the last two**, 12 and 14: kill confirmation and suggested tests.
+  adopts the last two**, 12 and 14: kill confirmation and suggested tests. It also brings the F# mutators level with C#
+  (223 ids with every profile, against 30 in preview6 and Sabota's 9 categories).
 
 ## How it was measured
 
@@ -240,7 +241,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | FrameShift 0.29.168 | 38 | Arithmetic, relational, equality, logical and bitwise operators and assignments, increment and decrement, unary, negation, boolean, numeric, string and nullable literals, conditional, null coalescing, checked context, parenthesization, statement removal, optional argument removal, collection initializer, LINQ, Math, string methods, case conversion, `CultureInfo`, format provider, `StringComparer` and `StringComparison`, 10 regex mutators |
 | Walker 0.1.0-preview.3 | 6 | Conditional boundary, equality, null handling, boolean logic, return value, arithmetic, plus custom faults from a manifest |
 | Faultify 0.2.0 | 9 analyzers | Arithmetic, comparison, logical and bitwise opcodes, boolean branches, boolean, number and string constants, arrays, variables, all on IL |
-| mutate.net, F# | 30 ids (preview6) | arith, rel, eq, logic, bit, unary, conditional, bool, string, number, collection (list and array emptying) |
+| mutate.net, F# | 185 ids by default (preview7; 30 in preview6), 223 with `--mutator-profile all` | The C# set where F# has the syntax: arith, rel, eq, logic, bit, unary, conditional, bool, null (options), pattern, string (25), math (51), linq (43, the `List`, `Seq`, `Array` and `Set` functions included), regex (14), number, collection, statement, block, checked, async (ConfigureAwait) |
 | Sabota 0.5.2 (F#) | 9 categories | Arithmetic, boolean, conditional, control flow, equality, option, relational boundary and reversal, return list value, plus custom union-case swaps |
 | mutate.net, JS/TS | 72 ids in 19 groups (preview5; 58 before) | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14) |
 | StrykerJS 10.2.0 | 18 | Arithmetic, array declaration, arrow function, assignment, bitwise, block statement, boolean literal, conditional expression, empty expression, equality, logical, method expression, object literal, optional chaining, regex, string literal, unary, update |
@@ -281,7 +282,7 @@ or L (a week or more). The Status column says where each one went in [the releas
 | 10 | **Opt-in stronger mutators behind a profile.** For example `--mutators stronger`: constant replacement, the full relational matrix, switch-arm deletion, `with`-expression removal, `DateTime` add sign, `StringComparison`/`CultureInfo`/format-provider arguments, optional-argument removal, type-driven return values, exception swap. | stryker-netx, FrameShift | Medium | M | Done in preview6 |
 | 11 | **TypeScript checker for JS/TS.** Type-check each mutant and report the ones that cannot compile as compile errors instead of counting them as killed. | StrykerJS checker plugins | Medium | M | Done in preview6 |
 | 12 | **Kill confirmation.** Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score. | Walker (`--confirm-kills`) | Low to medium | S | Done in preview7 (not published yet) |
-| 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L | Done in preview6 |
+| 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L | Done in preview6; as many mutators as C# where F# has the syntax in preview7 |
 | 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L | Done in preview7 (not published yet) |
 
 Not worth adopting: a recompile or `dotnet build` per mutant (FrameShift, Walker) is what makes them 10 to 50×

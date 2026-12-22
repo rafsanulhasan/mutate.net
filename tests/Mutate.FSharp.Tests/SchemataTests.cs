@@ -31,7 +31,59 @@ public sealed class SchemataTests
 
         (string text, _) = FSharpSchemata.Place(source, [.. candidates.Select((c, i) => (c, i + 1))]);
 
-        Assert.Contains($"if (if {Is} 1 then not (x > 0) elif {Is} 2 then (x) >= (0) elif {Is} 3 then (x) <= (0) else x > 0) then 1 else 2", text, StringComparison.Ordinal);
+        Assert.Contains($"if (if {Is} 1 then true elif {Is} 2 then false elif {Is} 3 then not (x > 0) elif {Is} 4 then (x) >= (0) elif {Is} 5 then (x) <= (0) else x > 0) then 1 else 2", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_statement_in_a_computation_expression_is_switched_without_parentheses()
+    {
+        const string source = "module M\nlet f (t: System.Threading.Tasks.Task) = task {\n    do! t\n    return 1 }\n";
+
+        (string text, _) = FSharpSchemata.Place(source, [(FinderTests.Find(source, id => id == "statement.remove-expression").Single(), 1)]);
+
+        // A parenthesized `do!` is not a statement of the computation expression (FS0792).
+        Assert.Contains($"    if {Is} 1 then () else do! t\n    return 1", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Code_over_several_lines_moves_as_a_block()
+    {
+        const string source = "module M\nlet f x =\n    if x > 0 then\n        printfn \"a\"\n        printfn \"b\"\n";
+        FSharpCandidate body = FinderTests.Find(source, id => id == "block.remove").Single();
+
+        (string text, _) = FSharpSchemata.Place(source, [(body, 1)]);
+
+        // Every line of the original keeps its place relative to the others.
+        string[] lines = text.Split('\n');
+        int a = Array.FindIndex(lines, l => l.Contains("printfn \"a\"", StringComparison.Ordinal));
+        Assert.Equal(lines[a].IndexOf("printfn", StringComparison.Ordinal), lines[a + 1].IndexOf("printfn", StringComparison.Ordinal));
+        Assert.Contains($"if {Is} 1 then", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_match_arm_is_removed_by_its_guard()
+    {
+        const string source = "module M\nlet f x =\n    match x with\n    | 0 -> 1\n    | _ -> 2\n";
+
+        (string text, _) = FSharpSchemata.Place(source, [(FinderTests.Find(source, id => id == "switch.remove-arm").Single(), 1)]);
+
+        Assert.Contains($"| 0 when not ({Is} 1) -> 1", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Candidates_the_parser_rejects_are_found_by_halving()
+    {
+        List<FSharpCandidate> candidates = [.. Enumerable.Range(0, 20).Select(i => new FSharpCandidate(i, i + 1, "a", "", "x", "x", false))];
+        int parses = 0;
+
+        List<FSharpCandidate> kept = FSharpLanguageModule.Placeable(candidates, placed =>
+        {
+            parses++;
+            return !placed.Any(p => p.Item1.Start is 3 or 17);
+        });
+
+        Assert.Equal(candidates.Where(c => c.Start is not (3 or 17)), kept);
+        Assert.InRange(parses, 2, 20);
     }
 
     [Fact]

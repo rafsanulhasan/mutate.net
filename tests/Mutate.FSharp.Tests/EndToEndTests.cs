@@ -42,10 +42,8 @@ public sealed class EndToEndTests : IDisposable
         Assert.Equal("fsharp", result.Language);
         Assert.True(File.Exists(result.ArtifactPath));
         Assert.True(result.Mutants.Count > 40);
-        // joinCodes (a + b on strings) cannot become a - b: the compiler says so and the mutant is left out.
-        Mutant join = Assert.Single(result.Mutants, m => m.Status == MutantStatus.CompileError);
-        Assert.Equal("arith.plus-to-minus", join.MutatorId);
-        Assert.Contains("FS0001", join.StatusReason, StringComparison.Ordinal);
+        // The types say that joinCodes (a + b on strings) cannot become a - b, so it is not tried.
+        Assert.DoesNotContain(result.Mutants, m => m.Status == MutantStatus.CompileError);
         Assert.Contains(result.Mutants, m => m.RunsOncePerProcess);
 
         await using var runner = new MtpTestRunner(new MtpTestRunnerOptions

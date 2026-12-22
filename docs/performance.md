@@ -127,6 +127,22 @@ does not lower that cost per request (the framework still finds every test); `--
 cache lower the number of mutants. Testing several mutants in one request would need the host to switch the active
 mutant per test, which needs a hook into each framework.
 
+## F# projects
+
+Since preview7 the F# module type-checks the project while it parses it. That is what lets it swap `List.head` for
+`List.last` and leave `+` on strings alone, and it is not free: FSharp.Compiler.Service needs about 2 s for its first
+check, mostly to compile itself (JIT), and little more on a larger project. What it saves is a compile:
+a change that does not type-check used to fail the first `fsc` run, and every round of failures costs a whole
+compile. On the sample repeated 25 times, analyze went from 0.6 to 3.8 s and compiling from 6.1 to 4.7 s, while the
+number of mutants grew by 27%; the time per mutant is the same (21 ms). The numbers are in
+[benchmarks.md](benchmarks.md#f-preview6-against-preview7).
+
+- **One parse to check the layout.** After placing its mutants, each file is parsed once, in parallel, so a switch that
+  breaks F#'s indentation rules is dropped in milliseconds and not by a failed compile. Only a file that does not
+  parse is searched, by halving.
+- **What is left:** the type checker starts cold in every run. Shipping FSharp.Compiler.Service precompiled
+  (ReadyToRun) with the tool should cut most of those 2 s; that is not measured.
+
 ## Enterprise solutions
 
 A user measured mutate.net at only 1.0 to 1.5 times Stryker.NET's speed on a banking solution (several projects, 322
