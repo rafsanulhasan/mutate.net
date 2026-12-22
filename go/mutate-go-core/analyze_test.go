@@ -92,3 +92,43 @@ func TestKeysIgnoreOtherFunctions(t *testing.T) {
 		t.Fatal("keys differ")
 	}
 }
+
+func TestMarksPackageInitializationStatic(t *testing.T) {
+	source := `package m
+
+var base = 2
+
+var Limit = base * 50
+
+var later = func(a int) int { return a + 1 }
+
+var now = func() int { return base - 4 }()
+
+func init() {
+	Limit = Limit * 5
+	handler = func() int { return Limit / 6 }
+}
+
+var handler func() int
+
+func F(a int) int {
+	var local = a * 7
+	return local
+}
+`
+	result, _ := module(t, source)
+	got := map[string]bool{}
+	for _, m := range result["mutants"].([]mutantJSON) {
+		got[m.OriginalText] = m.Static
+	}
+	want := map[string]bool{"base * 50": true, "a + 1": false, "base - 4": true, "Limit * 5": true, "Limit / 6": false, "a * 7": false}
+	for text, static := range want {
+		s, ok := got[text]
+		if !ok {
+			t.Fatalf("no mutant on %q in %v", text, got)
+		}
+		if s != static {
+			t.Errorf("%q: static %v, want %v", text, s, static)
+		}
+	}
+}

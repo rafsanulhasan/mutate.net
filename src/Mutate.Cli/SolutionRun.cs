@@ -480,6 +480,7 @@ internal static class SolutionRun
             HitLimitFloor = baseOptions.HitLimitFloor,
             MaxMutants = baseOptions.MaxMutants,
             TimeBudget = baseOptions.TimeBudget,
+            IgnoreStatic = baseOptions.IgnoreStatic,
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -592,6 +593,11 @@ internal static class SolutionRun
             if (CliApp.IncompleteLine(testing) is { } incomplete)
             {
                 text.AppendLine(incomplete);
+            }
+
+            if (ReportFormats.StaticLine(report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))) is { } statics)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
             }
 
             var survivors = report.Projects

@@ -61,6 +61,15 @@ public sealed class SchedulerOptions
 
     /// <summary>The clock the time budget is measured on; tests replace it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
+
+    /// <summary>
+    /// Don't test static mutants (<see cref="Mutant.Static"/>): a reached one becomes <see cref="MutantStatus.Ignored"/>
+    /// with <see cref="IgnoredStaticReason"/>, so it leaves the score. <c>--ignore-static</c>.
+    /// </summary>
+    public bool IgnoreStatic { get; init; }
+
+    /// <summary>The status reason of a static mutant that <see cref="IgnoreStatic"/> leaves out.</summary>
+    public const string IgnoredStaticReason = "static mutant (--ignore-static)";
 }
 
 /// <summary>Progress after each tested mutant.</summary>
@@ -78,6 +87,15 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last);
 /// <param name="OutOfScope">Mutants skipped because they were out of scope (for example unchanged since a git ref).</param>
 public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan MutantTime, int Tested, int Reused = 0, int OutOfScope = 0)
 {
+    /// <summary>Static mutants (<see cref="Mutant.Static"/>) that had tests run against them, each in a fresh process.</summary>
+    public int StaticTested { get; init; }
+
+    /// <summary>The summed test time of <see cref="StaticTested"/> (they run in parallel with other mutants).</summary>
+    public TimeSpan StaticTime { get; init; }
+
+    /// <summary>Static mutants left untested by <see cref="SchedulerOptions.IgnoreStatic"/>.</summary>
+    public int StaticIgnored { get; init; }
+
     /// <summary>Allocations and CPU time of this process during the coverage pass (test hosts not included).</summary>
     public ResourceUse? CoverageUse { get; init; }
 
@@ -139,7 +157,7 @@ public static class MutantScheduler
         }
 
         Dictionary<string, string> names = coverage.Tests.ToDictionary(t => t.TestId, t => t.DisplayName, StringComparer.Ordinal);
-        (List<Job> jobs, int reused, int outOfScope) = Plan(mutants, coverage, options);
+        (List<Job> jobs, int reused, int outOfScope, int staticIgnored) = Plan(mutants, coverage, options);
         int needed = jobs.Count;
         int overMax = ApplyMaxMutants(ref jobs, options);
         int outOfTime = 0;
@@ -156,8 +174,12 @@ public static class MutantScheduler
             await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true).ConfigureAwait(false);
         }
 
+        Job[] statics = [.. jobs.Where(j => j.Mutant.Static && j.Mutant.Status != MutantStatus.Ignored)];
         return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count - outOfTime, reused, outOfScope)
         {
+            StaticTested = statics.Length,
+            StaticTime = TimeSpan.FromMilliseconds(statics.Sum(j => j.Mutant.TestMilliseconds ?? 0)),
+            StaticIgnored = staticIgnored,
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
             Untested = overMax + outOfTime,
@@ -262,12 +284,15 @@ public static class MutantScheduler
     /// Pairs each pending mutant with the tests that reach it, fastest first, and marks the rest
     /// <see cref="MutantStatus.NoCoverage"/>. Mutants reached outside any test get every test. Longest jobs go
     /// first so a slow mutant does not finish the run alone. A mutant that runs once per process, or in code that
-    /// fills state the process keeps, and was reached at all gets every test, in a fresh host.
+    /// fills state the process keeps, and was reached at all gets every test, in a fresh host. A mutant the coverage pass reached only
+    /// outside any test is static too (<see cref="Mutant.Static"/>); with <see cref="SchedulerOptions.IgnoreStatic"/> reached
+    /// static mutants are ignored.
     /// </summary>
-    internal static (List<Job> Jobs, int Reused, int OutOfScope) Plan(IReadOnlyList<Mutant> mutants, CoverageResult coverage, SchedulerOptions options)
+    internal static (List<Job> Jobs, int Reused, int OutOfScope, int StaticIgnored) Plan(IReadOnlyList<Mutant> mutants, CoverageResult coverage, SchedulerOptions options)
     {
         int reused = 0;
         int outOfScope = 0;
+        int staticIgnored = 0;
         var byMutant = new Dictionary<int, List<TestCoverage>>();
         foreach (TestCoverage test in coverage.Tests)
         {
@@ -293,11 +318,18 @@ public static class MutantScheduler
                 continue;
             }
 
-            bool reached = staticIds.Contains(mutant.Id) || byMutant.ContainsKey(mutant.Id);
-            bool oncePerProcess = mutant.RunsOncePerProcess || processStateIds.Contains(mutant.Id);
+            bool atLoad = staticIds.Contains(mutant.Id);
+            bool reached = atLoad || byMutant.ContainsKey(mutant.Id);
+            if (atLoad && !byMutant.ContainsKey(mutant.Id))
+            {
+                // Reached while the process started or loaded the code, and by no test: a static mutant.
+                mutant.Static = true;
+            }
+
+            bool oncePerProcess = mutant.Static || processStateIds.Contains(mutant.Id);
             // Code that runs once per process ran during whichever test touched its type first, so per-test
             // coverage says little about it: in a fresh process any test that touches the type runs it again.
-            IReadOnlyList<TestCoverage> tests = staticIds.Contains(mutant.Id) || (reached && oncePerProcess)
+            IReadOnlyList<TestCoverage> tests = atLoad || (reached && oncePerProcess)
                 ? coverage.Tests
                 : byMutant.TryGetValue(mutant.Id, out List<TestCoverage>? covering) ? covering : [];
             mutant.CoveringTests = tests.Count;
@@ -313,6 +345,14 @@ public static class MutantScheduler
             {
                 mutant.Status = MutantStatus.NoCoverage;
                 mutant.StatusReason = "No test reaches this code.";
+                continue;
+            }
+
+            if (options.IgnoreStatic && mutant.Static)
+            {
+                mutant.Status = MutantStatus.Ignored;
+                mutant.StatusReason = SchedulerOptions.IgnoredStaticReason;
+                staticIgnored++;
                 continue;
             }
 
@@ -336,12 +376,13 @@ public static class MutantScheduler
 
             TestCoverage[] ordered = [.. tests.OrderBy(t => t.Duration).ThenBy(t => t.TestId, StringComparer.Ordinal)];
             int hitLimit = hitCounts is null ? 0 : HitLimit(hitCounts.GetValueOrDefault(mutant.Id), options);
-            bool freshHost = oncePerProcess || tests.Any(t => !t.Repeatable);
+            // Code reached at load time (static, or also by tests) only runs again with the mutant active in a new process.
+            bool freshHost = oncePerProcess || atLoad || tests.Any(t => !t.Repeatable);
             jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered, hitLimit, freshHost));
         }
 
         jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
-        return (jobs, reused, outOfScope);
+        return (jobs, reused, outOfScope, staticIgnored);
     }
 
     /// <summary>The hit limit for a mutant the coverage pass reached <paramref name="hits"/> times; 0 when the limit is off.</summary>

@@ -50,6 +50,17 @@ public sealed class Mutant
     public bool RunsOncePerProcess { get; init; }
 
     /// <summary>
+    /// True for a static mutant: one whose code runs once per process, while the process starts or loads the code
+    /// (C# static constructors, static initializers and module initializers; JavaScript top-level module code;
+    /// Python import-time code; Go package-level variable initializers and <c>init</c> functions). Per-test coverage
+    /// cannot attribute it, so it runs every test in a fresh process, or is ignored with <c>--ignore-static</c>.
+    /// True when the language module found it so (<see cref="RunsOncePerProcess"/>) or when the coverage pass reached
+    /// it only outside any test. Written to the report as <c>"static": true</c>, and left out when false.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Static { get => field || RunsOncePerProcess; set; }
+
+    /// <summary>
     /// How the mutant was placed when not from source: <c>il</c> for a mutant placed in the compiled assembly's IL
     /// (code with no hand-written source, such as source-generator output). Null for source mutants.
     /// </summary>

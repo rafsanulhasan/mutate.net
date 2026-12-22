@@ -150,6 +150,18 @@ reported as incomplete: an `INCOMPLETE` line in the summary, `"incomplete": true
 count in mutate-report.json, and exit code 4. With `--incremental`, budgeted runs one after another cover the
 whole code base. See [docs/budgets.md](docs/budgets.md).
 
+### Static mutants
+
+A static mutant sits in code that runs once per process, while it starts or loads the code: C# static constructors,
+static field and property initializers and `[ModuleInitializer]` methods; JavaScript/TypeScript top-level module
+code; Python import-time code; Go package-level variable initializers and `init` functions. Per-test coverage cannot
+say which test needs it, so mutate.net runs every test against it, in a fresh process with the mutant active from
+the start. Such mutants are marked `"static": true` in mutate-report.json (and in the Stryker report), tagged in the
+HTML and Markdown reports, and counted in the summary (`Static    3 static mutants ...: 3 tested against every
+test, 2.1 s of test time`). `--ignore-static` (`"ignoreStatic": true`) skips them, as StrykerJS's `ignoreStatic`
+does: they become `Ignored` ("static mutant (--ignore-static)") and leave the score. See
+[docs/static-mutants.md](docs/static-mutants.md).
+
 ### Solution-wide runs
 
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
@@ -200,6 +212,7 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "hitLimitFactor": 100,
   "maxMutants": 500,
   "timeBudget": "15m",
+  "ignoreStatic": false,
   "ilMutation": "off",
   "reporters": ["json", "html", "markdown", "stryker"],
   "thresholds": { "high": 80, "low": 60, "break": 50 },
@@ -333,7 +346,7 @@ int total = a + b;
    JavaScript and Python stop the loop in the warm host, and Rust and Go, which run a process per mutant, end that
    process at once (Python's `monitoring` coverage takes the counts from the workers' timing run);
    `--hit-limit-factor 0` turns it off. Mutants in code that runs once per process (static constructors, static field
-   and property initializers) run every test in a fresh host that has the mutant active from the start. For C# the
+   and property initializers) run every test in a fresh host that has the mutant active from the start (`--ignore-static` skips the static ones). For C# the
    coverage pass runs each test twice in the same host to find more such code (caches, lazily loaded tables) and
    tests that pass only once per process; their mutants run in a fresh host too. The killing
    tests of a warm host run there again with no mutant active, 25 kills at a time; if one fails, an earlier mutant

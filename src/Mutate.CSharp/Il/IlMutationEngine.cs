@@ -261,7 +261,8 @@ internal static partial class IlMutationEngine
         string reportPath = plan.ReportPath;
         MutantKey bodyHash = BodyHash(body);
         SourceText text = plan.Tree.GetText();
-        bool runsOnce = method.IsConstructor && method.IsStatic;
+        bool runsOnce = (method.IsConstructor && method.IsStatic)
+            || method.CustomAttributes.Any(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.ModuleInitializerAttribute");
         var placements = new List<(IlSite Site, int[] Ids)>();
         foreach (IlSite site in plan.Sites)
         {

@@ -37,6 +37,7 @@ type mutation struct {
 	original    string
 	replacement string
 	key         string
+	static      bool // runs once per process: a package-level variable's initializer or an init function
 }
 
 type fileAnalysis struct {
@@ -143,7 +144,33 @@ func (a *analyzer) addSite(kind siteKind, start, end int, typ string) int {
 func (a *analyzer) add(id string, s, start, end int, code, replacement string) {
 	m := mutation{id: id, site: s, start: start, end: end, code: code, original: a.text(start, end), replacement: replacement}
 	m.key = a.key(id, start, end, code)
+	m.static = a.static()
 	a.out.mutations = append(a.out.mutations, m)
+}
+
+// static: the node being visited runs once per process, while the package initializes: in a package-level var
+// declaration's initializer or in an init function, and not in a function literal that runs later (one called on
+// the spot, func() T { ... }(), still runs then).
+func (a *analyzer) static() bool {
+	for i := len(a.stack) - 1; i >= 0; i-- {
+		switch n := a.stack[i].(type) {
+		case *ast.FuncLit:
+			if i == 0 {
+				return false
+			}
+			call, ok := a.stack[i-1].(*ast.CallExpr)
+			if !ok || call.Fun != ast.Expr(n) {
+				return false
+			}
+		case *ast.FuncDecl:
+			return n.Recv == nil && n.Name.Name == "init"
+		case *ast.GenDecl:
+			// Package level only: a var statement in a function runs with the function.
+			_, top := a.stack[max(i-1, 0)].(*ast.File)
+			return n.Tok == token.VAR && i > 0 && top
+		}
+	}
+	return false
 }
 
 // key: the file, the enclosing function's name and text (whitespace ignored), the mutator, the mutant's position
