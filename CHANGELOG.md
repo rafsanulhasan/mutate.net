@@ -18,6 +18,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
   is sent unless this command runs.
+- `toon` reporter: `mutate-report.toon`, the score and every mutant in
+  [TOON](https://github.com/toon-format/spec) (specification 4.4), a compact text form of JSON for language
+  models: 73% fewer tokens than `mutate-report.json` on a report of 2,623 mutants.
+- `pdf` reporter: `mutate-report.pdf`, an A4 report with the score against the thresholds, a table of files and every
+  undetected mutant as a before and after. No new package: the writer is part of the tool.
 
 ## [1.0.0-preview6] - 2026-12-22
 

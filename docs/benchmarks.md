@@ -298,6 +298,32 @@ runs every scenario (one warm-up, then 5 measured runs, except where it says one
 | Calculator sample (1 file) | Babel (Node.js) | 46 | 23 ms | 7 ms | 212 ms | 203 ms | 24.7 MB | – | 69.5 MB | 50.0 MB |
 | Calculator sample (1 file) | Rust (oxc) | 46 | 1 ms | 0 ms | 20 ms | 16 ms | 0.6 MB | 7,832 | ended before the first sample | 1.0 MB |
 
+## Report formats
+
+What each reporter costs on one large report, new with the `toon` and `pdf` reporters of 1.0.0-preview7: `src/Mutate.Core`
+at commit b727f7d, 2,623 mutants, 942 of them undetected. 22 Dec 2026, a 4 vCPU Linux container (Xeon, 2.3 GHz), .NET
+11.0.1, Release build. Each format was written 21 times in one process; "first" includes the JIT, the median is of the
+other 20. The range is over two such processes.
+
+| Reporter | First write | Median write | File |
+| --- | ---: | ---: | ---: |
+| `json` | 36 to 41 ms | 23 to 28 ms | 2,587 KB |
+| `html` | 35 to 58 ms | 17 to 23 ms | 1,799 KB |
+| `markdown` | 15 ms | under 1 ms | 7 KB |
+| `stryker` | 48 to 57 ms | 28 to 31 ms | 1,748 KB |
+| `toon` | 94 to 126 ms | 52 to 60 ms | 640 KB |
+| `pdf` | 77 to 87 ms | 50 to 56 ms | 143 KB (84 pages) |
+
+The same report as a language model sees it, in tokens of the o200k_base encoding (js-tiktoken). Other models split text
+differently, so read the ratios, not the counts.
+
+| Form | Size | Tokens | TOON has |
+| --- | ---: | ---: | ---: |
+| `mutate-report.json` (more fields: keys, spans, timings) | 2,587 KB | 648,337 | 73% fewer |
+| The TOON report's data as indented JSON | 1,455 KB | 336,234 | 48% fewer |
+| The TOON report's data as JSON without spaces | 923 KB | 247,076 | 29% fewer |
+| `mutate-report.toon` | 640 KB | 174,288 | |
+
 ## Build times
 
 | Build | Wall time | CPU time | Peak memory | Processes |

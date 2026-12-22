@@ -59,9 +59,10 @@ Report            samples/Calculator/.mutate/mutate-report.json
 ```
 
 Test projects are found automatically (the projects that reference the one being mutated) or given with
-`--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown,stryker` picks the formats;
+`--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown,stryker,toon,pdf` picks the formats;
 `stryker` writes `mutation-report.json` in Stryker's [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema),
-for any language, so Stryker's HTML viewer, dashboard and other tools can read it) and
+for any language, so Stryker's HTML viewer, dashboard and other tools can read it; `toon` and `pdf` are described
+under [TOON and PDF reports](#toon-and-pdf-reports)) and
 a result cache: the next run reuses a mutant's verdict when the mutant and the tests that cover it are
 unchanged, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
 the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
@@ -237,7 +238,7 @@ in `.Tests`) is mutated, and each runs the test projects that reference it, dire
 The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
 project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
 runs its coverage pass once, and every test project shares one pool of warm hosts within `--concurrency`. One report
-(json, html, markdown, stryker) lists every project. A project that fails (it does not compile, or its tests fail
+(json, html, markdown, stryker, toon, pdf) lists every project. A project that fails (it does not compile, or its tests fail
 before mutation) is recorded in the report's `errors` and makes the run exit with 1, while the other projects still
 run; `--break-at` applies to the overall score. On `samples/Solution` (two libraries, a test project each and one
 covering both) the solution run takes about 9 s against about 14 s for the two projects run one after another.
@@ -317,6 +318,19 @@ dotnet mutate report mutant 42
 ```
 
 The exit codes, the JSON fields and a workflow example are in [docs/agent-output.md](docs/agent-output.md).
+
+### TOON and PDF reports
+
+```powershell
+dotnet mutate --reporter json,html,toon,pdf
+```
+
+`toon` writes `mutate-report.toon`: the score, the counts and every mutant in
+[TOON](https://github.com/toon-format/spec), a compact text form of JSON meant for language models. Each file's mutants
+are a table with the column names written once; on `src/Mutate.Core` (2,623 mutants) it takes 73% fewer tokens than
+`mutate-report.json`. `pdf` writes `mutate-report.pdf`, to print, archive or attach: the score
+against the thresholds, every outcome, a table of files, and each undetected mutant with its line before and after.
+Both work for every language. What they hold and leave out: [docs/reports.md](docs/reports.md).
 
 ### TypeScript checker
 
