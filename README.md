@@ -204,6 +204,8 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "output": ".mutate",
   "mutate": ["**/*.cs", "!**/Migrations/**"],
   "excludeMutators": ["string.*"],
+  "keepEquivalent": false,
+  "disableEquivalentFilters": ["equivalent.order-then-count"],
   "msBuildProperties": { "Configuration": "Debug" },
   "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
   "concurrency": 4,
@@ -381,6 +383,20 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
+
+### Equivalent mutants
+
+Some mutants cannot change what the code does, so no test can kill them: `x * 1` → `x / 1`, `b < 300` → `b <= 300` on
+a `byte`, `new[] { x }.First()` → `.Last()`, `-0` → `0`, a `continue;` at the end of the loop body's last `if` branch.
+C# runs filters that prove such mutants equivalent, each with an id (`equivalent.*`, listed by `list-mutators`); a
+proven mutant is not placed or tested and does not count in the score. The console summary says "N equivalent mutants
+filtered", `mutate-report.json` has `equivalentFiltered` and lists them per project under `equivalentMutants`, and
+`--verbose` prints each one. The filters only drop a mutant when the original and the mutant compute the same value,
+with the same side effects and exceptions, for every input (decimal, floating-point `-0.0` and user-defined operators
+are left alone). `--keep-equivalent` (`"keepEquivalent": true`) turns them off, `--disable-equivalent-filter <id>`
+(`"disableEquivalentFilters"`) one of them. Real code rarely holds such mutants: none of the 9,203 mutants of
+mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filtered. See
+[docs/equivalent-mutants.md](docs/equivalent-mutants.md).
 
 ### IL mutation: generated code
 

@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using MutateNet.Core;
+using MutateNet.CSharp.Equivalence;
 using MutateNet.CSharp.Mutators;
 using MutateNet.CSharp.Placement;
 
@@ -27,15 +28,24 @@ internal sealed record GeneratedMutation(
     bool Suppressed,
     MutationShape Shape = MutationShape.Replace);
 
+/// <summary>A mutation an equivalent-mutant filter dropped, with the filter's id.</summary>
+internal sealed record FilteredMutation(GeneratedMutation Mutation, string FilterId);
+
 /// <summary>Walks one syntax tree once and returns every mutation that can be placed, in source order.</summary>
 internal static partial class MutantGenerator
 {
+    /// <summary>
+    /// Generates the mutations of <paramref name="tree"/>. With <paramref name="equivalent"/>, mutations an enabled
+    /// equivalent-mutant filter (<paramref name="isFilterEnabled"/>) proves equivalent go there instead of the result.
+    /// </summary>
     public static List<GeneratedMutation> Generate(
         SyntaxTree tree,
         SemanticModel model,
         MutatorCatalog catalog,
         Func<string, bool> isMutatorEnabled,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        List<FilteredMutation>? equivalent = null,
+        Func<string, bool>? isFilterEnabled = null)
     {
         var result = new List<GeneratedMutation>();
         var buffer = new List<MutationCandidate>(4);
@@ -92,6 +102,13 @@ internal static partial class MutantGenerator
                     if (TryCreate(candidate, mutator.RequiresTypeCheck && shape == MutationShape.Replace, model, cancellationToken) is { } created)
                     {
                         GeneratedMutation generated = shape == MutationShape.Replace ? created : created with { Shape = shape };
+                        if (equivalent is not null
+                            && EquivalentMutantFilters.Match(candidate, model, isFilterEnabled ?? (_ => true), cancellationToken) is { } filterId)
+                        {
+                            equivalent.Add(new(generated, filterId));
+                            continue;
+                        }
+
                         bool suppressed = IsSuppressed(suppressions, tree, node, candidate.MutatorId);
                         result.Add(suppressed ? generated with { Suppressed = true } : generated);
                     }
