@@ -15,6 +15,9 @@
     <ProjectReference Include="..\Mutate.FSharp\Mutate.FSharp.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Anthropic" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
   </ItemGroup>

@@ -124,12 +124,22 @@ public static class CliApp
           report survivors List the surviving mutants of an existing report.
           report mutant <id>
                            Show one mutant of an existing report: status, location, change, tests.
+          report suggest-tests
+                           Ask Claude for a test that would kill each surviving or uncovered mutant of an
+                           existing report, and write them to a Markdown file. Opt-in: sends the mutant's
+                           source and an example test file to the Claude API.
 
         Options for report:
               --report <path>           The report to read (default: .mutate/mutate-report.json).
               --file <glob>             report survivors: only files matching the glob (relative to the project,
                                         or project/file). Repeatable.
               --format <text|json>      Text (default) or JSON.
+              --mutant <id>             report suggest-tests: only this mutant (run id or key). Repeatable.
+              --max-suggestions <n>     report suggest-tests: at most n mutants, survivors first (default: {TestSuggestions.DefaultMax}).
+              --model <id>              report suggest-tests: the Claude model (default: {ClaudeTestSuggester.DefaultModel}).
+              --output <file>           report suggest-tests: where to write (default: .mutate/suggested-tests.md).
+              --dry-run                 report suggest-tests: write the prompts instead; nothing is sent.
+                                        Credentials: ANTHROPIC_API_KEY, or 'ant auth login'.
 
         Options for init:
           -p, --project <path>          The project to name in the file (default: the one in the file's folder).
@@ -218,6 +228,10 @@ public static class CliApp
               --time-budget <time>      Start no new mutant once the mutant phase (after the coverage pass) has run
                                         this long: 90s, 5m, 1h30m or seconds. Running ones finish; the rest are
                                         Ignored as untested and the run is incomplete (exit code 4).
+              --confirm-kills           After the mutant phase, run each killing test again on the original code
+                                        (no mutant, a fresh process). A test that fails there is flaky: each mutant
+                                        it killed is tested again without it, and survives if nothing else kills it.
+              --confirm-runs <n>        How many times --confirm-kills runs the killing tests (default: 2).
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -282,9 +296,9 @@ public static class CliApp
              untested); the score is not judged
           5  --fail-on-survivors is set and a mutant survived
 
-        C# test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP).
-        F# projects (.fsproj) are compiled with the project's own fsc; their tests run on Microsoft.Testing.Platform,
-        as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
+        C# test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2,
+        NUnit, MSTest; Microsoft.NET.Test.Sdk 17 or later), whichever the project uses. No .runsettings file is read.
+        F# projects (.fsproj) are compiled with the project's own fsc; their tests run as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
         JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
         Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
         Go modules need Go 1.24 or later; each package's test binary is built once with go test -c.
@@ -936,6 +950,7 @@ public static class CliApp
                 MaxMutants = schedulerOptions.MaxMutants,
                 TimeBudget = schedulerOptions.TimeBudget,
                 IgnoreStatic = schedulerOptions.IgnoreStatic,
+                ConfirmKills = schedulerOptions.ConfirmKills,
                 MaxTestStages = schedulerOptions.MaxTestStages,
                 Timings = schedulerOptions.Timings,
                 // Only the C# runner grows its pool for automatic concurrency.
@@ -1097,6 +1112,27 @@ public static class CliApp
         return run.ScoreExitCode(report, thresholds, error);
     }
 
+    /// <summary>How many times <c>--confirm-kills</c> runs the killing tests on the original code unless told otherwise.</summary>
+    internal const int DefaultConfirmRuns = 2;
+
+    /// <summary>The summary line of <c>--confirm-kills</c>, or null when it did not run.</summary>
+    internal static string? ConfirmLine(SchedulerResult testing)
+    {
+        if (testing.ConfirmedKills + testing.RetestedKills == 0 && testing.FlakyTests.Count == 0)
+        {
+            return null;
+        }
+
+        string line = string.Create(CultureInfo.InvariantCulture, $"{testing.ConfirmedKills} kills confirmed on the original code in {testing.ConfirmTime.TotalSeconds:0.0} s");
+        if (testing.FlakyTests.Count == 0)
+        {
+            return line + "; no killing test failed without its mutant.";
+        }
+
+        return line + $"; {testing.FlakyTests.Count} flaky test(s) also fail without a mutant ({string.Join(", ", testing.FlakyTests.Take(5))}{(testing.FlakyTests.Count > 5 ? ", ..." : "")}): "
+            + $"{testing.RetestedKills} mutant(s) tested again without them, {testing.UnconfirmedKills} now survive.";
+    }
+
     /// <summary>The summary line for a run a budget cut short, or null.</summary>
     internal static string? IncompleteLine(SchedulerResult? testing) =>
         testing is { Incomplete: true } ? $"INCOMPLETE {testing.IncompleteReason} The score covers only the mutants that were tested." : null;
@@ -1240,12 +1276,21 @@ public static class CliApp
             MaxMutants = ParseInt(commandLine.Value("--max-mutants")) ?? config.MaxMutants,
             TimeBudget = timeBudget,
             IgnoreStatic = commandLine.Has("--ignore-static") || config.IgnoreStatic == true,
+            ConfirmKills = commandLine.Has("--confirm-kills") || config.ConfirmKills == true || commandLine.Value("--confirm-runs") is not null
+                ? ParseInt(commandLine.Value("--confirm-runs")) ?? config.ConfirmRuns ?? DefaultConfirmRuns
+                : 0,
             MaxTestStages = ParseInt(commandLine.Value("--test-stages")) ?? config.TestStages ?? TestStages.DefaultMaxStages,
             Timings = new RunTimings(),
         };
         if (schedulerOptions.MaxTestStages < 1)
         {
             error = "--test-stages (\"testStages\") must be at least 1.";
+            return null;
+        }
+
+        if (schedulerOptions.ConfirmKills < 0 || (commandLine.Value("--confirm-runs") is not null && schedulerOptions.ConfirmKills < 1))
+        {
+            error = "--confirm-runs (\"confirmRuns\") must be at least 1.";
             return null;
         }
 
@@ -1702,6 +1747,11 @@ public static class CliApp
             if (ReportFormats.StaticLine(result.Mutants) is { } statics)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
+            }
+
+            if (ConfirmLine(testing) is { } confirm)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
             }
 
             text.AppendLine();

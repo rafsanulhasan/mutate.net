@@ -9,8 +9,8 @@ dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Calculato
 ```
 
 Point `--project` at the `.fsproj` (or its folder). Test projects are found as for C# (the projects, `.csproj` or
-`.fsproj`, that reference it) or given with `--test-project`; they must run on MTP (xUnit v3, MSTest, NUnit or TUnit
-with their MTP runner). A C# test project over an F# library works too. Starting from the test project's folder
+`.fsproj`, that reference it) or given with `--test-project`; they run on MTP (xUnit v3, MSTest, NUnit or TUnit
+with their MTP runner) or on VSTest. A C# test project over an F# library works too. Starting from the test project's folder
 mutates the one project it references, as for C#.
 
 In `mutate.json`, `"project"` names the `.fsproj` and `"mutate"` takes `.fs` globs (`dotnet mutate init` writes

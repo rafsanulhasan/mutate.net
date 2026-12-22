@@ -117,6 +117,15 @@ public sealed class MutateConfig
     public bool? IgnoreStatic { get; set; }
 
     /// <summary>
+    /// Run each killing test again on the original code after the mutant phase, and test again without it every
+    /// mutant a test that fails there killed (<c>--confirm-kills</c>).
+    /// </summary>
+    public bool? ConfirmKills { get; set; }
+
+    /// <summary>How many times <see cref="ConfirmKills"/> runs the killing tests on the original code (default 2; <c>--confirm-runs</c>).</summary>
+    public int? ConfirmRuns { get; set; }
+
+    /// <summary>
     /// The most run requests a mutant's covering tests are split into, fastest first, each next one only when nothing
     /// failed yet (default 3; 1 runs them in one request).
     /// </summary>

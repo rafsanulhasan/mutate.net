@@ -9,8 +9,9 @@ covers both, how each Stryker setting maps, and what does not carry over yet.
 dotnet tool install --global dotnet-mutate --prerelease
 ```
 
-Test projects must run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit or TUnit on MTP), as with
-`dotnet stryker --test-runner mtp`.
+Test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2, NUnit,
+MSTest, with Microsoft.NET.Test.Sdk 17 or later). mutate.net detects which, so there is no `--test-runner` to set.
+A `.runsettings` file is not read.
 
 ## 2. Run with your Stryker config as it is
 
@@ -148,8 +149,8 @@ dotnet mutate --config ../mutate/mutate.orders.json
 
 ### `test-case-filter`
 
-Stryker hands the filter to VSTest; mutate.net evaluates it itself against the tests Microsoft.Testing.Platform
-discovers, so it works the same for xUnit v3, MSTest, NUnit and TUnit, and the coverage pass and every mutant run
+Stryker hands the filter to VSTest; mutate.net evaluates it itself against the tests the test host
+discovers, so it works the same on both test platforms and for every framework, and the coverage pass and every mutant run
 only the selected tests. Supported: `FullyQualifiedName`, `Name`, `DisplayName`, `ClassName`, `Category` and
 `TestCategory`, any trait name; `=`, `!=`, `~`, `!~`; `&`, `|`, parentheses; `\` escapes. Additions: `!( )`
 negates a group, a value after `=` may hold `*` and `?`, and a filter may be a plain comma-separated list of names

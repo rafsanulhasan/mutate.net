@@ -37,6 +37,7 @@ internal sealed class CommandLine
         ["--timeout-ms"] = "--timeout-ms",
         ["--hit-limit-factor"] = "--hit-limit-factor",
         ["--max-mutants"] = "--max-mutants",
+        ["--confirm-runs"] = "--confirm-runs",
         ["--time-budget"] = "--time-budget",
         ["--test-stages"] = "--test-stages",
         ["--since"] = "--since",
@@ -61,6 +62,9 @@ internal sealed class CommandLine
         ["--format"] = "--format",
         ["--report"] = "--report",
         ["--file"] = "--file",
+        ["--mutant"] = "--mutant",
+        ["--max-suggestions"] = "--max-suggestions",
+        ["--model"] = "--model",
     };
 
     private static readonly Dictionary<string, string> s_flagOptions = new(StringComparer.Ordinal)
@@ -72,6 +76,7 @@ internal sealed class CommandLine
         ["--no-test"] = "--no-test",
         ["--no-result-cache"] = "--no-result-cache",
         ["--ignore-static"] = "--ignore-static",
+        ["--confirm-kills"] = "--confirm-kills",
         ["--keep-work"] = "--keep-work",
         ["--keep-equivalent"] = "--keep-equivalent",
         ["--incremental"] = "--incremental",
@@ -80,6 +85,7 @@ internal sealed class CommandLine
         ["--timings"] = "--timings",
         ["--fail-on-survivors"] = "--fail-on-survivors",
         ["--ts-checker"] = "--ts-checker",
+        ["--dry-run"] = "--dry-run",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "report", "help" };

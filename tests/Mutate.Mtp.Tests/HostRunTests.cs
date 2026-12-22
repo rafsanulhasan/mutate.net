@@ -41,4 +41,20 @@ public sealed class HostRunTests
         Assert.False(run.Failed.IsCompleted);
         Assert.Empty(run.Results);
     }
+
+    [Fact]
+    public void Several_results_of_one_test_add_up_and_one_failure_fails_it()
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+
+        run.Add(new TestResult("a", TestOutcome.Passed, TimeSpan.FromMilliseconds(1), null));
+        run.Add(new TestResult("a", TestOutcome.Failed, TimeSpan.FromMilliseconds(2), "no"));
+        run.Add(new TestResult("a", TestOutcome.Passed, TimeSpan.FromMilliseconds(3), null));
+
+        TestResult result = Assert.Single(run.Results);
+        Assert.Equal(TestOutcome.Failed, result.Outcome);
+        Assert.Equal("no", result.Message);
+        Assert.Equal(TimeSpan.FromMilliseconds(6), result.Duration);
+        Assert.True(run.Failed.IsCompleted);
+    }
 }
