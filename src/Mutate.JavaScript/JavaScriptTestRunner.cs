@@ -1,8 +1,8 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO.Hashing;
 using System.Text;
 using System.Text.Json;
-using System.Threading.Channels;
 using MutateNet.Core;
 
 namespace MutateNet.JavaScript;
@@ -57,7 +57,7 @@ public sealed class JavaScriptTestRunnerOptions
     ];
 
     /// <summary>How many warm test processes run mutants at once.</summary>
-    public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
+    public int Concurrency { get; init; } = Platform.HalfTheCores(Environment.ProcessorCount);
 
     /// <summary>How many the scheduler may ask for later (<see cref="SchedulerOptions.AddWhenIdle"/>); null or less: <see cref="Concurrency"/>.</summary>
     public int? MaxConcurrency { get; init; }
@@ -76,21 +76,21 @@ public sealed class JavaScriptTestRunnerOptions
 public sealed class JavaScriptTestRunner : ITestRunner
 {
     private readonly JavaScriptTestRunnerOptions _options;
-    private readonly Channel<TestServerProcess> _idle = Channel.CreateUnbounded<TestServerProcess>();
-    private readonly List<TestServerProcess> _all = [];
-    private readonly Lock _lock = new();
+    private readonly SemaphoreSlim _free;
+    private readonly ConcurrentBag<TestServerProcess> _idle = [];
+    private readonly ConcurrentBag<TestServerProcess> _all = [];
     private readonly Dictionary<string, string> _testFiles = new(StringComparer.Ordinal);
-    private int _starting;
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public JavaScriptTestRunner(JavaScriptTestRunnerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
+        _free = new SemaphoreSlim(Math.Max(options.Concurrency, options.MaxConcurrency ?? 0));
     }
 
     /// <summary>Processes started so far, replacements included.</summary>
-    public int ProcessesStarted { get; private set; }
+    public int ProcessesStarted => _all.Count;
 
     /// <summary>The test framework in use (one of <see cref="JavaScriptTestRunnerOptions.Runners"/>), once a process has started.</summary>
     public string? Runner { get; private set; }
@@ -102,9 +102,8 @@ public sealed class JavaScriptTestRunner : ITestRunner
         bool keep = false;
         try
         {
-            using JsonDocument answer = await process.SendAsync(w => w.WriteString("cmd", "coverage"), _options.StartTimeout, cancellationToken).ConfigureAwait(false);
-            JsonElement root = answer.RootElement;
-            string[] errors = root.TryGetProperty("errors", out JsonElement e) ? [.. e.EnumerateArray().Select(x => x.GetString() ?? "")] : [];
+            JsonElement root = await process.SendAsync(w => w.WriteString("cmd", "coverage"), _options.StartTimeout, cancellationToken).ConfigureAwait(false);
+            string?[] errors = root.TryGetProperty("errors", out JsonElement e) ? [.. e.EnumerateArray().Select(x => x.GetString())] : [];
             if (errors.Length > 0)
             {
                 throw new TestServerFailedException("Test files failed to load with no mutant active: " + string.Join("; ", errors.Take(5)));
@@ -118,7 +117,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
                 string name = test.GetProperty("name").GetString()!;
                 // A browser test or a command has no file to show; the engine then sends a fingerprint of its own.
                 string? file = test.GetProperty("file").GetString();
-                string state = test.GetProperty("state").GetString() ?? "";
+                string? state = test.GetProperty("state").GetString();
                 string? fingerprint = test.TryGetProperty("fingerprint", out JsonElement sent) ? sent.GetString() : null;
                 if (file is not null)
                 {
@@ -184,7 +183,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
         long start = Stopwatch.GetTimestamp();
         try
         {
-            using JsonDocument answer = await process.SendAsync(
+            JsonElement root = await process.SendAsync(
                 w =>
                 {
                     w.WriteString("cmd", "run");
@@ -217,7 +216,6 @@ public sealed class JavaScriptTestRunner : ITestRunner
                 timeout,
                 cancellationToken).ConfigureAwait(false);
             TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
-            JsonElement root = answer.RootElement;
             if (root.TryGetProperty("hitLimit", out JsonElement limited) && limited.ValueKind == JsonValueKind.True)
             {
                 if (root.TryGetProperty("busy", out JsonElement busy) && busy.ValueKind == JsonValueKind.True)
@@ -258,15 +256,8 @@ public sealed class JavaScriptTestRunner : ITestRunner
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        TestServerProcess[] processes;
-        lock (_lock)
-        {
-            processes = [.. _all];
-            _all.Clear();
-        }
-
-        _idle.Writer.TryComplete();
-        await Task.WhenAll(processes.Select(p => p.DisposeAsync().AsTask())).ConfigureAwait(false);
+        await Task.WhenAll(_all.Select(p => p.DisposeAsync().AsTask())).ConfigureAwait(false);
+        _free.Dispose();
     }
 
     /// <summary>An array of ints, or null when the engine did not send it (an older engine).</summary>
@@ -289,79 +280,62 @@ public sealed class JavaScriptTestRunner : ITestRunner
         }
     }
 
+    /// <summary>A free process, or a new one while there are fewer than the options allow; waits for a turn otherwise.</summary>
     private async Task<TestServerProcess> RentAsync(CancellationToken cancellationToken)
     {
-        if (_idle.Reader.TryRead(out TestServerProcess? idle))
+        await _free.WaitAsync(cancellationToken).ConfigureAwait(false);
+        if (_idle.TryTake(out TestServerProcess? idle))
         {
             return idle;
         }
 
-        bool start;
-        lock (_lock)
-        {
-            start = _all.Count + _starting < Math.Max(_options.Concurrency, _options.MaxConcurrency ?? 0);
-            if (start)
-            {
-                _starting++;
-            }
-        }
-
-        if (!start)
-        {
-            return await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-        }
-
         try
         {
-            TestServerProcess process = await TestServerProcess.StartAsync(
-                _options.Engine,
-                _options.ProjectDirectory,
-                [.. NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter), .. _options.RunnerArguments()],
-                _options.StartTimeout,
-                cancellationToken).ConfigureAwait(false);
-            if (_options.RunnerProblem?.Invoke(process.Runner) is { } problem)
-            {
-                await process.DisposeAsync().ConfigureAwait(false);
-                throw new TestServerFailedException(problem);
-            }
-
-            if (_options.ExpectedMutants is { } expected && process.Mutants != expected)
-            {
-                await process.DisposeAsync().ConfigureAwait(false);
-                throw new TestServerFailedException($"The test runner found {process.Mutants} mutants, but the analysis found {expected}. Did the sources change during the run?");
-            }
-
-            lock (_lock)
-            {
-                _all.Add(process);
-                ProcessesStarted++;
-                Runner = process.Runner;
-            }
-
-            return process;
+            return await StartAsync(cancellationToken).ConfigureAwait(false);
         }
-        finally
+        catch
         {
-            lock (_lock)
-            {
-                _starting--;
-            }
+            _free.Release();
+            throw;
         }
+    }
+
+    private async Task<TestServerProcess> StartAsync(CancellationToken cancellationToken)
+    {
+        TestServerProcess process = await TestServerProcess.StartAsync(
+            _options.Engine,
+            _options.ProjectDirectory,
+            [.. NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter), .. _options.RunnerArguments()],
+            _options.StartTimeout,
+            cancellationToken).ConfigureAwait(false);
+        string? problem = _options.RunnerProblem?.Invoke(process.Runner);
+        if (problem is null && _options.ExpectedMutants is { } expected && process.Mutants != expected)
+        {
+            problem = $"The test runner found {process.Mutants} mutants, but the analysis found {expected}. Did the sources change during the run?";
+        }
+
+        if (problem is not null)
+        {
+            await process.DisposeAsync().ConfigureAwait(false);
+            throw new TestServerFailedException(problem);
+        }
+
+        _all.Add(process);
+        Runner = process.Runner;
+        return process;
     }
 
     private async Task ReturnAsync(TestServerProcess process, bool keep)
     {
         if (keep)
         {
-            _idle.Writer.TryWrite(process);
-            return;
+            _idle.Add(process);
         }
 
-        lock (_lock)
+        _free.Release();
+        if (!keep)
         {
-            _all.Remove(process);
+            await process.DisposeAsync().ConfigureAwait(false);
         }
-
-        await process.DisposeAsync().ConfigureAwait(false);
     }
 }

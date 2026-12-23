@@ -37,15 +37,13 @@ public static class Toon
                 WriteFields(lines, map, 0);
                 break;
             case JsonArray { Count: 0 }:
-                lines.Add("[]");
-                break;
+                return "[]";
             case JsonArray array:
-                WriteArray(lines, "", "", array, 0, tabular: true);
+                WriteArray(lines, "", array, 0, tabular: true);
                 break;
             default:
                 string text = Primitive(value);
-                lines.Add(text.StartsWith('\uFEFF') ? Quote(text) : text);
-                break;
+                return text.StartsWith('\uFEFF') ? Quote(text) : text;
         }
 
         return string.Join('\n', lines);
@@ -78,7 +76,7 @@ public static class Toon
                 lines.Add(lead + key + ": []");
                 break;
             case JsonArray array:
-                WriteArray(lines, lead, key, array, depth, tabular: true);
+                WriteArray(lines, lead + key, array, depth, tabular: true);
                 break;
             default:
                 lines.Add(lead + key + ": " + Primitive(value));
@@ -86,9 +84,9 @@ public static class Toon
         }
     }
 
-    private static void WriteArray(List<string> lines, string lead, string key, JsonArray array, int depth, bool tabular)
+    private static void WriteArray(List<string> lines, string start, JsonArray array, int depth, bool tabular)
     {
-        string header = string.Create(CultureInfo.InvariantCulture, $"{lead}{key}[{array.Count}]");
+        string header = string.Create(CultureInfo.InvariantCulture, $"{start}[{array.Count}]");
         if (array.All(IsPrimitive))
         {
             // Only an empty array inside a list gets here without elements; it has no value after the colon.
@@ -133,7 +131,7 @@ public static class Toon
                 break;
             case JsonArray array:
                 // A table needs a key or the document root, so an array directly in a list is always a list.
-                WriteArray(lines, hyphen, "", array, depth, tabular: false);
+                WriteArray(lines, hyphen, array, depth, tabular: false);
                 break;
             default:
                 lines.Add(hyphen + Primitive(item));
@@ -203,9 +201,7 @@ public static class Toon
         {
             JsonValueKind.String => Text(node.GetValue<string>()),
             JsonValueKind.Number => Number(node.ToJsonString()),
-            JsonValueKind.True => "true",
-            JsonValueKind.False => "false",
-            _ => "null",
+            _ => node.ToJsonString(), // true and false are the same in JSON
         };
 
     private static string Key(string key) =>
@@ -319,19 +315,13 @@ public static class Toon
     {
         bool negative = json[0] == '-';
         string body = negative ? json[1..] : json;
-        int exponent = 0;
-        int e = body.IndexOfAny(['e', 'E']);
-        if (e >= 0)
-        {
-            exponent = int.Parse(body.AsSpan(e + 1), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
-            body = body[..e];
-        }
-
-        int dot = body.IndexOf('.', StringComparison.Ordinal);
-        string digits = dot < 0 ? body : body.Remove(dot, 1);
+        string[] scientific = body.Split('e', 'E');
+        int exponent = scientific.Length > 1 ? int.Parse(scientific[1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture) : 0;
+        string[] parts = scientific[0].Split('.');
+        string digits = string.Concat(parts);
 
         // The value is 0.<digits> times ten to the power of point.
-        int point = (dot < 0 ? body.Length : dot) + exponent;
+        int point = parts[0].Length + exponent;
         int zeros = digits.Length - digits.TrimStart('0').Length;
         point -= zeros;
         digits = digits.Trim('0');
@@ -344,7 +334,7 @@ public static class Toon
         if (point is < -5 or > 21)
         {
             string fraction = digits.Length > 1 ? "." + digits[1..] : "";
-            return string.Create(CultureInfo.InvariantCulture, $"{sign}{digits[0]}{fraction}e{(point > 0 ? "+" : "-")}{Math.Abs(point - 1)}");
+            return string.Create(CultureInfo.InvariantCulture, $"{sign}{digits[0]}{fraction}e{point - 1:+0;-0}");
         }
 
         return point <= 0 ? $"{sign}0.{new string('0', -point)}{digits}"

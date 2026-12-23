@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using MutateNet.Core;
 
 namespace MutateNet.Python;
@@ -18,16 +17,19 @@ public sealed record PythonEngine(string CorePath, string PythonPath)
     /// Finds the engine and Python: <c>MUTATE_PYTHON</c>, else the project's virtual environment (.venv or venv),
     /// else python on the PATH.
     /// </summary>
-    public static PythonEngine Locate(string projectDirectory)
+    public static PythonEngine Locate(string projectDirectory) => Locate(projectDirectory, Environment.GetEnvironmentVariable, AppContext.BaseDirectory);
+
+    /// <summary><see cref="Locate(string)"/> with the given environment and tool folder.</summary>
+    internal static PythonEngine Locate(string projectDirectory, Func<string, string?> variable, string toolDirectory)
     {
-        string core = LocateCore(Environment.GetEnvironmentVariable(CoreVariable))
+        string core = LocateCore(variable(CoreVariable), toolDirectory)
             ?? throw new InvalidOperationException("The Python engine (mutate-py-core) was not found. Build rust/mutate-py-core, or set MUTATE_PY_CORE.");
-        string python = LocatePython(projectDirectory, Environment.GetEnvironmentVariable(PythonVariable))
+        string python = LocatePython(projectDirectory, variable)
             ?? throw new InvalidOperationException("Python was not found. Create a virtual environment in the project (.venv), put python on the PATH, or set MUTATE_PYTHON.");
         return new PythonEngine(core, python);
     }
 
-    internal static string? LocateCore(string? configured)
+    private static string? LocateCore(string? configured, string toolDirectory)
     {
         if (configured is { Length: > 0 })
         {
@@ -36,14 +38,14 @@ public sealed record PythonEngine(string CorePath, string PythonPath)
                 : throw new InvalidOperationException($"{CoreVariable} points to {configured}, which does not exist.");
         }
 
-        string name = OperatingSystem.IsWindows() ? "mutate-py-core.exe" : "mutate-py-core";
-        string? bundled = NativeBinaries.Bundled("python", name);
+        string name = Platform.Executable("mutate-py-core", OperatingSystem.IsWindows());
+        string? bundled = NativeBinaries.Bundled("python", name, toolDirectory);
         if (bundled is not null)
         {
             return bundled;
         }
 
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (DirectoryInfo? directory = new(toolDirectory); directory is not null; directory = directory.Parent)
         {
             string built = Path.Combine(directory.FullName, "rust", "mutate-py-core", "target", "release", name);
             if (File.Exists(built))
@@ -55,40 +57,30 @@ public sealed record PythonEngine(string CorePath, string PythonPath)
         return null;
     }
 
-    internal static string? LocatePython(string projectDirectory, string? configured)
+    private static string? LocatePython(string projectDirectory, Func<string, string?> variable)
     {
-        if (configured is { Length: > 0 })
+        if (variable(PythonVariable) is { Length: > 0 } configured)
         {
             return File.Exists(configured)
                 ? Path.GetFullPath(configured)
                 : throw new InvalidOperationException($"{PythonVariable} points to {configured}, which does not exist.");
         }
 
-        foreach (string environment in new[] { ".venv", "venv" })
-        {
-            string candidate = OperatingSystem.IsWindows()
-                ? Path.Combine(projectDirectory, environment, "Scripts", "python.exe")
-                : Path.Combine(projectDirectory, environment, "bin", "python");
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
+        string[] folders = variable("PATH")?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        return Candidates(projectDirectory, folders, OperatingSystem.IsWindows()).FirstOrDefault(File.Exists);
+    }
 
-        string[] names = OperatingSystem.IsWindows() ? ["python.exe", "python3.exe"] : ["python3", "python"];
-        foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            foreach (string name in names)
-            {
-                string candidate = Path.Combine(directory.Trim('"'), name);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
-            }
-        }
-
-        return null;
+    /// <summary>Where a project's Python can be, best first: its virtual environment, then the PATH's folders.</summary>
+    internal static IEnumerable<string> Candidates(string projectDirectory, IEnumerable<string> folders, bool windows)
+    {
+        string inEnvironment = windows ? Path.Combine("Scripts", "python.exe") : Path.Combine("bin", "python");
+        string[] names = windows ? ["python.exe", "python3.exe"] : ["python3", "python"];
+        return
+        [
+            Path.Combine(projectDirectory, ".venv", inEnvironment),
+            Path.Combine(projectDirectory, "venv", inEnvironment),
+            .. folders.SelectMany(folder => names.Select(name => Path.Combine(folder.Trim('"'), name))),
+        ];
     }
 
     /// <summary>The engine arguments that select files and mutators.</summary>

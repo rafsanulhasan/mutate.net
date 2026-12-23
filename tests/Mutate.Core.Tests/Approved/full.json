@@ -1,0 +1,405 @@
+{
+  "schemaVersion": 1,
+  "toolVersion": "1.2.3-preview\u003C4\u003E",
+  "startedAt": "2026-03-04T02:30:15+02:00",
+  "endedAt": "2026-03-04T02:30:27.34+02:00",
+  "phases": [],
+  "projects": [
+    {
+      "name": "Bank.Core",
+      "path": "/repo/src/Bank.Core/Bank.Core.csproj",
+      "language": "csharp",
+      "errors": [],
+      "files": [
+        {
+          "path": "Accounts/Account.cs",
+          "mutants": [
+            {
+              "id": 1,
+              "key": "00000000000000000000000000000001",
+              "mutatorId": "arith.plus-to-minus",
+              "description": "a change",
+              "filePath": "Accounts/Account.cs",
+              "location": {
+                "startLine": 3,
+                "startColumn": 26,
+                "endLine": 3,
+                "endColumn": 32,
+                "spanStart": 0,
+                "spanLength": 6
+              },
+              "originalText": "10 \u002B 1",
+              "replacementText": "10 - 1",
+              "runsOncePerProcess": false,
+              "static": true,
+              "status": "Survived",
+              "statusReason": "No test failed.",
+              "reused": false,
+              "coveringTests": 12,
+              "testMilliseconds": 1200
+            },
+            {
+              "id": 2,
+              "key": "00000000000000000000000000000002",
+              "mutatorId": "rel.lt-to-gt",
+              "description": "a change",
+              "filePath": "Accounts/Account.cs",
+              "location": {
+                "startLine": 4,
+                "startColumn": 24,
+                "endLine": 4,
+                "endColumn": 35,
+                "spanStart": 0,
+                "spanLength": 11
+              },
+              "originalText": "a \u003C s_limit",
+              "replacementText": "a \u003E s_limit",
+              "runsOncePerProcess": false,
+              "status": "NoCoverage",
+              "reused": false,
+              "coveringTests": 0
+            },
+            {
+              "id": 3,
+              "key": "00000000000000000000000000000003",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Accounts/Account.cs",
+              "location": {
+                "startLine": 4,
+                "startColumn": 24,
+                "endLine": 4,
+                "endColumn": 35,
+                "spanStart": 0,
+                "spanLength": 11
+              },
+              "originalText": "a \u003C s_limit",
+              "replacementText": "a \u003C= s_limit",
+              "runsOncePerProcess": false,
+              "status": "Killed",
+              "reused": true,
+              "killConfirmed": true,
+              "killingTest": "AccountTests.Low(a: \u0022\u003C10\u003E\u0022)",
+              "coveringTests": 1
+            },
+            {
+              "id": 4,
+              "key": "00000000000000000000000000000004",
+              "mutatorId": "rel.gt-to-ge",
+              "description": "a change",
+              "filePath": "Accounts/Account.cs",
+              "location": {
+                "startLine": 4,
+                "startColumn": 39,
+                "endLine": 4,
+                "endColumn": 44,
+                "spanStart": 0,
+                "spanLength": 5
+              },
+              "originalText": "a \u003E 0",
+              "replacementText": "a \u003E= 0",
+              "runsOncePerProcess": false,
+              "status": "Survived",
+              "reused": false,
+              "coveringTests": 1
+            },
+            {
+              "id": 5,
+              "key": "00000000000000000000000000000005",
+              "mutatorId": "block.remove",
+              "description": "a change",
+              "filePath": "Accounts/Account.cs",
+              "location": {
+                "startLine": 6,
+                "startColumn": 5,
+                "endLine": 8,
+                "endColumn": 6,
+                "spanStart": 0,
+                "spanLength": 29
+              },
+              "originalText": "{\n        return a \u002B b;\n    }",
+              "replacementText": "{\n    return default!;\n}",
+              "runsOncePerProcess": false,
+              "status": "NoCoverage",
+              "reused": false
+            },
+            {
+              "id": 6,
+              "key": "00000000000000000000000000000006",
+              "mutatorId": "arith.plus-to-mul",
+              "description": "a change",
+              "filePath": "Accounts/Account.cs",
+              "location": {
+                "startLine": 7,
+                "startColumn": 16,
+                "endLine": 7,
+                "endColumn": 21,
+                "spanStart": 0,
+                "spanLength": 5
+              },
+              "originalText": "a \u002B b",
+              "replacementText": "a * b",
+              "runsOncePerProcess": false,
+              "status": "Timeout",
+              "statusReason": "Did not finish within 5000 ms.",
+              "reused": false,
+              "coveringTests": 3
+            },
+            {
+              "id": 7,
+              "key": "00000000000000000000000000000007",
+              "mutatorId": "arith.plus-to-minus",
+              "description": "a change",
+              "filePath": "Accounts/Account.cs",
+              "location": {
+                "startLine": 7,
+                "startColumn": 16,
+                "endLine": 7,
+                "endColumn": 21,
+                "spanStart": 0,
+                "spanLength": 5
+              },
+              "originalText": "a \u002B b",
+              "replacementText": "a - b",
+              "runsOncePerProcess": false,
+              "status": "HitLimit",
+              "reused": false
+            }
+          ]
+        },
+        {
+          "path": "Ledger|\u0060old\u0060.cs",
+          "mutants": [
+            {
+              "id": 8,
+              "key": "00000000000000000000000000000008",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Ledger|\u0060old\u0060.cs",
+              "location": {
+                "startLine": 1,
+                "startColumn": 1,
+                "endLine": 1,
+                "endColumn": 2,
+                "spanStart": 0,
+                "spanLength": 1
+              },
+              "originalText": "x",
+              "replacementText": "y",
+              "runsOncePerProcess": false,
+              "status": "CompileError",
+              "statusReason": "CS0103",
+              "reused": false
+            },
+            {
+              "id": 9,
+              "key": "00000000000000000000000000000009",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Ledger|\u0060old\u0060.cs",
+              "location": {
+                "startLine": 2,
+                "startColumn": 1,
+                "endLine": 2,
+                "endColumn": 2,
+                "spanStart": 0,
+                "spanLength": 1
+              },
+              "originalText": "x",
+              "replacementText": "z",
+              "runsOncePerProcess": false,
+              "origin": "il",
+              "status": "RuntimeError",
+              "reused": false
+            },
+            {
+              "id": 10,
+              "key": "0000000000000000000000000000000a",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Ledger|\u0060old\u0060.cs",
+              "location": {
+                "startLine": 3,
+                "startColumn": 1,
+                "endLine": 3,
+                "endColumn": 2,
+                "spanStart": 0,
+                "spanLength": 1
+              },
+              "originalText": "x",
+              "replacementText": "z",
+              "runsOncePerProcess": false,
+              "static": true,
+              "status": "Ignored",
+              "statusReason": "static mutant (--ignore-static)",
+              "reused": false
+            },
+            {
+              "id": 11,
+              "key": "0000000000000000000000000000000b",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Ledger|\u0060old\u0060.cs",
+              "location": {
+                "startLine": 4,
+                "startColumn": 1,
+                "endLine": 4,
+                "endColumn": 11,
+                "spanStart": 0,
+                "spanLength": 10
+              },
+              "originalText": "p | \u0060q\u0060\r\nr",
+              "replacementText": "p \u0026 q",
+              "runsOncePerProcess": false,
+              "static": true,
+              "status": "Killed",
+              "reused": true,
+              "testMilliseconds": 900
+            },
+            {
+              "id": 12,
+              "key": "0000000000000000000000000000000c",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Ledger|\u0060old\u0060.cs",
+              "location": {
+                "startLine": 5,
+                "startColumn": 1,
+                "endLine": 5,
+                "endColumn": 11,
+                "spanStart": 0,
+                "spanLength": 10
+              },
+              "originalText": "p | \u0060q\u0060\r\nr",
+              "replacementText": "p \u0026 q",
+              "runsOncePerProcess": false,
+              "status": "Survived",
+              "reused": false
+            },
+            {
+              "id": 13,
+              "key": "0000000000000000000000000000000d",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Ledger|\u0060old\u0060.cs",
+              "location": {
+                "startLine": 6,
+                "startColumn": 1,
+                "endLine": 6,
+                "endColumn": 2,
+                "spanStart": 0,
+                "spanLength": 1
+              },
+              "originalText": "x",
+              "replacementText": "y",
+              "runsOncePerProcess": false,
+              "status": "Pending",
+              "reused": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Bank.Web",
+      "path": "/repo/src/web/package.json",
+      "language": "typescript",
+      "errors": [
+        "npm failed \u003C1\u003E",
+        "tsc failed"
+      ],
+      "files": []
+    },
+    {
+      "name": "Bank.Api",
+      "path": "/repo/src/api/go.mod",
+      "language": "go",
+      "errors": [],
+      "files": [
+        {
+          "path": "api.go",
+          "mutants": [
+            {
+              "id": 14,
+              "key": "0000000000000000000000000000000e",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "api.go",
+              "location": {
+                "startLine": 1,
+                "startColumn": 1,
+                "endLine": 1,
+                "endColumn": 6,
+                "spanStart": 0,
+                "spanLength": 5
+              },
+              "originalText": "a \u003C b",
+              "replacementText": "a \u003C= b",
+              "runsOncePerProcess": false,
+              "status": "Killed",
+              "reused": false
+            },
+            {
+              "id": 15,
+              "key": "0000000000000000000000000000000f",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "api.go",
+              "location": {
+                "startLine": 2,
+                "startColumn": 1,
+                "endLine": 2,
+                "endColumn": 6,
+                "spanStart": 0,
+                "spanLength": 5
+              },
+              "originalText": "a \u003C b",
+              "replacementText": "a \u003C= b",
+              "runsOncePerProcess": false,
+              "status": "Survived",
+              "reused": false
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "score": {
+    "killed": 3,
+    "survived": 4,
+    "timeout": 1,
+    "hitLimit": 1,
+    "noCoverage": 2,
+    "compileError": 1,
+    "runtimeError": 1,
+    "ignored": 1,
+    "pending": 1,
+    "total": 10,
+    "notCounted": 5,
+    "score": 33.333333333333336,
+    "coveredScore": 42.857142857142854
+  },
+  "percentages": {
+    "killed": 30,
+    "survived": 40,
+    "noCoverage": 20,
+    "pending": 10,
+    "mutationScore": 33.33,
+    "coveredScore": 42.86
+  },
+  "thresholds": {
+    "high": 90,
+    "low": 65.5,
+    "break": 12.25,
+    "level": "danger",
+    "passed": true
+  },
+  "incomplete": true,
+  "incompleteReason": "The --time-budget of 5 min \u003Cran\u003E out.",
+  "untested": 4,
+  "flakyTests": [
+    "Tests.Clock",
+    "Tests.Network"
+  ],
+  "equivalentFiltered": 0
+}

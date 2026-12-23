@@ -1,0 +1,71 @@
+%PDF-1.7
+%\xc3\xa2\xc3\xa3\xc3\x8f\xc3\x93
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (en) /ViewerPreferences << /DisplayDocTitle true >> /Outlines 11 0 R /PageMode /UseOutlines >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 2 /Kids [7 0 R 9 0 R] >>
+endobj
+3 0 obj
+<< /Title <FEFF0054> /Producer <FEFF0050> /CreationDate (D:20260304003015Z) >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F0 4 0 R /F1 5 0 R /F2 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length ... /Filter /FlateDecode >>
+stream
+
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F0 4 0 R /F1 5 0 R /F2 6 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length ... /Filter /FlateDecode >>
+stream
+
+endstream
+endobj
+11 0 obj
+<< /Type /Outlines /First 12 0 R /Last 15 0 R /Count 3 >>
+endobj
+12 0 obj
+<< /Title <FEFF0041> /Dest [7 0 R /XYZ 0 841.89 null] /Parent 11 0 R /Next 14 0 R /First 13 0 R /Last 13 0 R /Count -1 >>
+endobj
+13 0 obj
+<< /Title <FEFF00410031> /Dest [7 0 R /XYZ 0 831.89 null] /Parent 12 0 R >>
+endobj
+14 0 obj
+<< /Title <FEFF0042> /Dest [7 0 R /XYZ 0 821.89 null] /Parent 11 0 R /Prev 12 0 R /Next 15 0 R >>
+endobj
+15 0 obj
+<< /Title <FEFF0043> /Dest [9 0 R /XYZ 0 811.39 null] /Parent 11 0 R /Prev 14 0 R /First 16 0 R /Last 18 0 R /Count -3 >>
+endobj
+16 0 obj
+<< /Title <FEFF00430031> /Dest [9 0 R /XYZ 0 801.89 null] /Parent 15 0 R /Next 17 0 R >>
+endobj
+17 0 obj
+<< /Title <FEFF00430032> /Dest [9 0 R /XYZ 0 791.89 null] /Parent 15 0 R /Prev 16 0 R /Next 18 0 R >>
+endobj
+18 0 obj
+<< /Title <FEFF00430033> /Dest [9 0 R /XYZ 0 781.89 null] /Parent 15 0 R /Prev 17 0 R >>
+endobj
+18 offsets
+xref
+0 19
+0000000000 65535 f 
+trailer
+<< /Size 19 /Root 1 0 R /Info 3 0 R >>
+startxref
+...
+%%EOF

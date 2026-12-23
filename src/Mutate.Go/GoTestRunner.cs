@@ -17,7 +17,7 @@ public sealed class GoTestRunnerOptions
     public required string CoverageDirectory { get; init; }
 
     /// <summary>How many test processes the coverage pass runs at once.</summary>
-    public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
+    public int Concurrency { get; init; } = Platform.HalfTheCores(Environment.ProcessorCount);
 
     /// <summary>The limit for one test in the coverage pass.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(5);

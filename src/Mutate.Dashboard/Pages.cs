@@ -51,7 +51,7 @@ internal static class Pages
         foreach (ProjectSummary p in projects)
         {
             string module = p.LatestModule.Length > 0 ? $" <span class=\"muted\">({E(p.LatestModule)})</span>" : "";
-            body.AppendLine(s_invariant, $"<tr><td><a href=\"{E(ProjectHref(p.Project))}\">{E(p.Project)}</a></td><td><a href=\"{E(ReportHref(p.Project, p.LatestVersion, NullIfEmpty(p.LatestModule)))}\">{E(p.LatestVersion)}</a>{module}</td>{ScoreCell(p.LatestScore, options)}<td class=\"num\">{p.Versions}</td><td class=\"num\">{p.Uploads}</td><td>{Time(p.LastUpload)}</td></tr>");
+            body.AppendLine(s_invariant, $"<tr><td><a href=\"{E(ProjectHref(p.Project))}\">{E(p.Project)}</a></td><td><a href=\"{E(ReportHref(p.Project, p.LatestVersion, p.LatestModule))}\">{E(p.LatestVersion)}</a>{module}</td>{ScoreCell(p.LatestScore, options)}<td class=\"num\">{p.Versions}</td><td class=\"num\">{p.Uploads}</td><td>{Time(p.LastUpload)}</td></tr>");
         }
 
         body.AppendLine("</tbody></table>");
@@ -59,37 +59,26 @@ internal static class Pages
     }
 
     /// <summary>A project's page: its versions and the score history of one of them.</summary>
-    public static string Project(string project, IReadOnlyList<VersionSummary> versions, string? selected, IReadOnlyList<ScorePoint> history, DashboardOptions options, string origin)
+    public static string Project(string project, IReadOnlyList<VersionSummary> versions, string selected, IReadOnlyList<ScorePoint> history, DashboardOptions options, string origin)
     {
         var body = new StringBuilder();
         body.AppendLine(s_invariant, $"<nav class=\"crumbs\"><a href=\"/\">Projects</a> / {E(project)}</nav>");
         body.AppendLine(s_invariant, $"<h1>{E(project)}</h1>");
-        if (versions.Count == 0)
-        {
-            body.AppendLine("<p class=\"empty\">No reports for this project.</p>");
-            return Layout(project, body.ToString());
-        }
-
         body.AppendLine("<h2>Versions</h2><table class=\"grid\"><thead><tr><th>Version</th><th>Module</th><th class=\"num\">Score</th><th class=\"num\">Mutants</th><th class=\"num\">Uploads</th><th>Last upload</th><th></th></tr></thead><tbody>");
         foreach (VersionSummary v in versions)
         {
-            string module = NullIfEmpty(v.Module) is { } m ? E(m) : "<span class=\"muted\">—</span>";
+            string module = v.Module.Length > 0 ? E(v.Module) : "<span class=\"muted\">—</span>";
             string historyHref = $"{ProjectHref(project)}?version={Uri.EscapeDataString(v.Version)}";
-            body.AppendLine(s_invariant, $"<tr{(v.Version == selected ? " class=\"selected\"" : "")}><td><a href=\"{E(ReportHref(project, v.Version, NullIfEmpty(v.Module)))}\">{E(v.Version)}</a></td><td>{module}</td>{ScoreCell(v.Score, options)}<td class=\"num\">{v.Total}</td><td class=\"num\">{v.Uploads}</td><td>{Time(v.LastUpload)}</td><td><a href=\"{E(historyHref)}\">history</a></td></tr>");
+            body.AppendLine(s_invariant, $"<tr{(v.Version == selected ? " class=\"selected\"" : "")}><td><a href=\"{E(ReportHref(project, v.Version, v.Module))}\">{E(v.Version)}</a></td><td>{module}</td>{ScoreCell(v.Score, options)}<td class=\"num\">{v.Total}</td><td class=\"num\">{v.Uploads}</td><td>{Time(v.LastUpload)}</td><td><a href=\"{E(historyHref)}\">history</a></td></tr>");
         }
 
         body.AppendLine("</tbody></table>");
-
-        if (selected is not null)
-        {
-            body.AppendLine(s_invariant, $"<h2>Score history · {E(selected)}</h2>");
-            body.AppendLine(Chart(history, options));
-            string badgeUrl = origin + ReadableBadgeHref(project, selected);
-            string reportUrl = origin + ReportHref(project, selected);
-            body.AppendLine(s_invariant, $"<h2>Badge</h2><p><img src=\"{E(BadgeHref(project, selected))}\" alt=\"mutation score\"></p>");
-            body.AppendLine(s_invariant, $"<pre class=\"snippet\">[![Mutation score]({E(badgeUrl)})]({E(reportUrl)})</pre>");
-        }
-
+        body.AppendLine(s_invariant, $"<h2>Score history · {E(selected)}</h2>");
+        body.AppendLine(Chart(history, options));
+        string badgeUrl = origin + ReadableBadgeHref(project, selected);
+        string reportUrl = origin + ReportHref(project, selected);
+        body.AppendLine(s_invariant, $"<h2>Badge</h2><p><img src=\"{E(BadgeHref(project, selected))}\" alt=\"mutation score\"></p>");
+        body.AppendLine(s_invariant, $"<pre class=\"snippet\">[![Mutation score]({E(badgeUrl)})]({E(reportUrl)})</pre>");
         return Layout(project, body.ToString());
     }
 
@@ -105,7 +94,7 @@ internal static class Pages
         var nav = new StringBuilder();
         nav.Append("<style>").Append(NavStyle).Append("</style><nav class=\"mdash\">");
         nav.Append(s_invariant, $"<a href=\"/\">Projects</a> / <a href=\"{E(ProjectHref(project))}\">{E(project)}</a> / <strong>{E(version)}</strong>");
-        if (latest.Modules.Count > 1 || (latest.Modules.Count == 1 && latest.Modules[0].Length > 0))
+        if (latest.Modules.Any(m => m.Length > 0))
         {
             nav.Append(" · modules:");
             nav.Append(s_invariant, $" <a href=\"{E(ReportHref(project, version))}\"{(module is null ? " class=\"on\"" : "")}>all</a>");
@@ -118,9 +107,9 @@ internal static class Pages
         string jsonHref = $"/api/reports/{ReportPath.Encode(project)}/{ReportPath.Encode(version)}{ModuleQuery(module)}";
         nav.Append(s_invariant, $" · uploaded {Time(latest.UploadedAt)} · <a href=\"{E(jsonHref)}\">JSON</a></nav>");
 
-        const string marker = "<body>";
-        int at = html.IndexOf(marker, StringComparison.Ordinal);
-        return at < 0 ? html : string.Concat(html.AsSpan(0, at + marker.Length), nav.ToString(), html.AsSpan(at + marker.Length));
+        // The page has one <body> tag: sources and names in it are HTML-encoded.
+        const string body = "<body>";
+        return html.Replace(body, body + nav, StringComparison.Ordinal);
     }
 
     /// <summary>A small error page.</summary>
@@ -201,8 +190,6 @@ internal static class Pages
     private static string Time(DateTimeOffset time) => time.UtcDateTime.ToString("yyyy-MM-dd HH:mm", s_invariant) + " UTC";
 
     private static string ModuleQuery(string? module) => module is { Length: > 0 } ? "?module=" + Uri.EscapeDataString(module) : "";
-
-    private static string? NullIfEmpty(string value) => value.Length == 0 ? null : value;
 
     private static string E(string text) => WebUtility.HtmlEncode(text);
 

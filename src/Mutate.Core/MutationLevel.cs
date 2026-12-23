@@ -29,7 +29,7 @@ public static class MutationLevels
     // CollectionExpression mutators.
     private static readonly string[] s_advancedPrefixes =
     [
-        "math.", "regex.", "il.math.", "initializer.collection-expression-", "initializer.empty-collection-expression-",
+        "math.", "regex.", "initializer.collection-expression-", "initializer.empty-collection-expression-",
     ];
 
     // Default-profile string mutators that Stryker.NET's String, StringEmpty and InterpolatedString mutators (Standard) make.
@@ -45,21 +45,26 @@ public static class MutationLevels
     private static readonly string[] s_basicPrefixes = ["arith.", "eq.", "rel.", "logic.", "bit.", "pattern.", "block.", "null."];
 
     /// <summary>Parses a level name (case-insensitive); null when it is not one.</summary>
-    public static MutationLevel? Parse(string? value) =>
-        Enum.TryParse(value?.Trim(), ignoreCase: true, out MutationLevel level) && Enum.IsDefined(level) && !int.TryParse(value, out _) ? level : null;
+    public static MutationLevel? Parse(string? value) => value?.Trim().ToLowerInvariant() switch
+    {
+        "basic" => MutationLevel.Basic,
+        "standard" => MutationLevel.Standard,
+        "advanced" => MutationLevel.Advanced,
+        "complete" => MutationLevel.Complete,
+        _ => null,
+    };
 
     /// <summary>The level that first runs <paramref name="descriptor"/>.</summary>
     public static MutationLevel Of(MutatorDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        string id = descriptor.Id.StartsWith("il.", StringComparison.Ordinal) && !descriptor.Id.StartsWith("il.math.", StringComparison.Ordinal)
-            ? descriptor.Id[3..]
-            : descriptor.Id;
+        // An IL mutator belongs where its source counterpart does.
+        string id = descriptor.Id.StartsWith("il.", StringComparison.Ordinal) ? descriptor.Id[3..] : descriptor.Id;
         return descriptor.Profile switch
         {
             MutatorProfile.All => MutationLevel.Complete,
             MutatorProfile.Strong => MutationLevel.Advanced,
-            _ when s_advancedPrefixes.Any(p => descriptor.Id.StartsWith(p, StringComparison.Ordinal)) => MutationLevel.Advanced,
+            _ when s_advancedPrefixes.Any(p => id.StartsWith(p, StringComparison.Ordinal)) => MutationLevel.Advanced,
             _ when id.StartsWith("string.", StringComparison.Ordinal) => s_standardStrings.Contains(id) ? MutationLevel.Standard : MutationLevel.Advanced,
             _ when s_basicPrefixes.Any(p => id.StartsWith(p, StringComparison.Ordinal)) => MutationLevel.Basic,
             _ => MutationLevel.Standard,

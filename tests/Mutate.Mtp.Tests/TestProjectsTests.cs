@@ -37,6 +37,21 @@ public sealed class TestProjectsTests
         Assert.Equal([layer, checks], TestProjects.Find(solution.Project));
     }
 
+    [Theory]
+    [InlineData("Microsoft.Testing.Platform.ServerMode.Client.Sources", false)]
+    [InlineData("Microsoft.Testing.Platform", true)]
+    [InlineData("Microsoft.Testing.Platform.MSBuild", true)]
+    [InlineData("xunit.v3.mtp-v2", true)]
+    [InlineData("Mono.Cecil", false)]
+    public void A_project_that_only_drives_test_hosts_is_not_a_test_project(string package, bool isTestProject)
+    {
+        using var solution = new LayeredSolution();
+        string project = solution.Write("src/Runner", $"""<ItemGroup><PackageReference Include="{package}" /></ItemGroup>""");
+
+        Assert.Equal(isTestProject, TestProjects.IsTestProject(project));
+        Assert.Equal(isTestProject, TestProjects.LooksLikeTestProject(project));
+    }
+
     private sealed class LayeredSolution : IDisposable
     {
         private readonly string _root = Directory.CreateTempSubdirectory("mutate-layers-").FullName;
@@ -50,7 +65,7 @@ public sealed class TestProjectsTests
 
         public void Dispose() => Directory.Delete(_root, recursive: true);
 
-        private string Write(string folder, string content)
+        public string Write(string folder, string content)
         {
             string directory = Path.Combine([_root, .. folder.Split('/')]);
             Directory.CreateDirectory(directory);

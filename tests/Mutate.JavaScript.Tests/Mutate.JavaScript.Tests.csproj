@@ -12,6 +12,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
     <ProjectReference Include="..\..\src\Mutate.JavaScript\Mutate.JavaScript.csproj" />
   </ItemGroup>
 </Project>

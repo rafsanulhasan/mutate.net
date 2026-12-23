@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using MutateNet.Core;
 
 namespace MutateNet.Go;
@@ -12,16 +11,19 @@ public sealed record GoEngine(string CorePath, string GoPath)
     public const string CoreVariable = "MUTATE_GO_CORE";
 
     /// <summary>Finds the engine (the shipped copy, then a build in the repository) and go.</summary>
-    public static GoEngine Locate()
+    public static GoEngine Locate() => Locate(Environment.GetEnvironmentVariable, AppContext.BaseDirectory, UsualPlaces());
+
+    /// <summary><see cref="Locate()"/> with the given environment, tool folder and places to look for go off the PATH.</summary>
+    internal static GoEngine Locate(Func<string, string?> variable, string toolDirectory, IEnumerable<string> usualPlaces)
     {
-        string core = LocateCore(Environment.GetEnvironmentVariable(CoreVariable))
+        string core = LocateCore(variable(CoreVariable), toolDirectory)
             ?? throw new InvalidOperationException("The Go engine (mutate-go-core) was not found. Build go/mutate-go-core, or set MUTATE_GO_CORE.");
-        string go = LocateGo()
+        string go = LocateGo(variable, usualPlaces)
             ?? throw new InvalidOperationException("go was not found. Install Go from https://go.dev/dl, or put it on the PATH.");
         return new GoEngine(core, go);
     }
 
-    internal static string? LocateCore(string? configured)
+    private static string? LocateCore(string? configured, string toolDirectory)
     {
         if (configured is { Length: > 0 })
         {
@@ -30,14 +32,14 @@ public sealed record GoEngine(string CorePath, string GoPath)
                 : throw new InvalidOperationException($"{CoreVariable} points to {configured}, which does not exist.");
         }
 
-        string name = OperatingSystem.IsWindows() ? "mutate-go-core.exe" : "mutate-go-core";
-        string? bundled = NativeBinaries.Bundled("go", name);
+        string name = Platform.Executable("mutate-go-core", OperatingSystem.IsWindows());
+        string? bundled = NativeBinaries.Bundled("go", name, toolDirectory);
         if (bundled is not null)
         {
             return bundled;
         }
 
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (DirectoryInfo? directory = new(toolDirectory); directory is not null; directory = directory.Parent)
         {
             string built = Path.Combine(directory.FullName, "go", "mutate-go-core", name);
             if (File.Exists(built))
@@ -49,27 +51,22 @@ public sealed record GoEngine(string CorePath, string GoPath)
         return null;
     }
 
-    private static string? LocateGo()
+    private static string? LocateGo(Func<string, string?> variable, IEnumerable<string> usualPlaces)
     {
-        string name = OperatingSystem.IsWindows() ? "go.exe" : "go";
-        foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            string candidate = Path.Combine(directory.Trim('"'), name);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        string?[] known =
-        [
-            Environment.GetEnvironmentVariable("GOROOT") is { Length: > 0 } root ? Path.Combine(root, "bin", name) : null,
-            OperatingSystem.IsWindows() ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Go", "bin", name) : null,
-            "/usr/local/go/bin/go",
-            "/opt/homebrew/bin/go",
-        ];
-        return known.FirstOrDefault(File.Exists);
+        string name = Platform.Executable("go", OperatingSystem.IsWindows());
+        string[] folders = variable("PATH")?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        IEnumerable<string> onPath = folders.Select(folder => Path.Combine(folder.Trim('"'), name));
+        string? inRoot = variable("GOROOT") is { Length: > 0 } root ? Path.Combine(root, "bin", name) : null;
+        return onPath.Append(inRoot).Concat(usualPlaces).FirstOrDefault(File.Exists);
     }
+
+    /// <summary>Where Go's installers put it.</summary>
+    internal static IReadOnlyList<string> UsualPlaces() =>
+    [
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Go", "bin", "go.exe"),
+        "/usr/local/go/bin/go",
+        "/opt/homebrew/bin/go",
+    ];
 
     /// <summary>The engine arguments that select files and mutators.</summary>
     internal static IEnumerable<string> FilterArguments(MutationFilter filter)

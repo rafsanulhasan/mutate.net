@@ -75,7 +75,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
 
     private readonly string _sample = Path.Combine(FindRepositoryRoot(), "tests", "fixtures", sampleName);
 
-    private async Task<(JavaScriptLanguageModule Module, MutationBuildResult Result)> AnalyzeSampleAsync(MutationFilter? filter = null, string? checker = null)
+    private async Task<(JavaScriptLanguageModule Module, MutationBuildResult Result)> AnalyzeSampleAsync(MutationFilter? filter = null, string? checker = null, string? project = null)
     {
         Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", framework)), $"Run 'npm ci' in tests/fixtures/{sampleName} first.");
         Assert.SkipUnless(CanRun, "No Chrome found. Install it or set CHROME_BIN.");
@@ -92,7 +92,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
 
         var module = new JavaScriptLanguageModule(engine) { Checker = checker };
         MutationBuildResult result = await module.BuildAsync(
-            new MutationBuildRequest(Path.Combine(_sample, "package.json"), Path.Combine(_sample, ".mutate"), filter ?? MutationFilter.All),
+            new MutationBuildRequest(Path.Combine(project ?? _sample, "package.json"), Path.Combine(_sample, ".mutate"), filter ?? MutationFilter.All),
             TestContext.Current.CancellationToken);
         Assert.Empty(result.Errors);
         return (module, result);
@@ -296,15 +296,49 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
     [Fact]
     public async Task Nothing_is_left_behind_in_the_project()
     {
-        (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync();
-        await using (JavaScriptTestRunner runner = NewRunner(module, result))
+        // Most runners put an instrumented copy in .mutate/sandbox, where other test runs on the same sample put theirs
+        // too, so this test has a project of its own. Its packages are found in the folders above it. Vitest and Jest
+        // make no such copy, and would find the tests of a project inside the sample.
+        bool shared = framework is "vitest" or "jest";
+        string project = shared ? _sample : Path.Combine(_sample, ".mutate", "copy-" + Guid.NewGuid().ToString("n"));
+        if (!shared)
         {
-            CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
-            // A timeout kills the process before it can clean up.
-            await runner.RunMutantAsync(MutantOn(result, "i++", "i--").Id, [TestId(coverage, "sums")], TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+            Copy(_sample, project);
         }
 
-        Assert.False(Directory.Exists(Path.Combine(_sample, ".mutate", "sandbox")));
+        try
+        {
+            (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync(project: project);
+            await using (JavaScriptTestRunner runner = NewRunner(module, result))
+            {
+                CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+                // A timeout kills the process before it can clean up.
+                await runner.RunMutantAsync(MutantOn(result, "i++", "i--").Id, [TestId(coverage, "sums")], TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
+            }
+
+            Assert.False(Directory.Exists(Path.Combine(project, ".mutate", "sandbox")));
+        }
+        finally
+        {
+            if (!shared)
+            {
+                Directory.Delete(project, recursive: true);
+            }
+        }
+    }
+
+    private static void Copy(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (string file in Directory.GetFiles(from))
+        {
+            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+        }
+
+        foreach (string directory in Directory.GetDirectories(from).Where(d => Path.GetFileName(d) is not ("node_modules" or ".mutate")))
+        {
+            Copy(directory, Path.Combine(to, Path.GetFileName(directory)));
+        }
     }
 
     internal static string FindRepositoryRoot()

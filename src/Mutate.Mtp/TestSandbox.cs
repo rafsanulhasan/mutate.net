@@ -40,7 +40,11 @@ public static partial class TestSandbox
     /// project of a solution): each one that the test output holds replaces the original; the others are skipped.
     /// At least one must be there.
     /// </summary>
-    public static string Create(string testApplicationPath, IReadOnlyList<string> mutatedAssemblyPaths, string workingDirectory, out SandboxStats stats)
+    public static string Create(string testApplicationPath, IReadOnlyList<string> mutatedAssemblyPaths, string workingDirectory, out SandboxStats stats) =>
+        Create(testApplicationPath, mutatedAssemblyPaths, workingDirectory, (link, existing) => TryCreateHardLink(link, existing, OperatingSystem.IsWindows()), out stats);
+
+    /// <summary>With <paramref name="link"/>, which makes the first path a hard link to the second or returns false.</summary>
+    internal static string Create(string testApplicationPath, IReadOnlyList<string> mutatedAssemblyPaths, string workingDirectory, Func<string, string, bool> link, out SandboxStats stats)
     {
         ArgumentNullException.ThrowIfNull(mutatedAssemblyPaths);
         string source = Path.GetDirectoryName(Path.GetFullPath(testApplicationPath))
@@ -57,19 +61,19 @@ public static partial class TestSandbox
         DeleteDirectory(target);
         string[] originals = [.. present.Select(m => Path.Combine(target, Path.GetFileName(m)))];
         var counter = new Counter();
-        CopyDirectory(source, target, skip: [.. originals, .. originals.Select(o => Path.ChangeExtension(o, ".pdb"))], counter);
+        CopyDirectory(source, target, skip: [.. originals, .. originals.Select(o => Path.ChangeExtension(o, ".pdb"))], link, counter);
 
         // Plain copies, never links: these are the only files that differ from the original output. Without a
         // mutated .pdb the original one is left out, since it would not match.
         for (int i = 0; i < present.Length; i++)
         {
-            File.Copy(present[i], originals[i], overwrite: false);
+            File.Copy(present[i], originals[i]);
             counter.CopiedBytes += new FileInfo(originals[i]).Length;
             string mutatedPdb = Path.ChangeExtension(present[i], ".pdb");
             if (File.Exists(mutatedPdb))
             {
                 string originalPdb = Path.ChangeExtension(originals[i], ".pdb");
-                File.Copy(mutatedPdb, originalPdb, overwrite: false);
+                File.Copy(mutatedPdb, originalPdb);
                 counter.CopiedBytes += new FileInfo(originalPdb).Length;
             }
         }
@@ -82,13 +86,15 @@ public static partial class TestSandbox
     /// Deletes <paramref name="directory"/> and everything in it, if it exists. Retries briefly, since a test host
     /// that just exited can still hold its files open for a moment on Windows. Returns false when some of it is left.
     /// </summary>
-    public static bool TryDeleteDirectory(string directory)
+    public static bool TryDeleteDirectory(string directory) => TryDeleteDirectory(directory, DeleteDirectory, Thread.Sleep);
+
+    internal static bool TryDeleteDirectory(string directory, Action<string> delete, Action<int> sleep)
     {
         for (int attempt = 0; ; attempt++)
         {
             try
             {
-                DeleteDirectory(directory);
+                delete(directory);
                 return true;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -98,19 +104,22 @@ public static partial class TestSandbox
                     return false;
                 }
 
-                Thread.Sleep(100 * (attempt + 1));
+                sleep(100 * (attempt + 1));
             }
         }
     }
 
     private static void DeleteDirectory(string directory)
     {
-        if (!Directory.Exists(directory))
+        if (Directory.Exists(directory))
         {
-            return;
+            Directory.Delete(Writable(directory), recursive: true);
         }
+    }
 
-        // Read-only files (copied from a read-only output, never linked) would stop the delete on Windows.
+    /// <summary>Read-only files (copied from a read-only output, never linked) would stop the delete on Windows: makes them writable.</summary>
+    internal static string Writable(string directory)
+    {
         foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
         {
             FileAttributes attributes = File.GetAttributes(file);
@@ -120,10 +129,10 @@ public static partial class TestSandbox
             }
         }
 
-        Directory.Delete(directory, recursive: true);
+        return directory;
     }
 
-    private static void CopyDirectory(string source, string target, string[] skip, Counter counter)
+    private static void CopyDirectory(string source, string target, string[] skip, Func<string, string, bool> link, Counter counter)
     {
         Directory.CreateDirectory(target);
         foreach (string directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
@@ -144,7 +153,7 @@ public static partial class TestSandbox
             // A read-only file is copied: the delete clears the flag, and on a link that would clear it on the original.
             if (canLink && LinkableExtensions.Contains(Path.GetExtension(file)) && (File.GetAttributes(file) & FileAttributes.ReadOnly) == 0)
             {
-                if (TryCreateHardLink(destination, file))
+                if (link(destination, file))
                 {
                     counter.Linked++;
                     counter.LinkedBytes += length;
@@ -155,17 +164,17 @@ public static partial class TestSandbox
                 canLink = false;
             }
 
-            File.Copy(file, destination, overwrite: true);
+            File.Copy(file, destination);
             counter.Copied++;
             counter.CopiedBytes += length;
         }
     }
 
-    private static bool TryCreateHardLink(string link, string existing)
+    internal static bool TryCreateHardLink(string link, string existing, bool windows)
     {
         try
         {
-            return OperatingSystem.IsWindows()
+            return windows
                 ? CreateHardLinkW(link, existing, IntPtr.Zero)
                 : LinkUnix(existing, link) == 0;
         }

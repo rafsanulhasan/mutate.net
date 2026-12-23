@@ -70,4 +70,94 @@ public sealed class HostRunTests
         Assert.True(run.Failed.IsCompleted);
         Assert.Equal(TestOutcome.Failed, Assert.Single(run.Results).Outcome);
     }
+
+    [Fact]
+    public void The_last_state_of_a_test_counts()
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+
+        run.Add(Update(run.Id, "a", "passed"));
+        run.Add(Update(run.Id, "a", "skipped"));
+
+        Assert.Equal(TestOutcome.Skipped, Assert.Single(run.Results).Outcome);
+    }
+
+    [Fact]
+    public async Task Results_that_arrive_at_the_same_time_add_up()
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+        using var together = new Barrier(4);
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Factory.StartNew(() =>
+        {
+            for (int i = 0; i < 25; i++)
+            {
+                together.SignalAndWait(TestContext.Current.CancellationToken);
+                run.Add(new TestResult("a", TestOutcome.Passed, TimeSpan.FromSeconds(1), null));
+            }
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        Assert.Equal(TimeSpan.FromSeconds(100), Assert.Single(run.Results).Duration);
+    }
+
+    private static MtpTestNodeUpdateEventArgs Node(Guid runId, params (string Key, object? Value)[] properties) =>
+        new(runId, [new MtpTestNodeUpdate(properties.ToDictionary(p => p.Key, p => p.Value), null)]);
+
+    [Theory]
+    [InlineData("passed", null, TestOutcome.Passed)]
+    [InlineData("failed", "no", TestOutcome.Failed)]
+    [InlineData("error", "no", TestOutcome.Failed)]
+    [InlineData("timed-out", "no", TestOutcome.Failed)]
+    [InlineData("skipped", "later", TestOutcome.Skipped)]
+    // TUnit, when a test this one depends on failed.
+    [InlineData("skipped", "Skipped due to failed dependencies", TestOutcome.Failed)]
+    [InlineData("cancelled", null, TestOutcome.Cancelled)]
+    [InlineData("in-progress", null, null)]
+    [InlineData("discovered", null, null)]
+    [InlineData(null, null, null)]
+    public void Each_final_state_has_its_outcome(string? state, string? message, TestOutcome? outcome)
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+
+        run.Add(Node(run.Id, ("uid", "a"), ("node-type", "action"), ("execution-state", state), ("error.message", message), ("time.duration-ms", 1.5)));
+
+        Assert.Equal(outcome is { } known ? [new TestResult("a", known, TimeSpan.FromMilliseconds(1.5), message)] : [], run.Results);
+        Assert.Equal(outcome is not null, run.LastResult > TimeSpan.Zero);
+        Assert.Equal(outcome == TestOutcome.Failed, run.Failed.IsCompleted);
+    }
+
+    [Fact]
+    public void What_is_no_test_is_passed_over_and_the_rest_of_the_update_counts()
+    {
+        var run = new HostRun(["a", "b", "c"], Stopwatch.StartNew());
+        MtpTestNodeUpdate[] changes =
+        [
+            .. Node(run.Id, ("node-type", "action"), ("execution-state", "passed")).Changes,
+            .. Node(run.Id, ("uid", "a"), ("node-type", "group"), ("execution-state", "passed")).Changes,
+            .. Node(run.Id, ("uid", "x"), ("node-type", "action"), ("execution-state", "passed")).Changes,
+            .. Node(run.Id, ("uid", "b"), ("node-type", "action"), ("execution-state", "in-progress")).Changes,
+            .. Node(run.Id, ("uid", "c"), ("node-type", "action"), ("execution-state", "passed")).Changes,
+        ];
+
+        run.Add(new MtpTestNodeUpdateEventArgs(run.Id, changes));
+
+        Assert.Equal([new TestResult("c", TestOutcome.Passed, TimeSpan.Zero, null)], run.Results);
+    }
+
+    [Fact]
+    public void Single_results_count_only_for_requested_tests()
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+
+        run.Add(new TestResult("b", TestOutcome.Failed, TimeSpan.Zero, null));
+        Assert.Empty(run.Results);
+        Assert.Equal(TimeSpan.Zero, run.LastResult);
+        Assert.False(run.Failed.IsCompleted);
+
+        run.Add(new TestResult("a", TestOutcome.Passed, TimeSpan.Zero, "first"));
+        run.Add(new TestResult("a", TestOutcome.Skipped, TimeSpan.Zero, "second"));
+        Assert.Equal([new TestResult("a", TestOutcome.Skipped, TimeSpan.Zero, "second")], run.Results);
+        Assert.True(run.LastResult > TimeSpan.Zero);
+        Assert.False(run.Failed.IsCompleted);
+    }
 }

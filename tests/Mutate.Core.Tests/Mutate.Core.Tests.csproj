@@ -10,6 +10,8 @@
   <ItemGroup>
     <!-- The encoder tests of the TOON specification (@toon-format/spec 4.4.0, MIT). -->
     <EmbeddedResource Include="ToonFixtures\*.json" LogicalName="ToonFixtures/%(Filename)" />
+    <!-- Whole reports as they should look (see Approved.cs). -->
+    <EmbeddedResource Include="Approved\*.*" LogicalName="Approved/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-v2" />
@@ -17,5 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Core\Mutate.Core.csproj" />
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
   </ItemGroup>
 </Project>

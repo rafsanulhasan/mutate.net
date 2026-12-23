@@ -89,7 +89,7 @@ public sealed class VsTestHost : TestHost
             }
 
             EntityHandle entry = MetadataTokens.EntityHandle(header.EntryPointTokenOrRelativeVirtualAddress);
-            if (entry.IsNil || entry.Kind != HandleKind.MethodDefinition)
+            if (entry.Kind != HandleKind.MethodDefinition)
             {
                 return true;
             }
@@ -109,18 +109,27 @@ public sealed class VsTestHost : TestHost
     /// attached, and agrees on the protocol version. The host owns the page from here. <paramref name="testCases"/> is
     /// filled by discovery and shared by the hosts of a test project, since VSTest runs a test by its whole test case.
     /// </summary>
-    public static async Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
+    public static Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(testApplication);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(testCases);
+        return StartAsync(testApplication, page, testCases,
+            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable("DOTNET_HOST_PATH")))!, s_connectionTimeout, cancellationToken);
+    }
+
+    /// <summary>
+    /// With <paramref name="launch"/>, which starts the host for the port it connects back to. That and the first exchange
+    /// after it may each take <paramref name="connectionTimeout"/>.
+    /// </summary>
+    internal static async Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, Func<int, Process> launch, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+    {
         Process? process = null;
         TcpClient? client = null;
-        VsTestHost? host = null;
         try
         {
             string directory = Path.GetDirectoryName(testApplication)!;
-            string[] adapters = [.. Directory.EnumerateFiles(directory, "*.dll")
+            string[] adapters = [.. Directory.EnumerateFiles(directory)
                 .Where(f => f.EndsWith("TestAdapter.dll", StringComparison.OrdinalIgnoreCase))
                 .Order(StringComparer.Ordinal)];
             if (adapters.Length == 0)
@@ -131,27 +140,26 @@ public sealed class VsTestHost : TestHost
             using var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start(1);
             var errors = new ConcurrentQueue<string>();
-            process = Launch(testApplication, directory, ((IPEndPoint)listener.LocalEndpoint).Port, page, errors);
+            process = launch(((IPEndPoint)listener.LocalEndpoint).Port);
+            Drain(process, errors);
 
             using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                limit.CancelAfter(s_connectionTimeout);
+                limit.CancelAfter(connectionTimeout);
                 Task<TcpClient> accept = listener.AcceptTcpClientAsync(limit.Token).AsTask();
                 Task exited = process.WaitForExitAsync(limit.Token);
                 if (await Task.WhenAny(accept, exited).ConfigureAwait(false) == exited && exited.IsCompletedSuccessfully)
                 {
-                    await limit.CancelAsync().ConfigureAwait(false);
                     Observe(accept);
                     throw new HostFailedException($"testhost exited with code {process.ExitCode} before connecting back. {string.Join(Environment.NewLine, errors)}");
                 }
 
                 client = await accept.ConfigureAwait(false);
-                await limit.CancelAsync().ConfigureAwait(false);
             }
 
             client.NoDelay = true;
-            host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors);
-            await host.NegotiateAsync(cancellationToken).ConfigureAwait(false);
+            var host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors);
+            await host.NegotiateAsync(connectionTimeout, cancellationToken).ConfigureAwait(false);
             host._reading = Task.Run(host.ReadAsync, CancellationToken.None);
             return host;
         }
@@ -162,23 +170,15 @@ public sealed class VsTestHost : TestHost
                 KillProcess(process.Id);
             }
 
-            if (host is not null)
-            {
-                await host.DisposeAsync().ConfigureAwait(false);
-            }
-            else
-            {
-                client?.Dispose();
-                process?.Dispose();
-                page.Dispose();
-            }
-
+            client?.Dispose();
+            process?.Dispose();
+            page.Dispose();
             if (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
 
-            string reason = ex is OperationCanceledException ? $"it did not connect back within {s_connectionTimeout.TotalSeconds:0} s" : ex.Message;
+            string reason = ex is OperationCanceledException ? $"it did not connect back within {connectionTimeout.TotalSeconds:0} s" : ex.Message;
             throw new HostFailedException($"The VSTest host for {testApplication} did not start: {reason}", ex);
         }
     }
@@ -211,7 +211,6 @@ public sealed class VsTestHost : TestHost
         }
         finally
         {
-            _request = null;
             Gate.Release();
         }
 
@@ -329,10 +328,11 @@ public sealed class VsTestHost : TestHost
         Page.Dispose();
     }
 
-    private static Process Launch(string testApplication, string directory, int port, ControlPage page, ConcurrentQueue<string> errors)
+    /// <summary>The command that starts VSTest's host for a test application.</summary>
+    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, string? dotnetHostPath)
     {
-        string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
-        var info = new ProcessStartInfo(dotnet) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
+        string directory = Path.GetDirectoryName(testApplication)!;
+        var info = new ProcessStartInfo(dotnetHostPath is { Length: > 0 } ? dotnetHostPath : "dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
         foreach (string arg in (string[])
         [
             "exec",
@@ -350,14 +350,23 @@ public sealed class VsTestHost : TestHost
             info.ArgumentList.Add(arg);
         }
 
-        info.Environment[ControlPage.EnvironmentVariable] = page.Path;
+        SetEnvironment(info.Environment, pagePath);
+        return info;
+    }
+
+    /// <summary>Turns the environment of this process into the host's.</summary>
+    internal static void SetEnvironment(IDictionary<string, string?> environment, string pagePath)
+    {
+        environment[ControlPage.EnvironmentVariable] = pagePath;
         // Coverage and the active mutant come from the page; stale values from the parent must not leak in.
-        info.Environment.Remove("MUTATE_ACTIVE_MUTANT");
-        info.Environment.Remove("MUTATE_CAPTURE_COVERAGE");
-        info.Environment["DOTNET_TieredPGO"] = "0";
-        Process process = Process.Start(info) ?? throw new HostFailedException($"could not start {dotnet}.");
-        // Read what tests print, or the host blocks once the pipe is full; keep the end of stderr to explain a crash.
-        process.OutputDataReceived += static (_, _) => { };
+        environment.Remove("MUTATE_ACTIVE_MUTANT");
+        environment.Remove("MUTATE_CAPTURE_COVERAGE");
+        environment["DOTNET_TieredPGO"] = "0";
+    }
+
+    // Reads what tests print, or the host blocks once the pipe is full; keeps the end of stderr to explain a crash.
+    private static void Drain(Process process, ConcurrentQueue<string> errors)
+    {
         process.ErrorDataReceived += (_, e) =>
         {
             if (e.Data is { Length: > 0 } line)
@@ -372,13 +381,12 @@ public sealed class VsTestHost : TestHost
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         process.StandardInput.Close();
-        return process;
     }
 
-    private async Task NegotiateAsync(CancellationToken cancellationToken)
+    private async Task NegotiateAsync(TimeSpan connectionTimeout, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(s_connectionTimeout);
+        limit.CancelAfter(connectionTimeout);
         await SendAsync("ProtocolVersion", json => json.WriteNumberValue(ProtocolVersion), limit.Token).ConfigureAwait(false);
         while (true)
         {
@@ -513,7 +521,8 @@ public sealed class VsTestHost : TestHost
             };
             if (outcome is { } known)
             {
-                TimeSpan duration = TimeSpan.TryParse(result.GetProperty("Duration").GetString(), CultureInfo.InvariantCulture, out TimeSpan parsed) ? parsed : TimeSpan.Zero;
+                // Zero when it is no time.
+                _ = TimeSpan.TryParse(result.GetProperty("Duration").GetString(), CultureInfo.InvariantCulture, out TimeSpan duration);
                 run.Add(new TestResult(result.GetProperty("TestCase").GetProperty("Id").GetString()!, known, duration, result.TryGetProperty("ErrorMessage", out JsonElement error) ? error.GetString() : null));
             }
         }
@@ -575,7 +584,7 @@ public sealed class VsTestHost : TestHost
             }
         }
 
-        return new DiscoveredTest(id, displayName, string.IsNullOrEmpty(file) ? null : file, line > 0 ? line : null, null, type, method, traits)
+        return new DiscoveredTest(id, displayName, file is { Length: > 0 } ? file : null, line > 0 ? line : null, null, type, method, traits)
         {
             ReportName = type is null || displayName.StartsWith(type, StringComparison.Ordinal) ? displayName : $"{type}.{displayName}",
         };
@@ -618,7 +627,7 @@ public sealed class VsTestHost : TestHost
             json.WriteEndObject();
         }
 
-        using var frame = new MemoryStream((int)body.Length + 5);
+        using var frame = new MemoryStream();
         using (var writer = new BinaryWriter(frame, Encoding.UTF8, leaveOpen: true))
         {
             writer.Write7BitEncodedInt((int)body.Length);

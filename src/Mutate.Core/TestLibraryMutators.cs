@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using System.Text.RegularExpressions;
 
 namespace MutateNet.Core;
@@ -10,7 +11,7 @@ public sealed record TestLibraryMatch(string Library, IReadOnlyList<string> Patt
 /// <summary>
 /// Finds the FsCheck and CsCheck tests in test projects and the mutators written for the kinds of tests they hold
 /// (model-based, parallel, equality, ...), by looking for the libraries' API names in the test sources. Text is
-/// enough: a false match only adds mutants, and nothing has to be compiled first.
+/// enough, so nothing has to be compiled first; names in strings and comments don't count.
 /// </summary>
 public static partial class TestLibraryMutators
 {
@@ -36,14 +37,19 @@ public static partial class TestLibraryMutators
         var found = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         foreach (string project in testProjects)
         {
-            string[] texts = [.. Sources(project).Select(ReadText)];
+            string[] texts = 
+            [
+                .. new[] { ReadText(project) }.OfType<string>(),
+                .. Sources(project).Select(ReadText).OfType<string>().Select(t => StringsAndComments().Replace(t, " ")),
+            ];
             foreach (string library in (string[])["CsCheck", "FsCheck"])
             {
                 if (texts.Any(t => t.Contains(library, StringComparison.Ordinal)))
                 {
                     if (!found.TryGetValue(library, out HashSet<string>? patterns))
                     {
-                        found[library] = patterns = new(StringComparer.Ordinal);
+                        patterns = new(StringComparer.Ordinal);
+                        found.Add(library, patterns);
                     }
 
                     patterns.UnionWith(s_groups.Where(g => g.Marker is null || texts.Any(g.Marker.IsMatch)).Select(g => g.Pattern));
@@ -97,48 +103,35 @@ public static partial class TestLibraryMutators
     [GeneratedRegex(@"\bFaster(Async)?\b")]
     private static partial Regex Performance();
 
+    // A project whose tests hold test code as data (as mutate.net's own do) does not use the libraries named in it.
+    [GeneratedRegex("""
+        "{3,}[\s\S]*?"{3,}|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])'|//[^\r\n]*|/\*[\s\S]*?\*/
+        """)]
+    private static partial Regex StringsAndComments();
+
+    /// <summary>The C# and F# files below the project's folder; none when the folder does not exist.</summary>
     private static IEnumerable<string> Sources(string project)
     {
-        if (Path.GetDirectoryName(Path.GetFullPath(project)) is not { } root || !Directory.Exists(root))
+        string root = Path.GetDirectoryName(Path.GetFullPath(project))!;
+        if (!Directory.Exists(root))
         {
-            yield break;
+            return [];
         }
 
-        yield return project;
-        var pending = new Stack<string>([root]);
-        while (pending.TryPop(out string? directory))
+        // Folders that cannot be read are left out (the default of IgnoreInaccessible).
+        var options = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.None };
+        var sources = new FileSystemEnumerable<string>(root, (ref FileSystemEntry entry) => entry.ToFullPath(), options)
         {
-            string[] files;
-            string[] children;
-            try
-            {
-                files = Directory.GetFiles(directory);
-                children = Directory.GetDirectories(directory);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                continue;
-            }
-
-            foreach (string file in files)
-            {
-                if (Path.GetExtension(file).ToLowerInvariant() is ".cs" or ".fs")
-                {
-                    yield return file;
-                }
-            }
-
-            foreach (string child in children)
-            {
-                if (!s_skippedDirectories.Contains(Path.GetFileName(child), StringComparer.OrdinalIgnoreCase))
-                {
-                    pending.Push(child);
-                }
-            }
-        }
+            ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                !entry.IsDirectory && Path.GetExtension(entry.FileName.ToString()).ToLowerInvariant() is ".cs" or ".fs",
+            ShouldRecursePredicate = (ref FileSystemEntry entry) =>
+                !s_skippedDirectories.Contains(entry.FileName.ToString(), StringComparer.OrdinalIgnoreCase),
+        };
+        return [.. sources];
     }
 
-    private static string ReadText(string file)
+    /// <summary>The text of a file; null when it cannot be read.</summary>
+    private static string? ReadText(string file)
     {
         try
         {
@@ -146,7 +139,7 @@ public static partial class TestLibraryMutators
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            return "";
+            return null;
         }
     }
 }

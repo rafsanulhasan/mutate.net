@@ -49,7 +49,7 @@ public static class PdfReport
         }
 
         string[] old = before.Split('\n'), changed = after.Split('\n');
-        int indent = old.Where(l => !string.IsNullOrWhiteSpace(l)).Select(l => l.Length - l.TrimStart(' ', '\t').Length).DefaultIfEmpty(0).Min();
+        int indent = old.Where(l => !l.All(char.IsWhiteSpace)).Select(l => l.Length - l.TrimStart(' ', '\t').Length).DefaultIfEmpty(0).Min();
         return ([.. old.Select(Dedent)], [.. changed.Select(Dedent)]);
 
         // Generated replacements are not always indented like the code around them, so a line may have less to remove.
@@ -61,7 +61,9 @@ public static class PdfReport
         private const double Margin = 48;
         private const double Right = PdfDocument.Width - Margin;
         private const double Content = Right - Margin;
-        private const double Bottom = PdfDocument.Height - 56;
+
+        /// <summary>The end of the content, 56 points above the page's: on a half point, as every position is.</summary>
+        private const double Bottom = 785.5;
         private const double CodeSize = 8.5;
         private const double CodeLine = 11.5;
 
@@ -69,15 +71,15 @@ public static class PdfReport
         private const int MaxCodeLines = 12;
 
         private static readonly CultureInfo s_invariant = CultureInfo.InvariantCulture;
-        private static readonly PdfColor s_text = PdfColor.Hex(0x1f2328);
-        private static readonly PdfColor s_muted = PdfColor.Hex(0x656d76);
-        private static readonly PdfColor s_rule = PdfColor.Hex(0xd8d8d4);
-        private static readonly PdfColor s_good = PdfColor.Hex(0x1a7f37);
-        private static readonly PdfColor s_warning = PdfColor.Hex(0x9a6700);
-        private static readonly PdfColor s_danger = PdfColor.Hex(0xcf222e);
-        private static readonly PdfColor s_uncovered = PdfColor.Hex(0x6e7781);
-        private static readonly PdfColor s_removed = PdfColor.Hex(0xffebe9);
-        private static readonly PdfColor s_added = PdfColor.Hex(0xdafbe1);
+        private static readonly PdfColor s_text = new(0x1f, 0x23, 0x28);
+        private static readonly PdfColor s_muted = new(0x65, 0x6d, 0x76);
+        private static readonly PdfColor s_rule = new(0xd8, 0xd8, 0xd4);
+        private static readonly PdfColor s_good = new(0x1a, 0x7f, 0x37);
+        private static readonly PdfColor s_warning = new(0x9a, 0x67, 0x00);
+        private static readonly PdfColor s_danger = new(0xcf, 0x22, 0x2e);
+        private static readonly PdfColor s_uncovered = new(0x6e, 0x77, 0x81);
+        private static readonly PdfColor s_removed = new(0xff, 0xeb, 0xe9);
+        private static readonly PdfColor s_added = new(0xda, 0xfb, 0xe1);
 
         private readonly MutationReport _report;
         private readonly MutationThresholds _thresholds;
@@ -191,7 +193,7 @@ public static class PdfReport
             {
                 Ensure(60);
                 _y += 14;
-                Text(Margin, Fit(project.Name, PdfFont.Bold, 10, Content), PdfFont.Bold, 10, s_text);
+                Text(Margin, PdfText.Fit(project.Name, PdfFont.Bold, 10, Content), PdfFont.Bold, 10, s_text);
                 _y += 6;
                 FileHeader();
                 if (project.Files.Count == 0)
@@ -209,7 +211,7 @@ public static class PdfReport
 
                     MutationScore score = MutationScore.From(file.Mutants);
                     _y += 13;
-                    Text(Margin, FitEnd(file.Path, PdfFont.Regular, 9, 226), PdfFont.Regular, 9, s_text);
+                    Text(Margin, PdfText.FitEnd(file.Path, PdfFont.Regular, 9, 226), PdfFont.Regular, 9, s_text);
                     Bar(284, _y - 7, 92, 8, score);
                     RightText(416, ReportFormats.Percent(score.Score), PdfFont.Bold, ScoreColor(score.Score, breaks: false));
                     RightText(460, Count(score.Killed), PdfFont.Regular, s_text);
@@ -270,14 +272,14 @@ public static class PdfReport
                             Ensure(height + 34);
                             _y += 22;
                             _document.AddBookmark(path, _page, _y - 16, 1);
-                            Text(Margin, FitEnd(path, PdfFont.Bold, 10.5, Content), PdfFont.Bold, 10.5, s_text);
+                            Text(Margin, PdfText.FitEnd(path, PdfFont.Bold, 10.5, Content), PdfFont.Bold, 10.5, s_text);
                             _y += 5;
                             _page.Fill(Margin, _y, Content, 0.6, s_rule);
                         }
                         else if (Ensure(height))
                         {
                             _y += 10;
-                            Text(Margin, FitEnd(path, PdfFont.Regular, 9, Content - 60) + " (continued)", PdfFont.Regular, 9, s_muted);
+                            Text(Margin, PdfText.FitEnd(path, PdfFont.Regular, 9, Content - 60) + " (continued)", PdfFont.Regular, 9, s_muted);
                         }
 
                         Entry(mutants[i], removed, added);
@@ -295,7 +297,7 @@ public static class PdfReport
             string tests = survived && mutant.CoveringTests is { } covering ? string.Create(s_invariant, $" · {covering} {(covering == 1 ? "test" : "tests")}") : "";
             string detail = string.Create(s_invariant, $"line {mutant.Location.StartLine} · {mutant.MutatorId}{tests}{(mutant.Static ? " · static" : "")}");
             double x = Margin + PdfDocument.Measure(status, PdfFont.Bold, 9) + 8;
-            Text(x, Fit(detail, PdfFont.Regular, 9, Right - 50 - x), PdfFont.Regular, 9, s_text);
+            Text(x, PdfText.Fit(detail, PdfFont.Regular, 9, Right - 50 - x), PdfFont.Regular, 9, s_text);
             RightText(Right, "#" + mutant.Id.ToString(s_invariant), PdfFont.Regular, s_muted);
             _y += 5;
             Code('-', removed, s_removed);
@@ -346,13 +348,12 @@ public static class PdfReport
 
         private void Footers()
         {
+            _y = PdfDocument.Height - 30;
             for (int i = 0; i < _document.Pages.Count; i++)
             {
-                PdfPage page = _document.Pages[i];
-                double y = PdfDocument.Height - 30;
-                string number = string.Create(s_invariant, $"{i + 1} / {_document.Pages.Count}");
-                page.Text(Margin, y, Fit(_document.Title, PdfFont.Regular, 8, Content - 60), PdfFont.Regular, 8, s_muted);
-                page.Text(Right - PdfDocument.Measure(number, PdfFont.Regular, 8), y, number, PdfFont.Regular, 8, s_muted);
+                _page = _document.Pages[i];
+                Text(Margin, PdfText.Fit(_document.Title, PdfFont.Regular, 8, Content - 60), PdfFont.Regular, 8, s_muted);
+                RightText(Right, string.Create(s_invariant, $"{i + 1} / {_document.Pages.Count}"), PdfFont.Regular, s_muted, 8);
             }
         }
 
@@ -368,7 +369,7 @@ public static class PdfReport
         /// <summary>Text broken at spaces to the page's width; a word too long for a line is broken anywhere.</summary>
         private void Paragraph(string text, PdfFont font, double size, PdfColor color)
         {
-            foreach (string line in WrapText(text, font, size, Content))
+            foreach (string line in PdfText.Wrap(text, font, size, Content))
             {
                 Ensure(size + 5);
                 _y += size + 3.5;
@@ -378,68 +379,13 @@ public static class PdfReport
             _y += 4;
         }
 
-        internal static IEnumerable<string> WrapText(string text, PdfFont font, double size, double width)
-        {
-            foreach (string part in text.ReplaceLineEndings("\n").Split('\n'))
-            {
-                string rest = PdfDocument.Printable(part).Trim();
-                while (rest.Length > 0)
-                {
-                    int fits = Fitting(rest, font, size, width);
-                    int cut = fits == rest.Length ? fits : rest.LastIndexOf(' ', fits);
-                    cut = cut <= 0 ? fits : cut;
-                    yield return rest[..cut].TrimEnd();
-                    rest = rest[cut..].TrimStart();
-                }
-            }
-        }
-
-        /// <summary>How many of the text's first characters fit the width; at least one.</summary>
-        private static int Fitting(string text, PdfFont font, double size, double width)
-        {
-            double used = 0;
-            for (int i = 0; i < text.Length; i++)
-            {
-                used += PdfDocument.Measure(text.Substring(i, 1), font, size);
-                if (used > width)
-                {
-                    return Math.Max(i, 1);
-                }
-            }
-
-            return text.Length;
-        }
-
-        /// <summary>The text, its end cut to fit the width.</summary>
-        private static string Fit(string text, PdfFont font, double size, double width)
-        {
-            text = PdfDocument.Printable(text);
-            int fits = Fitting(text, font, size, width);
-            return fits == text.Length ? text : text[..Fitting(text, font, size, width - size)] + "…";
-        }
-
-        /// <summary>The text, its start cut to fit the width: the end of a path says the most.</summary>
-        private static string FitEnd(string text, PdfFont font, double size, double width)
-        {
-            text = PdfDocument.Printable(text);
-            if (PdfDocument.Measure(text, font, size) <= width)
-            {
-                return text;
-            }
-
-            int start = 0;
-            while (start < text.Length - 1 && PdfDocument.Measure("…" + text[start..], font, size) > width)
-            {
-                start++;
-            }
-
-            return "…" + text[start..];
-        }
-
-        /// <summary>Starts a new page when less than <paramref name="height"/> is left; true when it did.</summary>
+        /// <summary>
+        /// Starts a new page when less than <paramref name="height"/> is left; true when it did. Nothing asked for is
+        /// taller than a page (see <see cref="MaxCodeLines"/>).
+        /// </summary>
         private bool Ensure(double height)
         {
-            if (_y + height <= Bottom || _y <= Margin)
+            if (_y + height <= Bottom)
             {
                 return false;
             }
@@ -460,17 +406,12 @@ public static class PdfReport
             if (score.Total == 0)
             {
                 _page.Fill(x, y, width, height, s_rule);
-                return;
             }
 
-            foreach ((string _, int count, string kind) in ReportFormats.Outcomes(score))
+            foreach ((string _, int count, string kind) in ReportFormats.Outcomes(score).Where(o => o.Count > 0))
             {
                 double segment = width * count / score.Total;
-                if (count > 0)
-                {
-                    _page.Fill(x, y, segment, height, OutcomeColor(kind));
-                }
-
+                _page.Fill(x, y, segment, height, OutcomeColor(kind));
                 x += segment;
             }
         }
@@ -489,9 +430,73 @@ public static class PdfReport
             "killed" => s_good,
             "survived" => s_danger,
             "nocoverage" => s_uncovered,
-            _ => PdfColor.Hex(0xc8ccd1),
+            _ => new PdfColor(0xc8, 0xcc, 0xd1),
         };
 
         private static string Count(int value) => value.ToString(s_invariant);
+    }
+}
+
+/// <summary>Fits text into a width.</summary>
+internal static class PdfText
+{
+    /// <summary>The text as lines that fit the width, broken at spaces; a word too long for a line is broken anywhere.</summary>
+    public static IEnumerable<string> Wrap(string text, PdfFont font, double size, double width)
+    {
+        foreach (string part in text.ReplaceLineEndings("\n").Split('\n'))
+        {
+            string rest = PdfDocument.Printable(part).Trim();
+            while (rest.Length > 0)
+            {
+                int fits = Fitting(rest, font, size, width);
+                int cut = fits == rest.Length ? fits : rest.LastIndexOf(' ', fits);
+                cut = cut == -1 ? fits : cut;
+                yield return rest[..cut].TrimEnd();
+                rest = rest[cut..].TrimStart();
+            }
+        }
+    }
+
+    /// <summary>How many of the text's first characters fit the width; at least one.</summary>
+    private static int Fitting(string text, PdfFont font, double size, double width)
+    {
+        double used = 0;
+        for (int i = 0; i < text.Length; i++)
+        {
+            used += PdfDocument.Measure(text.Substring(i, 1), font, size);
+            if (used > width)
+            {
+                return Math.Max(i, 1);
+            }
+        }
+
+        return text.Length;
+    }
+
+    /// <summary>The text, its end cut to fit the width.</summary>
+    public static string Fit(string text, PdfFont font, double size, double width)
+    {
+        text = PdfDocument.Printable(text);
+        int fits = Fitting(text, font, size, width);
+        return fits == text.Length ? text : text[..Fitting(text, font, size, width - size)] + "…";
+    }
+
+    /// <summary>The text, its start cut to fit the width: the end of a path says the most.</summary>
+    public static string FitEnd(string text, PdfFont font, double size, double width)
+    {
+        text = PdfDocument.Printable(text);
+        if (PdfDocument.Measure(text, font, size) <= width)
+        {
+            return text;
+        }
+
+        double room = width - PdfDocument.Measure("…", font, size);
+        int start = 0;
+        while (start < text.Length - 1 && PdfDocument.Measure(text[start..], font, size) > room)
+        {
+            start++;
+        }
+
+        return "…" + text[start..];
     }
 }

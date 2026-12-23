@@ -24,10 +24,13 @@ public sealed class PythonTestRunnerOptions
     public required string CoverageFile { get; init; }
 
     /// <summary>The most worker processes at once (match the scheduler's concurrency).</summary>
-    public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
+    public int Concurrency { get; init; } = Platform.HalfTheCores(Environment.ProcessorCount);
 
     /// <summary>The limit for the coverage pass and for a worker to collect the tests.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>The least time a worker gets to time its share of the tests on the instrumented code.</summary>
+    internal TimeSpan CalibrationTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
     /// <summary>How the coverage pass finds the mutants each test reaches.</summary>
     public PythonCoverageMode CoverageMode { get; init; } = PythonCoverageMode.Switch;
@@ -77,13 +80,12 @@ public sealed partial class PythonTestRunner : ITestRunner
     private readonly PythonTestRunnerOptions _options;
     private readonly ConcurrentBag<Worker> _idle = [];
     private readonly ConcurrentBag<Worker> _all = [];
-    private readonly HashSet<int> _static = [];
+    private readonly HashSet<int> _static = new();
 
     // Tests whose switch hits are counted (by the coverage pass, or by calibration in monitoring mode), and whether
     // hits outside tests (on import) are: a mutant run is held to its hit limit only when every count it rests on is.
     private readonly HashSet<string> _counted = new(StringComparer.Ordinal);
     private bool _staticCounted;
-    private readonly Dictionary<string, Dictionary<int, int>> _calibratedCounts = new(StringComparer.Ordinal);
     private Dictionary<int, int>? _importCounts;
     private int _testCount;
     private int _processes;
@@ -123,11 +125,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
-        if (File.Exists(_options.CoverageFile))
-        {
-            File.Delete(_options.CoverageFile);
-        }
-
+        File.Delete(_options.CoverageFile);
         Dictionary<string, string?> environment = Environment();
         string directory = _options.SandboxDirectory;
         if (_options.CoverageMode == PythonCoverageMode.Monitoring && await SupportsMonitoringAsync(cancellationToken).ConfigureAwait(false))
@@ -160,16 +158,13 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(_options.CoverageFile, cancellationToken).ConfigureAwait(false));
         var tests = new List<TestCoverage>();
-        var fingerprints = new Dictionary<string, string?>(StringComparer.Ordinal);
-        foreach (JsonElement test in document.RootElement.GetProperty("tests").EnumerateArray())
+        JsonElement.ArrayEnumerator found = document.RootElement.GetProperty("tests").EnumerateArray();
+        // One read for all tests of a file.
+        var fingerprints = found.Select(t => TestFile(t.GetProperty("id").GetString()!)).Distinct(StringComparer.Ordinal)
+            .ToDictionary(file => file, file => Fingerprint(Path.Combine(directory, file)), StringComparer.Ordinal);
+        foreach (JsonElement test in found)
         {
             string id = test.GetProperty("id").GetString()!;
-            string file = TestFile(id);
-            if (!fingerprints.TryGetValue(file, out string? fingerprint))
-            {
-                fingerprints[file] = fingerprint = Fingerprint(Path.Combine(directory, file));
-            }
-
             int[]? counts = Ints(test, "counts");
             if (counts is not null)
             {
@@ -182,7 +177,7 @@ public sealed partial class PythonTestRunner : ITestRunner
                 test.GetProperty("passed").GetBoolean(),
                 TimeSpan.FromSeconds(test.GetProperty("duration").GetDouble()),
                 [.. test.GetProperty("hits").EnumerateArray().Select(h => h.GetInt32())],
-                fingerprint,
+                fingerprints[TestFile(id)],
                 HitCounts: counts));
         }
 
@@ -198,13 +193,13 @@ public sealed partial class PythonTestRunner : ITestRunner
                 _plain[test.TestId] = test.Duration;
             }
 
-            await CalibrateAsync(tests, cancellationToken).ConfigureAwait(false);
+            Dictionary<string, Dictionary<int, int>> calibrated = await CalibrateAsync(tests, cancellationToken).ConfigureAwait(false);
 
             // Lines are not counted; the calibration run counted each test's switches on the instrumented code, as a
             // mutant run evaluates them. Mutants the lines list but no switch reached count 0 (the floor applies).
             for (int i = 0; i < tests.Count; i++)
             {
-                if (_calibratedCounts.TryGetValue(tests[i].TestId, out Dictionary<int, int>? counted))
+                if (calibrated.TryGetValue(tests[i].TestId, out Dictionary<int, int>? counted))
                 {
                     tests[i] = tests[i] with { HitCounts = [.. tests[i].CoveredMutantIds.Select(m => counted.GetValueOrDefault(m))] };
                     _counted.Add(tests[i].TestId);
@@ -223,7 +218,7 @@ public sealed partial class PythonTestRunner : ITestRunner
 
     /// <summary>An array of ints, or null when the plugin did not write it.</summary>
     private static int[]? Ints(JsonElement element, string name) =>
-        element.TryGetProperty(name, out JsonElement array) && array.ValueKind == JsonValueKind.Array
+        element.TryGetProperty(name, out JsonElement array)
             ? [.. array.EnumerateArray().Select(h => h.GetInt32())]
             : null;
 
@@ -234,72 +229,79 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// report each test's time (an upper bound: a mutant only switches its own function to the copy); a mutant's time
     /// limit then grows by what the switches add to its tests, so mutants are not stopped as timeouts for that cost.
     /// The first worker also counts the switches reached while it loads, for the hit limit of import-time mutants.
+    /// Returns how often each test reached each mutant's switch.
     /// </summary>
-    private async Task CalibrateAsync(List<TestCoverage> tests, CancellationToken cancellationToken)
+    private async Task<Dictionary<string, Dictionary<int, int>>> CalibrateAsync(List<TestCoverage> tests, CancellationToken cancellationToken)
     {
         // Slowest first, dealt out in turn, so the workers finish at about the same time.
         List<TestCoverage> passing = [.. tests.Where(t => t.Passed).OrderByDescending(t => t.Duration)];
-        if (passing.Count == 0)
+        string[][] chunks = [.. passing.Select((test, i) => (test.TestId, Worker: i % Math.Max(1, _options.Concurrency))).GroupBy(t => t.Worker, t => t.TestId, (_, ids) => ids.ToArray())];
+        TimeSpan limit = CalibrationLimit(_options.CalibrationTimeout, passing.Sum(t => t.Duration.TotalSeconds));
+        JsonElement?[] replies = await Task.WhenAll(chunks.Select((chunk, i) => TimeAsync(chunk, countImport: i == 0))).ConfigureAwait(false);
+
+        var reached = new Dictionary<string, Dictionary<int, int>>(StringComparer.Ordinal);
+        foreach (JsonElement reply in replies.OfType<JsonElement>())
         {
-            return;
+            foreach (JsonProperty test in reply.GetProperty("counts").EnumerateObject())
+            {
+                reached[test.Name] = Counts(test.Value);
+            }
+
+            foreach (JsonProperty time in reply.GetProperty("times").EnumerateObject())
+            {
+                _instrumented[time.Name] = TimeSpan.FromSeconds(time.Value.GetDouble());
+            }
         }
 
-        int workers = Math.Clamp(_options.Concurrency, 1, passing.Count);
-        List<string>[] chunks = [.. Enumerable.Range(0, workers).Select(_ => new List<string>())];
-        for (int i = 0; i < passing.Count; i++)
-        {
-            chunks[i % workers].Add(passing[i].TestId);
-        }
+        double plain = passing.Where(t => _instrumented.ContainsKey(t.TestId)).Sum(t => t.Duration.TotalSeconds);
+        double instrumented = _instrumented.Values.Sum(d => d.TotalSeconds);
+        SwitchOverhead = plain > 0 ? Math.Max(1.0, instrumented / plain) : 1.0;
+        return reached;
 
-        double plainTotal = passing.Sum(t => t.Duration.TotalSeconds);
-        await Task.WhenAll(chunks.Select((chunk, i) => TimeAsync(chunk, countImport: i == 0))).ConfigureAwait(false);
-        double measuredPlain = passing.Where(t => _instrumented.ContainsKey(t.TestId)).Sum(t => t.Duration.TotalSeconds);
-        double measuredInstrumented = _instrumented.Values.Sum(d => d.TotalSeconds);
-        SwitchOverhead = measuredPlain > 0 ? Math.Max(1.0, measuredInstrumented / measuredPlain) : 1.0;
-
-        async Task TimeAsync(List<string> chunk, bool countImport)
+        async Task<JsonElement?> TimeAsync(string[] chunk, bool countImport)
         {
             Worker worker = await StartWorkerAsync(cancellationToken, countImport).ConfigureAwait(false);
-            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(120, plainTotal * 20)));
-            try
-            {
-                string request = JsonSerializer.Serialize(new { mutant = -1, tests = chunk, times = true, counts = true });
-                await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
-                await worker.Process.StandardInput.FlushAsync(limit.Token).ConfigureAwait(false);
-                if (await worker.ReadAsync(limit.Token).ConfigureAwait(false) is not { } reply)
-                {
-                    worker.Stop();
-                    return;
-                }
+            string request = JsonSerializer.Serialize(new { mutant = -1, tests = chunk, times = true, counts = true });
+            return (await SendAsync(worker, request, limit, cancellationToken).ConfigureAwait(false)).Reply;
+        }
+    }
 
-                if (reply.TryGetProperty("counts", out JsonElement counts))
-                {
-                    lock (_calibratedCounts)
-                    {
-                        foreach (JsonProperty test in counts.EnumerateObject())
-                        {
-                            _calibratedCounts[test.Name] = Counts(test.Value);
-                        }
-                    }
-                }
+    /// <summary>The time a worker gets to time tests: twenty times what they take without the switches, but no less than <paramref name="least"/>.</summary>
+    internal static TimeSpan CalibrationLimit(TimeSpan least, double plainSeconds) => TimeSpan.FromSeconds(Math.Max(least.TotalSeconds, plainSeconds * 20));
 
-                if (reply.TryGetProperty("times", out JsonElement times))
-                {
-                    lock (_instrumented)
-                    {
-                        foreach (JsonProperty time in times.EnumerateObject())
-                        {
-                            _instrumented[time.Name] = TimeSpan.FromSeconds(time.Value.GetDouble());
-                        }
-                    }
-                }
-
-                _idle.Add(worker);
-            }
-            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+    /// <summary>
+    /// Sends a worker a request and waits for its reply. The worker is then free for the next one, or stopped when it
+    /// ran past the limit or ended without a reply (null).
+    /// </summary>
+    private async Task<(JsonElement? Reply, bool TimedOut)> SendAsync(Worker worker, string request, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(timeout);
+        JsonElement? reply = null;
+        try
+        {
+            await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
+            reply = await worker.ReadAsync(limit.Token).ConfigureAwait(false);
+            return (reply, false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return (null, true);
+        }
+        catch (IOException)
+        {
+            // It ended before it could read the request.
+            return (null, false);
+        }
+        finally
+        {
+            if (reply is null)
             {
                 worker.Stop();
+            }
+            else
+            {
+                _idle.Add(worker);
             }
         }
     }
@@ -313,17 +315,11 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// <summary>A limit for instrumented runs: the scheduler's limit plus what the switches add to these tests.</summary>
     private TimeSpan Scale(TimeSpan timeout, IReadOnlyList<string> testIds)
     {
-        if (_plain.Count == 0 || (_instrumented.Count == 0 && SwitchOverhead <= 1.0))
-        {
-            return timeout;
-        }
-
-        IEnumerable<string> ids = testIds.Count >= _testCount ? _plain.Keys : testIds;
         double extra = 0;
-        foreach (string id in ids)
+        foreach (string id in testIds)
         {
-            double plain = _plain.TryGetValue(id, out TimeSpan p) ? p.TotalSeconds : 0;
-            double instrumented = _instrumented.TryGetValue(id, out TimeSpan i) ? i.TotalSeconds : plain * SwitchOverhead;
+            double plain = _plain.GetValueOrDefault(id).TotalSeconds;
+            double instrumented = _instrumented.TryGetValue(id, out TimeSpan measured) ? measured.TotalSeconds : plain * SwitchOverhead;
             extra += Math.Max(0, instrumented - plain);
         }
 
@@ -348,7 +344,7 @@ public sealed partial class PythonTestRunner : ITestRunner
             return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
         }
 
-        if (hitLimit > 0 && (!testIds.All(_counted.Contains) || (!_staticCounted && _static.Contains(mutantId))))
+        if (!testIds.All(_counted.Contains) || (!_staticCounted && _static.Contains(mutantId)))
         {
             hitLimit = 0;
         }
@@ -361,42 +357,28 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         Worker worker = _idle.TryTake(out Worker? idle) ? idle : await StartWorkerAsync(cancellationToken).ConfigureAwait(false);
         long start = Stopwatch.GetTimestamp();
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(timeout);
-        try
+        string request = JsonSerializer.Serialize(new { mutant = mutantId, tests = testIds, hitLimit });
+        (JsonElement? reply, bool timedOut) = await SendAsync(worker, request, timeout, cancellationToken).ConfigureAwait(false);
+        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+        if (timedOut)
         {
-            string request = JsonSerializer.Serialize(new { mutant = mutantId, tests = testIds, hitLimit });
-            await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
-            await worker.Process.StandardInput.FlushAsync(limit.Token).ConfigureAwait(false);
-            JsonElement? reply = await worker.ReadAsync(limit.Token).ConfigureAwait(false);
-            TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
-            if (reply is not { } message)
-            {
-                // The worker died: the mutant crashed or exited the interpreter.
-                worker.Stop();
-                return new MutantRunResult(MutantStatus.Killed, null, elapsed);
-            }
-
-            _idle.Add(worker);
-            if (message.TryGetProperty("hitLimit", out JsonElement limited) && limited.ValueKind == JsonValueKind.True)
-            {
-                return new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
-            }
-
-            return message.GetProperty("killed").GetBoolean()
-                ? new MutantRunResult(MutantStatus.Killed, message.GetProperty("test").GetString(), elapsed)
-                : new MutantRunResult(MutantStatus.Survived, null, elapsed);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            worker.Stop();
             return new MutantRunResult(MutantStatus.Timeout, null, timeout);
         }
-        catch (IOException)
+
+        if (reply is not { } message)
         {
-            worker.Stop();
-            return new MutantRunResult(MutantStatus.Killed, null, Stopwatch.GetElapsedTime(start));
+            // The worker died: the mutant crashed or exited the interpreter.
+            return new MutantRunResult(MutantStatus.Killed, null, elapsed);
         }
+
+        if (message.GetProperty("hitLimit").GetBoolean())
+        {
+            return new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
+        }
+
+        return message.GetProperty("killed").GetBoolean()
+            ? new MutantRunResult(MutantStatus.Killed, message.GetProperty("test").GetString(), elapsed)
+            : new MutantRunResult(MutantStatus.Survived, null, elapsed);
     }
 
     /// <summary>Runs a mutant's tests in a pytest process of its own, with the mutant active from the start.</summary>
@@ -452,14 +434,8 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         foreach ((string name, string? value) in Environment())
         {
-            if (value is null)
-            {
-                info.Environment.Remove(name);
-            }
-            else
-            {
-                info.Environment[name] = value;
-            }
+            // Null leaves the variable out.
+            info.Environment[name] = value;
         }
 
         info.Environment["MUTATE_WORKER"] = "1";
@@ -469,7 +445,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         }
 
         Interlocked.Increment(ref _processes);
-        var worker = new Worker(Process.Start(info) ?? throw new PythonRunFailedException("Could not start Python."));
+        var worker = new Worker(Process.Start(info)!);
         _all.Add(worker);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(_options.StartTimeout);
@@ -483,13 +459,14 @@ public sealed partial class PythonTestRunner : ITestRunner
             ready = null;
         }
 
-        if (ready is null || !ready.Value.TryGetProperty("ready", out _))
+        if (ready is not { } message)
         {
             worker.Stop();
-            throw new PythonRunFailedException($"A pytest worker did not start: {Tail(worker.Log)}");
+            OutputTail log = await worker.Log.WaitAsync(cancellationToken).ConfigureAwait(false);
+            throw new PythonRunFailedException($"A pytest worker did not start: {Tail(log.ToString())}");
         }
 
-        if (countImport && ready.Value.TryGetProperty("counts", out JsonElement counts))
+        if (message.TryGetProperty("counts", out JsonElement counts))
         {
             _importCounts = Counts(counts);
         }
@@ -509,11 +486,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     }
 
     /// <summary>The file part of a pytest node id (<c>tests/test_calc.py::TestX::test_y</c>), relative to the rootdir.</summary>
-    internal static string TestFile(string nodeId)
-    {
-        int separator = nodeId.IndexOf("::", StringComparison.Ordinal);
-        return separator < 0 ? nodeId : nodeId[..separator];
-    }
+    internal static string TestFile(string nodeId) => nodeId.Split("::", 2)[0];
 
     /// <summary>
     /// A hash of a test file's text, so a cached verdict is reused only while the file that declares the test is
@@ -523,7 +496,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     {
         try
         {
-            return File.Exists(file) ? ResultCache.HashText(File.ReadAllText(file)) : null;
+            return ResultCache.HashText(File.ReadAllText(file));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -543,72 +516,51 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// <summary>A pytest process that collected the tests once and runs mutants on request.</summary>
     private sealed class Worker
     {
-        private readonly StringBuilder _log = new();
+        private readonly OutputTail _log = new();
 
         public Worker(Process process)
         {
             Process = process;
-            Process.ErrorDataReceived += (_, e) =>
-            {
-                lock (_log)
-                {
-                    if (e.Data is not null && _log.Length < 100_000)
-                    {
-                        _log.AppendLine(e.Data);
-                    }
-                }
-            };
-            Process.BeginErrorReadLine();
+            Log = ReadErrorsAsync();
         }
 
         public Process Process { get; }
 
-        public string Log
+        /// <summary>The last lines it wrote, besides the plugin's messages; complete once it has ended.</summary>
+        public Task<OutputTail> Log { get; }
+
+        private async Task<OutputTail> ReadErrorsAsync()
         {
-            get
+            while (await Process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)
             {
-                lock (_log)
-                {
-                    return _log.ToString();
-                }
+                _log.Add(line);
             }
+
+            return _log;
         }
 
         /// <summary>The next message from the plugin, or null when the process ended.</summary>
         public async Task<JsonElement?> ReadAsync(CancellationToken cancellationToken)
         {
-            while (true)
+            while (await Process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
             {
-                string? line = await Process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false);
-                if (line is null)
-                {
-                    return null;
-                }
-
                 if (line.StartsWith(Mark, StringComparison.Ordinal))
                 {
-                    using JsonDocument document = JsonDocument.Parse(line[Mark.Length..]);
-                    return document.RootElement.Clone();
+                    return JsonSerializer.Deserialize<JsonElement>(line[Mark.Length..]);
                 }
 
-                lock (_log)
-                {
-                    if (_log.Length < 100_000)
-                    {
-                        _log.AppendLine(line);
-                    }
-                }
+                _log.Add(line);
             }
+
+            return null;
         }
 
+        /// <summary>Kills the process and everything it started; nothing happens when it ended already.</summary>
         public void Stop()
         {
             try
             {
-                if (!Process.HasExited)
-                {
-                    Process.Kill(entireProcessTree: true);
-                }
+                Process.Kill(entireProcessTree: true);
             }
             catch (InvalidOperationException)
             {

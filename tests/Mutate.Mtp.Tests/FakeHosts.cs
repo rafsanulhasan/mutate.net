@@ -1,0 +1,247 @@
+using System.Collections.Concurrent;
+using System.IO.MemoryMappedFiles;
+using System.Text.Json;
+
+namespace MutateNet.Mtp.Tests;
+
+/// <summary>A test of a <see cref="FakeHost"/>: the mutants it reaches, how often, and how it ends.</summary>
+internal sealed record FakeTest(string Id, Dictionary<int, int>? Reaches = null, Func<FakeHost, TestOutcome?>? Runs = null)
+{
+    public DiscoveredTest Discovered { get; init; } = new(Id, Id);
+
+    public TimeSpan Duration { get; init; } = TimeSpan.FromMilliseconds(1);
+
+    public string? Message { get; init; }
+
+    /// <summary>A test that fails when <paramref name="mutant"/> is active.</summary>
+    public static FakeTest Kills(string id, int mutant, int hits = 1) =>
+        new(id, new() { [mutant] = hits }, host => host.ActiveMutant == mutant ? TestOutcome.Failed : TestOutcome.Passed);
+}
+
+/// <summary>A host in this process: it runs <see cref="FakeTest"/>s and writes their hits to its control page.</summary>
+internal sealed class FakeHost : TestHost
+{
+    private readonly MemoryMappedFile _file;
+    private readonly MemoryMappedViewAccessor _view;
+    private readonly IReadOnlyList<FakeTest> _tests;
+
+    public FakeHost(ControlPage page, string application, int processId, IReadOnlyList<FakeTest> tests)
+        : base(page, application)
+    {
+        _file = MemoryMappedFile.CreateFromFile(
+            new FileStream(page.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete), null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
+        _view = _file.CreateViewAccessor();
+        ProcessId = processId;
+        _tests = tests;
+        MutantAtStart = ActiveMutant;
+    }
+
+    public override int ProcessId { get; }
+
+    public bool Killed { get; private set; }
+
+    public bool Disposed { get; private set; }
+
+    public int MutantAtStart { get; }
+
+    public int ActiveMutant => _view.ReadInt32(4);
+
+    public int HitLimit => _view.ReadInt32(16);
+
+    public bool Captures => _view.ReadInt32(8) != 0;
+
+    public int Discoveries { get; private set; }
+
+    public int Disposals { get; private set; }
+
+    /// <summary>True when a run goes on although it was given up.</summary>
+    public bool IgnoresCancellation { get; set; }
+
+    /// <summary>What this host carries over from one test to the next.</summary>
+    public HashSet<string> State { get; } = [];
+
+    /// <summary>The runs so far: the active mutant, the tests, and whether they stop at the first failure.</summary>
+    public List<(int Mutant, string Tests, bool Stops)> Runs { get; } = [];
+
+    /// <summary>Called before each run; may throw, or wait for ever.</summary>
+    public Func<FakeHost, Task> BeforeRun { get; set; } = _ => Task.CompletedTask;
+
+    public Func<FakeHost, Task> AfterEachTest { get; set; } = _ => Task.CompletedTask;
+
+    public Func<FakeHost, Task> BeforeDiscovery { get; set; } = _ => Task.CompletedTask;
+
+    /// <summary>False when the host cannot be used again after a stopped run.</summary>
+    public bool Stoppable { get; set; } = true;
+
+    public int StopRequests { get; private set; }
+
+    public int? MutantWhenStopped { get; private set; }
+
+    public override async Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
+    {
+        Discoveries++;
+        await BeforeDiscovery(this);
+        return [.. _tests.Select(t => t.Discovered)];
+    }
+
+    private protected override async Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
+    {
+        Runs.Add((ActiveMutant, string.Join(',', testIds), stopAtFirstFailure));
+        await BeforeRun(this).WaitAsync(IgnoresCancellation ? CancellationToken.None : cancellationToken);
+        foreach (string id in testIds)
+        {
+            FakeTest test = _tests.Single(t => t.Id == id);
+            foreach ((int mutant, int hits) in test.Reaches ?? [])
+            {
+                Hit(mutant, hits);
+            }
+
+            if ((test.Runs is null ? TestOutcome.Passed : test.Runs(this)) is { } outcome)
+            {
+                run.Add(new TestResult(id, outcome, test.Duration, test.Message));
+            }
+
+            await AfterEachTest(this);
+        }
+    }
+
+    private protected override Task StopRunAsync(Task run, CancellationToken cancellationToken)
+    {
+        StopRequests++;
+        MutantWhenStopped = ActiveMutant;
+        IsReusable = Stoppable;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Code of <paramref name="mutant"/> runs, as the runtime in a mutated assembly records it.</summary>
+    public void Hit(int mutant, int times)
+    {
+        if (_view.ReadInt32(8) == 1)
+        {
+            long offset = 32 + (4L * mutant);
+            _view.Write(offset, _view.ReadInt32(offset) + times);
+        }
+    }
+
+    /// <summary>The active mutant went past its hit limit.</summary>
+    public void ReachHitLimit() => _view.Write(24, 1);
+
+    public override async Task KillAsync()
+    {
+        Killed = true;
+        await DisposeAsync();
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        Disposed = true;
+        Disposals++;
+        _view.Dispose();
+        _file.Dispose();
+        Page.Dispose();
+        return ValueTask.CompletedTask;
+    }
+}
+
+/// <summary>Starts <see cref="FakeHost"/>s that all have the same tests.</summary>
+internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
+{
+    private readonly Lock _lock = new();
+
+    public List<FakeHost> Hosts { get; } = [];
+
+    /// <summary>What was asked for: the platform and the application.</summary>
+    public List<string> Starts { get; } = [];
+
+    public bool IsVsTest { get; set; }
+
+    public bool HasVsTest { get; set; }
+
+    /// <summary>True when a start on Microsoft.Testing.Platform fails, by the number of the start (from 1).</summary>
+    public Func<int, bool> MtpFails { get; set; } = _ => false;
+
+    /// <summary>Called for each host before it is handed out.</summary>
+    public Action<FakeHost> Configure { get; set; } = _ => { };
+
+    /// <summary>What a start on Microsoft.Testing.Platform waits for.</summary>
+    public Task StartsAfter { get; set; } = Task.CompletedTask;
+
+    public Func<int, TimeSpan?> Cpu { get; set; } = _ => TimeSpan.Zero;
+
+    public ConcurrentDictionary<string, JsonElement>? VsTestCases { get; private set; }
+
+    public bool IsVsTestProject(string testApplication)
+    {
+        Assert.True(File.Exists(testApplication));
+        return IsVsTest;
+    }
+
+    public bool HasVsTestHost(string testApplication) => HasVsTest;
+
+    public TimeSpan? CpuTime(int processId) => Cpu(processId);
+
+    public async Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, CancellationToken cancellationToken)
+    {
+        await StartsAfter;
+        return await Start("mtp", testApplication, page, MtpFails);
+    }
+
+    public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
+    {
+        Assert.Same(VsTestCases ??= testCases, testCases);
+        return Start("vstest", testApplication, page, _ => false);
+    }
+
+    private Task<TestHost> Start(string platform, string testApplication, ControlPage page, Func<int, bool> fails)
+    {
+        lock (_lock)
+        {
+            Starts.Add($"{platform} {Path.GetFileName(testApplication)}");
+            if (fails(Starts.Count))
+            {
+                page.Dispose();
+                return Task.FromException<TestHost>(new HostFailedException("no start"));
+            }
+
+            var host = new FakeHost(page, testApplication, processId: 100 + Hosts.Count + 1, tests);
+            Configure(host);
+            Hosts.Add(host);
+            return Task.FromResult<TestHost>(host);
+        }
+    }
+}
+
+/// <summary>A clock that goes on by the same step each time it is read.</summary>
+internal sealed class SteppingTime(TimeSpan step) : TimeProvider
+{
+    private long _now = TimeSpan.TicksPerDay;
+
+    public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+    public override long GetTimestamp() => Interlocked.Add(ref _now, step.Ticks);
+}
+
+/// <summary>A test project's output as the runners see it: the test application and the project under test, and the mutated copy of that.</summary>
+internal sealed class FakeOutput : IDisposable
+{
+    public FakeOutput()
+    {
+        Directory.CreateDirectory(Output);
+        Directory.CreateDirectory(Path.Combine(Root, "mutated"));
+        File.WriteAllText(Application, "tests");
+        File.WriteAllText(Path.Combine(Output, "Shop.dll"), "original");
+        File.WriteAllText(Mutated, "mutated");
+    }
+
+    public string Root { get; } = Directory.CreateTempSubdirectory("mutate-output-").FullName;
+
+    public string Output => Path.Combine(Root, "bin");
+
+    public string Application => Path.Combine(Output, "Shop.Tests.dll");
+
+    public string Mutated => Path.Combine(Root, "mutated", "Shop.dll");
+
+    public string Work => Path.Combine(Root, "work");
+
+    public void Dispose() => TestSandbox.TryDeleteDirectory(Root);
+}

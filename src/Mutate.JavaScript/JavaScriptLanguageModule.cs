@@ -110,7 +110,8 @@ public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModul
         foreach (JsonElement m in rootElement.GetProperty("mutants").EnumerateArray())
         {
             JsonElement location = m.GetProperty("location");
-            MutantStatus status = Enum.TryParse(m.GetProperty("status").GetString(), out MutantStatus s) ? s : MutantStatus.Pending;
+            // Pending, the default, when the engine says something new.
+            _ = Enum.TryParse(m.GetProperty("status").GetString(), out MutantStatus status);
             mutants.Add(new Mutant
             {
                 Id = m.GetProperty("id").GetInt32(),

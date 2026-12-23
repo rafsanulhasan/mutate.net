@@ -1,0 +1,187 @@
+%PDF-1.7
+%\xc3\xa2\xc3\xa3\xc3\x8f\xc3\x93
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (en) /ViewerPreferences << /DisplayDocTitle true >> /Outlines 11 0 R /PageMode /UseOutlines >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 2 /Kids [7 0 R 9 0 R] >>
+endobj
+3 0 obj
+<< /Title <FEFF004D00750074006100740069006F006E0020007200650070006F00720074003A00200041002000700072006F006A00650063007400200077006900740068002000610020006E0061006D00650020006F0066002000570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057005700570057> /Producer <FEFF006D00750074006100740065002E006E0065007400200031002E0032002E0033> /CreationDate (D:20260304003016Z) >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F0 4 0 R /F1 5 0 R /F2 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length ... /Filter /FlateDecode >>
+stream
+BT 0.122 0.137 0.157 rg /F1 20 Tf 48 779.89 Td (Mutation report) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10 Tf 48 749.39 Td (A project with a name of) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10 Tf 48 735.89 Td (WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10 Tf 48 722.39 Td (WWWWWWWWWWWWWWWWWWWWWWWWWWWW) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 48 705.89 Td (mutate.net 1.2.3 \267 2026-03-04 00:30 UTC \267 1.0 s) Tj ET
+BT 0.812 0.133 0.18 rg /F1 24 Tf 48 675.89 Td (0.0%) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 48 661.89 Td (Mutation score) Tj ET
+BT 0.812 0.133 0.18 rg /F1 24 Tf 214.43 675.89 Td (0.0%) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 214.43 661.89 Td (Covered code) Tj ET
+BT 0.122 0.137 0.157 rg /F1 24 Tf 380.85 675.89 Td (3) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 380.85 661.89 Td (Mutants) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 630.89 Td (Score bad: below low 60%. Thresholds: high 80% \267 low 60% \267 break off.) Tj ET
+0.812 0.133 0.18 rg 48 606.89 499.28 14 re f
+0.102 0.498 0.216 rg 48 589.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 60 590.89 Td (Killed 0 \(0%\)) Tj ET
+0.812 0.133 0.18 rg 125.01 589.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 137.01 590.89 Td (Survived 3 \(100.0%\)) Tj ET
+0.431 0.467 0.506 rg 232.54 589.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 244.54 590.89 Td (No coverage 0 \(0%\)) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 559.89 Td (Not counted as mutants: Timeout 0 \267 Hit limit 0 \267 Compile error 0.) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 542.89 Td (A project with a name of) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 529.89 Td (WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 516.89 Td (WWWWWWWWWWWWWWWWWWWWWWWWW failed: One line.) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 503.89 Td (Another line, of words that need more than the width of the page, so that it is broken where there is a space between) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 490.89 Td (two of them.) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 477.89 Td (mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 464.89 Td (mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 451.89 Td (mmmmmmmmmmmmmmmmmmmmmmmm) Tj ET
+BT 0.122 0.137 0.157 rg /F1 14 Tf 48 417.89 Td (Files) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10 Tf 48 397.89 Td (A project with a name of WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\205) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 48 380.89 Td (File) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 284 380.89 Td (Outcomes) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 395.1 380.89 Td (Score) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 440.44 380.89 Td (Killed) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 469.88 380.89 Td (Survived) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 380.89 Td (Uncovered) Tj ET
+0.847 0.847 0.831 rg 48 376.29 499.28 0.6 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 48 363.89 Td (Calc.cs) Tj ET
+0.812 0.133 0.18 rg 284 362.89 92 8 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 395.49 363.89 Td (0.0%) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 455 363.89 Td (0) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 496 363.89 Td (3) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 542.28 363.89 Td (0) Tj ET
+BT 0.122 0.137 0.157 rg /F1 14 Tf 48 324.89 Td (Undetected mutants \(3\)) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9.5 Tf 48 305.89 Td (No test failed with these changes \(survived\), or no test runs the code \(no coverage\).) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10.5 Tf 48 279.89 Td (Calc.cs) Tj ET
+0.847 0.847 0.831 rg 48 274.29 499.28 0.6 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 48 257.89 Td (Survived) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 257.89 Td (line 1 \267 rel.lt-to-le) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 257.89 Td (#1) Tj ET
+1 0.922 0.914 rg 48 241.39 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 244.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 244.39 Td (012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012) Tj ET
+0.855 0.984 0.882 rg 48 218.39 499.28 23 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 232.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 232.89 Td (012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 221.39 Td (!) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 48 30 Td (Mutation report: A project with a name of WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\205) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 531.71 30 Td (1 / 2) Tj ET
+
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F0 4 0 R /F1 5 0 R /F2 6 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length ... /Filter /FlateDecode >>
+stream
+BT 0.396 0.427 0.463 rg /F0 9 Tf 48 783.89 Td (Calc.cs \(continued\)) Tj ET
+BT 0.812 0.133 0.18 rg /F1 9 Tf 48 766.89 Td (Survived) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 766.89 Td (line 2 \267 rel.lt-to-le) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 766.89 Td (#2) Tj ET
+1 0.922 0.914 rg 48 623.89 499.28 138 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 753.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 753.39 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 741.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 741.89 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 730.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 730.39 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 718.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 718.89 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 707.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 707.39 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 695.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 695.89 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 684.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 684.39 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 672.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 672.89 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 661.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 661.39 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 649.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 649.89 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 638.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 638.39 Td (x\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 626.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 626.89 Td (x\(\);) Tj ET
+0.855 0.984 0.882 rg 48 485.89 499.28 138 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 615.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 615.39 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 603.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 603.89 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 592.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 592.39 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 580.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 580.89 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 569.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 569.39 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 557.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 557.89 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 546.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 546.39 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 534.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 534.89 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 523.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 523.39 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 511.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 511.89 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 500.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 500.39 Td (y\(\);) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 488.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 488.89 Td (... \(cut; the HTML report shows all of it\)) Tj ET
+BT 0.812 0.133 0.18 rg /F1 9 Tf 48 468.89 Td (Survived) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 468.89 Td (line 3 \267 rel.lt-to-le) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 468.89 Td (#3) Tj ET
+1 0.922 0.914 rg 48 429.39 499.28 34.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 455.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 455.39 Td (012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 443.89 Td (012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 432.39 Td (01234) Tj ET
+0.855 0.984 0.882 rg 48 417.89 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 420.89 Td (+) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 48 30 Td (Mutation report: A project with a name of WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW\205) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 531.71 30 Td (2 / 2) Tj ET
+
+endstream
+endobj
+11 0 obj
+<< /Type /Outlines /First 12 0 R /Last 14 0 R /Count 3 >>
+endobj
+12 0 obj
+<< /Title <FEFF00530075006D006D006100720079> /Dest [7 0 R /XYZ 0 841.89 null] /Parent 11 0 R /Next 13 0 R >>
+endobj
+13 0 obj
+<< /Title <FEFF00460069006C00650073> /Dest [7 0 R /XYZ 0 437.89 null] /Parent 11 0 R /Prev 12 0 R /Next 14 0 R >>
+endobj
+14 0 obj
+<< /Title <FEFF0055006E006400650074006500630074006500640020006D007500740061006E007400730020002800330029> /Dest [7 0 R /XYZ 0 344.89 null] /Parent 11 0 R /Prev 13 0 R /First 15 0 R /Last 15 0 R /Count -1 >>
+endobj
+15 0 obj
+<< /Title <FEFF00430061006C0063002E00630073> /Dest [7 0 R /XYZ 0 295.89 null] /Parent 14 0 R >>
+endobj
+15 offsets
+xref
+0 16
+0000000000 65535 f 
+trailer
+<< /Size 16 /Root 1 0 R /Info 3 0 R >>
+startxref
+...
+%%EOF

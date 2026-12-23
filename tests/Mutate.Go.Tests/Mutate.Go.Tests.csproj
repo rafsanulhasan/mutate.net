@@ -12,6 +12,9 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Go\Mutate.Go.csproj" />
   </ItemGroup>
 </Project>

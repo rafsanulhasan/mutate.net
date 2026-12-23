@@ -41,14 +41,7 @@ public static class ProcessRunner
         {
             foreach ((string name, string? value) in environment)
             {
-                if (value is null)
-                {
-                    info.Environment.Remove(name);
-                }
-                else
-                {
-                    info.Environment[name] = value;
-                }
+                info.Environment[name] = value; // null leaves the variable out
             }
         }
 
@@ -56,7 +49,7 @@ public static class ProcessRunner
         Process process;
         try
         {
-            process = Process.Start(info) ?? throw new InvalidOperationException($"Could not start {fileName}.");
+            process = Process.Start(info)!; // null only for a document the shell opens
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
@@ -84,10 +77,6 @@ public static class ProcessRunner
                 Stop(process);
                 cancellationToken.ThrowIfCancellationRequested();
                 timedOut = true;
-            }
-
-            if (timedOut)
-            {
                 await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
             }
 

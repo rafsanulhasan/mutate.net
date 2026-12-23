@@ -34,11 +34,14 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
     /// <paramref name="analysis"/> is <see cref="Rust"/>, <see cref="Babel"/> or null; null takes the Rust engine
     /// when one is found and Babel otherwise. <see cref="CoreVariable"/> overrides it.
     /// </summary>
-    public static NodeEngine Locate(string? analysis = null) =>
-        LocateScript() with { CorePath = LocateCore(analysis, Environment.GetEnvironmentVariable(CoreVariable)) };
+    public static NodeEngine Locate(string? analysis = null) => Locate(analysis, Environment.GetEnvironmentVariable, AppContext.BaseDirectory);
+
+    /// <summary><see cref="Locate(string?)"/> with the given environment and tool folder.</summary>
+    internal static NodeEngine Locate(string? analysis, Func<string, string?> variable, string toolDirectory) =>
+        LocateScript(variable, toolDirectory) with { CorePath = LocateCore(analysis, variable(CoreVariable), toolDirectory) };
 
     /// <summary>The Rust engine binary to use, or null for Babel. <paramref name="configured"/> is <see cref="CoreVariable"/>'s value.</summary>
-    internal static string? LocateCore(string? analysis, string? configured)
+    internal static string? LocateCore(string? analysis, string? configured, string toolDirectory)
     {
         if (analysis is not (null or Rust or Babel))
         {
@@ -62,23 +65,23 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
             return null;
         }
 
-        string? found = FindCore();
+        string? found = FindCore(toolDirectory);
         return found is null && analysis == Rust
             ? throw new InvalidOperationException($"The Rust JavaScript engine is not built for {RuntimeInformation.RuntimeIdentifier}. Use --js-engine babel, or set {CoreVariable} to a mutate-js-core binary.")
             : found;
     }
 
     /// <summary>The bundled binary for this platform, or the one cargo built in a source checkout.</summary>
-    private static string? FindCore()
+    private static string? FindCore(string toolDirectory)
     {
-        string name = OperatingSystem.IsWindows() ? "mutate-js-core.exe" : "mutate-js-core";
-        string? bundled = NativeBinaries.Bundled("js", name);
+        string name = Platform.Executable("mutate-js-core", OperatingSystem.IsWindows());
+        string? bundled = NativeBinaries.Bundled("js", name, toolDirectory);
         if (bundled is not null)
         {
             return bundled;
         }
 
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (DirectoryInfo? directory = new(toolDirectory); directory is not null; directory = directory.Parent)
         {
             string built = Path.Combine(directory.FullName, "rust", "mutate-js-core", "target", "release", name);
             if (File.Exists(built))
@@ -90,24 +93,24 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
         return null;
     }
 
-    private static NodeEngine LocateScript()
+    private static NodeEngine LocateScript(Func<string, string?> variable, string toolDirectory)
     {
-        string node = Environment.GetEnvironmentVariable("MUTATE_NODE") is { Length: > 0 } n ? n : "node";
-        if (Environment.GetEnvironmentVariable("MUTATE_JS_ENGINE") is { Length: > 0 } configured)
+        string node = variable("MUTATE_NODE") is { Length: > 0 } n ? n : "node";
+        if (variable("MUTATE_JS_ENGINE") is { Length: > 0 } configured)
         {
             return File.Exists(configured)
                 ? new NodeEngine(node, Path.GetFullPath(configured))
                 : throw new InvalidOperationException($"MUTATE_JS_ENGINE points to {configured}, which does not exist.");
         }
 
-        string bundled = Path.Combine(AppContext.BaseDirectory, "js", "mutate-js.mjs");
+        string bundled = Path.Combine(toolDirectory, "js", "mutate-js.mjs");
         if (File.Exists(bundled))
         {
             return new NodeEngine(node, bundled);
         }
 
         // A source checkout: walk up to the repository's js/ folder.
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (DirectoryInfo? directory = new(toolDirectory); directory is not null; directory = directory.Parent)
         {
             string source = Path.Combine(directory.FullName, "js", "src", "cli.mjs");
             if (File.Exists(source) && Directory.Exists(Path.Combine(directory.FullName, "js", "node_modules")))
@@ -185,7 +188,7 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
         string output = await stdout.ConfigureAwait(false);
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"mutate-js {string.Join(' ', info.ArgumentList.Skip(1).Take(1))} failed: {(await stderr.ConfigureAwait(false)).Trim()}");
+            throw new InvalidOperationException($"mutate-js {info.ArgumentList[1]} failed: {(await stderr.ConfigureAwait(false)).Trim()}");
         }
 
         return output;
@@ -196,7 +199,7 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
     {
         try
         {
-            return Process.Start(info) ?? throw new InvalidOperationException($"Could not start {info.FileName}.");
+            return Process.Start(info)!;
         }
         catch (System.ComponentModel.Win32Exception ex)
         {

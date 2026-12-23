@@ -81,7 +81,7 @@ public sealed partial class RustTestRunner : ITestRunner
             // The last line of each thread and mutant holds the thread's count (a line per power of two and one when
             // the thread ends): keep the highest, then add up the threads.
             var counts = new Dictionary<(string Thread, string Serial, int Id), long>();
-            foreach (string file in Directory.EnumerateFiles(coverage, "*.txt"))
+            foreach (string file in Directory.EnumerateFiles(coverage))
             {
                 foreach (string line in await File.ReadAllLinesAsync(file, cancellationToken).ConfigureAwait(false))
                 {

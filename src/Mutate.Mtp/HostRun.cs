@@ -28,7 +28,7 @@ internal sealed class HostRun(IEnumerable<string> testIds, Stopwatch watch)
     public Task Failed => _failed.Task;
 
     /// <summary>When the last result arrived, on the run's clock; zero before the first.</summary>
-    public TimeSpan LastResult => TimeSpan.FromTicks(Interlocked.Read(ref _lastResult));
+    public TimeSpan LastResult => TimeSpan.FromTicks(Volatile.Read(ref _lastResult));
 
     /// <summary>The tests that reported a final state so far.</summary>
     public IReadOnlyList<TestResult> Results => [.. _results.Values];
@@ -80,7 +80,7 @@ internal sealed class HostRun(IEnumerable<string> testIds, Stopwatch watch)
 
         _results.AddOrUpdate(result.Id, result, (_, earlier) =>
             (earlier.Outcome == TestOutcome.Failed ? earlier : result) with { Duration = earlier.Duration + result.Duration });
-        Interlocked.Exchange(ref _lastResult, watch.Elapsed.Ticks);
+        Volatile.Write(ref _lastResult, watch.Elapsed.Ticks);
         if (result.Outcome == TestOutcome.Failed)
         {
             _failed.TrySetResult();

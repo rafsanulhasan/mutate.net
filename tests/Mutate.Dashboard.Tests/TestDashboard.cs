@@ -1,7 +1,11 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using MutateNet.Core;
 
 namespace MutateNet.Dashboard.Tests;
@@ -15,8 +19,9 @@ internal sealed class TestDashboard : IAsyncDisposable
 
     private readonly string _directory;
 
-    private TestDashboard(WebApplication app, string directory)
+    private TestDashboard(WebApplication app, string directory, ConcurrentQueue<string> logged)
     {
+        Logged = logged;
         App = app;
         _directory = directory;
         Client = app.GetTestClient();
@@ -26,7 +31,13 @@ internal sealed class TestDashboard : IAsyncDisposable
 
     public HttpClient Client { get; }
 
-    public static async Task<TestDashboard> StartAsync(bool withKeys = true)
+    /// <summary>What the dashboard logged under its own names, as "Level: message".</summary>
+    public ConcurrentQueue<string> Logged { get; }
+
+    /// <summary>The database file, to look into or fill directly.</summary>
+    public string Database => Path.Combine(_directory, "dashboard.db");
+
+    public static async Task<TestDashboard> StartAsync(bool withKeys = true, params (string Name, string Value)[] options)
     {
         string directory = Path.Combine(Path.GetTempPath(), "mutate-dashboard-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -43,10 +54,35 @@ internal sealed class TestDashboard : IAsyncDisposable
             settings["Dashboard:ProjectApiKeys:0:Key"] = ApiKeyValidator.HashForConfig(ProjectKey);
         }
 
+        foreach ((string name, string value) in options)
+        {
+            settings[name] = value;
+        }
+
         builder.Configuration.AddInMemoryCollection(settings);
+        var logged = new ConcurrentQueue<string>();
+        builder.Logging.ClearProviders().AddProvider(new Recorder(logged));
         WebApplication app = await DashboardApp.BuildAsync(builder);
         await app.StartAsync();
-        return new TestDashboard(app, directory);
+        return new TestDashboard(app, directory, logged);
+    }
+
+    /// <summary>Uploads a report with the global key and returns its JSON as sent.</summary>
+    public async Task<string> UploadAsync(string path, MutationReport report, IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? sources = null)
+    {
+        byte[] body = ReportUploadDocument.ToUtf8Bytes(report, sources);
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/api/reports/" + path) { Content = new ByteArrayContent(body) };
+        request.Headers.Add(DashboardApp.ApiKeyHeader, GlobalKey);
+        using HttpResponseMessage response = await Client.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        return Encoding.UTF8.GetString(body);
+    }
+
+    /// <summary>The status and the text of an answer.</summary>
+    public async Task<(HttpStatusCode Status, string Text)> GetAsync(string path)
+    {
+        using HttpResponseMessage response = await Client.GetAsync(path);
+        return (response.StatusCode, await response.Content.ReadAsStringAsync());
     }
 
     public async ValueTask DisposeAsync()
@@ -95,5 +131,23 @@ internal sealed class TestDashboard : IAsyncDisposable
             Projects = [new ReportProject("Calc", projectPath, "csharp", null, [], [new ReportFile("Calc.cs", mutants)])],
             Score = MutationScore.From(mutants),
         };
+    }
+
+    private sealed class Recorder(ConcurrentQueue<string> logged) : ILoggerProvider, ILogger
+    {
+        public ILogger CreateLogger(string categoryName) =>
+            categoryName.StartsWith("Microsoft", StringComparison.Ordinal) ? Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance : this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            logged.Enqueue($"{logLevel}: {formatter(state, exception)}");
+
+        public void Dispose()
+        {
+        }
     }
 }
