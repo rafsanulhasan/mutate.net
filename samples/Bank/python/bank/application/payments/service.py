@@ -1,0 +1,165 @@
+"""Quotes, opens and services Payments contracts."""
+
+from collections import Counter
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from uuid import UUID, uuid4
+
+from bank.application.abstractions import (
+    AccountRepository,
+    Clock,
+    ContractRepository,
+    CustomerRepository,
+    Ledger,
+    MonthEndParticipant,
+    MonthEndResult,
+    NotificationSender,
+    ProductContract,
+)
+from bank.application.payments.calculator import PaymentsCalculator
+from bank.application.payments.validator import PaymentsValidator
+from bank.application.validation import Decision, ProductRequest, RiskSignals
+from bank.domain.accounts import Account, AccountStatus, EntryKind, LedgerEntry
+from bank.domain.customers import ProductTier
+from bank.domain.formatting import fixed, percent
+from bank.domain.products import payments_policy
+from bank.domain.results import Error, Result
+
+PRODUCT_CODE = "PAY8"
+
+
+@dataclass(frozen=True)
+class PaymentsQuote:
+    customer_id: UUID
+    amount: Decimal
+    term_months: int
+    rate: Decimal
+    monthly_amount: Decimal
+    tier: ProductTier
+    manual_review: bool
+
+
+class PaymentsService(MonthEndParticipant):
+    def __init__(
+        self,
+        customers: CustomerRepository,
+        accounts: AccountRepository,
+        ledger: Ledger,
+        stores: Sequence[ContractRepository],
+        calculator: PaymentsCalculator,
+        validator: PaymentsValidator,
+        notifications: NotificationSender,
+        clock: Clock,
+    ) -> None:
+        self._customers = customers
+        self._accounts = accounts
+        self._ledger = ledger
+        (self._store,) = (s for s in stores if s.product == PRODUCT_CODE)
+        self._calculator = calculator
+        self._validator = validator
+        self._notifications = notifications
+        self._clock = clock
+
+    @property
+    def product(self) -> str:
+        return PRODUCT_CODE
+
+    def quote(self, request: ProductRequest) -> Result[PaymentsQuote]:
+        errors = self._validator.validate(request)
+        if len(errors) > 0:
+            return Result.fail(*errors)
+        customer = self._customers.get(request.customer_id)
+        if customer is None:
+            return Result.fail(Error.not_found("customer"))
+        if not payments_policy.is_eligible(customer, self._clock.today):
+            return Result.fail(Error("customer.notEligible", "The customer may not hold this product."))
+        tier = payments_policy.tier_for(customer, request.amount)
+        review = payments_policy.needs_manual_review(customer, request.amount)
+        held = self._accounts.by_customer(customer.id)
+        age_days = 0 if len(held) == 0 else max((self._clock.today - a.opened_on).days for a in held)
+        signals = RiskSignals(request.amount, customer.country != "NL", len(held) == 0, 0, age_days)
+        score = self._calculator.score(signals)
+        decision = self._calculator.decide(score)
+        if decision == Decision.BLOCK:
+            return Result.fail(Error("risk.blocked", f"Blocked with a score of {score}."))
+        fee = self._calculator.fee(request.amount, customer.country != "NL")
+        return Result.ok(
+            PaymentsQuote(
+                customer.id,
+                request.amount,
+                request.term_months,
+                Decimal(score) / 100,
+                fee,
+                tier,
+                review or decision == Decision.REVIEW,
+            )
+        )
+
+    def open(self, request: ProductRequest) -> Result[ProductContract]:
+        quote = self.quote(request)
+        if not quote.is_success:
+            return Result.fail(*quote.errors)
+        q = quote.value
+        if q.manual_review:
+            return Result.fail(Error("review.required", "The request needs a manual review."))
+        account = Account(uuid4(), request.customer_id, PRODUCT_CODE, request.currency, self._clock.today)
+        self._accounts.add(account)
+        self._post(account, request.amount, EntryKind.DEPOSIT, "Funding")
+        self._post(account, q.monthly_amount, EntryKind.FEE, "Set-up charge")
+        contract = ProductContract(
+            uuid4(),
+            request.customer_id,
+            account.id,
+            PRODUCT_CODE,
+            request.amount,
+            request.term_months,
+            q.rate,
+            q.tier,
+            self._clock.today,
+        )
+        self._store.add(contract)
+        self._notifications.send(
+            request.customer_id,
+            "PAY8.opened",
+            {"amount": fixed(request.amount), "rate": percent(q.rate), "tier": q.tier.name.capitalize()},
+        )
+        return Result.ok(contract)
+
+    def portfolio(self) -> Decimal:
+        """The amount of all active contracts."""
+        return sum((c.amount for c in self._store.all() if c.is_active_on(self._clock.today)), Decimal(0))
+
+    def tier_mix(self) -> Mapping[ProductTier, int]:
+        """How many contracts each tier has."""
+        return dict(sorted(Counter(c.tier for c in self._store.all()).items()))
+
+    def apply_month_end(self, month_end: date) -> MonthEndResult:
+        credited = Decimal(0)
+        charged = Decimal(0)
+        count = 0
+        active = [c for c in self._store.all() if c.is_active_on(month_end)]
+        for contract in sorted(active, key=lambda c: c.starts_on):
+            account = self._accounts.get(contract.account_id)
+            if account is None or account.status != AccountStatus.OPEN:
+                continue
+            count += 1
+            entries = self._ledger.for_account(account.id)
+            volume = sum((e.amount for e in entries if not e.is_credit and e.kind != EntryKind.FEE), Decimal(0))
+            fee = self._calculator.fee(volume, False)
+            if volume > 0:
+                self._post(account, fee, EntryKind.FEE, "Monthly service charge")
+                charged += fee
+        return MonthEndResult(PRODUCT_CODE, count, credited, charged)
+
+    def _post(self, account: Account, amount: Decimal, kind: EntryKind, description: str) -> None:
+        if amount <= 0:
+            return
+        if kind in (EntryKind.DEPOSIT, EntryKind.INTEREST, EntryKind.TRANSFER_IN):
+            account.credit(amount)
+        else:
+            account.debit(min(amount, max(Decimal(0), account.available)))
+        self._ledger.post(
+            LedgerEntry(uuid4(), account.id, amount, account.currency, kind, self._clock.now, description)
+        )

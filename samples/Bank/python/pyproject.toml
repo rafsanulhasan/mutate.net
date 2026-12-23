@@ -1,0 +1,22 @@
+[project]
+name = "bank"
+version = "0.1.0"
+description = "A retail bank: customers, accounts, transfers, statements and twelve products."
+requires-python = ">=3.10"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["B", "C4", "E", "F", "I", "N", "PIE", "RUF", "SIM", "UP", "W"]
+
+[tool.mypy]
+strict = true
+mypy_path = ["tests"]
