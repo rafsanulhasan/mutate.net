@@ -17,7 +17,9 @@ internal static class RunnerIsolation
     {
         if (s_controlFile is not null && assembly.GetType("MutateNet.Runtime.MutantControl") is { } control)
         {
-            control.GetMethod("AttachControlFile")!.Invoke(null, [s_controlFile]);
+            // A mutant of the switch itself can overwrite the runner's page. Then this test must fail, with and without a
+            // mutant: the runner sees that the process is broken and judges what ran in it again.
+            Assert.True((bool)control.GetMethod("AttachControlFile")!.Invoke(null, [s_controlFile])!, "The runner's control page is broken.");
         }
     }
 
