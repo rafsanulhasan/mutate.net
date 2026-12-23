@@ -29,7 +29,7 @@ internal static class GitChanges
             info.ArgumentList.Add(arg);
         }
 
-        using Process process = Process.Start(info) ?? throw new InvalidOperationException("Could not start git.");
+        using Process process = Process.Start(info)!; // null only for a file that the shell opens
         Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         Task<string> stderr = process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);

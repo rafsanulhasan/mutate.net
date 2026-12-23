@@ -26,7 +26,6 @@ internal static class GitHubReporter
     /// <summary>The job summary in Markdown, built on <see cref="ReportFormats.Markdown"/>.</summary>
     public static string Summary(MutationReport report, MutationThresholds thresholds)
     {
-        ArgumentNullException.ThrowIfNull(report);
         var text = new StringBuilder(ReportFormats.Markdown(report, MaxSummarySurvivors, thresholds));
         if (report.Projects.Count > 1)
         {
@@ -50,7 +49,6 @@ internal static class GitHubReporter
     /// </summary>
     public static async Task<string> WriteSummaryAsync(MutationReport report, MutationThresholds thresholds, string outputDirectory, Func<string, string?> environment, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(environment);
         string summary = Summary(report, thresholds);
         if (environment("GITHUB_STEP_SUMMARY") is { Length: > 0 } stepSummary)
         {
@@ -70,8 +68,6 @@ internal static class GitHubReporter
     /// </summary>
     public static int WriteAnnotations(MutationReport report, TextWriter output, Func<string, string?> environment, string currentDirectory)
     {
-        ArgumentNullException.ThrowIfNull(output);
-        ArgumentNullException.ThrowIfNull(environment);
         if (!string.Equals(environment("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase))
         {
             return 0;
@@ -97,7 +93,6 @@ internal static class GitHubReporter
     /// <summary>One <c>::warning</c> line for a survivor.</summary>
     internal static string Annotation(RunRecord.SurvivorRow row, string root)
     {
-        ArgumentNullException.ThrowIfNull(row);
         string projectDirectory = Path.GetDirectoryName(row.Project.Path) ?? "";
         string full = Path.GetFullPath(Path.Combine(projectDirectory, row.File.Path));
         string file = Path.GetRelativePath(root, full).Replace('\\', '/');

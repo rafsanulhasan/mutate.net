@@ -65,10 +65,6 @@ internal static class TestSuggestions
     /// <summary>Runs <c>report suggest-tests</c> on a report that has been read.</summary>
     public static async Task<int> RunAsync(CommandLine commandLine, string reportPath, MutationReport report, TextWriter output, TextWriter error, OutputFormat format, CliHost host, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(commandLine);
-        ArgumentNullException.ThrowIfNull(report);
-        ArgumentNullException.ThrowIfNull(output);
-        ArgumentNullException.ThrowIfNull(error);
 
         int max = DefaultMax;
         if (commandLine.Value("--max-suggestions") is { } maxText
@@ -212,7 +208,6 @@ internal static class TestSuggestions
     /// <summary>Builds the prompt for one mutant from its source and, when found, an existing test file.</summary>
     internal static TestSuggestionPrompt BuildPrompt(RunRecord.SurvivorRow row, string? sourceRoot, string? testFile)
     {
-        ArgumentNullException.ThrowIfNull(row);
         Mutant mutant = row.Mutant;
         var text = new StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"Language: {row.Project.Language}");
@@ -248,11 +243,12 @@ internal static class TestSuggestions
             AppendFenced(text, source.ToString().TrimEnd());
         }
 
-        if (testFile is not null && File.Exists(testFile))
+        if (testFile is not null)
         {
             string[] lines = File.ReadAllLines(testFile);
             string shown = string.Join('\n', lines.Take(TestFileLines));
-            string relative = sourceRoot is null ? Path.GetFileName(testFile) : Path.GetRelativePath(sourceRoot, testFile).Replace('\\', '/');
+            // A test file is only looked for from the source folder, so there is one.
+            string relative = Relative(sourceRoot!, testFile);
             text.AppendLine(CultureInfo.InvariantCulture, $"Example test file {relative}{(lines.Length > TestFileLines ? $" (first {TestFileLines} of {lines.Length} lines)" : "")}:");
             AppendFenced(text, shown);
         }
@@ -270,7 +266,7 @@ internal static class TestSuggestions
     /// matching extension and names the source file's stem or a type it declares. The closest such file to the
     /// source wins; then one whose name contains the stem; then the one naming those most often.
     /// </summary>
-    internal static string? FindTestFile(string sourceRoot, string file)
+    internal static string? FindTestFile(string sourceRoot, string file, int maxFiles = 20_000)
     {
         string stem = Path.GetFileNameWithoutExtension(file);
         string extension = Path.GetExtension(file);
@@ -291,14 +287,8 @@ internal static class TestSuggestions
         string[] sourceSegments = Segments(Path.GetDirectoryName(sourcePath) ?? sourceRoot);
         string? best = null;
         (int Closeness, int NameMatch, int Mentions) bestRank = default;
-        int seen = 0;
-        foreach (string candidate in EnumerateFiles(root))
+        foreach (string candidate in EnumerateFiles(root).Take(maxFiles))
         {
-            if (++seen > 20_000)
-            {
-                break;
-            }
-
             if (!extensions.Contains(Path.GetExtension(candidate), StringComparer.OrdinalIgnoreCase)
                 || !LooksLikeTest(Path.GetRelativePath(root, candidate))
                 || string.Equals(Path.GetFullPath(candidate), sourcePath, StringComparison.Ordinal))
@@ -316,11 +306,7 @@ internal static class TestSuggestions
 
                 content = File.ReadAllText(candidate);
             }
-            catch (IOException)
-            {
-                continue;
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 continue;
             }
@@ -354,11 +340,7 @@ internal static class TestSuggestions
         {
             text = File.ReadAllText(sourcePath);
         }
-        catch (IOException)
-        {
-            yield break;
-        }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             yield break;
         }
@@ -388,7 +370,7 @@ internal static class TestSuggestions
         return count;
     }
 
-    private static string RepositoryRoot(string sourceRoot)
+    internal static string RepositoryRoot(string sourceRoot)
     {
         for (var directory = new DirectoryInfo(Path.GetFullPath(sourceRoot)); directory is not null; directory = directory.Parent)
         {
@@ -406,7 +388,7 @@ internal static class TestSuggestions
         ".git", ".mutate", "bin", "obj", "node_modules", "target", "dist", "build", "out", "__pycache__", ".venv", "venv", "vendor", "packages", ".vs", ".idea",
     };
 
-    private static IEnumerable<string> EnumerateFiles(string root)
+    internal static IEnumerable<string> EnumerateFiles(string root)
     {
         var pending = new Stack<string>();
         pending.Push(root);
@@ -419,11 +401,7 @@ internal static class TestSuggestions
                 files = Directory.GetFiles(directory);
                 folders = Directory.GetDirectories(directory);
             }
-            catch (IOException)
-            {
-                continue;
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 continue;
             }
@@ -447,11 +425,7 @@ internal static class TestSuggestions
 
     private static bool LooksLikeTest(string relativePath)
     {
-        string path = relativePath.Replace('\\', '/');
-        string name = Path.GetFileName(path);
-        return path.Contains("test", StringComparison.OrdinalIgnoreCase)
-            || path.Contains("spec", StringComparison.OrdinalIgnoreCase)
-            || name.EndsWith("_test.go", StringComparison.Ordinal);
+        return relativePath.Contains("test", StringComparison.OrdinalIgnoreCase) || relativePath.Contains("spec", StringComparison.OrdinalIgnoreCase);
     }
 
     private static int WordOccurrences(string text, string value)

@@ -21,8 +21,6 @@ internal static class TimingsReport
     /// <param name="elapsed">The whole run's time so far.</param>
     public static string Format(IReadOnlyList<MutationBuildResult> results, SchedulerResult? testing, RunTimings timings, int concurrency, TimeSpan elapsed)
     {
-        ArgumentNullException.ThrowIfNull(results);
-        ArgumentNullException.ThrowIfNull(timings);
         var text = new StringBuilder();
         text.AppendLine("Phase timings (wall clock):");
         Line(text, "build tests", timings["build tests"]?.Total);

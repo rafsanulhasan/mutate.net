@@ -83,9 +83,6 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
     /// </summary>
     public int ScoreExitCode(MutationReport report, MutationThresholds thresholds, TextWriter error)
     {
-        ArgumentNullException.ThrowIfNull(report);
-        ArgumentNullException.ThrowIfNull(thresholds);
-        ArgumentNullException.ThrowIfNull(error);
         if (!Completion.IsComplete)
         {
             error.WriteLine($"The run is incomplete ({string.Join("; ", Completion.Reasons)}). Exiting with code {CliApp.Incomplete}.");
@@ -232,8 +229,6 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
     /// <summary>Writes one survivor as a JSON object.</summary>
     internal static void WriteSurvivor(Utf8JsonWriter json, SurvivorRow row)
     {
-        ArgumentNullException.ThrowIfNull(json);
-        ArgumentNullException.ThrowIfNull(row);
         json.WriteStartObject();
         json.WriteNumber("id", row.Mutant.Id);
         json.WriteString("project", row.Project.Name);

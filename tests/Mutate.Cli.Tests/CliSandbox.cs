@@ -191,6 +191,17 @@ internal static class Fakes
         Timings = Timings(("load", 120), ("emit", 30)),
     };
 
+    /// <summary>A report of some projects, whose files are in /repo/{name}.</summary>
+    public static MutationReport Report(params (string Project, Mutant[] Mutants)[] projects) =>
+        MutationReport.Create("1.0.0", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, [.. projects.Select(p => new MutationBuildResult
+        {
+            ProjectName = p.Project,
+            ProjectPath = Path.GetFullPath($"/repo/{p.Project}/{p.Project}.csproj"),
+            Language = "csharp",
+            Mutants = p.Mutants,
+            Timings = Timings(),
+        })]);
+
     public static TestCoverage Test(string id, params int[] mutants) => new(id, id, Passed: true, TimeSpan.FromMilliseconds(10), mutants);
 }
 
