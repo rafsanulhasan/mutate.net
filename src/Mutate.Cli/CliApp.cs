@@ -1035,7 +1035,7 @@ public static class CliApp
         List<string> reportPaths;
         using (timings.Measure("reports"))
         {
-            reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, cancellationToken, ReadSourceOf(result), host.Variable).ConfigureAwait(false);
+            reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, ReadSourceOf(result), host.Variable, cancellationToken).ConfigureAwait(false);
         }
 
         run.Report = report;
@@ -1064,9 +1064,9 @@ public static class CliApp
                 report,
                 output,
                 error,
-                cancellationToken,
                 ReadSourceOf(result),
-                host).ConfigureAwait(false);
+                host,
+                cancellationToken).ConfigureAwait(false);
         }
 
         if (result.Errors.Count > 0)
@@ -1481,16 +1481,15 @@ public static class CliApp
     }
 
     /// <summary>Writes the report in every requested format and returns the paths written.</summary>
-    internal static async Task<List<string>> WriteReportsAsync(MutationReport report, IReadOnlyList<string> reporters, string outputDirectory, MutationThresholds thresholds, CancellationToken cancellationToken, Func<ReportProject, string, string?>? readSource = null, Func<string, string?>? environment = null)
+    internal static async Task<List<string>> WriteReportsAsync(MutationReport report, IReadOnlyList<string> reporters, string outputDirectory, MutationThresholds thresholds, Func<ReportProject, string, string?> readSource, Func<string, string?> environment, CancellationToken cancellationToken)
     {
-        readSource ??= ReadSource;
         Directory.CreateDirectory(outputDirectory);
         var reportPaths = new List<string>();
         foreach (string reporter in reporters.Where(r => r != "dashboard"))
         {
             if (reporter == GitHubReporter.Name)
             {
-                reportPaths.Add(await GitHubReporter.WriteSummaryAsync(report, thresholds, outputDirectory, environment ?? Environment.GetEnvironmentVariable, cancellationToken).ConfigureAwait(false));
+                reportPaths.Add(await GitHubReporter.WriteSummaryAsync(report, thresholds, outputDirectory, environment, cancellationToken).ConfigureAwait(false));
                 continue;
             }
 
@@ -1638,11 +1637,10 @@ public static class CliApp
         MutationReport report,
         TextWriter output,
         TextWriter error,
-        CancellationToken cancellationToken,
-        Func<ReportProject, string, string?>? readSource = null,
-        CliHost? host = null)
+        Func<ReportProject, string, string?> readSource,
+        CliHost host,
+        CancellationToken cancellationToken)
     {
-        host ??= new CliHost();
         (DashboardTarget? target, string? problem) = await DashboardReporter.ResolveAsync(
             baseUrl, project, version, module, host.Variable, DashboardReporter.GitIn(projectDirectory), cancellationToken).ConfigureAwait(false);
         if (target is null)
@@ -1661,7 +1659,7 @@ public static class CliApp
         try
         {
             using var client = new HttpClient(host.Http()) { Timeout = TimeSpan.FromSeconds(60) };
-            string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, readSource ?? ReadSource, cancellationToken).ConfigureAwait(false);
+            string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, readSource, cancellationToken).ConfigureAwait(false);
             output.WriteLine($"Dashboard         {href ?? target.ReportUri.ToString()}");
         }
         catch (Exception ex) when (ex is HttpRequestException or DashboardUploadException or IOException

@@ -192,13 +192,17 @@ internal static class Fakes
     };
 
     /// <summary>A report of some projects, whose files are in /repo/{name}.</summary>
-    public static MutationReport Report(params (string Project, Mutant[] Mutants)[] projects) =>
-        MutationReport.Create("1.0.0", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, [.. projects.Select(p => new MutationBuildResult
+    public static MutationReport Report(params (string Project, Mutant[] Mutants)[] projects) => Report([], projects);
+
+    /// <summary>The same, with the errors of the last project.</summary>
+    public static MutationReport Report(string[] errors, params (string Project, Mutant[] Mutants)[] projects) =>
+        MutationReport.Create("1.0.0", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, [.. projects.Select((p, i) => new MutationBuildResult
         {
             ProjectName = p.Project,
             ProjectPath = Path.GetFullPath($"/repo/{p.Project}/{p.Project}.csproj"),
             Language = "csharp",
             Mutants = p.Mutants,
+            Errors = i == projects.Length - 1 ? errors : [],
             Timings = Timings(),
         })]);
 

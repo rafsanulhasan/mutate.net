@@ -278,7 +278,7 @@ internal static class SolutionRun
         List<string> reportPaths;
         using (timings.Measure("reports"))
         {
-            reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken, readSource, host.Variable).ConfigureAwait(false);
+            reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, readSource, host.Variable, cancellationToken).ConfigureAwait(false);
         }
 
         context.Run.Report = report;
@@ -306,9 +306,9 @@ internal static class SolutionRun
                 report,
                 context.Output,
                 error,
-                cancellationToken,
                 readSource,
-                host).ConfigureAwait(false);
+                host,
+                cancellationToken).ConfigureAwait(false);
         }
 
         if (targets.Any(t => t.Errors.Count > 0))

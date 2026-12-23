@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 
 namespace MutateNet.Cli;
 
@@ -9,13 +10,14 @@ internal static class GitChanges
     public static async Task<HashSet<string>> SinceAsync(string directory, string gitRef, CancellationToken cancellationToken)
     {
         string root = (await GitAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken).ConfigureAwait(false)).Trim();
+        // -z: git would otherwise put names with non-ASCII letters, quotes or tabs in quotes, with escapes.
         // Diffing the ref against the working tree covers commits since the ref and uncommitted edits alike.
-        string diff = await GitAsync(root, ["diff", "--name-only", "--no-renames", gitRef, "--"], cancellationToken).ConfigureAwait(false);
-        string untracked = await GitAsync(root, ["ls-files", "--others", "--exclude-standard"], cancellationToken).ConfigureAwait(false);
+        string diff = await GitAsync(root, ["diff", "--name-only", "--no-renames", "-z", gitRef, "--"], cancellationToken).ConfigureAwait(false);
+        string untracked = await GitAsync(root, ["ls-files", "--others", "--exclude-standard", "-z"], cancellationToken).ConfigureAwait(false);
         var files = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        foreach (string line in (diff + "\n" + untracked).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string file in (diff + untracked).Split('\0', StringSplitOptions.RemoveEmptyEntries))
         {
-            files.Add(Path.GetFullPath(Path.Combine(root, line)));
+            files.Add(Path.GetFullPath(Path.Combine(root, file)));
         }
 
         return files;
@@ -23,7 +25,7 @@ internal static class GitChanges
 
     private static async Task<string> GitAsync(string directory, IEnumerable<string> args, CancellationToken cancellationToken)
     {
-        var info = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = directory };
+        var info = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = directory, StandardOutputEncoding = Encoding.UTF8 };
         foreach (string arg in args)
         {
             info.ArgumentList.Add(arg);

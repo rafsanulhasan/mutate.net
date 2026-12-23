@@ -14,7 +14,7 @@ public sealed class ReporterFilesTests
         {
             MutationReport report = MutationReport.Create("1.0.0", DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, []);
 
-            List<string> paths = await CliApp.WriteReportsAsync(report, ["toon", "pdf"], folder, MutationThresholds.Default, TestContext.Current.CancellationToken);
+            List<string> paths = await CliApp.WriteReportsAsync(report, ["toon", "pdf"], folder, MutationThresholds.Default, (_, _) => null, _ => null, TestContext.Current.CancellationToken);
 
             Assert.Equal([Path.Combine(folder, "mutate-report.toon"), Path.Combine(folder, "mutate-report.pdf")], paths);
             byte[] toon = await File.ReadAllBytesAsync(paths[0], TestContext.Current.CancellationToken);

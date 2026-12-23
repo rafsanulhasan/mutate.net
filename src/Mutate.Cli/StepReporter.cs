@@ -18,12 +18,18 @@ internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider
     public bool Verbose { get; } = verbose;
 
     /// <summary>Time since the process started, so tool start-up (loading the runtime and assemblies) is counted.</summary>
-    public static TimeSpan SinceProcessStart()
+    public static TimeSpan SinceProcessStart() => Since(() =>
+    {
+        using var self = Process.GetCurrentProcess();
+        return self.StartTime;
+    });
+
+    /// <summary>The time since a start that some systems do not tell; zero then.</summary>
+    internal static TimeSpan Since(Func<DateTime> start)
     {
         try
         {
-            using var self = Process.GetCurrentProcess();
-            return DateTime.Now - self.StartTime;
+            return DateTime.Now - start();
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
         {
