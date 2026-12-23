@@ -17,5 +17,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Core\Mutate.Core.csproj" />
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
   </ItemGroup>
 </Project>

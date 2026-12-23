@@ -60,7 +60,7 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
             // A mutant runs each project's tests in turn, so it pays every project's overhead.
             RunOverhead = results.Aggregate(TimeSpan.Zero, (sum, r) => sum + r.RunOverhead),
             // The passes may run side by side, so their shares of the machine add up; unknown if any is unknown.
-            HostCpuUtilization = results.All(r => r.HostCpuUtilization is not null) ? results.Sum(r => r.HostCpuUtilization!.Value) : null,
+            HostCpuUtilization = results.Aggregate((double?)0, (sum, r) => sum + r.HostCpuUtilization),
         };
     }
 
@@ -78,7 +78,6 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         }
 
         var total = TimeSpan.Zero;
-        MutantRunResult? last = null;
         IEnumerable<IGrouping<int, string>> groups = testIds.GroupBy(Index).OrderBy(g => g.Key).ToList();
         if (canReach is not null && groups.Where(g => canReach(mutantId, g.Key)).ToList() is { Count: > 0 } reachable)
         {
@@ -88,10 +87,9 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         foreach (IGrouping<int, string> group in groups)
         {
             MutantRunResult result = await runners[group.Key]
-                .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken)
+                .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Durations.Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken)
                 .ConfigureAwait(false);
             total += result.Duration;
-            last = result;
             if (result.Status != MutantStatus.Survived)
             {
                 return result with
@@ -102,7 +100,7 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
             }
         }
 
-        return (last ?? new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero)) with { Duration = total };
+        return new MutantRunResult(MutantStatus.Survived, null, total);
     }
 
     /// <inheritdoc />
@@ -125,8 +123,6 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
             await runner.DisposeAsync().ConfigureAwait(false);
         }
     }
-
-    private static TimeSpan Max(TimeSpan a, TimeSpan b) => a > b ? a : b;
 
     private static int Index(string id) =>
         int.Parse(id.AsSpan(0, id.IndexOf(Separator, StringComparison.Ordinal)), System.Globalization.CultureInfo.InvariantCulture);

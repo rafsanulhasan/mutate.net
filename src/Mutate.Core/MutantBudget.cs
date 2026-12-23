@@ -25,7 +25,6 @@ public static class MutantBudget
         List<List<T>> files = [.. items
             .GroupBy(item => mutantOf(item).FilePath, StringComparer.Ordinal)
             .OrderBy(file => MutantKeyBuilder.Create().Append(file.Key).Build().Value)
-            .ThenBy(file => file.Key, StringComparer.Ordinal)
             .Select(file => Interleave([.. file
                 .GroupBy(item => Group(mutantOf(item).MutatorId), StringComparer.Ordinal)
                 .OrderBy(group => group.Key, StringComparer.Ordinal)
@@ -49,12 +48,12 @@ public static class MutantBudget
     public static bool TryParseDuration(string? text, out TimeSpan duration)
     {
         duration = TimeSpan.Zero;
-        string value = text?.Trim().ToLowerInvariant() ?? "";
-        if (value.Length == 0)
+        if (text is null)
         {
             return false;
         }
 
+        string value = text.Trim().ToLowerInvariant();
         if (double.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out double seconds))
         {
             return Positive(seconds * 1000, out duration);
@@ -62,7 +61,7 @@ public static class MutantBudget
 
         if (value.Contains(':', StringComparison.Ordinal))
         {
-            return TimeSpan.TryParseExact(value, ["h\\:mm\\:ss", "hh\\:mm\\:ss", "m\\:ss", "mm\\:ss"], CultureInfo.InvariantCulture, out duration)
+            return TimeSpan.TryParseExact(value, ["h\\:mm\\:ss", "m\\:ss"], CultureInfo.InvariantCulture, out duration)
                 && duration > TimeSpan.Zero;
         }
 
@@ -101,7 +100,8 @@ public static class MutantBudget
 
         static bool Positive(double milliseconds, out TimeSpan duration)
         {
-            duration = milliseconds is > 0 and < 1e15 ? TimeSpan.FromMilliseconds(milliseconds) : TimeSpan.Zero;
+            // Longer than a TimeSpan holds is no duration either.
+            duration = milliseconds > TimeSpan.MaxValue.TotalMilliseconds ? TimeSpan.Zero : TimeSpan.FromMilliseconds(milliseconds);
             return duration > TimeSpan.Zero;
         }
     }
@@ -122,9 +122,7 @@ public static class MutantBudget
 
         if (duration.Seconds > 0 || duration.Milliseconds > 0 || text.Length == 0)
         {
-            text.Append(duration.Milliseconds > 0
-                ? string.Create(CultureInfo.InvariantCulture, $"{duration.Seconds + duration.Milliseconds / 1000.0:0.###}s")
-                : string.Create(CultureInfo.InvariantCulture, $"{duration.Seconds}s"));
+            text.Append(CultureInfo.InvariantCulture, $"{duration.Seconds + duration.Milliseconds / 1000.0:0.###}s");
         }
 
         return text.ToString();

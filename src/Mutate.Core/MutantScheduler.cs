@@ -1,12 +1,10 @@
-using System.Diagnostics;
-
 namespace MutateNet.Core;
 
 /// <summary>Settings for <see cref="MutantScheduler"/>.</summary>
 public sealed class SchedulerOptions
 {
     /// <summary>How many mutants run at once. Match the runner's host count.</summary>
-    public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
+    public int Concurrency { get; init; } = Platform.HalfTheCores(Environment.ProcessorCount);
 
     /// <summary>
     /// Automatic concurrency: when set above <see cref="Concurrency"/>, and the coverage pass found the hosts kept
@@ -85,7 +83,7 @@ public sealed class SchedulerOptions
     /// <summary>Where the mutant phase spends its time (requests, verdicts, stages skipped); null records nothing.</summary>
     public RunTimings? Timings { get; init; }
 
-    /// <summary>The clock the time budget is measured on; tests replace it.</summary>
+    /// <summary>The clock the time budget and the run's phases are measured on; tests replace it.</summary>
     internal TimeProvider Clock { get; init; } = TimeProvider.System;
 
     /// <summary>
@@ -203,10 +201,10 @@ public static class MutantScheduler
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(options);
 
-        long start = Stopwatch.GetTimestamp();
+        long start = options.Clock.GetTimestamp();
         ResourceUse before = ResourceUse.Now();
         CoverageResult coverage = await runner.RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
-        TimeSpan coverageTime = Stopwatch.GetElapsedTime(start);
+        TimeSpan coverageTime = options.Clock.GetElapsedTime(start);
         ResourceUse coverageUse = ResourceUse.Now() - before;
 
         if (coverage.Tests.Count == 0 && coverage.Discovered > 0)
@@ -220,13 +218,12 @@ public static class MutantScheduler
             throw new BaselineFailedException(failing);
         }
 
-        Dictionary<string, string> names = coverage.Tests.ToDictionary(t => t.TestId, t => t.DisplayName, StringComparer.Ordinal);
+        Dictionary<string, TestCoverage> tests = coverage.Tests.ToDictionary(t => t.TestId, StringComparer.Ordinal);
         (List<Job> jobs, int reused, int outOfScope, int staticIgnored) = Plan(mutants, coverage, options);
         int needed = jobs.Count;
         int overMax = ApplyMaxMutants(ref jobs, options);
         int outOfTime = 0;
-        start = Stopwatch.GetTimestamp();
-        long budgetStart = options.Clock.GetTimestamp();
+        start = options.Clock.GetTimestamp();
         before = ResourceUse.Now();
         int done = 0;
         var killers = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
@@ -234,18 +231,15 @@ public static class MutantScheduler
         progress?.Report(new SchedulerProgress(0, jobs.Count, null) { Concurrency = concurrency, HostCpuUtilization = coverage.HostCpuUtilization });
         await RunJobsAsync(jobs, rerun: false).ConfigureAwait(false);
         IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(cancellationToken).ConfigureAwait(false);
-        if (doubtful.Count > 0)
-        {
-            // Already counted as done, so the progress stays at the total.
-            await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true).ConfigureAwait(false);
-        }
+        // Already counted as done, so the progress stays at the total.
+        await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true).ConfigureAwait(false);
 
         Confirmation confirmation = options.ConfirmKills > 0
-            ? await ConfirmKillsAsync(jobs, killers, runner, coverage, names, options, cancellationToken).ConfigureAwait(false)
+            ? await ConfirmKillsAsync(jobs, killers, runner, coverage, tests, options, cancellationToken).ConfigureAwait(false)
             : default;
 
         Job[] statics = [.. jobs.Where(j => j.Mutant.Static && j.Mutant.Status != MutantStatus.Ignored)];
-        return new SchedulerResult(coverage.Tests.Count, coverageTime, Stopwatch.GetElapsedTime(start), jobs.Count - outOfTime, reused, outOfScope)
+        return new SchedulerResult(coverage.Tests.Count, coverageTime, options.Clock.GetElapsedTime(start), jobs.Count - outOfTime, reused, outOfScope)
         {
             StaticTested = statics.Length,
             StaticTime = TimeSpan.FromMilliseconds(statics.Sum(j => j.Mutant.TestMilliseconds ?? 0)),
@@ -269,9 +263,9 @@ public static class MutantScheduler
             new ParallelOptions { MaxDegreeOfParallelism = concurrency, CancellationToken = cancellationToken },
             async (job, token) =>
             {
-                if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(budgetStart) >= budget)
+                if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(start) >= budget)
                 {
-                    MarkUntested(job.Mutant, $"{MutantBudget.ReasonPrefix} the --time-budget of {MutantBudget.FormatDuration(budget)} ran out before it started.");
+                    Settle(job.Mutant, MutantStatus.Ignored, $"{MutantBudget.ReasonPrefix} the --time-budget of {MutantBudget.FormatDuration(budget)} ran out before it started.");
                     if (rerun)
                     {
                         // The verdict in doubt must not be reused either.
@@ -283,8 +277,6 @@ public static class MutantScheduler
                 }
 
                 (MutantRunResult result, TimeSpan limit) = await RunJobAsync(job, runner, coverage.RunOverhead, options, token).ConfigureAwait(false);
-                job.Mutant.Status = result.Status;
-                job.Mutant.KillingTest = result.KillingTestId is { } killer && names.TryGetValue(killer, out string? name) ? name : result.KillingTestId;
                 if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
                 {
                     killers[job.Mutant.Id] = killerId;
@@ -295,13 +287,14 @@ public static class MutantScheduler
                 }
 
                 job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
-                job.Mutant.StatusReason = result.Status switch
+                string? reason = result.Status switch
                 {
                     MutantStatus.Timeout => result.Reason ?? $"Did not finish within {limit.TotalMilliseconds:0} ms.",
                     MutantStatus.HitLimit => result.Reason,
                     MutantStatus.RuntimeError => result.Reason ?? "The test host failed without reporting a test result.",
                     _ => null,
                 };
+                Settle(job.Mutant, result.Status, reason, NameOf(result.KillingTestId, tests));
                 options.Cache?.Record(job.Mutant, job.Covering);
                 progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
             });
@@ -314,13 +307,10 @@ public static class MutantScheduler
     /// </summary>
     internal static int AutoConcurrency(int current, int? max, double? utilization)
     {
-        if (max is not { } limit || limit <= current || utilization is not { } used || used <= 0 || used >= SchedulerOptions.TargetUtilization)
-        {
-            return current;
-        }
-
-        double wanted = Math.Ceiling(current * SchedulerOptions.TargetUtilization / used);
-        return wanted >= limit ? limit : Math.Max(current, (int)wanted);
+        // A measurement of 0 says nothing.
+        return utilization > 0
+            ? (int)Math.Clamp(Math.Ceiling(current * SchedulerOptions.TargetUtilization / utilization.Value), current, Math.Max(current, max ?? current))
+            : current;
     }
 
     /// <summary>
@@ -329,20 +319,18 @@ public static class MutantScheduler
     /// </summary>
     internal static async Task<(MutantRunResult Result, TimeSpan Limit)> RunJobAsync(Job job, ITestRunner runner, TimeSpan overhead, SchedulerOptions options, CancellationToken cancellationToken)
     {
-        IReadOnlyList<int> stages = job.Stages is { Count: > 0 } s ? s : [job.TestIds.Count];
         TimeSpan total = TimeSpan.Zero;
         MutantRunResult? result = null;
         TimeSpan limit = TimeSpan.Zero;
         int start = 0;
         int ran = 0;
-        foreach (int end in stages)
+        foreach (int end in job.Stages)
         {
-            IReadOnlyList<string> ids = stages.Count == 1 ? job.TestIds : [.. job.TestIds.Skip(start).Take(end - start)];
-            TimeSpan baseline = stages.Count == 1 ? job.BaselineTime : Baseline(job, start, end);
-            limit = TimeSpan.FromTicks((long)((baseline + overhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
-            long requestStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            IReadOnlyList<string> ids = [.. job.TestIds.Skip(start).Take(end - start)];
+            limit = Limit(Baseline(job, start, end) + overhead, options);
+            long requestStart = options.Clock.GetTimestamp();
             result = await runner.RunMutantAsync(job.Mutant.Id, ids, limit, job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
-            options.Timings?.Add("mutant run", System.Diagnostics.Stopwatch.GetElapsedTime(requestStart));
+            options.Timings?.Add("mutant run", options.Clock.GetElapsedTime(requestStart));
             total += result.Duration;
             ran++;
             start = end;
@@ -355,13 +343,13 @@ public static class MutantScheduler
         if (options.Timings is { } timings)
         {
             timings.Add("mutant " + ReportFormats.Label(result!.Status).ToLowerInvariant(), total);
-            if (stages.Count > 1)
+            if (job.Stages.Count > 1)
             {
                 timings.Add("staged mutant", total);
-                if (ran < stages.Count)
+                if (ran < job.Stages.Count)
                 {
                     // The tests of the stages left out, at their baseline time: what the early stop saved.
-                    timings.Add("stages skipped", Baseline(job, start, job.TestIds.Count), stages.Count - ran);
+                    timings.Add("stages skipped", Baseline(job, start, job.TestIds.Count), job.Stages.Count - ran);
                 }
             }
         }
@@ -369,15 +357,24 @@ public static class MutantScheduler
         return (result! with { Duration = total }, limit);
     }
 
-    private static TimeSpan Baseline(Job job, int from, int to)
-    {
-        TimeSpan sum = TimeSpan.Zero;
-        for (int i = from; i < to && i < job.Ordered.Count; i++)
-        {
-            sum += job.Ordered[i].Duration;
-        }
+    /// <summary>How long a request may take that takes <paramref name="expected"/> without a mutant.</summary>
+    private static TimeSpan Limit(TimeSpan expected, SchedulerOptions options) =>
+        TimeSpan.FromTicks((long)(expected.Ticks * options.TimeoutFactor)) + options.TimeoutBase;
 
-        return sum;
+    /// <summary>The baseline time of the job's tests from one index up to another.</summary>
+    private static TimeSpan Baseline(Job job, int from, int to) => Sum(job.Covering.Skip(from).Take(to - from));
+
+    private static TimeSpan Sum(IEnumerable<TestCoverage> tests) => tests.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration);
+
+    /// <summary>The full name of a test, or its id when the coverage pass did not see it.</summary>
+    private static string? NameOf(string? testId, Dictionary<string, TestCoverage> tests) =>
+        testId is null ? null : tests.GetValueOrDefault(testId)?.DisplayName ?? testId;
+
+    private static void Settle(Mutant mutant, MutantStatus status, string? reason, string? killingTest = null)
+    {
+        mutant.Status = status;
+        mutant.KillingTest = killingTest;
+        mutant.StatusReason = reason;
     }
 
     private readonly record struct Confirmation(int Confirmed, IReadOnlyList<string>? FlakyTests, int Retested, int Unconfirmed, TimeSpan Time);
@@ -387,21 +384,15 @@ public static class MutantScheduler
     /// flaky test killed again with its other covering tests.
     /// </summary>
     private static async Task<Confirmation> ConfirmKillsAsync(
-        List<Job> jobs, System.Collections.Concurrent.ConcurrentDictionary<int, string> killers, ITestRunner runner, CoverageResult coverage, Dictionary<string, string> names, SchedulerOptions options, CancellationToken cancellationToken)
+        List<Job> jobs, System.Collections.Concurrent.ConcurrentDictionary<int, string> killers, ITestRunner runner, CoverageResult coverage, Dictionary<string, TestCoverage> tests, SchedulerOptions options, CancellationToken cancellationToken)
     {
-        long started = Stopwatch.GetTimestamp();
-        Job[] killed = [.. jobs.Where(j => j.Mutant.Status == MutantStatus.Killed && killers.ContainsKey(j.Mutant.Id))];
-        if (killed.Length == 0)
-        {
-            return new Confirmation(0, [], 0, 0, TimeSpan.Zero);
-        }
-
-        Dictionary<string, TimeSpan> durations = coverage.Tests.GroupBy(t => t.TestId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Duration, StringComparer.Ordinal);
-        TimeSpan Limit(IEnumerable<string> tests) =>
-            TimeSpan.FromTicks((long)((tests.Aggregate(TimeSpan.Zero, (sum, t) => sum + durations.GetValueOrDefault(t)) + coverage.RunOverhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
+        long started = options.Clock.GetTimestamp();
+        Job[] killed = [.. jobs.Where(j => killers.ContainsKey(j.Mutant.Id))];
+        TimeSpan TimeLimit(IEnumerable<string> ids) =>
+            Limit(Sum(ids.Select(tests.GetValueOrDefault).OfType<TestCoverage>()) + coverage.RunOverhead, options);
 
         string[] killingTests = [.. killed.Select(j => killers[j.Mutant.Id]).Distinct(StringComparer.Ordinal)];
-        IReadOnlySet<string> flaky = await KillConfirmation.FindFailingAsync(runner, killingTests, Limit, options.ConfirmKills, cancellationToken).ConfigureAwait(false);
+        IReadOnlySet<string> flaky = await KillConfirmation.FindFailingAsync(runner, killingTests, TimeLimit, options.ConfirmKills, cancellationToken).ConfigureAwait(false);
         int confirmed = 0;
         int retested = 0;
         int unconfirmed = 0;
@@ -416,24 +407,21 @@ public static class MutantScheduler
             }
 
             retested++;
-            string flakyName = names.TryGetValue(killer, out string? name) ? name : killer;
+            string? flakyName = NameOf(killer, tests);
             string[] others = [.. job.TestIds.Where(t => !flaky.Contains(t))];
             if (others.Length == 0)
             {
-                job.Mutant.Status = MutantStatus.Survived;
-                job.Mutant.KillingTest = null;
-                job.Mutant.StatusReason = $"Killed only by {flakyName}, which also fails without the mutant; no other test covers it.";
+                Settle(job.Mutant, MutantStatus.Survived, $"Killed only by {flakyName}, which also fails without the mutant; no other test covers it.");
                 unconfirmed++;
                 options.Cache?.Record(job.Mutant, job.Covering);
                 continue;
             }
 
-            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, Limit(others), job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
-            job.Mutant.Status = again.Status;
-            job.Mutant.KillingTest = again.KillingTestId is { } k && names.TryGetValue(k, out string? kn) ? kn : again.KillingTestId;
-            job.Mutant.StatusReason = again.Status == MutantStatus.Killed
+            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others), job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
+            string? reason = again.Status == MutantStatus.Killed
                 ? null
                 : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.";
+            Settle(job.Mutant, again.Status, reason, NameOf(again.KillingTestId, tests));
             if (again.Status == MutantStatus.Killed)
             {
                 job.Mutant.KillConfirmed = again.KillingTestId is { } other && !flaky.Contains(other);
@@ -446,8 +434,8 @@ public static class MutantScheduler
             options.Cache?.Record(job.Mutant, job.Covering);
         }
 
-        string[] flakyNames = [.. flaky.Select(t => names.TryGetValue(t, out string? n) ? n : t).Order(StringComparer.Ordinal)];
-        return new Confirmation(confirmed, flakyNames, retested, unconfirmed, Stopwatch.GetElapsedTime(started));
+        string[] flakyNames = [.. flaky.Select(t => NameOf(t, tests)!).Order(StringComparer.Ordinal)];
+        return new Confirmation(confirmed, flakyNames, retested, unconfirmed, options.Clock.GetElapsedTime(started));
     }
 
     /// <summary>
@@ -470,24 +458,20 @@ public static class MutantScheduler
         List<Job> spread = MutantBudget.Spread(jobs, j => j.Mutant);
         foreach (Job job in spread.Skip(max))
         {
-            MarkUntested(job.Mutant, $"{MutantBudget.ReasonPrefix} outside the --max-mutants budget of {max}.");
+            Settle(job.Mutant, MutantStatus.Ignored, $"{MutantBudget.ReasonPrefix} outside the --max-mutants budget of {max}.");
         }
 
         int dropped = spread.Count - Math.Max(0, max);
         jobs = spread.Take(max).ToList();
         if (options.TimeBudget is null)
         {
-            jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
+            jobs = LongestFirst(jobs);
         }
 
         return dropped;
     }
 
-    private static void MarkUntested(Mutant mutant, string reason)
-    {
-        mutant.Status = MutantStatus.Ignored;
-        mutant.StatusReason = reason;
-    }
+    private static List<Job> LongestFirst(IEnumerable<Job> jobs) => [.. jobs.OrderByDescending(j => j.BaselineTime)];
 
     private static string? IncompleteReason(SchedulerOptions options, int needed, int overMax, int outOfTime)
     {
@@ -496,18 +480,9 @@ public static class MutantScheduler
             return null;
         }
 
-        var parts = new List<string>(2);
-        if (overMax > 0)
-        {
-            parts.Add($"--max-mutants {options.MaxMutants} left {overMax} untested");
-        }
-
-        if (outOfTime > 0)
-        {
-            parts.Add($"--time-budget {MutantBudget.FormatDuration(options.TimeBudget!.Value)} ran out with {outOfTime} not started");
-        }
-
-        return $"{string.Join("; ", parts)} ({overMax + outOfTime} of {needed} mutants that needed a test run).";
+        string? max = overMax > 0 ? $"--max-mutants {options.MaxMutants} left {overMax} untested" : null;
+        string? time = outOfTime > 0 ? $"--time-budget {MutantBudget.FormatDuration(options.TimeBudget!.Value)} ran out with {outOfTime} not started" : null;
+        return $"{string.Join("; ", new[] { max, time }.OfType<string>())} ({overMax + outOfTime} of {needed} mutants that needed a test run).";
     }
 
     /// <summary>
@@ -530,7 +505,8 @@ public static class MutantScheduler
             {
                 if (!byMutant.TryGetValue(id, out List<TestCoverage>? list))
                 {
-                    byMutant[id] = list = [];
+                    list = [];
+                    byMutant.Add(id, list);
                 }
 
                 list.Add(test);
@@ -565,32 +541,27 @@ public static class MutantScheduler
             mutant.CoveringTests = tests.Count;
             if (tests.Count == 0 && options.InScope is { } scope && !scope(mutant, tests))
             {
-                mutant.Status = MutantStatus.Ignored;
-                mutant.StatusReason = options.OutOfScopeReason;
+                Settle(mutant, MutantStatus.Ignored, options.OutOfScopeReason);
                 outOfScope++;
                 continue;
             }
 
             if (tests.Count == 0)
             {
-                mutant.Status = MutantStatus.NoCoverage;
-                mutant.StatusReason = "No test reaches this code.";
+                Settle(mutant, MutantStatus.NoCoverage, "No test reaches this code.");
                 continue;
             }
 
             if (options.IgnoreStatic && mutant.Static)
             {
-                mutant.Status = MutantStatus.Ignored;
-                mutant.StatusReason = SchedulerOptions.IgnoredStaticReason;
+                Settle(mutant, MutantStatus.Ignored, SchedulerOptions.IgnoredStaticReason);
                 staticIgnored++;
                 continue;
             }
 
             if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest, out string? reason))
             {
-                mutant.Status = status;
-                mutant.KillingTest = killingTest;
-                mutant.StatusReason = reason;
+                Settle(mutant, status, reason, killingTest);
                 mutant.Reused = true;
                 reused++;
                 continue;
@@ -598,8 +569,7 @@ public static class MutantScheduler
 
             if (options.InScope is { } inScope && !inScope(mutant, tests))
             {
-                mutant.Status = MutantStatus.Ignored;
-                mutant.StatusReason = options.OutOfScopeReason;
+                Settle(mutant, MutantStatus.Ignored, options.OutOfScopeReason);
                 outOfScope++;
                 continue;
             }
@@ -612,11 +582,10 @@ public static class MutantScheduler
             IReadOnlyList<int> stages = freshHost
                 ? [ordered.Length]
                 : TestStages.Split([.. ordered.Select(t => t.Duration)], coverage.RunOverhead, options.MaxTestStages);
-            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], ordered.Aggregate(TimeSpan.Zero, (sum, t) => sum + t.Duration), ordered, hitLimit, freshHost) { Ordered = ordered, Stages = stages });
+            jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], Sum(ordered), ordered, stages, hitLimit, freshHost));
         }
 
-        jobs.Sort((a, b) => b.BaselineTime.CompareTo(a.BaselineTime));
-        return (jobs, reused, outOfScope, staticIgnored);
+        return (LongestFirst(jobs), reused, outOfScope, staticIgnored);
     }
 
     /// <summary>The hit limit for a mutant the coverage pass reached <paramref name="hits"/> times; 0 when the limit is off.</summary>
@@ -628,7 +597,7 @@ public static class MutantScheduler
         }
 
         double limit = Math.Max(options.HitLimitFloor, hits * options.HitLimitFactor);
-        return limit >= int.MaxValue ? int.MaxValue : Math.Max(1, (int)limit);
+        return (int)Math.Clamp(limit, 1, int.MaxValue);
     }
 
     /// <summary>
@@ -657,19 +626,20 @@ public static class MutantScheduler
 
         static void Add(Dictionary<int, long> totals, IReadOnlyList<int> ids, IReadOnlyList<int> counts)
         {
-            for (int i = 0; i < ids.Count && i < counts.Count; i++)
+            foreach ((int id, int count) in ids.Zip(counts))
             {
-                totals[ids[i]] = totals.GetValueOrDefault(ids[i]) + counts[i];
+                totals[id] = totals.GetValueOrDefault(id) + count;
             }
         }
     }
 
-    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, int HitLimit = 0, bool FreshHost = false)
-    {
-        /// <summary>The covering tests in the order of <see cref="TestIds"/>, fastest first.</summary>
-        public IReadOnlyList<TestCoverage> Ordered { get; init; } = [];
-
-        /// <summary>Where each run request ends in <see cref="TestIds"/> (see <see cref="TestStages.Split"/>); empty: one request.</summary>
-        public IReadOnlyList<int> Stages { get; init; } = [];
-    }
+    /// <summary>A mutant to test.</summary>
+    /// <param name="Mutant">The mutant.</param>
+    /// <param name="TestIds">The ids of <paramref name="Covering"/>.</param>
+    /// <param name="BaselineTime">How long the covering tests take without a mutant.</param>
+    /// <param name="Covering">The tests to run, fastest first.</param>
+    /// <param name="Stages">Where each run request ends in <paramref name="TestIds"/> (see <see cref="TestStages.Split"/>).</param>
+    /// <param name="HitLimit">The hit limit; 0 for none.</param>
+    /// <param name="FreshHost">Whether the mutant needs a new process.</param>
+    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, IReadOnlyList<int> Stages, int HitLimit, bool FreshHost);
 }
