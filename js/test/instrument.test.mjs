@@ -143,3 +143,13 @@ test('objects, arrays, optional chains, arrow bodies, unary plus and receivers a
   assert.equal(callWith(code, 'arrow.to-undefined', 'r', []), undefined);
   assert.equal(analyze(code, 'x.js').mutations.filter((m) => m.id === 'optional.removal').length, 2);
 });
+
+test('keeps a constructor body that sets fields after super()', () => {
+  const kept = (code) => !analyze(code, 'x.ts').mutations.some((m) => m.id === 'block.removal');
+  assert.ok(kept('class A extends B { constructor(readonly n) { super(); } }'));
+  assert.ok(kept('class A extends B { constructor(private n) { super(); f(); } }'));
+  assert.ok(kept('class A extends B { n = f; constructor() { super(); } }'));
+  assert.ok(!kept('class A extends B { static n = f; m; constructor() { super(); } }'));
+  assert.ok(!kept('class A { n = f; constructor(readonly o) { f(); } }'));
+  assert.ok(!kept('class A extends B { n = f; m() { f(); } }'));
+});

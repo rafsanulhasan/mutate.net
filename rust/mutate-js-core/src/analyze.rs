@@ -360,7 +360,7 @@ impl<'a> Collector<'a, '_> {
                 self.push("block.removal", SiteKind::Statement, span, Vec::new());
                 return false;
             }
-            AstKind::FunctionBody(b) if !b.statements.is_empty() && b.directives.is_empty() && is_function_body(self.parent()) => {
+            AstKind::FunctionBody(b) if !b.statements.is_empty() && b.directives.is_empty() && is_function_body(self.parent()) && !self.sets_fields_after_super(b, 1) => {
                 self.push("block.removal", SiteKind::Statement, span, Vec::new());
                 return false;
             }
@@ -380,10 +380,29 @@ impl<'a> Collector<'a, '_> {
         match self.parent() {
             Some(AstKind::BlockStatement(b)) => b.body.len() == 1 && b.body[0].span() == span && is_body_block(b.span, grandparent),
             Some(AstKind::FunctionBody(b)) => {
-                b.statements.len() == 1 && b.directives.is_empty() && b.statements[0].span() == span && is_function_body(grandparent)
+                b.statements.len() == 1 && b.directives.is_empty() && b.statements[0].span() == span && is_function_body(grandparent) && !self.sets_fields_after_super(b, 2)
             }
             _ => false,
         }
+    }
+
+    /// True for a constructor that calls super() in a class with field initializers or parameter properties. Compilers put
+    /// those right after a super() at the top level of the body, and before the whole body when an `if` hides it, which
+    /// would break the unmutated code. StrykerJS leaves these bodies out too. `depth` is how far up the stack the
+    /// constructor's function is.
+    fn sets_fields_after_super(&self, body: &FunctionBody, depth: usize) -> bool {
+        let ancestor = |up: usize| self.stack.len().checked_sub(depth + up).map(|i| &self.stack[i]);
+        let (Some(AstKind::Function(function)), Some(AstKind::MethodDefinition(method)), Some(AstKind::ClassBody(class))) =
+            (ancestor(0), ancestor(1), ancestor(2))
+        else {
+            return false;
+        };
+        method.kind.is_constructor()
+            && body.statements.iter().any(|s| {
+                matches!(s, Statement::ExpressionStatement(e) if matches!(&e.expression, Expression::CallExpression(c) if c.callee.is_super()))
+            })
+            && (function.params.items.iter().any(|p| p.accessibility.is_some() || p.readonly || p.r#override)
+                || class.body.iter().any(|m| matches!(m, ClassElement::PropertyDefinition(p) if !p.r#static && p.value.is_some())))
     }
 
     /// One optional.removal per `?.` in the chain whose top is this member or call, innermost first.
@@ -1009,6 +1028,17 @@ mod tests {
     fn skips_super_calls_and_require_paths() {
         // Only the constructor body as a whole: not super() on its own, nor the path.
         assert_eq!(ids("class A extends B { constructor() { super(); } } const fs = require('fs');", "x.js"), ["block.removal"]);
+    }
+
+    #[test]
+    fn keeps_a_constructor_body_that_sets_fields_after_super() {
+        let kept = |class: &str| !ids(class, "x.ts").contains(&"block.removal");
+        assert!(kept("class A extends B { constructor(readonly n) { super(); } }"));
+        assert!(kept("class A extends B { constructor(private n) { super(); f(); } }"));
+        assert!(kept("class A extends B { n = f; constructor() { super(); } }"));
+        assert!(!kept("class A extends B { static n = f; m; constructor() { super(); } }"));
+        assert!(!kept("class A { n = f; constructor(readonly o) { f(); } }"));
+        assert!(!kept("class A extends B { n = f; m() { f(); } }"));
     }
 
     #[test]

@@ -1,0 +1,77 @@
+/* The look of the bank's other pages: src/Bank.Api/wwwroot/bank.css. */
+body {
+  font-family: system-ui, sans-serif;
+  margin: 2rem auto;
+  max-width: 56rem;
+  padding: 0 1rem;
+  color: #1b2430;
+}
+table {
+  border-collapse: collapse;
+  margin: 1rem 0;
+  width: 100%;
+}
+th,
+td {
+  border-bottom: 1px solid #d5dbe3;
+  padding: 0.5rem;
+  text-align: left;
+}
+form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: start;
+}
+.amount {
+  font-variant-numeric: tabular-nums;
+}
+.error {
+  color: #b3261e;
+}
+.badge {
+  border-radius: 1rem;
+  padding: 0.1rem 0.6rem;
+  background: #dff3e4;
+}
+
+/* Lending only. */
+label,
+.hint,
+.field .error {
+  display: block;
+}
+input,
+select {
+  box-sizing: border-box;
+  font: inherit;
+  margin: 0.25rem 0;
+  padding: 0.3rem;
+  width: 100%;
+}
+button {
+  font: inherit;
+  padding: 0.3rem 0.8rem;
+}
+.field {
+  flex: 1 1 11rem;
+}
+.field .error {
+  margin: 0;
+}
+.hint {
+  color: #5a6675;
+  font-size: 0.85rem;
+}
+.actions {
+  flex-basis: 100%;
+}
+.receipt {
+  background: #dff3e4;
+  border-radius: 0.5rem;
+  padding: 0.1rem 1rem;
+}
+.checkbox input {
+  margin-right: 0.4rem;
+  width: auto;
+}

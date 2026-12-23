@@ -97,6 +97,10 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- Vitest projects with a browser-like environment (jsdom, happy-dom), such as React with Testing Library: the run stopped with
+  "Cannot find module .../vitest-setup.mjs" when the tool is outside the project.
+- A TypeScript class whose constructor calls `super()` and has parameter properties or field initializers no longer fails without
+  any mutant active. As in StrykerJS, the body of such a constructor is not removed as a whole.
 - Theory rows that share one test id on Microsoft.Testing.Platform (rows of class objects or F# unions, which xUnit v3 cannot
   tell apart): only the last row counted, so a mutant that an earlier row killed was reported as survived. One failing row
   now kills the mutant.

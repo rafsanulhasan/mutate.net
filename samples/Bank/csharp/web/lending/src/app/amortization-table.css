@@ -1,0 +1,15 @@
+th:not(:first-child),
+td:not(:first-child) {
+  text-align: right;
+}
+.year th {
+  font-weight: normal;
+}
+.subtotal {
+  background: #eef4ff;
+}
+.subtotal th,
+.subtotal td,
+.total td {
+  font-weight: 600;
+}
