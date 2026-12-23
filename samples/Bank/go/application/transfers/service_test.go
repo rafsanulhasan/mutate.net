@@ -107,6 +107,13 @@ func TestSameAccountUnknownAccountAndInsufficientFundsAreRefused(t *testing.T) {
 	banktest.WantCode(t, err, "amount.positive")
 }
 
+func TestAnAmountThatConvertsToNothingIsRefused(t *testing.T) {
+	fixture, from, to := openPair(t, "JPY", "EUR", 100_00)
+	_, err := fixture.Transfers.Transfer(transfers.Request{From: from.ID, To: to.ID, Amount: 50, Reference: "fx"})
+	banktest.WantCode(t, err, "amount.tooSmall")
+	wantBalance(t, from, 100_00)
+}
+
 func TestLargeTransfersOfHighRiskCustomersNeedReview(t *testing.T) {
 	fixture, from, to := openPair(t, "EUR", "EUR", 20_000_00, func(r *customers.RegisterCustomer) {
 		r.Country = "PT"

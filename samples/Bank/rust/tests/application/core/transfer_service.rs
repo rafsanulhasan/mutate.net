@@ -118,6 +118,19 @@ fn same_account_unknown_account_and_insufficient_funds_are_refused() {
 }
 
 #[test]
+fn an_amount_that_converts_to_nothing_is_refused() {
+    let fixture = BankFixture::new();
+    let customer = CustomerSpec::default();
+    let [from, to] = accounts_of(&fixture, customer, ["JPY", "EUR"], dec!(100));
+    let refused = fixture
+        .bank
+        .transfers
+        .transfer(&request(&from, to.id(), dec!(0.50), "fx"));
+    assert!(refused.unwrap_err().has("amount.tooSmall"));
+    assert_eq!(dec!(100), from.balance());
+}
+
+#[test]
 fn large_transfers_of_high_risk_customers_need_review() {
     let fixture = BankFixture::new();
     let customer = CustomerSpec {

@@ -113,34 +113,35 @@ public sealed class MortgageService(
             }
 
             count++;
-            int tenure = ((monthEnd.Year - contract.StartsOn.Year) * 12) + monthEnd.Month - contract.StartsOn.Month;
             decimal payment = calculator.MonthlyPayment(contract.Amount, contract.TermMonths, contract.Rate);
             decimal interest = Math.Round(Math.Max(0m, -account.Balance) * contract.Rate / 12m, 2);
-            await PostAsync(account, payment, EntryKind.Deposit, "Instalment received", cancellationToken).ConfigureAwait(false);
-            await PostAsync(account, interest, EntryKind.Fee, "Loan interest", cancellationToken).ConfigureAwait(false);
-            credited += payment;
-            charged += interest;
+            credited += await PostAsync(account, payment, EntryKind.Deposit, "Instalment received", cancellationToken).ConfigureAwait(false);
+            charged += await PostAsync(account, interest, EntryKind.Fee, "Loan interest", cancellationToken).ConfigureAwait(false);
         }
 
         return new MonthEndResult(ProductCode, count, credited, charged);
     }
 
-    private async Task PostAsync(Account account, decimal amount, EntryKind kind, string description, CancellationToken cancellationToken)
+    /// <summary>Books an amount, a debit up to what is available, and returns what was booked.</summary>
+    private async Task<decimal> PostAsync(Account account, decimal amount, EntryKind kind, string description, CancellationToken cancellationToken)
     {
-        if (amount <= 0m)
+        bool isCredit = kind is EntryKind.Deposit or EntryKind.Interest or EntryKind.TransferIn;
+        decimal booked = isCredit ? amount : Math.Min(amount, account.Available);
+        if (booked <= 0m)
         {
-            return;
+            return 0m;
         }
 
-        if (kind is EntryKind.Deposit or EntryKind.Interest or EntryKind.TransferIn)
+        if (isCredit)
         {
-            account.Credit(amount);
+            account.Credit(booked);
         }
         else
         {
-            account.Debit(Math.Min(amount, Math.Max(0m, account.Available)));
+            account.Debit(booked);
         }
 
-        await ledger.PostAsync(new LedgerEntry(Guid.NewGuid(), account.Id, amount, account.Currency, kind, clock.Now, description), cancellationToken).ConfigureAwait(false);
+        await ledger.PostAsync(new LedgerEntry(Guid.NewGuid(), account.Id, booked, account.Currency, kind, clock.Now, description), cancellationToken).ConfigureAwait(false);
+        return booked;
     }
 }

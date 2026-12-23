@@ -81,6 +81,14 @@ public sealed class TransferServiceTests(BankFixture fixture)
     }
 
     [Fact]
+    public async Task An_amount_that_converts_to_nothing_is_refused()
+    {
+        (Account from, Account to) = await AccountsAsync("JPY", "EUR", balance: 100m);
+        Assert.True((await TransferAsync(new TransferRequest(from.Id, to.Id, 0.50m, "fx"))).HasError("amount.tooSmall"));
+        Assert.Equal(100m, from.Balance);
+    }
+
+    [Fact]
     public async Task Large_transfers_of_high_risk_customers_need_review()
     {
         (Account from, Account to) = await AccountsAsync(balance: 20000m, country: "PT", income: 0m);

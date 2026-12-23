@@ -81,3 +81,24 @@ public sealed class SavingsMonthEndTests(SlowBankFixture fixture) : IClassFixtur
         Assert.Equal(0.00m, result.Charged);
     }
 }
+
+public sealed class SavingsFeeTests(SlowBankFixture fixture) : IClassFixture<SlowBankFixture>
+{
+    [Theory]
+    [InlineData(1999, 1)]
+    [InlineData(2000, 0)]
+    public async Task A_fee_takes_no_more_than_is_available(int withdrawn, int booked)
+    {
+        Customer customer = await fixture.NewCustomerAsync();
+        await using AsyncServiceScope scope = fixture.Provider.CreateAsyncScope();
+        SavingsService service = fixture.Get<SavingsService>(scope);
+        ProductContract contract = (await service.OpenAsync(new ProductRequest(customer.Id, 2000m, 0, "EUR"), BankFixture.Token)).Value!;
+        await fixture.Get<Accounts.AccountService>(scope).WithdrawAsync(contract.AccountId, withdrawn, "cash", BankFixture.Token);
+        MonthEndResult result = await service.ApplyMonthEndAsync(new DateOnly(2026, 6, 30), BankFixture.Token);
+        Account? account = await fixture.Get<IAccountRepository>(scope).GetAsync(contract.AccountId, BankFixture.Token);
+        Assert.Equal(0m, account!.Balance);
+        IReadOnlyList<LedgerEntry> entries = await fixture.Get<ILedger>(scope).ForAccountAsync(contract.AccountId, BankFixture.Token);
+        Assert.Equal(0m, entries.Sum(e => e.SignedAmount));
+        Assert.Equal(booked, result.Charged);
+    }
+}

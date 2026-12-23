@@ -117,6 +117,10 @@ func (s *Service) Transfer(request Request) (Receipt, error) {
 	}
 
 	credit := domain.RoundToCurrency(int64(request.Amount)*int64(rate), domain.RateScale, to.Currency)
+	if credit <= 0 {
+		return Receipt{}, domain.NewError("amount.tooSmall", fmt.Sprintf("The amount is nothing in %s.", to.Currency))
+	}
+
 	if err := from.Debit(debit); err != nil {
 		return Receipt{}, err
 	}

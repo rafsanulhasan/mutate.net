@@ -76,6 +76,11 @@ public sealed class TransferService(IAccountRepository accounts, ICustomerReposi
         }
 
         decimal credit = Math.Round(request.Amount * rate, Currencies.DecimalPlaces(to.Currency));
+        if (credit <= 0m)
+        {
+            return Result<TransferReceipt>.Fail(new Error("amount.tooSmall", $"The amount is nothing in {to.Currency}."));
+        }
+
         from.Debit(debit);
         to.Credit(credit);
         var id = Guid.NewGuid();

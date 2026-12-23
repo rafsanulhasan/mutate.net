@@ -85,3 +85,27 @@ fn month_end_books_interest_and_fees_for_open_contracts() {
     assert_eq!(dec!(2.50), result.credited);
     assert_eq!(dec!(0.00), result.charged);
 }
+
+#[test]
+fn a_fee_takes_no_more_than_is_available() {
+    for (withdrawn, booked) in [(dec!(1999), dec!(1)), (dec!(2000), dec!(0))] {
+        let fixture = BankFixture::slow();
+        let customer = fixture.new_customer(CustomerSpec::default());
+        let bank = &fixture.bank;
+        let contract = bank
+            .savings
+            .open(&request(customer.id, dec!(2000)))
+            .unwrap();
+        bank.account_service
+            .withdraw(contract.account_id, withdrawn, "cash")
+            .unwrap();
+        let month_end = NaiveDate::from_ymd_opt(2026, 6, 30).unwrap();
+        let result = bank.savings.apply_month_end(month_end).unwrap();
+        let account = bank.accounts.get(contract.account_id).unwrap();
+        assert_eq!(Decimal::ZERO, account.balance());
+        let entries = bank.ledger.for_account(contract.account_id);
+        let ledger: Decimal = entries.iter().map(|entry| entry.signed_amount()).sum();
+        assert_eq!(Decimal::ZERO, ledger);
+        assert_eq!(booked, result.charged);
+    }
+}

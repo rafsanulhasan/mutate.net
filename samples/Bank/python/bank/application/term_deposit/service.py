@@ -140,19 +140,21 @@ class TermDepositService(MonthEndParticipant):
                 for e in self._ledger.for_account(account.id)
             )
             fee = self._calculator.fee(account.balance, transactions)
-            self._post(account, interest, EntryKind.INTEREST, "Monthly interest")
-            self._post(account, fee, EntryKind.FEE, "Monthly fee")
-            credited += interest
-            charged += fee
+            credited += self._post(account, interest, EntryKind.INTEREST, "Monthly interest")
+            charged += self._post(account, fee, EntryKind.FEE, "Monthly fee")
         return MonthEndResult(PRODUCT_CODE, count, credited, charged)
 
-    def _post(self, account: Account, amount: Decimal, kind: EntryKind, description: str) -> None:
-        if amount <= 0:
-            return
-        if kind in (EntryKind.DEPOSIT, EntryKind.INTEREST, EntryKind.TRANSFER_IN):
-            account.credit(amount)
+    def _post(self, account: Account, amount: Decimal, kind: EntryKind, description: str) -> Decimal:
+        """Books an amount, a debit up to what is available, and returns what was booked."""
+        is_credit = kind in (EntryKind.DEPOSIT, EntryKind.INTEREST, EntryKind.TRANSFER_IN)
+        booked = amount if is_credit else min(amount, account.available)
+        if booked <= 0:
+            return Decimal(0)
+        if is_credit:
+            account.credit(booked)
         else:
-            account.debit(min(amount, max(Decimal(0), account.available)))
+            account.debit(booked)
         self._ledger.post(
-            LedgerEntry(uuid4(), account.id, amount, account.currency, kind, self._clock.now, description)
+            LedgerEntry(uuid4(), account.id, booked, account.currency, kind, self._clock.now, description)
         )
+        return booked

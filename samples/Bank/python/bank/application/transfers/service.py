@@ -83,6 +83,8 @@ class TransferService:
             return Result.fail(Error("funds.insufficient", f"Only {source.available} is available."))
 
         credit = round(request.amount * rate, currencies.decimal_places(target.currency))
+        if credit <= 0:
+            return Result.fail(Error("amount.tooSmall", f"The amount is nothing in {target.currency}."))
         source.debit(debit)
         target.credit(credit)
         self._post(source, request.amount, EntryKind.TRANSFER_OUT, request.reference)

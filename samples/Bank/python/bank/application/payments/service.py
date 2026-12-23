@@ -149,17 +149,20 @@ class PaymentsService(MonthEndParticipant):
             volume = sum((e.amount for e in entries if not e.is_credit and e.kind != EntryKind.FEE), Decimal(0))
             fee = self._calculator.fee(volume, False)
             if volume > 0:
-                self._post(account, fee, EntryKind.FEE, "Monthly service charge")
-                charged += fee
+                charged += self._post(account, fee, EntryKind.FEE, "Monthly service charge")
         return MonthEndResult(PRODUCT_CODE, count, credited, charged)
 
-    def _post(self, account: Account, amount: Decimal, kind: EntryKind, description: str) -> None:
-        if amount <= 0:
-            return
-        if kind in (EntryKind.DEPOSIT, EntryKind.INTEREST, EntryKind.TRANSFER_IN):
-            account.credit(amount)
+    def _post(self, account: Account, amount: Decimal, kind: EntryKind, description: str) -> Decimal:
+        """Books an amount, a debit up to what is available, and returns what was booked."""
+        is_credit = kind in (EntryKind.DEPOSIT, EntryKind.INTEREST, EntryKind.TRANSFER_IN)
+        booked = amount if is_credit else min(amount, account.available)
+        if booked <= 0:
+            return Decimal(0)
+        if is_credit:
+            account.credit(booked)
         else:
-            account.debit(min(amount, max(Decimal(0), account.available)))
+            account.debit(booked)
         self._ledger.post(
-            LedgerEntry(uuid4(), account.id, amount, account.currency, kind, self._clock.now, description)
+            LedgerEntry(uuid4(), account.id, booked, account.currency, kind, self._clock.now, description)
         )
+        return booked

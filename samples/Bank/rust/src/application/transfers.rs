@@ -120,6 +120,11 @@ impl TransferService {
         }
 
         let credit = (request.amount * rate).round_dp(currencies::decimal_places(to.currency()));
+        if credit <= Decimal::ZERO {
+            let message = format!("The amount is nothing in {}.", to.currency());
+            return Err(Error::new("amount.tooSmall", message).into());
+        }
+
         from.debit(debit)?;
         to.credit(credit)?;
         let reference = &request.reference;

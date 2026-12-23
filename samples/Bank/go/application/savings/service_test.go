@@ -107,3 +107,41 @@ func TestMonthEndBooksInterestAndFeesForOpenContracts(t *testing.T) {
 		t.Errorf("got %s credited and %s charged, want 2.50 and 0.00", result.Credited, result.Charged)
 	}
 }
+
+func TestAFeeTakesNoMoreThanIsAvailable(t *testing.T) {
+	tests := []struct {
+		withdrawn, booked domain.Amount
+	}{
+		{1_999_00, 1_00},
+		{2_000_00, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.withdrawn.String(), func(t *testing.T) {
+			fixture := banktest.NewSlow(t)
+			customer := fixture.NewCustomer(t)
+			contract, err := fixture.Savings.Open(request(customer.ID, 2_000_00))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err = fixture.Accounts.Withdraw(contract.AccountID, tt.withdrawn, "cash"); err != nil {
+				t.Fatal(err)
+			}
+
+			result, err := fixture.Savings.ApplyMonthEnd(domain.NewDate(2026, 6, 30))
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			var ledger domain.Amount
+			for _, entry := range fixture.Ledger.ForAccount(contract.AccountID) {
+				ledger += entry.SignedAmount()
+			}
+
+			account, _ := fixture.AccountRepository.Get(contract.AccountID)
+			if account.Balance() != 0 || ledger != 0 || result.Charged != tt.booked {
+				t.Errorf("got a balance of %s, a ledger of %s and %s charged, want 0.00, 0.00 and %s", account.Balance(), ledger, result.Charged, tt.booked)
+			}
+		})
+	}
+}

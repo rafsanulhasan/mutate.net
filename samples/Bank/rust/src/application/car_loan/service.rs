@@ -165,30 +165,36 @@ impl CarLoanService {
         mix
     }
 
+    /// Books an amount, a debit up to what is available, and returns what was booked.
     fn post(
         &self,
         account: &Account,
         amount: Decimal,
         kind: EntryKind,
         description: &str,
-    ) -> Result<(), DomainError> {
-        if amount <= Decimal::ZERO {
-            return Ok(());
+    ) -> Result<Decimal, DomainError> {
+        let is_credit = kind == EntryKind::Deposit
+            || kind == EntryKind::Interest
+            || kind == EntryKind::TransferIn;
+        let booked = if is_credit {
+            amount
+        } else {
+            amount.min(account.available())
+        };
+        if booked <= Decimal::ZERO {
+            return Ok(Decimal::ZERO);
         }
 
-        if kind == EntryKind::Deposit
-            || kind == EntryKind::Interest
-            || kind == EntryKind::TransferIn
-        {
-            account.credit(amount)?;
+        if is_credit {
+            account.credit(booked)?;
         } else {
-            account.debit(amount.min(Decimal::ZERO.max(account.available())))?;
+            account.debit(booked)?;
         }
 
         let now = self.clock.now();
         self.ledger
-            .post(LedgerEntry::new(account, amount, kind, now, description));
-        Ok(())
+            .post(LedgerEntry::new(account, booked, kind, now, description));
+        Ok(booked)
     }
 }
 
@@ -218,10 +224,8 @@ impl MonthEndParticipant for CarLoanService {
                 calculator::monthly_payment(contract.amount, contract.term_months, contract.rate);
             let owed = Decimal::ZERO.max(-account.balance());
             let interest = (owed * contract.rate / dec!(12)).round_dp(2);
-            self.post(&account, payment, EntryKind::Deposit, "Instalment received")?;
-            self.post(&account, interest, EntryKind::Fee, "Loan interest")?;
-            credited += payment;
-            charged += interest;
+            credited += self.post(&account, payment, EntryKind::Deposit, "Instalment received")?;
+            charged += self.post(&account, interest, EntryKind::Fee, "Loan interest")?;
         }
 
         Ok(MonthEndResult {

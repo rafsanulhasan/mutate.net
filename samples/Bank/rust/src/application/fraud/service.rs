@@ -179,30 +179,36 @@ impl FraudService {
         mix
     }
 
+    /// Books an amount, a debit up to what is available, and returns what was booked.
     fn post(
         &self,
         account: &Account,
         amount: Decimal,
         kind: EntryKind,
         description: &str,
-    ) -> Result<(), DomainError> {
-        if amount <= Decimal::ZERO {
-            return Ok(());
+    ) -> Result<Decimal, DomainError> {
+        let is_credit = kind == EntryKind::Deposit
+            || kind == EntryKind::Interest
+            || kind == EntryKind::TransferIn;
+        let booked = if is_credit {
+            amount
+        } else {
+            amount.min(account.available())
+        };
+        if booked <= Decimal::ZERO {
+            return Ok(Decimal::ZERO);
         }
 
-        if kind == EntryKind::Deposit
-            || kind == EntryKind::Interest
-            || kind == EntryKind::TransferIn
-        {
-            account.credit(amount)?;
+        if is_credit {
+            account.credit(booked)?;
         } else {
-            account.debit(amount.min(Decimal::ZERO.max(account.available())))?;
+            account.debit(booked)?;
         }
 
         let now = self.clock.now();
         self.ledger
-            .post(LedgerEntry::new(account, amount, kind, now, description));
-        Ok(())
+            .post(LedgerEntry::new(account, booked, kind, now, description));
+        Ok(booked)
     }
 }
 
@@ -236,8 +242,7 @@ impl MonthEndParticipant for FraudService {
                 .sum();
             let fee = calculator::fee(volume, false);
             if volume > Decimal::ZERO {
-                self.post(&account, fee, EntryKind::Fee, "Monthly service charge")?;
-                charged += fee;
+                charged += self.post(&account, fee, EntryKind::Fee, "Monthly service charge")?;
             }
         }
 

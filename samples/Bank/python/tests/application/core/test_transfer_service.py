@@ -77,6 +77,13 @@ def test_same_account_unknown_account_and_insufficient_funds_are_refused(seeded:
     assert transfer(TransferRequest(source.id, target.id, Decimal(0), "x")).has_error("amount.positive")
 
 
+def test_an_amount_that_converts_to_nothing_is_refused(seeded: BankFixture) -> None:
+    source, target = open_accounts(seeded, "JPY", "EUR", balance=Decimal(100))
+    request = TransferRequest(source.id, target.id, Decimal("0.50"), "fx")
+    assert seeded.bank.transfer_service.transfer(request).has_error("amount.tooSmall")
+    assert source.balance == 100
+
+
 def test_large_transfers_of_high_risk_customers_need_review(seeded: BankFixture) -> None:
     source, target = open_accounts(seeded, balance=Decimal(20_000), country="PT", income=Decimal(0))
     transfer = seeded.bank.transfer_service.transfer

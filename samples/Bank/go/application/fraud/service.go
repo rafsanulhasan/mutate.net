@@ -119,11 +119,11 @@ func (s *Service) Open(request application.ProductRequest) (application.ProductC
 	today := application.Today(s.clock)
 	account := domain.NewAccount(uuid.New(), request.CustomerID, ProductCode, request.Currency, today, 0)
 	s.accounts.Add(account)
-	if err := s.post(account, request.Amount, domain.KindDeposit, "Funding"); err != nil {
+	if _, err := s.post(account, request.Amount, domain.KindDeposit, "Funding"); err != nil {
 		return application.ProductContract{}, err
 	}
 
-	if err := s.post(account, quote.MonthlyAmount, domain.KindFee, "Set-up charge"); err != nil {
+	if _, err := s.post(account, quote.MonthlyAmount, domain.KindFee, "Set-up charge"); err != nil {
 		return application.ProductContract{}, err
 	}
 
@@ -198,42 +198,50 @@ func (s *Service) ApplyMonthEnd(monthEnd domain.Date) (application.MonthEndResul
 
 		fee := s.calculator.Fee(volume, false)
 		if volume > 0 {
-			if err := s.post(account, fee, domain.KindFee, "Monthly service charge"); err != nil {
+			bookedFee, err := s.post(account, fee, domain.KindFee, "Monthly service charge")
+			if err != nil {
 				return application.MonthEndResult{}, err
 			}
 
-			result.Charged += fee
+			result.Charged += bookedFee
+
 		}
 	}
 
 	return result, nil
 }
 
-// post books an amount on the account and in the ledger; a debit takes no more than is available.
-func (s *Service) post(account *domain.Account, amount domain.Amount, kind domain.EntryKind, description string) error {
-	if amount <= 0 {
-		return nil
+// post books an amount, a debit up to what is available, and returns what was booked.
+func (s *Service) post(account *domain.Account, amount domain.Amount, kind domain.EntryKind, description string) (domain.Amount, error) {
+	isCredit := kind == domain.KindDeposit || kind == domain.KindInterest || kind == domain.KindTransferIn
+	booked := amount
+	if !isCredit {
+		booked = min(amount, account.Available())
+	}
+
+	if booked <= 0 {
+		return 0, nil
 	}
 
 	var err error
-	if kind == domain.KindDeposit || kind == domain.KindInterest || kind == domain.KindTransferIn {
-		err = account.Credit(amount)
+	if isCredit {
+		err = account.Credit(booked)
 	} else {
-		err = account.Debit(min(amount, max(0, account.Available())))
+		err = account.Debit(booked)
 	}
 
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	s.ledger.Post(domain.LedgerEntry{
 		ID:          uuid.New(),
 		AccountID:   account.ID,
-		Amount:      amount,
+		Amount:      booked,
 		Currency:    account.Currency,
 		Kind:        kind,
 		BookedAt:    s.clock.Now(),
 		Description: description,
 	})
-	return nil
+	return booked, nil
 }

@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 from uuid import UUID, uuid4
 
+import pytest
 from bank_fixture import BankFixture
 
 from bank.application.validation import ProductRequest
@@ -61,3 +62,16 @@ def test_month_end_books_interest_and_fees_for_open_contracts(slow: BankFixture)
     assert result.contracts == 1
     assert result.credited == Decimal("2.50")
     assert result.charged == 0
+
+
+@pytest.mark.parametrize(("withdrawn", "booked"), [(1999, 1), (2000, 0)])
+def test_a_fee_takes_no_more_than_is_available(slow: BankFixture, withdrawn: int, booked: int) -> None:
+    customer = slow.new_customer()
+    contract = slow.bank.savings.open(ProductRequest(customer.id, Decimal(2000), 0, "EUR")).value
+    assert slow.bank.account_service.withdraw(contract.account_id, Decimal(withdrawn), "cash").is_success
+    result = slow.bank.savings.apply_month_end(date(2026, 6, 30))
+    account = slow.bank.accounts.get(contract.account_id)
+    assert account is not None
+    assert account.balance == 0
+    assert sum(e.signed_amount for e in slow.bank.ledger.for_account(contract.account_id)) == 0
+    assert result.charged == booked
