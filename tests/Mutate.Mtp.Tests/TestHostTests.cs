@@ -72,19 +72,13 @@ public sealed class TestHostTests : IDisposable
     [Fact]
     public async Task A_run_whose_tests_still_finish_gets_more_time()
     {
-        // The first test ends in time, the second half way through the limit that starts again with that result.
-        await using FakeHost host = NewHost(
-            new FakeTest("a"),
-            new FakeTest("b", Runs: _ =>
-            {
-                Thread.Sleep(800);
-                return TestOutcome.Passed;
-            }));
-        host.BeforeRun = _ => Task.Delay(400, Token);
+        // A result every 300 ms, and an end long after the limit, so that a timer that is late on a busy machine still fires before it.
+        await using FakeHost host = NewHost([.. "abcde".Select(c => new FakeTest(c.ToString()))]);
+        host.AfterEachTest = _ => Task.Delay(300, Token);
 
-        HostRunResult run = await host.RunAsync(["a", "b"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(1000), Token);
+        HostRunResult run = await host.RunAsync(["a", "b", "c", "d", "e"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(800), Token);
 
-        Assert.Equal(2, run.Tests.Count);
+        Assert.Equal(5, run.Tests.Count);
         Assert.False(host.Killed);
     }
 
@@ -112,11 +106,11 @@ public sealed class TestHostTests : IDisposable
     [Fact]
     public async Task A_run_that_stops_finishing_tests_is_a_timeout_after_the_extra_time()
     {
+        // The second result comes well after the start, so there is extra time when the limit is reached.
         await using FakeHost host = NewHost(new FakeTest("a"), new FakeTest("b"));
-        var never = new TaskCompletionSource();
-        host.AfterEachTest = _ => never.Task;
+        host.AfterEachTest = h => h.State.Add("first") ? Task.Delay(600, Token) : new TaskCompletionSource().Task;
 
-        await Assert.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(300), Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
+        await Assert.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(1000), Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
 
         Assert.True(host.Killed);
     }
