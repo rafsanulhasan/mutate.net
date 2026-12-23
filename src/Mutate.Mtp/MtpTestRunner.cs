@@ -39,7 +39,7 @@ public sealed class MtpTestRunnerOptions
     /// <summary>Computes a fingerprint of a test's source for the result cache; null leaves tests without one.</summary>
     public Func<DiscoveredTest, string?>? Fingerprint { get; init; }
 
-    /// <summary>The limit for discovery and for each test of the coverage pass.</summary>
+    /// <summary>The limit for each test of the coverage pass.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
     /// <summary>Leaves <see cref="WorkingDirectory"/> in place on dispose instead of deleting it, to look into a run.</summary>
@@ -96,7 +96,10 @@ public sealed class MtpTestRunner : ITestRunner
         string.CompareOrdinal(a.Name, b.Name) is int byName and not 0 ? byName : string.CompareOrdinal(a.Id, b.Id));
 
     private readonly MtpTestRunnerOptions _options;
-    private readonly Channel<TestHost> _idle = Channel.CreateUnbounded<TestHost>();
+    private readonly ITestPlatforms _platforms;
+    private readonly TimeProvider _time;
+    // Null: a host ended without a successor, and whoever waits for one may start it.
+    private readonly Channel<TestHost?> _idle = Channel.CreateUnbounded<TestHost?>();
     private readonly List<TestHost> _all = [];
     private readonly Lock _lock = new();
     private string? _sandboxApplication;
@@ -114,9 +117,16 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public MtpTestRunner(MtpTestRunnerOptions options)
+        : this(options, new TestPlatforms(), TimeProvider.System)
+    {
+    }
+
+    internal MtpTestRunner(MtpTestRunnerOptions options, ITestPlatforms platforms, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
+        _platforms = platforms;
+        _time = time;
     }
 
     /// <summary>The tests found by the coverage pass, by id.</summary>
@@ -171,10 +181,9 @@ public sealed class MtpTestRunner : ITestRunner
         int[] staticHits;
         int[] staticCounts;
         TestHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
-        bool keep = true;
+        bool found = false;
         try
         {
-            host.Page.ActiveMutant = 0;
             host.Page.StartCoverage();
             using (_options.Timings?.Measure("discovery"))
             {
@@ -183,15 +192,11 @@ public sealed class MtpTestRunner : ITestRunner
 
             staticHits = host.Page.StopCoverage();
             staticCounts = Counts(host.Page, staticHits);
-        }
-        catch (HostTimeoutException)
-        {
-            keep = false;
-            throw;
+            found = true;
         }
         finally
         {
-            await ReturnAsync(host, keep).ConfigureAwait(false);
+            await ReturnAsync(host, found).ConfigureAwait(false);
         }
 
         Tests = discovered.ToDictionary(t => t.Id, StringComparer.Ordinal);
@@ -211,7 +216,7 @@ public sealed class MtpTestRunner : ITestRunner
 
         // Start every host now, so the CPU they use running the batches is measured over the same window for each.
         await WarmUpAsync(cancellationToken).ConfigureAwait(false);
-        CpuWindow window = CpuWindow.Start(HostProcessIds());
+        var window = new CpuWindow(HostProcessIds(), _time, _platforms.CpuTime);
         Array.Sort(selected, static (a, b) =>
         {
             int byName = string.Compare(a.FullyQualifiedName, b.FullyQualifiedName, StringComparison.Ordinal);
@@ -277,25 +282,21 @@ public sealed class MtpTestRunner : ITestRunner
     private string? Fingerprint(DiscoveredTest test) =>
         _options.Fingerprint?.Invoke(test) is { } fingerprint ? fingerprint + _inputs : null;
 
+    /// <summary>The limit of one test, and some room for each further test of the batch.</summary>
+    internal static TimeSpan BatchTimeout(TimeSpan one, int tests) => one + (TimeSpan.FromSeconds(10) * (tests - 1));
+
     private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
     private async Task<CoverageBatch> RunCoverageBatchAsync(TestHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
     {
-        host.Page.ActiveMutant = 0;
         host.Page.StartCoverage();
-        // The limit of one test, and some room for each further test of the batch.
-        TimeSpan timeout = _options.CoverageTimeout + (TimeSpan.FromSeconds(10) * (batch.Length - 1));
+        TimeSpan timeout = BatchTimeout(_options.CoverageTimeout, batch.Length);
         Interlocked.Increment(ref _coverageRequests);
         HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
         _options.Timings?.Add("coverage request", run.Elapsed);
         int[] hits = host.Page.StopCoverage();
         int[] counts = Counts(host.Page, hits);
-        var byId = new Dictionary<string, TestResult>(run.Tests.Count, StringComparer.Ordinal);
-        foreach (TestResult result in run.Tests)
-        {
-            byId[result.Id] = result;
-        }
-
+        Dictionary<string, TestResult> byId = run.Tests.ToDictionary(t => t.Id, StringComparer.Ordinal);
         var tests = new TestCoverage[batch.Length];
         TimeSpan testTime = TimeSpan.Zero;
         for (int i = 0; i < batch.Length; i++)
@@ -303,9 +304,7 @@ public sealed class MtpTestRunner : ITestRunner
             DiscoveredTest test = batch[i];
             TestResult? result = byId.GetValueOrDefault(test.Id);
             bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
-            TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration
-                : batch.Length == 1 ? run.Elapsed
-                : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
+            TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
             testTime += duration;
             tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, Fingerprint(test), test.FilePath, i == 0 ? counts : null);
         }
@@ -390,19 +389,17 @@ public sealed class MtpTestRunner : ITestRunner
     private async Task<bool> CheckHostAsync(TestHost host, CancellationToken cancellationToken)
     {
         string[] killers = [.. host.Unchecked.Select(u => u.KillingTestId).OfType<string>().Distinct(StringComparer.Ordinal)];
-        if (killers.Length > 0 && !await PassWithoutMutantAsync(host, killers, cancellationToken).ConfigureAwait(false))
+        bool sound = killers.Length == 0 || await PassWithoutMutantAsync(host, killers, cancellationToken).ConfigureAwait(false);
+        if (!sound)
         {
             foreach ((int mutantId, _) in host.Unchecked)
             {
                 _doubtful[mutantId] = true;
             }
-
-            host.Unchecked.Clear();
-            return false;
         }
 
         host.Unchecked.Clear();
-        return true;
+        return sound;
     }
 
     /// <inheritdoc />
@@ -411,7 +408,10 @@ public sealed class MtpTestRunner : ITestRunner
         var idle = new List<TestHost>();
         while (_idle.Reader.TryRead(out TestHost? host))
         {
-            idle.Add(host);
+            if (host is not null)
+            {
+                idle.Add(host);
+            }
         }
 
         await Task.WhenAll(idle.Select(async host =>
@@ -553,24 +553,36 @@ public sealed class MtpTestRunner : ITestRunner
 
     private async Task<TestHost> RentAsync(CancellationToken cancellationToken)
     {
-        if (_idle.Reader.TryRead(out TestHost? idle))
+        while (_idle.Reader.TryRead(out TestHost? idle))
         {
-            return idle;
-        }
-
-        bool start;
-        lock (_lock)
-        {
-            start = _all.Count + _starting < Math.Max(_options.Concurrency, _options.MaxConcurrency ?? 0);
-            if (start)
+            if (idle is not null)
             {
-                _starting++;
+                return idle;
             }
         }
 
-        return start
-            ? await StartHostAsync(reserved: true, cancellationToken).ConfigureAwait(false)
-            : await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+        while (true)
+        {
+            bool start;
+            lock (_lock)
+            {
+                start = _all.Count + _starting < Math.Max(_options.Concurrency, _options.MaxConcurrency ?? 0);
+                if (start)
+                {
+                    _starting++;
+                }
+            }
+
+            if (start)
+            {
+                return await StartHostAsync(reserved: true, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false) is { } returned)
+            {
+                return returned;
+            }
+        }
     }
 
     private int[] HostProcessIds()
@@ -599,6 +611,8 @@ public sealed class MtpTestRunner : ITestRunner
         {
             _all.Remove(host);
         }
+
+        _idle.Writer.TryWrite(null);
 
         // One that did not stop in time is still busy with its tests: asking it to exit would only add a wait.
         using (_options.Timings?.Measure("host stop"))
@@ -629,7 +643,7 @@ public sealed class MtpTestRunner : ITestRunner
             TestHost host;
             using (_options.Timings?.Measure(track ? "host start" : "host start (fresh)"))
             {
-                host = await StartPlatformHostAsync(application, page, activeMutant, hitLimit, cancellationToken).ConfigureAwait(false);
+                host = await StartPlatformHostAsync(application, page, cancellationToken).ConfigureAwait(false);
             }
 
             if (track)
@@ -658,26 +672,26 @@ public sealed class MtpTestRunner : ITestRunner
     /// Starts a host on the platform the test project uses. A project that fails to start in MTP server mode but has
     /// VSTest's host in its output is run through that instead, for the rest of the run.
     /// </summary>
-    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, int activeMutant, int hitLimit, CancellationToken cancellationToken)
+    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, CancellationToken cancellationToken)
     {
         if (!_vsTest)
         {
             try
             {
-                MtpHost host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
+                TestHost host = await _platforms.StartMtpAsync(application, page, cancellationToken).ConfigureAwait(false);
                 _mtpStarted = true;
                 return host;
             }
-            catch (HostFailedException) when (!_mtpStarted && VsTestHost.IsAvailable(application))
+            catch (HostFailedException) when (!_mtpStarted && _platforms.HasVsTestHost(application))
             {
                 _vsTest = true;
-                // The failed start took the page with it.
+                // The failed start took the page with it. No mutant was active in it: that takes a fresh host, and one only
+                // starts next to a warm one.
                 page = ControlPage.Create(page.Path, _options.MutantCount);
-                page.Activate(activeMutant, hitLimit);
             }
         }
 
-        return await VsTestHost.StartAsync(application, page, _vsTestCases, cancellationToken).ConfigureAwait(false);
+        return await _platforms.StartVsTestAsync(application, page, _vsTestCases, cancellationToken).ConfigureAwait(false);
     }
 
     private string PrepareSandbox()
@@ -707,7 +721,7 @@ public sealed class MtpTestRunner : ITestRunner
                 _options.PropertyInputsFixed?.Invoke(inputs);
             }
 
-            _vsTest = VsTestHost.IsVsTestProject(_sandboxApplication);
+            _vsTest = _platforms.IsVsTestProject(_sandboxApplication);
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;
         }

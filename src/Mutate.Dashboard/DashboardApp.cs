@@ -19,8 +19,7 @@ internal static partial class DashboardApp
     private const int HistoryLimit = 200;
 
     private static readonly string s_version =
-        (typeof(DashboardApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0] ?? "0.0.0")
-            .Replace(".0.0.0-", ".0.0-", StringComparison.Ordinal);
+        PackageVersion(typeof(DashboardApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
 
     /// <summary>A builder with the dashboard's services; tests change it (test server, settings) before <see cref="BuildAsync"/>.</summary>
     public static WebApplicationBuilder CreateBuilder(string[] args)
@@ -41,9 +40,12 @@ internal static partial class DashboardApp
         // Each does nothing unless that service manager started the process.
         builder.Services.AddWindowsService(o => o.ServiceName = ServiceCommand.ServiceName);
         builder.Services.AddSystemd();
-        builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.TypeInfoResolverChain.Insert(0, DashboardJsonContext.Default));
         return builder;
     }
+
+    /// <summary>An assembly's version as its package has it: without the commit, and 1.0.0-preview1 for 1.0.0.0-preview1.</summary>
+    internal static string PackageVersion(string informationalVersion) =>
+        informationalVersion.Split('+')[0].Replace(".0.0.0-", ".0.0-", StringComparison.Ordinal);
 
     /// <summary>The value of <c>--settings &lt;file&gt;</c>: a settings file kept outside the program's folder.</summary>
     private static string? SettingsFile(string[] args)
@@ -60,13 +62,7 @@ internal static partial class DashboardApp
         var source = new JsonConfigurationSource { Path = file, Optional = false };
         source.ResolveFileProvider();
         IList<IConfigurationSource> sources = configuration.Sources;
-        int last = sources.Count;
-        while (last > 0 && sources[last - 1] is not JsonConfigurationSource)
-        {
-            last--;
-        }
-
-        sources.Insert(last, source);
+        sources.Insert(sources.ToList().FindLastIndex(s => s is JsonConfigurationSource) + 1, source);
     }
 
     /// <summary>Registers the services that depend on configuration, builds the app, creates the database and maps the endpoints.</summary>
@@ -210,16 +206,17 @@ internal static partial class DashboardApp
             return Error(StatusCodes.Status413PayloadTooLarge, $"A report may be at most {options.MaxReportBytes} bytes.");
         }
 
-        byte[] body;
+        byte[]? body;
         try
         {
             body = await ReadBodyAsync(context.Request.Body, options.MaxReportBytes, cancellationToken).ConfigureAwait(false);
         }
-        catch (InvalidDataException)
-        {
-            return Error(StatusCodes.Status413PayloadTooLarge, $"A report may be at most {options.MaxReportBytes} bytes.");
-        }
         catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
+        {
+            body = null;
+        }
+
+        if (body is null)
         {
             return Error(StatusCodes.Status413PayloadTooLarge, $"A report may be at most {options.MaxReportBytes} bytes.");
         }
@@ -242,7 +239,8 @@ internal static partial class DashboardApp
         return Results.Json(new UploadResult(href, path.Project, path.Version, module, report.Score.Score), DashboardJsonContext.Default.UploadResult);
     }
 
-    private static async Task<byte[]> ReadBodyAsync(Stream body, long maxBytes, CancellationToken cancellationToken)
+    /// <summary>The whole body, or null when it is larger than <paramref name="maxBytes"/>.</summary>
+    private static async Task<byte[]?> ReadBodyAsync(Stream body, long maxBytes, CancellationToken cancellationToken)
     {
         using var buffer = new MemoryStream();
         byte[] chunk = new byte[81920];
@@ -251,7 +249,7 @@ internal static partial class DashboardApp
         {
             if (buffer.Length + read > maxBytes)
             {
-                throw new InvalidDataException("The body is too large.");
+                return null;
             }
 
             buffer.Write(chunk, 0, read);
@@ -291,12 +289,7 @@ internal static partial class DashboardApp
             raw = context.Request.PathBase.ToUriComponent() + context.Request.Path.ToUriComponent();
         }
 
-        int query = raw.IndexOf('?', StringComparison.Ordinal);
-        if (query >= 0)
-        {
-            raw = raw[..query];
-        }
-
+        raw = raw.Split('?')[0];
         int at = raw.IndexOf(prefix, StringComparison.OrdinalIgnoreCase);
         return at < 0 ? "" : raw[(at + prefix.Length)..];
     }
@@ -307,7 +300,7 @@ internal static partial class DashboardApp
     private static IResult Html(string html, int status = StatusCodes.Status200OK) =>
         Results.Content(html, "text/html; charset=utf-8", Encoding.UTF8, status);
 
-    private static string? NullIfEmpty(string? value) => string.IsNullOrEmpty(value) ? null : value;
+    private static string? NullIfEmpty(string? value) => value == "" ? null : value;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "No API keys are configured (Dashboard:ApiKeys or Dashboard:ProjectApiKeys): uploads are refused until one is.")]
     private static partial void LogNoKeys(ILogger logger);

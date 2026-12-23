@@ -11,21 +11,13 @@ internal sealed class ApiKeyValidator
 {
     private const string HashPrefix = "sha256:";
     private readonly List<byte[]> _global;
-    private readonly Dictionary<string, List<byte[]>> _byProject = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ILookup<string, byte[]> _byProject;
 
     public ApiKeyValidator(DashboardOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _global = [.. options.ApiKeys.Select(Parse)];
-        foreach (ProjectApiKey key in options.ProjectApiKeys)
-        {
-            if (!_byProject.TryGetValue(key.Project, out List<byte[]>? keys))
-            {
-                _byProject[key.Project] = keys = [];
-            }
-
-            keys.Add(Parse(key.Key));
-        }
+        _byProject = options.ProjectApiKeys.ToLookup(key => key.Project, key => Parse(key.Key), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>True when at least one key is configured; without one, no upload is accepted.</summary>
@@ -41,7 +33,7 @@ internal sealed class ApiKeyValidator
 
         byte[] hash = Hash(key);
         bool valid = false;
-        foreach (byte[] candidate in _byProject.TryGetValue(project, out List<byte[]>? keys) ? _global.Concat(keys) : _global)
+        foreach (byte[] candidate in _global.Concat(_byProject[project]))
         {
             // No early exit: every candidate is compared, so the time does not tell which one matched.
             valid |= CryptographicOperations.FixedTimeEquals(hash, candidate);

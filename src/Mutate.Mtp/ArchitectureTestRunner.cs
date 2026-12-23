@@ -30,7 +30,7 @@ public sealed class ArchitectureTestRunnerOptions
     /// <summary>The run's test filter: an architecture test it leaves out does not run.</summary>
     public TestFilter? TestFilter { get; init; }
 
-    /// <summary>The limit for discovery and for the tests on the original assembly.</summary>
+    /// <summary>The limit for the tests on the original assembly.</summary>
     public TimeSpan BaselineTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Leaves <see cref="WorkingDirectory"/> in place on dispose, to look into a run.</summary>
@@ -53,6 +53,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
         ["TypeLoadException", "BadImageFormatException", "MissingMethodException", "MissingFieldException", "TypeAccessException", "MethodAccessException", "FileLoadException", "InvalidProgramException"];
 
     private readonly ArchitectureTestRunnerOptions _options;
+    private readonly ITestPlatforms _platforms;
     private readonly Dictionary<int, IAssemblyVariants> _variants;
     private readonly string _outputDirectory;
     private readonly Channel<Slot> _idle = Channel.CreateUnbounded<Slot>();
@@ -61,9 +62,15 @@ public sealed class ArchitectureTestRunner : ITestRunner
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public ArchitectureTestRunner(ArchitectureTestRunnerOptions options)
+        : this(options, new TestPlatforms())
+    {
+    }
+
+    internal ArchitectureTestRunner(ArchitectureTestRunnerOptions options, ITestPlatforms platforms)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
+        _platforms = platforms;
         _outputDirectory = Path.GetDirectoryName(Path.GetFullPath(options.TestApplicationPath))!;
         _variants = options.Variants
             .Where(v => File.Exists(Path.Combine(_outputDirectory, v.AssemblyFileName)))
@@ -221,11 +228,9 @@ public sealed class ArchitectureTestRunner : ITestRunner
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (IGrouping<string, DiscoveredTest> same in tests.GroupBy(t => $"{t.FullyQualifiedName}|{t.ReportName}", StringComparer.Ordinal))
         {
-            int number = 0;
-            foreach (DiscoveredTest test in same.OrderBy(t => t.LineStart).ThenBy(t => t.Id, StringComparer.Ordinal))
+            foreach ((int number, DiscoveredTest test) in same.OrderBy(t => t.LineStart).ThenBy(t => t.Id, StringComparer.Ordinal).Index())
             {
                 keys[number == 0 ? same.Key : string.Create(CultureInfo.InvariantCulture, $"{same.Key}|{number}")] = test.Id;
-                number++;
             }
         }
 
@@ -242,7 +247,6 @@ public sealed class ArchitectureTestRunner : ITestRunner
         int number = Interlocked.Increment(ref _slots);
         if (number > Math.Max(1, _options.Concurrency))
         {
-            Interlocked.Decrement(ref _slots);
             return await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -250,7 +254,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
         string[] originals = [.. _variants.Values.Select(v => Path.Combine(_outputDirectory, v.AssemblyFileName)).Distinct(StringComparer.OrdinalIgnoreCase)];
         // Copies, not links, of the assemblies that change: writing one must not reach the original.
         slot.Application = TestSandbox.Create(_options.TestApplicationPath, originals, slot.Directory, out _);
-        slot.VsTest = VsTestHost.IsVsTestProject(slot.Application);
+        slot.VsTest = _platforms.IsVsTestProject(slot.Application);
         return slot;
     }
 
@@ -263,36 +267,46 @@ public sealed class ArchitectureTestRunner : ITestRunner
         {
             try
             {
-                return await MtpHost.StartAsync(slot.Application!, NewPage(), cancellationToken).ConfigureAwait(false);
+                return await _platforms.StartMtpAsync(slot.Application!, NewPage(), cancellationToken).ConfigureAwait(false);
             }
-            catch (HostFailedException) when (VsTestHost.IsAvailable(slot.Application!))
+            catch (HostFailedException) when (_platforms.HasVsTestHost(slot.Application!))
             {
                 slot.VsTest = true;
             }
         }
 
-        return await VsTestHost.StartAsync(slot.Application!, NewPage(), slot.VsTestCases, cancellationToken).ConfigureAwait(false);
+        return await _platforms.StartVsTestAsync(slot.Application!, NewPage(), slot.VsTestCases, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task PutAsync(Slot slot, string fileName, byte[] assembly, byte[]? symbols, CancellationToken cancellationToken)
     {
         string path = Path.Combine(Path.GetDirectoryName(slot.Application!)!, fileName);
+        await RetryAsync(async () =>
+        {
+            await File.WriteAllBytesAsync(path, assembly, cancellationToken).ConfigureAwait(false);
+            if (symbols is not null)
+            {
+                await File.WriteAllBytesAsync(Path.ChangeExtension(path, ".pdb"), symbols, cancellationToken).ConfigureAwait(false);
+            }
+        }, () => Task.Delay(100, cancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes files, up to 20 times more when that fails, with a wait before each: on Windows the process that just ended
+    /// may hold them a moment longer.
+    /// </summary>
+    internal static async Task RetryAsync(Func<Task> write, Func<Task> wait)
+    {
         for (int attempt = 0; ; attempt++)
         {
             try
             {
-                await File.WriteAllBytesAsync(path, assembly, cancellationToken).ConfigureAwait(false);
-                if (symbols is not null)
-                {
-                    await File.WriteAllBytesAsync(Path.ChangeExtension(path, ".pdb"), symbols, cancellationToken).ConfigureAwait(false);
-                }
-
+                await write().ConfigureAwait(false);
                 return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 20)
             {
-                // Windows: the process that just ended may hold the file a moment longer.
-                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                await wait().ConfigureAwait(false);
             }
         }
     }

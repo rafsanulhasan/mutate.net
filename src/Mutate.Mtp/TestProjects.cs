@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using System.Xml.Linq;
 
 namespace MutateNet.Mtp;
@@ -7,6 +6,7 @@ namespace MutateNet.Mtp;
 /// <summary>Finds and builds the test projects for a project under test.</summary>
 public static class TestProjects
 {
+    private const string Dotnet = "dotnet";
     private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate"];
 
     /// <summary>
@@ -28,7 +28,7 @@ public static class TestProjects
         var found = new List<string>();
         foreach (string candidate in Enumerate(root, depth: 4))
         {
-            if (!string.Equals(candidate, project, StringComparison.OrdinalIgnoreCase) && References(candidate, project))
+            if (!string.Equals(candidate, project, StringComparison.OrdinalIgnoreCase) && References(candidate).Contains(project, StringComparer.OrdinalIgnoreCase))
             {
                 found.Add(candidate);
             }
@@ -58,27 +58,21 @@ public static class TestProjects
     /// Builds a test project and returns its output assembly (<c>TargetPath</c>). Global properties such as
     /// Configuration are passed through, so the test project builds against the same configuration that was mutated.
     /// </summary>
-    public static async Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken, Action<string>? log = null)
+    public static Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken, Action<string>? log = null) =>
+        BuildAsync(Dotnet, testProjectPath, properties, log, cancellationToken);
+
+    internal static async Task<string> BuildAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
     {
         // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path.
         var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath" };
         args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
-        log?.Invoke("dotnet " + string.Join(' ', args.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
-        (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
-        if (log is not null)
-        {
-            foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                log("  " + line);
-            }
-        }
+        (int exitCode, string output) = await RunAsync(dotnet, args, log, cancellationToken).ConfigureAwait(false);
 
-        string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        string? targetPath = lines.LastOrDefault(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        string? targetPath = TargetPath(output);
         if (exitCode == 0 && targetPath is null && !properties.ContainsKey("TargetFramework"))
         {
             // A project with several target frameworks has no single TargetPath: one has to be chosen.
-            (_, string frameworks) = await RunAsync("dotnet", ["msbuild", testProjectPath, "-nologo", "-getProperty:TargetFrameworks"], cancellationToken).ConfigureAwait(false);
+            (_, string frameworks) = await RunAsync(dotnet, ["msbuild", testProjectPath, "-nologo", "-getProperty:TargetFrameworks"], null, cancellationToken).ConfigureAwait(false);
             throw new InvalidOperationException(
                 $"{Path.GetFileName(testProjectPath)} targets several frameworks ({frameworks.Trim()}). Pick one with --property TargetFramework=<tfm>.");
         }
@@ -186,21 +180,14 @@ public static class TestProjects
     /// Builds a whole solution once (MSBuild builds its projects in parallel and each shared project only once).
     /// Returns the exit code and the build output.
     /// </summary>
-    public static async Task<(int ExitCode, string Output)> BuildSolutionAsync(string solutionPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken, Action<string>? log = null)
+    public static Task<(int ExitCode, string Output)> BuildSolutionAsync(string solutionPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken, Action<string>? log = null) =>
+        BuildSolutionAsync(Dotnet, solutionPath, properties, log, cancellationToken);
+
+    internal static async Task<(int ExitCode, string Output)> BuildSolutionAsync(string dotnet, string solutionPath, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
     {
         var args = new List<string> { "build", solutionPath, "-nologo", "-v:q" };
         args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
-        log?.Invoke("dotnet " + string.Join(' ', args.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
-        (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
-        if (log is not null)
-        {
-            foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                log("  " + line);
-            }
-        }
-
-        return (exitCode, output);
+        return await RunAsync(dotnet, args, log, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -208,13 +195,15 @@ public static class TestProjects
     /// without building it, so several can be read at once. Null when it is not there (not built, or several
     /// target frameworks and none chosen).
     /// </summary>
-    public static async Task<string?> BuiltTargetPathAsync(string projectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    public static Task<string?> BuiltTargetPathAsync(string projectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken) =>
+        BuiltTargetPathAsync(Dotnet, projectPath, properties, cancellationToken);
+
+    internal static async Task<string?> BuiltTargetPathAsync(string dotnet, string projectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
         var args = new List<string> { "msbuild", projectPath, "-nologo", "-getProperty:TargetPath" };
         args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
-        (int exitCode, string output) = await RunAsync("dotnet", args, cancellationToken).ConfigureAwait(false);
-        string? targetPath = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .LastOrDefault(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
+        (int exitCode, string output) = await RunAsync(dotnet, args, null, cancellationToken).ConfigureAwait(false);
+        string? targetPath = TargetPath(output);
         return exitCode == 0 && targetPath is not null && File.Exists(targetPath) ? targetPath : null;
     }
 
@@ -226,27 +215,6 @@ public static class TestProjects
     private static bool IsTestPackage(string package) =>
         s_testPackages.Any(t => package.StartsWith(t, StringComparison.OrdinalIgnoreCase))
         && !package.StartsWith(TestingPlatformClient, StringComparison.OrdinalIgnoreCase);
-
-    private static bool References(string candidate, string project)
-    {
-        try
-        {
-            XDocument document = XDocument.Load(candidate);
-            string directory = Path.GetDirectoryName(candidate)!;
-            return document.Descendants()
-                .Where(e => e.Name.LocalName == "ProjectReference")
-                .Select(e => e.Attribute("Include")?.Value)
-                .OfType<string>()
-                .Any(include => string.Equals(
-                    Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar))),
-                    project,
-                    StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
 
     private static IEnumerable<string> Enumerate(string directory, int depth)
     {
@@ -279,17 +247,26 @@ public static class TestProjects
         }
     }
 
-    private static async Task<(int ExitCode, string Output)> RunAsync(string file, IEnumerable<string> args, CancellationToken cancellationToken)
-    {
-        var info = new ProcessStartInfo(file) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        foreach (string arg in args)
-        {
-            info.ArgumentList.Add(arg);
-        }
+    /// <summary>The path that <c>-getProperty:TargetPath</c> prints, after what else the build says.</summary>
+    private static string? TargetPath(string output) =>
+        Lines(output).LastOrDefault(l => l.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || l.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
 
-        info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-        info.Environment["DOTNET_NOLOGO"] = "1";
-        using var process = Process.Start(info) ?? throw new InvalidOperationException($"Could not start {file}.");
+    private static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>What dotnet finds in its environment besides what this process has.</summary>
+    internal static void SetEnvironment(IDictionary<string, string?> environment)
+    {
+        environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        environment["DOTNET_NOLOGO"] = "1";
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunAsync(string dotnet, List<string> args, Action<string>? log, CancellationToken cancellationToken)
+    {
+        log?.Invoke("dotnet " + string.Join(' ', args.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
+        var info = new ProcessStartInfo(dotnet, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+        SetEnvironment(info.Environment);
+        // Only a file that the shell opens can start without a process of its own.
+        using Process process = Process.Start(info)!;
         Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         Task<string> stderr = process.StandardError.ReadToEndAsync(cancellationToken);
         try
@@ -302,8 +279,12 @@ public static class TestProjects
             throw;
         }
 
-        var output = new StringBuilder(await stdout.ConfigureAwait(false));
-        output.Append(await stderr.ConfigureAwait(false));
-        return (process.ExitCode, output.ToString());
+        string output = await stdout.ConfigureAwait(false) + await stderr.ConfigureAwait(false);
+        foreach (string line in log is null ? [] : Lines(output))
+        {
+            log!("  " + line);
+        }
+
+        return (process.ExitCode, output);
     }
 }

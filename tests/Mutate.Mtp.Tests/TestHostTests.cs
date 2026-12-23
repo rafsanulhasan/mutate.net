@@ -1,0 +1,193 @@
+namespace MutateNet.Mtp.Tests;
+
+public sealed class TestHostTests : IDisposable
+{
+    private static readonly TimeSpan s_long = TimeSpan.FromMinutes(5);
+    private readonly string _root = Directory.CreateTempSubdirectory("mutate-host-").FullName;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private FakeHost NewHost(params FakeTest[] tests) =>
+        new(ControlPage.Create(Path.Combine(_root, Guid.NewGuid().ToString("N")), 3), "Shop.Tests.dll", 7, tests);
+
+    [Fact]
+    public async Task A_run_returns_the_results_of_its_tests()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"), new FakeTest("b", Runs: _ => TestOutcome.Skipped));
+
+        HostRunResult run = await host.RunAsync(["a", "b"], stopAtFirstFailure: true, s_long, Token);
+
+        Assert.Equal([("a", TestOutcome.Passed), ("b", TestOutcome.Skipped)], run.Tests.OrderBy(t => t.Id, StringComparer.Ordinal).Select(t => (t.Id, t.Outcome)));
+        Assert.False(run.StoppedEarly);
+        Assert.True(run.Elapsed > TimeSpan.Zero);
+        Assert.Equal(0, host.StopRequests);
+        Assert.Equal([(0, "a,b", true)], host.Runs);
+        Assert.Equal("Shop.Tests.dll", host.TestApplication);
+        Assert.True(host.IsReusable);
+        Assert.Empty(host.Unchecked);
+    }
+
+    [Fact]
+    public async Task A_failure_stops_the_run_with_the_mutant_switched_off()
+    {
+        await using FakeHost host = NewHost(FakeTest.Kills("a", 2));
+        host.Page.ActiveMutant = 2;
+
+        HostRunResult run = await host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token);
+
+        Assert.True(run.StoppedEarly);
+        Assert.Equal(1, host.StopRequests);
+        Assert.Equal(0, host.MutantWhenStopped);
+        Assert.Equal(TestOutcome.Failed, Assert.Single(run.Tests).Outcome);
+    }
+
+    [Fact]
+    public async Task A_failure_does_not_stop_a_run_that_wants_every_result()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a", Runs: _ => TestOutcome.Failed), new FakeTest("b"));
+
+        HostRunResult run = await host.RunAsync(["a", "b"], stopAtFirstFailure: false, s_long, Token);
+
+        Assert.False(run.StoppedEarly);
+        Assert.Equal(2, run.Tests.Count);
+        Assert.Equal(0, host.StopRequests);
+        Assert.Equal([(0, "a,b", false)], host.Runs);
+    }
+
+    [Fact]
+    public async Task A_run_that_does_not_end_is_a_timeout_and_the_host_is_killed()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.BeforeRun = _ => Task.Delay(Timeout.Infinite, Token);
+
+        HostTimeoutException ex = await Assert.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(20), Token));
+
+        Assert.Equal(TimeSpan.FromMilliseconds(20), ex.Timeout);
+        Assert.Equal("The test run did not finish within 20 ms.", ex.Message);
+        Assert.True(host.Killed);
+    }
+
+    [Fact]
+    public async Task A_run_whose_tests_still_finish_gets_more_time()
+    {
+        // A result every 300 ms, and an end long after the limit, so that a timer that is late on a busy machine still fires before it.
+        await using FakeHost host = NewHost([.. "abcde".Select(c => new FakeTest(c.ToString()))]);
+        host.AfterEachTest = _ => Task.Delay(300, Token);
+
+        HostRunResult run = await host.RunAsync(["a", "b", "c", "d", "e"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(800), Token);
+
+        Assert.Equal(5, run.Tests.Count);
+        Assert.False(host.Killed);
+    }
+
+    [Fact]
+    public async Task A_run_that_is_given_up_leaves_the_host_ready_for_the_next()
+    {
+        using var cancel = new CancellationTokenSource();
+        await using FakeHost host = NewHost(new FakeTest("a"));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
+        {
+            host.BeforeRun = async h =>
+            {
+                await cancel.CancelAsync();
+                await Task.Delay(Timeout.Infinite, Token);
+            };
+            await host.RunAsync(["a"], stopAtFirstFailure: true, s_long, cancel.Token);
+        });
+        Assert.False(host.Killed);
+        host.BeforeRun = _ => Task.CompletedTask;
+
+        Assert.Single((await host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token).WaitAsync(TimeSpan.FromSeconds(30), Token)).Tests);
+    }
+
+    [Fact]
+    public async Task A_run_that_stops_finishing_tests_is_a_timeout_after_the_extra_time()
+    {
+        // The second result comes well after the start, so there is extra time when the limit is reached.
+        await using FakeHost host = NewHost(new FakeTest("a"), new FakeTest("b"));
+        host.AfterEachTest = h => h.State.Add("first") ? Task.Delay(600, Token) : new TaskCompletionSource().Task;
+
+        await Assert.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(1000), Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
+
+        Assert.True(host.Killed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Giving_up_is_no_timeout_even_when_the_host_goes_on(bool afterAResult)
+    {
+        using var cancel = new CancellationTokenSource();
+        var never = new TaskCompletionSource();
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.IgnoresCancellation = true;
+        async Task GiveUpAsync(FakeHost _)
+        {
+            await cancel.CancelAsync();
+            await never.Task;
+        }
+
+        if (afterAResult)
+        {
+            host.AfterEachTest = GiveUpAsync;
+        }
+        else
+        {
+            host.BeforeRun = GiveUpAsync;
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, cancel.Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
+
+        Assert.False(host.Killed);
+    }
+
+    [Fact]
+    public async Task A_host_failure_reaches_the_caller()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.BeforeRun = _ => throw new HostFailedException("gone");
+
+        Assert.Equal("gone", (await Assert.ThrowsAsync<HostFailedException>(() => host.RunAsync(["a"], stopAtFirstFailure: false, s_long, Token))).Message);
+        Assert.Equal("testIds", (await Assert.ThrowsAsync<ArgumentNullException>(() => host.RunAsync(null!, stopAtFirstFailure: false, s_long, Token))).ParamName);
+    }
+
+    [Fact]
+    public async Task Runs_are_served_one_at_a_time()
+    {
+        var release = new TaskCompletionSource();
+        await using FakeHost host = NewHost(new FakeTest("a"), new FakeTest("b"));
+        host.BeforeRun = _ => release.Task;
+
+        Task<HostRunResult> first = host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token);
+        Task<HostRunResult> second = host.RunAsync(["b"], stopAtFirstFailure: true, s_long, Token);
+        Assert.Single(host.Runs);
+        release.SetResult();
+
+        Assert.Equal("a", Assert.Single((await first).Tests).Id);
+        Assert.Equal("b", Assert.Single((await second).Tests).Id);
+        Assert.Equal(["a", "b"], host.Runs.Select(r => r.Tests));
+    }
+
+    [Theory]
+    // No result yet: stuck.
+    [InlineData(100, 0, 100, 0)]
+    [InlineData(110, 0, 100, -10)]
+    // The limit starts again with the last result.
+    [InlineData(100, 60, 100, 60)]
+    [InlineData(150, 60, 100, 10)]
+    [InlineData(160, 60, 100, 0)]
+    [InlineData(170, 60, 100, -10)]
+    // Up to three times the limit in all.
+    [InlineData(260, 199, 100, 39)]
+    [InlineData(260, 200, 100, 40)]
+    [InlineData(260, 250, 100, 40)]
+    [InlineData(300, 290, 100, 0)]
+    [InlineData(320, 310, 100, -20)]
+    public void A_slow_run_gets_the_limit_again_from_its_last_result(int elapsed, int lastResult, int timeout, int extra)
+    {
+        Assert.Equal(TimeSpan.FromMilliseconds(extra), TestHost.ExtraTime(TimeSpan.FromMilliseconds(elapsed), TimeSpan.FromMilliseconds(lastResult), TimeSpan.FromMilliseconds(timeout)));
+    }
+}

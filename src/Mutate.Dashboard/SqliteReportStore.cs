@@ -14,7 +14,7 @@ internal sealed class SqliteReportStore : IReportStore
     public SqliteReportStore(string path)
     {
         _path = Path.GetFullPath(path);
-        _connectionString = new SqliteConnectionStringBuilder { DataSource = _path, Mode = SqliteOpenMode.ReadWriteCreate, Pooling = true }.ToString();
+        _connectionString = new SqliteConnectionStringBuilder { DataSource = _path, Mode = SqliteOpenMode.ReadWriteCreate }.ToString();
     }
 
     public async Task InitializeAsync(CancellationToken cancellationToken)
@@ -133,11 +133,8 @@ internal sealed class SqliteReportStore : IReportStore
         command.Parameters.AddWithValue("$project", project);
         command.Parameters.AddWithValue("$version", version);
         command.Parameters.AddWithValue("$limit", limit);
-        if (module is not null)
-        {
-            command.Parameters.AddWithValue("$module", module);
-        }
-
+        // Not in the query, and so not looked at, without a module.
+        command.Parameters.AddWithValue("$module", module);
         var points = new List<ScorePoint>();
         await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
         while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))

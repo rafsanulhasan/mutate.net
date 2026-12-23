@@ -37,6 +37,44 @@ public sealed class ReportStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task The_history_is_of_one_module_or_of_all_and_has_the_latest_uploads_oldest_first()
+    {
+        var store = new SqliteReportStore(_path);
+        await store.InitializeAsync(Token);
+        foreach ((string module, int killed) in new[] { ("", 1), ("core", 2), ("", 3), ("core", 4), ("web", 5) })
+        {
+            await store.SaveAsync(new ReportUpload("p", "main", module, DateTimeOffset.UnixEpoch.AddDays(killed), new MutationScore(killed, 0, 0, 0, 0, 0, 0, 0, 0), $"1.0.{killed}", "{}"), Token);
+        }
+
+        async Task<(string, int, DateTimeOffset, string)[]> History(string? module, int limit) =>
+            [.. (await store.GetHistoryAsync("p", "main", module, limit, Token)).Select(p => (p.Module, p.Killed, p.UploadedAt, p.ToolVersion))];
+
+        (string, int, DateTimeOffset, string) Row(string module, int killed) => (module, killed, DateTimeOffset.UnixEpoch.AddDays(killed), $"1.0.{killed}");
+        Assert.Equal([Row("", 1), Row("core", 2), Row("", 3), Row("core", 4), Row("web", 5)], await History(null, 10));
+        Assert.Equal([Row("core", 4), Row("web", 5)], await History(null, 2));
+        Assert.Equal([Row("core", 2), Row("core", 4)], await History("core", 10));
+        Assert.Equal([Row("", 1), Row("", 3)], await History("", 10));
+        Assert.Equal([Row("core", 4)], await History("core", 1));
+    }
+
+    [Fact]
+    public async Task The_folder_of_the_database_is_created()
+    {
+        string folder = Path.ChangeExtension(_path, null);
+        var store = new SqliteReportStore(Path.Combine(folder, "data", "dashboard.db"));
+
+        await store.InitializeAsync(Token);
+
+        Assert.Empty(await store.ListProjectsAsync(Token));
+        SqliteConnection.ClearAllPools();
+        Directory.Delete(folder, recursive: true);
+    }
+
+    [Fact]
+    public async Task An_upload_is_needed() =>
+        Assert.Equal("upload", (await Assert.ThrowsAsync<ArgumentNullException>(() => new SqliteReportStore(_path).SaveAsync(null!, Token))).ParamName);
+
+    [Fact]
     public async Task A_database_from_before_hit_limits_opens_and_its_totals_follow_the_new_rule()
     {
         await using (var connection = new SqliteConnection($"Data Source={_path}"))

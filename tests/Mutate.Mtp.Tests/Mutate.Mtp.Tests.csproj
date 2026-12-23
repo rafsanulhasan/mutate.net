@@ -14,5 +14,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Mtp\Mutate.Mtp.csproj" />
     <ProjectReference Include="..\..\src\Mutate.CSharp\Mutate.CSharp.csproj" />
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
+    <ProjectReference Include="..\FakeTestApp\FakeTestApp.csproj" />
   </ItemGroup>
 </Project>

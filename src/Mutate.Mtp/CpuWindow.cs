@@ -9,21 +9,22 @@ namespace MutateNet.Mtp;
 /// </summary>
 internal sealed class CpuWindow
 {
+    private readonly TimeProvider _time;
+    private readonly Func<int, TimeSpan?> _cpuTime;
     private readonly long _start;
     private readonly Dictionary<int, TimeSpan> _before;
 
-    private CpuWindow(long start, Dictionary<int, TimeSpan> before)
+    /// <summary>Starts a window over <paramref name="processIds"/>.</summary>
+    public CpuWindow(IEnumerable<int> processIds, TimeProvider time, Func<int, TimeSpan?> cpuTime)
     {
-        _start = start;
-        _before = before;
+        _time = time;
+        _cpuTime = cpuTime;
+        _start = time.GetTimestamp();
+        _before = processIds.Distinct().ToDictionary(id => id, id => cpuTime(id) ?? TimeSpan.Zero);
     }
 
     /// <summary>The shortest window worth a measurement.</summary>
     public static readonly TimeSpan MinimumWindow = TimeSpan.FromMilliseconds(500);
-
-    /// <summary>Starts a window over <paramref name="processIds"/>.</summary>
-    public static CpuWindow Start(IEnumerable<int> processIds) =>
-        new(Stopwatch.GetTimestamp(), processIds.Distinct().ToDictionary(id => id, id => CpuTime(id) ?? TimeSpan.Zero));
 
     /// <summary>
     /// The share of the machine (0 to 1, or more when the cores are shared out unevenly) the processes used since the
@@ -31,7 +32,7 @@ internal sealed class CpuWindow
     /// </summary>
     public double? Utilization(IEnumerable<int> processIds, int minimumRequests, int hosts)
     {
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(_start);
+        TimeSpan elapsed = _time.GetElapsedTime(_start);
         if (elapsed < MinimumWindow || minimumRequests < 2 * Math.Max(1, hosts))
         {
             return null;
@@ -40,7 +41,7 @@ internal sealed class CpuWindow
         TimeSpan used = TimeSpan.Zero;
         foreach (int id in processIds.Distinct())
         {
-            if (CpuTime(id) is { } now)
+            if (_cpuTime(id) is { } now)
             {
                 used += now - _before.GetValueOrDefault(id);
             }
@@ -49,7 +50,8 @@ internal sealed class CpuWindow
         return used.TotalMilliseconds / (elapsed.TotalMilliseconds * Environment.ProcessorCount);
     }
 
-    private static TimeSpan? CpuTime(int processId)
+    /// <summary>The CPU time a process has used; null when it is gone.</summary>
+    public static TimeSpan? CpuTime(int processId)
     {
         try
         {

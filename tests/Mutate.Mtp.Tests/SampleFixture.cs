@@ -7,36 +7,37 @@ using MutateNet.CSharp;
 namespace MutateNet.Mtp.Tests;
 
 /// <summary>
-/// Builds samples/Calculator.Tests and mutates samples/Calculator once for every test in this assembly.
+/// Builds samples/Calculator.Tests and mutates samples/Calculator once for every test in this assembly, when the first
+/// one asks for it: the unit tests need none of it.
 /// Each test gets its own working directory, so runners don't share a sandbox.
 /// </summary>
-public sealed class SampleFixture : IAsyncLifetime
+public sealed class SampleFixture : IAsyncDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-mtp-").FullName;
 
-    public string TestApplication { get; private set; } = "";
+    private readonly Lazy<Task<(string TestApplication, string MutatedAssembly, IReadOnlyList<Mutant> Mutants)>> _sample;
 
-    public string MutatedAssembly { get; private set; } = "";
+    public SampleFixture() => _sample = new(() => Task.Run(BuildAsync));
 
-    public IReadOnlyList<Mutant> Mutants { get; private set; } = [];
+    public string TestApplication => _sample.Value.GetAwaiter().GetResult().TestApplication;
+
+    public string MutatedAssembly => _sample.Value.GetAwaiter().GetResult().MutatedAssembly;
+
+    public IReadOnlyList<Mutant> Mutants => _sample.Value.GetAwaiter().GetResult().Mutants;
 
     public string NewWorkingDirectory() => Directory.CreateDirectory(Path.Combine(_root, "run-" + Guid.NewGuid().ToString("N")[..8])).FullName;
 
-    public async ValueTask InitializeAsync()
+    private async Task<(string TestApplication, string MutatedAssembly, IReadOnlyList<Mutant> Mutants)> BuildAsync()
     {
         string repo = FindRepositoryRoot();
         string testProject = Path.Combine(repo, "samples", "Calculator.Tests", "Calculator.Tests.csproj");
         string output = Path.Combine(_root, "tests-bin");
         await RunAsync("dotnet", $"build \"{testProject}\" -c Release -o \"{output}\" -nologo -v q");
-        TestApplication = Path.Combine(output, "Calculator.Tests.dll");
-
-        var module = new CSharpLanguageModule();
-        MutationBuildResult result = await module.BuildAsync(
+        MutationBuildResult result = await new CSharpLanguageModule().BuildAsync(
             new MutationBuildRequest(Path.Combine(repo, "samples", "Calculator", "Calculator.csproj"), Path.Combine(_root, "mutated"), MutationFilter.All),
             CancellationToken.None);
         Assert.Empty(result.Errors);
-        MutatedAssembly = result.ArtifactPath!;
-        Mutants = result.Mutants;
+        return (Path.Combine(output, "Calculator.Tests.dll"), result.ArtifactPath!, result.Mutants);
     }
 
     public ValueTask DisposeAsync()
