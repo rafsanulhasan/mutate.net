@@ -101,6 +101,211 @@ public sealed class AddWhenIdleTests
         Assert.InRange(result.Concurrency, 2, 5);
     }
 
+    /// <summary>What a run of <see cref="GatedRunner"/> looks like from outside.</summary>
+    private sealed class Watch
+    {
+        /// <summary>How often the scheduler read the cores' busy time; the first is its starting point.</summary>
+        public int Looks;
+
+        public int Running;
+        public int Started;
+    }
+
+    /// <summary>Holds every mutant until the test lets it go.</summary>
+    private sealed class GatedRunner(int mutants, Watch watch, Func<int, bool> release) : ITestRunner
+    {
+        public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new CoverageResult([new TestCoverage("t", "t", Passed: true, TimeSpan.FromMilliseconds(1), [.. Enumerable.Range(1, mutants)])], []));
+
+        public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
+        {
+            int started = Interlocked.Increment(ref watch.Started);
+            Interlocked.Increment(ref watch.Running);
+            while (!release(started))
+            {
+                await Task.Delay(1, cancellationToken);
+            }
+
+            Interlocked.Decrement(ref watch.Running);
+            return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
+        }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Runs mutants the test lets go one by one (<paramref name="release"/>, by the order they started in), with cores
+    /// that are idle while <paramref name="idle"/> says so and unknown otherwise.
+    /// </summary>
+    private static async Task<(SchedulerResult Result, SchedulerProgress[] Raises)> RunGated(
+        Watch watch, int mutants, int concurrency, int max, Func<bool> idle, Func<int, bool> release)
+    {
+        Mutant[] all = [.. Enumerable.Range(1, mutants).Select(id => new Mutant
+        {
+            Id = id,
+            Key = default,
+            MutatorId = "arith.plus-to-minus",
+            Description = "+ to -",
+            FilePath = "a.rs",
+            Location = default,
+            OriginalText = "a + b",
+            ReplacementText = "a - b",
+        })];
+        var reports = new Reports();
+        SchedulerResult result = await MutantScheduler.RunAsync(all, new GatedRunner(mutants, watch, release), new SchedulerOptions
+        {
+            Concurrency = concurrency,
+            MaxConcurrency = max,
+            AddWhenIdle = true,
+            IdleCheckInterval = TimeSpan.FromMilliseconds(2),
+            BusyTime = () =>
+            {
+                Interlocked.Increment(ref watch.Looks);
+                return idle() ? TimeSpan.Zero : null;
+            },
+            MemoryIsShort = () => false,
+        }, reports, TestContext.Current.CancellationToken);
+        Assert.Equal(mutants, watch.Started);
+        return (result, [.. reports.All.Where(r => r.BusyCores is not null)]);
+    }
+
+    [Fact]
+    public async Task Exactly_the_processes_added_start_and_the_report_counts_the_mutants_done()
+    {
+        var watch = new Watch();
+        int most = 0;
+        // Three mutants finish before the cores turn idle; then the first look sees them idle, and no later one does.
+        int raisedAt = int.MaxValue;
+        (SchedulerResult result, SchedulerProgress[] raises) = await RunGated(
+            watch, mutants: 40, concurrency: 2, max: 16,
+            idle: () =>
+            {
+                if (Volatile.Read(ref watch.Started) < 5)
+                {
+                    return false;
+                }
+
+                // Two readings make one look.
+                raisedAt = Math.Min(raisedAt, watch.Looks);
+                return watch.Looks <= raisedAt + 1;
+            },
+            release: started =>
+            {
+                InterlockedMax(ref most, Volatile.Read(ref watch.Running));
+                return started <= 3 || Volatile.Read(ref watch.Looks) - (long)Volatile.Read(ref raisedAt) > 20;
+            });
+
+        SchedulerProgress raise = Assert.Single(raises);
+        Assert.Equal((3, 40, 4), (raise.Done, raise.Total, raise.Concurrency));
+        Assert.Equal(4, result.Concurrency);
+        Assert.Equal(4, most);
+    }
+
+    private static void InterlockedMax(ref int target, int value)
+    {
+        int seen;
+        while ((seen = Volatile.Read(ref target)) < value && Interlocked.CompareExchange(ref target, value, seen) != seen)
+        {
+        }
+    }
+
+    [Fact]
+    public async Task Mutants_that_are_done_do_not_count_as_left()
+    {
+        var watch = new Watch();
+        int lastStarted = int.MaxValue;
+        // 400 mutants finish at once, eight at a time; the cores turn idle when only eight are left, which all run.
+        (SchedulerResult result, SchedulerProgress[] raises) = await RunGated(
+            watch, mutants: 408, concurrency: 8, max: 16,
+            idle: () => Volatile.Read(ref watch.Started) == 408,
+            release: started =>
+            {
+                if (started <= 400)
+                {
+                    return true;
+                }
+
+                if (Volatile.Read(ref watch.Started) == 408)
+                {
+                    InterlockedMin(ref lastStarted, Volatile.Read(ref watch.Looks));
+                }
+
+                return Volatile.Read(ref watch.Looks) - (long)Volatile.Read(ref lastStarted) > 5;
+            });
+
+        Assert.Empty(raises);
+        Assert.Equal(8, result.Concurrency);
+    }
+
+    private static void InterlockedMin(ref int target, int value)
+    {
+        int seen;
+        while ((seen = Volatile.Read(ref target)) > value && Interlocked.CompareExchange(ref target, value, seen) != seen)
+        {
+        }
+    }
+
+    [Fact]
+    public async Task At_the_maximum_nobody_looks_at_the_cores_any_more()
+    {
+        var watch = new Watch();
+        long until = 0;
+        (SchedulerResult result, _) = await RunGated(
+            watch, mutants: 20, concurrency: 2, max: 4, idle: () => true,
+            release: _ =>
+            {
+                if (Volatile.Read(ref watch.Running) == 4)
+                {
+                    // Long enough for many more looks.
+                    Interlocked.CompareExchange(ref until, Environment.TickCount64 + 100, 0);
+                }
+
+                long end = Interlocked.Read(ref until);
+                return end != 0 && Environment.TickCount64 > end;
+            });
+
+        Assert.Equal(4, result.Concurrency);
+        // The starting point, the look that added two, and the starting point of the second pass, over the verdicts in
+        // doubt (here none).
+        Assert.Equal(3, watch.Looks);
+    }
+
+    [Fact]
+    public async Task Nobody_looks_at_the_cores_after_the_run()
+    {
+        var watch = new Watch();
+        await RunGated(watch, mutants: 4, concurrency: 1, max: 4, idle: () => false, release: _ => Volatile.Read(ref watch.Looks) > 2);
+
+        int looks = Volatile.Read(ref watch.Looks);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+        Assert.Equal(looks, Volatile.Read(ref watch.Looks));
+    }
+
+    [Fact]
+    public async Task The_run_ends_after_the_last_look_so_no_report_follows_it()
+    {
+        var watch = new Watch();
+        bool looking = false;
+        bool looked = false;
+        await RunGated(
+            watch, mutants: 2, concurrency: 1, max: 4,
+            idle: () =>
+            {
+                if (watch.Looks == 2)
+                {
+                    // The mutants finish while the system takes its time to answer.
+                    Volatile.Write(ref looking, true);
+                    Thread.Sleep(200);
+                    Volatile.Write(ref looked, true);
+                }
+
+                return false;
+            },
+            release: _ => Volatile.Read(ref looking));
+
+        Assert.True(Volatile.Read(ref looked));
+    }
+
     [Theory]
     [InlineData(2, 8, 0.0, 4)]
     [InlineData(2, 8, 0.25, 4)]
@@ -128,7 +333,7 @@ public sealed class AddWhenIdleTests
     [Fact]
     public void The_machine_tells_its_busy_time()
     {
-        var meter = new CoreMeter(MachineLoad.BusyTime);
+        var meter = new CoreMeter(MachineLoad.BusyTime, Environment.ProcessorCount, TimeProvider.System);
         long until = Environment.TickCount64 + 200;
         while (Environment.TickCount64 < until)
         {

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
@@ -15,14 +14,16 @@ internal static partial class MachineLoad
     private const double MemoryLimit = 0.7;
 
     /// <summary>The CPU time all cores together have spent busy since the machine started; null when the system does not tell.</summary>
-    public static TimeSpan? BusyTime()
+    public static TimeSpan? BusyTime() => BusyTime(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS());
+
+    /// <summary>Asks the system the way Windows, macOS or the others (Linux: <paramref name="procStat"/>) answer it.</summary>
+    internal static TimeSpan? BusyTime(bool windows, bool macOS, string procStat = "/proc/stat")
     {
         try
         {
-            return OperatingSystem.IsWindows() ? WindowsBusyTime()
-                : OperatingSystem.IsMacOS() ? MacBusyTime()
-                : OperatingSystem.IsLinux() ? ParseProcStat(File.ReadLines("/proc/stat").FirstOrDefault())
-                : null;
+            return windows ? WindowsBusyTime(GetSystemTimes)
+                : macOS ? MacBusyTime(HostCpuTicks)
+                : ParseProcStat(File.ReadLines(procStat).FirstOrDefault());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DllNotFoundException or EntryPointNotFoundException)
         {
@@ -33,17 +34,25 @@ internal static partial class MachineLoad
     /// <summary>True when more processes could run the machine out of memory.</summary>
     public static bool MemoryIsShort()
     {
+        GCMemoryInfo memory = Memory();
+        return MemoryIsShort(memory.MemoryLoadBytes, memory.TotalAvailableMemoryBytes);
+    }
+
+    /// <summary>True when <paramref name="used"/> is over the limit; false when the system does not tell what is <paramref name="available"/> (0).</summary>
+    internal static bool MemoryIsShort(long used, long available) => available > 0 && used > MemoryLimit * available;
+
+    /// <summary>The machine's memory as it is now.</summary>
+    internal static GCMemoryInfo Memory()
+    {
         // The figures are those of the last collection; a gen 0 one costs well under a millisecond here.
-        GC.Collect(0, GCCollectionMode.Forced, blocking: true);
-        GCMemoryInfo memory = GC.GetGCMemoryInfo(GCKind.Any);
-        return memory.TotalAvailableMemoryBytes > 0 && memory.MemoryLoadBytes > MemoryLimit * memory.TotalAvailableMemoryBytes;
+        GC.Collect(0);
+        return GC.GetGCMemoryInfo(GCKind.Any);
     }
 
     /// <summary>Reads the first line of <c>/proc/stat</c>: user, nice, system, idle, iowait, irq, softirq, steal, in 1/100 s.</summary>
     internal static TimeSpan? ParseProcStat(string? line)
     {
-        string[] fields = line?.Split(' ', StringSplitOptions.RemoveEmptyEntries) ?? [];
-        if (fields.Length < 5 || fields[0] != "cpu")
+        if (line?.Split(' ', StringSplitOptions.RemoveEmptyEntries) is not { Length: >= 5 } fields || fields[0] != "cpu")
         {
             return null;
         }
@@ -63,20 +72,27 @@ internal static partial class MachineLoad
         return TimeSpan.FromMilliseconds(busy * 10);
     }
 
-    private static TimeSpan? WindowsBusyTime() =>
-        // Kernel time includes idle time.
-        GetSystemTimes(out long idle, out long kernel, out long user) ? TimeSpan.FromTicks(kernel + user - idle) : null;
+    /// <summary>The system's times since it started, in 1/10,000,000 s; false when it does not tell.</summary>
+    internal delegate bool SystemTimes(out long idle, out long kernel, out long user);
 
-    private static TimeSpan? MacBusyTime()
+    internal static TimeSpan? WindowsBusyTime(SystemTimes read) =>
+        // Kernel time includes idle time.
+        read(out long idle, out long kernel, out long user) ? TimeSpan.FromTicks(kernel + user - idle) : null;
+
+    /// <summary>Fills in the user, system, idle and nice time since the system started, in 1/100 s; 0 when it could.</summary>
+    internal delegate int CpuTicks(Span<uint> ticks);
+
+    internal static TimeSpan? MacBusyTime(CpuTicks read)
+    {
+        Span<uint> ticks = stackalloc uint[4];
+        return read(ticks) == 0 ? TimeSpan.FromMilliseconds(((long)ticks[0] + ticks[1] + ticks[3]) * 10) : null;
+    }
+
+    private static int HostCpuTicks(Span<uint> ticks)
     {
         const int CpuLoadInfo = 3;
-        Span<uint> ticks = stackalloc uint[4];
-        uint count = 4;
-
-        // User, system, idle, nice, in 1/100 s.
-        return host_statistics(mach_host_self(), CpuLoadInfo, ref MemoryMarshal.GetReference(ticks), ref count) == 0
-            ? TimeSpan.FromMilliseconds(((long)ticks[0] + ticks[1] + ticks[3]) * 10)
-            : null;
+        uint count = (uint)ticks.Length;
+        return host_statistics(mach_host_self(), CpuLoadInfo, ref MemoryMarshal.GetReference(ticks), ref count);
     }
 
     [LibraryImport("kernel32", SetLastError = true)]
@@ -90,21 +106,21 @@ internal static partial class MachineLoad
     private static partial int host_statistics(uint host, int flavor, ref uint info, ref uint count);
 }
 
-/// <summary>The share of the cores that was busy since the last question.</summary>
-internal sealed class CoreMeter(Func<TimeSpan?> busyTime)
+/// <summary>The share of the <paramref name="cores"/> that was busy since the last question.</summary>
+internal sealed class CoreMeter(Func<TimeSpan?> busyTime, int cores, TimeProvider clock)
 {
     private TimeSpan? _busy = busyTime();
-    private long _time = Stopwatch.GetTimestamp();
+    private long _time = clock.GetTimestamp();
 
     /// <summary>0 to 1; null when the system does not tell.</summary>
     public double? Next()
     {
         TimeSpan? before = _busy;
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(_time);
+        TimeSpan elapsed = clock.GetElapsedTime(_time);
         _busy = busyTime();
-        _time = Stopwatch.GetTimestamp();
+        _time = clock.GetTimestamp();
         return _busy is { } now && before is { } then && elapsed > TimeSpan.Zero
-            ? Math.Clamp((now - then) / (elapsed * Environment.ProcessorCount), 0, 1)
+            ? Math.Clamp((now - then) / (elapsed * cores), 0, 1)
             : null;
     }
 }
