@@ -1,0 +1,41 @@
+0 errors: | Mutation report ... a <= b at 87.89 | First: b.cs \(continued\) ... a <= b at 741.89
+1 errors: | Mutation report ... a <= b at 142.89 | First: b.cs ... a <= b at 679.89
+2 errors: | Mutation report ... a <= b at 125.89 | First: b.cs ... a <= b at 679.89
+3 errors: | Mutation report ... a <= b at 108.89 | First: b.cs ... a <= b at 679.89
+4 errors: | Mutation report ... a <= b at 91.89 | First: b.cs ... a <= b at 679.89
+5 errors: | Mutation report ... a <= b at 74.89 | First: b.cs ... a <= b at 679.89
+6 errors: | Mutation report ... a <= b at 102.89 | First: a.cs \(continued\) ... a <= b at 624.89
+7 errors: | Mutation report ... a <= b at 85.89 | First: a.cs \(continued\) ... a <= b at 624.89
+8 errors: | Mutation report ... a <= b at 113.89 | First: a.cs \(continued\) ... a <= b at 579.89
+9 errors: | Mutation report ... a <= b at 96.89 | First: a.cs \(continued\) ... a <= b at 579.89
+10 errors: | Mutation report ... a <= b at 79.89 | First: a.cs \(continued\) ... a <= b at 579.89
+11 errors: | Mutation report ... a <= b at 107.89 | First: a.cs \(continued\) ... a <= b at 534.89
+12 errors: | Mutation report ... a <= b at 90.89 | First: a.cs \(continued\) ... a <= b at 534.89
+13 errors: | Mutation report ... No test failed with these changes \(survived\), or no test runs the code \(no coverage\). at 146.89 | First: a.cs ... a <= b at 472.89
+14 errors: | Mutation report ... No test failed with these changes \(survived\), or no test runs the code \(no coverage\). at 129.89 | First: a.cs ... a <= b at 472.89
+15 errors: | Mutation report ... 0 at 170.89 | Undetected mutants \(6\) ... a <= b at 419.89
+16 errors: | Mutation report ... 0 at 153.89 | Undetected mutants \(6\) ... a <= b at 419.89
+17 errors: | Mutation report ... 0 at 136.89 | Undetected mutants \(6\) ... a <= b at 419.89
+18 errors: | Mutation report ... 0 at 119.89 | Undetected mutants \(6\) ... a <= b at 419.89
+19 errors: | Mutation report ... 0 at 102.89 | Undetected mutants \(6\) ... a <= b at 419.89
+20 errors: | Mutation report ... 0 at 85.89 | Undetected mutants \(6\) ... a <= b at 419.89
+21 errors: | Mutation report ... 0 at 68.89 | Undetected mutants \(6\) ... a <= b at 419.89
+22 errors: | Mutation report ... 0 at 108.89 | Second ... a <= b at 362.89
+23 errors: | Mutation report ... 0 at 91.89 | Second ... a <= b at 362.89
+24 errors: | Mutation report ... 0 at 74.89 | Second ... a <= b at 362.89
+25 errors: | Mutation report ... First failed: error 25 at 161.89 | Files ... a <= b at 253.89
+26 errors: | Mutation report ... First failed: error 26 at 144.89 | Files ... a <= b at 253.89
+27 errors: | Mutation report ... First failed: error 27 at 127.89 | Files ... a <= b at 253.89
+28 errors: | Mutation report ... First failed: error 28 at 110.89 | Files ... a <= b at 253.89
+29 errors: | Mutation report ... First failed: error 29 at 93.89 | Files ... a <= b at 253.89
+30 errors: | Mutation report ... First failed: error 30 at 76.89 | Files ... a <= b at 253.89
+31 errors: | Mutation report ... First failed: error 31 at 59.89 | Files ... a <= b at 253.89
+32 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 236.89
+33 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 219.89
+34 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 202.89
+35 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 185.89
+36 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 168.89
+37 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 151.89
+38 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 134.89
+39 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 117.89
+40 errors: | Mutation report ... First failed: error 31 at 59.89 | First failed: error 32 ... a <= b at 100.89

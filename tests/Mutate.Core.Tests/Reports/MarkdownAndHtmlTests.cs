@@ -78,6 +78,15 @@ public sealed partial class MarkdownAndHtmlTests
     }
 
     [Fact]
+    public void Html_opens_only_files_with_survivors()
+    {
+        string html = Html(Sample.Report(Sample.Mutant(1, MutantStatus.NoCoverage, file: "a.cs"), Sample.Mutant(2, MutantStatus.Survived, file: "b.cs")));
+
+        Assert.Contains("<details class=\"file\" data-survivors=\"no\">" + Environment.NewLine + "<summary><span class=\"path\">a.cs<", html, StringComparison.Ordinal);
+        Assert.Contains("<details class=\"file\" data-survivors=\"yes\" open>" + Environment.NewLine + "<summary><span class=\"path\">b.cs<", html, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Html_describes_each_mutant()
     {
         static Mutant With(MutantStatus status, Action<Mutant> change)
@@ -174,7 +183,7 @@ public sealed partial class MarkdownAndHtmlTests
         MutationReport report = Sample.Report();
 
         Assert.Throws<ArgumentNullException>("report", () => ReportFormats.Markdown(null!));
-        Assert.Throws<ArgumentNullException>("report", () => ReportFormats.Html(null!, (_, _) => null));
+        Assert.Throws<ArgumentNullException>("report", () => ReportFormats.Html(null!, null!));
         Assert.Throws<ArgumentNullException>("readSource", () => ReportFormats.Html(report, null!));
         Assert.Throws<ArgumentNullException>("report", () => ReportFormats.ThresholdsFor(null!, MutationThresholds.Default));
         Assert.Throws<ArgumentNullException>("thresholds", () => ReportFormats.Verdict(null, null!));

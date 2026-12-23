@@ -160,7 +160,7 @@ public sealed class StrykerReport
     /// <summary>The deepest folder that holds every project folder; null when there is none.</summary>
     private static string? CommonRoot(string[] directories)
     {
-        string? root = directories.FirstOrDefault();
+        string? root = directories is [string first, ..] ? first : null;
         while (root is not null && !Array.TrueForAll(directories, directory => directory == root || IsUnder(directory, root)))
         {
             root = Path.GetDirectoryName(root);

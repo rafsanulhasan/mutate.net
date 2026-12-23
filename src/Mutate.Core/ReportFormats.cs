@@ -16,7 +16,6 @@ public static class ReportFormats
     /// </summary>
     public static string Markdown(MutationReport report, int maxSurvivors = 50, MutationThresholds? thresholds = null)
     {
-        ArgumentNullException.ThrowIfNull(report);
         thresholds = ThresholdsFor(report, thresholds);
         MutationScore score = report.Score;
         var text = new StringBuilder();
@@ -43,7 +42,7 @@ public static class ReportFormats
         text.AppendLine();
         text.AppendLine("| Not counted as mutants | |");
         text.AppendLine("| --- | ---: |");
-        foreach ((string label, int count, string _) in NotCounted(score, all: true))
+        foreach ((string label, int count, string _) in NotCounted(score))
         {
             text.AppendLine(s_invariant, $"| {label} | {count} |");
         }
@@ -128,7 +127,7 @@ public static class ReportFormats
 
         html.AppendLine("</ul>");
         html.AppendLine("<h2 class=\"breakdown\">Not counted as mutants</h2><ul class=\"legend\">");
-        foreach ((string label, int count, string css) in NotCounted(score, all: false))
+        foreach ((string label, int count, string css) in CommonNotCounted(score))
         {
             html.AppendLine(s_invariant, $"<li><i class=\"sw {css}\"></i>{E(label)} <b>{count}</b></li>");
         }
@@ -223,7 +222,7 @@ public static class ReportFormats
     /// ignored mutants appear only when there are any.
     /// </summary>
     public static string NotCountedLine(MutationScore score) =>
-        string.Join(" · ", NotCounted(score, all: false).Select(o => $"{o.Label} {o.Count.ToString(s_invariant)}"));
+        string.Join(" · ", CommonNotCounted(score).Select(o => $"{o.Label} {o.Count.ToString(s_invariant)}"));
 
     /// <summary>
     /// One line on the static mutants (<see cref="Mutant.Static"/>): how many there are, how many were tested and in
@@ -277,27 +276,24 @@ public static class ReportFormats
         }
     }
 
-    /// <summary>The outcomes outside the total and the score. <paramref name="all"/> includes rare ones that did not occur.</summary>
-    internal static IEnumerable<(string Label, int Count, string Css)> NotCounted(MutationScore score, bool all)
+    /// <summary>The outcomes outside the total and the score.</summary>
+    private static IEnumerable<(string Label, int Count, string Css)> NotCounted(MutationScore score)
     {
         yield return ("Timeout", score.Timeout, "timeout");
         yield return ("Hit limit", score.HitLimit, "hitlimit");
         yield return ("Compile error", score.CompileError, "compile");
-        if (all || score.RuntimeError > 0)
-        {
-            yield return ("Runtime error", score.RuntimeError, "runtime");
-        }
-
-        if (all || score.Ignored > 0)
-        {
-            yield return ("Ignored", score.Ignored, "ignored");
-        }
+        yield return ("Runtime error", score.RuntimeError, "runtime");
+        yield return ("Ignored", score.Ignored, "ignored");
     }
+
+    /// <summary><see cref="NotCounted"/> without the rare ones that did not occur.</summary>
+    private static IEnumerable<(string Label, int Count, string Css)> CommonNotCounted(MutationScore score) =>
+        NotCounted(score).Where(o => o.Count > 0 || o.Css is "timeout" or "hitlimit" or "compile");
 
     private static string FileCounts(MutationScore score) =>
         string.Join(" · ", Outcomes(score).Where(o => o.Count > 0 || o.Css is "killed" or "survived").Select(o => $"{o.Count} {o.Label.ToLowerInvariant()} ({Share(score, o.Count)})"))
         + $" · {score.Total} total"
-        + string.Concat(NotCounted(score, all: false).Where(o => o.Count > 0).Select((o, i) => $"{(i == 0 ? " · not counted: " : ", ")}{o.Count} {o.Label.ToLowerInvariant()}"));
+        + string.Concat(NotCounted(score).Where(o => o.Count > 0).Select((o, i) => $"{(i == 0 ? " · not counted: " : ", ")}{o.Count} {o.Label.ToLowerInvariant()}"));
 
     /// <summary>A stacked bar of the outcomes, each segment as wide as its share of the mutants.</summary>
     private static void Bar(StringBuilder html, MutationScore score, string css)

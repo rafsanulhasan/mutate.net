@@ -19,7 +19,6 @@ public static class ToonReport
     /// <summary>The data the TOON document holds.</summary>
     internal static JsonObject ToJson(MutationReport report, MutationThresholds? thresholds)
     {
-        ArgumentNullException.ThrowIfNull(report);
         thresholds = ReportFormats.ThresholdsFor(report, thresholds);
         MutationScore score = report.Score;
         var root = new JsonObject
@@ -67,59 +66,58 @@ public static class ToonReport
             }.Where(column => all.Any(column.Used)).Select(column => (column.Name, column.Value)),
         ];
 
-        var projects = new JsonArray();
-        foreach (ReportProject project in report.Projects)
-        {
-            var files = new JsonArray();
-            foreach (ReportFile file in project.Files)
-            {
-                var rows = new JsonArray();
-                foreach (Mutant mutant in file.Mutants.OrderBy(m => m.Location.StartLine).ThenBy(m => m.Location.StartColumn).ThenBy(m => m.Id))
-                {
-                    var row = new JsonObject
-                    {
-                        ["id"] = mutant.Id,
-                        ["line"] = mutant.Location.StartLine,
-                        ["column"] = mutant.Location.StartColumn,
-                        ["status"] = mutant.Status.ToString(),
-                        ["mutator"] = Text(mutant.MutatorId),
-                        ["original"] = Text(mutant.OriginalText),
-                        ["replacement"] = Text(mutant.ReplacementText),
-                    };
-                    foreach ((string name, Func<Mutant, JsonNode?> value) in optional)
-                    {
-                        row[name] = value(mutant);
-                    }
+        root["projects"] = new JsonArray([.. report.Projects.Select(p => Project(p, optional))]);
+        return root;
+    }
 
-                    rows.Add((JsonNode)row);
+    private static JsonObject Project(ReportProject project, (string Name, Func<Mutant, JsonNode?> Value)[] optional)
+    {
+        var files = new JsonArray();
+        foreach (ReportFile file in project.Files)
+        {
+            var rows = new JsonArray();
+            foreach (Mutant mutant in file.Mutants.OrderBy(m => m.Location.StartLine).ThenBy(m => m.Location.StartColumn).ThenBy(m => m.Id))
+            {
+                var row = new JsonObject
+                {
+                    ["id"] = mutant.Id,
+                    ["line"] = mutant.Location.StartLine,
+                    ["column"] = mutant.Location.StartColumn,
+                    ["status"] = mutant.Status.ToString(),
+                    ["mutator"] = Text(mutant.MutatorId),
+                    ["original"] = Text(mutant.OriginalText),
+                    ["replacement"] = Text(mutant.ReplacementText),
+                };
+                foreach ((string name, Func<Mutant, JsonNode?> value) in optional)
+                {
+                    row[name] = value(mutant);
                 }
 
-                files.Add((JsonNode)new JsonObject
-                {
-                    ["path"] = Text(file.Path),
-                    ["score"] = Rounded(MutationScore.From(file.Mutants).Score),
-                    ["mutants"] = rows,
-                });
+                rows.Add((JsonNode)row);
             }
 
-            var entry = new JsonObject
+            files.Add((JsonNode)new JsonObject
             {
-                ["name"] = Text(project.Name),
-                ["path"] = Text(project.Path),
-                ["language"] = project.Language,
-                ["score"] = Rounded(MutationScore.From(project.Files.SelectMany(f => f.Mutants)).Score),
-            };
-            if (project.Errors.Count > 0)
-            {
-                entry["errors"] = Strings(project.Errors);
-            }
-
-            entry["files"] = files;
-            projects.Add((JsonNode)entry);
+                ["path"] = Text(file.Path),
+                ["score"] = Rounded(MutationScore.From(file.Mutants).Score),
+                ["mutants"] = rows,
+            });
         }
 
-        root["projects"] = projects;
-        return root;
+        var entry = new JsonObject
+        {
+            ["name"] = Text(project.Name),
+            ["path"] = Text(project.Path),
+            ["language"] = project.Language,
+            ["score"] = Rounded(MutationScore.From(project.Files.SelectMany(f => f.Mutants)).Score),
+        };
+        if (project.Errors.Count > 0)
+        {
+            entry["errors"] = Strings(project.Errors);
+        }
+
+        entry["files"] = files;
+        return entry;
     }
 
     private static JsonObject Counts(MutationScore score) => new()
