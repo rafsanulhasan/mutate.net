@@ -88,8 +88,8 @@ pytest; Rust needs cargo.
   fastest first in stages, so a kill doesn't wait for slow tests. `--timings` shows where a run spends its time.
   On a banking-style solution with slow end-to-end tests: 183 s against Stryker.NET's 974 s.
 - **Endless loops stop at once:** a hit limit ends a test as soon as a mutant runs far more often than in the
-  coverage pass, in every language, instead of waiting out the timeout (`--hit-limit-factor`, 0 turns it off). The timeout stays for deadlocks and
-  awaits that never complete.
+  coverage pass, in every language, instead of waiting out the timeout (`--hit-limit-factor`). The timeout stays for deadlocks and
+  awaits that never complete. `--loop-detection both|hit-limit|timeout` picks what to use.
 - **Counts kept apart:** timeouts, hit limits and compile errors do not count as mutants or in the score; every report
   shows them on their own.
 - **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
