@@ -1,0 +1,29 @@
+<h1>Loans</h1>
+@if (customers.isLoading()) {
+  <p class="loading">Loading customers</p>
+} @else if (customers.error()) {
+  <p class="error" role="alert">
+    The customers could not be loaded.
+    <button type="button" (click)="customers.reload()">Try again</button>
+  </p>
+} @else if (customers.hasValue()) {
+  <lending-quote-form
+    [customers]="customers.value()"
+    [busy]="answer.isLoading()"
+    (quote)="request.set($event)"
+    (edited)="request.set(undefined)"
+  />
+}
+@if (answer.isLoading()) {
+  <p class="loading" role="status">Asking for a quote</p>
+} @else if (answer.value(); as outcome) {
+  @if (outcome.status === 'offered') {
+    <lending-offer-details [offer]="outcome.offer" />
+  } @else {
+    <ul class="problems error" role="alert">
+      @for (problem of outcome.problems; track problem.code) {
+        <li>{{ problem.message }}</li>
+      }
+    </ul>
+  }
+}

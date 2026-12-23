@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bank.Domain/Bank.Domain.fsproj" />
+    <Project Path="src/Bank.Application/Bank.Application.fsproj" />
+    <Project Path="src/Bank.Infrastructure/Bank.Infrastructure.fsproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bank.Domain.UnitTests/Bank.Domain.UnitTests.fsproj" />
+    <Project Path="tests/Bank.Application.UnitTests/Bank.Application.UnitTests.fsproj" />
+    <Project Path="tests/Bank.Application.IntegrationTests/Bank.Application.IntegrationTests.fsproj" />
+    <Project Path="tests/Bank.PropertyTests/Bank.PropertyTests.fsproj" />
+  </Folder>
+</Solution>

@@ -55,20 +55,20 @@ Requires the .NET 10 or .NET 11 runtime. The repository builds with the .NET 11 
 
 ```powershell
 dotnet build mutate.net.slnx
-dotnet build samples/samples.slnx
-dotnet run --project src/Mutate.Tool -f net11.0 -- run --project samples/Calculator/Calculator.csproj
+dotnet run --project src/Mutate.Tool -f net11.0 -- run --project samples/Calculator/csharp/Calculator
 ```
 
 Output:
 
 ```text
-Project   Calculator
-Mutants   37: Killed 59.5% (22) · Survived 16.2% (6) · No coverage 24.3% (9)
-Not counted as mutants: Timeout 0 · Hit limit 2 · Compile error 2
-Score     59.5% ❌ bad: below low 60% (covered code: 78.6%)
-Threshold high 80% · low 60% · break off: passed
 ...
-Report            samples/Calculator/.mutate/mutate-report.json
+Report            .mutate/mutate-report.json
+Report            .mutate/mutate-report.html
+
+Mutants   560: Killed 98.0% (549) · Survived 2.0% (11) · No coverage 0%
+Not counted as mutants: Timeout 1 · Hit limit 41 · Compile error 0 · Runtime error 2
+Score     98.0% ✅ good: at or above high 80% (covered code: 98.0%)
+Threshold high 80% · low 60% · break off: passed
 ```
 
 Test projects are found automatically (the test projects that reference the one being mutated) or given with
@@ -100,42 +100,41 @@ dotnet mutate --incremental --force    # retests every mutant, writes a fresh fi
 
 For JavaScript or TypeScript (Node.js 20+, with Vitest 5+ or Jest 30+ in the project; from preview7 also
 Mocha 8.2+, Jasmine 4+, Karma, Cucumber 9+, Tap or any test command). The runner is found from `package.json`; the
-options and limits of each are in [docs/javascript-test-runners.md](docs/javascript-test-runners.md). `samples/` has
-the same calculator for each of them:
+options and limits of each are in [docs/javascript-test-runners.md](docs/javascript-test-runners.md).
 
 ```powershell
-cd samples/js-calculator
+cd samples/Calculator/typescript
 npm ci
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 For Rust (cargo on the PATH or in `~/.cargo/bin`):
 
 ```powershell
-cd samples/rust-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+cd samples/Calculator/rust
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 For Go (Go 1.24 or later):
 
 ```powershell
-cd samples/go-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+cd samples/Calculator/go
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 For F# (an `.fsproj` with F# or C# test projects; see [docs/fsharp.md](docs/fsharp.md)):
 
 ```powershell
-cd samples/fsharp-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Calculator
+cd samples/Calculator/fsharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project Calculator
 ```
 
 For Python (3.10 or later, with pytest in the project's `.venv` or in the `python` on the PATH; `MUTATE_PYTHON`
 picks another):
 
 ```powershell
-cd samples/python-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+cd samples/Calculator/python
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 ### VSTest projects
@@ -147,8 +146,8 @@ Microsoft.NET.Test.Sdk 17.0 or later. Two things differ from `dotnet test`: a `.
 data collectors do not run. Tests marked explicit are left out, as in `dotnet test`.
 
 ```powershell
-cd samples/VsTest
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Pricing
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Domain -t tests/VSTest/Bank.Domain.XunitV2.Tests
 ```
 
 ### JavaScript test runners
@@ -172,12 +171,12 @@ mutate.json names and limits: [docs/javascript-test-runners.md](docs/javascript-
 
 TUnit projects need no option either. Tests marked `[Explicit]` are left out, as in a normal TUnit run. A test runs
 together with the tests it depends on (`[DependsOn]`), and a mutant that fails one of those is killed. TUnit's own
-HTML, JSON, JUnit and GitHub reports are switched off while mutants run. On the sample below (14 tests) a run takes
+HTML, JSON, JUnit and GitHub reports are switched off while mutants run. On a small project (14 tests) a run takes
 7.1 s, and 10.7 s with Stryker.NET 5.2.0; see [docs/benchmarks.md](docs/benchmarks.md#100-preview7-every-feature-together).
 
 ```powershell
-cd samples/TUnit
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Orders
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Domain -t tests/Bank.Domain.TUnit.Tests
 ```
 
 ### Blazor components (bUnit)
@@ -189,8 +188,8 @@ reported at their place in the `.razor` file, and `@* mutate-disable-next-line *
 `mutate.json` lists only `**/*.cs`, add `**/*.razor`. See [docs/blazor.md](docs/blazor.md).
 
 ```powershell
-cd samples/Blazor
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop.Components
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Operations
 ```
 
 ### Choosing tests
@@ -233,7 +232,9 @@ waits for the integration tests that also cover it. `--test-stages 1` sends one 
 
 C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
 the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to twice the cores (at most
-24). An explicit `--concurrency` is kept as given. See [docs/performance.md](docs/performance.md#enterprise-solutions).
+24). Runs in the other languages start with half the cores, look at the cores every second while mutants run and add
+processes the same way when cores sit idle; JavaScript/TypeScript gets at most one per core. None is added when memory is over 70%
+full. An explicit `--concurrency` is kept as given. See [docs/performance.md](docs/performance.md#enterprise-solutions).
 
 ### Mutant and time budgets
 
@@ -279,8 +280,8 @@ or that matches no type any more, shows up as a survivor. The tests are found on
 switch in it, at about 0.3 s per mutant. See [docs/architecture-tests.md](docs/architecture-tests.md).
 
 ```powershell
-cd samples/Architecture
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop -t Shop.Tests
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Application -t tests/Bank.Architecture.Tests
 ```
 
 ### Static mutants
@@ -312,7 +313,7 @@ project that covers several projects loads all their mutated assemblies in one s
 runs its coverage pass once, and every test project shares one pool of warm hosts within `--concurrency`. One report
 (json, html, markdown, stryker, toon, pdf) lists every project. A project that fails (it does not compile, or its tests fail
 before mutation) is recorded in the report's `errors` and makes the run exit with 1, while the other projects still
-run; `--break-at` applies to the overall score. On `samples/Solution` (two libraries, a test project each and one
+run; `--break-at` applies to the overall score. On `tests/fixtures/Solution` (two libraries, a test project each and one
 covering both) the solution run takes about 9 s against about 14 s for the two projects run one after another.
 
 Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) set where a
@@ -351,6 +352,7 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
   "hitLimitFactor": 100,
+  "loopDetection": "both",
   "testStages": 3,
   "timings": false,
   "maxMutants": 500,
@@ -522,7 +524,7 @@ int total = a + b;
    process at once (Python's `monitoring` coverage takes the counts from the workers' timing run). With a plain test
    command (`--test-runner command`) the command's own processes count and stop. The time limit stays for what no
    count can see: a deadlock, or an await that never completes.
-   `--hit-limit-factor 0` turns the hit limit off. Mutants in code that runs once per process (static constructors, static field
+   `--loop-detection` picks one of the two; see [docs/loop-detection.md](docs/loop-detection.md). Mutants in code that runs once per process (static constructors, static field
    and property initializers) run every test in a fresh host that has the mutant active from the start (`--ignore-static` skips the static ones). For C# the
    coverage pass runs each test twice in the same host to find more such code (caches, lazily loaded tables) and
    tests that pass only once per process; their mutants run in a fresh host too. The killing
@@ -780,8 +782,8 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
-| `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | Small projects for end-to-end runs. C#: `Calculator`, `Generated` (mostly source-generator output, for IL mutation), `VsTest` (xUnit v2, NUnit and MSTest on VSTest), `TUnit`, `PropertyBased` (FsCheck and CsCheck), `Architecture` (NetArchTest and ArchUnitNET) and `Blazor` (components with bUnit tests). F#: `fsharp-calculator`. TypeScript: one calculator for each of Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and Tap (`*-calculator`). And one each for Rust, Go and Python |
+| `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
+| `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, .deb, Homebrew, npm and winget packages) |
 | `docs/spikes/` | Milestone 0 spike notes |
 
@@ -797,6 +799,37 @@ stays AOT-compatible. Native AOT was tried for the standalone CLI and does not w
 composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-aot.md).
 
 ## Benchmarks
+
+### The two samples in every language
+
+The [Calculator and the Bank](samples/README.md), each with its unit and integration tests, on a 4 vCPU Linux container. **Mutants**
+are the ones that tests killed, that survived, or that no test covers. Timeouts, hit limits and compile errors are not mutants
+and are listed apart.
+
+| Sample | mutate.net | The language's own tool | mutate.net's speed |
+| --- | ---: | ---: | ---: |
+| Calculator, C# | 23.4 s<br>69 s CPU<br>2.75 GB peak<br>562 mutants: 551 killed, 11 survived, 0 not covered<br>apart: 1 timeout, 33 hit limits, 8 runtime errors | Stryker.NET 5.2.0: 4 min 20 s<br>723 s CPU<br>4.40 GB peak<br>357 mutants: 348 killed, 9 survived, 0 not covered<br>apart: 14 timeouts, 20 compile errors, 5 runtime errors | **11.1×** |
+| Calculator, F# | 26.3 s<br>69 s CPU<br>2.75 GB peak<br>481 mutants: 463 killed, 18 survived, 0 not covered<br>apart: 5 timeouts, 15 hit limits, 7 runtime errors |  |  |
+| Calculator, TypeScript | 62.1 s<br>221 s CPU<br>5.07 GB peak<br>654 mutants: 625 killed, 29 survived, 0 not covered<br>apart: 14 timeouts, 53 hit limits | StrykerJS 10.2.0: 38.4 s<br>138 s CPU<br>2.12 GB peak<br>616 mutants: 585 killed, 31 survived, 0 not covered<br>apart: 38 timeouts | **0.6×** |
+| Calculator, Rust | 6.1 s<br>13 s CPU<br>0.32 GB peak<br>379 mutants: 367 killed, 11 survived, 1 not covered<br>apart: 2 timeouts, 15 hit limits, 5 compile errors | cargo-mutants 27.1.0: 2 min 20 s<br>505 s CPU<br>13.43 GB peak<br>373 mutants: 361 killed, 12 survived, 0 not covered<br>apart: 13 timeouts, 4 compile errors | **22.9×** |
+| Calculator, Go | 0.8 s<br>1 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 36.0 s<br>134 s CPU<br>5.33 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered | **44.3×** |
+| Calculator, Python | 10.0 s<br>25 s CPU<br>0.25 GB peak<br>794 mutants: 754 killed, 30 survived, 10 not covered<br>apart: 1 timeout, 11 hit limits | mutmut 3.10.0: 52.8 s<br>195 s CPU<br>2.72 GB peak<br>745 mutants: 707 killed, 38 survived, 0 not covered<br>apart: 10 timeouts | **5.3×** |
+| Bank, C# `Bank.Application` | 2 min 20 s<br>243 s CPU<br>4.78 GB peak<br>3,457 mutants: 2,987 killed, 413 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 18 min 40 s<br>397 s CPU<br>2.83 GB peak<br>2,550 mutants: 1,928 killed, 571 survived, 51 not covered<br>apart: 42 compile errors | **8.0×** |
+| Bank, F# `Bank.Application` | 2 min 00 s<br>259 s CPU<br>4.58 GB peak<br>2,939 mutants: 2,406 killed, 483 survived, 50 not covered |  |  |
+| Bank, Rust | 68.5 s<br>47 s CPU<br>0.51 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 17 min 24 s<br>3,173 s CPU<br>1.67 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **15.2×** |
+| Bank, Go | 57.1 s<br>41 s CPU<br>0.37 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2: did not finish |  |
+| Bank, Python | 4 min 16 s<br>549 s CPU<br>0.83 GB peak<br>9,176 mutants: 7,786 killed, 1,197 survived, 193 not covered | mutmut 3.10.0: 5 min 47 s<br>638 s CPU<br>0.62 GB peak<br>8,247 mutants: 7,046 killed, 1,117 survived, 84 not covered | **1.4×** |
+| Bank, React module | 3 min 35 s<br>612 s CPU<br>1.36 GB peak<br>448 mutants: 386 killed, 57 survived, 5 not covered | StrykerJS 10.2.0: 2 min 34 s<br>419 s CPU<br>1.24 GB peak<br>368 mutants: 326 killed, 38 survived, 4 not covered<br>apart: 2 runtime errors | **0.7×** |
+| Bank, Angular module | 38.3 s<br>126 s CPU<br>6.19 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
+
+The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
+language. StrykerJS is still faster on Vitest.
+
+Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 150 of 334, and the score goes from
+32.8% to 86.4%. The same table for every language, how alike the mutant counts are, and the method are in
+[docs/benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
+
+### Earlier runs
 
 Whole runs, start to report, on one machine: an Intel Core i7-11700K (8 cores / 16 threads), 80 GB DDR4-3200,
 NVMe SSD. **Windows** is Windows 11 Pro (build 26300); **Linux** is Ubuntu 24.04 under WSL 2 on the same machine,
@@ -886,7 +919,7 @@ StrykerJS 1):
 | Tap (`node:test`) | 3.0 s wall<br>7.4 s CPU<br>350 MB peak | 3.0 s wall<br>8.7 s CPU<br>716 MB peak | 1.0× |
 | Command, `npm test` | 16.9 s wall<br>44.0 s CPU<br>796 MB peak | 13.2 s wall<br>33.7 s CPU<br>958 MB peak | 0.8× |
 
-The command runner is slower because mutate.net runs 2 commands at once there and StrykerJS 3; `--concurrency 3` makes
+The command runner was slower because mutate.net ran 2 commands at once in that measurement and StrykerJS 3; `--concurrency 3` makes
 them level. Details are in [docs/benchmarks.md](docs/benchmarks.md#javascripttypescript).
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates. The

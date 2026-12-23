@@ -9,7 +9,7 @@
   (PeakCores) and the average clock speed of the busy cores (AvgClockMhz, from the % Processor Performance counter
   times the base clock).
 .EXAMPLE
-  ./bench/Measure-Run.ps1 -FilePath dotnet-mutate.exe -ArgumentList 'run','--project','.' -WorkingDirectory samples/Calculator
+  ./bench/Measure-Run.ps1 -FilePath dotnet-mutate.exe -ArgumentList 'run','--project','.' -WorkingDirectory samples/Calculator/csharp/Calculator
 #>
 param(
     [Parameter(Mandatory)] [string] $FilePath,

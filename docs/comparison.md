@@ -5,11 +5,15 @@ JavaScript/TypeScript: what each tool is, which mutators it has, how fast it run
 mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0-preview3; mutate.net was measured
 again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1.0.0-preview6 on a large
 banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local build of 1.0.0-preview7, which is
-**not published yet**, was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine:
-[those are the current numbers](#preview7-current-numbers). The feature table shows what each preview added.
+**not published yet**, was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
+([preview7](#preview7)). On 2026-12-23 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
+mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
 
 ## Summary
 
+- **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
+  2 min 20 s against 18 min 40 s with Stryker.NET (8.0×). It is faster than mutmut too (1.4× on the Bank), but slower than StrykerJS on
+  Vitest (0.6× and 0.7×).
 - **Only Stryker.NET is a real competitor for C#.** mutate.net preview7 (not published yet) is 5.3× as fast as
   Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 3.9× on Mutate.Core
   (73 s against 282 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
@@ -55,9 +59,9 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 - **Method:** whole runs through `bench/measure_run.py`, from a clean checkout (`git clean -xfd`) so that each run
   includes its own build, median of 5 runs after one warm-up run. CPU and memory are summed over every process
   the run starts.
-- **Projects:** `samples/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
-  (14 files, 1,352 lines, 30 tests) at commit c02987b, and `samples/js-calculator` (Vitest) and
-  `samples/jest-calculator` (Jest), 41 lines and 7 tests each.
+- **Projects:** `tests/fixtures/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
+  (14 files, 1,352 lines, 30 tests) at commit c02987b, and `tests/fixtures/js-calculator` (Vitest) and
+  `tests/fixtures/jest-calculator` (Jest), 41 lines and 7 tests each.
 - **Settings:** mutate.net with `--no-cache --no-result-cache` for C# and `--no-result-cache` for JavaScript;
   Stryker.NET with `--test-runner mtp`; StrykerJS with `coverageAnalysis: perTest` and no checker, in copies of the
   samples with `@stryker-mutator/core` and the runner plugin added. Every other tool ran with its defaults.
@@ -72,7 +76,30 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 
 ## Speed
 
-### preview7 (current numbers)
+### The Bank and the Calculator (current numbers)
+
+The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-23 with a Release build of the code
+after preview7 on a cloud container (4 vCPUs, 15 GB). Mutants is killed + survived + not covered, without timeouts, hit limits and
+compile errors; the score is killed ÷ mutants.
+
+| Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C# | Stryker.NET 5.2.0 | 23.4 s | 4 min 20 s | **11.1×** | 562 | 357 | 98.0% | 97.5% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 62.1 s | 38.4 s | **0.6×** | 654 | 616 | 95.6% | 95.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 6.1 s | 2 min 20 s | **22.9×** | 379 | 373 | 96.8% | 96.8% |
+| Calculator, Go | Gremlins 0.9.2 | 0.8 s | 36.0 s | **44.3×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Python | mutmut 3.10.0 | 10.0 s | 52.8 s | **5.3×** | 794 | 745 | 95.0% | 94.9% |
+| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 20 s | 18 min 40 s | **8.0×** | 3,457 | 2,550 | 86.4% | 75.6% |
+| Bank, Rust | cargo-mutants 27.1.0 | 68.5 s | 17 min 24 s | **15.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
+| Bank, Go | Gremlins 0.9.2 | 57.1 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Python | mutmut 3.10.0 | 4 min 16 s | 5 min 47 s | **1.4×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, React module | StrykerJS 10.2.0 | 3 min 35 s | 2 min 34 s | **0.7×** | 448 | 368 | 86.2% | 88.6% |
+
+mutate.net is faster than each language's own tool here, except StrykerJS on Vitest. Killed and
+survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and every test framework are in
+[benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
+
+### preview7
 
 Measured on 2026-12-22 with a Release package of the local preview7 code with every feature merged (commit 46b58b8, not
 published yet), next to preview6 from NuGet, Stryker.NET 5.2.0 and StrykerJS 10.2.0. Everything ran on one cloud container
@@ -142,7 +169,7 @@ coverage and its default concurrency.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
-- **The command runner is slower than StrykerJS** because mutate.net runs half the cores' worth of commands at once (2
+- **The command runner is slower than StrykerJS** because preview7 runs half the cores' worth of commands at once (2
   here) and StrykerJS one fewer than the cores (3). `--concurrency 3` makes them level.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.
@@ -192,7 +219,7 @@ In this table and the next two, "Mutants" and "Mutants tested" still include tim
 
 ### Large solution (preview6)
 
-`bench/enterprise/Bank` is a generated banking-style solution (Domain, Application and Infrastructure projects, 147
+`bench/enterprise/Bank`, since replaced by the [Bank sample](../samples/README.md), was a generated banking-style solution (Domain, Application and Infrastructure projects, 147
 files, 8.2k lines, 368 xUnit v3 tests with shared fixtures, theories, simulated I/O latency and end-to-end tests),
 built to reproduce a user's report that preview5 was only 1.0 to 1.5× faster than Stryker.NET on a real enterprise
 solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stryker.NET: 2 runs).

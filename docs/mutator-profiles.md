@@ -120,7 +120,7 @@ Measured on this repository (4 cores, shared with other builds, so the times are
 
 | Project | Profile | Mutants | Compile errors | Run |
 | --- | --- | --- | --- | --- |
-| `samples/Calculator` (with tests) | default | 41 | 2 | 8.5 s |
+| `tests/fixtures/Calculator` (with tests) | default | 41 | 2 | 8.5 s |
 | | strong | 79 | 2 | 8.2 s |
 | | all | 87 | 2 | 9.0 s |
 | `src/Mutate.Core` (`--no-test`) | default | 2075 | 11 | 16 s |

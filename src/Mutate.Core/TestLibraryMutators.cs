@@ -11,7 +11,7 @@ public sealed record TestLibraryMatch(string Library, IReadOnlyList<string> Patt
 /// <summary>
 /// Finds the FsCheck and CsCheck tests in test projects and the mutators written for the kinds of tests they hold
 /// (model-based, parallel, equality, ...), by looking for the libraries' API names in the test sources. Text is
-/// enough: a false match only adds mutants, and nothing has to be compiled first.
+/// enough, so nothing has to be compiled first; names in strings and comments don't count.
 /// </summary>
 public static partial class TestLibraryMutators
 {
@@ -37,7 +37,11 @@ public static partial class TestLibraryMutators
         var found = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         foreach (string project in testProjects)
         {
-            string[] texts = [.. Sources(project).Select(ReadText).OfType<string>()];
+            string[] texts = 
+            [
+                .. new[] { ReadText(project) }.OfType<string>(),
+                .. Sources(project).Select(ReadText).OfType<string>().Select(t => StringsAndComments().Replace(t, " ")),
+            ];
             foreach (string library in (string[])["CsCheck", "FsCheck"])
             {
                 if (texts.Any(t => t.Contains(library, StringComparison.Ordinal)))
@@ -99,7 +103,13 @@ public static partial class TestLibraryMutators
     [GeneratedRegex(@"\bFaster(Async)?\b")]
     private static partial Regex Performance();
 
-    /// <summary>The project file and the C# and F# files below its folder; none when the folder does not exist.</summary>
+    // A project whose tests hold test code as data (as mutate.net's own do) does not use the libraries named in it.
+    [GeneratedRegex("""
+        "{3,}[\s\S]*?"{3,}|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])'|//[^\r\n]*|/\*[\s\S]*?\*/
+        """)]
+    private static partial Regex StringsAndComments();
+
+    /// <summary>The C# and F# files below the project's folder; none when the folder does not exist.</summary>
     private static IEnumerable<string> Sources(string project)
     {
         string root = Path.GetDirectoryName(Path.GetFullPath(project))!;
@@ -117,7 +127,7 @@ public static partial class TestLibraryMutators
             ShouldRecursePredicate = (ref FileSystemEntry entry) =>
                 !s_skippedDirectories.Contains(entry.FileName.ToString(), StringComparer.OrdinalIgnoreCase),
         };
-        return [project, .. sources];
+        return [.. sources];
     }
 
     /// <summary>The text of a file; null when it cannot be read.</summary>

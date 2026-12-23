@@ -59,6 +59,9 @@ public sealed class JavaScriptTestRunnerOptions
     /// <summary>How many warm test processes run mutants at once.</summary>
     public int Concurrency { get; init; } = Platform.HalfTheCores(Environment.ProcessorCount);
 
+    /// <summary>How many the scheduler may ask for later (<see cref="SchedulerOptions.AddWhenIdle"/>); null or less: <see cref="Concurrency"/>.</summary>
+    public int? MaxConcurrency { get; init; }
+
     /// <summary>The limit for starting the test runner and for the coverage pass.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(2);
 }
@@ -83,7 +86,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
-        _free = new SemaphoreSlim(options.Concurrency);
+        _free = new SemaphoreSlim(Math.Max(options.Concurrency, options.MaxConcurrency ?? 0));
     }
 
     /// <summary>Processes started so far, replacements included.</summary>

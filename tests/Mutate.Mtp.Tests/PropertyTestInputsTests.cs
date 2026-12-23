@@ -3,7 +3,7 @@ using MutateNet.CSharp;
 
 namespace MutateNet.Mtp.Tests;
 
-/// <summary>samples/PropertyBased: FsCheck and CsCheck tests of every kind get the same inputs, and so the same verdicts, in every run.</summary>
+/// <summary>tests/fixtures/PropertyBased: FsCheck and CsCheck tests of every kind get the same inputs, and so the same verdicts, in every run.</summary>
 public sealed class PropertyTestInputsTests(PropertyTestInputsTests.Fixture sample) : IClassFixture<PropertyTestInputsTests.Fixture>
 {
     public sealed class Fixture : IAsyncLifetime
@@ -16,7 +16,7 @@ public sealed class PropertyTestInputsTests(PropertyTestInputsTests.Fixture samp
 
         public async ValueTask InitializeAsync()
         {
-            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "samples", "PropertyBased");
+            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "tests", "fixtures", "PropertyBased");
             foreach (string library in (string[])["CsCheck", "FsCheck"])
             {
                 await SampleFixture.RunAsync("dotnet", $"build \"{Path.Combine(samples, $"Ledger.{library}.Tests", $"Ledger.{library}.Tests.csproj")}\" -c Release -o \"{Path.Combine(Root, library)}\" -nologo -v q");

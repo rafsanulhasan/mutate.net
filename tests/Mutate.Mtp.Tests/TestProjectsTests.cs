@@ -5,7 +5,7 @@ public sealed class TestProjectsTests
     [Fact]
     public void Finds_the_projects_that_reference_the_project_under_test()
     {
-        string samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "samples"));
+        string samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tests", "fixtures"));
 
         IReadOnlyList<string> found = TestProjects.Find(Path.Combine(samples, "Calculator", "Calculator.csproj"));
 
@@ -78,7 +78,7 @@ public sealed class TestProjectsTests
     [Fact]
     public async Task Builds_a_test_project_that_was_never_built()
     {
-        string samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "samples"));
+        string samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "tests", "fixtures"));
         string root = Directory.CreateTempSubdirectory("mutate-fresh-").FullName;
         try
         {

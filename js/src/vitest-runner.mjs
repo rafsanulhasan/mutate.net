@@ -55,6 +55,10 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
             const existing = config.test.setupFiles ?? [];
             config.test.setupFiles = [...(Array.isArray(existing) ? existing : [existing]), setupFile];
           },
+          // Vite refuses files outside the project to tests with a browser-like environment (jsdom, happy-dom).
+          configResolved(config) {
+            config.server.fs.allow.push(path.dirname(setupFile));
+          },
         },
       ],
     },

@@ -10,7 +10,7 @@ CsCheck tests found: added the property.* mutators for algebra, equality, metamo
 regression, specification, stateful (--exclude-mutator property.* turns them off).
 ```
 
-`samples/PropertyBased` has a small library with one test of each kind for CsCheck, and the kinds FsCheck has.
+`tests/fixtures/PropertyBased` has a small library with one test of each kind for CsCheck, and the kinds FsCheck has.
 
 ## The same inputs in every run
 
@@ -97,8 +97,9 @@ kill means that the tests do run the code on several threads at once, and a surv
   sets it. Endless loops still stop at the hit limit.
 - **A mutant that loops forever in one test and fails another** can be `Killed` in one run and `HitLimit` or `Timeout` in the next,
   depending on which test came first. Only the kill counts in the score, so the score can move a little.
-- **Detection reads text**, not the compiled tests: an API name in a comment counts, and a helper library that wraps
-  FsCheck without naming it in the test project does not (use `--include-mutator`).
+- **Detection reads text**, not the compiled tests: names in strings and comments (F# `(* *)` ones
+  aside) don't count, and neither does a helper library that wraps FsCheck without naming it in the test project (use
+  `--include-mutator`).
 - CsCheck's causal profiling is a measuring tool, not a test, and gets no mutators.
 
 ## Cost

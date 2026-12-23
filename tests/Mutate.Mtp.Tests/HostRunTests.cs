@@ -59,6 +59,19 @@ public sealed class HostRunTests
     }
 
     [Fact]
+    public void A_row_that_passes_after_a_row_that_failed_does_not_hide_the_failure()
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+
+        run.Add(Update(run.Id, "a", "passed"));
+        run.Add(Update(run.Id, "a", "failed"));
+        run.Add(Update(run.Id, "a", "passed"));
+
+        Assert.True(run.Failed.IsCompleted);
+        Assert.Equal(TestOutcome.Failed, Assert.Single(run.Results).Outcome);
+    }
+
+    [Fact]
     public void The_last_state_of_a_test_counts()
     {
         var run = new HostRun(["a"], Stopwatch.StartNew());

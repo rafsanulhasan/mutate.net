@@ -21,6 +21,25 @@ public sealed class SchedulerOptions
     /// </summary>
     public const double TargetUtilization = 1.0;
 
+    /// <summary>
+    /// Automatic concurrency while the mutants run: every <see cref="IdleCheckInterval"/> that leaves cores idle adds
+    /// processes, up to <see cref="MaxConcurrency"/>. For the languages whose coverage pass says nothing about it,
+    /// because it runs in one process.
+    /// </summary>
+    public bool AddWhenIdle { get; init; }
+
+    /// <summary>With <see cref="AddWhenIdle"/>: from this share of busy cores on, no process is added.</summary>
+    public const double IdleThreshold = 0.85;
+
+    /// <summary>How often <see cref="AddWhenIdle"/> looks at the cores.</summary>
+    internal TimeSpan IdleCheckInterval { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>The busy time of all cores; tests replace it.</summary>
+    internal Func<TimeSpan?> BusyTime { get; init; } = MachineLoad.BusyTime;
+
+    /// <summary>Whether memory is too short for another process; tests replace it.</summary>
+    internal Func<bool> MemoryIsShort { get; init; } = MachineLoad.MemoryIsShort;
+
     /// <summary>A mutant's limit is its covering tests' baseline time times this, plus <see cref="TimeoutBase"/>.</summary>
     public double TimeoutFactor { get; init; } = 1.5;
 
@@ -34,6 +53,25 @@ public sealed class SchedulerOptions
     /// counts hits.
     /// </summary>
     public double HitLimitFactor { get; init; } = 100;
+
+    /// <summary>Which limits stop a mutant that does not end (<c>--loop-detection</c>).</summary>
+    public LoopDetection LoopDetection { get; init; } = LoopDetection.Both;
+
+    /// <summary>
+    /// With <see cref="LoopDetection.HitLimit"/>, the time limit of a mutant that has a hit limit, when longer than its
+    /// normal one: a deadlock never reaches the hit limit, and without any time limit it would hang the whole run.
+    /// </summary>
+    public TimeSpan SafetyTimeLimit { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>
+    /// The time limit of a run whose tests take <paramref name="baseline"/> without a mutant. <paramref name="hitLimited"/>
+    /// is false for a mutant whose hits cannot be counted: it always gets the normal limit.
+    /// </summary>
+    internal TimeSpan TimeLimit(TimeSpan baseline, bool hitLimited)
+    {
+        TimeSpan normal = TimeSpan.FromTicks((long)(baseline.Ticks * TimeoutFactor)) + TimeoutBase;
+        return hitLimited && LoopDetection == LoopDetection.HitLimit && SafetyTimeLimit > normal ? SafetyTimeLimit : normal;
+    }
 
     /// <summary>The lowest hit limit, so code the coverage pass reached only a few times still has room to run.</summary>
     public int HitLimitFloor { get; init; } = 1000;
@@ -114,6 +152,12 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
 
     /// <summary>The share of the cores the hosts kept busy in the coverage pass, when measured.</summary>
     public double? HostCpuUtilization { get; init; }
+
+    /// <summary>
+    /// Set in the report made when <see cref="SchedulerOptions.AddWhenIdle"/> raised <see cref="Concurrency"/>: the share
+    /// of the cores that was busy before.
+    /// </summary>
+    public double? BusyCores { get; init; }
 }
 
 /// <summary>What a scheduling run did.</summary>
@@ -258,46 +302,119 @@ public static class MutantScheduler
             IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime),
         };
 
-        Task RunJobsAsync(List<Job> batch, bool rerun) => Parallel.ForEachAsync(
-            batch,
-            new ParallelOptions { MaxDegreeOfParallelism = concurrency, CancellationToken = cancellationToken },
-            async (job, token) =>
+        async Task RunJobsAsync(List<Job> batch, bool rerun)
+        {
+            int most = options.AddWhenIdle ? Math.Max(concurrency, options.MaxConcurrency ?? 0) : concurrency;
+            if (most == concurrency)
             {
-                if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(start) >= budget)
-                {
-                    Settle(job.Mutant, MutantStatus.Ignored, $"{MutantBudget.ReasonPrefix} the --time-budget of {MutantBudget.FormatDuration(budget)} ran out before it started.");
-                    if (rerun)
-                    {
-                        // The verdict in doubt must not be reused either.
-                        options.Cache?.Record(job.Mutant, job.Covering);
-                    }
+                await Parallel.ForEachAsync(batch, Degree(concurrency), (job, token) => TestAsync(job, rerun, token)).ConfigureAwait(false);
+                return;
+            }
 
-                    Interlocked.Increment(ref outOfTime);
+            using var free = new SemaphoreSlim(concurrency);
+            using var finished = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            int left = batch.Count;
+            Task adding = AddWhenIdleAsync(free, () => Volatile.Read(ref left), most, finished.Token);
+            try
+            {
+                await Parallel.ForEachAsync(batch, Degree(most), async (job, token) =>
+                {
+                    await free.WaitAsync(token).ConfigureAwait(false);
+                    try
+                    {
+                        await TestAsync(job, rerun, token).ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        Interlocked.Decrement(ref left);
+                        free.Release();
+                    }
+                }).ConfigureAwait(false);
+            }
+            finally
+            {
+                await finished.CancelAsync().ConfigureAwait(false);
+                await adding.ConfigureAwait(false);
+            }
+        }
+
+        ParallelOptions Degree(int most) => new() { MaxDegreeOfParallelism = most, CancellationToken = cancellationToken };
+
+        async Task AddWhenIdleAsync(SemaphoreSlim free, Func<int> left, int most, CancellationToken token)
+        {
+            var meter = new CoreMeter(options.BusyTime);
+            while (concurrency < most)
+            {
+                await Task.Delay(options.IdleCheckInterval, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (token.IsCancellationRequested)
+                {
                     return;
                 }
 
-                (MutantRunResult result, TimeSpan limit) = await RunJobAsync(job, runner, coverage.RunOverhead, options, token).ConfigureAwait(false);
-                if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
+                // More processes than mutants left would only cost their start.
+                double? busy = meter.Next();
+                int wanted = Math.Min(WhenIdle(concurrency, most, busy), left());
+                if (wanted > concurrency && !options.MemoryIsShort())
                 {
-                    killers[job.Mutant.Id] = killerId;
+                    int added = wanted - concurrency;
+                    concurrency = wanted;
+                    progress?.Report(new SchedulerProgress(Volatile.Read(ref done), jobs.Count, null) { Concurrency = wanted, BusyCores = busy });
+                    free.Release(added);
                 }
-                else
+            }
+        }
+
+        async ValueTask TestAsync(Job job, bool rerun, CancellationToken token)
+        {
+            if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(start) >= budget)
+            {
+                Settle(job.Mutant, MutantStatus.Ignored, $"{MutantBudget.ReasonPrefix} the --time-budget of {MutantBudget.FormatDuration(budget)} ran out before it started.");
+                if (rerun)
                 {
-                    killers.TryRemove(job.Mutant.Id, out _);
+                    // The verdict in doubt must not be reused either.
+                    options.Cache?.Record(job.Mutant, job.Covering);
                 }
 
-                job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
-                string? reason = result.Status switch
-                {
-                    MutantStatus.Timeout => result.Reason ?? $"Did not finish within {limit.TotalMilliseconds:0} ms.",
-                    MutantStatus.HitLimit => result.Reason,
-                    MutantStatus.RuntimeError => result.Reason ?? "The test host failed without reporting a test result.",
-                    _ => null,
-                };
-                Settle(job.Mutant, result.Status, reason, NameOf(result.KillingTestId, tests));
-                options.Cache?.Record(job.Mutant, job.Covering);
-                progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
-            });
+                Interlocked.Increment(ref outOfTime);
+                return;
+            }
+
+            (MutantRunResult result, TimeSpan limit) = await RunJobAsync(job, runner, coverage.RunOverhead, options, token).ConfigureAwait(false);
+            if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
+            {
+                killers[job.Mutant.Id] = killerId;
+            }
+            else
+            {
+                killers.TryRemove(job.Mutant.Id, out _);
+            }
+
+            job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
+            string? reason = result.Status switch
+            {
+                MutantStatus.Timeout => result.Reason ?? $"Did not finish within {limit.TotalMilliseconds:0} ms.",
+                MutantStatus.HitLimit => result.Reason,
+                MutantStatus.RuntimeError => result.Reason ?? "The test host failed without reporting a test result.",
+                _ => null,
+            };
+            Settle(job.Mutant, result.Status, reason, NameOf(result.KillingTestId, tests));
+            options.Cache?.Record(job.Mutant, job.Covering);
+            progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
+        }
+    }
+
+    /// <summary>
+    /// How many mutants to run at once after a while in which <paramref name="busy"/> of the cores were busy: as many as
+    /// would fill them, at most twice as many as before, so that the next look can correct a wrong guess.
+    /// </summary>
+    internal static int WhenIdle(int current, int max, double? busy)
+    {
+        if (busy is not { } used || used >= SchedulerOptions.IdleThreshold)
+        {
+            return current;
+        }
+
+        return Math.Max(current, Math.Min(max, (int)Math.Ceiling(Math.Min(2.0 * current, current / Math.Max(used, 0.01)))));
     }
 
     /// <summary>
@@ -327,7 +444,7 @@ public static class MutantScheduler
         foreach (int end in job.Stages)
         {
             IReadOnlyList<string> ids = [.. job.TestIds.Skip(start).Take(end - start)];
-            limit = Limit(Baseline(job, start, end) + overhead, options);
+            limit = options.TimeLimit(Baseline(job, start, end) + overhead, job.HitLimit > 0);
             long requestStart = options.Clock.GetTimestamp();
             result = await runner.RunMutantAsync(job.Mutant.Id, ids, limit, job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
             options.Timings?.Add("mutant run", options.Clock.GetElapsedTime(requestStart));
@@ -357,10 +474,6 @@ public static class MutantScheduler
         return (result! with { Duration = total }, limit);
     }
 
-    /// <summary>How long a request may take that takes <paramref name="expected"/> without a mutant.</summary>
-    private static TimeSpan Limit(TimeSpan expected, SchedulerOptions options) =>
-        TimeSpan.FromTicks((long)(expected.Ticks * options.TimeoutFactor)) + options.TimeoutBase;
-
     /// <summary>The baseline time of the job's tests from one index up to another.</summary>
     private static TimeSpan Baseline(Job job, int from, int to) => Sum(job.Covering.Skip(from).Take(to - from));
 
@@ -388,11 +501,11 @@ public static class MutantScheduler
     {
         long started = options.Clock.GetTimestamp();
         Job[] killed = [.. jobs.Where(j => killers.ContainsKey(j.Mutant.Id))];
-        TimeSpan TimeLimit(IEnumerable<string> ids) =>
-            Limit(Sum(ids.Select(tests.GetValueOrDefault).OfType<TestCoverage>()) + coverage.RunOverhead, options);
+        TimeSpan TimeLimit(IEnumerable<string> ids, bool hitLimited) =>
+            options.TimeLimit(Sum(ids.Select(tests.GetValueOrDefault).OfType<TestCoverage>()) + coverage.RunOverhead, hitLimited);
 
         string[] killingTests = [.. killed.Select(j => killers[j.Mutant.Id]).Distinct(StringComparer.Ordinal)];
-        IReadOnlySet<string> flaky = await KillConfirmation.FindFailingAsync(runner, killingTests, TimeLimit, options.ConfirmKills, cancellationToken).ConfigureAwait(false);
+        IReadOnlySet<string> flaky = await KillConfirmation.FindFailingAsync(runner, killingTests, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken).ConfigureAwait(false);
         int confirmed = 0;
         int retested = 0;
         int unconfirmed = 0;
@@ -417,7 +530,7 @@ public static class MutantScheduler
                 continue;
             }
 
-            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others), job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
+            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
             string? reason = again.Status == MutantStatus.Killed
                 ? null
                 : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.";
@@ -559,7 +672,8 @@ public static class MutantScheduler
                 continue;
             }
 
-            if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest, out string? reason))
+            if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest, out string? reason)
+                && (status != MutantStatus.HitLimit || HitLimit(0, options) > 0))
             {
                 Settle(mutant, status, reason, killingTest);
                 mutant.Reused = true;
@@ -591,7 +705,7 @@ public static class MutantScheduler
     /// <summary>The hit limit for a mutant the coverage pass reached <paramref name="hits"/> times; 0 when the limit is off.</summary>
     internal static int HitLimit(long hits, SchedulerOptions options)
     {
-        if (options.HitLimitFactor <= 0)
+        if (options.HitLimitFactor <= 0 || options.LoopDetection == LoopDetection.Timeout)
         {
             return 0;
         }

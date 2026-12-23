@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="InfrastructureOptions.fs" />
+    <Compile Include="Stores.fs" />
+    <Compile Include="InMemoryBank.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bank.Application\Bank.Application.fsproj" />
+  </ItemGroup>
+</Project>

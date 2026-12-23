@@ -71,8 +71,8 @@ Babel engine, TypeScript 5.9.3, on the shared 4-core test machine while other bu
 
 | Project | Mutants | Rejected | One check per mutant | Batched |
 | --- | ---: | ---: | --- | --- |
-| samples/js-calculator (Vitest) | 46 | 7 | 47 checks, 1.6 s | 16 checks, 1.2 s |
-| samples/jest-calculator (Jest, @types/jest and @types/node in the program) | 46 | 7 | 47 checks, 2.4 s | 16 checks, 1.8 s |
+| tests/fixtures/js-calculator (Vitest) | 46 | 7 | 47 checks, 1.6 s | 16 checks, 1.2 s |
+| tests/fixtures/jest-calculator (Jest, @types/jest and @types/node in the program) | 46 | 7 | 47 checks, 2.4 s | 16 checks, 1.8 s |
 | 5 generated files of 400 lines (the calculator ten times each) | 2300 | 350 | 2305 checks, 35.1 s | 445 checks, 7.5 s |
 
 On the samples about 1 s is start-up: loading TypeScript and building the first program (lib files, and for Jest

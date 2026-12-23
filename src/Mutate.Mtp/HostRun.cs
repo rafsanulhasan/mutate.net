@@ -63,12 +63,7 @@ internal sealed class HostRun(IEnumerable<string> testIds, Stopwatch watch)
             }
 
             TimeSpan duration = change.DurationInMilliseconds is { } ms ? TimeSpan.FromMilliseconds(ms) : TimeSpan.Zero;
-            _results[uid] = new TestResult(uid, outcome.Value, duration, change.ErrorMessage);
-            Volatile.Write(ref _lastResult, watch.Elapsed.Ticks);
-            if (outcome == TestOutcome.Failed)
-            {
-                _failed.TrySetResult();
-            }
+            Add(new TestResult(uid, outcome.Value, duration, change.ErrorMessage));
         }
     }
 

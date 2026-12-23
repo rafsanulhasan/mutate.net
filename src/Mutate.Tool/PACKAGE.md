@@ -88,8 +88,8 @@ pytest; Rust needs cargo.
   fastest first in stages, so a kill doesn't wait for slow tests. `--timings` shows where a run spends its time.
   On a banking-style solution with slow end-to-end tests: 183 s against Stryker.NET's 974 s.
 - **Endless loops stop at once:** a hit limit ends a test as soon as a mutant runs far more often than in the
-  coverage pass, in every language, instead of waiting out the timeout (`--hit-limit-factor`, 0 turns it off). The timeout stays for deadlocks and
-  awaits that never complete.
+  coverage pass, in every language, instead of waiting out the timeout (`--hit-limit-factor`). The timeout stays for deadlocks and
+  awaits that never complete. `--loop-detection both|hit-limit|timeout` picks what to use.
 - **Counts kept apart:** timeouts, hit limits and compile errors do not count as mutants or in the score; every report
   shows them on their own.
 - **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
@@ -239,6 +239,25 @@ Whole runs on the same machine (Intel i7-11700K, Windows 11), median of 5 runs, 
 | TypeScript on Vitest | 8.0 s | StrykerJS 10.2.0: 8.9 s |
 | Rust, rust-calculator sample | 2.2 s | cargo-mutants 27.1.0 (`-j 8`): 22.2 s |
 | Go, go-udiff | 88.2 s | Gremlins 0.9.2: 812.2 s (one run) |
+
+The [two samples](https://github.com/rafsanulhasan/mutate.net/tree/main/samples), a Calculator and a Bank with unit and integration
+tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered):
+
+| Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C# | Stryker.NET 5.2.0 | 23.4 s | 4 min 20 s | **11.1×** | 562 | 357 | 98.0% | 97.5% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 62.1 s | 38.4 s | **0.6×** | 654 | 616 | 95.6% | 95.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 6.1 s | 2 min 20 s | **22.9×** | 379 | 373 | 96.8% | 96.8% |
+| Calculator, Go | Gremlins 0.9.2 | 0.8 s | 36.0 s | **44.3×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Python | mutmut 3.10.0 | 10.0 s | 52.8 s | **5.3×** | 794 | 745 | 95.0% | 94.9% |
+| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 20 s | 18 min 40 s | **8.0×** | 3,457 | 2,550 | 86.4% | 75.6% |
+| Bank, Rust | cargo-mutants 27.1.0 | 68.5 s | 17 min 24 s | **15.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
+| Bank, Go | Gremlins 0.9.2 | 57.1 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Python | mutmut 3.10.0 | 4 min 16 s | 5 min 47 s | **1.4×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, React module | StrykerJS 10.2.0 | 3 min 35 s | 2 min 34 s | **0.7×** | 448 | 368 | 86.2% | 88.6% |
+
+mutate.net starts more test processes by itself when the cores sit idle, for example because tests wait for a database.
+`--concurrency` fixes the number.
 
 Results differ by machine and project. On a 4 vCPU Linux container preview7 is 5.3× as
 fast as Stryker.NET on a banking-style project with 368 tests and 3.9× on Mutate.Core; next to StrykerJS it is level on

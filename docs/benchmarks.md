@@ -50,8 +50,171 @@ Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores /
   not count as mutants and are shown on their own. A kill is never a timeout.
 - **Hit limit and timeout differ:** a hit limit is an endless loop, stopped because its code ran far more often than in the
   coverage pass. A timeout is a test that ran past its time limit, such as a deadlock or an await that never completes.
-- **The runs on this page are from before hit limits had a count of their own,** so their Timeouts hold both. In the older
+- **All runs except [the two samples](#the-two-samples-in-every-language) are from before hit limits had a count of their own,** so
+  their Timeouts hold both. In the older
   tables without a Timeouts column, "Mutants" is every mutant the tool made, timeouts and compile errors included.
+
+## The two samples in every language
+
+Two applications, the same in every language: a small [Calculator](../samples/Calculator) and a large
+[Bank](../samples/Bank), described in [samples/README.md](../samples/README.md). Measured on 2026-12-23 with a Release build of
+the code after preview7; the rows of Rust, Go, Python and TypeScript include the later change that adds processes (below). On one
+cloud container (4 vCPUs, 15 GB, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24, rustc 1.100.1, Go 1.27.5, Python 3.13 with
+pytest 9.1), one run at a time and without cached results. The Runs column says how
+many runs a time is the median of; mutate.net's Calculator runs had a warm-up run first, the others did not.
+
+**Mutants is killed + survived + no coverage, and the score is killed ÷ mutants.** Timeouts, hit limits, compile errors and
+runtime errors are not mutants, so they have columns of their own; n/a means that the tool does not report it. The other tools
+report an endless loop as a timeout.
+
+### Calculator, with unit and integration tests
+
+| Language | Tool | Runs | Mutants | Killed | Survived | No coverage | Score | Timeouts | Hit limits | Compile errors | Runtime errors | Wall time | CPU time | Peak memory | mutate.net's speed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C# | **mutate.net** | 3 | 562 | 551 | 11 | 0 | 98.0% | 1 | 33 | 0 | 8 | **23.4 s** | 69 s | 2.75 GB | **11.1×** |
+| C# | Stryker.NET 5.2.0 | 1 | 357 | 348 | 9 | 0 | 97.5% | 14 | n/a | 20 | 5 | 4 min 20 s | 723 s | 4.40 GB |  |
+| F# | **mutate.net** | 3 | 481 | 463 | 18 | 0 | 96.3% | 5 | 15 | 0 | 7 | **26.3 s** | 69 s | 2.75 GB |  |
+| F#, with FsCheck | **mutate.net** | 3 | 483 | 469 | 14 | 0 | 97.1% | 7 | 11 | 0 | 7 | **37.1 s** | 113 s | 3.70 GB |  |
+| TypeScript, Vitest | **mutate.net** | 3 | 654 | 625 | 29 | 0 | 95.6% | 14 | 53 | 0 | 0 | **62.1 s** | 221 s | 5.07 GB | **0.6×** |
+| TypeScript, Vitest | StrykerJS 10.2.0 | 1 | 616 | 585 | 31 | 0 | 95.0% | 38 | n/a | n/a | 0 | 38.4 s | 138 s | 2.12 GB |  |
+| Rust | **mutate.net** | 3 | 379 | 367 | 11 | 1 | 96.8% | 2 | 15 | 5 | 0 | **6.1 s** | 13 s | 0.32 GB | **22.9×** |
+| Rust | cargo-mutants 27.1.0 | 1 | 373 | 361 | 12 | 0 | 96.8% | 13 | n/a | 4 | n/a | 2 min 20 s | 505 s | 13.43 GB |  |
+| Go | **mutate.net** | 3 | 223 | 214 | 9 | 0 | 96.0% | 0 | 9 | 0 | 0 | **0.8 s** | 1 s | 0.09 GB | **44.3×** |
+| Go | Gremlins 0.9.2 | 1 | 218 | 209 | 9 | 0 | 95.9% | 0 | n/a | 0 | n/a | 36.0 s | 134 s | 5.33 GB |  |
+| Python | **mutate.net** | 3 | 794 | 754 | 30 | 10 | 95.0% | 1 | 11 | 0 | 0 | **10.0 s** | 25 s | 0.25 GB | **5.3×** |
+| Python | mutmut 3.10.0 | 1 | 745 | 707 | 38 | 0 | 94.9% | 10 | n/a | n/a | n/a | 52.8 s | 195 s | 2.72 GB |  |
+
+### Bank, with unit and integration tests
+
+Some of the integration tests add 2 or 12 ms to every store call, as a database would, so a Bank run is partly waiting: its CPU
+time is far below its wall time. In .NET a run mutates one project, so the C# and F#
+Bank are three runs.
+
+| Language | Tool | Runs | Mutants | Killed | Survived | No coverage | Score | Timeouts | Hit limits | Compile errors | Runtime errors | Wall time | CPU time | Peak memory | mutate.net's speed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| C#, `Bank.Application` | **mutate.net** | 1 | 3,457 | 2,987 | 413 | 57 | 86.4% | 0 | 16 | 0 | 0 | **2 min 20 s** | 243 s | 4.78 GB | **8.0×** |
+| C#, `Bank.Application` | Stryker.NET 5.2.0 | 1 | 2,550 | 1,928 | 571 | 51 | 75.6% | 0 | n/a | 42 | 0 | 18 min 40 s | 397 s | 2.83 GB |  |
+| C#, `Bank.Domain` | **mutate.net** | 1 | 683 | 512 | 141 | 30 | 75.0% | 0 | 2 | 0 | 0 | **86.9 s** | 258 s | 5.94 GB |  |
+| C#, `Bank.Infrastructure` | **mutate.net** | 1 | 68 | 46 | 17 | 5 | 67.6% | 0 | 0 | 0 | 0 | **22.8 s** | 61 s | 2.78 GB |  |
+| F#, `Bank.Application` | **mutate.net** | 1 | 2,939 | 2,406 | 483 | 50 | 81.9% | 0 | 0 | 0 | 0 | **2 min 00 s** | 259 s | 4.58 GB |  |
+| F#, `Bank.Domain` | **mutate.net** | 1 | 750 | 542 | 141 | 67 | 72.3% | 0 | 0 | 0 | 0 | **70.3 s** | 199 s | 5.05 GB |  |
+| F#, `Bank.Infrastructure` | **mutate.net** | 1 | 46 | 27 | 16 | 3 | 58.7% | 0 | 0 | 0 | 0 | **18.0 s** | 50 s | 2.71 GB |  |
+| Rust | **mutate.net** | 1 | 2,204 | 1,758 | 358 | 88 | 79.8% | 0 | 0 | 163 | 0 | **68.5 s** | 47 s | 0.51 GB | **15.2×** |
+| Rust | cargo-mutants 27.1.0 | 1 | 2,017 | 1,627 | 390 | 0 | 80.7% | 0 | n/a | 207 | n/a | 17 min 24 s | 3,173 s | 1.67 GB |  |
+| Go | **mutate.net** | 1 | 1,678 | 1,342 | 298 | 38 | 80.0% | 0 | 14 | 1 | 0 | **57.1 s** | 41 s | 0.37 GB |  |
+| Go | Gremlins 0.9.2 | 1 | | | | | | | | | stopped after 90 s, out of memory | 326 s | 13.36 GB |  |
+| Python | **mutate.net** | 1 | 9,176 | 7,786 | 1,197 | 193 | 84.9% | 0 | 0 | 0 | 0 | **4 min 16 s** | 549 s | 0.83 GB | **1.4×** |
+| Python | mutmut 3.10.0 | 1 | 8,247 | 7,046 | 1,117 | 84 | 85.4% | 0 | n/a | n/a | n/a | 5 min 47 s | 638 s | 0.62 GB |  |
+| React module, Vitest | **mutate.net** | 1 | 448 | 386 | 57 | 5 | 86.2% | 0 | 0 | 0 | 0 | **3 min 35 s** | 612 s | 1.36 GB | **0.7×** |
+| React module, Vitest | StrykerJS 10.2.0 | 1 | 368 | 326 | 38 | 4 | 88.6% | 0 | n/a | n/a | 2 | 2 min 34 s | 419 s | 1.24 GB |  |
+| Angular module, Karma | **mutate.net** | 1 | 266 | 262 | 2 | 2 | 98.5% | 0 | 2 | 0 | 0 | **38.3 s** | 126 s | 6.19 GB |  |
+
+- **Slower than the other tool on Vitest:** StrykerJS takes 0.7× the time on the React module and 0.6× on the TypeScript Calculator.
+  The Calculator has 67 mutants that never end, against StrykerJS's 38, and 14 of them wait out the 5 s time limit.
+- **Gremlins did not finish the Bank:** the machine ran out of memory (15 GB) after 90 s and the run was killed.
+- **cargo-mutants has no coverage pass,** so mutants that no test reaches count as survived there.
+- The C# Calculator was tested by Stryker.NET at its default mutation level, which makes fewer mutants.
+
+**Processes are added when tests wait.** Outside .NET, mutate.net starts with half as many processes as there are cores, 2 here. It then
+looks at the cores every second and adds processes when they sit idle, up to twice the cores, or one per core for
+JavaScript/TypeScript. The rows of Rust, Go, Python and TypeScript above are with this change. Before it, the same code took:
+
+| Project | Always 2 processes | Added when cores sit idle | Peak memory, before | After |
+| --- | ---: | ---: | ---: | ---: |
+| Bank, Rust | 261 s | 69 s | 0.64 GB | 0.51 GB |
+| Bank, Go | 209 s | 57 s | 0.35 GB | 0.37 GB |
+| Bank, Python | 928 s | 256 s | 0.49 GB | 0.83 GB |
+| Bank, React module | 387 s | 215 s | 0.75 GB | 1.36 GB |
+| Bank, Angular module | 38 s | 38 s | 4.40 GB | 6.19 GB |
+| Calculator, TypeScript | 87 s | 62 s | 3.50 GB | 5.07 GB |
+| Calculator, Rust | 6.2 s | 6.1 s | 0.33 GB | 0.32 GB |
+| Calculator, Go | 0.7 s | 0.8 s | 0.09 GB | 0.09 GB |
+| Calculator, Python | 10.4 s | 10.0 s | 0.20 GB | 0.25 GB |
+
+The verdicts are the same, except for 1 of 9,176 mutants in the Python Bank and a few endless mutants of the TypeScript and Python
+Calculators, which vary between runs anyway.
+
+### What the integration tests kill
+
+The same code mutated with the unit tests alone, then with the integration tests too. "Survivors killed" are the mutants that
+survived the unit tests and that an integration test killed. "Uncovered mutants killed" are mutants in code that no unit test
+runs. The rows with FsCheck start from unit and integration tests and add the property tests.
+
+| Sample | Killed, before | Survived | No coverage | Score | Killed, after | Survived | No coverage | Score | Survivors killed | Uncovered mutants killed |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C# | 476 | 22 | 52 | 86.5% | 551 | 11 | 0 | **98.0%** | 12 of 22 | 51 of 52 |
+| Calculator, F# | 405 | 26 | 48 | 84.6% | 463 | 18 | 0 | **96.3%** | 8 of 26 | 48 of 48 |
+| Calculator, TypeScript | 527 | 38 | 82 | 81.5% | 625 | 29 | 0 | **95.6%** | 10 of 38 | 80 of 82 |
+| Calculator, Rust | 327 | 10 | 42 | 86.3% | 367 | 11 | 1 | **96.8%** | 0 of 10 | 39 of 42 |
+| Calculator, Go | 195 | 9 | 19 | 87.4% | 214 | 9 | 0 | **96.0%** | 1 of 9 | 18 of 19 |
+| Calculator, Python | 660 | 51 | 83 | 83.1% | 754 | 30 | 10 | **95.0%** | 23 of 51 | 71 of 83 |
+| Calculator, F#, integration then FsCheck | 463 | 18 | 0 | 96.3% | 469 | 14 | 0 | **97.1%** | 4 of 18 | 0 of 0 |
+| Bank, C# `Bank.Application` | 1,134 | 334 | 1,985 | 32.8% | 2,987 | 413 | 57 | **86.4%** | 150 of 334 | 1,699 of 1,985 |
+| Bank, C# `Bank.Domain` | 478 | 127 | 78 | 70.0% | 512 | 141 | 30 | **75.0%** | 10 of 127 | 24 of 78 |
+| Bank, F# `Bank.Application` | 1,252 | 401 | 1,286 | 42.6% | 2,406 | 483 | 50 | **81.9%** | 168 of 401 | 986 of 1,286 |
+| Bank, F# `Bank.Domain` | 478 | 139 | 133 | 63.7% | 542 | 141 | 67 | **72.3%** | 22 of 139 | 42 of 133 |
+| Bank, Rust | 1,098 | 291 | 814 | 49.8% | 1,758 | 358 | 88 | **79.8%** | 64 of 291 | 595 of 814 |
+| Bank, Go | 744 | 195 | 739 | 44.3% | 1,342 | 298 | 38 | **80.0%** | 43 of 195 | 555 of 739 |
+| Bank, Python | 3,082 | 919 | 5,175 | 33.6% | 7,786 | 1,197 | 193 | **84.9%** | 350 of 919 | 4,354 of 5,175 |
+| Bank, React module | 179 | 13 | 256 | 40.0% | 386 | 57 | 5 | **86.2%** | 1 of 13 | 206 of 256 |
+| Bank, Angular module | 202 | 0 | 64 | 75.9% | 262 | 2 | 2 | **98.5%** | 0 of 0 | 60 of 64 |
+| Bank, F# `Bank.Application`, integration then FsCheck | 2,406 | 483 | 50 | 81.9% | 2,476 | 425 | 38 | **84.2%** | 60 of 483 | 10 of 50 |
+| Bank, F# `Bank.Domain`, integration then FsCheck | 542 | 141 | 67 | 72.3% | 600 | 145 | 5 | **80.0%** | 20 of 141 | 38 of 67 |
+
+- **Survived can go up while the score goes up too:** code that no test ran before is now run, and some of its mutants survive.
+
+### How alike the mutant counts are
+
+The ports have the same modules, rules and tests, so the difference is what each language's syntax and mutators offer.
+
+| Language | Calculator | Next to C# | Bank | Next to C# |
+| --- | ---: | ---: | ---: | ---: |
+| C# | 562 | 100% | 4,208 | 100% |
+| F# | 481 | 86% | 3,735 | 89% |
+| TypeScript | 654 | 116% |  |  |
+| Rust | 379 | 67% | 2,204 | 52% |
+| Go | 223 | 40% | 1,678 | 40% |
+| Python | 794 | 141% | 9,176 | 218% |
+
+- **The changes that every language has come out alike.** Mutants of the Bank by kind, with the same rules in each port:
+
+  | Kind | C# | F# | Rust | Go | Python |
+  | --- | ---: | ---: | ---: | ---: | ---: |
+  | Comparisons (`rel`, `eq`) | 733 | 687 | 874 | 926 | 739 |
+  | Arithmetic (`arith`) | 208 | 302 | 366 | 212 | 194 |
+  | Logic (`logic`) | 147 | 105 | 114 | 137 | 108 |
+
+  77 of Go's comparisons are `nil` checks on errors.
+- **Python has twice as many** because it has mutators the others do not: every argument of a call is replaced by `None` or
+  removed (4,496 mutants), and so is every assigned value. mutmut makes the same kinds.
+- **Rust and Go have fewer** because they have no mutators for strings and for removing single statements or conditions. Rust
+  replaces whole function bodies instead (335).
+- **F# is close to C#:** nearly the same mutators. Its Bank has no `ConfigureAwait` calls to change (202 mutants in C#), and fewer
+  statements and blocks to remove because the code is made of expressions.
+
+### One project, every kind of .NET test
+
+| Project and tests | Mutants | Killed | Survived | No coverage | Score | Hit limits | Wall time | CPU time | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bank.Domain`, xUnit v3 on Microsoft.Testing.Platform | 683 | 478 | 127 | 78 | 70.0% | 2 | 27.1 s | 86 s | 2.21 GB |
+| `Bank.Domain`, TUnit on Microsoft.Testing.Platform | 683 | 478 | 127 | 78 | 70.0% | 2 | 29.0 s | 92 s | 1.55 GB |
+| `Bank.Domain`, xUnit v2 on VSTest | 683 | 478 | 127 | 78 | 70.0% | 2 | 21.8 s | 71 s | 1.40 GB |
+| `Bank.Domain`, NUnit on VSTest | 683 | 478 | 127 | 78 | 70.0% | 2 | 22.6 s | 73 s | 1.99 GB |
+| `Bank.Domain`, xUnit v3 on VSTest | 683 | 478 | 127 | 78 | 70.0% | 2 | 162.3 s | 609 s | 2.24 GB |
+| `Bank.Operations` (Blazor), bUnit | 196 | 172 | 23 | 1 | 87.8% | 0 | 15.3 s | 23 s | 1.75 GB |
+| `Bank.Contracts`, IL tests with `--il generated` | 1,291 | 664 | 399 | 228 | 51.4% | 4 | 196.4 s | 741 s | 1.70 GB |
+| `Bank.Application`, architecture tests | 250 | 53 | 197 | 0 | 21.2% | 0 | 105.5 s | 375 s | 1.26 GB |
+
+- **All five test frameworks give every mutant of `Bank.Domain` the same verdict,** with the same 88 tests.
+- **xUnit v3 on VSTest takes six times as long,** because its adapter starts a new process for every run. On
+  Microsoft.Testing.Platform the same tests are as fast as the others.
+- The architecture row counts only the `arch.*` mutants, the ones those tests can judge.
+
+Reproduce with `python3 bench/run_sample_benchmarks.py --results results.jsonl --runs 3`, then
+`python3 bench/summarize_results.py results.jsonl --markdown`. Every run is in
+[2026-12-23-samples.jsonl](../bench/results/2026-12-23-samples.jsonl), those with processes added in
+[2026-12-23-samples-idle.jsonl](../bench/results/2026-12-23-samples-idle.jsonl), and those with a fixed `--concurrency` or each kind
+of .NET test in [2026-12-23-samples-extra.jsonl](../bench/results/2026-12-23-samples-extra.jsonl).
 
 ## 1.0.0-preview7, every feature together
 
@@ -128,7 +291,7 @@ The same TypeScript calculator with 7 tests for every runner.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
-- **The command runner is slower than StrykerJS** because mutate.net runs half the cores' worth of commands at once (2
+- **The command runner is slower than StrykerJS** because preview7 runs half the cores' worth of commands at once (2
   here) and StrykerJS one fewer than the cores (3). `--concurrency 3` makes them level.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.
@@ -167,7 +330,7 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 Mocha, Jasmine, Karma, Cucumber, Tap and the command runner are new in 1.0.0-preview7 (not published yet; see
 [javascript-test-runners.md](javascript-test-runners.md)). **These rows are from another machine** than the rest of
 this page: a cloud container with 4 vCPUs, .NET SDK 11.0.101, on 2026-12-22. Do not compare them with the Vitest and
-Jest rows above. Each project is the same TypeScript calculator with 7 tests (`samples/<runner>-calculator`; the
+Jest rows above. Each project is the same TypeScript calculator with 7 tests (`tests/fixtures/<runner>-calculator`; the
 command runner used the Mocha one). Whole runs through `bench/measure_run.py`, median of 5 after a warm-up run,
 mutate.net with `--no-cache --no-result-cache`, StrykerJS with `coverageAnalysis: perTest`, both with their default
 concurrency.
@@ -199,7 +362,7 @@ concurrency.
 
 ## Blazor components with bUnit
 
-`samples/Blazor`: a Razor class library (6 components in `.razor` files, one of them with code-behind, a component and a service in
+`tests/fixtures/Blazor`: a Razor class library (6 components in `.razor` files, one of them with code-behind, a component and a service in
 plain C#) and its 7 bUnit tests on xUnit v3. **Not the machine above:** a cloud container with 4 vCPUs on Ubuntu 24.04,
 .NET SDK 11.0.101, measured 2026-12-22 through `bench/measure_run.py`. Every run started without `bin`, `obj` or cached
 results, so it includes the build; medians of 5 runs after a warm-up run, the tools taking turns.
@@ -236,7 +399,7 @@ rustc 1.100.1 and cargo-mutants 27.1.0.
   mutate.net's parallelism; the one-job row on the sample shows the default. A single default run on strsim was
   stopped after about 25 minutes with fewer than half of its mutants tested, so it has no row.
 - strsim 0.11.1 is the crates.io release as it sits in the local cargo registry, with its own unit, integration
-  and doc tests; it was copied unchanged. The rust-calculator sample is `samples/rust-calculator`.
+  and doc tests; it was copied unchanged. The rust-calculator sample is `tests/fixtures/rust-calculator`.
 - Results: on the sample mutate.net killed 43 of 59 (4 survived, 12 not covered), cargo-mutants caught 43 of 58
   (15 missed). On strsim mutate.net killed 226 of 369 (44 survived, 92 not covered, 4 timeouts, 3 compile
   errors), cargo-mutants caught 276 of 363 (80 missed, 3 unviable, 4 timeouts).
@@ -300,7 +463,7 @@ folder, with its defaults. Measured 2026-12-19 with Go 1.27.5 and Gremlins 0.9.2
 
 - go-udiff 0.4.2 (`github.com/aymanbagabas/go-udiff`, four packages, about 2,300 lines of Go, no dependencies) is
   the release as it sits in the local Go module cache, copied unchanged. Its `difftest` tests run the `diff` command,
-  so Git for Windows' `usr\bin` was on `PATH` for both tools. The go-calculator sample is `samples/go-calculator`.
+  so Git for Windows' `usr\bin` was on `PATH` for both tools. The go-calculator sample is `tests/fixtures/go-calculator`.
 - Gremlins' mutant count is every mutant it reports: killed, lived, not covered and run timed out.
 - Results: on the sample mutate.net killed 16 of 21 (4 survived, 1 not covered), Gremlins killed 15 of 20 (4 lived,
   1 not covered). On go-udiff mutate.net killed 609 of 870 in the run with the median wall time (133 survived,
@@ -325,7 +488,7 @@ tool from main before and after the change, the default profile and an empty res
 
 | Project | Version | Runs | Mutants | Compile errors | Wall time (median) | Time per mutant |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `samples/fsharp-calculator` | before | 4 | 71 | 1 | 8.2 s | 115 ms |
+| `tests/fixtures/fsharp-calculator` | before | 4 | 71 | 1 | 8.2 s | 115 ms |
 | | after | 4 | 90 | 0 | 8.9 s | 99 ms |
 | The sample 25 times over (50 files, 1,725 lines) | before | 3 | 1,775 | 25 | 38.4 s | 21.6 ms |
 | | after | 3 | 2,250 | 0 | 46.7 s | 20.8 ms |
@@ -340,7 +503,7 @@ The phases of the last run of each on the larger project:
 | Mutants | 23.7 s | 26.5 s |
 
 The type check costs 2 to 3 s, and about half of that comes back: changes that cannot compile are no longer tried, so
-the second compile is gone. The larger project is written by `python3 bench/generate_fsharp_project.py <folder>`. No
+the second compile is gone. The larger project was written by a script that has since been removed, with the project it repeated. No
 other F# tool was timed.
 
 ## Linux (WSL 2)
@@ -355,9 +518,9 @@ subreaper so orphaned grandchildren come back to it, kills and reaps whatever is
 and takes **CPU time** from `getrusage(RUSAGE_CHILDREN)` (every process of the tree); **peak memory** is the
 largest sum of resident sets over the tree, sampled every 20 ms; **processes** are those seen in the samples, so
 short-lived ones can be missed and the count is a floor. It also records machine-wide CPU from `/proc/stat`, used for
-the Python rows of the README so they compare with Windows' machine-wide figures. `bench/run_linux_benchmarks.py`
-runs every scenario (one warm-up, then 5 measured runs, except where it says one run) and
-`bench/summarize_results.py` prints the medians.
+the Python rows of the README so they compare with Windows' machine-wide figures. A script that has since
+been replaced by `bench/run_sample_benchmarks.py` ran every scenario (one warm-up, then 5 measured runs, except where it says
+one run) and `bench/summarize_results.py` prints the medians.
 
 | Scenario | Runs | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes (sampled) |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -405,7 +568,7 @@ runs every scenario (one warm-up, then 5 measured runs, except where it says one
 
 ## FsCheck and CsCheck tests
 
-`samples/PropertyBased` (a library of 5 files) with its CsCheck 5.0.2 project (10 tests, every kind CsCheck has) and
+`tests/fixtures/PropertyBased` (a library of 5 files) with its CsCheck 5.0.2 project (10 tests, every kind CsCheck has) and
 its FsCheck 3.6.0 project (6 properties), measured on 2026-12-22 on another machine than the rest of this page: a cloud
 container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101. Release build of the local preview7 work, `--no-cache
 --no-result-cache`; Stryker.NET with `--test-runner mtp`. Medians of 5 runs after a warm-up run.
@@ -477,7 +640,7 @@ because it has no test suggestions (15 MB installed).
 
 What the `arch.*` mutants of [architecture tests](architecture-tests.md) cost. **Not the machine above:** a cloud
 container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, 2026-12-22, a local Release build of preview7 with
-`--no-result-cache` and 4 test hosts. `samples/Architecture`: the `Shop` project (a 7 KB assembly) with the 11 tests of
+`--no-result-cache` and 4 test hosts. `tests/fixtures/Architecture`: the `Shop` project (a 7 KB assembly) with the 11 tests of
 `Shop.Tests` (xUnit v3, NetArchTest and ArchUnitNET), median of 3 runs. Stryker.NET ran once, with
 `--test-runner mtp --mutation-level Complete`.
 
@@ -604,7 +767,7 @@ run at a time through `bench/measure_run.py`, the tools taking turns, each run f
 --no-result-cache`; medians of 5 runs after a warm-up unless a row says otherwise. Raw runs:
 `bench/results/2026-12-22-tunit-linux.jsonl`.
 
-`samples/TUnit`, TUnit 1.95.10. preview6 stops when a project has an `[Explicit]` test that fails, so the first three
+`tests/fixtures/TUnit`, TUnit 1.95.10. preview6 stops when a project has an `[Explicit]` test that fails, so the first three
 rows are a copy without the sample's three:
 
 | Project | Tool | Mutants tested | Killed | Survived | Timeouts | Wall time | CPU time | Peak memory | vs Stryker.NET |

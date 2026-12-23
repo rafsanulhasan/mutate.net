@@ -539,6 +539,7 @@ internal static class SolutionRun
             TimeoutFactor = baseOptions.TimeoutFactor,
             TimeoutBase = context.Options.TimeoutBase(mutated.Any(t => t.ThreadedTests)),
             HitLimitFactor = baseOptions.HitLimitFactor,
+            LoopDetection = baseOptions.LoopDetection,
             HitLimitFloor = baseOptions.HitLimitFloor,
             MaxMutants = baseOptions.MaxMutants,
             TimeBudget = baseOptions.TimeBudget,

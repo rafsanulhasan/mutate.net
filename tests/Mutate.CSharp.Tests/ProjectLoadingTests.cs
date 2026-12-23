@@ -3,14 +3,14 @@ using MutateNet.Core;
 
 namespace MutateNet.CSharp.Tests;
 
-/// <summary>End to end through MSBuildWorkspace and the compiler-inputs cache, on a copy of samples/Calculator.</summary>
+/// <summary>End to end through MSBuildWorkspace and the compiler-inputs cache, on a copy of tests/fixtures/Calculator.</summary>
 public sealed class ProjectLoadingTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "mutate-tests", Guid.NewGuid().ToString("N"));
 
     public ProjectLoadingTests()
     {
-        string source = Path.Combine(RepositoryRoot(), "samples", "Calculator");
+        string source = Path.Combine(RepositoryRoot(), "tests", "fixtures", "Calculator");
         Directory.CreateDirectory(_root);
         File.WriteAllText(Path.Combine(_root, "Calculator.csproj"), File.ReadAllText(Path.Combine(source, "Calculator.csproj")));
         File.WriteAllText(Path.Combine(_root, "Calculator.cs"), File.ReadAllText(Path.Combine(source, "Calculator.cs")));

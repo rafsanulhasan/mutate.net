@@ -1,0 +1,15 @@
+[package]
+name = "bank"
+version = "0.1.0"
+edition = "2024"
+description = "A retail bank: accounts, transfers, statements, twelve products, month-end and reporting."
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+rust_decimal = { version = "1", default-features = false, features = ["macros", "std"] }
+uuid = { version = "1", features = ["v4"] }
+
+[lints.clippy]
+# Two plain comparisons read as well as a range here.
+manual_range_contains = "allow"

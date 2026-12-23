@@ -1,4 +1,4 @@
-// Shared hooks, root hooks and a process that ends, with the Mocha and Jasmine of the samples.
+// Shared hooks, root hooks and a process that ends, with the Mocha and Jasmine of the fixtures.
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -37,8 +37,8 @@ describe('checked hook', () => {
 `;
 
 for (const framework of ['mocha', 'jasmine']) {
-  const packages = path.resolve(here, '..', '..', 'samples', `${framework}-calculator`, 'node_modules');
-  describe(framework, { skip: !existsSync(path.join(packages, framework)) && `npm ci in samples/${framework}-calculator first` }, () => {
+  const packages = path.resolve(here, '..', '..', 'tests', 'fixtures', `${framework}-calculator`, 'node_modules');
+  describe(framework, { skip: !existsSync(path.join(packages, framework)) && `npm ci in tests/fixtures/${framework}-calculator first` }, () => {
     let root;
     let runner;
     let coverage;

@@ -2,14 +2,14 @@ using MutateNet.Core;
 
 namespace MutateNet.JavaScript.Tests;
 
-/// <summary>The runners that start a process per run, end to end on samples/tap-calculator.</summary>
+/// <summary>The runners that start a process per run, end to end on tests/fixtures/tap-calculator.</summary>
 public sealed class ProcessRunnerTests
 {
-    private static readonly string s_sample = Path.Combine(JavaScriptRunnerTests.FindRepositoryRoot(), "samples", "tap-calculator");
+    private static readonly string s_sample = Path.Combine(JavaScriptRunnerTests.FindRepositoryRoot(), "tests", "fixtures", "tap-calculator");
 
     private static async Task<(MutationBuildResult Result, JavaScriptTestRunner Runner)> StartAsync(Func<JavaScriptTestRunnerOptions, JavaScriptTestRunnerOptions>? configure = null)
     {
-        Assert.SkipUnless(Directory.Exists(Path.Combine(s_sample, "node_modules", "tsx")), "Run 'npm ci' in samples/tap-calculator first.");
+        Assert.SkipUnless(Directory.Exists(Path.Combine(s_sample, "node_modules", "tsx")), "Run 'npm ci' in tests/fixtures/tap-calculator first.");
         NodeEngine engine;
         try
         {

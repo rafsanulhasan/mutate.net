@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What the API and its clients exchange. Most of its code comes from source generators: JSON serializers and regexes. -->
+</Project>

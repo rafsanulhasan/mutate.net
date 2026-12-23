@@ -61,6 +61,30 @@ public sealed class TestLibraryMutatorsTests : IDisposable
         Assert.Empty(TestLibraryMutators.Detect([Path.Combine(_root, "missing", "Missing.csproj")]));
     }
 
+    [Theory]
+    [InlineData("""string s = "using CsCheck;";""")]
+    [InlineData("""string s = "\\"; string t = "CsCheck \" CsCheck";""")]
+    [InlineData("""string s = @"C:\"; string t = $@"a "" CsCheck";""")]
+    [InlineData(""""var s = """using CsCheck; "Check" """;"""")]
+    [InlineData("char c = '\"'; // CsCheck")]
+    [InlineData("/* one\n * CsCheck\n */ int x;")]
+    [InlineData("/// <summary>As CsCheck does.</summary>")]
+    public void Names_in_strings_and_comments_turn_on_nothing(string text) =>
+        Assert.Empty(TestLibraryMutators.Detect([Project("Tests", "xunit.v3", ("T.cs", text))]));
+
+    [Theory]
+    [InlineData("""string s = ""; using CsCheck; string t = "";""")]
+    [InlineData("""string s = "\\"; Use(CsCheck.Gen.Int, "\\");""")]
+    [InlineData("""string s = @"C:\"; Use(CsCheck.Gen.Int, @"C:\");""")]
+    [InlineData(""""var s = """a"""; using CsCheck; var t = """b""";"""")]
+    [InlineData("char c = '\"'; using CsCheck; char d = '\"';")]
+    [InlineData("char c = '\\''; using CsCheck; char d = '\\'';")]
+    [InlineData("/* one */ using CsCheck; /* two */")]
+    [InlineData("// one\nusing CsCheck;")]
+    [InlineData("Gen<'a> 'b\nopen CsCheck")]
+    public void Code_between_strings_and_comments_counts(string text) =>
+        Assert.Equal("CsCheck", Assert.Single(TestLibraryMutators.Detect([Project("Tests", "xunit.v3", ("T.cs", text))])).Library);
+
     [Fact]
     public void The_patterns_join_the_users_own_and_an_exclusion_or_the_Basic_level_wins()
     {

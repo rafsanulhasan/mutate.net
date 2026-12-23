@@ -23,8 +23,8 @@ Architecture tests in Shop.Tests: run on their own against 15 arch.* mutants
 Try it on the sample. Its rule `Repositories_are_internal` is empty on purpose, and `arch.make-public` shows it:
 
 ```sh
-cd samples/Architecture
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop -t Shop.Tests
+cd tests/fixtures/Architecture
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project Shop -t Shop.Tests
 ```
 
 ## The mutators

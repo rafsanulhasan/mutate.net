@@ -54,6 +54,16 @@ public sealed class PerformanceOptionTests
     }
 
     [Fact]
+    public void The_console_says_when_idle_cores_added_processes()
+    {
+        Assert.Equal(
+            "  23% of the cores were busy: running 4 at once from here on (--concurrency fixes the number)",
+            CliApp.AutoConcurrencyLine(new SchedulerProgress(5, 100, null) { Concurrency = 4, BusyCores = 0.23 }, 2));
+        Assert.Null(CliApp.AutoConcurrencyLine(new SchedulerProgress(0, 100, null) { Concurrency = 2 }, 2));
+        Assert.Equal(Math.Clamp(Environment.ProcessorCount * 2, 1, 24), CliApp.AutoMaxConcurrency());
+    }
+
+    [Fact]
     public void The_timings_breakdown_lists_the_phases_the_hosts_and_hints()
     {
         var timings = new RunTimings();

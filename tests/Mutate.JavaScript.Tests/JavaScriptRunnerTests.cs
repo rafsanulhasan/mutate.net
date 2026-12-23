@@ -2,10 +2,10 @@ using MutateNet.Core;
 
 namespace MutateNet.JavaScript.Tests;
 
-/// <summary>End to end on samples/js-calculator, whose tests run on Vitest, with the Rust engine.</summary>
+/// <summary>End to end on tests/fixtures/js-calculator, whose tests run on Vitest, with the Rust engine.</summary>
 public sealed class VitestRunnerTests() : JavaScriptRunnerTests("js-calculator", "vitest", NodeEngine.Rust);
 
-/// <summary>End to end on samples/jest-calculator: the same code and tests, on Jest with ts-jest.</summary>
+/// <summary>End to end on tests/fixtures/jest-calculator: the same code and tests, on Jest with ts-jest.</summary>
 public sealed class JestRunnerTests() : JavaScriptRunnerTests("jest-calculator", "jest", NodeEngine.Rust);
 
 /// <summary>Vitest with the Babel engine, the fallback where the Rust engine is not built.</summary>
@@ -73,11 +73,11 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
     /// <summary>What a test's display name contains, given its name.</summary>
     protected virtual string TestSuffix(string name) => name;
 
-    private readonly string _sample = Path.Combine(FindRepositoryRoot(), "samples", sampleName);
+    private readonly string _sample = Path.Combine(FindRepositoryRoot(), "tests", "fixtures", sampleName);
 
     private async Task<(JavaScriptLanguageModule Module, MutationBuildResult Result)> AnalyzeSampleAsync(MutationFilter? filter = null, string? checker = null, string? project = null)
     {
-        Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", framework)), $"Run 'npm ci' in samples/{sampleName} first.");
+        Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", framework)), $"Run 'npm ci' in tests/fixtures/{sampleName} first.");
         Assert.SkipUnless(CanRun, "No Chrome found. Install it or set CHROME_BIN.");
         NodeEngine engine;
         try
@@ -130,7 +130,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
     [Fact]
     public async Task The_typescript_checker_rejects_the_mutants_that_do_not_compile()
     {
-        Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", "typescript")), $"Run 'npm ci' in samples/{sampleName} first.");
+        Assert.SkipUnless(Directory.Exists(Path.Combine(_sample, "node_modules", "typescript")), $"Run 'npm ci' in tests/fixtures/{sampleName} first.");
         (JavaScriptLanguageModule module, MutationBuildResult result) = await AnalyzeSampleAsync(checker: JavaScriptLanguageModule.TypeScriptChecker);
 
         // Emptying a function with a return type, and an arrow that must return a boolean or a number returning undefined.

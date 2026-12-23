@@ -1,0 +1,89 @@
+# Samples
+
+Two applications, the same in every language, to try mutate.net on and to measure it with:
+
+- **Calculator** (small): expressions such as `x = 2 * sqrt(9)`, functions, statistics, number bases, variables, a memory
+  key and a history.
+- **Bank** (large): customers, accounts, transfers with currencies and fees, statements, reports, month end and twelve
+  products (deposits, loans and scoring) over in-memory stores. It is made up and has nothing from a real bank.
+
+| | C# | F# | Rust | Go | Python | TypeScript |
+| --- | --- | --- | --- | --- | --- | --- |
+| [Calculator](Calculator) | `csharp` | `fsharp` | `rust` | `go` | `python` | `typescript` |
+| [Bank](Bank) | `csharp` | `fsharp` | `rust` | `go` | `python` | the Angular and React modules, in `csharp/web` |
+
+The ports share the C# version's modules, rules, constants, branches and test cases, so that mutant counts can be compared.
+How many each language gets, how fast each run is, and each language's own mutation tool next to it are in
+[docs/benchmarks.md](../docs/benchmarks.md#the-two-samples-in-every-language).
+
+## Unit and integration tests
+
+Every version keeps its unit tests (one class or module at a time) apart from its integration tests (services, stores and
+whole journeys together). Mutate with the unit tests alone, then with both, to see which surviving mutants the
+integration tests kill:
+
+```sh
+cd Calculator/csharp
+dotnet mutate --project Calculator -t Calculator.UnitTests
+dotnet mutate --project Calculator -t Calculator.UnitTests -t Calculator.IntegrationTests
+```
+
+| Language | Unit tests | Integration tests | Run the tests |
+| --- | --- | --- | --- |
+| C#, F# | `*.UnitTests` | `*.IntegrationTests` | `dotnet test` in the folder of the `.slnx` |
+| Rust | `tests/unit` | `tests/integration` | `cargo test` |
+| Go | `*_test.go` | `*_integration_test.go` | `go test ./...` |
+| Python | `tests/unit` | `tests/integration` | `pytest` |
+| TypeScript | `test/unit`, `*.spec.ts` in Angular | `test/integration`, `*.integration.spec.ts` in Angular | `npm ci`, then `npm test` |
+
+F# has property tests too: `Calculator.PropertyTests` and `Bank.PropertyTests`, with FsCheck.
+
+## The C# Bank
+
+| Project | What it is | Tests |
+| --- | --- | --- |
+| `src/Bank.Domain` | Money, IBANs, accounts, the ledger and a policy per product | `Bank.Domain.XunitV3.Tests` and the same 88 tests on other frameworks, below |
+| `src/Bank.Application` | The services | `Bank.Application.UnitTests`, `Bank.Application.IntegrationTests`, `Bank.Architecture.Tests` (NetArchTest and ArchUnitNET) |
+| `src/Bank.Infrastructure` | In-memory stores, clock and exchange rates | the integration tests |
+| `src/Bank.Contracts` | The API's messages; most of its code is written by source generators | `Bank.Contracts.IL.Tests`, for `--il generated` |
+| `src/Bank.Api` | The HTTP API, which also serves the Blazor module | `Bank.Api.Tests` |
+| `src/Bank.Operations` | **Blazor** module: accounts, bookings and month end | `Bank.Operations.Tests` (bUnit) |
+| `web/lending` | **Angular** module: loan quotes and repayment schedules | Karma and Jasmine, in the same folder |
+| `web/payments` | **React** module: transfers | Vitest and Testing Library, in `test` |
+
+The domain's tests exist once per test framework, to show that each finds the same mutants:
+
+| Test project | Framework | Platform |
+| --- | --- | --- |
+| `Bank.Domain.XunitV3.Tests` | xUnit v3 | Microsoft.Testing.Platform |
+| `Bank.Domain.TUnit.Tests` | TUnit | Microsoft.Testing.Platform |
+| `VSTest/Bank.Domain.XunitV3.VSTest.Tests` | xUnit v3 | VSTest |
+| `VSTest/Bank.Domain.XunitV2.Tests` | xUnit v2 | VSTest |
+| `VSTest/Bank.Domain.NUnit.Tests` | NUnit | VSTest |
+
+`dotnet test` uses one platform at a time, picked by `global.json`: run it in `Bank/csharp` for Microsoft.Testing.Platform and in
+`Bank/csharp/tests/VSTest` for VSTest. mutate.net finds the platform of each project by itself. xUnit v3 on VSTest is slow
+to mutate, because its adapter starts a new process for every run.
+
+```sh
+cd Bank/csharp
+dotnet mutate --project src/Bank.Domain -t tests/VSTest/Bank.Domain.NUnit.Tests
+dotnet mutate --project src/Bank.Application -t tests/Bank.Architecture.Tests
+dotnet mutate --project src/Bank.Contracts -t tests/Bank.Contracts.IL.Tests --il generated
+dotnet mutate --project src/Bank.Operations
+```
+
+To use the bank, start the API with its demo customers, then the front end you want:
+
+```sh
+dotnet run --project src/Bank.Api             # http://localhost:5080/operations for the Blazor module
+cd web/lending && npm ci && npm start         # Angular
+cd web/payments && npm ci && npm start        # React
+```
+
+Karma needs a browser: install Chrome, or set `CHROME_BIN`.
+
+## The small projects of the end-to-end tests
+
+`tests/fixtures` has a small project for every test framework and runner mutate.net supports. The repository's own
+tests mutate those. They are not samples to learn from.

@@ -7,7 +7,7 @@ using MutateNet.CSharp;
 namespace MutateNet.Mtp.Tests;
 
 /// <summary>
-/// Builds samples/Calculator.Tests and mutates samples/Calculator once for every test in this assembly, when the first
+/// Builds tests/fixtures/Calculator.Tests and mutates tests/fixtures/Calculator once for every test in this assembly, when the first
 /// one asks for it: the unit tests need none of it.
 /// Each test gets its own working directory, so runners don't share a sandbox.
 /// </summary>
@@ -30,11 +30,11 @@ public sealed class SampleFixture : IAsyncDisposable
     private async Task<(string TestApplication, string MutatedAssembly, IReadOnlyList<Mutant> Mutants)> BuildAsync()
     {
         string repo = FindRepositoryRoot();
-        string testProject = Path.Combine(repo, "samples", "Calculator.Tests", "Calculator.Tests.csproj");
+        string testProject = Path.Combine(repo, "tests", "fixtures", "Calculator.Tests", "Calculator.Tests.csproj");
         string output = Path.Combine(_root, "tests-bin");
         await RunAsync("dotnet", $"build \"{testProject}\" -c Release -o \"{output}\" -nologo -v q");
         MutationBuildResult result = await new CSharpLanguageModule().BuildAsync(
-            new MutationBuildRequest(Path.Combine(repo, "samples", "Calculator", "Calculator.csproj"), Path.Combine(_root, "mutated"), MutationFilter.All),
+            new MutationBuildRequest(Path.Combine(repo, "tests", "fixtures", "Calculator", "Calculator.csproj"), Path.Combine(_root, "mutated"), MutationFilter.All),
             CancellationToken.None);
         Assert.Empty(result.Errors);
         return (Path.Combine(output, "Calculator.Tests.dll"), result.ArtifactPath!, result.Mutants);

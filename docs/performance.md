@@ -1,6 +1,6 @@
 # Performance notes
 
-Measured on `samples/Calculator` (1 source file, 14 mutants), Windows x64, .NET 11, 2026-12-19.
+Measured on `tests/fixtures/Calculator` (1 source file, 14 mutants), Windows x64, .NET 11, 2026-12-19.
 Milestone 1 does not run tests yet: these numbers cover load, generate, place and emit.
 
 ## Where the time went (before)
@@ -149,17 +149,18 @@ number of mutants grew by 27%; the time per mutant is the same (21 ms). The numb
 
 A user measured mutate.net at only 1.0 to 1.5 times Stryker.NET's speed on a banking solution (several projects, 322
 tests), against about 2 times on Mutate.Core. Reproduced with a generated solution of the same shape,
-`bench/enterprise/Bank` (checked in; `python3 bench/enterprise/generate.py` writes it again): Domain, Application and Infrastructure class
+`bench/enterprise/Bank`, which has since been replaced by the [Bank sample](../samples/README.md): Domain, Application and Infrastructure class
 libraries with project references, dependency injection, in-memory repositories with simulated latency, records,
 LINQ, async; 147 files, 8,200 lines. Its `Bank.Application.Tests` holds 368 xUnit v3 tests on Microsoft.Testing.Platform:
 unit tests of validators and calculators (well under a millisecond each), service tests on a shared seeded fixture,
 theories, and end-to-end tests of month-end and reporting that take 50 to 400 ms each and cover most of the code.
 
+The Bank sample runs the same way:
+
 ```sh
-python3 bench/enterprise/generate.py
-cd bench/enterprise/Bank
-dotnet mutate --project src/Bank.Application/Bank.Application.csproj \
-  --test-project tests/Bank.Application.Tests/Bank.Application.Tests.csproj --timings
+cd samples/Bank/csharp
+dotnet mutate --project src/Bank.Application -t tests/Bank.Application.UnitTests \
+  -t tests/Bank.Application.IntegrationTests --timings
 ```
 
 ### Where the time went (before)
@@ -197,7 +198,8 @@ unit tests keep the cores busy.
   the hosts kept the machine (their processes' CPU time over the pass's wall time); when they left cores idle, the
   mutant phase runs more hosts, cores × busy-share inverted, up to twice the cores (at most 24). The run prints
   the decision ("the hosts kept 72% of the cores busy in the coverage pass: running 6 at once instead of 4"). An
-  explicit `--concurrency` or `"concurrency"` is kept as given. Other languages keep half the cores.
+  explicit `--concurrency` or `"concurrency"` is kept as given. The other languages add processes
+  [while the mutants run](#what-the-bank-and-the-calculator-show).
 - **The stale-update fix.** Each run owns its results and callback; an update reads its run once, under the lock,
   and an update for a finished run is dropped.
 - **`--timings`** (`"timings": true`) prints where the time went, and the JSON report's `phases` always carry the
@@ -325,6 +327,23 @@ What makes a preview7 run take longer than a preview6 one is work it did not do 
   text, so a test file that only mentions such code in a string turns them on too: Mutate.Core's own tests do that, and the
   run took 143 s instead of 73 s. `--exclude-mutator property.*` turns the mutants off ([property-testing.md](property-testing.md)).
 
+## What the Bank and the Calculator show
+
+The [two samples](benchmarks.md#the-two-samples-in-every-language) are the first projects measured in every language, and they show
+where time is still lost:
+
+- **Too few processes outside .NET (fixed).** C# and F# runs start more test hosts when the coverage pass leaves cores idle. The
+  other languages stayed at half the cores, 2 on the 4 vCPU machine, even when the tests only waited. Their coverage pass runs in
+  one process and says nothing about it, so they now look at the machine's cores every second while mutants run. When less than
+  85% of them were busy, the run adds as many processes as would fill them, at most twice as many as before, up to twice the
+  cores (at most 24), or one per core for JavaScript/TypeScript, whose processes take a core and up to a gigabyte each. Nothing is
+  added when memory is over 70% full or when `--concurrency` is given. The run prints it: "23% of the cores were busy: running 4 at
+  once from here on". The Bank takes 69 s instead of 261 s in Rust, 57 s instead of 209 s in Go, 256 s instead of 928 s in Python
+  and 215 s instead of 387 s for the React module.
+- **Vitest is still behind StrykerJS:** 215 s against 154 s on the React module, 62 s against 38 s on the Calculator.
+- **Time limits:** 67 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
+  hit limit does not see them and each waits 5 s.
+
 ## JavaScript test runners
 
 How long the runners added in 1.0.0-preview7 take per phase, from `--timings`: the TypeScript calculator (46 mutants,
@@ -352,8 +371,8 @@ warm-up, 2026-12-22. Next to StrykerJS they are in
 
 ### Tuning
 
-- `--concurrency` defaults to half the logical cores for JavaScript, and unlike for C# it is not raised automatically.
-  With the command runner on 4 cores, `--concurrency 3` cut the run from 19.0 s to 14.9 s.
+- JavaScript starts with a process per two logical cores and gets more, up to one per core, when cores sit idle. Before that
+  change, with the command runner on 4 cores, `--concurrency 3` cut the run from 19.0 s to 14.9 s.
 - `--test-node-args "--import tsx"` applies to every test process. With Tap a slow loader is paid for in each one.
 
 ### What is left
@@ -451,7 +470,7 @@ shows the start-ups as `host start (architecture)`.
 its output is mutated in place, in the same single build as the `.cs` files. What is added is reading each `.razor` file once and
 matching the generated code to it, one file per core.
 
-On `samples/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
+On `tests/fixtures/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
 
 | Phase | Time |
 | --- | ---: |

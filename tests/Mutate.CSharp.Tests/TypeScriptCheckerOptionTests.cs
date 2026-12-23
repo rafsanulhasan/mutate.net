@@ -3,7 +3,7 @@ using MutateNet.Cli;
 
 namespace MutateNet.CSharp.Tests;
 
-/// <summary>--ts-checker, --checker and the checker key of mutate.json, end to end on samples/js-calculator.</summary>
+/// <summary>--ts-checker, --checker and the checker key of mutate.json, end to end on tests/fixtures/js-calculator.</summary>
 public sealed class TypeScriptCheckerOptionTests : IDisposable
 {
     private readonly string _output = Path.Combine(Path.GetTempPath(), "mutate-tschecker-" + Guid.NewGuid().ToString("N"));
@@ -16,7 +16,7 @@ public sealed class TypeScriptCheckerOptionTests : IDisposable
         }
     }
 
-    private static string Sample => Path.Combine(RepositoryRoot(), "samples", "js-calculator");
+    private static string Sample => Path.Combine(RepositoryRoot(), "tests", "fixtures", "js-calculator");
 
     [Theory]
     [InlineData("--ts-checker")]
@@ -46,7 +46,7 @@ public sealed class TypeScriptCheckerOptionTests : IDisposable
     [InlineData("--checker", "typescript")]
     public async Task The_checker_marks_compile_errors_and_reports_them(params string[] option)
     {
-        Assert.SkipUnless(Directory.Exists(Path.Combine(Sample, "node_modules", "typescript")), "Run 'npm ci' in samples/js-calculator first.");
+        Assert.SkipUnless(Directory.Exists(Path.Combine(Sample, "node_modules", "typescript")), "Run 'npm ci' in tests/fixtures/js-calculator first.");
         using var output = new StringWriter();
         using var error = new StringWriter();
 
@@ -74,7 +74,7 @@ public sealed class TypeScriptCheckerOptionTests : IDisposable
     [InlineData(new[] { "--checker", "none" }, 0)]
     public async Task Mutate_json_turns_the_checker_on_and_the_command_line_off(string[] option, int compileErrors)
     {
-        Assert.SkipUnless(Directory.Exists(Path.Combine(Sample, "node_modules", "typescript")), "Run 'npm ci' in samples/js-calculator first.");
+        Assert.SkipUnless(Directory.Exists(Path.Combine(Sample, "node_modules", "typescript")), "Run 'npm ci' in tests/fixtures/js-calculator first.");
         Directory.CreateDirectory(_output);
         string config = Path.Combine(_output, "mutate.json");
         await File.WriteAllTextAsync(config, $$"""{ "project": {{JsonSerializer.Serialize(Path.Combine(Sample, "package.json"))}}, "jsEngine": "babel", "checker": "typescript" }""", TestContext.Current.CancellationToken);

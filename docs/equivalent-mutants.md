@@ -66,7 +66,7 @@ cached verdict.
 | src/Mutate.Core | 1,787 | 0 | 1.11 s / 1.17 s |
 | src/Mutate.CSharp | 4,365 | 0 | 1.63 s / 1.79 s |
 | src/Mutate.Cli | 3,010 | 0 | 1.62 s / 1.41 s |
-| samples/Calculator | 41 | 0 | 0.88 s / 0.97 s |
+| tests/fixtures/Calculator | 41 | 0 | 0.88 s / 0.97 s |
 
 None of these projects holds a provably equivalent mutant, so nothing is filtered and no test time is saved; the
 filters' cost is within the run-to-run noise of the generate phase. The candidates closest to equivalent in
