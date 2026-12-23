@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using MutateNet.Core;
@@ -213,7 +212,7 @@ internal static class DashboardReporter
         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            string reason = ErrorMessage(body) ?? (body.Length > 300 ? body[..300] : body);
+            string reason = ErrorMessage(body) ?? body[..Math.Min(body.Length, 300)];
             throw new DashboardUploadException($"the dashboard answered {(int)response.StatusCode} {response.ReasonPhrase}{(reason.Length > 0 ? ": " + reason : "")}");
         }
 
@@ -225,19 +224,9 @@ internal static class DashboardReporter
     {
         try
         {
-            var info = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = directory };
-            foreach (string argument in arguments)
-            {
-                info.ArgumentList.Add(argument);
-            }
-
-            using Process process = Process.Start(info)!; // null only for a file that the shell opens
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            _ = process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            return process.ExitCode == 0 ? Blank(await stdout.ConfigureAwait(false)) : null;
+            return Blank(await GitChanges.GitAsync(directory, arguments, cancellationToken).ConfigureAwait(false));
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             return null;
         }

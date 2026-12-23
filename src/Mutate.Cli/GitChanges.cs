@@ -15,7 +15,7 @@ internal static class GitChanges
         string diff = await GitAsync(root, ["diff", "--name-only", "--no-renames", "-z", gitRef, "--"], cancellationToken).ConfigureAwait(false);
         string untracked = await GitAsync(root, ["ls-files", "--others", "--exclude-standard", "-z"], cancellationToken).ConfigureAwait(false);
         var files = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        foreach (string file in (diff + untracked).Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        foreach (string file in new[] { diff, untracked }.SelectMany(files => files.Split('\0', StringSplitOptions.RemoveEmptyEntries)))
         {
             files.Add(Path.GetFullPath(Path.Combine(root, file)));
         }
@@ -23,7 +23,8 @@ internal static class GitChanges
         return files;
     }
 
-    private static async Task<string> GitAsync(string directory, IEnumerable<string> args, CancellationToken cancellationToken)
+    /// <summary>Runs git in a folder and returns its output. Throws with what it says when it fails.</summary>
+    internal static async Task<string> GitAsync(string directory, IEnumerable<string> args, CancellationToken cancellationToken)
     {
         var info = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = directory, StandardOutputEncoding = Encoding.UTF8 };
         foreach (string arg in args)

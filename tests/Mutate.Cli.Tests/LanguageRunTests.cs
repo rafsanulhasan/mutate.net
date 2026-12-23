@@ -89,7 +89,7 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Empty(options.TestFiles);
         Assert.Empty(options.NodeArguments);
         // A warm Node.js process takes a core of its own, so there is never more than one per core.
-        Assert.Equal((CliApp.DefaultConcurrency(csharp: false), Math.Min(CliApp.AutoMaxConcurrency(), Environment.ProcessorCount)), (options.Concurrency, options.MaxConcurrency));
+        Assert.Equal((CliApp.DefaultConcurrency(csharp: false, 8), Math.Min(CliApp.AutoMaxConcurrency(8), Environment.ProcessorCount)), (options.Concurrency, options.MaxConcurrency));
         Assert.Null(options.RunnerProblem!("mocha"));
 
         _cli.Write("components/core", "Add {0}.");
@@ -124,8 +124,9 @@ public sealed class LanguageRunTests : IDisposable
         _cli.Write("mutate.json", """{ "testCommand": "make all" }""");
         await _cli.RunAsync("--reporter", "json", "--no-result-cache");
         await _cli.RunAsync("--reporter", "json", "--no-result-cache", "--test-runner", "jest");
+        await _cli.RunAsync("--reporter", "json", "--no-result-cache", "--test-command", "make test");
 
-        Assert.Equal([("command", "make test"), ("command", "make all"), ("jest", "make all")], runners.Select(r => (r.Runner, r.Command)));
+        Assert.Equal([("command", "make test"), ("command", "make all"), ("jest", "make all"), ("command", "make test")], runners.Select(r => (r.Runner, r.Command)));
     }
 
     [Fact]
@@ -140,7 +141,7 @@ public sealed class LanguageRunTests : IDisposable
         await _cli.RunAsync("--reporter", "json");
 
         Assert.Contains("placing mutants\nTypeScript checker (typescript 5.9.3): 1 of 2 mutants do not compile and are not tested; 3 checks in 4 files, 50 ms\nmutate.net V: testing", output, StringComparison.Ordinal);
-        Assert.Equal([true, true, false, true], _core.Calls.Select(c => c.Arguments.Contains("typescript")));
+        Assert.Equal([true, true, false, true], _core.Calls.Select(c => c.Arguments.Contains("--checker")));
     }
 
     [Fact]

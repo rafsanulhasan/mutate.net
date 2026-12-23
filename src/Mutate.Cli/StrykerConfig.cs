@@ -98,7 +98,6 @@ public static class StrykerConfig
     /// </summary>
     public static ImportResult Import(JsonElement root, string baseDirectory, string? targetDirectory = null)
     {
-        baseDirectory = Path.GetFullPath(baseDirectory);
         string target = Path.GetFullPath(targetDirectory ?? baseDirectory);
         var notes = new List<string>();
         var config = new MutateConfig
@@ -126,9 +125,9 @@ public static class StrykerConfig
                 solution = null;
             }
         }
-        else if (SolutionFiles(baseDirectory) is [string only])
+        else if (SolutionFiles(baseDirectory) is [string found])
         {
-            solution = only;
+            solution = found;
         }
 
         // Test projects: listed (each a .csproj, or a folder with one, from the base path), or (Stryker's default) the
@@ -164,15 +163,15 @@ public static class StrykerConfig
 
         // Project under test. Stryker's "project" is a name filter, not a path: the project whose path contains it,
         // among the test projects' references (or the solution's projects in solution mode).
-        HashSet<string> referenced = new(testProjectPaths.SelectMany(TestProjects.References), StringComparer.OrdinalIgnoreCase);
+        string[] referenced = [.. testProjectPaths.SelectMany(TestProjects.References).Distinct(StringComparer.OrdinalIgnoreCase)];
         string? projectName = String(settings, "project") ?? String(settings, "project-file");
         if (projectName is not null)
         {
-            if (FindProject(projectName, referenced, solution, baseDirectory, out IReadOnlyList<string> candidates) is { } match)
+            if (FindProject(projectName, referenced, solution, baseDirectory, out IReadOnlyList<string>? candidates) is { } match)
             {
                 config.Project = Relative(target, match);
             }
-            else if (candidates.Count > 1)
+            else if (candidates is not null)
             {
                 notes.Add($"project: {projectName} matches {candidates.Count} projects ({string.Join(", ", candidates.Select(c => Relative(target, c)))}); set \"project\" in mutate.json to the one to mutate.");
             }
@@ -187,13 +186,13 @@ public static class StrykerConfig
             // Without them, Stryker runs from the project's own folder: mutate.net finds its test projects.
             config.Project = Relative(target, baseProject);
         }
-        else if (referenced.Count == 1)
+        else if (referenced is [string only])
         {
-            config.Project = Relative(target, referenced.First());
+            config.Project = Relative(target, only);
         }
-        else if (referenced.Count > 1)
+        else if (referenced.Length != 0)
         {
-            notes.Add($"project: the test projects reference {referenced.Count} projects; set \"project\" in mutate.json to the one to mutate.");
+            notes.Add($"project: the test projects reference {referenced.Length} projects; set \"project\" in mutate.json to the one to mutate.");
         }
         else if (solutionMode)
         {
@@ -318,19 +317,17 @@ public static class StrykerConfig
         }
 
         // Incremental runs: since.target (or since: true, which compares with master in Stryker).
-        if (TryGet(settings, "since", out JsonElement since))
+        JsonElement since = Get(settings, "since");
+        if (since.ValueKind == JsonValueKind.True)
         {
-            if (since.ValueKind == JsonValueKind.True)
+            config.Since = "master";
+        }
+        else if (since.ValueKind == JsonValueKind.Object && !(TryGet(since, "enabled", out JsonElement enabled) && enabled.ValueKind == JsonValueKind.False))
+        {
+            config.Since = String(since, "target") ?? "master";
+            if (Strings(since, "ignore-changes-in").Count > 0)
             {
-                config.Since = "master";
-            }
-            else if (since.ValueKind == JsonValueKind.Object && !(TryGet(since, "enabled", out JsonElement enabled) && enabled.ValueKind == JsonValueKind.False))
-            {
-                config.Since = String(since, "target") ?? "master";
-                if (Strings(since, "ignore-changes-in").Count > 0)
-                {
-                    notes.Add("since.ignore-changes-in is not supported and was dropped.");
-                }
+                notes.Add("since.ignore-changes-in is not supported and was dropped.");
             }
         }
 
@@ -425,10 +422,9 @@ public static class StrykerConfig
     public static IReadOnlyList<string> MapMutator(string strykerName)
     {
         // "linq.FirstOrDefault": one LINQ method.
-        int dot = strykerName.IndexOf('.', StringComparison.Ordinal);
-        if (dot > 0 && Normalize(strykerName[..dot]) == "linq")
+        if (strykerName.Split('.', 2) is [string group, string name] && Normalize(group) == "linq")
         {
-            string method = strykerName[(dot + 1)..].Trim().ToLowerInvariant();
+            string method = name.Trim().ToLowerInvariant();
             return [.. MutationEngine.Mutators
                 .Select(m => m.Id)
                 .Where(id => id.StartsWith($"linq.{method}-to-", StringComparison.Ordinal) || id == $"linq.remove-{method}")];
@@ -442,9 +438,9 @@ public static class StrykerConfig
             "increment" or "decrement" => "update",
             "stringmethods" => "stringmethod",
             "collectionexpressions" => "collectionexpression",
-            string name => name,
+            string other => other,
         };
-        while (!s_mutators.ContainsKey(key) && s_suffixes.FirstOrDefault(s => key.EndsWith(s, StringComparison.Ordinal)) is { } suffix)
+        while (!s_mutators.ContainsKey(key) && s_suffixes.Where(s => key.EndsWith(s, StringComparison.Ordinal)).ToArray() is [string suffix])
         {
             key = key[..^suffix.Length];
         }
@@ -484,28 +480,29 @@ public static class StrykerConfig
         return false;
     }
 
+    /// <summary>A setting; of kind Undefined when it is not there.</summary>
+    private static JsonElement Get(JsonElement element, string name)
+    {
+        TryGet(element, name, out JsonElement value);
+        return value;
+    }
+
     private static string? String(JsonElement element, string name) =>
-        TryGet(element, name, out JsonElement value) && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } s ? s : null;
+        Get(element, name) is var value && value.ValueKind == JsonValueKind.String && value.GetString() is { Length: > 0 } s ? s : null;
 
     private static int? Int(JsonElement element, string name) =>
-        !TryGet(element, name, out JsonElement value) ? null
-        : value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int n) ? n
+        Get(element, name) is var value && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out int n) ? n
         : value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) ? parsed
         : null;
 
     private static double? Number(JsonElement element, string name) =>
-        !TryGet(element, name, out JsonElement value) ? null
-        : value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double n) ? n
+        Get(element, name) is var value && value.ValueKind == JsonValueKind.Number && value.TryGetDouble(out double n) ? n
         : value.ValueKind == JsonValueKind.String && double.TryParse(value.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out double parsed) ? parsed
         : null;
 
     private static List<string> Strings(JsonElement element, string name)
     {
-        if (!TryGet(element, name, out JsonElement value))
-        {
-            return [];
-        }
-
+        JsonElement value = Get(element, name);
         return value.ValueKind switch
         {
             JsonValueKind.String => [value.GetString()!],
@@ -530,10 +527,13 @@ public static class StrykerConfig
     }
 
     private static string[] ProjectFiles(string directory) =>
-        [.. Directory.GetFiles(directory).Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase))];
+        [.. Directory.GetFiles(directory, "*", s_readable).Where(f => f.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase))];
 
     private static string[] SolutionFiles(string directory) =>
         [.. Directory.GetFiles(directory).Where(SolutionFile.IsSolution)];
+
+    // Everything but the folders that the user may not open.
+    private static readonly EnumerationOptions s_readable = new() { AttributesToSkip = FileAttributes.None, IgnoreInaccessible = true };
 
     private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate", "StrykerOutput"];
 
@@ -542,23 +542,22 @@ public static class StrykerConfig
     /// projects' references, then among the solution's projects, then as a path from the base path, then under the
     /// base path. Among several matches, the one named exactly wins.
     /// </summary>
-    private static string? FindProject(string name, IReadOnlyCollection<string> referenced, string? solution, string baseDirectory, out IReadOnlyList<string> candidates)
+    private static string? FindProject(string name, string[] referenced, string? solution, string baseDirectory, out IReadOnlyList<string>? candidates)
     {
-        candidates = [];
+        candidates = null;
         foreach (IEnumerable<string> source in ProjectSources(referenced, solution, baseDirectory))
         {
             List<string> matches = [.. source.Where(p => ContainsName(Relative(baseDirectory, p), name) || PathEndsWith(p, name)).Distinct(StringComparer.OrdinalIgnoreCase)];
-            if (matches.Count == 1)
+            if (matches is [string match])
             {
-                return matches[0];
+                return match;
             }
 
-            if (matches.Count > 1)
+            if (matches.Count != 0)
             {
-                List<string> exact = [.. matches.Where(p => PathEndsWith(p, name))];
-                if (exact.Count == 1)
+                if (matches.Where(p => PathEndsWith(p, name)).ToArray() is [string exact])
                 {
-                    return exact[0];
+                    return exact;
                 }
 
                 candidates = matches;
@@ -575,7 +574,7 @@ public static class StrykerConfig
         return null;
     }
 
-    private static IEnumerable<IEnumerable<string>> ProjectSources(IReadOnlyCollection<string> referenced, string? solution, string baseDirectory)
+    private static IEnumerable<IEnumerable<string>> ProjectSources(string[] referenced, string? solution, string baseDirectory)
     {
         yield return referenced;
         if (solution is not null)
@@ -601,17 +600,7 @@ public static class StrykerConfig
             yield break;
         }
 
-        string[] children;
-        try
-        {
-            children = Directory.GetDirectories(directory);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
-        {
-            yield break;
-        }
-
-        foreach (string child in children.Where(c => !s_skippedDirectories.Contains(Path.GetFileName(c), StringComparer.OrdinalIgnoreCase)))
+        foreach (string child in Directory.GetDirectories(directory, "*", s_readable).Where(c => !s_skippedDirectories.Contains(Path.GetFileName(c), StringComparer.OrdinalIgnoreCase)))
         {
             foreach (string project in ProjectsUnder(child, depth - 1))
             {

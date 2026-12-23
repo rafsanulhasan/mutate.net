@@ -262,7 +262,7 @@ public sealed class ProjectRunTests : IDisposable
         (_, string output, _) = await _cli.RunAsync("--project", _project);
 
         MtpTestRunnerOptions options = Assert.Single(_cli.RunnerOptions);
-        Assert.Equal((CliApp.DefaultConcurrency(csharp: true), CliApp.AutoMaxConcurrency()), (options.Concurrency, options.MaxConcurrency));
+        Assert.Equal((8, 16), (options.Concurrency, options.MaxConcurrency));
         Assert.Contains(
             string.Create(CultureInfo.InvariantCulture, $"mutate.net V: testing 1 mutants with {options.Concurrency} host(s) per test project (up to {options.MaxConcurrency} when the cores stay idle)\n"),
             output,
@@ -681,5 +681,85 @@ public sealed class ProjectRunTests : IDisposable
             """.ReplaceLineEndings("\n"),
             string.Concat(output.Split('\n').Where(l => l.Contains("mutants tested (", StringComparison.Ordinal)).Select(l => l + "\n")));
         Assert.Contains("  finished testing 20 mutants with 1 host(s) per test project in 20.0 s\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_config_is_named_when_verbose_and_the_command_line_wins_over_it()
+    {
+        _cli.Write("mutate.json", """{ "failOnSurvivors": true, "since": "nope", "jsEngine": "x", "checker": "x", "testCommand": "x" }""");
+        Survives(1);
+        GitRepository.Commit(_cli.Root);
+
+        (int exit, string output, string error) = await RunAsync("--verbose", "--since", "HEAD", "--force", "--fail-on-survivors", "--js-engine", "rust", "--checker", "none");
+
+        Assert.Contains("[#]   config: ~/mutate.json\n", output, StringComparison.Ordinal);
+        Assert.Equal((0, ""), (exit, error));
+
+        // In scope by its changed source, the mutant survives; the flag counts once however often it is given.
+        _cli.Write("src/Shop/Shop.cs", "class Shop;");
+        (exit, _, error) = await RunAsync("--since", "HEAD", "--fail-on-survivors", "--js-engine", "rust", "--checker", "none");
+        Assert.Equal(CliApp.SurvivorsFound, exit);
+        Assert.StartsWith("1 mutant", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Builds_are_logged_only_when_verbose()
+    {
+        var logs = new List<bool>();
+        Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Action<string>?, Task<string>> build = _cli.Host.BuildTests;
+        _cli.Host = _cli.Host with
+        {
+            BuildTests = (project, properties, token, log) =>
+            {
+                logs.Add(log is not null);
+                return build(project, properties, token, log);
+            },
+        };
+
+        await RunAsync();
+        await RunAsync("--verbose");
+
+        Assert.Equal([false, true], logs);
+    }
+
+    [Fact]
+    public async Task Mutants_without_a_verdict_are_tested_beside_those_that_did_not_compile()
+    {
+        Mutants(Mutant(1, MutantStatus.CompileError), Mutant(2));
+        _cli.Runner.Coverage = () => new CoverageResult([Test("ShopTests.Compares", 2)], []);
+
+        await RunAsync();
+
+        Assert.Equal(2, Assert.Single(_cli.Runner.Runs).Mutant);
+    }
+
+    [Fact]
+    public async Task The_report_has_when_the_run_started_and_ended()
+    {
+        _cli.Time.Step = TimeSpan.FromSeconds(1);
+
+        // A search for the test projects that takes one second is not slow yet.
+        Assert.DoesNotContain("Searching for test projects", (await RunAsync()).Output, StringComparison.Ordinal);
+
+        System.Text.Json.JsonElement report = System.Text.Json.JsonElement.Parse(_cli.Read(".mutate/mutate-report.json"));
+        Assert.True(report.GetProperty("startedAt").GetDateTimeOffset() < report.GetProperty("endedAt").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task The_timings_include_the_modules_phases()
+    {
+        (_, string output, _) = await RunAsync("--timings");
+
+        Assert.Contains("load", output[output.IndexOf("Phase timings", StringComparison.Ordinal)..], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_memory_the_tool_used_is_in_megabytes()
+    {
+        using var output = new StringWriter();
+        await CliApp.RunAsync(["--project", "src/Shop/Shop.csproj", "--reporter", "json"], "mutate", output, TextWriter.Null, _cli.Host, TestContext.Current.CancellationToken);
+
+        string peak = System.Text.RegularExpressions.Regex.Match(output.ToString(), @"peak working set (\d+\.\d) MB").Groups[1].Value;
+        Assert.InRange(double.Parse(peak, CultureInfo.InvariantCulture), 10, 100_000);
     }
 }

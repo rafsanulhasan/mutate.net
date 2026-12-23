@@ -96,4 +96,14 @@ public sealed class GitHubReporterTests
         Assert.Contains("Mutant 50 survived", lines[49], StringComparison.Ordinal);
         Assert.Equal("::notice title=mutate.net::3 more surviving mutants are not annotated; see the job summary or the report.", lines[50]);
     }
+
+    [Fact]
+    public void A_file_name_may_hold_line_ends() =>
+        Assert.StartsWith("::warning file=Shop/a%0D%0Ab.cs,", Annotate(Report(("Shop", [Mutant(1, MutantStatus.Survived, file: "a\r\nb.cs")]))), StringComparison.Ordinal);
+
+    [Fact]
+    public void Code_keeps_its_own_spaces()
+    {
+        Assert.Contains("survived: a  <\tb c -> ", Annotate(Report(("Shop", [Mutant(1, MutantStatus.Survived, original: "a  <\tb\n  c")]))), StringComparison.Ordinal);
+    }
 }

@@ -19,6 +19,7 @@ internal sealed partial class CliSandbox : IDisposable
         {
             CurrentDirectory = Root,
             Variable = name => Variables.GetValueOrDefault(name),
+            Processors = 8,
             Time = Time,
             Components = new InstalledComponents(Root),
             BuildTests = (project, properties, _, log) =>

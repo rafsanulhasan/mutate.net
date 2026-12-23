@@ -223,4 +223,12 @@ public sealed class InstalledComponentsTests : IDisposable
         string folder = Directory.CreateDirectory(Path.Combine(_directory, "components")).FullName;
         File.WriteAllText(Path.Combine(folder, component), content);
     }
+
+    [Fact]
+    public void The_first_missing_reporter_is_named()
+    {
+        Install("core", "");
+
+        Assert.Contains("'reporter-pdf'", new InstalledComponents(_directory).MissingReporterMessage(["json", "pdf", "toon"]), StringComparison.Ordinal);
+    }
 }

@@ -219,6 +219,7 @@ internal static class ReportQuery
         return Encoding.UTF8.GetString(stream.ToArray()) + Environment.NewLine;
     }
 
-    private static string OneLine(string text) =>
+    /// <summary>Source text on one line, for lists: its lines trimmed and joined.</summary>
+    internal static string OneLine(string text) =>
         string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
 }

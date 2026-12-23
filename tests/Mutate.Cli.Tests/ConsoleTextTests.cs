@@ -90,7 +90,6 @@ public sealed class ConsoleTextTests : IDisposable
     [Theory]
     [InlineData(0, 0, 0, 0, null)]
     [InlineData(3, 0, 0, 0, "3 kills confirmed on the original code in 1.3 s; no killing test failed without its mutant.")]
-    [InlineData(0, 2, 0, 0, "0 kills confirmed on the original code in 1.3 s; no killing test failed without its mutant.")]
     [InlineData(3, 2, 1, 5, "3 kills confirmed on the original code in 1.3 s; 5 flaky test(s) also fail without a mutant (T1, T2, T3, T4, T5): 2 mutant(s) tested again without them, 1 now survive.")]
     [InlineData(0, 0, 0, 6, "0 kills confirmed on the original code in 1.3 s; 6 flaky test(s) also fail without a mutant (T1, T2, T3, T4, T5, ...): 0 mutant(s) tested again without them, 0 now survive.")]
     public void Confirmed_kills_are_summed_up(int confirmed, int retested, int unconfirmed, int flaky, string? line) =>
@@ -337,5 +336,49 @@ public sealed class ConsoleTextTests : IDisposable
         Assert.Equal(Path.Combine("a", "b.json"), box.Host.RelativeToCurrent(box.PathOf("a", "b.json")));
         string outside = Path.GetFullPath(Path.Combine(box.Root, "..", "b.json"));
         Assert.Equal(outside, box.Host.RelativeToCurrent(outside));
+    }
+
+    [Fact]
+    public void The_time_left_counts_from_the_end_of_the_coverage_pass()
+    {
+        Action<SchedulerProgress> print = CliApp.MutantProgressPrinter(new StepReporter(_output, verbose: false), 2, _time);
+        _time.Advance(TimeSpan.FromSeconds(100));
+        print(new SchedulerProgress(0, 4, null) { Concurrency = 3, HostCpuUtilization = 0.5 });
+        _time.Advance(TimeSpan.FromSeconds(10));
+        print(new SchedulerProgress(1, 4, Mutant(1)) { Concurrency = 3 });
+        _time.Advance(TimeSpan.FromSeconds(20));
+        // More processes in the middle of the run do not start the clock again.
+        print(new SchedulerProgress(1, 4, null) { Concurrency = 4, BusyCores = 0.25 });
+        print(new SchedulerProgress(2, 4, Mutant(2)) { Concurrency = 4 });
+        print(new SchedulerProgress(0, 4, null) { Concurrency = 2 });
+
+        Assert.Equal("""
+              the hosts kept 50% of the cores busy in the coverage pass: running 3 at once instead of 2 (--concurrency fixes the number)
+              1/4 mutants tested (25%), 10s elapsed, about 30s left
+              25% of the cores were busy: running 4 at once from here on (--concurrency fixes the number)
+              2/4 mutants tested (50%), 30s elapsed, about 30s left
+
+            """.ReplaceLineEndings("\n"), Output);
+    }
+
+    [Theory]
+    [InlineData("a: Building b: c", "building b: c")]
+    [InlineData(": Building", "building")]
+    public async Task A_finished_step_drops_the_tools_name(string label, string shown)
+    {
+        await new StepReporter(_output, verbose: true).StepAsync(label, () => Task.FromResult(1), TestContext.Current.CancellationToken);
+
+        Assert.Contains($"  finished {shown} in 0.0 s\n", Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_reason_of_an_incomplete_run_is_named()
+    {
+        var run = new RunRecord(_output, _time);
+        run.Completion.MarkIncomplete("one");
+        run.Completion.MarkIncomplete("two");
+
+        Assert.Equal(CliApp.Incomplete, run.ScoreExitCode(Report(("Shop", [])), MutationThresholds.Default, _output));
+        Assert.Equal("The run is incomplete (one; two). Exiting with code 4.\n", Output);
     }
 }

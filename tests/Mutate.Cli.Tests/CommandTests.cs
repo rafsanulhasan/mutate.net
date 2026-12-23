@@ -365,4 +365,35 @@ public sealed class CommandTests : IDisposable
 
             """.ReplaceLineEndings("\n")), (exit, message));
     }
+
+    [Fact]
+    public async Task Migrate_takes_many_files_in_the_order_of_their_names()
+    {
+        string[] names = [.. "hcfaebdg".Select(c => $"stryker-config.{c}.json")];
+        foreach (string name in names)
+        {
+            _box.Write(name, Stryker);
+        }
+
+        (_, string output, _) = await _box.RunAsync("migrate", "stryker-config.*.json");
+
+        Assert.Equal(names.Order(StringComparer.Ordinal), output.Split('\n').Where(l => l.Contains(" -> ", StringComparison.Ordinal)).Select(l => l.Split(' ')[0]));
+        Assert.EndsWith("Run 'mutate --config mutate.a.json' from ~. The Stryker files were left as they were.\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Migrate_names_the_first_missing_file() =>
+        Assert.Equal((2, "", "~/x.json not found. Pass the Stryker config with --source <file>.\n"), await _box.RunAsync("migrate", "x.json", "y.json"));
+
+    [Fact]
+    public async Task Migrate_does_not_hint_at_the_base_path_for_other_notes()
+    {
+        _box.Write("Shop.csproj");
+        _box.Write("stryker-config.json", """{ "stryker-config": { "ignore-mutations": ["nothing-we-know"] } }""");
+
+        (_, string output, _) = await _box.RunAsync("migrate");
+
+        Assert.Contains("  note: ignore-mutations: nothing-we-know has no mutate.net counterpart and was dropped.\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("--base-path", output, StringComparison.Ordinal);
+    }
 }

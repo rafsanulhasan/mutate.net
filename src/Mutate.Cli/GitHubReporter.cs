@@ -93,18 +93,18 @@ internal static class GitHubReporter
     /// <summary>One <c>::warning</c> line for a survivor.</summary>
     internal static string Annotation(RunRecord.SurvivorRow row, string root)
     {
-        string projectDirectory = Path.GetDirectoryName(row.Project.Path) ?? "";
+        string projectDirectory = Path.GetDirectoryName(row.Project.Path)!;
         string full = Path.GetFullPath(Path.Combine(projectDirectory, row.File.Path));
         string file = Path.GetRelativePath(root, full).Replace('\\', '/');
         Mutant mutant = row.Mutant;
-        string message = $"Mutant {mutant.Id} survived: {OneLine(mutant.OriginalText)} -> {OneLine(mutant.ReplacementText)} ({mutant.MutatorId}). No test failed with this change.";
+        string message = $"Mutant {mutant.Id} survived: {Short(mutant.OriginalText)} -> {Short(mutant.ReplacementText)} ({mutant.MutatorId}). No test failed with this change.";
         return string.Create(CultureInfo.InvariantCulture,
             $"::warning file={Property(file)},line={mutant.Location.StartLine},col={mutant.Location.StartColumn},endLine={mutant.Location.EndLine},title={Property("Survived mutant: " + mutant.MutatorId)}::{Data(message)}");
     }
 
-    private static string OneLine(string text)
+    private static string Short(string text)
     {
-        string flat = string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
+        string flat = ReportQuery.OneLine(text);
         return flat.Length > 80 ? flat[..77] + "..." : flat;
     }
 

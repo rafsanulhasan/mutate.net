@@ -33,6 +33,7 @@ public sealed class GitChangesTests : IDisposable
         Assert.Equal(
             ["committed.cs", "staged.cs", "sub/deleted.cs", "sub/edited.cs", "sub/old name.cs", "sub/ünï çödé.cs"],
             changes.Select(c => c[(c.IndexOf(Path.GetFileName(_cli.Root), StringComparison.Ordinal) + Path.GetFileName(_cli.Root).Length + 1)..].Replace('\\', '/')).Order(StringComparer.Ordinal));
+        Assert.Equal(OperatingSystem.IsWindows(), changes.Contains(changes.First().ToUpperInvariant()));
         Assert.All(changes, c => Assert.True(Path.IsPathFullyQualified(c)));
     }
 

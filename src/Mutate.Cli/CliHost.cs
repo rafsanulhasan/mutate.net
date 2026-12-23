@@ -35,6 +35,9 @@ internal sealed record CliHost
     /// <summary>Reads an environment variable.</summary>
     public Func<string, string?> Variable { get; init; } = Environment.GetEnvironmentVariable;
 
+    /// <summary>The logical processors of the machine.</summary>
+    public int Processors { get; init; } = Environment.ProcessorCount;
+
     /// <summary>The clock.</summary>
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
@@ -87,8 +90,8 @@ internal sealed record CliHost
     /// <summary>Makes the runner of a Python project's tests.</summary>
     public Func<PythonTestRunnerOptions, ITestRunner> PythonRunner { get; init; } = o => new PythonTestRunner(o);
 
-    /// <summary>Makes the handler that report uploads go through.</summary>
-    public Func<HttpMessageHandler> Http { get; init; } = () => new HttpClientHandler();
+    /// <summary>Makes the client that uploads reports.</summary>
+    public Func<HttpClient> Http { get; init; } = () => new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
 
     /// <summary>Makes the client that asks the given model for tests.</summary>
     public Func<string, ITestSuggester> Suggester { get; init; } = model => new ClaudeTestSuggester(model);

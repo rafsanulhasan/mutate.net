@@ -11,7 +11,7 @@ public sealed class DashboardUploadTests : IDisposable
     private readonly CliSandbox _cli = new();
     private readonly FakeNetwork _network = new();
 
-    public DashboardUploadTests() => _cli.Host = _cli.Host with { Http = () => _network };
+    public DashboardUploadTests() => _cli.Host = _cli.Host with { Http = () => new HttpClient(_network, disposeHandler: false) };
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -32,6 +32,7 @@ public sealed class DashboardUploadTests : IDisposable
     [InlineData("git@github.com:acme/app.git", "github.com/acme/app")]
     [InlineData(" github.com:acme/app.GIT/ \n", "github.com/acme/app")]
     [InlineData("a@b@host:/x/", "host/x")]
+    [InlineData("host:a:b", "host/a:b")]
     [InlineData("https://user:token@github.com:8443/acme/my%20app", "github.com/acme/my app")]
     [InlineData("ssh://git@gitlab.example.com:2222/group/sub/app.git", "gitlab.example.com/group/sub/app")]
     [InlineData("https://github.com/", null)]
@@ -77,7 +78,7 @@ public sealed class DashboardUploadTests : IDisposable
     public async Task Given_values_come_before_the_environment_and_git()
     {
         Func<string, string?> environment = Env("MUTATE_DASHBOARD_URL=https://e", "GITHUB_REPOSITORY=e/e", "GITHUB_REF_NAME=e");
-        Func<string, string?> git = command => command == "config --get remote.origin.url" ? "git@g:g/g" : "g";
+        Func<string, string?> git = command => command switch { "config --get remote.origin.url" => "git@g:g/g", "rev-parse --abbrev-ref HEAD" => "g", _ => "commit" };
 
         Assert.Equal((new DashboardTarget("https://d", "p", "v", "m"), null), await ResolveAsync(" https://d ", " p ", " v ", " m ", environment, git));
         Assert.Equal((new DashboardTarget("https://e", "github.com/e/e", "e", null), null), await ResolveAsync(" ", " ", " ", " ", environment, git));
@@ -181,6 +182,9 @@ public sealed class DashboardUploadTests : IDisposable
     public async Task An_upload_that_cannot_be_done_is_a_warning()
     {
         Assert.Equal(("", "warning: dashboard upload skipped: the dashboard address 'd' is not an http or https URL.\n"), await UploadAsync(Token, "d"));
+        Assert.Equal(("", "warning: dashboard upload skipped: set MUTATE_DASHBOARD_API_KEY to the dashboard's API key.\n"), await UploadAsync(Token));
+
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = " ";
         Assert.Equal(("", "warning: dashboard upload skipped: set MUTATE_DASHBOARD_API_KEY to the dashboard's API key.\n"), await UploadAsync(Token));
 
         _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";

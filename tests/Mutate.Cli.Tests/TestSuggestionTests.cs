@@ -419,6 +419,79 @@ public sealed class TestSuggestionTests : IDisposable
         Assert.Contains("from elsewhere", Assert.Single(_prompts).User, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Without_the_project_the_prompt_has_the_change_only()
+    {
+        await ReportAsync("csharp", Mutant(1, MutantStatus.Survived));
+        File.Delete(_box.PathOf("src", "Shop", "Shop.csproj"));
+        _reply = _ => Task.FromResult("EQUIVALENT: same");
+
+        Assert.Equal(0, (await RunAsync()).Exit);
+
+        Assert.DoesNotContain("Source of", Assert.Single(_prompts).User, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Ctrl_C_ends_the_requests()
+    {
+        await ReportAsync("csharp", Mutant(1, MutantStatus.Survived));
+        using var stop = new CancellationTokenSource();
+        _reply = _ =>
+        {
+            stop.Cancel();
+            throw new OperationCanceledException(stop.Token);
+        };
+        using var error = new StringWriter();
+
+        int exit = await CliApp.RunAsync(["report", "suggest-tests"], "mutate", TextWriter.Null, error, _box.Host, stop.Token);
+
+        Assert.Equal((1, "Cancelled." + Environment.NewLine), (exit, error.ToString()));
+        Assert.False(File.Exists(_box.PathOf(".mutate", "suggested-tests.md")));
+    }
+
+    [Theory]
+    [InlineData("class Abc {}", "Abc")]
+    [InlineData("class Zyx1_9 {} struct  \n AZaz09_(int a)", "Zyx1_9 AZaz09_")]
+    [InlineData("class Orders<T>", "Orders")]
+    [InlineData("class Aé.Bcd")]
+    [InlineData("subclass Order")]
+    [InlineData("class.Order")]
+    [InlineData("class Ab")]
+    [InlineData("class A.b.c")]
+    [InlineData("class abc")]
+    [InlineData("class {Abc}")]
+    public void Declared_names_have_a_capital_and_at_least_three_characters(string source, string names = "") =>
+        Assert.Equal(names, string.Join(' ', TestSuggestions.DeclaredNames(source)));
+
+    [Fact]
+    public void Test_files_that_say_nothing_or_cannot_be_read_do_not_end_the_search()
+    {
+        _box.Write("repo/.git/HEAD");
+        _box.Write("repo/src/Basket.cs", "class Basket;");
+        _box.Write("repo/tests/a.cs", "Nothing");
+        _box.Write("repo/tests/b.cs", "Basket" + new string(' ', 512 * 1024));
+        if (!OperatingSystem.IsWindows())
+        {
+            File.CreateSymbolicLink(_box.PathOf("repo", "tests", "c.cs"), "gone"); // on Windows links need a right of their own
+        }
+
+        _box.Write("repo/tests/d.cs", "Basket Basket");
+        _box.Write("repo/tests/e.cs", "Basket Basket Basket");
+
+        Assert.Equal("tests/e.cs", TestFileFor("Basket.cs"));
+    }
+
+    [Fact]
+    public void Folders_come_in_the_order_of_their_names()
+    {
+        foreach (char folder in "hcfaebdg")
+        {
+            _box.Write($"repo/{folder}/{folder}.cs");
+        }
+
+        Assert.Equal("a b c d e f g h", string.Join(' ', TestSuggestions.EnumerateFiles(_box.PathOf("repo")).Select(Path.GetFileNameWithoutExtension)));
+    }
+
     private string? TestFileFor(string file)
     {
         string? found = TestSuggestions.FindTestFile(_box.PathOf("repo", "src"), file);
@@ -590,6 +663,9 @@ public sealed class TestSuggestionTests : IDisposable
     [InlineData("Why.\n```cs\nx EQUIVALENT: y  \n```\nmore", "test", "Why.", "x EQUIVALENT: y")]
     [InlineData("```\nx\ny", "test", "", "x\ny")]
     [InlineData("Why. ```x", "test", "Why.", "")]
+    [InlineData("```\n```", "test", "", "")]
+    [InlineData("```\nEQUIVALENT: no\n```", "test", "", "EQUIVALENT: no")]
+    [InlineData("EQUIVALENT: not EQUIVALENT: twice", "equivalent", "not EQUIVALENT: twice", null)]
     public void A_reply_is_a_test_an_equivalent_mutant_or_an_error(string reply, string verdict, string explanation, string? code)
     {
         RunRecord.SurvivorRow row = Row(Mutant(1));
@@ -634,6 +710,7 @@ public sealed class TestSuggestionTests : IDisposable
 public sealed class ClaudeTestSuggesterTests
 {
     private string? _request;
+    private string? _betas;
 
     private ClaudeTestSuggester Create(HttpStatusCode status, string response) => new("some-model", new AnthropicClient
     {
@@ -643,6 +720,7 @@ public sealed class ClaudeTestSuggesterTests
         HttpClient = new HttpClient(new Handler(async request =>
         {
             _request = await request.Content!.ReadAsStringAsync();
+            _betas = string.Join(',', request.Headers.GetValues("anthropic-beta"));
             return new HttpResponseMessage(status) { Content = new StringContent(response, Encoding.UTF8, "application/json") };
         })),
     });
@@ -680,6 +758,7 @@ public sealed class ClaudeTestSuggesterTests
         Assert.Equal("""[{"role":"user","content":"kill it"}]""", request.GetProperty("messages").ToString());
         Assert.Equal("medium", request.GetProperty("output_config").GetProperty("effort").GetString());
         Assert.Equal("default", request.GetProperty("fallbacks").GetString());
+        Assert.Contains("server-side-fallback-2026-07-01", _betas, StringComparison.Ordinal);
     }
 
     [Fact]

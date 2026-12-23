@@ -171,4 +171,17 @@ public sealed class ReuseTests : IDisposable
         Assert.Equal(CliApp.UsageError, exit);
         Assert.StartsWith("--since nope: git diff --name-only --no-renames -z nope -- failed: fatal: ", error, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Since_takes_one_changed_test_of_several()
+    {
+        _cli.Write(".gitignore", ".mutate/\n");
+        GitRepository.Commit(_cli.Root);
+        string changed = _cli.Write("tests/Shop.Tests/ShopTests.cs", "class ShopTests;\n");
+        _cli.Runner.Coverage = () => new CoverageResult([Test("A", 1) with { SourceFile = _cli.PathOf("same.cs") }, Test("B", 1) with { SourceFile = changed }], []);
+
+        await RunAsync("--since", "HEAD");
+
+        Assert.Equal(1, Assert.Single(_cli.Runner.Runs).Mutant);
+    }
 }

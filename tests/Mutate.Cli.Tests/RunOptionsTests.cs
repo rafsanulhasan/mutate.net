@@ -259,19 +259,57 @@ public sealed class RunOptionsTests : IDisposable
     [InlineData("some", null)]
     public void Il_modes_have_names(string value, string? mode) => Assert.Equal(mode, CliApp.ParseIlMode(value)?.ToString());
 
-    [Fact]
-    public void Hosts_start_per_core_for_dotnet_and_per_two_cores_elsewhere()
+    [Theory]
+    [InlineData(1, 1, 1, 2)]
+    [InlineData(5, 5, 2, 10)]
+    [InlineData(16, 16, 8, 24)]
+    [InlineData(64, 16, 32, 24)]
+    public void Hosts_start_per_core_for_dotnet_and_per_two_cores_elsewhere(int processors, int dotnet, int others, int most)
     {
-        int cores = Environment.ProcessorCount;
+        Assert.Equal(dotnet, CliApp.DefaultConcurrency(csharp: true, processors));
+        Assert.Equal(others, CliApp.DefaultConcurrency(csharp: false, processors));
+        Assert.Equal(most, CliApp.AutoMaxConcurrency(processors));
+    }
 
-        Assert.Equal(Math.Min(cores, 16), CliApp.DefaultConcurrency(csharp: true));
-        Assert.Equal(Math.Max(cores / 2, 1), CliApp.DefaultConcurrency(csharp: false));
-        Assert.Equal(Math.Min(cores * 2, 24), CliApp.AutoMaxConcurrency());
+    [Fact]
+    public void Without_a_default_half_the_processors_are_used() =>
+        Assert.Equal(4, CliApp.ParseRunOptions(CommandLine.Parse([]), new MutateConfig(), _box.Root, out _, host: _box.Host)!.Scheduler.Concurrency);
+
+    [Fact]
+    public void A_property_ends_its_name_at_the_first_equals_sign() =>
+        Assert.Equal("b=c", CliApp.ParseRunOptions(CommandLine.Parse(["--property", "A=b=c"]), new MutateConfig(), _box.Root, out _)!.Properties["A"]);
+
+    [Theory]
+    [InlineData("--reporter", "json,nope,never", "Unknown reporter 'nope'.")]
+    [InlineData("--timeout-ms", "soon", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and")]
+    public void The_first_wrong_value_is_named(string option, string value, string message)
+    {
+        Assert.Null(CliApp.ParseRunOptions(CommandLine.Parse([option, value]), new MutateConfig(), _box.Root, out string? error));
+        Assert.StartsWith(message, error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_mutation_level_on_the_command_line_wins() =>
+        Assert.Equal(MutationLevel.Basic, CliApp.ParseRunOptions(CommandLine.Parse(["--mutation-level", "basic"]), new MutateConfig { MutationLevel = "Complete" }, _box.Root, out _)!.Filter.Level);
+
+    [Fact]
+    public void Every_library_and_its_mutators_are_named()
+    {
+        _box.Write("A.Tests/A.Tests.csproj", """<Project><ItemGroup><PackageReference Include="CsCheck" /></ItemGroup></Project>""");
+        _box.Write("A.Tests/A.cs", "class A { void T() => Gen.Int.Sample(i => true); }");
+        _box.Write("B.Tests/B.Tests.csproj", """<Project><ItemGroup><PackageReference Include="FsCheck" /></ItemGroup></Project>""");
+        _box.Write("B.Tests/B.cs", "class B { void T() => Prop.ForAll<int>(i => true); }");
+        using var output = new StringWriter();
+
+        CliApp.IncludeTestLibraryMutators(MutationFilter.All, [_box.PathOf("A.Tests", "A.Tests.csproj"), _box.PathOf("B.Tests", "B.Tests.csproj")], new StepReporter(output, verbose: false));
+
+        Assert.StartsWith("CsCheck and FsCheck tests found: added the property.* mutators for ", output.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("1.0.0.0-preview2+abc", "1.0.0-preview2")]
     [InlineData("1.2.3.0", "1.2.3")]
+    [InlineData("1.2.3.0-rc-1", "1.2.3-rc-1")]
     [InlineData("1.2.3.4", "1.2.3.4")]
     [InlineData("1.2.0", "1.2.0")]
     [InlineData("1.2.3.0+abc", "1.2.3")]

@@ -45,9 +45,7 @@ public sealed class PerformanceOptionTests
     [Fact]
     public void CSharp_uses_a_host_per_core_unless_told_otherwise()
     {
-        int csharp = CliApp.DefaultConcurrency(csharp: true);
-        Assert.Equal(Math.Clamp(Environment.ProcessorCount, 1, 16), csharp);
-        Assert.Equal(Math.Max(1, Environment.ProcessorCount / 2), CliApp.DefaultConcurrency(csharp: false));
+        const int csharp = 7;
         Assert.Equal(csharp, Parse([], new MutateConfig(), out _, csharp)!.Scheduler.Concurrency);
         Assert.Equal(3, Parse([], new MutateConfig { Concurrency = 3 }, out _, csharp)!.Scheduler.Concurrency);
         Assert.Equal(1, Parse(["--concurrency", "1"], new MutateConfig { Concurrency = 3 }, out _, csharp)!.Scheduler.Concurrency);
@@ -60,7 +58,6 @@ public sealed class PerformanceOptionTests
             "  23% of the cores were busy: running 4 at once from here on (--concurrency fixes the number)",
             CliApp.AutoConcurrencyLine(new SchedulerProgress(5, 100, null) { Concurrency = 4, BusyCores = 0.23 }, 2));
         Assert.Null(CliApp.AutoConcurrencyLine(new SchedulerProgress(0, 100, null) { Concurrency = 2 }, 2));
-        Assert.Equal(Math.Clamp(Environment.ProcessorCount * 2, 1, 24), CliApp.AutoMaxConcurrency());
     }
 
     [Fact]

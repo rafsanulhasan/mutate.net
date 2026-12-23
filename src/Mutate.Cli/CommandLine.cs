@@ -111,11 +111,10 @@ internal sealed class CommandLine
         {
             string arg = args[i];
             string? inlineValue = null;
-            int equals = arg.IndexOf('=', StringComparison.Ordinal);
-            if (arg.StartsWith("--", StringComparison.Ordinal) && equals > 0)
+            if (arg.StartsWith("--", StringComparison.Ordinal) && arg.Split('=', 2) is [string name, string text])
             {
-                inlineValue = arg[(equals + 1)..];
-                arg = arg[..equals];
+                arg = name;
+                inlineValue = text;
             }
 
             if (s_flagOptions.TryGetValue(arg, out string? flag))
@@ -128,15 +127,15 @@ internal sealed class CommandLine
                 if (value is null)
                 {
                     result.Errors.Add($"Option {arg} needs a value.");
-                    continue;
                 }
-
-                if (!result._options.TryGetValue(option, out List<string>? values))
+                else if (result._options.TryGetValue(option, out List<string>? values))
                 {
-                    result._options[option] = values = [];
+                    values.Add(value);
                 }
-
-                values.Add(value);
+                else
+                {
+                    result._options[option] = [value];
+                }
             }
             else if (arg.StartsWith('-'))
             {

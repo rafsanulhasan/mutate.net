@@ -446,6 +446,86 @@ public sealed class StrykerImportTests : IDisposable
     [InlineData("stryker_a.json", "mutate.a.json")]
     [InlineData("stryker a.json", "mutate.a.json")]
     [InlineData("stryker.stryker.json", "mutate.stryker.json")]
+    [InlineData("strykerconfigstryker.json", "mutate.stryker.json")]
     [InlineData("_a-b_.json", "mutate.a-b.json")]
     public void The_target_is_named_after_what_the_config_covers(string source, string target) => Assert.Equal(target, StrykerConfig.TargetFileName(source));
+
+    [Fact]
+    public void Several_spans_leave_the_file() =>
+        Assert.Equal(["a.cs"], Import("\"mutate\": \"a.cs{1..2}{5..7}\"").Config.Mutate);
+
+    [Fact]
+    public void A_solution_that_is_not_found_is_not_read()
+    {
+        _box.Write("src/Shop.csproj", "<Project />");
+
+        (MutateConfig config, string[] notes) = Import("\"solution\": \"Gone.slnx\"");
+        Assert.Null(config.Project);
+        Assert.Equal("solution: Gone.slnx was not found from ~, where Stryker resolves it. Dropped.", notes[0]);
+        Assert.DoesNotContain(notes, n => n.Contains("Stryker mutates every project", StringComparison.Ordinal));
+
+        Assert.Equal("src/Shop.csproj", Import("\"solution\": \"Gone.slnx\", \"project\": \"Shop\"").Config.Project);
+    }
+
+    [Fact]
+    public void Project_comes_before_project_file()
+    {
+        _box.Write("a/A.csproj", "<Project />");
+        _box.Write("b/B.csproj", "<Project />");
+
+        Assert.Equal("a/A.csproj", Import("\"project\": \"A\", \"project-file\": \"B\"").Config.Project);
+    }
+
+    [Theory]
+    [InlineData("linq..first")]
+    [InlineData(".first")]
+    public void A_name_with_a_dot_too_many_maps_to_nothing(string name) => Assert.Empty(StrykerConfig.MapMutator(name));
+
+    [Fact]
+    public void A_list_that_is_none_is_empty() => Assert.Empty(Import("\"mutate\": 5").Config.Mutate);
+
+    [Fact]
+    public void A_name_may_start_above_the_folder_and_whole_folder_names_decide()
+    {
+        _box.Write("src/Shop/Shop.csproj", "<Project />");
+        _box.Write("mysrc/Shop/Shop.csproj", "<Project />");
+        string folder = Path.GetFileName(_box.Root);
+
+        Assert.Equal("src/Shop/Shop.csproj", Import("\"project\": \"src/Shop/Shop.csproj\"").Config.Project);
+        Assert.Equal("src/Shop/Shop.csproj", Import("\"project\": \"src\\\\Shop\\\\Shop.csproj\"").Config.Project);
+        Assert.Equal("src/Shop/Shop.csproj", Import($"\"project\": \"{folder}/src/Shop/Shop.csproj\"").Config.Project);
+        Assert.Null(Import($"\"project\": \"{folder}/Shop/Shop.csproj\"").Config.Project);
+    }
+
+    [Fact]
+    public async Task A_project_outside_the_folder_is_found_by_its_path()
+    {
+        _box.Write("lib/Lib.csproj", "<Project />");
+        _box.Write("app/stryker-config.json", """{ "stryker-config": { "project": "../lib/Lib.csproj" } }""");
+
+        Assert.Equal("../lib/Lib.csproj", (await StrykerConfig.ImportAsync(_box.PathOf("app", "stryker-config.json"), TestContext.Current.CancellationToken)).Config.Project);
+    }
+
+    [Fact]
+    public void A_folder_that_may_not_be_opened_is_passed_over()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows() || Environment.IsPrivilegedProcess, "Only for a user whom permissions stop, where files have a mode.");
+        if (OperatingSystem.IsWindows())
+        {
+            return; // for the compiler: skipped above
+        }
+
+        string locked = _box.PathOf("a");
+        Directory.CreateDirectory(locked);
+        _box.Write("b/Shop.csproj", "<Project />");
+        File.SetUnixFileMode(locked, UnixFileMode.None);
+        try
+        {
+            Assert.Equal("b/Shop.csproj", Import("\"project\": \"Shop\"").Config.Project);
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
 }

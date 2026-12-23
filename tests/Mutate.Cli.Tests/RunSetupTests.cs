@@ -254,6 +254,12 @@ public sealed class RunSetupTests : IDisposable
         // The property.* mutators are C#'s.
         Assert.DoesNotContain("property.*", output, StringComparison.Ordinal);
         Assert.Equal("B", Assert.Single(_cli.ModuleOptions).Properties["A"]);
-        Assert.Equal(CliApp.DefaultConcurrency(csharp: true), Assert.Single(_cli.RunnerOptions).Concurrency);
+        Assert.Equal(8, Assert.Single(_cli.RunnerOptions).Concurrency);
+    }
+
+    [Fact]
+    public async Task An_empty_config_sets_nothing()
+    {
+        Assert.Null((await MutateConfig.ReadAsync(_cli.Write("null.json", "null"), TestContext.Current.CancellationToken)).Project);
     }
 }

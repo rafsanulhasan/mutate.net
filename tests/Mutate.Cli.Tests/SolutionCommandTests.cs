@@ -603,6 +603,8 @@ public sealed class SolutionCommandTests : IDisposable
         Assert.Equal([CliSandbox.ApplicationOf(_cli.PathOf("tests", "Shop.Tests", "Shop.Tests.csproj"))], _cli.Module.Requests[1].ArchitectureTestApplications);
         Assert.Equal([_cli.PathOf(".mutate", "work", "1"), _cli.PathOf(".mutate", "work", "3")], architecture.Select(a => a.WorkingDirectory));
         Assert.All(architecture, a => Assert.Equal((2, false), (a.Variants.Count, a.KeepWorkingDirectory)));
+        await RunAsync("--architecture-tests", "Name~Layers", "--keep-work");
+        Assert.True(architecture[^1].KeepWorkingDirectory);
         Assert.All(_cli.RunnerOptions, o => Assert.NotNull(o.LeaveOut));
         Assert.Contains("with 2 test project(s)", output, StringComparison.Ordinal);
     }
@@ -720,5 +722,206 @@ public sealed class SolutionCommandTests : IDisposable
         (_, string output, _) = await _cli.RunAsync("--solution", "Shop.slnx", "--reporter", "json");
 
         Assert.Matches(@"at once\n  the hosts kept \d+% of the cores busy in the coverage pass: running \d+ at once instead of \d+ \(--concurrency fixes the number\)\n  \d/4 tested\n", output);
+    }
+
+    [Fact]
+    public async Task Without_a_number_of_hosts_there_is_one_per_core()
+    {
+        await _cli.RunAsync("--solution", "Shop.slnx", "--reporter", "json");
+
+        Assert.All(_cli.RunnerOptions, o => Assert.Equal((8, 16), (o.Concurrency, o.MaxConcurrency)));
+    }
+
+    [Fact]
+    public async Task The_config_chooses_the_il_mode_and_is_named_when_verbose()
+    {
+        _cli.Write("mutate.json", """{ "ilMutation": "generated" }""");
+
+        (_, string output, _) = await RunAsync("--verbose", "--no-test");
+
+        Assert.Equal(IlMutationMode.Generated, Assert.Single(_cli.ModuleOptions).IlMutation);
+        Assert.Contains("  config: ~/mutate.json\n", output, StringComparison.Ordinal);
+        Assert.Contains("  project: ~/src/Shop/Shop.csproj\n", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("(tests: ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Verbose_lists_every_test_project_and_what_it_tests()
+    {
+        Tests("Shop.Tests", "Shop", "Bills");
+
+        (_, string output, _) = await RunAsync("--verbose");
+
+        Assert.Contains("  project: ~/src/Bills/Bills.csproj (tests: Bills.Tests, Shop.Tests)\n", output, StringComparison.Ordinal);
+        Assert.Contains("  test project: ~/tests/Shop.Tests/Shop.Tests.csproj (Bills, Shop)\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Builds_are_logged_only_when_verbose()
+    {
+        var logs = new List<bool>();
+        _cli.Host = _cli.Host with
+        {
+            BuildSolution = (_, _, _, log) =>
+            {
+                logs.Add(log is not null);
+                return Task.FromResult((1, "broken"));
+            },
+            BuildTests = (project, _, _, log) =>
+            {
+                logs.Add(log is not null);
+                return Task.FromResult(CliSandbox.ApplicationOf(project));
+            },
+        };
+
+        await RunAsync();
+        await RunAsync("--verbose");
+
+        Assert.Equal([false, false, false, true, true, true], logs);
+    }
+
+    [Fact]
+    public async Task A_project_with_one_working_test_project_is_still_tested()
+    {
+        Tests("Shop.Tests", "Shop", "Bills");
+        _solutionBuild = (1, "broken");
+        _cli.TestBuildFailures["Bills.Tests"] = "no such type";
+        Runner("Shop.Tests", "Shop.Compares", [1, 2, 3, 4], killed: [1, 2, 3, 4]);
+
+        (int exit, string output, string error) = await RunAsync();
+
+        Assert.Equal(1, exit);
+        Assert.Contains("Mutants   4: Killed 100.0% (4)", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("Survived:", output, StringComparison.Ordinal);
+        Assert.Contains("Bills: Bills.Tests: no such type\n1 of 2 project(s) failed", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Property_mutators_are_only_for_runs_with_tests()
+    {
+        _cli.Write("tests/Bills.Tests/Bills.Tests.csproj", """<Project><ItemGroup><ProjectReference Include="../../src/Bills/Bills.csproj" /><PackageReference Include="CsCheck" /></ItemGroup></Project>""");
+        _cli.Write("tests/Bills.Tests/Laws.cs", "class Laws { void Runs() => Gen.Int.Sample(Add); }");
+
+        Assert.DoesNotContain("property.*", (await RunAsync("--no-test")).Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_project_without_mutants_costs_the_others_nothing()
+    {
+        _cli.Module.Build = request => Result(request, "csharp", request.ProjectPath.EndsWith("Bills.csproj", StringComparison.Ordinal) ? [] : Two(request));
+        Runner("Shop.Tests", "Shop.Compares", [1, 2], killed: [1, 2]);
+
+        (int exit, string output, string error) = await RunAsync();
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("Mutants   2: Killed 100.0% (2)", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Mutants_without_a_verdict_are_tested_beside_those_that_did_not_compile()
+    {
+        _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId, MutantStatus.CompileError), Mutant(request.FirstMutantId + 1));
+
+        await RunAsync();
+
+        Assert.Equal([2], _runners["Bills.Tests"].Runs.Select(r => r.Mutant));
+        Assert.Equal([4], _runners["Shop.Tests"].Runs.Select(r => r.Mutant));
+    }
+
+    [Fact]
+    public async Task The_report_has_when_the_run_started_and_ended()
+    {
+        _cli.Time.Step = TimeSpan.FromSeconds(1);
+
+        await RunAsync();
+
+        System.Text.Json.JsonElement report = System.Text.Json.JsonElement.Parse(_cli.Read(".mutate/mutate-report.json"));
+        Assert.True(report.GetProperty("startedAt").GetDateTimeOffset() < report.GetProperty("endedAt").GetDateTimeOffset());
+    }
+
+    [Fact]
+    public async Task A_test_platform_that_is_left_out_stops_only_the_projects_that_use_it()
+    {
+        Tests("Bills.Tests", "Bills", "Shop");
+        // With VSTest's host beside it and no entry point, an assembly runs on VSTest.
+        TestAssembly.Write(_cli.PathOf("tests", "Shop.Tests", "bin"), "Shop.Tests", []);
+        _cli.Write("tests/Shop.Tests/bin/testhost.dll");
+        _cli.Write("components/core");
+        _cli.Write("components/csharp");
+        _cli.Write("components/dotnet-runner-mtp");
+
+        (int exit, _, string error) = await RunAsync();
+
+        Assert.Equal(1, exit);
+        Assert.StartsWith("Shop.Tests.dll: This install of mutate.net has no VSTest support", error, StringComparison.Ordinal);
+        Assert.Equal(CliSandbox.ApplicationOf(_cli.PathOf("tests", "Bills.Tests", "Bills.Tests.csproj")), Assert.Single(_cli.RunnerOptions).TestApplicationPath);
+    }
+
+    [Fact]
+    public async Task Test_output_without_the_mutated_assemblies_runs_no_tests()
+    {
+        File.Delete(_cli.PathOf("tests", "Bills.Tests", "bin", "Bills.dll"));
+        File.Delete(_cli.PathOf("tests", "Shop.Tests", "bin", "Shop.dll"));
+
+        (int exit, string output, _) = await RunAsync();
+
+        Assert.Equal(0, exit);
+        Assert.Contains("placing mutants\nSolution  Shop.slnx", output, StringComparison.Ordinal);
+        Assert.Contains("Mutants   4 placed", output, StringComparison.Ordinal);
+        Assert.Empty(_cli.RunnerOptions);
+    }
+
+    [Fact]
+    public async Task Since_on_the_command_line_wins_and_one_changed_test_of_several_is_enough()
+    {
+        _cli.Write(".gitignore", ".mutate/\n");
+        _cli.Write("mutate.json", """{ "since": "nope" }""");
+        GitRepository.Commit(_cli.Root);
+        string changed = _cli.Write("tests/Bills.Tests/BillsTests.cs", "class BillsTests { }");
+        _runners["Bills.Tests"].Coverage = () => new CoverageResult([Test("A", 1) with { SourceFile = _cli.PathOf("same.cs") }, Test("B", 1) with { SourceFile = changed }], []);
+
+        (int exit, _, string error) = await RunAsync("--since", "HEAD");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Equal([1], _runners["Bills.Tests"].Runs.Select(r => r.Mutant));
+        Assert.Empty(_runners["Shop.Tests"].Runs);
+    }
+
+    [Fact]
+    public async Task Progress_shows_every_quarter_of_the_mutants()
+    {
+        Solution("src/Shop/Shop.csproj", "tests/Shop.Tests/Shop.Tests.csproj");
+        int[] ids = [.. Enumerable.Range(1, 16)];
+        _cli.Module.Build = request => Result(request, "csharp", [.. ids.Select(i => Mutant(i, line: i))]);
+        Runner("Shop.Tests", "Shop.Compares", ids, killed: ids);
+
+        (_, string output, _) = await RunAsync();
+
+        Assert.Equal(["  4/16 tested", "  8/16 tested", "  12/16 tested", "  16/16 tested"], output.Split('\n').Where(l => l.EndsWith(" tested", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Names_line_up_with_the_longest()
+    {
+        Project("Shop.Warehouse");
+        Tests("Shop.Tests", "Shop", "Shop.Warehouse");
+        Solution("src/Shop/Shop.csproj", "src/Shop.Warehouse/Shop.Warehouse.csproj", "tests/Shop.Tests/Shop.Tests.csproj");
+
+        (_, string output, _) = await RunAsync("--no-test");
+
+        Assert.Contains("\n  Shop                2 mutants", output, StringComparison.Ordinal);
+        Assert.Contains("\n  Shop.Warehouse      2 mutants", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_test_project_that_fails_offers_no_tests_and_no_static_mutants()
+    {
+        var failing = new SolutionRun.IsolatedRunner("A.Tests", new FakeRunner { Coverage = () => new CoverageResult([Test("t", 1) with { Passed = false }], [1]) });
+
+        CoverageResult coverage = await failing.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        Assert.Empty(coverage.Tests);
+        Assert.Empty(coverage.StaticMutantIds);
+        Assert.Empty(await failing.FindDoubtfulVerdictsAsync(TestContext.Current.CancellationToken));
     }
 }

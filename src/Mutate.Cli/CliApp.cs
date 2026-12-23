@@ -39,7 +39,7 @@ public static class CliApp
 
     /// <summary>The tool's version, written the way NuGet shows the package's version.</summary>
     public static string Version { get; } =
-        NormalizeVersion(typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0");
+        NormalizeVersion(typeof(CliApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
 
     /// <summary>
     /// Applies NuGet's normalization: drops build metadata and a fourth version part that is zero,
@@ -48,9 +48,8 @@ public static class CliApp
     internal static string NormalizeVersion(string version)
     {
         string withoutMetadata = version.Split('+')[0];
-        int dash = withoutMetadata.IndexOf('-', StringComparison.Ordinal);
-        string numbers = dash < 0 ? withoutMetadata : withoutMetadata[..dash];
-        string suffix = dash < 0 ? "" : withoutMetadata[dash..];
+        string numbers = withoutMetadata.Split('-')[0];
+        string suffix = withoutMetadata[numbers.Length..];
         string[] parts = numbers.Split('.');
         return parts.Length == 4 && parts[3] == "0" ? string.Join('.', parts[..3]) + suffix : withoutMetadata;
     }
@@ -464,7 +463,7 @@ public static class CliApp
             {
                 sources.Add(Path.Combine(full, StrykerConfig.FileName));
             }
-            else if (name.AsSpan().IndexOfAny('*', '?') >= 0)
+            else if (name.Contains('*') || name.Contains('?'))
             {
                 string directory = Path.GetDirectoryName(full)!;
                 string[] matches = Directory.Exists(directory) ? Directory.GetFiles(directory, name) : [];
@@ -508,11 +507,13 @@ public static class CliApp
         }
 
         var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string? first = null;
         foreach (string source in sources)
         {
             string destination = target is null ? Path.Combine(Path.GetDirectoryName(source)!, StrykerConfig.TargetFileName(source))
                 : targetIsFile ? target
                 : Path.Combine(target, StrykerConfig.TargetFileName(source));
+            first ??= destination;
             if (!written.Add(destination))
             {
                 error.WriteLine($"{Path.GetFileName(source)} would also be written to {destination}; rename it or migrate it on its own with --target.");
@@ -550,10 +551,10 @@ public static class CliApp
             }
         }
 
-        string example = Path.GetFileName(written.First());
+        string example = Path.GetFileName(first)!;
         output.WriteLine(example == MutateConfig.FileName
-            ? $"Run '{commandName}' from {Path.GetDirectoryName(written.First())}. The Stryker files were left as they were."
-            : $"Run '{commandName} --config {example}' from {Path.GetDirectoryName(written.First())}. The Stryker files were left as they were.");
+            ? $"Run '{commandName}' from {Path.GetDirectoryName(first)}. The Stryker files were left as they were."
+            : $"Run '{commandName} --config {example}' from {Path.GetDirectoryName(first)}. The Stryker files were left as they were.");
         return Success;
     }
 
@@ -669,7 +670,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true), AutoMaxConcurrency(), host) is not { } solutionOptions)
+            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } solutionOptions)
             {
                 error.WriteLine(solutionOptionsError);
                 return UsageError;
@@ -724,7 +725,7 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project)), AutoMaxConcurrency(), host) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project), host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
@@ -745,7 +746,7 @@ public static class CliApp
         string[] reporters = runOptions.Reporters;
         MutationThresholds thresholds = runOptions.Thresholds;
         SchedulerOptions schedulerOptions = runOptions.Scheduler;
-        RunTimings timings = schedulerOptions.Timings ?? new RunTimings();
+        RunTimings timings = schedulerOptions.Timings!;
         bool showTimings = commandLine.Has("--timings") || config.Timings == true;
         bool runTests = !commandLine.Has("--no-test");
         bool javascript = component == "js";
@@ -807,7 +808,6 @@ public static class CliApp
         if (testFilter is not null && !dotnet)
         {
             steps.Line("note: --test-filter applies to C# test projects only; this project runs all its tests.");
-            testFilter = null;
         }
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
@@ -989,7 +989,7 @@ public static class CliApp
                     _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, TestLibraryMutators.HasThreadedTests(filter), architecture, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
-                if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
+                if (runners is [PythonTestRunner pythonRunner])
                 {
                     output.WriteLine(PythonCoverageLine(pythonRunner.CoverageModeUsed, pythonRunner.SwitchOverhead));
                 }
@@ -1079,9 +1079,9 @@ public static class CliApp
             return Failure;
         }
 
-        if (testing is { Incomplete: true })
+        if (testing?.IncompleteReason is { } reason)
         {
-            run.Completion.MarkIncomplete(testing.IncompleteReason ?? "a budget left mutants untested");
+            run.Completion.MarkIncomplete(reason);
         }
 
         return run.ScoreExitCode(report, thresholds, error);
@@ -1098,7 +1098,7 @@ public static class CliApp
     /// <summary>The summary line of <c>--confirm-kills</c>, or null when it did not run.</summary>
     internal static string? ConfirmLine(SchedulerResult testing)
     {
-        if (testing.ConfirmedKills + testing.RetestedKills == 0 && testing.FlakyTests.Count == 0)
+        if (testing.ConfirmedKills == 0 && testing.FlakyTests.Count == 0)
         {
             return null;
         }
@@ -1140,7 +1140,7 @@ public static class CliApp
         /// core, such a test takes several times as long as in the coverage pass.
         /// </summary>
         internal TimeSpan TimeoutBase(bool threadedTests) =>
-            threadedTests && !TimeoutGiven && Scheduler.TimeoutBase < s_threadedTimeoutBase ? s_threadedTimeoutBase : Scheduler.TimeoutBase;
+            threadedTests && !TimeoutGiven ? s_threadedTimeoutBase : Scheduler.TimeoutBase;
 
         /// <summary>The scheduler's options, with what a run learned since they were read.</summary>
         /// <param name="threadedTests">See <see cref="TimeoutBase"/>.</param>
@@ -1186,14 +1186,14 @@ public static class CliApp
     /// on test fixtures, on I/O the tests do), so they start at one per logical core, at most 16; other languages start
     /// at half the logical cores. See docs/performance.md.
     /// </summary>
-    internal static int DefaultConcurrency(bool csharp) =>
-        csharp ? Math.Clamp(Environment.ProcessorCount, 1, 16) : Math.Max(1, Environment.ProcessorCount / 2);
+    internal static int DefaultConcurrency(bool csharp, int processors) =>
+        csharp ? Math.Min(processors, 16) : Platform.HalfTheCores(processors);
 
     /// <summary>
     /// How far automatic concurrency may raise the test processes when cores stay idle, in the coverage pass (C# and F#)
     /// or while the mutants run (the other languages): twice the logical cores, at most 24.
     /// </summary>
-    internal static int AutoMaxConcurrency() => Math.Clamp(Environment.ProcessorCount * 2, 1, 24);
+    internal static int AutoMaxConcurrency(int processors) => Math.Min(processors * 2, 24);
 
     // C# and F# projects run on warm MTP hosts, which get one per core and the automatic raise.
     private static bool IsDotnet(string project) =>
@@ -1267,7 +1267,7 @@ public static class CliApp
             }
 
             // A level on the command line wins over a profile in mutate.json, and the other way round.
-            filter = commandLine.Value("--mutator-profile") is not null && commandLine.Value("--mutation-level") is null
+            filter = commandLine.Value("--mutator-profile") is not null
                 ? filter
                 : filter with { Level = level };
         }
@@ -1362,7 +1362,7 @@ public static class CliApp
 
         var schedulerOptions = new SchedulerOptions
         {
-            Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? defaultConcurrency ?? Math.Max(1, Environment.ProcessorCount / 2),
+            Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? defaultConcurrency ?? DefaultConcurrency(csharp: false, host.Processors),
             // An explicit --concurrency (or "concurrency") is kept as given.
             MaxConcurrency = commandLine.Value("--concurrency") is null && config.Concurrency is null ? autoMaxConcurrency : null,
             TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
@@ -1410,7 +1410,7 @@ public static class CliApp
 
         return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed, architectureTests)
         {
-            TimeoutGiven = (commandLine.Value("--timeout-ms") ?? config.TimeoutMs?.ToString(CultureInfo.InvariantCulture)) is not null,
+            TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
         };
     }
 
@@ -1622,7 +1622,7 @@ public static class CliApp
         }
 
         string[] files = [.. mutants.Select(m => m.FilePath).Distinct(StringComparer.Ordinal)];
-        int changed = cache.FileHashes.Count == 0 ? files.Length : cache.ChangedFiles(files, projectDirectory).Count;
+        int changed = cache.ChangedFiles(files, projectDirectory).Count;
         steps.Line($"Incremental file: {host.RelativeToCurrent(incrementalPath)} has {cache.Count} verdicts; {changed} of {files.Length} mutated files changed since it was written");
         return cache;
     }
@@ -1658,7 +1658,7 @@ public static class CliApp
 
         try
         {
-            using var client = new HttpClient(host.Http()) { Timeout = TimeSpan.FromSeconds(60) };
+            using HttpClient client = host.Http();
             string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, readSource, cancellationToken).ConfigureAwait(false);
             output.WriteLine($"Dashboard         {href ?? target.ReportUri.ToString()}");
         }
@@ -1687,7 +1687,7 @@ public static class CliApp
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
-        int mutantCount = result.Mutants.Count == 0 ? 0 : result.Mutants.Max(m => m.Id);
+        int mutantCount = result.Mutants.Max(m => m.Id);
         var fingerprints = new TestFingerprints();
         var runners = new List<ITestRunner>();
         for (int i = 0; i < testApplications.Count; i++)
@@ -1751,40 +1751,40 @@ public static class CliApp
     {
         await using var runner = new CompositeTestRunner(runners);
         int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
-        var throttle = new ProgressThrottle(time);
-        long mutantsStart = 0;
-        var progress = new SyncProgress<SchedulerProgress>(p =>
-        {
-            if (p.BusyCores is not null)
-            {
-                steps.Line(AutoConcurrencyLine(p, options.Concurrency)!);
-                return;
-            }
-
-            if (p.Last is null)
-            {
-                // The coverage pass is over; the time left is estimated from here.
-                mutantsStart = time.GetTimestamp();
-                if (AutoConcurrencyLine(p, options.Concurrency) is { } line)
-                {
-                    steps.Line(line);
-                }
-
-                return;
-            }
-
-            if (throttle.ShouldShow(p.Done, p.Total))
-            {
-                TimeSpan elapsed = time.GetElapsedTime(mutantsStart);
-                steps.Line($"  {MutantProgressLine(p.Done, p.Total, elapsed)}");
-            }
-        });
+        var progress = new SyncProgress<SchedulerProgress>(MutantProgressPrinter(steps, options.Concurrency, time));
 
         // The first heartbeat lines before any "tested" line are the baseline and coverage run.
         return await steps.StepAsync(
-            $"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project{(options.MaxConcurrency > options.Concurrency ? $" (up to {options.MaxConcurrency} when the cores stay idle)" : "")}",
+            $"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project{(options.MaxConcurrency is { } most ? $" (up to {most} when the cores stay idle)" : "")}",
             () => MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken),
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Prints the mutants tested so far, and the hosts that automatic concurrency adds.</summary>
+    internal static Action<SchedulerProgress> MutantProgressPrinter(StepReporter steps, int concurrency, TimeProvider time)
+    {
+        var throttle = new ProgressThrottle(time);
+        long mutantsStart = 0;
+        return p =>
+        {
+            if (p.Last is null)
+            {
+                if (p.BusyCores is null)
+                {
+                    // The coverage pass is over; the time left is estimated from here.
+                    mutantsStart = time.GetTimestamp();
+                }
+
+                if (AutoConcurrencyLine(p, concurrency) is { } line)
+                {
+                    steps.Line(line);
+                }
+            }
+            else if (throttle.ShouldShow(p.Done, p.Total))
+            {
+                steps.Line($"  {MutantProgressLine(p.Done, p.Total, time.GetElapsedTime(mutantsStart))}");
+            }
+        };
     }
 
     /// <summary>The line that says automatic concurrency raised the hosts, or null when it did not.</summary>
@@ -1813,9 +1813,8 @@ public static class CliApp
         : string.Create(CultureInfo.InvariantCulture, $"{span.TotalSeconds:0}s");
 
     /// <summary>Prints the coverage pass's progress: how many tests the filter chose, then tests run so far.</summary>
-    internal static Action<CoverageProgress> CoverageProgressPrinter(StepReporter steps, TestFilter? filter, TimeProvider? time = null)
+    internal static Action<CoverageProgress> CoverageProgressPrinter(StepReporter steps, TestFilter? filter, TimeProvider time)
     {
-        time ??= TimeProvider.System;
         var throttle = new ProgressThrottle(time);
         var gate = new Lock();
         long start = time.GetTimestamp();

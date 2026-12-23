@@ -233,7 +233,7 @@ internal static class SolutionRun
             }
         }
 
-        if (ArchitectureTestSelection.Line(architecture, targets.SelectMany(t => t.Result?.Mutants ?? [])) is { } architectureLine)
+        if (ArchitectureTestSelection.Line(architecture, targets.Select(t => t.Result).OfType<MutationBuildResult>().SelectMany(r => r.Mutants)) is { } architectureLine)
         {
             steps.Line(architectureLine);
         }
@@ -262,7 +262,7 @@ internal static class SolutionRun
 
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.Select(Final)];
-        RunTimings timings = options.Scheduler.Timings ?? new RunTimings();
+        RunTimings timings = options.Scheduler.Timings!;
         MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, host.Time.GetUtcNow(), results, options.Thresholds, testing, timings);
         // Source-generator output is not on disk: the reports read it from the builds.
         var generated = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -313,7 +313,7 @@ internal static class SolutionRun
 
         if (targets.Any(t => t.Errors.Count > 0))
         {
-            foreach (Target failed in targets.Where(t => t.Errors.Count > 0))
+            foreach (Target failed in targets)
             {
                 foreach (string message in failed.Errors.Take(20))
                 {
@@ -325,9 +325,9 @@ internal static class SolutionRun
             return CliApp.Failure;
         }
 
-        if (testing is { Incomplete: true })
+        if (testing?.IncompleteReason is { } reason)
         {
-            context.Run.Completion.MarkIncomplete(testing.IncompleteReason ?? "a budget left mutants untested");
+            context.Run.Completion.MarkIncomplete(reason);
         }
 
         return context.Run.ScoreExitCode(report, options.Thresholds, error);
