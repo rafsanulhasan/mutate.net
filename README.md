@@ -61,11 +61,14 @@ dotnet run --project src/Mutate.Tool -f net11.0 -- run --project samples/Calcula
 Output:
 
 ```text
-Project   Calculator
-@@OUT@@
-Threshold high 80% · low 60% · break off: passed
 ...
-Report            samples/Calculator/csharp/Calculator/.mutate/mutate-report.json
+Report            .mutate/mutate-report.json
+Report            .mutate/mutate-report.html
+
+Mutants   560: Killed 98.0% (549) · Survived 2.0% (11) · No coverage 0%
+Not counted as mutants: Timeout 1 · Hit limit 41 · Compile error 0 · Runtime error 2
+Score     98.0% ✅ good: at or above high 80% (covered code: 98.0%)
+Threshold high 80% · low 60% · break off: passed
 ```
 
 Test projects are found automatically (the test projects that reference the one being mutated) or given with

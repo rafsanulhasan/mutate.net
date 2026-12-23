@@ -77,6 +77,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   Python code that runs on import.
 - The README, the NuGet page and the installers describe mutate.net as "a fast, cross-platform, polyglot mutation testing
   tool for .NET, JavaScript/TypeScript, Python, Go and Rust".
+- The samples are two applications now, a small Calculator and a large Bank, each in C#, F#, Rust, Go and Python, and in
+  TypeScript: the Calculator on Vitest, the Bank's Angular and React modules next to its Blazor one. Each has unit and
+  integration tests, F# has FsCheck tests too. See [samples/README.md](samples/README.md). The small projects that used to be
+  in `samples/` moved to `tests/fixtures/`, where mutate.net's own tests use them.
+- `bench/run_sample_benchmarks.py` measures both samples in every language, next to each language's own mutation tool.
 - JavaScript/TypeScript: more test and config files are left out of mutation by default: `spec/`,
   `step_definitions/`, `features/support/`, `features/steps/`, `*Spec.*`, `*_test.*`, `*-spec.*`, `*.conf.*`,
   `.mocharc.*` and `cucumber.{js,mjs,cjs}`.

@@ -355,9 +355,9 @@ subreaper so orphaned grandchildren come back to it, kills and reaps whatever is
 and takes **CPU time** from `getrusage(RUSAGE_CHILDREN)` (every process of the tree); **peak memory** is the
 largest sum of resident sets over the tree, sampled every 20 ms; **processes** are those seen in the samples, so
 short-lived ones can be missed and the count is a floor. It also records machine-wide CPU from `/proc/stat`, used for
-the Python rows of the README so they compare with Windows' machine-wide figures. `bench/run_linux_benchmarks.py`
-runs every scenario (one warm-up, then 5 measured runs, except where it says one run) and
-`bench/summarize_results.py` prints the medians.
+the Python rows of the README so they compare with Windows' machine-wide figures. A script that has since
+been replaced by `bench/run_sample_benchmarks.py` ran every scenario (one warm-up, then 5 measured runs, except where it says
+one run) and `bench/summarize_results.py` prints the medians.
 
 | Scenario | Runs | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes (sampled) |
 | --- | ---: | ---: | ---: | ---: | ---: |
