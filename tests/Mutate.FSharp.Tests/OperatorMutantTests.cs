@@ -810,4 +810,31 @@ public sealed class OperatorMutantTests
             string.interpolated-to-empty: $"x{n}" -> ""
             """,
             "string.*");
+
+    [Fact]
+    public void An_interpolated_format_stays() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a n = printfn $"a{n}"
+            let b n = string $"a{n}"
+            """,
+            """
+            string.interpolated-to-empty: $"a{n}" -> ""
+            """,
+            "string.*");
+
+    [Fact]
+    public void Only_the_smallest_number_of_a_type_has_no_opposite() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a = -127y, -128y
+            let b = -32767s, -32768s
+            """,
+            """
+            unary.remove-negate: -127y -> 127y [once]
+            unary.remove-negate: -32767s -> 32767s [once]
+            """,
+            "unary.*");
 }

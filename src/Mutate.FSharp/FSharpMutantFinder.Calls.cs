@@ -351,7 +351,7 @@ internal sealed partial class FSharpMutantFinder
             return;
         }
 
-        IList<FSharpParameter> parameters = use.Parameters;
+        IReadOnlyList<FSharpParameter> parameters = use.Parameters;
         int lastPositional = arguments.TakeWhile(a => NamedArgument(a) is null).Count() - 1;
         for (int i = 0; i < arguments.Count; i++)
         {
@@ -379,7 +379,7 @@ internal sealed partial class FSharpMutantFinder
         }
     }
 
-    private static int IndexOf(IList<FSharpParameter> parameters, string name)
+    private static int IndexOf(IReadOnlyList<FSharpParameter> parameters, string name)
     {
         for (int i = 0; i < parameters.Count; i++)
         {

@@ -35,17 +35,21 @@ internal sealed class FSharpSymbols
     }
 
     /// <summary>The function, method, property or value used by the name that ends where <paramref name="name"/> does.</summary>
-    public FSharpFunctionUse? Function(Range name) => Find(name, definition: false);
+    public FSharpFunctionUse? Function(Range name) => Find(name, use => !use.Use.IsFromDefinition);
 
-    /// <summary>The function, method or value whose definition has the name <paramref name="name"/>.</summary>
-    public FSharpFunctionUse? Definition(Range name) => Find(name, definition: true);
+    /// <summary>
+    /// The function, method or value whose definition has the name <paramref name="name"/>. A property's getter and setter
+    /// share it, and have different types.
+    /// </summary>
+    public FSharpFunctionUse? Definition(Range name, bool setter) =>
+        Find(name, use => use.Use.IsFromDefinition && use.Member.IsPropertySetterMethod == setter);
 
     /// <summary>True when the name is a property (set in a constructor call, <c>T(Name = "x")</c>).</summary>
     public bool IsProperty(Range name) => Function(name) is { Member.IsProperty: true } or { Member.IsPropertySetterMethod: true };
 
-    private FSharpFunctionUse? Find(Range name, bool definition) =>
+    private FSharpFunctionUse? Find(Range name, Func<FSharpFunctionUse, bool> wanted) =>
         _uses.TryGetValue((name.FileName, name.EndLine, name.EndColumn), out List<FSharpFunctionUse>? uses)
-            ? uses.FirstOrDefault(u => u.Use.IsFromDefinition == definition)
+            ? uses.FirstOrDefault(wanted)
             : null;
 }
 
@@ -56,7 +60,7 @@ internal sealed class FSharpSymbols
 internal sealed record FSharpFunctionUse(FSharpMemberOrFunctionOrValue Member, FSharpSymbolUse Use, string FullName)
 {
     /// <summary>The parameters of a method (its first group).</summary>
-    public IList<FSharpParameter> Parameters => Try(() => Member.CurriedParameterGroups is { Count: > 0 } groups ? groups[0] : null) ?? [];
+    public IReadOnlyList<FSharpParameter> Parameters => [.. Member.CurriedParameterGroups.Take(1).SelectMany(g => g)];
 
     /// <summary>The type a generic parameter has at this use, or null.</summary>
     public FSharpType? TypeArgument(int index) =>
@@ -68,11 +72,6 @@ internal sealed record FSharpFunctionUse(FSharpMemberOrFunctionOrValue Member, F
         FSharpType type = FSharpTypes.Strip(Member.FullType);
         for (int i = 0; i < arguments; i++)
         {
-            if (!type.IsFunctionType)
-            {
-                return null;
-            }
-
             type = FSharpTypes.Strip(type.GenericArguments[1]);
         }
 

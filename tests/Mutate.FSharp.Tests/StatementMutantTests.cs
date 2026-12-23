@@ -791,4 +791,42 @@ public sealed class StatementMutantTests
             return.default: Some m -> None
             """,
             "return.*");
+
+    [Fact]
+    public void A_match_that_shares_its_last_line_stays() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let f (g: obj) = seq {
+                match g with
+                | :? string | :? int -> yield 1
+                | _ -> yield 2 (* two *)
+                match g with
+                | :? string | :? int -> yield 1
+                | _ -> yield 2 // two
+                yield 4 }
+            """,
+            "pattern.or-to-and: match g with\\n    | :? string | :? int -> yield 1\\n    | _ -> yield 2 -> match g with\\n    | :? string & :? int -> yield 1\\n    | _ -> yield 2 [statement]",
+            "pattern.*");
+
+    [Fact]
+    public void Getters_and_setters_of_one_property_have_their_own_type() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            type T() =
+                let mutable v = 0
+                member _.Q with get () = v and set x = v <- x
+                member _.R with set x = v <- x and get () = v + 1
+                member _.Item with get (i: int) = i and set (i: int) (x: int) = v <- x
+            """,
+            """
+            return.default: v -> Unchecked.defaultof<_>
+            statement.remove-expression: v <- x -> ()
+            statement.remove-expression: v <- x -> ()
+            return.default: v + 1 -> Unchecked.defaultof<_>
+            return.default: i -> Unchecked.defaultof<_>
+            statement.remove-expression: v <- x -> ()
+            """,
+            "return.*", "statement.*");
 }

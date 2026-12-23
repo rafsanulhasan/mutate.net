@@ -137,14 +137,14 @@ public sealed class LanguageModuleTests : IDisposable
     [Fact]
     public async Task Changes_the_layout_does_not_allow_are_left_out()
     {
-        Project(("A.fs", "module A\nlet f (x: int) = x + 1\n"), ("B.fs", "module B\nlet n (x: int) = if x + 1 > 0 then printfn \"a\"\n                               printfn \"b\"\n"));
+        // The switch would move the first call to the right, away from the second.
+        const string source = "module B\nlet f (x: int) = if x > 0 then printfn \"a\"\n                               printfn \"b\"\nlet g (x: int) =\n    x > 1\n";
+        Project(("B.fs", source));
 
         MutationBuildResult result = await BuildAsync("rel.gt-to-ge");
-        MutationBuildResult both = await BuildAsync("*");
 
-        Assert.Empty(result.Mutants);
-        Assert.Contains(both.Mutants, m => m.FilePath == "A.fs" && m.MutatorId == "arith.plus-to-minus");
-        Assert.DoesNotContain(both.Mutants, m => m.MutatorId.StartsWith("cond", StringComparison.Ordinal));
+        Assert.Empty(result.Warnings);
+        Assert.Equal("x > 1", Assert.Single(result.Mutants).OriginalText);
     }
 
     [Fact]

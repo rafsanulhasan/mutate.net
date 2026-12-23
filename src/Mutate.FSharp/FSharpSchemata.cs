@@ -159,7 +159,6 @@ internal static class FSharpSchemata
             while (value.IndexOf('\n') is var end and >= 0)
             {
                 Text.Append(value[..(end + 1)]);
-                Column = 0;
                 value = value[(end + 1)..];
                 if (value is not ['\r' or '\n', ..])
                 {

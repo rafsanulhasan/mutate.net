@@ -33,7 +33,8 @@ internal sealed partial class FSharpMutantFinder
             return null;
         }
 
-        FSharpType? returned = _symbols.Definition(name.Value)?.ReturnType(arguments);
+        bool setter = binding.valData.memberFlags is { Value.MemberKind.IsPropertySet: true };
+        FSharpType? returned = _symbols.Definition(name.Value, setter)?.ReturnType(arguments);
         SynExpr body = binding.expr;
         while (body is SynExpr.Typed typed)
         {

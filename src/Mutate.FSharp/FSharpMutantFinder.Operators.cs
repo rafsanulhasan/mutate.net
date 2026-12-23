@@ -212,11 +212,8 @@ internal sealed partial class FSharpMutantFinder
 
         public bool HasOpposite => -Value <= Maximum;
 
-        /// <summary>False when the number does not fit a decimal: <see cref="Value"/> only says that it is not zero.</summary>
-        public bool IsExact { get; init; } = true;
-
         /// <summary>The value plus one, or null when it does not fit the type.</summary>
-        public decimal? Next => IsExact && Value < Maximum ? Value + 1 : null;
+        public decimal? Next => Value < Maximum ? Value + 1 : null;
 
         public string Write(decimal value)
         {
@@ -240,10 +237,10 @@ internal sealed partial class FSharpMutantFinder
             _ => null,
         };
 
-        // A value too large or too small for decimal has no exact "plus one", so that change is off.
+        // A value too large or too small for decimal has no exact "plus one": it counts as the largest there is.
         private static NumberLiteral Float(double value, string suffix) =>
             value != 0 && (!double.IsFinite(value) || Math.Abs(value) is > 1e15 or < 1e-9)
-                ? new(1, suffix, true, -1, 1) { IsExact = false }
+                ? new(1, suffix, true, -1, 1)
                 : new((decimal)value, suffix, true, decimal.MinValue, decimal.MaxValue - 1);
     }
 

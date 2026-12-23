@@ -574,4 +574,22 @@ public sealed class CallMutantTests
             async.configure-await-release: r.Task.ConfigureAwait(true) -> global.MutateNet.Runtime.MutantAwait.ResumeOffCapturedContext(r.Task)
             """,
             "async.*");
+
+    [Fact]
+    public void An_unknown_name_does_not_end_the_search_for_optional_arguments() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            type D(a: int, ?b: int, ?c: int) =
+                member val Title = "" with get, set
+                member _.Sum = a + defaultArg b 0 + defaultArg c 0
+            let a = D(1, Title = "x", b = 2)
+            let b = D(1, Title = "x", b = 2, c = 3)
+            """,
+            """
+            argument.remove-optional: D(1, Title = "x", b = 2) -> D(1, Title = "x") [once]
+            argument.remove-optional: D(1, Title = "x", b = 2, c = 3) -> D(1, Title = "x", c = 3) [once]
+            argument.remove-optional: D(1, Title = "x", b = 2, c = 3) -> D(1, Title = "x", b = 2) [once]
+            """,
+            "argument.*");
 }

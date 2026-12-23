@@ -287,9 +287,8 @@ internal sealed partial class FSharpMutantFinder
                 Collection(collection, collection.isArray, isEmpty: false, once);
                 InComputation("list", () => Expression(collection.expr, once));
                 return;
-            case SynExpr.ArrayOrList collection:
-                Collection(collection, collection.isArray, collection.exprs.IsEmpty, once);
-                InPlainCode(() => Walk(expression, once));
+            case SynExpr.ArrayOrList collection: // [] and [||]: the parser makes nothing else of it
+                Collection(collection, collection.isArray, isEmpty: true, once);
                 return;
             case SynExpr.ComputationExpr computation:
                 // The builder in front of the braces names it: see App.
@@ -420,10 +419,6 @@ internal sealed partial class FSharpMutantFinder
                         Visit(item.GetValue(value), once);
                     }
                 }
-                else if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(FSharpOption<>))
-                {
-                    Visit(type.GetProperty("Value")!.GetValue(value), once);
-                }
                 else
                 {
                     Walk(value, once);
@@ -468,16 +463,11 @@ internal sealed partial class FSharpMutantFinder
     private static bool IsOneLine(Range range) => range.StartLine == range.EndLine;
 
     /// <summary>
-    /// True when the expression can be moved as a block: it sits on one line, or none of its lines starts left of its
+    /// True when the expression can be moved as a block: none of its lines after the first starts left of its
     /// first column (a lambda body that hangs back under the line it opened on does).
     /// </summary>
     private bool IsBlock(Range range)
     {
-        if (IsOneLine(range))
-        {
-            return true;
-        }
-
         for (int line = range.StartLine + 1; line <= range.EndLine; line++)
         {
             ReadOnlySpan<char> text = _text.AsSpan(_lineStarts[line - 1]);

@@ -120,6 +120,7 @@ public sealed class SourceLayoutTests
             string.to-empty: "a" -> ""
             string.to-empty: "b" -> "" [once]
             arith.plus-to-minus: total + i -> total - i as (total) - (i)
+            statement.remove-expression: total <- v - i -> ()
             arith.minus-to-plus: v - i -> v + i as (v) + (i)
             arith.plus-to-minus: total + 0 -> total - 0 as (total) - (0)
             arith.mul-to-div: shared * 3 -> shared / 3 as (shared) / (3)
@@ -456,4 +457,28 @@ public sealed class SourceLayoutTests
             arith.plus-to-minus: 3 + 4 -> 3 - 4 as (3) - (4)
             """,
             "arith.*");
+
+    [Fact]
+    public void A_string_on_one_line_moves_with_the_code_around_it() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a b n =
+                (b
+                 && $"x{n}" = "") || b
+            let c b =
+                (b
+                 && "x" = "") || b
+            """,
+            """
+            logic.or-to-and: (b\n     && $"x{n}" = "") || b -> (b\n     && $"x{n}" = "") && b
+            logic.and-to-or: b\n     && $"x{n}" = "" -> b\n     || $"x{n}" = ""
+            string.interpolated-to-empty: $"x{n}" -> ""
+            string.empty-to-filled: "" -> "mutate.net"
+            logic.or-to-and: (b\n     && "x" = "") || b -> (b\n     && "x" = "") && b
+            logic.and-to-or: b\n     && "x" = "" -> b\n     || "x" = ""
+            string.to-empty: "x" -> ""
+            string.empty-to-filled: "" -> "mutate.net"
+            """,
+            "logic.*", "string.*");
 }
