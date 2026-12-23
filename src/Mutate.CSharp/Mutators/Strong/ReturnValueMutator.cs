@@ -48,6 +48,12 @@ internal sealed class ReturnValueMutator : IMutator
 
         if (type.SpecialType == SpecialType.System_String)
         {
+            if (value is InterpolatedStringExpressionSyntax
+                && model.GetTypeInfo(value, cancellationToken).ConvertedType is not { SpecialType: SpecialType.System_String or SpecialType.System_Object })
+            {
+                return; // a FormattableString: "" is none
+            }
+
             output.Add(new(value, LiteralExpression(SyntaxKind.StringLiteralExpression, Literal("")), s_emptyString.Id, s_emptyString.Description));
             return;
         }

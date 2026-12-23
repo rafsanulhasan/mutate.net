@@ -98,8 +98,12 @@ internal sealed class BlockMutator : IMutator
             return Block(); // async Task or ValueTask: nothing to return
         }
 
-        return Block(ReturnStatement(PostfixUnaryExpression(
-            SyntaxKind.SuppressNullableWarningExpression, LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
+        ITypeSymbol returned = method.IsAsync && method.ReturnType is INamedTypeSymbol { TypeArguments: [var result] } ? result : method.ReturnType;
+
+        // "default!" needs C# 8; older projects (.NET Framework) get "default(T)".
+        return Block(ReturnStatement(body.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: < LanguageVersion.CSharp8 }
+            ? DefaultExpression(ParseTypeName(returned.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
+            : PostfixUnaryExpression(SyntaxKind.SuppressNullableWarningExpression, LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
     }
 
     private static bool ContainsYield(BlockSyntax body) =>

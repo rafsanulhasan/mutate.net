@@ -86,6 +86,13 @@ internal sealed class PatternMutator : IMutator
         }
         else if (pattern is not VarPatternSyntax and not DiscardPatternSyntax)
         {
+            if (isPattern.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: < LanguageVersion.CSharp9 })
+            {
+                // No "not" pattern before C# 9.
+                output.Add(new(isPattern, PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, ParenthesizedExpression(isPattern.WithoutTrivia())), s_negate.Id, s_negate.Description));
+                return;
+            }
+
             PatternSyntax negated = UnaryPattern(Token(SyntaxKind.NotKeyword).WithTrailingTrivia(Space), pattern is BinaryPatternSyntax ? ParenthesizedPattern(pattern.WithoutTrivia()) : pattern.WithoutTrivia());
             output.Add(new(isPattern, isPattern.WithPattern(negated).WithoutTrivia(), s_negate.Id, s_negate.Description));
         }

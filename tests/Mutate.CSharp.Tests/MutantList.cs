@@ -1,4 +1,5 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
 using MutateNet.CSharp.Il;
 
@@ -12,10 +13,10 @@ internal static class MutantList
     /// mutators whose ids start with one of <paramref name="prefixes"/>, in order. A mutant that does not compile ends with
     /// the error's code. <paramref name="include"/> turns on opt-in mutators.
     /// </summary>
-    public static void Check(string source, string[] prefixes, string[] include, string expected)
+    public static void Check(string source, string[] prefixes, string[] include, string expected, LanguageVersion language = LanguageVersion.Preview)
     {
         CSharpMutationResult result = TestCompiler.Mutate(
-            TestCompiler.Compile(source, preprocessorSymbols: ["NETCOREAPP"], allowUnsafe: true),
+            TestCompiler.Compile(source, preprocessorSymbols: ["NETCOREAPP"], allowUnsafe: true, language: language),
             new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = include } });
 
         Assert.Empty(result.UnresolvedErrors);

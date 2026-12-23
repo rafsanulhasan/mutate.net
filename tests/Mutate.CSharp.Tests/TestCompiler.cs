@@ -16,17 +16,17 @@ internal static class TestCompiler
             .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll" or "Microsoft.CSharp.dll")
             .Select(p => MetadataReference.CreateFromFile(p))]);
 
-    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs", string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug) =>
-        Compile([(source, path)], preprocessorSymbols, allowUnsafe, optimization);
+    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs", string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug, LanguageVersion language = LanguageVersion.Preview) =>
+        Compile([(source, path)], preprocessorSymbols, allowUnsafe, optimization, language);
 
-    public static CSharpCompilation Compile(IEnumerable<(string Source, string Path)> files, string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug)
+    public static CSharpCompilation Compile(IEnumerable<(string Source, string Path)> files, string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug, LanguageVersion language = LanguageVersion.Preview)
     {
-        var parseOptions = new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: preprocessorSymbols);
+        var parseOptions = new CSharpParseOptions(language, preprocessorSymbols: preprocessorSymbols);
         var compilation = CSharpCompilation.Create(
             "Sample" + Guid.NewGuid().ToString("N"),
             [.. files.Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path, System.Text.Encoding.UTF8))],
             s_references.Value,
-            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable, optimizationLevel: optimization, allowUnsafe: allowUnsafe));
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: language < LanguageVersion.CSharp8 ? NullableContextOptions.Disable : NullableContextOptions.Enable, optimizationLevel: optimization, allowUnsafe: allowUnsafe));
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(errors.Count == 0, "The test source does not compile: " + string.Join(Environment.NewLine, errors));
         return compilation;
