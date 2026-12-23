@@ -108,13 +108,11 @@ public sealed class ArchitectureVariantTests : IDisposable
             - App.Models.OpenOne [Mark2]
             - App.Models.OpenOne.s_n
             - App.Models.OpenOne..ctor: ldarg.0 call nop ret
-            - App.Models.OpenOne/<>c..ctor: ldarg.0 call nop ret
             + type App.Models.Open internal
             + App.Models.Open [Mark]
             + App.Models.Open [Mark2]
             + App.Models.Open.s_n
             + App.Models.Open..ctor: ldarg.0 call nop ret
-            + App.Models.Open/<>c..ctor: ldarg.0 call nop ret
             arch.make-public
             - type App.Models.OpenOne internal
             + type App.Models.OpenOne public
@@ -124,13 +122,11 @@ public sealed class ArchitectureVariantTests : IDisposable
             - App.Models.OpenOne [Mark2]
             - App.Models.OpenOne.s_n
             - App.Models.OpenOne..ctor: ldarg.0 call nop ret
-            - App.Models.OpenOne/<>c..ctor: ldarg.0 call nop ret
             + type App.OpenOne internal
             + App.OpenOne [Mark]
             + App.OpenOne [Mark2]
             + App.OpenOne.s_n
             + App.OpenOne..ctor: ldarg.0 call nop ret
-            + App.OpenOne/<>c..ctor: ldarg.0 call nop ret
             """.ReplaceLineEndings("\n"),
             Differences(compilation, Generate(compilation, s_all)));
     }
