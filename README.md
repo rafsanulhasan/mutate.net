@@ -798,6 +798,37 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 
 ## Benchmarks
 
+### The two samples in every language
+
+The [Calculator and the Bank](samples/README.md), each with its unit and integration tests, on a 4 vCPU Linux container. **Mutants**
+are the ones that tests killed, that survived, or that no test covers. Timeouts, hit limits and compile errors are not mutants
+and are listed apart.
+
+| Sample | mutate.net | The language's own tool | mutate.net's speed |
+| --- | ---: | ---: | ---: |
+| Calculator, C# | 23.4 s<br>69 s CPU<br>2.75 GB peak<br>562 mutants: 551 killed, 11 survived, 0 not covered<br>apart: 1 timeout, 33 hit limits, 8 runtime errors | Stryker.NET 5.2.0: 4 min 20 s<br>723 s CPU<br>4.40 GB peak<br>357 mutants: 348 killed, 9 survived, 0 not covered<br>apart: 14 timeouts, 20 compile errors, 5 runtime errors | **11.1×** |
+| Calculator, F# | 26.3 s<br>69 s CPU<br>2.75 GB peak<br>481 mutants: 463 killed, 18 survived, 0 not covered<br>apart: 5 timeouts, 15 hit limits, 7 runtime errors |  |  |
+| Calculator, TypeScript | 87.3 s<br>187 s CPU<br>3.50 GB peak<br>652 mutants: 623 killed, 29 survived, 0 not covered<br>apart: 14 timeouts, 55 hit limits | StrykerJS 10.2.0: 38.4 s<br>138 s CPU<br>2.12 GB peak<br>616 mutants: 585 killed, 31 survived, 0 not covered<br>apart: 38 timeouts | **0.4×** |
+| Calculator, Rust | 6.2 s<br>13 s CPU<br>0.33 GB peak<br>379 mutants: 367 killed, 11 survived, 1 not covered<br>apart: 2 timeouts, 15 hit limits, 5 compile errors | cargo-mutants 27.1.0: 2 min 20 s<br>505 s CPU<br>13.43 GB peak<br>373 mutants: 361 killed, 12 survived, 0 not covered<br>apart: 13 timeouts, 4 compile errors | **22.7×** |
+| Calculator, Go | 0.7 s<br>1 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 36.0 s<br>134 s CPU<br>5.33 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered | **53.5×** |
+| Calculator, Python | 10.4 s<br>20 s CPU<br>0.20 GB peak<br>794 mutants: 754 killed, 30 survived, 10 not covered<br>apart: 1 timeout, 11 hit limits | mutmut 3.10.0: 52.8 s<br>195 s CPU<br>2.72 GB peak<br>745 mutants: 707 killed, 38 survived, 0 not covered<br>apart: 10 timeouts | **5.1×** |
+| Bank, C# `Bank.Application` | 2 min 20 s<br>243 s CPU<br>4.78 GB peak<br>3,457 mutants: 2,987 killed, 413 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 18 min 40 s<br>397 s CPU<br>2.83 GB peak<br>2,550 mutants: 1,928 killed, 571 survived, 51 not covered<br>apart: 42 compile errors | **8.0×** |
+| Bank, F# `Bank.Application` | 2 min 00 s<br>259 s CPU<br>4.58 GB peak<br>2,939 mutants: 2,406 killed, 483 survived, 50 not covered |  |  |
+| Bank, Rust | 4 min 21 s<br>59 s CPU<br>0.64 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 17 min 24 s<br>3,173 s CPU<br>1.67 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **4.0×** |
+| Bank, Go | 3 min 29 s<br>53 s CPU<br>0.35 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2: did not finish |  |
+| Bank, Python | 15 min 28 s<br>536 s CPU<br>0.49 GB peak<br>9,176 mutants: 7,785 killed, 1,198 survived, 193 not covered | mutmut 3.10.0: 5 min 47 s<br>638 s CPU<br>0.62 GB peak<br>8,247 mutants: 7,046 killed, 1,117 survived, 84 not covered | **0.4×** |
+| Bank, React module | 6 min 27 s<br>657 s CPU<br>0.75 GB peak<br>448 mutants: 386 killed, 57 survived, 5 not covered | StrykerJS 10.2.0: 2 min 34 s<br>419 s CPU<br>1.24 GB peak<br>368 mutants: 326 killed, 38 survived, 4 not covered<br>apart: 2 runtime errors | **0.4×** |
+| Bank, Angular module | 38.2 s<br>111 s CPU<br>4.40 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
+
+Outside .NET mutate.net uses half the cores by default. When tests wait for something, as the Bank's do, more processes help: with
+`--concurrency 8` the Bank takes 74 s in Rust, 60 s in Go and 249 s in Python, with the same score.
+
+Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 150 of 334, and the score goes from
+32.8% to 86.4%. The same table for every language, how alike the mutant counts are, and the method are in
+[docs/benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
+
+### Earlier runs
+
 Whole runs, start to report, on one machine: an Intel Core i7-11700K (8 cores / 16 threads), 80 GB DDR4-3200,
 NVMe SSD. **Windows** is Windows 11 Pro (build 26300); **Linux** is Ubuntu 24.04 under WSL 2 on the same machine,
 which this machine's `.wslconfig` limits to **8 logical processors** (Windows sees 16). Each language runs next to

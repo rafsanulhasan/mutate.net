@@ -326,6 +326,20 @@ What makes a preview7 run take longer than a preview6 one is work it did not do 
   text, so a test file that only mentions such code in a string turns them on too: Mutate.Core's own tests do that, and the
   run took 143 s instead of 73 s. `--exclude-mutator property.*` turns the mutants off ([property-testing.md](property-testing.md)).
 
+## What the Bank and the Calculator show
+
+The [two samples](benchmarks.md#the-two-samples-in-every-language) are the first projects measured in every language, and they show
+where time is still lost:
+
+- **Too few processes outside .NET.** C# and F# runs start more test hosts when the cores stay idle. The other languages stay at
+  half the cores, 2 on the 4 vCPU machine, even when the tests only wait. The Bank's integration tests wait for a simulated
+  database, so with `--concurrency 8` its runs take 74 s instead of 261 s in Rust, 60 s instead of 209 s in Go and 249 s instead of
+  928 s in Python. With 4, the React module takes 218 s instead of 387 s. Set `--concurrency` for such projects. Adding
+  processes by itself, as in .NET, is the next thing to build.
+- **Vitest is behind StrykerJS** even then: 218 s against 154 s on the React module, 56 s against 38 s on the Calculator.
+- **Time limits:** 69 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
+  hit limit does not see them and each waits 5 s.
+
 ## JavaScript test runners
 
 How long the runners added in 1.0.0-preview7 take per phase, from `--timings`: the TypeScript calculator (46 mutants,
