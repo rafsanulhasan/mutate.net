@@ -3,7 +3,7 @@ using MutateNet.Cli;
 
 namespace MutateNet.CSharp.Tests;
 
-/// <summary>--test-filter on the command line and end to end on samples/Calculator.</summary>
+/// <summary>--test-filter on the command line and end to end on tests/fixtures/Calculator.</summary>
 public sealed class TestFilterOptionTests : IDisposable
 {
     private readonly string _output = Path.Combine(Path.GetTempPath(), "mutate-filter-" + Guid.NewGuid().ToString("N"));
@@ -16,7 +16,7 @@ public sealed class TestFilterOptionTests : IDisposable
         }
     }
 
-    private static string Calculator => Path.Combine(RepositoryRoot(), "samples", "Calculator", "Calculator.csproj");
+    private static string Calculator => Path.Combine(RepositoryRoot(), "tests", "fixtures", "Calculator", "Calculator.csproj");
 
     [Theory]
     [InlineData("--test-filter")]

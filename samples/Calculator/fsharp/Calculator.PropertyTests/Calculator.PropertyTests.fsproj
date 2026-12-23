@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ArithmeticProperties.fs" />
+    <Compile Include="StatisticsProperties.fs" />
+    <Compile Include="NumberBasesProperties.fs" />
+    <Compile Include="TokenizerProperties.fs" />
+    <Compile Include="ExpressionProperties.fs" />
+    <Compile Include="CalculatorSessionProperties.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FsCheck.Xunit.v3" Version="3.6.0" />
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Calculator\Calculator.fsproj" />
+  </ItemGroup>
+</Project>

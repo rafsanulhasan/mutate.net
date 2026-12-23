@@ -10,7 +10,7 @@ CsCheck tests found: added the property.* mutators for algebra, equality, metamo
 regression, specification, stateful (--exclude-mutator property.* turns them off).
 ```
 
-`samples/PropertyBased` has a small library with one test of each kind for CsCheck, and the kinds FsCheck has.
+`tests/fixtures/PropertyBased` has a small library with one test of each kind for CsCheck, and the kinds FsCheck has.
 
 ## The same inputs in every run
 

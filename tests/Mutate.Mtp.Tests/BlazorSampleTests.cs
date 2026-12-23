@@ -3,12 +3,12 @@ using MutateNet.CSharp;
 
 namespace MutateNet.Mtp.Tests;
 
-/// <summary>Builds samples/Blazor's bUnit tests, mutates its components (.razor files included) and runs the tests against them.</summary>
+/// <summary>Builds tests/fixtures/Blazor's bUnit tests, mutates its components (.razor files included) and runs the tests against them.</summary>
 public sealed class BlazorSampleFixture : IAsyncLifetime
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-mtp-blazor-").FullName;
 
-    public string Components { get; } = Path.Combine(SampleFixture.FindRepositoryRoot(), "samples", "Blazor", "Shop.Components");
+    public string Components { get; } = Path.Combine(SampleFixture.FindRepositoryRoot(), "tests", "fixtures", "Blazor", "Shop.Components");
 
     public MutationBuildResult Build { get; private set; } = null!;
 

@@ -1,6 +1,6 @@
 # Performance notes
 
-Measured on `samples/Calculator` (1 source file, 14 mutants), Windows x64, .NET 11, 2026-12-19.
+Measured on `tests/fixtures/Calculator` (1 source file, 14 mutants), Windows x64, .NET 11, 2026-12-19.
 Milestone 1 does not run tests yet: these numbers cover load, generate, place and emit.
 
 ## Where the time went (before)
@@ -149,17 +149,18 @@ number of mutants grew by 27%; the time per mutant is the same (21 ms). The numb
 
 A user measured mutate.net at only 1.0 to 1.5 times Stryker.NET's speed on a banking solution (several projects, 322
 tests), against about 2 times on Mutate.Core. Reproduced with a generated solution of the same shape,
-`bench/enterprise/Bank` (checked in; `python3 bench/enterprise/generate.py` writes it again): Domain, Application and Infrastructure class
+`bench/enterprise/Bank`, which has since been replaced by the [Bank sample](../samples/README.md): Domain, Application and Infrastructure class
 libraries with project references, dependency injection, in-memory repositories with simulated latency, records,
 LINQ, async; 147 files, 8,200 lines. Its `Bank.Application.Tests` holds 368 xUnit v3 tests on Microsoft.Testing.Platform:
 unit tests of validators and calculators (well under a millisecond each), service tests on a shared seeded fixture,
 theories, and end-to-end tests of month-end and reporting that take 50 to 400 ms each and cover most of the code.
 
+The Bank sample runs the same way:
+
 ```sh
-python3 bench/enterprise/generate.py
-cd bench/enterprise/Bank
-dotnet mutate --project src/Bank.Application/Bank.Application.csproj \
-  --test-project tests/Bank.Application.Tests/Bank.Application.Tests.csproj --timings
+cd samples/Bank/csharp
+dotnet mutate --project src/Bank.Application -t tests/Bank.Application.UnitTests \
+  -t tests/Bank.Application.IntegrationTests --timings
 ```
 
 ### Where the time went (before)
@@ -451,7 +452,7 @@ shows the start-ups as `host start (architecture)`.
 its output is mutated in place, in the same single build as the `.cs` files. What is added is reading each `.razor` file once and
 matching the generated code to it, one file per core.
 
-On `samples/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
+On `tests/fixtures/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
 
 | Phase | Time |
 | --- | ---: |

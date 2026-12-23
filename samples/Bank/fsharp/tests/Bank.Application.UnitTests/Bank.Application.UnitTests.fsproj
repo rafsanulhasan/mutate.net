@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Savings/SavingsCalculatorTests.fs" />
+    <Compile Include="Savings/SavingsMapperTests.fs" />
+    <Compile Include="Savings/SavingsValidatorTests.fs" />
+    <Compile Include="Checking/CheckingCalculatorTests.fs" />
+    <Compile Include="Checking/CheckingMapperTests.fs" />
+    <Compile Include="Checking/CheckingValidatorTests.fs" />
+    <Compile Include="TermDeposit/TermDepositCalculatorTests.fs" />
+    <Compile Include="TermDeposit/TermDepositMapperTests.fs" />
+    <Compile Include="TermDeposit/TermDepositValidatorTests.fs" />
+    <Compile Include="Rewards/RewardsCalculatorTests.fs" />
+    <Compile Include="Rewards/RewardsMapperTests.fs" />
+    <Compile Include="Rewards/RewardsValidatorTests.fs" />
+    <Compile Include="Mortgage/MortgageCalculatorTests.fs" />
+    <Compile Include="Mortgage/MortgageMapperTests.fs" />
+    <Compile Include="Mortgage/MortgageValidatorTests.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanCalculatorTests.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanMapperTests.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanValidatorTests.fs" />
+    <Compile Include="CarLoan/CarLoanCalculatorTests.fs" />
+    <Compile Include="CarLoan/CarLoanMapperTests.fs" />
+    <Compile Include="CarLoan/CarLoanValidatorTests.fs" />
+    <Compile Include="CreditCard/CreditCardCalculatorTests.fs" />
+    <Compile Include="CreditCard/CreditCardMapperTests.fs" />
+    <Compile Include="CreditCard/CreditCardValidatorTests.fs" />
+    <Compile Include="Payments/PaymentsCalculatorTests.fs" />
+    <Compile Include="Payments/PaymentsMapperTests.fs" />
+    <Compile Include="Payments/PaymentsValidatorTests.fs" />
+    <Compile Include="Fraud/FraudCalculatorTests.fs" />
+    <Compile Include="Fraud/FraudMapperTests.fs" />
+    <Compile Include="Fraud/FraudValidatorTests.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeCalculatorTests.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeMapperTests.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeValidatorTests.fs" />
+    <Compile Include="Compliance/ComplianceCalculatorTests.fs" />
+    <Compile Include="Compliance/ComplianceMapperTests.fs" />
+    <Compile Include="Compliance/ComplianceValidatorTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bank.Application\Bank.Application.fsproj" />
+  </ItemGroup>
+</Project>

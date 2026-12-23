@@ -55,9 +55,9 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 - **Method:** whole runs through `bench/measure_run.py`, from a clean checkout (`git clean -xfd`) so that each run
   includes its own build, median of 5 runs after one warm-up run. CPU and memory are summed over every process
   the run starts.
-- **Projects:** `samples/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
-  (14 files, 1,352 lines, 30 tests) at commit c02987b, and `samples/js-calculator` (Vitest) and
-  `samples/jest-calculator` (Jest), 41 lines and 7 tests each.
+- **Projects:** `tests/fixtures/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
+  (14 files, 1,352 lines, 30 tests) at commit c02987b, and `tests/fixtures/js-calculator` (Vitest) and
+  `tests/fixtures/jest-calculator` (Jest), 41 lines and 7 tests each.
 - **Settings:** mutate.net with `--no-cache --no-result-cache` for C# and `--no-result-cache` for JavaScript;
   Stryker.NET with `--test-runner mtp`; StrykerJS with `coverageAnalysis: perTest` and no checker, in copies of the
   samples with `@stryker-mutator/core` and the runner plugin added. Every other tool ran with its defaults.
@@ -192,7 +192,7 @@ In this table and the next two, "Mutants" and "Mutants tested" still include tim
 
 ### Large solution (preview6)
 
-`bench/enterprise/Bank` is a generated banking-style solution (Domain, Application and Infrastructure projects, 147
+`bench/enterprise/Bank`, since replaced by the [Bank sample](../samples/README.md), was a generated banking-style solution (Domain, Application and Infrastructure projects, 147
 files, 8.2k lines, 368 xUnit v3 tests with shared fixtures, theories, simulated I/O latency and end-to-end tests),
 built to reproduce a user's report that preview5 was only 1.0 to 1.5× faster than Stryker.NET on a real enterprise
 solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stryker.NET: 2 runs).

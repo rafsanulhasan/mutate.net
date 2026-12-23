@@ -1,0 +1,53 @@
+<form [formGroup]="form" (ngSubmit)="submit()">
+  <div class="field">
+    <label for="customer">Customer</label>
+    <select
+      id="customer"
+      formControlName="customerId"
+      aria-describedby="customer-problem"
+      [attr.aria-invalid]="problemOf(form.controls.customerId) !== null"
+    >
+      <option value="">Pick a customer</option>
+      @for (customer of customers(); track customer.id) {
+        <option [value]="customer.id">{{ customer.name }} ({{ customer.segment }})</option>
+      }
+    </select>
+    <span id="customer-problem" class="error">{{ problemOf(form.controls.customerId) }}</span>
+  </div>
+  <div class="field">
+    <label for="kind">Loan</label>
+    <select id="kind" formControlName="kind">
+      @for (choice of products; track choice.kind) {
+        <option [value]="choice.kind">{{ choice.name }}</option>
+      }
+    </select>
+  </div>
+  <div class="field">
+    <label for="amount">Amount in euros</label>
+    <input
+      id="amount"
+      type="number"
+      step="0.01"
+      formControlName="amount"
+      aria-describedby="amount-hint amount-problem"
+      [attr.aria-invalid]="problemOf(form.controls.amount) !== null"
+    />
+    <span id="amount-hint" class="hint">Up to {{ product().maxAmount | money }}</span>
+    <span id="amount-problem" class="error">{{ problemOf(form.controls.amount) }}</span>
+  </div>
+  <div class="field">
+    <label for="term">Term in months</label>
+    <input
+      id="term"
+      type="number"
+      formControlName="termMonths"
+      aria-describedby="term-hint term-problem"
+      [attr.aria-invalid]="problemOf(form.controls.termMonths) !== null"
+    />
+    <span id="term-hint" class="hint">{{ product().minTerm }} to {{ product().maxTerm }}</span>
+    <span id="term-problem" class="error">{{ problemOf(form.controls.termMonths) }}</span>
+  </div>
+  <div class="actions">
+    <button type="submit" [disabled]="busy()">Get a quote</button>
+  </div>
+</form>

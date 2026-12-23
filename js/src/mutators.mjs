@@ -304,9 +304,22 @@ export function statementMutations(path) {
 /** True for the body of a function, if, else, loop, try, catch or finally. */
 function isBodyBlock(path) {
   const { parent, key } = path;
-  if (t.isFunction(parent)) return key === 'body';
+  if (t.isFunction(parent)) return key === 'body' && !setsFieldsAfterSuper(path.parentPath);
   if (t.isIfStatement(parent)) return key === 'consequent' || key === 'alternate';
   if (loopTypes.has(parent.type)) return key === 'body';
   if (t.isTryStatement(parent)) return key === 'block' || key === 'finalizer';
   return t.isCatchClause(parent) && key === 'body';
+}
+
+/**
+ * True for a constructor that calls super() in a class with field initializers or parameter properties. Compilers put
+ * those right after a super() at the top level of the body, and before the whole body when an `if` hides it, which
+ * would break the unmutated code. StrykerJS leaves these bodies out too.
+ */
+function setsFieldsAfterSuper(method) {
+  if (!t.isClassMethod(method.node, { kind: 'constructor' })) return false;
+  const { body, params } = method.node;
+  return body.body.some((s) => t.isExpressionStatement(s) && t.isCallExpression(s.expression) && t.isSuper(s.expression.callee))
+    && (params.some((p) => t.isTSParameterProperty(p))
+      || method.parent.body.some((m) => (t.isClassProperty(m) || t.isClassPrivateProperty(m)) && !m.static && m.value));
 }

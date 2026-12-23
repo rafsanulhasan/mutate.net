@@ -4,8 +4,8 @@ mutate.net mutates Blazor components, `.razor` files included, and runs their [b
 other tests. There is nothing to configure: point it at the project that holds the components.
 
 ```sh
-cd samples/Blazor
-dotnet mutate --project Shop.Components
+cd samples/Bank/csharp
+dotnet mutate --project src/Bank.Operations
 ```
 
 The tests run on Microsoft.Testing.Platform or VSTest as usual. bUnit 2 with xUnit v3 is what was tried; both the .NET 10 and

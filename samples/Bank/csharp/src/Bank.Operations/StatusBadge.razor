@@ -1,0 +1,17 @@
+@switch (Status)
+{
+    case AccountStatus.Open:
+        <span class="badge open">Open</span>
+        break;
+    case AccountStatus.Frozen:
+        <span class="badge frozen" title="No money moves until it is unfrozen">Frozen</span>
+        break;
+    default:
+        <span class="badge closed">Closed</span>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public AccountStatus Status { get; set; }
+}

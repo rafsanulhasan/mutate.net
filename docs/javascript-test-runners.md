@@ -51,6 +51,11 @@ Karma needs a browser: install one, or set `CHROME_BIN`. An Angular project whos
 `ng test` and the project's own builder, with or without a `karma.conf.js`. Angular projects on Vitest use the Angular
 CLI's own setup and have not been tried; `--test-command "npx ng test --watch=false"` is what to try there.
 
+**Give what a template reads an explicit type.** Angular's compiler type-checks templates against the instrumented code, where an
+inferred type can be wider than in yours. A run then stops with "Karma stopped before its browser was ready" and a template
+error such as `TS2532: Object is possibly 'undefined'`. Write `computed<string>(() => ...)` instead of `computed(() => ...)`,
+and type form groups and resources, as [the sample](../samples/Bank/csharp/web/lending) does.
+
 ## Limits
 
 - **Karma:** only the first browser of the config is used. With a framework other than Jasmine or Mocha, every mutant

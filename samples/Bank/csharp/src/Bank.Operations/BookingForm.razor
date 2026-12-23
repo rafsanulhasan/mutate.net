@@ -1,0 +1,53 @@
+<form @onsubmit="Submit" @onsubmit:preventDefault>
+    <label>Amount <input class="value" type="number" step="0.01" @bind="_amount" /></label>
+    <label>Description <input class="description" maxlength="140" @bind="_description" /></label>
+    <label><input class="withdraw" type="checkbox" @bind="_withdraw" /> Withdrawal</label>
+    @if (_error is not null)
+    {
+        <p class="error" role="alert">@_error</p>
+    }
+    <button type="submit" disabled="@_busy">@(_withdraw ? "Withdraw" : "Deposit")</button>
+</form>
+
+@code {
+    private decimal _amount;
+    private string _description = "";
+    private bool _withdraw;
+    private bool _busy;
+    private string? _error;
+
+    [Inject]
+    private AccountService Service { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public Guid AccountId { get; set; }
+
+    /// <summary>Raised with the new balance.</summary>
+    [Parameter]
+    public EventCallback<decimal> OnBooked { get; set; }
+
+    private async Task Submit()
+    {
+        _error = null;
+        if (string.IsNullOrWhiteSpace(_description))
+        {
+            _error = "Describe the booking.";
+            return;
+        }
+
+        _busy = true;
+        Result<decimal> result = _withdraw
+            ? await Service.WithdrawAsync(AccountId, _amount, _description)
+            : await Service.DepositAsync(AccountId, _amount, _description);
+        _busy = false;
+        if (!result.IsSuccess)
+        {
+            _error = result.Errors[0].Message;
+            return;
+        }
+
+        _amount = 0m;
+        _description = "";
+        await OnBooked.InvokeAsync(result.Value);
+    }
+}

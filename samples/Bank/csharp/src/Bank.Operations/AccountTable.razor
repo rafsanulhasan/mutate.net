@@ -1,0 +1,44 @@
+@if (Accounts.Count == 0)
+{
+    <p class="empty">This customer has no open accounts.</p>
+}
+else
+{
+    <table>
+        <thead>
+            <tr><th>Product</th><th>Balance</th><th>Available</th><th>Status</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (AccountSummary account in Accounts)
+            {
+                <tr @key="account.Id" class="@(account.Id == Selected ? "selected" : null)">
+                    <td>@account.Product</td>
+                    <td><Amount Value="account.Balance" Currency="@account.Currency" /></td>
+                    <td><Amount Value="account.Available" Currency="@account.Currency" /></td>
+                    <td><StatusBadge Status="account.Status" /></td>
+                    <td>
+                        <button class="book" disabled="@(account.Status != AccountStatus.Open)" @onclick="() => OnSelect.InvokeAsync(account.Id)">Book</button>
+                        <button class="freeze" @onclick="() => OnToggleFreeze.InvokeAsync(account.Id)">@(account.Status == AccountStatus.Frozen ? "Unfreeze" : "Freeze")</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    <p class="total">@Accounts.Count @(Accounts.Count == 1 ? "account" : "accounts"), @Frozen frozen</p>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<AccountSummary> Accounts { get; set; } = [];
+
+    [Parameter]
+    public Guid? Selected { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnSelect { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid> OnToggleFreeze { get; set; }
+
+    private int Frozen => Accounts.Count(a => a.Status == AccountStatus.Frozen);
+}

@@ -2,7 +2,7 @@
 .SYNOPSIS
   Runs the mutate.net benchmarks and writes bench/results/<date>.json. See docs/benchmarks.md for what each
   scenario measures. Needs: a Release build of the tool (dotnet build -c Release), the Rust engine
-  (cargo build --release in rust/mutate-js-core), and npm ci in samples/js-calculator, samples/jest-calculator and js.
+  (cargo build --release in rust/mutate-js-core), and npm ci in samples/Calculator/typescript and js. The samples in every language: run_sample_benchmarks.py.
 .PARAMETER Runs
   Measured runs per scenario; one warm-up run comes first and is not counted. Medians are reported.
 .PARAMETER Builds
@@ -158,7 +158,7 @@ if ($Builds) {
 # C# through the .NET engine, with both front ends.
 foreach ($front in @(@{ name = 'tool'; exe = $tool }, @{ name = 'app'; exe = $app })) {
     if (-not (Test-Path $front.exe)) { Write-Warning "$($front.exe) not found; skipping"; continue }
-    $calculator = Join-Path $repo 'samples/Calculator'
+    $calculator = Join-Path $repo 'samples/Calculator/csharp/Calculator'
     Invoke-Scenario "csharp-calculator-msbuild-$($front.name)" $front.exe @('run', '--project', 'Calculator.csproj', '--no-cache', '--no-result-cache', '--output', "$scratch/cs") $calculator @{} $toolParse
     Invoke-Scenario "csharp-calculator-cached-$($front.name)" $front.exe @('run', '--project', 'Calculator.csproj', '--no-result-cache', '--output', "$scratch/cs") $calculator @{} $toolParse
     Invoke-Scenario "csharp-calculator-incremental-$($front.name)" $front.exe @('run', '--project', 'Calculator.csproj', '--output', "$scratch/cs") $calculator @{} $toolParse
@@ -168,14 +168,14 @@ foreach ($front in @(@{ name = 'tool'; exe = $tool }, @{ name = 'app'; exe = $ap
 }
 
 # JavaScript/TypeScript through the .NET engine, analysis by Babel or by the Rust engine.
-foreach ($sample in 'js-calculator', 'jest-calculator') {
-    $directory = Join-Path $repo "samples/$sample"
+$directory = Join-Path $repo 'samples/Calculator/typescript'
+foreach ($sample in @('calculator')) {
     Invoke-Scenario "js-$sample-babel" $tool @('run', '--project', '.', '--no-result-cache', '--output', "$scratch/$sample-babel") $directory $noCore $toolParse
     Invoke-Scenario "js-$sample-rust" $tool @('run', '--project', '.', '--no-result-cache', '--output', "$scratch/$sample-rust") $directory $withCore $toolParse
 }
 
 # The engines alone: find, analyze and place every mutant, then serialize the result.
-foreach ($corpus in @(@{ name = 'vitest-dist'; root = $vitestDist }, @{ name = 'js-calculator'; root = (Join-Path $repo 'samples/js-calculator') })) {
+foreach ($corpus in @(@{ name = 'vitest-dist'; root = $vitestDist }, @{ name = 'calculator'; root = (Join-Path $repo 'samples/Calculator/typescript') })) {
     Invoke-Scenario "engine-$($corpus.name)-babel" 'node' @('--trace-gc-nvp', '--expose-gc', (Join-Path $PSScriptRoot 'engine-babel.mjs'), $corpus.root) $repo @{ MUTATE_JS_CORE = $null } $engineParse
     Invoke-Scenario "engine-$($corpus.name)-rust" $core @('instrument', '--root', $corpus.root, '--emit-code') $repo @{ MUTATE_STATS = '1' } $engineParse -Discard
 }

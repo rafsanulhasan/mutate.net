@@ -1,0 +1,11 @@
+<span class="@(Value < 0m ? "amount negative" : "amount")">@Text</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public decimal Value { get; set; }
+
+    [Parameter]
+    public string Currency { get; set; } = Currencies.Default;
+
+    private string Text => new Money(Value, Currency).ToString();
+}

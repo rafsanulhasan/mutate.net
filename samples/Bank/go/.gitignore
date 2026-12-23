@@ -1,0 +1,4 @@
+# Test binaries, coverage and mutation testing output
+*.test
+*.out
+.mutate/

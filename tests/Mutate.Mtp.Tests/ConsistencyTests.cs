@@ -4,7 +4,7 @@ using MutateNet.CSharp;
 namespace MutateNet.Mtp.Tests;
 
 /// <summary>
-/// The same code and tests must give the same verdicts every time, whatever the hosts ran before: samples/Stateful
+/// The same code and tests must give the same verdicts every time, whatever the hosts ran before: tests/fixtures/Stateful
 /// has code and tests that depend on what an earlier test left in the process.
 /// </summary>
 public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFixture<ConsistencyTests.Fixture>
@@ -20,7 +20,7 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
 
         public async ValueTask InitializeAsync()
         {
-            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "samples");
+            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "tests", "fixtures");
             await SampleFixture.RunAsync("dotnet", $"build \"{Path.Combine(samples, "Stateful.Tests", "Stateful.Tests.csproj")}\" -c Release -o \"{Path.Combine(_root, "tests-bin")}\" -nologo -v q");
             MutationBuildResult build = await new CSharpLanguageModule().BuildAsync(
                 new MutationBuildRequest(Path.Combine(samples, "Stateful", "Stateful.csproj"), Path.Combine(_root, "mutated"), MutationFilter.All),

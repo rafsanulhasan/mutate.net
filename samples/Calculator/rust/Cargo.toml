@@ -1,0 +1,12 @@
+[package]
+name = "calculator"
+version = "0.1.0"
+edition = "2024"
+description = "A calculator: expressions, functions, statistics, number bases and a session."
+publish = false
+
+[dependencies]
+
+[lints.clippy]
+# Two plain comparisons read as well as a range here.
+manual_range_contains = "allow"

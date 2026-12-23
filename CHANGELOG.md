@@ -77,6 +77,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   Python code that runs on import.
 - The README, the NuGet page and the installers describe mutate.net as "a fast, cross-platform, polyglot mutation testing
   tool for .NET, JavaScript/TypeScript, Python, Go and Rust".
+- The samples are two applications now, a small Calculator and a large Bank, each in C#, F#, Rust, Go and Python, and in
+  TypeScript: the Calculator on Vitest, the Bank's Angular and React modules next to its Blazor one. Each has unit and
+  integration tests, F# has FsCheck tests too. See [samples/README.md](samples/README.md). The small projects that used to be
+  in `samples/` moved to `tests/fixtures/`, where mutate.net's own tests use them.
+- `bench/run_sample_benchmarks.py` measures both samples in every language, next to each language's own mutation tool.
 - JavaScript/TypeScript: more test and config files are left out of mutation by default: `spec/`,
   `step_definitions/`, `features/support/`, `features/steps/`, `*Spec.*`, `*_test.*`, `*-spec.*`, `*.conf.*`,
   `.mocharc.*` and `cucumber.{js,mjs,cjs}`.
@@ -97,6 +102,13 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- Vitest projects with a browser-like environment (jsdom, happy-dom), such as React with Testing Library: the run stopped with
+  "Cannot find module .../vitest-setup.mjs" when the tool is outside the project.
+- A TypeScript class whose constructor calls `super()` and has parameter properties or field initializers no longer fails without
+  any mutant active. As in StrykerJS, the body of such a constructor is not removed as a whole.
+- Theory rows that share one test id on Microsoft.Testing.Platform (rows of class objects or F# unions, which xUnit v3 cannot
+  tell apart): only the last row counted, so a mutant that an earlier row killed was reported as survived. One failing row
+  now kills the mutant.
 - Architecture tests run against the original assembly. A rule over every type of the assembly saw mutate.net's own
   types and stopped the run ("Tests fail without any mutant active").
 - Without `--test-project`, a project that references the mutated one but holds no tests is no longer run as a test

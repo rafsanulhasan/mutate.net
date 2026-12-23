@@ -3,7 +3,7 @@ using MutateNet.Core;
 namespace MutateNet.Rust.Tests;
 
 /// <summary>
-/// End to end on samples/rust-calculator: mutate-rust-core places the mutants, cargo builds the tests once and the
+/// End to end on tests/fixtures/rust-calculator: mutate-rust-core places the mutants, cargo builds the tests once and the
 /// runner runs the test binaries per mutant. Skipped when cargo or the engine is missing.
 /// </summary>
 public sealed class RustRunnerTests : IDisposable
@@ -237,7 +237,7 @@ public sealed class RustRunnerTests : IDisposable
         {
             if (File.Exists(Path.Combine(directory.FullName, "mutate.net.slnx")))
             {
-                return Path.Combine(directory.FullName, "samples", "rust-calculator");
+                return Path.Combine(directory.FullName, "tests", "fixtures", "rust-calculator");
             }
         }
 

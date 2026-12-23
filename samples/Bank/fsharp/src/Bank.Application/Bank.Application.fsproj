@@ -1,0 +1,64 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="Abstractions.fs" />
+    <Compile Include="Validation.fs" />
+    <Compile Include="Accounts/AccountService.fs" />
+    <Compile Include="Transfers/TransferService.fs" />
+    <Compile Include="Statements/StatementService.fs" />
+    <Compile Include="Customers/CustomerService.fs" />
+    <Compile Include="MonthEnd/MonthEndProcessor.fs" />
+    <Compile Include="Reporting/ReportingService.fs" />
+    <Compile Include="Savings/SavingsCalculator.fs" />
+    <Compile Include="Savings/SavingsValidator.fs" />
+    <Compile Include="Savings/SavingsMapper.fs" />
+    <Compile Include="Savings/SavingsService.fs" />
+    <Compile Include="Checking/CheckingCalculator.fs" />
+    <Compile Include="Checking/CheckingValidator.fs" />
+    <Compile Include="Checking/CheckingMapper.fs" />
+    <Compile Include="Checking/CheckingService.fs" />
+    <Compile Include="TermDeposit/TermDepositCalculator.fs" />
+    <Compile Include="TermDeposit/TermDepositValidator.fs" />
+    <Compile Include="TermDeposit/TermDepositMapper.fs" />
+    <Compile Include="TermDeposit/TermDepositService.fs" />
+    <Compile Include="Rewards/RewardsCalculator.fs" />
+    <Compile Include="Rewards/RewardsValidator.fs" />
+    <Compile Include="Rewards/RewardsMapper.fs" />
+    <Compile Include="Rewards/RewardsService.fs" />
+    <Compile Include="Mortgage/MortgageCalculator.fs" />
+    <Compile Include="Mortgage/MortgageValidator.fs" />
+    <Compile Include="Mortgage/MortgageMapper.fs" />
+    <Compile Include="Mortgage/MortgageService.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanCalculator.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanValidator.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanMapper.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanService.fs" />
+    <Compile Include="CarLoan/CarLoanCalculator.fs" />
+    <Compile Include="CarLoan/CarLoanValidator.fs" />
+    <Compile Include="CarLoan/CarLoanMapper.fs" />
+    <Compile Include="CarLoan/CarLoanService.fs" />
+    <Compile Include="CreditCard/CreditCardCalculator.fs" />
+    <Compile Include="CreditCard/CreditCardValidator.fs" />
+    <Compile Include="CreditCard/CreditCardMapper.fs" />
+    <Compile Include="CreditCard/CreditCardService.fs" />
+    <Compile Include="Payments/PaymentsCalculator.fs" />
+    <Compile Include="Payments/PaymentsValidator.fs" />
+    <Compile Include="Payments/PaymentsMapper.fs" />
+    <Compile Include="Payments/PaymentsService.fs" />
+    <Compile Include="Fraud/FraudCalculator.fs" />
+    <Compile Include="Fraud/FraudValidator.fs" />
+    <Compile Include="Fraud/FraudMapper.fs" />
+    <Compile Include="Fraud/FraudService.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeCalculator.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeValidator.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeMapper.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeService.fs" />
+    <Compile Include="Compliance/ComplianceCalculator.fs" />
+    <Compile Include="Compliance/ComplianceValidator.fs" />
+    <Compile Include="Compliance/ComplianceMapper.fs" />
+    <Compile Include="Compliance/ComplianceService.fs" />
+    <Compile Include="BankServices.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Bank.Domain\Bank.Domain.fsproj" />
+  </ItemGroup>
+</Project>

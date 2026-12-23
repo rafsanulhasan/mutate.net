@@ -1,0 +1,25 @@
+<h2>
+  Your offer <span class="badge tier">{{ offer().tier }}</span>
+</h2>
+@if (offer().manualReview) {
+  <p class="review">An employee reviews this application before the loan can be opened.</p>
+}
+<dl>
+  <div>
+    <dt>Monthly payment</dt>
+    <dd class="payment">{{ payment() | money }}</dd>
+  </div>
+  <div>
+    <dt>Yearly rate</dt>
+    <dd class="rate">{{ offer().rate | percent: '1.2-2' }}</dd>
+  </div>
+  <div>
+    <dt>Loan</dt>
+    <dd class="loan">{{ amount() | money }} over {{ offer().termMonths | term }}</dd>
+  </div>
+  <div>
+    <dt>Total interest</dt>
+    <dd class="interest">{{ totals().interest | money }}</dd>
+  </div>
+</dl>
+<lending-amortization-table [instalments]="instalments()" [totals]="totals()" />

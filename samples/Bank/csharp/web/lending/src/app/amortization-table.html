@@ -1,0 +1,46 @@
+<h3>Repayment schedule</h3>
+<button type="button" class="toggle" [attr.aria-pressed]="showMonths()" (click)="toggleMonths()">
+  Show every month
+</button>
+<table>
+  <thead>
+    <tr>
+      <th scope="col">Period</th>
+      <th scope="col">Payment</th>
+      <th scope="col">Interest</th>
+      <th scope="col">Principal</th>
+      <th scope="col">Remaining</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (year of years(); track year.year) {
+      @if (showMonths()) {
+        @for (line of year.instalments; track line.month) {
+          <tr class="month">
+            <td>Month {{ line.month }}</td>
+            <td class="amount">{{ line.payment | money }}</td>
+            <td class="amount">{{ line.interest | money }}</td>
+            <td class="amount">{{ line.principal | money }}</td>
+            <td class="amount">{{ line.remaining | money }}</td>
+          </tr>
+        }
+      }
+      <tr class="year" [class.subtotal]="showMonths()">
+        <th scope="row">Year {{ year.year }}</th>
+        <td class="amount">{{ year.payment | money }}</td>
+        <td class="amount">{{ year.interest | money }}</td>
+        <td class="amount">{{ year.principal | money }}</td>
+        <td class="amount">{{ year.remaining | money }}</td>
+      </tr>
+    }
+  </tbody>
+  <tfoot>
+    <tr class="total">
+      <th scope="row">Total</th>
+      <td class="amount">{{ totals().payment | money }}</td>
+      <td class="amount">{{ totals().interest | money }}</td>
+      <td class="amount">{{ totals().principal | money }}</td>
+      <td></td>
+    </tr>
+  </tfoot>
+</table>

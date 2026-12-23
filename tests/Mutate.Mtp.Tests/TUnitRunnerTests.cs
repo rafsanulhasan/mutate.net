@@ -3,7 +3,7 @@ using MutateNet.CSharp;
 
 namespace MutateNet.Mtp.Tests;
 
-/// <summary>End to end on samples/TUnit: what TUnit does differently from the other frameworks on Microsoft.Testing.Platform.</summary>
+/// <summary>End to end on tests/fixtures/TUnit: what TUnit does differently from the other frameworks on Microsoft.Testing.Platform.</summary>
 public sealed class TUnitRunnerTests(TUnitRunnerTests.OrdersFixture sample) : IClassFixture<TUnitRunnerTests.OrdersFixture>
 {
     public sealed class OrdersFixture : IAsyncLifetime
@@ -20,7 +20,7 @@ public sealed class TUnitRunnerTests(TUnitRunnerTests.OrdersFixture sample) : IC
 
         public async ValueTask InitializeAsync()
         {
-            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "samples", "TUnit");
+            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "tests", "fixtures", "TUnit");
             await SampleFixture.RunAsync("dotnet", $"build \"{Path.Combine(samples, "Orders.Tests", "Orders.Tests.csproj")}\" -c Release -o \"{Path.GetDirectoryName(TestApplication)}\" -nologo -v q");
             MutationBuildResult result = await new CSharpLanguageModule().BuildAsync(
                 new MutationBuildRequest(Path.Combine(samples, "Orders", "Orders.csproj"), Path.Combine(_root, "mutated"), MutationFilter.All),
