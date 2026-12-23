@@ -32,24 +32,17 @@ internal static partial class MachineLoad
     }
 
     /// <summary>True when more processes could run the machine out of memory.</summary>
-    public static bool MemoryIsShort() => MemoryIsOver(MemoryLimit);
+    public static bool MemoryIsShort() => Memory().IsOver(MemoryLimit);
 
-    /// <summary>True when more than <paramref name="limit"/> (0 to 1) of the machine's memory is in use.</summary>
-    internal static bool MemoryIsOver(double limit)
-    {
-        GCMemoryInfo memory = Memory();
-        return IsOver(limit, memory.MemoryLoadBytes, memory.TotalAvailableMemoryBytes);
-    }
-
-    /// <summary>False when the system does not tell what is <paramref name="available"/> (0).</summary>
-    internal static bool IsOver(double limit, long used, long available) => available > 0 && used > limit * available;
-
-    /// <summary>The machine's memory as it is now.</summary>
-    internal static GCMemoryInfo Memory()
+    /// <summary>The memory of the machine (or of the container) as it is now.</summary>
+    internal static MemoryUse Memory()
     {
         // The figures are those of the last collection; a gen 0 one costs well under a millisecond here.
         GC.Collect(0);
-        return GC.GetGCMemoryInfo(GCKind.Any);
+        GCMemoryInfo memory = GC.GetGCMemoryInfo(GCKind.Any);
+        // In a container the runtime calls only 75% of the limit available, but counts its load against all of it. The
+        // threshold, 90% or more of the limit, is as close to it as the runtime tells.
+        return new MemoryUse(memory.MemoryLoadBytes, Math.Max(memory.TotalAvailableMemoryBytes, memory.HighMemoryLoadThresholdBytes));
     }
 
     /// <summary>Reads the first line of <c>/proc/stat</c>: user, nice, system, idle, iowait, irq, softirq, steal, in 1/100 s.</summary>
@@ -107,6 +100,13 @@ internal static partial class MachineLoad
 
     [LibraryImport("libSystem.dylib")]
     private static partial int host_statistics(uint host, int flavor, ref uint info, ref uint count);
+}
+
+/// <summary>Bytes of memory in use, of how many there are (0 when the system does not tell).</summary>
+internal readonly record struct MemoryUse(long Used, long Total)
+{
+    /// <summary>True when more than <paramref name="limit"/> (0 to 1) of the memory is in use.</summary>
+    public bool IsOver(double limit) => Total > 0 && Used > limit * Total;
 }
 
 /// <summary>Measures from when it is made which share of the <paramref name="cores"/> is busy.</summary>

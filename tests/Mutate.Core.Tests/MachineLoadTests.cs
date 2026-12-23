@@ -127,14 +127,18 @@ public sealed class MachineLoadTests
     [InlineData(750, 1000, false)]
     [InlineData(1, 1000, false)]
     [InlineData(1000, 0, false)]
-    public void Memory_is_over_a_limit_when_more_than_that_share_is_used(long used, long available, bool expected) =>
-        Assert.Equal(expected, MachineLoad.IsOver(0.75, used, available));
+    public void Memory_is_over_a_limit_when_more_than_that_share_is_used(long used, long total, bool expected) =>
+        Assert.Equal(expected, new MemoryUse(used, total).IsOver(0.75));
 
     [Fact]
-    public void The_machine_tells_how_much_of_its_memory_is_used()
+    public void The_memory_there_is_is_the_most_the_runtime_tells_of()
     {
-        Assert.True(MachineLoad.MemoryIsOver(0));
-        Assert.False(MachineLoad.MemoryIsOver(1));
+        MemoryUse memory = MachineLoad.Memory();
+
+        // In a container the first is 75% of the limit, and the second 90% or more; elsewhere the first is all there is.
+        GCMemoryInfo info = GC.GetGCMemoryInfo(GCKind.Any);
+        Assert.Equal(new[] { info.TotalAvailableMemoryBytes, info.HighMemoryLoadThresholdBytes }.Max(), memory.Total);
+        Assert.True(memory.IsOver(0));
     }
 
     [Fact]
@@ -144,7 +148,7 @@ public sealed class MachineLoadTests
         for (int i = 0; i < 20; i++)
         {
             int collections = GC.CollectionCount(0);
-            Assert.InRange(MachineLoad.Memory().TotalAvailableMemoryBytes, 1, long.MaxValue);
+            Assert.InRange(MachineLoad.Memory().Total, 1, long.MaxValue);
             Assert.InRange(GC.CollectionCount(0), collections + 1, int.MaxValue);
         }
     }
