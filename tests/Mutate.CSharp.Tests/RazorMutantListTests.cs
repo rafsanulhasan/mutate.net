@@ -210,4 +210,21 @@ public sealed class RazorMutantListTests
         Assert.All(result.Mutants, m => Assert.Equal(m.Location.StartColumn - 1, m.Location.SpanStart - (razor.LastIndexOf('\n', Math.Max(0, m.Location.SpanStart - 1)) + 1)));
         Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.Mutants.Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}{(m.Status == MutantStatus.Ignored ? " [off]" : "")}")));
     }
+
+    [Fact]
+    public void A_razor_file_is_read_with_its_encoding_or_not_at_all()
+    {
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, "<p>é</p>", System.Text.Encoding.Unicode);
+            Assert.Equal("<p>é</p>", MutateNet.CSharp.Razor.RazorDocument.ReadFile(path)!.ToString());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+
+        Assert.Null(MutateNet.CSharp.Razor.RazorDocument.ReadFile(path));
+    }
 }

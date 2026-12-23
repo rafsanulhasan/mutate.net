@@ -299,4 +299,32 @@ public sealed class ArchitectureListTests : IDisposable
             5 arch.sibling-dependency: public class Another /* uses Sibling.S */; App.Another uses Sibling.S of Sibling, another project it has nothing to do with
             """);
     }
+
+    [Fact]
+    public void Nothing_to_find_gives_no_copies()
+    {
+        CSharpCompilation plain = Compile("Plain", "namespace App { public class A { } }");
+        CSharpCompilation named = Compile("Named", "namespace App { public interface IThing { } }");
+        (int, bool) Generate(CSharpCompilation compilation, params string[] exclude)
+        {
+            var filter = new MutationFilter { Profile = MutatorProfile.Strong, ExcludeMutators = exclude };
+            (List<Mutant> mutants, IAssemblyVariants? variants) = ArchitectureEngine.Generate(
+                compilation, Path.Combine(_directory, compilation.AssemblyName + ".dll"), [], new FileFilter(null, filter), MutatorSelection.For(filter), 1, TestContext.Current.CancellationToken);
+            return (mutants.Count, variants is null);
+        }
+
+        Assert.Equal((0, true), Generate(plain));
+        Assert.Equal((1, false), Generate(named));
+        Assert.Equal((0, true), Generate(named, "arch.*"));
+    }
+
+    [Fact]
+    public void A_file_that_is_no_assembly_has_no_architecture_tests()
+    {
+        string native = Path.Combine(_directory, "native.dll");
+        File.WriteAllText(native, "no assembly");
+
+        Assert.True(ArchitectureTests.Find(native).IsEmpty);
+        Assert.True(ArchitectureTests.Find(Path.Combine(_directory, "missing.dll")).IsEmpty);
+    }
 }
