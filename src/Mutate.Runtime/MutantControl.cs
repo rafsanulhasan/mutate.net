@@ -252,8 +252,7 @@ namespace MutateNet.Runtime.Source
 
         private static int* AttachFromEnvironment()
         {
-            string path = Environment.GetEnvironmentVariable(ControlFileVariable);
-            return string.IsNullOrEmpty(path) ? null : Map(path);
+            return Map(Environment.GetEnvironmentVariable(ControlFileVariable)); // without the variable: no such file
         }
 
         private static int* Map(string path)

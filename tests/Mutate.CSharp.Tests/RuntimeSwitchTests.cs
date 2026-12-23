@@ -5,18 +5,18 @@ using MutateNet.Mtp;
 namespace MutateNet.CSharp.Tests;
 
 /// <summary>
-/// The runtime switch itself (src/Mutate.Runtime), which holds three mutants in this build. Its state is static, so each
-/// test loads a copy of its own.
+/// A copy of the runtime switch itself (src/Mutate.Runtime), which holds three mutants in this build. Its state is static,
+/// so each test loads a copy of its own.
 /// </summary>
-public class RuntimeSwitchTests : IDisposable
+public abstract class RuntimeCopy : IDisposable
 {
-    private const string Namespace = "MutateNet.Runtime.Source.";
+    protected const string Namespace = "MutateNet.Runtime.Source.";
 
-    private readonly string _directory = Directory.CreateTempSubdirectory("mutate-switch-").FullName;
+    protected string Folder { get; } = Directory.CreateTempSubdirectory("mutate-switch-").FullName;
     private readonly AssemblyLoadContext _context = new("switch", isCollectible: true);
     private readonly Assembly _assembly;
 
-    public RuntimeSwitchTests()
+    protected RuntimeCopy()
     {
         _assembly = _context.LoadFromAssemblyPath(Path.Combine(AppContext.BaseDirectory, "Mutate.Runtime.dll"));
         RunnerIsolation.Attach(_assembly);
@@ -26,7 +26,7 @@ public class RuntimeSwitchTests : IDisposable
     {
         _context.Unload();
         GC.SuppressFinalize(this);
-        Directory.Delete(_directory, recursive: true);
+        Directory.Delete(Folder, recursive: true);
     }
 
     protected object? Call(string method, params object?[] arguments)
@@ -43,17 +43,39 @@ public class RuntimeSwitchTests : IDisposable
 
     protected object? Get(string property) => Control.GetProperty(property)!.GetValue(null);
 
-    private Type Control => _assembly.GetType(Namespace + "MutantControl", throwOnError: true)!;
+    protected Type Control => Type("MutantControl");
 
-    private bool Is(int id) => (bool)Call("Is", id)!;
+    protected Type Type(string name) => _assembly.GetType(Namespace + name, throwOnError: true)!;
 
-    private ControlPage Attach(int mutants)
+    protected bool Is(int id) => (bool)Call("Is", id)!;
+
+    protected ControlPage Attach(int mutants)
     {
-        var page = ControlPage.Create(Path.Combine(_directory, $"{mutants}.ctl"), mutants);
+        var page = ControlPage.Create(Path.Combine(Folder, $"{mutants}.ctl"), mutants);
         Assert.True((bool)Call("AttachControlFile", page.Path)!);
         return page;
     }
 
+    protected static void WriteInt(string path, int offset, int value)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        stream.Position = offset;
+        stream.Write(BitConverter.GetBytes(value));
+    }
+
+    protected static int ReadInt(string path, int offset)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        stream.Position = offset;
+        byte[] bytes = new byte[4];
+        stream.ReadExactly(bytes);
+        return BitConverter.ToInt32(bytes);
+    }
+}
+
+/// <summary>Which mutant is active, and what is recorded.</summary>
+public class RuntimeSwitchTests : RuntimeCopy
+{
     [Fact]
     public void Without_a_page_the_switch_keeps_its_own_state()
     {
@@ -153,7 +175,7 @@ public class RuntimeSwitchTests : IDisposable
     public void A_hit_counter_stops_at_the_largest_number()
     {
         string path;
-        using (ControlPage page = ControlPage.Create(Path.Combine(_directory, "full.ctl"), 3))
+        using (ControlPage page = ControlPage.Create(Path.Combine(Folder, "full.ctl"), 3))
         {
             path = page.Path;
         }
@@ -173,11 +195,11 @@ public class RuntimeSwitchTests : IDisposable
     {
         string Page(string name, int mutants, int? length = null, int? magic = null, int? count = null)
         {
-            using (ControlPage.Create(Path.Combine(_directory, name), mutants))
+            using (ControlPage.Create(Path.Combine(Folder, name), mutants))
             {
             }
 
-            string path = Path.Combine(_directory, name);
+            string path = Path.Combine(Folder, name);
             if (magic is { } m)
             {
                 WriteInt(path, 0, m);
@@ -199,11 +221,12 @@ public class RuntimeSwitchTests : IDisposable
 
         bool Attaches(string path) => (bool)Call("AttachControlFile", path)!;
 
-        Assert.False(Attaches(Path.Combine(_directory, "missing")));
-        Assert.False(Attaches(_directory));
+        Assert.False(Attaches(Path.Combine(Folder, "missing")));
+        Assert.False(Attaches(Folder));
         Assert.False(Attaches(Page("magic", 3, magic: 0)));
         Assert.False(Attaches(Page("few", 2)));
         Assert.False(Attaches(Page("empty", 3, length: 0)));
+        Assert.False(Attaches(Page("cut", 3, length: 4096, count: 2000))); // room for 1,016 counters
         Assert.False((bool)Get("IsAttached")!);
         Assert.True(Attaches(Page("enough", 3)));
         Assert.True((bool)Get("IsAttached")!);
@@ -216,31 +239,64 @@ public class RuntimeSwitchTests : IDisposable
     }
 
     [Fact]
+    public void Nothing_is_written_past_the_counters()
+    {
+        string path;
+        using (ControlPage page = ControlPage.Create(Path.Combine(Folder, "longer.ctl"), 5))
+        {
+            path = page.Path;
+        }
+
+        // The file has room for five mutants, and the runner says that there are four.
+        WriteInt(path, 12, 4);
+        WriteInt(path, 32 + (4 * 5), 77);
+        Assert.True((bool)Call("AttachControlFile", path)!);
+
+        Call("StartCoverage");
+        Is(4);
+        Is(5);
+
+        Assert.Equal((1, 77), (ReadInt(path, 32 + (4 * 4)), ReadInt(path, 32 + (4 * 5))));
+    }
+
+    [Fact]
+    public void A_refused_page_is_let_go()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Reads what the process holds from /proc.");
+        string path;
+        using (ControlPage page = ControlPage.Create(Path.Combine(Folder, "refused.ctl"), 2))
+        {
+            path = page.Path;
+        }
+
+        Assert.False((bool)Call("AttachControlFile", path)!);
+
+        Assert.DoesNotContain(Path.GetFileName(Folder) + "/refused.ctl", File.ReadAllText("/proc/self/maps"), StringComparison.Ordinal);
+        Assert.DoesNotContain(Path.GetFileName(Folder) + "/refused.ctl", string.Join('\n', Directory.GetFiles("/proc/self/fd").Select(Target)), StringComparison.Ordinal);
+
+        static string? Target(string descriptor)
+        {
+            try
+            {
+                return new FileInfo(descriptor).LinkTarget;
+            }
+            catch (IOException) // closed since
+            {
+                return null;
+            }
+        }
+    }
+
+    [Fact]
     public void Discard_takes_any_value() =>
         Control.GetMethod("Discard")!.MakeGenericMethod(typeof(string)).Invoke(null, ["x"]);
-
-    private static void WriteInt(string path, int offset, int value)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
-        stream.Position = offset;
-        stream.Write(BitConverter.GetBytes(value));
-    }
-
-    private static int ReadInt(string path, int offset)
-    {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-        stream.Position = offset;
-        byte[] bytes = new byte[4];
-        stream.ReadExactly(bytes);
-        return BitConverter.ToInt32(bytes);
-    }
 
     /// <summary>What the switch reads from the environment when it starts. The variables belong to the whole process.</summary>
     [CollectionDefinition(nameof(EnvironmentVariables), DisableParallelization = true)]
     public sealed class EnvironmentVariables;
 
     [Collection(nameof(EnvironmentVariables))]
-    public sealed class Startup : RuntimeSwitchTests
+    public sealed class Startup : RuntimeCopy
     {
         [Theory]
         [InlineData("2", 2)]
@@ -265,7 +321,7 @@ public class RuntimeSwitchTests : IDisposable
         [Fact]
         public void The_page_is_attached_from_the_start()
         {
-            using ControlPage page = ControlPage.Create(Path.Combine(_directory, "start.ctl"), 3);
+            using ControlPage page = ControlPage.Create(Path.Combine(Folder, "start.ctl"), 3);
             page.ActiveMutant = 1;
 
             With("MUTATE_CONTROL_FILE", page.Path, () => Assert.True((bool)Get("IsAttached")!));

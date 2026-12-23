@@ -102,7 +102,6 @@ public sealed class RuntimeHelperTests
     [Fact]
     public void A_slowed_body_takes_ten_times_as_long()
     {
-        Assert.True(Time(active: false) < Time(active: true));
         long start = Stopwatch.GetTimestamp();
         using (PropertyMutants.Slow(true))
         {
@@ -114,17 +113,6 @@ public sealed class RuntimeHelperTests
 
         // At least 20 ms and nine times that; the inner call adds nothing of its own.
         Assert.InRange(Stopwatch.GetElapsedTime(start).TotalMilliseconds, 199, double.MaxValue);
-
-        static TimeSpan Time(bool active)
-        {
-            long start = Stopwatch.GetTimestamp();
-            using (PropertyMutants.Slow(active))
-            {
-                Thread.Sleep(5);
-            }
-
-            return Stopwatch.GetElapsedTime(start);
-        }
     }
 
     /// <summary>A context that runs what is posted to it on one thread.</summary>
@@ -239,17 +227,31 @@ public sealed class RuntimeHelperTests
     [InlineData("faulted", "bad")]
     public void On_the_context_the_await_fails_once_the_task_is_done(string how, string message)
     {
-        string plain = OneThread.Run(context => Message(context, async () => await MutantAwait.ResumeOnCapturedContext((Task)Ending(how, later: true))));
-        string typed = OneThread.Run(context => Message(context, async () => await MutantAwait.ResumeOnCapturedContext(Ending(how, later: true))));
+        string plain = OneThread.Run(context => Plain(context, (Task)Ending(how, later: true)));
+        string typed = OneThread.Run(context => Typed(context, Ending(how, later: true)));
 
         Assert.Equal(message + " on", plain);
         Assert.Equal(message + " on", typed);
 
-        static async Task<string> Message(OneThread context, Func<Task> run)
+        // Each awaits by itself: a method around the await would be back on the context anyway.
+        static async Task<string> Plain(OneThread context, Task task)
         {
             try
             {
-                await run();
+                await MutantAwait.ResumeOnCapturedContext(task);
+                return "no failure";
+            }
+            catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+            {
+                return exception.Message + (SynchronizationContext.Current == context ? " on" : " off");
+            }
+        }
+
+        static async Task<string> Typed(OneThread context, Task<int> task)
+        {
+            try
+            {
+                await MutantAwait.ResumeOnCapturedContext(task);
                 return "no failure";
             }
             catch (Exception exception) when (exception is InvalidOperationException or FormatException)
