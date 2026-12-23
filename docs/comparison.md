@@ -12,8 +12,8 @@ mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current
 ## Summary
 
 - **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
-  2 min 20 s against 18 min 40 s with Stryker.NET (8.0×). With default settings it is slower than StrykerJS on Vitest and than
-  mutmut on the Python Bank, because it uses only half the cores there; `--concurrency` fixes that for Python.
+  2 min 20 s against 18 min 40 s with Stryker.NET (8.0×). It is faster than mutmut too (1.4× on the Bank), but slower than StrykerJS on
+  Vitest (0.6× and 0.7×).
 - **Only Stryker.NET is a real competitor for C#.** mutate.net preview7 (not published yet) is 5.3× as fast as
   Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 3.9× on Mutate.Core
   (73 s against 282 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
@@ -85,18 +85,17 @@ compile errors; the score is killed ÷ mutants.
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Calculator, C# | Stryker.NET 5.2.0 | 23.4 s | 4 min 20 s | **11.1×** | 562 | 357 | 98.0% | 97.5% |
-| Calculator, TypeScript | StrykerJS 10.2.0 | 87.3 s | 38.4 s | **0.4×** | 652 | 616 | 95.6% | 95.0% |
-| Calculator, Rust | cargo-mutants 27.1.0 | 6.2 s | 2 min 20 s | **22.7×** | 379 | 373 | 96.8% | 96.8% |
-| Calculator, Go | Gremlins 0.9.2 | 0.7 s | 36.0 s | **53.5×** | 223 | 218 | 96.0% | 95.9% |
-| Calculator, Python | mutmut 3.10.0 | 10.4 s | 52.8 s | **5.1×** | 794 | 745 | 95.0% | 94.9% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 62.1 s | 38.4 s | **0.6×** | 654 | 616 | 95.6% | 95.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 6.1 s | 2 min 20 s | **22.9×** | 379 | 373 | 96.8% | 96.8% |
+| Calculator, Go | Gremlins 0.9.2 | 0.8 s | 36.0 s | **44.3×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Python | mutmut 3.10.0 | 10.0 s | 52.8 s | **5.3×** | 794 | 745 | 95.0% | 94.9% |
 | Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 20 s | 18 min 40 s | **8.0×** | 3,457 | 2,550 | 86.4% | 75.6% |
-| Bank, Rust | cargo-mutants 27.1.0 | 4 min 21 s | 17 min 24 s | **4.0×** | 2,204 | 2,017 | 79.8% | 80.7% |
-| Bank, Go | Gremlins 0.9.2 | 3 min 29 s | did not finish |  | 1,678 |  | 80.0% |  |
-| Bank, Python | mutmut 3.10.0 | 15 min 28 s | 5 min 47 s | **0.4×** | 9,176 | 8,247 | 84.8% | 85.4% |
-| Bank, React module | StrykerJS 10.2.0 | 6 min 27 s | 2 min 34 s | **0.4×** | 448 | 368 | 86.2% | 88.6% |
+| Bank, Rust | cargo-mutants 27.1.0 | 68.5 s | 17 min 24 s | **15.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
+| Bank, Go | Gremlins 0.9.2 | 57.1 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Python | mutmut 3.10.0 | 4 min 16 s | 5 min 47 s | **1.4×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, React module | StrykerJS 10.2.0 | 3 min 35 s | 2 min 34 s | **0.7×** | 448 | 368 | 86.2% | 88.6% |
 
-With default settings mutate.net is slower than StrykerJS on Vitest and than mutmut on the Bank. With `--concurrency 8` the Python
-Bank takes 249 s, less than mutmut, and Rust and Go take 74 s and 60 s; React takes 218 s with 4. Killed and
+mutate.net is faster than each language's own tool here, except StrykerJS on Vitest. Killed and
 survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and every test framework are in
 [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
@@ -170,7 +169,7 @@ coverage and its default concurrency.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
-- **The command runner is slower than StrykerJS** because mutate.net runs half the cores' worth of commands at once (2
+- **The command runner is slower than StrykerJS** because preview7 runs half the cores' worth of commands at once (2
   here) and StrykerJS one fewer than the cores (3). `--concurrency 3` makes them level.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.

@@ -66,6 +66,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Changed
 
+- Rust, Go, Python and JavaScript/TypeScript runs add test processes when cores sit idle, as C# and F# runs do: up to twice the
+  cores (at most 24), or one per core for JavaScript/TypeScript. A project whose tests wait for a database or a network runs up to
+  3.8 times as fast. An explicit `--concurrency` is kept as given.
 - **Timeouts, hit limits and compile errors no longer count as mutants.** The total is killed + survived + not covered, the
   score is killed ÷ that total, and every reporter, the dashboard and `--format json` show the rest as counts of their own
   (`notCounted` in JSON and TOON). Scores differ from earlier versions, where a timeout counted as detected: check your

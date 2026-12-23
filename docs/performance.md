@@ -198,7 +198,8 @@ unit tests keep the cores busy.
   the hosts kept the machine (their processes' CPU time over the pass's wall time); when they left cores idle, the
   mutant phase runs more hosts, cores × busy-share inverted, up to twice the cores (at most 24). The run prints
   the decision ("the hosts kept 72% of the cores busy in the coverage pass: running 6 at once instead of 4"). An
-  explicit `--concurrency` or `"concurrency"` is kept as given. Other languages keep half the cores.
+  explicit `--concurrency` or `"concurrency"` is kept as given. The other languages add processes
+  [while the mutants run](#what-the-bank-and-the-calculator-show).
 - **The stale-update fix.** Each run owns its results and callback; an update reads its run once, under the lock,
   and an update for a finished run is dropped.
 - **`--timings`** (`"timings": true`) prints where the time went, and the JSON report's `phases` always carry the
@@ -331,13 +332,16 @@ What makes a preview7 run take longer than a preview6 one is work it did not do 
 The [two samples](benchmarks.md#the-two-samples-in-every-language) are the first projects measured in every language, and they show
 where time is still lost:
 
-- **Too few processes outside .NET.** C# and F# runs start more test hosts when the cores stay idle. The other languages stay at
-  half the cores, 2 on the 4 vCPU machine, even when the tests only wait. The Bank's integration tests wait for a simulated
-  database, so with `--concurrency 8` its runs take 74 s instead of 261 s in Rust, 60 s instead of 209 s in Go and 249 s instead of
-  928 s in Python. With 4, the React module takes 218 s instead of 387 s. Set `--concurrency` for such projects. Adding
-  processes by itself, as in .NET, is the next thing to build.
-- **Vitest is behind StrykerJS** even then: 218 s against 154 s on the React module, 56 s against 38 s on the Calculator.
-- **Time limits:** 69 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
+- **Too few processes outside .NET (fixed).** C# and F# runs start more test hosts when the coverage pass leaves cores idle. The
+  other languages stayed at half the cores, 2 on the 4 vCPU machine, even when the tests only waited. Their coverage pass runs in
+  one process and says nothing about it, so they now look at the machine's cores every second while mutants run. When less than
+  85% of them were busy, the run adds as many processes as would fill them, at most twice as many as before, up to twice the
+  cores (at most 24), or one per core for JavaScript/TypeScript, whose processes take a core and up to a gigabyte each. Nothing is
+  added when memory is over 70% full or when `--concurrency` is given. The run prints it: "23% of the cores were busy: running 4 at
+  once from here on". The Bank takes 69 s instead of 261 s in Rust, 57 s instead of 209 s in Go, 256 s instead of 928 s in Python
+  and 215 s instead of 387 s for the React module.
+- **Vitest is still behind StrykerJS:** 215 s against 154 s on the React module, 62 s against 38 s on the Calculator.
+- **Time limits:** 67 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
   hit limit does not see them and each waits 5 s.
 
 ## JavaScript test runners
@@ -367,8 +371,8 @@ warm-up, 2026-12-22. Next to StrykerJS they are in
 
 ### Tuning
 
-- `--concurrency` defaults to half the logical cores for JavaScript, and unlike for C# it is not raised automatically.
-  With the command runner on 4 cores, `--concurrency 3` cut the run from 19.0 s to 14.9 s.
+- JavaScript starts with a process per two logical cores and gets more, up to one per core, when cores sit idle. Before that
+  change, with the command runner on 4 cores, `--concurrency 3` cut the run from 19.0 s to 14.9 s.
 - `--test-node-args "--import tsx"` applies to every test process. With Tap a slow loader is paid for in each one.
 
 ### What is left

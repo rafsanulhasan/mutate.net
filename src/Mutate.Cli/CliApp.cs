@@ -224,8 +224,8 @@ public static class CliApp
                                         and counts a mutant reached when its statement ran; switch records each
                                         mutant's own switch, exact but slower; older Pythons always use switch).
               --concurrency <n>         Test hosts running mutants at once (default: C# and F#: one per logical core, at
-                                        most 16, raised up to twice the cores (at most 24) when the coverage pass
-                                        finds the hosts leaving cores idle; other languages: half the cores).
+                                        most 16; other languages: half the cores. Raised when cores stay idle, up to
+                                        twice the cores, at most 24, or one per core for JavaScript/TypeScript).
               --test-stages <n>         Split a mutant's covering tests, fastest first, into up to n run requests;
                                         the slower ones run only when the faster ones killed nothing (default: 3;
                                         1: one request). See docs/performance.md.
@@ -692,7 +692,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true), AutoMaxConcurrency(csharp: true)) is not { } solutionOptions)
+            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true), AutoMaxConcurrency()) is not { } solutionOptions)
             {
                 error.WriteLine(solutionOptionsError);
                 return UsageError;
@@ -747,7 +747,7 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsCSharp(project)), AutoMaxConcurrency(IsCSharp(project))) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsCSharp(project)), AutoMaxConcurrency()) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
@@ -1030,8 +1030,12 @@ public static class CliApp
                 ConfirmKills = schedulerOptions.ConfirmKills,
                 MaxTestStages = schedulerOptions.MaxTestStages,
                 Timings = schedulerOptions.Timings,
-                // Only the C# runner grows its pool for automatic concurrency.
-                MaxConcurrency = module is CSharpLanguageModule or FSharpLanguageModule ? schedulerOptions.MaxConcurrency : null,
+                MaxConcurrency = module is JavaScriptLanguageModule && schedulerOptions.MaxConcurrency is { } most
+                    // A warm Node.js process or browser takes a core and up to a gigabyte: no more than one per core.
+                    ? Math.Min(most, Environment.ProcessorCount)
+                    : schedulerOptions.MaxConcurrency,
+                // .NET's coverage pass runs on every host and tells how busy they are; the others' runs in one process.
+                AddWhenIdle = module is not (CSharpLanguageModule or FSharpLanguageModule),
                 Cache = cache,
                 InScope = inScope,
                 OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -1248,17 +1252,17 @@ public static class CliApp
     /// <summary>Resolves the shared run options; null, with the reason, when one is invalid.</summary>
     /// <summary>
     /// The default number of test hosts. C# (MTP) hosts spend much of each request waiting (on the request round trip,
-    /// on test fixtures, on I/O the tests do), so they start at one per logical core, at most 16; other languages keep
-    /// half the logical cores. See docs/performance.md.
+    /// on test fixtures, on I/O the tests do), so they start at one per logical core, at most 16; other languages start
+    /// at half the logical cores. See docs/performance.md.
     /// </summary>
     internal static int DefaultConcurrency(bool csharp) =>
         csharp ? Math.Clamp(Environment.ProcessorCount, 1, 16) : Math.Max(1, Environment.ProcessorCount / 2);
 
     /// <summary>
-    /// How far automatic concurrency may raise the hosts of a C# run when the coverage pass finds them leaving cores
-    /// idle: twice the logical cores, at most 24. Null for other languages (no automatic concurrency).
+    /// How far automatic concurrency may raise the test processes when cores stay idle, in the coverage pass (C# and F#)
+    /// or while the mutants run (the other languages): twice the logical cores, at most 24.
     /// </summary>
-    internal static int? AutoMaxConcurrency(bool csharp) => csharp ? Math.Clamp(Environment.ProcessorCount * 2, 1, 24) : null;
+    internal static int AutoMaxConcurrency() => Math.Clamp(Environment.ProcessorCount * 2, 1, 24);
 
     // C# and F# projects run on warm MTP hosts, which get one per core and the automatic raise.
     private static bool IsCSharp(string project) =>
@@ -1807,6 +1811,7 @@ public static class CliApp
                     .SelectMany(value => value.Split(' ', StringSplitOptions.RemoveEmptyEntries)),
             ],
             Concurrency = options.Concurrency,
+            MaxConcurrency = options.MaxConcurrency,
         });
 
     private static async Task<SchedulerResult> TestMutantsAsync(
@@ -1822,6 +1827,12 @@ public static class CliApp
         long mutantsStart = 0;
         var progress = new SyncProgress<SchedulerProgress>(p =>
         {
+            if (p.BusyCores is not null)
+            {
+                steps.Line(AutoConcurrencyLine(p, options.Concurrency)!);
+                return;
+            }
+
             if (p.Last is null)
             {
                 // The coverage pass is over; the time left is estimated from here.
@@ -1850,7 +1861,9 @@ public static class CliApp
 
     /// <summary>The line that says automatic concurrency raised the hosts, or null when it did not.</summary>
     internal static string? AutoConcurrencyLine(SchedulerProgress start, int configured) =>
-        start.Concurrency > configured && start.HostCpuUtilization is { } used
+        start.BusyCores is { } busy
+            ? string.Create(CultureInfo.InvariantCulture, $"  {busy * 100:F0}% of the cores were busy: running {start.Concurrency} at once from here on (--concurrency fixes the number)")
+        : start.Concurrency > configured && start.HostCpuUtilization is { } used
             ? string.Create(CultureInfo.InvariantCulture, $"  the hosts kept {used * 100:F0}% of the cores busy in the coverage pass: running {start.Concurrency} at once instead of {configured} (--concurrency fixes the number)")
             : null;
 

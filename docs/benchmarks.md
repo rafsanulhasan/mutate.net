@@ -58,8 +58,9 @@ Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores /
 
 Two applications, the same in every language: a small [Calculator](../samples/Calculator) and a large
 [Bank](../samples/Bank), described in [samples/README.md](../samples/README.md). Measured on 2026-12-23 with a Release build of
-the code after preview7, on one cloud container (4 vCPUs, 15 GB, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24, rustc
-1.100.1, Go 1.27.5, Python 3.13 with pytest 9.1), one run at a time and without cached results. The Runs column says how
+the code after preview7; the rows of Rust, Go, Python and TypeScript include the later change that adds processes (below). On one
+cloud container (4 vCPUs, 15 GB, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24, rustc 1.100.1, Go 1.27.5, Python 3.13 with
+pytest 9.1), one run at a time and without cached results. The Runs column says how
 many runs a time is the median of; mutate.net's Calculator runs had a warm-up run first, the others did not.
 
 **Mutants is killed + survived + no coverage, and the score is killed ÷ mutants.** Timeouts, hit limits, compile errors and
@@ -74,13 +75,13 @@ report an endless loop as a timeout.
 | C# | Stryker.NET 5.2.0 | 1 | 357 | 348 | 9 | 0 | 97.5% | 14 | n/a | 20 | 5 | 4 min 20 s | 723 s | 4.40 GB |  |
 | F# | **mutate.net** | 3 | 481 | 463 | 18 | 0 | 96.3% | 5 | 15 | 0 | 7 | **26.3 s** | 69 s | 2.75 GB |  |
 | F#, with FsCheck | **mutate.net** | 3 | 483 | 469 | 14 | 0 | 97.1% | 7 | 11 | 0 | 7 | **37.1 s** | 113 s | 3.70 GB |  |
-| TypeScript, Vitest | **mutate.net** | 3 | 652 | 623 | 29 | 0 | 95.6% | 14 | 55 | 0 | 0 | **87.3 s** | 187 s | 3.50 GB | **0.4×** |
+| TypeScript, Vitest | **mutate.net** | 3 | 654 | 625 | 29 | 0 | 95.6% | 14 | 53 | 0 | 0 | **62.1 s** | 221 s | 5.07 GB | **0.6×** |
 | TypeScript, Vitest | StrykerJS 10.2.0 | 1 | 616 | 585 | 31 | 0 | 95.0% | 38 | n/a | n/a | 0 | 38.4 s | 138 s | 2.12 GB |  |
-| Rust | **mutate.net** | 3 | 379 | 367 | 11 | 1 | 96.8% | 2 | 15 | 5 | 0 | **6.2 s** | 13 s | 0.33 GB | **22.7×** |
+| Rust | **mutate.net** | 3 | 379 | 367 | 11 | 1 | 96.8% | 2 | 15 | 5 | 0 | **6.1 s** | 13 s | 0.32 GB | **22.9×** |
 | Rust | cargo-mutants 27.1.0 | 1 | 373 | 361 | 12 | 0 | 96.8% | 13 | n/a | 4 | n/a | 2 min 20 s | 505 s | 13.43 GB |  |
-| Go | **mutate.net** | 3 | 223 | 214 | 9 | 0 | 96.0% | 0 | 9 | 0 | 0 | **0.7 s** | 1 s | 0.09 GB | **53.5×** |
+| Go | **mutate.net** | 3 | 223 | 214 | 9 | 0 | 96.0% | 0 | 9 | 0 | 0 | **0.8 s** | 1 s | 0.09 GB | **44.3×** |
 | Go | Gremlins 0.9.2 | 1 | 218 | 209 | 9 | 0 | 95.9% | 0 | n/a | 0 | n/a | 36.0 s | 134 s | 5.33 GB |  |
-| Python | **mutate.net** | 3 | 794 | 754 | 30 | 10 | 95.0% | 1 | 11 | 0 | 0 | **10.4 s** | 20 s | 0.20 GB | **5.1×** |
+| Python | **mutate.net** | 3 | 794 | 754 | 30 | 10 | 95.0% | 1 | 11 | 0 | 0 | **10.0 s** | 25 s | 0.25 GB | **5.3×** |
 | Python | mutmut 3.10.0 | 1 | 745 | 707 | 38 | 0 | 94.9% | 10 | n/a | n/a | n/a | 52.8 s | 195 s | 2.72 GB |  |
 
 ### Bank, with unit and integration tests
@@ -98,35 +99,40 @@ Bank are three runs.
 | F#, `Bank.Application` | **mutate.net** | 1 | 2,939 | 2,406 | 483 | 50 | 81.9% | 0 | 0 | 0 | 0 | **2 min 00 s** | 259 s | 4.58 GB |  |
 | F#, `Bank.Domain` | **mutate.net** | 1 | 750 | 542 | 141 | 67 | 72.3% | 0 | 0 | 0 | 0 | **70.3 s** | 199 s | 5.05 GB |  |
 | F#, `Bank.Infrastructure` | **mutate.net** | 1 | 46 | 27 | 16 | 3 | 58.7% | 0 | 0 | 0 | 0 | **18.0 s** | 50 s | 2.71 GB |  |
-| Rust | **mutate.net** | 1 | 2,204 | 1,758 | 358 | 88 | 79.8% | 0 | 0 | 163 | 0 | **4 min 21 s** | 59 s | 0.64 GB | **4.0×** |
+| Rust | **mutate.net** | 1 | 2,204 | 1,758 | 358 | 88 | 79.8% | 0 | 0 | 163 | 0 | **68.5 s** | 47 s | 0.51 GB | **15.2×** |
 | Rust | cargo-mutants 27.1.0 | 1 | 2,017 | 1,627 | 390 | 0 | 80.7% | 0 | n/a | 207 | n/a | 17 min 24 s | 3,173 s | 1.67 GB |  |
-| Go | **mutate.net** | 1 | 1,678 | 1,342 | 298 | 38 | 80.0% | 0 | 14 | 1 | 0 | **3 min 29 s** | 53 s | 0.35 GB |  |
+| Go | **mutate.net** | 1 | 1,678 | 1,342 | 298 | 38 | 80.0% | 0 | 14 | 1 | 0 | **57.1 s** | 41 s | 0.37 GB |  |
 | Go | Gremlins 0.9.2 | 1 | | | | | | | | | stopped after 90 s, out of memory | 326 s | 13.36 GB |  |
-| Python | **mutate.net** | 1 | 9,176 | 7,785 | 1,198 | 193 | 84.8% | 0 | 0 | 0 | 0 | **15 min 28 s** | 536 s | 0.49 GB | **0.4×** |
+| Python | **mutate.net** | 1 | 9,176 | 7,786 | 1,197 | 193 | 84.9% | 0 | 0 | 0 | 0 | **4 min 16 s** | 549 s | 0.83 GB | **1.4×** |
 | Python | mutmut 3.10.0 | 1 | 8,247 | 7,046 | 1,117 | 84 | 85.4% | 0 | n/a | n/a | n/a | 5 min 47 s | 638 s | 0.62 GB |  |
-| React module, Vitest | **mutate.net** | 1 | 448 | 386 | 57 | 5 | 86.2% | 0 | 0 | 0 | 0 | **6 min 27 s** | 657 s | 0.75 GB | **0.4×** |
+| React module, Vitest | **mutate.net** | 1 | 448 | 386 | 57 | 5 | 86.2% | 0 | 0 | 0 | 0 | **3 min 35 s** | 612 s | 1.36 GB | **0.7×** |
 | React module, Vitest | StrykerJS 10.2.0 | 1 | 368 | 326 | 38 | 4 | 88.6% | 0 | n/a | n/a | 2 | 2 min 34 s | 419 s | 1.24 GB |  |
-| Angular module, Karma | **mutate.net** | 1 | 266 | 262 | 2 | 2 | 98.5% | 0 | 2 | 0 | 0 | **38.2 s** | 111 s | 4.40 GB |  |
+| Angular module, Karma | **mutate.net** | 1 | 266 | 262 | 2 | 2 | 98.5% | 0 | 2 | 0 | 0 | **38.3 s** | 126 s | 6.19 GB |  |
 
-- **With default settings the Python Bank and both Vitest projects take 2.3 to 2.7 times as long** as
-  with the other tool. The
-  number of processes, below, explains it for Python and part of it for Vitest.
-- **The TypeScript Calculator** has 69 mutants that never end, against StrykerJS's 38, and 14 of them wait out the 5 s time limit.
+- **Slower than the other tool on Vitest:** StrykerJS takes 0.7× the time on the React module and 0.6× on the TypeScript Calculator.
+  The Calculator has 67 mutants that never end, against StrykerJS's 38, and 14 of them wait out the 5 s time limit.
 - **Gremlins did not finish the Bank:** the machine ran out of memory (15 GB) after 90 s and the run was killed.
 - **cargo-mutants has no coverage pass,** so mutants that no test reaches count as survived there.
 - The C# Calculator was tested by Stryker.NET at its default mutation level, which makes fewer mutants.
 
-**More processes help when tests wait.** Outside .NET, mutate.net tests with half as many processes as there are cores, 2 here,
-and does not add more when the cores stay idle, as it does for C# and F#. One run each with a higher `--concurrency`, with the
-same verdicts except 2 to 4 mutants in the Python and TypeScript runs:
+**Processes are added when tests wait.** Outside .NET, mutate.net starts with half as many processes as there are cores, 2 here. It then
+looks at the cores every second and adds processes when they sit idle, up to twice the cores, or one per core for
+JavaScript/TypeScript. The rows of Rust, Go, Python and TypeScript above are with this change. Before it, the same code took:
 
-| Project | Default (2) | `--concurrency 4` | `--concurrency 8` | The other tool |
+| Project | Always 2 processes | Added when cores sit idle | Peak memory, before | After |
 | --- | ---: | ---: | ---: | ---: |
-| Bank, Rust | 261 s |  | **74 s** | 1,044 s |
-| Bank, Go | 209 s |  | **60 s** | did not finish |
-| Bank, Python | 928 s | 460 s | **249 s** | 347 s |
-| Bank, React module | 387 s | **218 s** |  | 154 s |
-| Calculator, TypeScript | 87 s | **56 s** |  | 38 s |
+| Bank, Rust | 261 s | 69 s | 0.64 GB | 0.51 GB |
+| Bank, Go | 209 s | 57 s | 0.35 GB | 0.37 GB |
+| Bank, Python | 928 s | 256 s | 0.49 GB | 0.83 GB |
+| Bank, React module | 387 s | 215 s | 0.75 GB | 1.36 GB |
+| Bank, Angular module | 38 s | 38 s | 4.40 GB | 6.19 GB |
+| Calculator, TypeScript | 87 s | 62 s | 3.50 GB | 5.07 GB |
+| Calculator, Rust | 6.2 s | 6.1 s | 0.33 GB | 0.32 GB |
+| Calculator, Go | 0.7 s | 0.8 s | 0.09 GB | 0.09 GB |
+| Calculator, Python | 10.4 s | 10.0 s | 0.20 GB | 0.25 GB |
+
+The verdicts are the same, except for 1 of 9,176 mutants in the Python Bank and a few endless mutants of the TypeScript and Python
+Calculators, which vary between runs anyway.
 
 ### What the integration tests kill
 
@@ -138,7 +144,7 @@ runs. The rows with FsCheck start from unit and integration tests and add the pr
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Calculator, C# | 476 | 22 | 52 | 86.5% | 551 | 11 | 0 | **98.0%** | 12 of 22 | 51 of 52 |
 | Calculator, F# | 405 | 26 | 48 | 84.6% | 463 | 18 | 0 | **96.3%** | 8 of 26 | 48 of 48 |
-| Calculator, TypeScript | 527 | 38 | 82 | 81.5% | 623 | 29 | 0 | **95.6%** | 10 of 38 | 80 of 82 |
+| Calculator, TypeScript | 527 | 38 | 82 | 81.5% | 625 | 29 | 0 | **95.6%** | 10 of 38 | 80 of 82 |
 | Calculator, Rust | 327 | 10 | 42 | 86.3% | 367 | 11 | 1 | **96.8%** | 0 of 10 | 39 of 42 |
 | Calculator, Go | 195 | 9 | 19 | 87.4% | 214 | 9 | 0 | **96.0%** | 1 of 9 | 18 of 19 |
 | Calculator, Python | 660 | 51 | 83 | 83.1% | 754 | 30 | 10 | **95.0%** | 23 of 51 | 71 of 83 |
@@ -149,7 +155,7 @@ runs. The rows with FsCheck start from unit and integration tests and add the pr
 | Bank, F# `Bank.Domain` | 478 | 139 | 133 | 63.7% | 542 | 141 | 67 | **72.3%** | 22 of 139 | 42 of 133 |
 | Bank, Rust | 1,098 | 291 | 814 | 49.8% | 1,758 | 358 | 88 | **79.8%** | 64 of 291 | 595 of 814 |
 | Bank, Go | 744 | 195 | 739 | 44.3% | 1,342 | 298 | 38 | **80.0%** | 43 of 195 | 555 of 739 |
-| Bank, Python | 3,082 | 919 | 5,175 | 33.6% | 7,785 | 1,198 | 193 | **84.8%** | 350 of 919 | 4,353 of 5,175 |
+| Bank, Python | 3,082 | 919 | 5,175 | 33.6% | 7,786 | 1,197 | 193 | **84.9%** | 350 of 919 | 4,354 of 5,175 |
 | Bank, React module | 179 | 13 | 256 | 40.0% | 386 | 57 | 5 | **86.2%** | 1 of 13 | 206 of 256 |
 | Bank, Angular module | 202 | 0 | 64 | 75.9% | 262 | 2 | 2 | **98.5%** | 0 of 0 | 60 of 64 |
 | Bank, F# `Bank.Application`, integration then FsCheck | 2,406 | 483 | 50 | 81.9% | 2,476 | 425 | 38 | **84.2%** | 60 of 483 | 10 of 50 |
@@ -165,7 +171,7 @@ The ports have the same modules, rules and tests, so the difference is what each
 | --- | ---: | ---: | ---: | ---: |
 | C# | 562 | 100% | 4,208 | 100% |
 | F# | 481 | 86% | 3,735 | 89% |
-| TypeScript | 652 | 116% |  |  |
+| TypeScript | 654 | 116% |  |  |
 | Rust | 379 | 67% | 2,204 | 52% |
 | Go | 223 | 40% | 1,678 | 40% |
 | Python | 794 | 141% | 9,176 | 218% |
@@ -206,7 +212,8 @@ The ports have the same modules, rules and tests, so the difference is what each
 
 Reproduce with `python3 bench/run_sample_benchmarks.py --results results.jsonl --runs 3`, then
 `python3 bench/summarize_results.py results.jsonl --markdown`. Every run is in
-[2026-12-23-samples.jsonl](../bench/results/2026-12-23-samples.jsonl), the runs with a higher `--concurrency` and with each kind
+[2026-12-23-samples.jsonl](../bench/results/2026-12-23-samples.jsonl), those with processes added in
+[2026-12-23-samples-idle.jsonl](../bench/results/2026-12-23-samples-idle.jsonl), and those with a fixed `--concurrency` or each kind
 of .NET test in [2026-12-23-samples-extra.jsonl](../bench/results/2026-12-23-samples-extra.jsonl).
 
 ## 1.0.0-preview7, every feature together
@@ -284,7 +291,7 @@ The same TypeScript calculator with 7 tests for every runner.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
-- **The command runner is slower than StrykerJS** because mutate.net runs half the cores' worth of commands at once (2
+- **The command runner is slower than StrykerJS** because preview7 runs half the cores' worth of commands at once (2
   here) and StrykerJS one fewer than the cores (3). `--concurrency 3` makes them level.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.

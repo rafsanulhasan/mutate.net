@@ -4,6 +4,8 @@
     <RootNamespace>MutateNet.Core</RootNamespace>
     <Description>Language-neutral core of mutate.net: mutants, keys, outcomes, scores and the report model.</Description>
     <IsAotCompatible>true</IsAotCompatible>
+    <!-- MachineLoad reads the cores' busy time from the system. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="System.IO.Hashing" />

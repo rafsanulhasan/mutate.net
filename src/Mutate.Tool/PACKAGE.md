@@ -246,18 +246,18 @@ tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered)
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Calculator, C# | Stryker.NET 5.2.0 | 23.4 s | 4 min 20 s | **11.1×** | 562 | 357 | 98.0% | 97.5% |
-| Calculator, TypeScript | StrykerJS 10.2.0 | 87.3 s | 38.4 s | **0.4×** | 652 | 616 | 95.6% | 95.0% |
-| Calculator, Rust | cargo-mutants 27.1.0 | 6.2 s | 2 min 20 s | **22.7×** | 379 | 373 | 96.8% | 96.8% |
-| Calculator, Go | Gremlins 0.9.2 | 0.7 s | 36.0 s | **53.5×** | 223 | 218 | 96.0% | 95.9% |
-| Calculator, Python | mutmut 3.10.0 | 10.4 s | 52.8 s | **5.1×** | 794 | 745 | 95.0% | 94.9% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 62.1 s | 38.4 s | **0.6×** | 654 | 616 | 95.6% | 95.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 6.1 s | 2 min 20 s | **22.9×** | 379 | 373 | 96.8% | 96.8% |
+| Calculator, Go | Gremlins 0.9.2 | 0.8 s | 36.0 s | **44.3×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Python | mutmut 3.10.0 | 10.0 s | 52.8 s | **5.3×** | 794 | 745 | 95.0% | 94.9% |
 | Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 20 s | 18 min 40 s | **8.0×** | 3,457 | 2,550 | 86.4% | 75.6% |
-| Bank, Rust | cargo-mutants 27.1.0 | 4 min 21 s | 17 min 24 s | **4.0×** | 2,204 | 2,017 | 79.8% | 80.7% |
-| Bank, Go | Gremlins 0.9.2 | 3 min 29 s | did not finish |  | 1,678 |  | 80.0% |  |
-| Bank, Python | mutmut 3.10.0 | 15 min 28 s | 5 min 47 s | **0.4×** | 9,176 | 8,247 | 84.8% | 85.4% |
-| Bank, React module | StrykerJS 10.2.0 | 6 min 27 s | 2 min 34 s | **0.4×** | 448 | 368 | 86.2% | 88.6% |
+| Bank, Rust | cargo-mutants 27.1.0 | 68.5 s | 17 min 24 s | **15.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
+| Bank, Go | Gremlins 0.9.2 | 57.1 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Python | mutmut 3.10.0 | 4 min 16 s | 5 min 47 s | **1.4×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, React module | StrykerJS 10.2.0 | 3 min 35 s | 2 min 34 s | **0.7×** | 448 | 368 | 86.2% | 88.6% |
 
-Outside .NET, set `--concurrency` when your tests wait for a database or a network: with 8, the Bank takes 74 s in Rust and 249 s
-in Python.
+mutate.net starts more test processes by itself when the cores sit idle, for example because tests wait for a database.
+`--concurrency` fixes the number.
 
 Results differ by machine and project. On a 4 vCPU Linux container preview7 is 5.3× as
 fast as Stryker.NET on a banking-style project with 368 tests and 3.9× on Mutate.Core; next to StrykerJS it is level on
