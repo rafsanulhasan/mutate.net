@@ -547,7 +547,7 @@ public static class StrykerConfig
         candidates = null;
         foreach (IEnumerable<string> source in ProjectSources(referenced, solution, baseDirectory))
         {
-            List<string> matches = [.. source.Where(p => ContainsName(Relative(baseDirectory, p), name) || PathEndsWith(p, name)).Distinct(StringComparer.OrdinalIgnoreCase)];
+            List<string> matches = [.. source.Where(p => Relative(baseDirectory, p).Contains(name.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase) || PathEndsWith(p, name)).Distinct(StringComparer.OrdinalIgnoreCase)];
             if (matches is [string match])
             {
                 return match;
@@ -584,9 +584,6 @@ public static class StrykerConfig
 
         yield return ProjectsUnder(baseDirectory, depth: 5);
     }
-
-    private static bool ContainsName(string path, string name) =>
-        path.Replace('\\', '/').Contains(name.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
     private static IEnumerable<string> ProjectsUnder(string directory, int depth)
     {

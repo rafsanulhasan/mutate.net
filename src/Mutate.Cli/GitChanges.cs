@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using MutateNet.Core;
 
 namespace MutateNet.Cli;
 
@@ -14,7 +15,7 @@ internal static class GitChanges
         // Diffing the ref against the working tree covers commits since the ref and uncommitted edits alike.
         string diff = await GitAsync(root, ["diff", "--name-only", "--no-renames", "-z", gitRef, "--"], cancellationToken).ConfigureAwait(false);
         string untracked = await GitAsync(root, ["ls-files", "--others", "--exclude-standard", "-z"], cancellationToken).ConfigureAwait(false);
-        var files = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var files = new HashSet<string>(StringComparer.FromComparison(Platform.PathComparison(OperatingSystem.IsWindows())));
         foreach (string file in new[] { diff, untracked }.SelectMany(files => files.Split('\0', StringSplitOptions.RemoveEmptyEntries)))
         {
             files.Add(Path.GetFullPath(Path.Combine(root, file)));

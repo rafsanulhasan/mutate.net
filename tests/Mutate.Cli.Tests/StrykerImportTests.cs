@@ -361,6 +361,30 @@ public sealed class StrykerImportTests : IDisposable
     }
 
     [Fact]
+    public void The_project_named_exactly_wins_over_one_whose_name_ends_the_same()
+    {
+        _box.Write("src/MyShop/MyShop.csproj", "<Project />");
+        _box.Write("src/Shop/Shop.csproj", "<Project />");
+
+        Assert.Equal("src/Shop/Shop.csproj", Import("\"project\": \"Shop.csproj\"").Config.Project);
+        // Part of a path, with either slash.
+        Assert.Equal("src/MyShop/MyShop.csproj", Import("\"project\": \"src\\\\My\"").Config.Project);
+        Assert.Equal("src/MyShop/MyShop.csproj", Import("\"project\": \"src/My\"").Config.Project);
+    }
+
+    [Fact]
+    public void A_project_in_a_hidden_folder_is_found()
+    {
+        string project = _box.Write(".tools/Shop/Shop.csproj", "<Project />");
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(project, FileAttributes.Hidden); // elsewhere the dot hides the folder
+        }
+
+        Assert.Equal(".tools/Shop/Shop.csproj", Import("\"project\": \"Shop\"").Config.Project);
+    }
+
+    [Fact]
     public void Looks_for_a_project_five_folders_deep_and_not_in_build_output()
     {
         foreach (string folder in (string[])["bin", "obj", "node_modules", ".git", ".vs", ".mutate", "StrykerOutput", "OBJ"])

@@ -566,10 +566,13 @@ public sealed class SolutionCommandTests : IDisposable
         Mutant skipped = (await ReportAsync()).Projects.Single(p => p.Name == "Bills").Files[0].Mutants[0];
         Assert.Equal((MutantStatus.Ignored, "Not changed since HEAD, and no earlier result applies."), (skipped.Status, skipped.StatusReason));
 
-        // A changed test brings back what it covers; the config may name the ref.
+        // The config may name the ref.
+        _cli.Write("mutate.json", """{ "since": "HEAD" }""");
+        Assert.Contains(", 2 unchanged and skipped\n", (await RunAsync("--no-result-cache")).Output, StringComparison.Ordinal);
+
+        // A changed test brings back what it covers.
         _cli.Write("tests/Bills.Tests/BillsTests.cs", "class BillsTests { }");
         _runners["Bills.Tests"].Coverage = () => new CoverageResult([Test("Bills.Adds", 1, 2) with { SourceFile = billsTest }], []);
-        _cli.Write("mutate.json", """{ "since": "HEAD" }""");
         Assert.Contains("Tests     2, 4 mutants tested, 0 reused from earlier runs\n", (await RunAsync("--no-result-cache")).Output, StringComparison.Ordinal);
     }
 

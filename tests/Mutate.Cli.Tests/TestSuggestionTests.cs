@@ -449,10 +449,29 @@ public sealed class TestSuggestionTests : IDisposable
         Assert.False(File.Exists(_box.PathOf(".mutate", "suggested-tests.md")));
     }
 
+    [Fact]
+    public async Task Ctrl_C_is_a_cancellation_when_another_request_fails_too()
+    {
+        await ReportAsync("csharp", Mutant(1, MutantStatus.Survived));
+        using var stop = new CancellationTokenSource();
+        _reply = _ =>
+        {
+            stop.Cancel();
+            throw new InvalidOperationException("connection closed");
+        };
+        using var error = new StringWriter();
+
+        int exit = await CliApp.RunAsync(["report", "suggest-tests"], "mutate", TextWriter.Null, error, _box.Host, stop.Token);
+
+        Assert.Equal((1, "Cancelled." + Environment.NewLine), (exit, error.ToString()));
+    }
+
     [Theory]
     [InlineData("class Abc {}", "Abc")]
     [InlineData("class Zyx1_9 {} struct  \n AZaz09_(int a)", "Zyx1_9 AZaz09_")]
     [InlineData("class Orders<T>", "Orders")]
+    [InlineData("class CAT", "CAT")]
+    [InlineData("classAbc")]
     [InlineData("class Aé.Bcd")]
     [InlineData("subclass Order")]
     [InlineData("class.Order")]
@@ -662,6 +681,7 @@ public sealed class TestSuggestionTests : IDisposable
     [InlineData("EQUIVALENT: same\n```\nx\n```", "equivalent", "same\n```\nx\n```", null)]
     [InlineData("Why.\n```cs\nx EQUIVALENT: y  \n```\nmore", "test", "Why.", "x EQUIVALENT: y")]
     [InlineData("```\nx\ny", "test", "", "x\ny")]
+    [InlineData("```\n// not the end: ```\ny\n``` \nBye", "test", "", "// not the end: ```\ny")]
     [InlineData("Why. ```x", "test", "Why.", "")]
     [InlineData("```\n```", "test", "", "")]
     [InlineData("```\nEQUIVALENT: no\n```", "test", "", "EQUIVALENT: no")]
