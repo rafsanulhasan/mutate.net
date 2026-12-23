@@ -125,4 +125,21 @@ public sealed class ProcessRunnerTests
 
         Assert.Contains("'exit 3' ended with exit code 3", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task A_runner_found_in_package_json_that_cannot_be_used_stops_the_run()
+    {
+        (MutationBuildResult _, JavaScriptTestRunner runner) = await StartAsync(o => new JavaScriptTestRunnerOptions
+        {
+            Engine = o.Engine,
+            ProjectDirectory = o.ProjectDirectory,
+            Concurrency = 1,
+            RunnerProblem = name => $"no {name} here",
+        });
+        await using JavaScriptTestRunner disposed = runner;
+
+        TestServerFailedException error = await Assert.ThrowsAsync<TestServerFailedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal("no tap here", error.Message);
+    }
 }

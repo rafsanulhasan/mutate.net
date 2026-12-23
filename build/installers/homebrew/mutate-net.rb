@@ -1,15 +1,15 @@
 class MutateNet < Formula
+  # Each part that can be left out, with the part it needs.
+  PARTS = {
+@PARTS@
+  }.freeze
+
   desc "Fast mutation testing for C#, F#, JavaScript/TypeScript, Rust, Go and Python"
   homepage "https://github.com/rafsanulhasan/mutate.net"
   version "@VERSION@"
   license "MIT"
 
-  option "without-csharp", "Leave out C# (and F#, which uses it)"
-  option "without-fsharp", "Leave out F#"
-  option "without-js", "Leave out JavaScript and TypeScript"
-  option "without-rust", "Leave out Rust"
-  option "without-go", "Leave out Go"
-  option "without-python", "Leave out Python"
+@OPTIONS@
 
   on_macos do
     depends_on macos: :sequoia # .NET 11 needs it
@@ -35,14 +35,17 @@ class MutateNet < Formula
   end
 
   def install
-    leave_out = %w[csharp fsharp js rust go python].select { |part| build.without? part }
-    leave_out |= ["fsharp"] if leave_out.include?("csharp")
+    leave_out = []
+    PARTS.each do |part, needs|
+      leave_out << part if build.without?(part) || leave_out.include?(needs)
+    end
     files = {
-      "csharp" => %w[
+      "csharp"             => %w[
         Microsoft.CodeAnalysis.* Microsoft.Build.* Microsoft.NET.StringTools.dll
         Mono.Cecil.* Humanizer.dll BuildHost-*
       ],
-      "fsharp" => %w[FSharp.*],
+      "fsharp"             => %w[FSharp.*],
+      "tool-suggest-tests" => %w[Anthropic.dll Microsoft.Extensions.AI.Abstractions.dll],
     }
     leave_out.each do |part|
       rm_r Dir[*files.fetch(part, [part]), "components/#{part}"]

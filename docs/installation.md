@@ -1,9 +1,9 @@
 # Installing mutate.net
 
 Pick the row that fits. They all have the same program and the same options; they differ in what must already be on
-the machine and in which languages you can leave out.
+the machine and in how much of it you can leave out.
 
-| Install | For | Needs .NET | Command | Languages |
+| Install | For | Needs .NET | Command | Parts |
 | --- | --- | --- | --- | --- |
 | [.NET tool](#net-tool) | .NET developers, any OS | The .NET 10 or 11 runtime | `dotnet mutate` | All |
 | [Windows installer](#windows), winget | Windows x64, and Arm through emulation | No | `mutate` | Your choice |
@@ -21,27 +21,59 @@ C# and F#, Node.js 20+ for JavaScript/TypeScript, cargo for Rust, Go 1.24+ for G
 
 The [dashboard](dashboard.md) is a separate package, `mutate-dashboard`: see [Dashboard](#dashboard).
 
-## Choosing languages
+## Choosing the parts
 
-The Windows installer, apt and Homebrew split mutate.net into a core and one component per language:
+The Windows installer, apt and Homebrew let you choose what is installed. The parts are the same everywhere:
 
-| Component | Adds | Installed size (Linux x64) |
-| --- | --- | ---: |
-| core | The `mutate` command, reports, the .NET runtime it runs on | 102 MB |
-| `csharp` | C# (Roslyn) | 47 MB |
-| `fsharp` | F# (FSharp.Compiler.Service); brings `csharp` with it | 48 MB |
-| `js` | JavaScript and TypeScript | 4 MB |
-| `rust` | Rust | 3 MB |
-| `go` | Go | 6 MB |
-| `python` | Python | 3 MB |
+| Group | Part | Name |
+| --- | --- | --- |
+| **Languages** / .NET | C# | `csharp` |
+| | F# (brings C#) | `fsharp` |
+| .NET / Test runners | Microsoft.Testing.Platform | `dotnet-runner-mtp` |
+| | VSTest | `dotnet-runner-vstest` |
+| .NET / Test frameworks | xUnit v2 and v3 | `dotnet-framework-xunit` |
+| | NUnit | `dotnet-framework-nunit` |
+| | MSTest | `dotnet-framework-mstest` |
+| | TUnit | `dotnet-framework-tunit` |
+| | bUnit | `dotnet-framework-bunit` |
+| | FsCheck and CsCheck | `dotnet-framework-property` |
+| | NetArchTest and ArchUnitNET | `dotnet-framework-architecture` |
+| **Languages** / JavaScript and TypeScript | The language | `js` |
+| JavaScript / Test runners | Vitest | `js-runner-vitest` |
+| | Jest | `js-runner-jest` |
+| | Karma, Angular included | `js-runner-karma` |
+| | `node:test`, node-tap and tape | `js-runner-tap` |
+| | Any other test command | `js-runner-command` |
+| JavaScript / Test frameworks | Mocha | `js-framework-mocha` |
+| | Jasmine | `js-framework-jasmine` |
+| | Cucumber | `js-framework-cucumber` |
+| **Languages** / Python | pytest | `python` |
+| **Languages** / Go | go test | `go` |
+| **Languages** / Rust | cargo test | `rust` |
+| **Reporters** | HTML | `reporter-html` |
+| | Markdown | `reporter-markdown` |
+| | PDF | `reporter-pdf` |
+| | Stryker JSON | `reporter-stryker` |
+| | TOON | `reporter-toon` |
+| | GitHub Actions | `reporter-github` |
+| | Dashboard upload | `reporter-dashboard` |
+| **Other tools** | Test suggestions (`report suggest-tests`) | `tool-suggest-tests` |
+| | TypeScript checker (`--ts-checker`) | `tool-ts-checker` |
 
-There is no component per test runner. A runner's support is a few kilobytes and comes with its language, and mutate.net
-finds the runner the project uses (Vitest or Jest, Microsoft.Testing.Platform or VSTest).
+- Everything is on unless you leave it out.
+- Python, Go and Rust have one test tool each, which is runner and framework in one, so they are a single part.
+- The JSON report is always there: other commands read it. Without the HTML reporter, a run writes JSON only by default.
+- The [dashboard](#dashboard) belongs to the other tools but is a package of its own.
 
-Running mutate.net on a project whose language was left out says so, with the command that adds it:
+**Leaving out a test runner, a framework or a reporter saves next to no disk space.** Their code is a few kilobytes, or
+shared, so it stays on disk and the part only turns it on. What takes space is the core (about 88 MB on Linux x64, with
+the .NET runtime), C# (47 MB), F# (48 MB), Go (6 MB), JavaScript (4 MB), Rust and Python (3 MB each), and test
+suggestions (15 MB).
+
+A run that needs a part you left out stops and says how to add it:
 
 ```text
-This install of mutate.net has no F# support (component 'fsharp'). Add it: sudo apt install mutate-net-fsharp
+Shop.Tests.dll: This install of mutate.net has no NUnit support (component 'dotnet-framework-nunit'). Add it: sudo apt install mutate-net-dotnet-framework-nunit
 ```
 
 ## .NET tool
@@ -61,18 +93,31 @@ winget install RafsanulHasan.MutateNet
 winget install RafsanulHasan.MutateNet --custom "/COMPONENTS=csharp,js"   # only these languages
 ```
 
-Or run `mutate-net-<version>-win-x64-setup.exe` and tick the languages. It installs for the current user, in
+Or run `mutate-net-<version>-win-x64-setup.exe` and tick the parts in the tree. It installs for the current user, in
 `%LocalAppData%\Programs\mutate.net`, so it needs no administrator, and adds that folder to your PATH: open a new
 terminal afterwards. Unattended:
 
 | Switch | Meaning |
 | --- | --- |
 | `/S` | Silent |
-| `/COMPONENTS=csharp,js` | Only these languages; `/COMPONENTS=all` for every one. Without it an upgrade keeps the ones you have, and a first install takes them all |
+| `/COMPONENTS=<names>` | Only these parts, by the names above; `/COMPONENTS=all` for everything. Without it an upgrade keeps the parts you have, and a first install takes them all |
 | `/NOPATH` | Leave the PATH alone |
 | `/D=C:\Tools\mutate` | Another folder. Must come last, without quotes |
 
-To add or remove a language later, run the installer again. Uninstall from Settings > Apps, or with
+A group that `/COMPONENTS` names nothing of is installed whole, and a minus leaves one part out:
+
+| `/COMPONENTS=` | Installs |
+| --- | --- |
+| `js` | JavaScript with every runner and framework, every reporter and tool; no other language |
+| `js-runner-vitest,reporter-html` | JavaScript with Vitest only, the HTML and JSON reports, every tool |
+| `csharp,dotnet-framework-xunit` | C# with xUnit only, on either test runner, every reporter and tool |
+| `csharp,reporter-json` | C# with everything of .NET but F#, the JSON report only, every tool |
+| `all,-rust,-tool-suggest-tests` | Everything but these two |
+
+The groups are the languages, .NET's runners, .NET's frameworks, JavaScript's runners and frameworks together, the
+reporters and the other tools. A name that does not exist stops the installer with exit code 2.
+
+To add or remove parts later, run the installer again. Uninstall from Settings > Apps, or with
 `winget uninstall RafsanulHasan.MutateNet`; only files the installer put there are deleted.
 
 The installer is not code-signed yet, so Windows SmartScreen can warn when you download and open it by hand.
@@ -86,23 +131,29 @@ echo "deb [signed-by=/etc/apt/keyrings/mutate-net.gpg] https://rafsanulhasan.git
   sudo tee /etc/apt/sources.list.d/mutate-net.list
 sudo apt update
 
-sudo apt install mutate-net                          # every language
-sudo apt install mutate-net-csharp mutate-net-js     # or only some
+sudo apt install mutate-net                          # everything
+sudo apt install mutate-net-csharp mutate-net-js     # or some languages, each with its runners and frameworks
+sudo apt remove mutate-net-js-runner-karma           # leave out a part you do not want
+
+# Only what you name:
+sudo apt install --no-install-recommends mutate-net-js mutate-net-js-runner-vitest mutate-net-reporter-html
 ```
 
-Packages: `mutate-net` (all of them), `mutate-net-core`, and `mutate-net-` followed by `csharp`, `fsharp`, `js`, `rust`,
-`go` or `python`. They need glibc 2.27 or later. Without the repository, download the `.deb` files and run
-`sudo apt install ./mutate-net-core_*.deb ./mutate-net-js_*.deb`.
+apt has no tree to tick, so every part is a package: `mutate-net-` followed by its [name](#choosing-the-parts), with
+`mutate-net-core` below them and `mutate-net` for all of them. A language recommends its runners and frameworks, and the core
+recommends the reporters and tools, which is why apt installs them without being asked and lets you remove any of them.
+They need glibc 2.27 or later. Without the repository, use an [archive](#archives).
 
 ## macOS and Homebrew
 
 ```shell
 brew install rafsanulhasan/mutate/mutate-net
-brew install rafsanulhasan/mutate/mutate-net --without-fsharp --without-rust   # leave languages out
+brew install rafsanulhasan/mutate/mutate-net --without-rust --without-reporter-pdf   # leave parts out
 ```
 
 The full name makes Homebrew 6 trust this one formula; `brew trust` has more on that. The options are `--without-` followed by
-`csharp`, `fsharp`, `js`, `rust`, `go` or `python`. The formula works on Linux too.
+a part's [name](#choosing-the-parts); `brew options rafsanulhasan/mutate/mutate-net` lists them. Leaving out a language leaves
+out its runners and frameworks. The formula works on Linux too.
 
 No Mac was available to run the macOS build on. The formula is tested with Homebrew on Linux.
 
@@ -113,14 +164,16 @@ npm install --save-dev mutate-net
 npx mutate-net
 ```
 
-For JavaScript and TypeScript only, on Windows, macOS and Linux with glibc (not Alpine). npm downloads the program for your platform as a
-second package, such as `@mutate-net/linux-x64`, so do not install with `--omit=optional`. Tests run on the Node.js
-that started `mutate-net`.
+For JavaScript and TypeScript only, with every JavaScript runner and framework, reporter and tool of the
+[list](#choosing-the-parts): npm has no way to choose. It works on Windows, macOS and Linux with glibc (not Alpine). npm
+downloads the program for your platform as a second package, such as `@mutate-net/linux-x64`, so do not install with
+`--omit=optional`. Tests run on the Node.js that started `mutate-net`.
 
 ## Archives
 
 `mutate-net-<version>-<platform>.zip` (Windows) or `.tar.gz` (`linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`): extract
-it anywhere and run `mutate` in it. Archives have every language. `SHA256SUMS` lists the checksums.
+it anywhere and run `mutate` in it. Archives have every part; to turn one
+off, delete the file with its [name](#choosing-the-parts) in the `components` folder. `SHA256SUMS` lists the checksums.
 
 On macOS, an archive downloaded with a browser is quarantined and Gatekeeper refuses to open it, because it is not
 notarized. Use Homebrew, or `curl` to download it.

@@ -778,6 +778,12 @@ public static class CliApp
             return UsageError;
         }
 
+        if (javascript && testRunner is not null && InstalledComponents.Current.MissingMessage(InstalledComponents.ForJavaScriptRunner(testRunner)) is { } missingRunner)
+        {
+            error.WriteLine(missingRunner);
+            return Failure;
+        }
+
         string? jsEngine = (commandLine.Value("--js-engine") ?? config.JsEngine)?.ToLowerInvariant();
         if (jsEngine is not null and not (NodeEngine.Rust or NodeEngine.Babel))
         {
@@ -795,6 +801,11 @@ public static class CliApp
         if (checker == JavaScriptLanguageModule.TypeScriptChecker && !javascript)
         {
             steps.Line("note: the TypeScript checker applies to JavaScript/TypeScript projects only.");
+        }
+        else if (checker == JavaScriptLanguageModule.TypeScriptChecker && InstalledComponents.Current.MissingMessage(InstalledComponents.TypeScriptChecker) is { } missingChecker)
+        {
+            error.WriteLine(missingChecker);
+            return Failure;
         }
 
         string ilValue = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
@@ -859,6 +870,12 @@ public static class CliApp
                 catch (InvalidOperationException ex)
                 {
                     error.WriteLine(ex.Message);
+                    return Failure;
+                }
+
+                if (InstalledComponents.Current.MissingForTests(testApplications[^1]) is { } missingForTests)
+                {
+                    error.WriteLine(missingForTests);
                     return Failure;
                 }
             }
@@ -1306,12 +1323,18 @@ public static class CliApp
         string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
         if (reporters.Length == 0)
         {
-            reporters = ["json", "html"];
+            reporters = InstalledComponents.Current.DefaultReporters;
         }
 
         if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "toon" or "pdf" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
         {
             error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, toon, pdf, github or dashboard.";
+            return null;
+        }
+
+        if (InstalledComponents.Current.MissingReporterMessage(reporters) is { } missingReporter)
+        {
+            error = missingReporter;
             return null;
         }
 
@@ -1731,6 +1754,7 @@ public static class CliApp
             Filter = filter,
             ExpectedMutants = result.Mutants.Count,
             Runner = testRunner,
+            RunnerProblem = runner => InstalledComponents.Current.MissingMessage(InstalledComponents.ForJavaScriptRunner(runner)),
             RunnerConfig = commandLine.Value("--test-runner-config") ?? config.TestRunnerConfig,
             Command = testCommand,
             TestFiles = commandLine.Values("--test-files") is { Count: > 0 } files ? files : config.TestFiles,

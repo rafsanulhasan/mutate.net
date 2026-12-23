@@ -33,23 +33,45 @@ version="${numbers%.0}${suffix:+-$suffix}"
 deb_version="${numbers%.0}${suffix:+~$suffix}"
 release_url="${RELEASE_URL:-https://github.com/rafsanulhasan/mutate.net/releases/download/v$version}"
 
-# The optional parts of the CLI. Everything that is in none of them is the core.
-components=(csharp fsharp js rust go python)
-declare -A summary=(
-  [csharp]="C# support (Roslyn)"
-  [fsharp]="F# support (FSharp.Compiler.Service)"
-  [js]="JavaScript and TypeScript support (Vitest, Jest)"
-  [rust]="Rust support (cargo test)"
-  [go]="Go support (go test)"
-  [python]="Python support (pytest)"
-)
+# The optional parts of the CLI (components.tsv has the columns), in the order the installers show them. Everything
+# that is in none of them is the core. Runners, frameworks and most reporters are a few KB of code that others share,
+# so their part is only the marker file that turns them on (see InstalledComponents.cs).
+components=()
+declare -A requires=() group=() title=() description=()
+while IFS='|' read -r id need where name text; do
+  [[ -n "$id" && "$id" != \#* ]] || continue
+  components+=("$id")
+  requires[$id]="${need#-}"
+  group[$id]="$where"
+  title[$id]="$name"
+  description[$id]="$text"
+done < "$here/components.tsv"
 csharp_files=('Microsoft.CodeAnalysis.*' 'Microsoft.Build.*' Microsoft.NET.StringTools.dll 'Mono.Cecil.*' Humanizer.dll 'BuildHost-*')
 fsharp_files=('FSharp.*')
+suggest_files=(Anthropic.dll Microsoft.Extensions.AI.Abstractions.dll)
+
+# The parts of a language's test runners and frameworks: dotnet-* for csharp, js-* for js.
+parts_of() {
+  local prefix="$1-" id
+  [[ "$1" == csharp ]] && prefix=dotnet-
+  for id in "${components[@]}"; do
+    [[ "$id" != "$prefix"* ]] || echo "$id"
+  done
+}
+
+# move_files <from> <to> <pattern>...
+move_files() {
+  local from="$1" to="$2" pattern
+  shift 2
+  for pattern in "$@"; do
+    find "$from" -mindepth 1 -maxdepth 1 -name "$pattern" -exec mv -t "$to" {} +
+  done
+}
 
 # Publishes the CLI for a platform and splits it: <stage>/<rid>/parts/<component>/ holds each part's files at their
 # final relative path, so installing parts is copying their folders over each other.
 stage_cli() {
-  local rid="$1" parts="$stage/$1/parts" part pattern
+  local rid="$1" parts="$stage/$1/parts" part
   local app="$parts/core"
   mkdir -p "$app"
   dotnet publish "$root/src/Mutate.App/Mutate.App.csproj" -r "$rid" -c Release -o "$app" -v quiet \
@@ -59,12 +81,9 @@ stage_cli() {
     mkdir -p "$parts/$part/components"
     : > "$parts/$part/components/$part"
   done
-  for pattern in "${csharp_files[@]}"; do
-    find "$app" -mindepth 1 -maxdepth 1 -name "$pattern" -exec mv -t "$parts/csharp" {} +
-  done
-  for pattern in "${fsharp_files[@]}"; do
-    find "$app" -mindepth 1 -maxdepth 1 -name "$pattern" -exec mv -t "$parts/fsharp" {} +
-  done
+  move_files "$app" "$parts/csharp" "${csharp_files[@]}"
+  move_files "$app" "$parts/fsharp" "${fsharp_files[@]}"
+  move_files "$app" "$parts/tool-suggest-tests" "${suggest_files[@]}"
   mv "$app/js" "$parts/js/js"
   for part in js rust go python; do
     mkdir -p "$parts/$part/$part/native"
@@ -127,6 +146,49 @@ uninstall_commands() {
   (cd "$1" && find . -mindepth 1 -depth -type d -printf '%P\n' | sed -e 's|/|\\|g' -e 's|.*|RMDir "$INSTDIR\\&"|')
 }
 
+# The NSIS symbol of a component's section.
+symbol() { echo "Sec_${1//-/_}"; }
+
+# The Windows installer's component tree, its descriptions, and the lists its functions go through.
+windows_components() {
+  local target="$1" id open="" level part
+  local -a now=() next=()
+  mkdir -p "$target"
+  {
+    for id in "${components[@]}"; do
+      IFS=/ read -ra next <<< "${group[$id]}"
+      level=0
+      while [[ $level -lt ${#now[@]} && $level -lt ${#next[@]} && "${now[$level]}" == "${next[$level]}" ]]; do level=$((level + 1)); done
+      for ((part = ${#now[@]}; part > level; part--)); do echo "SectionGroupEnd"; done
+      for ((part = level; part < ${#next[@]}; part++)); do
+        open=""
+        # Only the languages start open: every line then fits without scrolling.
+        [[ "${next[$part]}" == Languages ]] && open=" /e"
+        echo "SectionGroup$open \"${next[$part]}\""
+        [[ "${next[$part]}" != Reporters ]] || echo "!insertmacro JsonSection"
+      done
+      now=("${next[@]}")
+      echo "!insertmacro ComponentSection $id \"${title[$id]}\" $(symbol "$id")"
+    done
+    echo "!insertmacro DashboardSection"
+    for part in "${now[@]}"; do echo "SectionGroupEnd"; done
+  } > "$target/sections.nsh"
+  for id in "${components[@]}"; do
+    echo "!insertmacro MUI_DESCRIPTION_TEXT \${$(symbol "$id")} \"${description[$id]}\""
+  done > "$target/descriptions.nsh"
+  for id in "${components[@]}"; do
+    case "$id" in
+      dotnet-* | js-* | reporter-* | tool-*)
+        # The parts that are chosen together: dotnet-runner-mtp is in dotnet-runner-, tool-ts-checker in tool-. A
+        # JavaScript project has a runner or a framework, not one of each, so js- is one group.
+        part="$(sed -E 's/^(dotnet-[a-z]+-|js-|reporter-|tool-).*/\1/' <<< "$id")"
+        echo "!insertmacro \${ACTION}Part $id \${$(symbol "$id")} $part $([[ -n "${requires[$id]}" ]] && echo "\${$(symbol "${requires[$id]}")}" || echo -1)" ;;
+      *) echo "!insertmacro \${ACTION}Language $id \${$(symbol "$id")} $([[ -n "${requires[$id]}" ]] && echo "\${$(symbol "${requires[$id]}")}" || echo -1)" ;;
+    esac
+  done > "$target/each.nsh"
+  echo "!define COMPONENT_NAMES \",all,reporter-json,$(IFS=,; echo "${components[*]}"),\"" > "$target/names.nsh"
+}
+
 windows_installers() {
   local rid="$1" part
   write_hint "$stage/$rid/parts/core" "Add it: run the mutate.net installer again and tick it, or pass it /COMPONENTS=all."
@@ -134,7 +196,8 @@ windows_installers() {
     uninstall_commands "$stage/$rid/parts/$part"
   done > "$stage/$rid/parts/uninstall.nsh"
   uninstall_commands "$stage/$rid/dashboard" > "$stage/$rid/dashboard-uninstall.nsh"
-  makensis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DFILE_VERSION=$numbers" "-DPARTS=$stage/$rid/parts" \
+  windows_components "$stage/$rid/nsis"
+  makensis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DFILE_VERSION=$numbers" "-DLISTS=$stage/$rid/nsis" "-DPARTS=$stage/$rid/parts" \
     "-DOUTPUT=$out/mutate-net-$version-$rid-setup.exe" "$here/windows/mutate-net.nsi"
   makensis -V2 -INPUTCHARSET UTF8 "-DVERSION=$version" "-DFILE_VERSION=$numbers" "-DFILES=$stage/$rid/dashboard" \
     "-DOUTPUT=$out/mutate-dashboard-$version-$rid-setup.exe" "$here/windows/mutate-dashboard.nsi"
@@ -142,7 +205,9 @@ windows_installers() {
 
 # deb <package> <architecture> <folder> <depends> <summary> [extra control line]
 deb() {
-  local package="$1" architecture="$2" folder="$3"
+  local package="$1" architecture="$2" folder="$3" target="$out/deb"
+  # The parts of the CLI are for an apt repository, which picks the ones that belong together; the dashboard is whole.
+  [[ "$package" != mutate-dashboard ]] || target="$out"
   mkdir -p "$folder/DEBIAN" "$folder/usr/share/doc/$package"
   install -m 644 "$root/LICENSE" "$folder/usr/share/doc/$package/copyright"
   {
@@ -160,30 +225,51 @@ deb() {
     echo " mutate.net is a mutation testing tool for C#, F#, JavaScript/TypeScript, Rust, Go"
     echo " and Python: it makes small deliberate bugs in your code and checks that a test fails."
   } > "$folder/DEBIAN/control"
-  dpkg-deb --root-owner-group -Zxz --build "$folder" "$out/${package}_${version}_$architecture.deb" >/dev/null
+  dpkg-deb --root-owner-group -Zxz --build "$folder" "$target/${package}_${version}_$architecture.deb" >/dev/null
 }
 
+# "a b" -> "mutate-net-a (= version), mutate-net-b (= version)"
+deb_names() {
+  local id list=""
+  for id in "$@"; do list+="${list:+, }mutate-net-$id (= $deb_version)"; done
+  echo "$list"
+}
+
+# apt has no component tree, so every part is a package, named after its place in the tree. The packages recommend
+# their parts instead of depending on them: apt installs them unless told not to, and any of them can be removed.
 debian_packages() {
-  local rid="$1" architecture=amd64 part folder depends all="" debs="$stage/$1/deb"
+  local rid="$1" architecture=amd64 part folder extra debs="$stage/$1/deb" package_architecture
   local libraries="libc6 (>= 2.27), libgcc-s1 | libgcc1, libstdc++6, ca-certificates"
+  local -a common=()
   [[ "$rid" == linux-arm64 ]] && architecture=arm64
+  for part in "${components[@]}"; do
+    [[ "$part" != reporter-* && "$part" != tool-suggest-tests ]] || common+=("$part")
+  done
 
   folder="$debs/core"
   assemble "$rid" "$folder/usr/lib/mutate-net" core
   write_hint "$folder/usr/lib/mutate-net" "Add it: sudo apt install mutate-net-{0}"
   mkdir -p "$folder/usr/bin"
   ln -s ../lib/mutate-net/mutate "$folder/usr/bin/mutate"
-  deb mutate-net-core "$architecture" "$folder" "$libraries" "mutation testing tool, without any language" "Recommends: git"
+  deb mutate-net-core "$architecture" "$folder" "$libraries" "mutation testing tool, without any language" \
+    "Recommends: git, $(deb_names "${common[@]}")"
 
   for part in "${components[@]}"; do
     folder="$debs/$part"
     assemble "$rid" "$folder/usr/lib/mutate-net" "$part"
-    depends="mutate-net-core (= $deb_version)"
-    [[ "$part" == fsharp ]] && depends+=", mutate-net-csharp (= $deb_version)"
-    deb "mutate-net-$part" "$architecture" "$folder" "$depends" "mutation testing: ${summary[$part]}"
-    all+="${all:+, }mutate-net-$part (= $deb_version)"
+    extra=""
+    case "$part" in
+      csharp) extra="Recommends: $(deb_names $(parts_of csharp))" ;;
+      js) extra="Recommends: $(deb_names $(parts_of js) tool-ts-checker)" ;;
+    esac
+    # A part that is only a marker is the same everywhere.
+    package_architecture="$architecture"
+    [[ "$(find "$folder" -type f | wc -l)" -gt 1 ]] || package_architecture=all
+    deb "mutate-net-$part" "$package_architecture" "$folder" "$(deb_names "${requires[$part]:-core}")" \
+      "mutation testing: ${group[$part]##*/}: ${title[$part]}" "$extra"
   done
-  deb mutate-net "$architecture" "$debs/all" "$all" "mutation testing tool, with every language"
+  deb mutate-net "$architecture" "$debs/all" "$(deb_names core)" "mutation testing tool, with every language" \
+    "Recommends: $(deb_names "${components[@]}")"
 
   folder="$debs/dashboard"
   mkdir -p "$folder/usr/lib/mutate-dashboard" "$folder/usr/bin" "$folder/DEBIAN"
@@ -198,7 +284,11 @@ debian_packages() {
 # npm takes JavaScript/TypeScript support only: one package per platform with the program, and mutate-net, which
 # depends on all of them (npm installs the one that fits) and starts it.
 npm_platform_package() {
-  local rid="$1" os cpu libc="" folder="$stage/$1/npm"
+  local rid="$1" os cpu libc="" folder="$stage/$1/npm" id
+  local -a common=()
+  for id in "${components[@]}"; do
+    [[ "$id" != reporter-* && "$id" != tool-* ]] || common+=("$id")
+  done
   case "$rid" in
     win-x64) os=win32 cpu='"x64", "arm64"' ;; # Windows on Arm runs x64 programs
     linux-x64) os=linux cpu='"x64"' libc=$'\n  "libc": ["glibc"],' ;;
@@ -206,7 +296,7 @@ npm_platform_package() {
     osx-x64) os=darwin cpu='"x64"' ;;
     osx-arm64) os=darwin cpu='"arm64"' ;;
   esac
-  assemble "$rid" "$folder/app" core js
+  assemble "$rid" "$folder/app" core js $(parts_of js) "${common[@]}"
   write_hint "$folder/app" "The npm package is for JavaScript and TypeScript; for the rest see https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md"
   cp "$root/LICENSE" "$folder/LICENSE"
   echo "The $rid program of [mutate-net](https://www.npmjs.com/package/mutate-net). Install that package instead." > "$folder/README.md"
@@ -234,6 +324,19 @@ npm_main_package() {
   npm pack --silent --pack-destination "$out/npm" "$folder" >/dev/null
 }
 
+# The Homebrew options and the parts they leave out, as Ruby, aligned the way "brew style" wants it.
+homebrew_components() {
+  local id
+  case "$1" in
+    options)
+      for id in "${components[@]}"; do echo "  option \"without-$id\", \"Leave out $(sed -e "s|^Languages/||" -e "s|/|, |g" <<< "${group[$id]}"): ${title[$id]}\""; done ;;
+    parts)
+      for id in "${components[@]}"; do
+        printf '    %-32s=> %s,\n' "\"$id\"" "$([[ -n "${requires[$id]}" ]] && echo "\"${requires[$id]}\"" || echo nil)"
+      done ;;
+  esac
+}
+
 sha() { sha256sum "$out/$1" | cut -d' ' -f1; }
 
 # Fills a template's @NAME@ fields. The field of a file that was not built stays, so the manifests of a partial
@@ -241,7 +344,8 @@ sha() { sha256sum "$out/$1" | cut -d' ' -f1; }
 fill() {
   local template="$1" target="$2" rid file
   mkdir -p "$(dirname "$target")"
-  sed -e "s|@VERSION@|$version|g" -e "s|@URL@|$release_url|g" -e "s|@DATE@|$(date -u +%F)|g" "$template" > "$target"
+  sed -e "s|@VERSION@|$version|g" -e "s|@URL@|$release_url|g" -e "s|@DATE@|$(date -u +%F)|g" "$template" \
+    -e '/^@OPTIONS@$/{r '<(homebrew_components options) -e 'd}' -e '/^@PARTS@$/{r '<(homebrew_components parts) -e 'd}' > "$target"
   for file in mutate-net mutate-dashboard; do
     for rid in linux-x64 linux-arm64 osx-x64 osx-arm64; do
       [[ -f "$out/$file-$version-$rid.tar.gz" ]] || continue
@@ -266,7 +370,7 @@ manifests() {
   done
 }
 
-mkdir -p "$out/npm"
+mkdir -p "$out/npm" "$out/deb"
 for rid in "${rids[@]}"; do
   echo "Building the standalone packages for $rid"
   stage_cli "$rid"

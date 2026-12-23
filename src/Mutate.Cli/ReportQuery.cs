@@ -27,6 +27,12 @@ internal static class ReportQuery
             return CliApp.UsageError;
         }
 
+        if (subcommand == "suggest-tests" && InstalledComponents.Current.MissingMessage(InstalledComponents.SuggestTests) is { } missing)
+        {
+            error.WriteLine(missing);
+            return CliApp.Failure;
+        }
+
         if (RunRecord.ParseFormat(commandLine.Value("--format")) is not { } format)
         {
             error.WriteLine($"Unknown format '{commandLine.Value("--format")}'. Use text or json.");

@@ -452,9 +452,13 @@ What each one downloads and takes on disk (x64):
 | --- | ---: | ---: |
 | .NET tool (every platform in one package) | 125 MB | |
 | Windows installer | 74 MB | |
-| apt, every language | 71 MB | 213 MB |
-| apt, C# only | 49 MB | 149 MB |
-| apt or npm, JavaScript/TypeScript only | 34 MB, 48 MB | 106 MB |
+| apt, everything | 68 MB | 215 MB |
+| apt, C# only | 47 MB | 151 MB |
+| apt or npm, JavaScript/TypeScript only | 33 MB, 48 MB | 108 MB |
+| apt, JavaScript with Vitest and the HTML report only | 30 MB | 92 MB |
+
+Leaving out a single test runner, framework or reporter saves nothing: their code is shared. The last row is smaller
+because it has no test suggestions (15 MB installed).
 
 ## Architecture mutants
 

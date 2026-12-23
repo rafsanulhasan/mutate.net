@@ -30,6 +30,8 @@ find artifacts/installers -maxdepth 1 -type f -print0 | xargs -0 gh release uplo
 With the repository variable `RELEASE_INSTALLERS` set to `true`, the Installers workflow builds and attaches them when a
 release is published. Use one or the other: two builds have different checksums.
 
+The `.deb` packages of the CLI are not among them: there is one per part, and they are only useful in an apt repository.
+
 ## winget
 
 The manifests are in `artifacts/installers/winget`. On Windows, `winget validate <folder>` and

@@ -30,7 +30,8 @@ dotnet mutate run --project src/MyLib/MyLib.csproj
 
 Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
 
-Standalone packages need no .NET to run mutate.net and let you pick the languages. They are built from this repository
+Standalone packages need no .NET to run mutate.net and let you pick the languages, test
+runners, test frameworks, reporters and other tools you want. They are built from this repository
 and **not published yet**:
 
 | | Command, once published |

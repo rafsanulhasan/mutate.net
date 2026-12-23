@@ -1,4 +1,5 @@
 using MutateNet.Cli;
+using MutateNet.JavaScript;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -25,6 +26,57 @@ public sealed class InstalledComponentsTests : IDisposable
             components.MissingMessage("fsharp"));
     }
 
+    [Fact]
+    public void The_installers_offer_the_components_the_tool_knows()
+    {
+        string[] offered = [.. File.ReadLines(Path.Combine(RepositoryRoot(), "build", "installers", "components.tsv"))
+            .Where(l => l.Length > 0 && l[0] != '#')
+            .Select(l => l.Split('|')[0])];
+
+        Assert.Equal(offered.Order(StringComparer.Ordinal), InstalledComponents.All.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void Every_JavaScript_runner_has_a_component()
+    {
+        Assert.All(JavaScriptTestRunnerOptions.Runners, r => Assert.Contains(InstalledComponents.ForJavaScriptRunner(r), InstalledComponents.All));
+    }
+
+    [Fact]
+    public void A_reporter_that_was_left_out_is_named_and_is_no_default()
+    {
+        Install("core", "hint {0}");
+        Install("reporter-pdf", "");
+        var components = new InstalledComponents(_directory);
+
+        Assert.Null(components.MissingReporterMessage(["json", "pdf"]));
+        Assert.Equal(
+            "This install of mutate.net has no HTML reporter (component 'reporter-html'). hint reporter-html",
+            components.MissingReporterMessage(["json", "html"]));
+        Assert.Equal(["json"], components.DefaultReporters);
+        Install("reporter-html", "");
+        Assert.Equal(["json", "html"], components.DefaultReporters);
+    }
+
+    [Fact]
+    public void A_test_project_needs_the_components_of_its_platform_and_framework()
+    {
+        string tests = typeof(InstalledComponentsTests).Assembly.Location; // xUnit v3 on Microsoft.Testing.Platform
+        var components = new InstalledComponents(_directory);
+        Assert.Null(components.MissingForTests(tests));
+
+        Install("core", "hint");
+        Assert.Contains("'dotnet-runner-mtp'", components.MissingForTests(tests), StringComparison.Ordinal);
+        Install("dotnet-runner-mtp", "");
+        Assert.Contains("'dotnet-framework-xunit'", components.MissingForTests(tests), StringComparison.Ordinal);
+        foreach (string framework in InstalledComponents.FrameworksOf(tests))
+        {
+            Install(framework, "");
+        }
+
+        Assert.Null(components.MissingForTests(tests));
+    }
+
     [Theory]
     [InlineData("App.csproj", "csharp")]
     [InlineData("App.fsproj", "fsharp")]
@@ -49,6 +101,17 @@ public sealed class InstalledComponentsTests : IDisposable
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    private static string RepositoryRoot()
+    {
+        string? directory = AppContext.BaseDirectory;
+        while (directory is not null && !File.Exists(Path.Combine(directory, "Directory.Build.props")))
+        {
+            directory = Path.GetDirectoryName(directory);
+        }
+
+        return directory ?? throw new InvalidOperationException("The repository was not found.");
+    }
 
     private void Install(string component, string content)
     {

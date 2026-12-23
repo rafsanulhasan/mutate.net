@@ -1,0 +1,37 @@
+# The optional parts of the standalone CLI, in the order the installers show them. build/installers.sh makes the
+# Windows component tree, the .deb packages and the Homebrew options from this file; src/Mutate.Cli/InstalledComponents.cs
+# knows the same ids. "|" separates the columns. A part whose requirement is left out is left out too.
+#
+# id | requires | group (levels separated by /) | title | description
+csharp|-|Languages/.NET|C#|C# projects. Needs the .NET SDK.
+fsharp|csharp|Languages/.NET|F#|F# projects. Needs C# and the .NET SDK.
+dotnet-runner-mtp|csharp|Languages/.NET/Test runners|Microsoft.Testing.Platform|Test projects that run on Microsoft.Testing.Platform, as xUnit v3 and TUnit do.
+dotnet-runner-vstest|csharp|Languages/.NET/Test runners|VSTest|Test projects that run on VSTest, as xUnit v2 does (Microsoft.NET.Test.Sdk 17 or later).
+dotnet-framework-xunit|csharp|Languages/.NET/Test frameworks|xUnit|Test projects that use xUnit v2 or v3.
+dotnet-framework-nunit|csharp|Languages/.NET/Test frameworks|NUnit|Test projects that use NUnit.
+dotnet-framework-mstest|csharp|Languages/.NET/Test frameworks|MSTest|Test projects that use MSTest.
+dotnet-framework-tunit|csharp|Languages/.NET/Test frameworks|TUnit|Test projects that use TUnit.
+dotnet-framework-bunit|csharp|Languages/.NET/Test frameworks|bUnit|Blazor component tests that use bUnit.
+dotnet-framework-property|csharp|Languages/.NET/Test frameworks|FsCheck and CsCheck|Property-based tests that use FsCheck or CsCheck.
+dotnet-framework-architecture|csharp|Languages/.NET/Test frameworks|NetArchTest and ArchUnitNET|Architecture tests that use NetArchTest or ArchUnitNET.
+js|-|Languages/JavaScript and TypeScript|JavaScript and TypeScript support|JavaScript and TypeScript projects. Needs Node.js 20 or later.
+js-runner-vitest|js|Languages/JavaScript and TypeScript/Test runners|Vitest|Projects that run their tests with Vitest.
+js-runner-jest|js|Languages/JavaScript and TypeScript/Test runners|Jest|Projects that run their tests with Jest.
+js-runner-karma|js|Languages/JavaScript and TypeScript/Test runners|Karma|Browser tests that run on Karma, Angular's included.
+js-runner-tap|js|Languages/JavaScript and TypeScript/Test runners|Node.js test runner and TAP|Tests that use node:test, node-tap or tape.
+js-runner-command|js|Languages/JavaScript and TypeScript/Test runners|Any other test command|Runs a command such as npm test once per mutant.
+js-framework-mocha|js|Languages/JavaScript and TypeScript/Test frameworks|Mocha|Projects that run their tests with Mocha.
+js-framework-jasmine|js|Languages/JavaScript and TypeScript/Test frameworks|Jasmine|Projects that run their tests with Jasmine.
+js-framework-cucumber|js|Languages/JavaScript and TypeScript/Test frameworks|Cucumber|Projects that run their tests with Cucumber.
+python|-|Languages/Python|pytest (runner and framework)|Python projects, tested with pytest, unittest classes included. Needs Python 3.10 or later.
+go|-|Languages/Go|go test (runner and framework)|Go modules, tested with go test. Needs Go 1.24 or later.
+rust|-|Languages/Rust|cargo test (runner and framework)|Rust packages, tested with cargo test. Needs cargo.
+reporter-html|-|Reporters|HTML|The report to open in a browser.
+reporter-markdown|-|Reporters|Markdown|A summary for a pull request or a wiki.
+reporter-pdf|-|Reporters|PDF|A report to send or print.
+reporter-stryker|-|Reporters|Stryker JSON|The mutation-testing-elements format that Stryker's tools read.
+reporter-toon|-|Reporters|TOON|A compact report for language models.
+reporter-github|-|Reporters|GitHub Actions|Annotations and a job summary in GitHub Actions.
+reporter-dashboard|-|Reporters|Dashboard upload|Sends the report to a mutation testing dashboard.
+tool-suggest-tests|-|Other tools|Test suggestions|Asks Claude for tests that kill surviving mutants. Needs an Anthropic API key.
+tool-ts-checker|js|Other tools|TypeScript checker|Leaves out TypeScript mutants that do not type-check.

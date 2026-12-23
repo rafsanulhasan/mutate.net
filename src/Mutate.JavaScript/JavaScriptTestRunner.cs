@@ -31,6 +31,9 @@ public sealed class JavaScriptTestRunnerOptions
     /// <summary>The test runner, one of <see cref="Runners"/>; null picks it from the project's package.json.</summary>
     public string? Runner { get; init; }
 
+    /// <summary>Says why the runner found in package.json cannot be used, or null when it can; checked before any test runs.</summary>
+    public Func<string, string?>? RunnerProblem { get; init; }
+
     /// <summary>Mocha, Jasmine, Karma, Cucumber: the runner's config file, relative to the project; null lets the runner find it.</summary>
     public string? RunnerConfig { get; init; }
 
@@ -306,6 +309,12 @@ public sealed class JavaScriptTestRunner : ITestRunner
                 [.. NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter), .. _options.RunnerArguments()],
                 _options.StartTimeout,
                 cancellationToken).ConfigureAwait(false);
+            if (_options.RunnerProblem?.Invoke(process.Runner) is { } problem)
+            {
+                await process.DisposeAsync().ConfigureAwait(false);
+                throw new TestServerFailedException(problem);
+            }
+
             if (_options.ExpectedMutants is { } expected && process.Mutants != expected)
             {
                 await process.DisposeAsync().ConfigureAwait(false);

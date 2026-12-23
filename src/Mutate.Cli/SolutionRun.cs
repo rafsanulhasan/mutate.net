@@ -186,7 +186,7 @@ internal static class SolutionRun
         {
             if (runTests && target.TestProjects.All(testFailures.ContainsKey))
             {
-                target.Errors.Add($"{target.Name} was not mutated: none of its test projects built.");
+                target.Errors.Add($"{target.Name} was not mutated: none of its test projects can run.");
                 continue;
             }
 
@@ -387,6 +387,16 @@ internal static class SolutionRun
             {
                 failures[testProject] = ex.Message;
                 context.Error.WriteLine(ex.Message);
+            }
+        }
+
+        foreach ((string testProject, string application) in applications.ToArray())
+        {
+            if (InstalledComponents.Current.MissingForTests(application) is { } missing)
+            {
+                applications.Remove(testProject);
+                failures[testProject] = missing;
+                context.Error.WriteLine(missing);
             }
         }
     }

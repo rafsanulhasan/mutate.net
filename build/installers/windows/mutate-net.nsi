@@ -1,7 +1,10 @@
 ; The mutate.net CLI for Windows: per user, so it needs no administrator. Built by build/installers.sh.
 ;
-;   mutate-net-<version>-win-x64-setup.exe [/S] [/COMPONENTS=csharp,js|all] [/NOPATH] [/D=C:\folder]
+;   mutate-net-<version>-win-x64-setup.exe [/S] [/COMPONENTS=<list>] [/NOPATH] [/D=C:\folder]
 ;
+; The components are those of components.tsv. /COMPONENTS takes a comma-separated list of their names. A group that the
+; list names nothing of is installed whole: /COMPONENTS=js is JavaScript with every runner, framework, reporter and
+; tool, /COMPONENTS=js-runner-vitest has Vitest only (JavaScript's runners and frameworks are one group, .NET's two). A minus leaves one out: /COMPONENTS=all,-rust.
 ; Without /COMPONENTS an upgrade keeps the components that are installed, and a first install takes them all.
 
 Unicode true
@@ -10,6 +13,7 @@ SetCompressor /SOLID lzma
 !include Sections.nsh
 !include WordFunc.nsh
 !include common.nsh
+!include "${LISTS}\names.nsh"
 
 Name "mutate.net ${VERSION}"
 OutFile "${OUTPUT}"
@@ -30,6 +34,7 @@ VIAddVersionKey LegalCopyright "Copyright (c) 2026 Rafsanul Hasan"
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_FINISHPAGE_TEXT "Open a new terminal, go to a test project and run 'mutate'."
 !insertmacro MUI_PAGE_LICENSE "${PARTS}\core\LICENSE"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW EnlargeTree
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -60,14 +65,23 @@ Section "${title}" ${symbol}
 SectionEnd
 !macroend
 
-SectionGroup /e "Languages" SecLanguages
-  !insertmacro ComponentSection csharp "C#" SecCSharp
-  !insertmacro ComponentSection fsharp "F#" SecFSharp
-  !insertmacro ComponentSection js "JavaScript and TypeScript" SecJs
-  !insertmacro ComponentSection rust "Rust" SecRust
-  !insertmacro ComponentSection go "Go" SecGo
-  !insertmacro ComponentSection python "Python" SecPython
-SectionGroupEnd
+; Always there: the report command and the result cache read it.
+!macro JsonSection
+Section "JSON (required)" SecJson
+  SectionIn RO
+SectionEnd
+!macroend
+
+; A Windows service must not run from a folder its user can write to, so the dashboard has an installer of its own.
+!macro DashboardSection
+Section /o "Dashboard (separate installer, opens its page)" SecDashboard
+  ${IfNot} ${Silent}
+    ExecShell "open" "https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md#dashboard"
+  ${EndIf}
+SectionEnd
+!macroend
+
+!include "${LISTS}\sections.nsh"
 
 Section "Add to PATH" SecPath
   ${AddToPath} user "$INSTDIR"
@@ -77,7 +91,7 @@ Section "-Register"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "Software\mutate.net" "InstallDir" "$INSTDIR"
-  WriteRegStr HKCU "Software\mutate.net" "Components" "$Components"
+  WriteRegStr HKCU "Software\mutate.net" "Parts" "$Components"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "mutate.net"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "Rafsanul Hasan"
@@ -94,24 +108,165 @@ SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The program, reports and the .NET runtime it runs on."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecCSharp} "C# projects, on Microsoft.Testing.Platform or VSTest. Needs the .NET SDK."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecFSharp} "F# projects. Needs C# support and the .NET SDK."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecJs} "JavaScript and TypeScript projects on Vitest or Jest. Needs Node.js 20 or later."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecRust} "Rust packages (cargo test). Needs cargo."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecGo} "Go modules (go test). Needs Go 1.24 or later."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecPython} "Python projects (pytest). Needs Python 3.10 or later."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecJson} "The report other commands read. Always installed."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDashboard} "Keeps and compares reports in a web page. It runs as a Windows service, so it has its own installer: this opens the page that links to it."
+  !include "${LISTS}\descriptions.nsh"
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "Lets you run 'mutate' in any terminal."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
-; Ticks a component when the list in $Components (",csharp,js,") names it, else clears it.
-!macro SelectComponent id section
-  ${WordFind} "$Components" ",${id}," "E+1{" $0
-  ${If} ${Errors}
-    !insertmacro UnselectSection ${section}
-  ${Else}
+; The position of a control on the components page: left $R1, top $R2, right $R3, bottom $R4.
+!macro ControlPosition control
+  GetDlgItem $R5 $mui.ComponentsPage ${control}
+  System::Call '*(i, i, i, i) p .R6'
+  System::Call 'user32::GetWindowRect(p R5, p R6)'
+  System::Call 'user32::MapWindowPoints(p 0, p $mui.ComponentsPage, p R6, i 2)'
+  System::Call '*$R6(i .R1, i .R2, i .R3, i .R4)'
+  System::Free $R6
+!macroend
+
+; The default page shows seven lines at half the width, too little for this tree: it takes the place of the two texts
+; above and beside it.
+Function EnlargeTree
+  !insertmacro ControlPosition 1006 ; the text above
+  ShowWindow $R5 ${SW_HIDE}
+  StrCpy $0 $R1
+  StrCpy $1 $R2
+  GetDlgItem $R5 $mui.ComponentsPage 1022 ; "Select components to install"
+  ShowWindow $R5 ${SW_HIDE}
+  !insertmacro ControlPosition 1032 ; the tree
+  IntOp $2 $R3 - $0
+  IntOp $3 $R4 - $1
+  System::Call 'user32::MoveWindow(p R5, i r0, i r1, i r2, i r3, i 1)'
+FunctionEnd
+
+; ${If} ${ListHas} "text": whether $Components (",csharp,js,") holds the text.
+Function ListHas
+  Exch $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  StrLen $R1 $R0
+  StrCpy $R2 0
+  loop:
+    StrCpy $R3 $Components $R1 $R2
+    ${If} $R3 == $R0
+      StrCpy $R0 1
+      Goto done
+    ${EndIf}
+    ${If} $R3 == ""
+      StrCpy $R0 0
+      Goto done
+    ${EndIf}
+    IntOp $R2 $R2 + 1
+    Goto loop
+  done:
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Exch $R0
+FunctionEnd
+!macro _ListHas _a _b _t _f
+  !insertmacro _LOGICLIB_TEMP
+  Push "${_b}"
+  Call ListHas
+  Pop $_LOGICLIB_TEMP
+  !insertmacro _== $_LOGICLIB_TEMP 1 `${_t}` `${_f}`
+!macroend
+!define ListHas `"" ListHas`
+
+Var AnyLanguage
+
+; Selects exactly the components of $Components: what an earlier install had.
+!macro RestorePart id section group parent
+  !insertmacro RestoreLanguage ${id} ${section} ${parent}
+!macroend
+!macro RestoreLanguage id section parent
+  ${If} ${ListHas} ",${id},"
     !insertmacro SelectSection ${section}
+  ${Else}
+    !insertmacro UnselectSection ${section}
   ${EndIf}
 !macroend
+
+; Selects the components a /COMPONENTS list asks for. Naming a runner or framework asks for its language too.
+!macro ChooseLanguage id section parent
+  !insertmacro UnselectSection ${section}
+  ${If} $AnyLanguage == 0
+  ${OrIf} ${ListHas} ",${id},"
+    !insertmacro SelectSection ${section}
+  ${EndIf}
+  !if "${id}" == "csharp"
+    ${If} ${ListHas} ",fsharp,"
+    ${OrIf} ${ListHas} ",dotnet-"
+      !insertmacro SelectSection ${section}
+    ${EndIf}
+  !else if "${id}" == "js"
+    ${If} ${ListHas} ",js-"
+      !insertmacro SelectSection ${section}
+    ${EndIf}
+  !endif
+  !insertmacro LeaveOut ${id} ${section} ${parent}
+!macroend
+!macro ChoosePart id section group parent
+  !insertmacro SelectSection ${section}
+  ${If} ${ListHas} ",${group}"
+  ${AndIfNot} ${ListHas} ",${id},"
+    !insertmacro UnselectSection ${section}
+  ${EndIf}
+  !insertmacro LeaveOut ${id} ${section} ${parent}
+!macroend
+!macro LeaveOut id section parent
+  ${If} ${ListHas} ",-${id},"
+    !insertmacro UnselectSection ${section}
+  ${EndIf}
+  !if "${parent}" != "-1"
+    ${IfNot} ${SectionIsSelected} ${parent}
+      !insertmacro UnselectSection ${section}
+    ${EndIf}
+  !endif
+!macroend
+
+Function ChooseComponents
+  StrCpy $AnyLanguage 0
+  ${If} ${ListHas} ",csharp,"
+  ${OrIf} ${ListHas} ",fsharp,"
+  ${OrIf} ${ListHas} ",dotnet-"
+  ${OrIf} ${ListHas} ",js,"
+  ${OrIf} ${ListHas} ",js-"
+  ${OrIf} ${ListHas} ",python,"
+  ${OrIf} ${ListHas} ",go,"
+  ${OrIf} ${ListHas} ",rust,"
+    StrCpy $AnyLanguage 1
+  ${EndIf}
+  !define ACTION Choose
+  !include "${LISTS}\each.nsh"
+  !undef ACTION
+FunctionEnd
+
+; Stops at a name in $Components that is no component, instead of installing something else than was asked for.
+Function CheckComponents
+  StrCpy $R5 $Components
+  StrCpy $R6 1
+  next:
+    ${WordFind} "$R5" "," "E+$R6" $R7
+    IfErrors done
+    StrCpy $R8 $R7 1
+    ${If} $R8 == "-"
+      StrCpy $R8 $R7 "" 1
+    ${Else}
+      StrCpy $R8 $R7
+    ${EndIf}
+    StrCpy $Components "${COMPONENT_NAMES}"
+    ${IfNot} ${ListHas} ",$R8,"
+      MessageBox MB_ICONSTOP "'$R8' is not a component of mutate.net. The components are:$\r$\n${COMPONENT_NAMES}" /SD IDOK
+      SetErrorLevel 2
+      Abort
+    ${EndIf}
+    IntOp $R6 $R6 + 1
+    Goto next
+  done:
+  StrCpy $Components $R5
+FunctionEnd
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -123,19 +278,18 @@ Function .onInit
   ${GetParameters} $1
   ClearErrors
   ${GetOptions} $1 "/COMPONENTS=" $Components
-  ${If} ${Errors}
-    ReadRegStr $Components HKCU "Software\mutate.net" "Components"
-  ${EndIf}
-  ${If} $Components != ""
-  ${AndIf} $Components != "all"
+  ${IfNot} ${Errors}
     StrCpy $Components ",$Components,"
-    !insertmacro SelectComponent csharp ${SecCSharp}
-    !insertmacro SelectComponent fsharp ${SecFSharp}
-    !insertmacro SelectComponent js ${SecJs}
-    !insertmacro SelectComponent rust ${SecRust}
-    !insertmacro SelectComponent go ${SecGo}
-    !insertmacro SelectComponent python ${SecPython}
-    Call .onSelChange
+    Call CheckComponents
+    Call ChooseComponents
+  ${Else}
+    ReadRegStr $Components HKCU "Software\mutate.net" "Parts"
+    ${If} $Components != ""
+      StrCpy $Components ",$Components"
+      !define ACTION Restore
+      !include "${LISTS}\each.nsh"
+      !undef ACTION
+    ${EndIf}
   ${EndIf}
 
   ClearErrors
@@ -145,11 +299,46 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-; F# support uses the C# part.
+; Keeps the ticks consistent; $0 is the section the user clicked. Clearing a language clears its parts, ticking it
+; ticks its runners and frameworks, and ticking a part ticks its language.
+!macro FollowLanguage id section parent
+  !if "${parent}" != "-1"
+    ${If} $0 == ${section}
+    ${AndIf} ${SectionIsSelected} ${section}
+    ${AndIfNot} ${SectionIsSelected} ${parent}
+      !insertmacro SelectSection ${parent}
+      StrCpy $0 ${parent} ; F# ticked C#: its runners and frameworks follow as if C# was ticked
+    ${EndIf}
+  !endif
+  !insertmacro FollowParent ${section} ${parent}
+!macroend
+!macro FollowPart id section group parent
+  !insertmacro FollowParent ${section} ${parent}
+  !if "${parent}" != "-1"
+  !if "${group}" != "tool-"
+    ${If} $0 == ${parent}
+    ${AndIf} ${SectionIsSelected} ${parent}
+      !insertmacro SelectSection ${section}
+    ${EndIf}
+  !endif
+  !endif
+!macroend
+!macro FollowParent section parent
+  !if "${parent}" != "-1"
+    ${If} ${SectionIsSelected} ${section}
+    ${AndIfNot} ${SectionIsSelected} ${parent}
+      ${If} $0 == ${parent}
+        !insertmacro UnselectSection ${section}
+      ${Else}
+        !insertmacro SelectSection ${parent}
+      ${EndIf}
+    ${EndIf}
+  !endif
+!macroend
 Function .onSelChange
-  ${If} ${SectionIsSelected} ${SecFSharp}
-    !insertmacro SelectSection ${SecCSharp}
-  ${EndIf}
+  !define ACTION Follow
+  !include "${LISTS}\each.nsh"
+  !undef ACTION
 FunctionEnd
 
 Section "Uninstall"

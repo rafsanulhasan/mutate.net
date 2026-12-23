@@ -10,8 +10,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 - Standalone packages that need no .NET, built by `build/installers.sh` and not published yet: a per-user Windows installer
   with winget manifests, `.deb` packages with an apt repository, Homebrew formulas, npm packages (`mutate-net`, for
-  JavaScript/TypeScript) and archives. The Windows installer, apt and Homebrew let you choose the languages; a project in a language
-  that was left out gets a message with the command that adds it. The dashboard is a package of its own,
+  JavaScript/TypeScript) and archives. The Windows installer, apt and Homebrew let you choose the parts, grouped by
+  language (each with its test runners and test frameworks), reporters and other tools; a run that needs a part that was
+  left out stops with a message that says how to add it. The dashboard is a package of its own,
   `mutate-dashboard`. See [docs/installation.md](docs/installation.md).
 - F# mutators level with C#: 223 (30 before), every C# mutator whose syntax exists in F#, under the same ids. New are
   statement and block removal, condition → `true`/`false`, the `List`/`Seq`/`Array`/`Set` functions and LINQ, string,

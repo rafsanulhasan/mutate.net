@@ -1,6 +1,7 @@
 # mutate-net
 
-Fast mutation testing for **JavaScript and TypeScript**, on Vitest 5+ and Jest 30+.
+Fast mutation testing for **JavaScript and TypeScript**, on Vitest 5+, Jest 30+, Mocha,
+Jasmine, Karma, Cucumber, `node:test`, node-tap and tape, or any other test command.
 
 ```shell
 npm install --save-dev mutate-net
