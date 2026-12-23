@@ -27,4 +27,32 @@ public sealed class ReporterFilesTests
             Directory.Delete(folder, recursive: true);
         }
     }
+
+    [Fact]
+    public async Task Every_reporter_writes_its_own_file()
+    {
+        using var box = new CliSandbox();
+        MutationReport report = Fakes.Report(("Shop", [Fakes.Mutant(1, MutantStatus.Killed), Fakes.Mutant(2, MutantStatus.Survived)]));
+        var thresholds = new MutationThresholds(90, 70, 0);
+        static string? Read(ReportProject project, string file) => "class Shop\n{\n    bool Less(int a, int b) => a < b;\n}\n";
+        string folder = box.PathOf("new", "folder");
+
+        List<string> paths = await CliApp.WriteReportsAsync(report, ["json", "html", "markdown", "stryker", "toon", "github", "dashboard"], folder, thresholds, Read, _ => null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["mutate-report.json", "mutate-report.html", "mutate-report.md", "mutation-report.json", "mutate-report.toon", "mutate-github-summary.md"], paths.Select(p => Path.GetRelativePath(folder, p)));
+        Assert.Equal(paths.Order(StringComparer.Ordinal), Directory.EnumerateFiles(folder).Order(StringComparer.Ordinal));
+        Assert.Equal(await BytesAsync(s => report.WriteAsync(s, TestContext.Current.CancellationToken)), await File.ReadAllBytesAsync(paths[0], TestContext.Current.CancellationToken));
+        Assert.Equal(ReportFormats.Html(report, Read, thresholds), await File.ReadAllTextAsync(paths[1], TestContext.Current.CancellationToken));
+        Assert.Equal(ReportFormats.Markdown(report, thresholds: thresholds), await File.ReadAllTextAsync(paths[2], TestContext.Current.CancellationToken));
+        Assert.Equal(await BytesAsync(s => StrykerReport.Create(report, thresholds, Read).WriteAsync(s, TestContext.Current.CancellationToken)), await File.ReadAllBytesAsync(paths[3], TestContext.Current.CancellationToken));
+        Assert.Equal(ToonReport.Create(report, thresholds), await File.ReadAllTextAsync(paths[4], TestContext.Current.CancellationToken));
+        Assert.Equal(GitHubReporter.Summary(report, thresholds), await File.ReadAllTextAsync(paths[5], TestContext.Current.CancellationToken));
+    }
+
+    private static async Task<byte[]> BytesAsync(Func<Stream, Task> write)
+    {
+        using var stream = new MemoryStream();
+        await write(stream);
+        return stream.ToArray();
+    }
 }
