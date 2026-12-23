@@ -1,0 +1,24 @@
+<label>
+    Customer
+    <select @onchange="Choose">
+        <option value="">Pick a customer</option>
+        @foreach (Customer customer in Customers.OrderBy(c => c.Name, StringComparer.Ordinal))
+        {
+            <option value="@customer.Id" selected="@(customer.Id == Selected)">@customer.DisplayName</option>
+        }
+    </select>
+</label>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<Customer> Customers { get; set; } = [];
+
+    [Parameter]
+    public Guid? Selected { get; set; }
+
+    [Parameter]
+    public EventCallback<Guid?> SelectedChanged { get; set; }
+
+    private Task Choose(ChangeEventArgs args) =>
+        SelectedChanged.InvokeAsync(Guid.TryParse(args.Value?.ToString(), out Guid id) ? id : null);
+}

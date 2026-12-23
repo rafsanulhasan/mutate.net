@@ -1,0 +1,81 @@
+@page "/operations"
+
+<h1>Account operations</h1>
+@if (_customers is null)
+{
+    <p class="loading">Loading customers</p>
+}
+else
+{
+    <CustomerPicker Customers="_customers" Selected="_customer" SelectedChanged="ShowAsync" />
+    @if (_customer is not null)
+    {
+        <AccountTable Accounts="_accounts" Selected="_account" OnSelect="id => _account = id" OnToggleFreeze="ToggleFreezeAsync" />
+    }
+    @if (_account is Guid account)
+    {
+        <BookingForm @key="account" AccountId="account" OnBooked="BookedAsync" />
+    }
+    @if (_message is not null)
+    {
+        <p class="message" role="status">@_message</p>
+    }
+    <MonthEndPanel OnClosed="RefreshAsync" />
+}
+
+@code {
+    private IReadOnlyList<Customer>? _customers;
+    private IReadOnlyList<AccountSummary> _accounts = [];
+    private Guid? _customer;
+    private Guid? _account;
+    private string? _message;
+
+    [Inject]
+    private ICustomerRepository Customers { get; set; } = null!;
+
+    [Inject]
+    private IAccountRepository Accounts { get; set; } = null!;
+
+    [Inject]
+    private AccountService Service { get; set; } = null!;
+
+    protected override async Task OnInitializedAsync() => _customers = await Customers.AllAsync();
+
+    private async Task ShowAsync(Guid? customer)
+    {
+        _customer = customer;
+        _account = null;
+        _message = null;
+        await RefreshAsync();
+    }
+
+    private async Task RefreshAsync() =>
+        _accounts = _customer is Guid customer ? await Service.SummariesAsync(customer) : [];
+
+    private async Task ToggleFreezeAsync(Guid id)
+    {
+        Account? account = await Accounts.GetAsync(id);
+        if (account is null)
+        {
+            return;
+        }
+
+        if (account.Status == AccountStatus.Frozen)
+        {
+            account.Unfreeze();
+        }
+        else
+        {
+            account.Freeze();
+            _account = _account == id ? null : _account;
+        }
+
+        await RefreshAsync();
+    }
+
+    private async Task BookedAsync(decimal balance)
+    {
+        _message = $"Booked. The new balance is {balance.ToString("N2", CultureInfo.InvariantCulture)}.";
+        await RefreshAsync();
+    }
+}

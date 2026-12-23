@@ -3,9 +3,23 @@
     <Project Path="src/Bank.Domain/Bank.Domain.csproj" />
     <Project Path="src/Bank.Application/Bank.Application.csproj" />
     <Project Path="src/Bank.Infrastructure/Bank.Infrastructure.csproj" />
+    <Project Path="src/Bank.Contracts/Bank.Contracts.csproj" />
+    <Project Path="src/Bank.Operations/Bank.Operations.csproj" />
+    <Project Path="src/Bank.Api/Bank.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Bank.Application.Tests/Bank.Application.Tests.csproj" />
-    <Project Path="tests/Bank.Domain.Tests/Bank.Domain.Tests.csproj" />
+    <Project Path="tests/Bank.Application.IntegrationTests/Bank.Application.IntegrationTests.csproj" />
+    <Project Path="tests/Bank.Application.UnitTests/Bank.Application.UnitTests.csproj" />
+    <Project Path="tests/Bank.Api.Tests/Bank.Api.Tests.csproj" />
+    <Project Path="tests/Bank.Architecture.Tests/Bank.Architecture.Tests.csproj" />
+    <Project Path="tests/Bank.Contracts.IL.Tests/Bank.Contracts.IL.Tests.csproj" />
+    <Project Path="tests/Bank.Domain.TUnit.Tests/Bank.Domain.TUnit.Tests.csproj" />
+    <Project Path="tests/Bank.Domain.XunitV3.Tests/Bank.Domain.XunitV3.Tests.csproj" />
+    <Project Path="tests/Bank.Operations.Tests/Bank.Operations.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/VSTest/">
+    <Project Path="tests/VSTest/Bank.Domain.NUnit.Tests/Bank.Domain.NUnit.Tests.csproj" />
+    <Project Path="tests/VSTest/Bank.Domain.XunitV2.Tests/Bank.Domain.XunitV2.Tests.csproj" />
+    <Project Path="tests/VSTest/Bank.Domain.XunitV3.VSTest.Tests/Bank.Domain.XunitV3.VSTest.Tests.csproj" />
   </Folder>
 </Solution>

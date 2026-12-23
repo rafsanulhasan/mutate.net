@@ -1,0 +1,10 @@
+body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 56rem; padding: 0 1rem; color: #1b2430; }
+table { border-collapse: collapse; margin: 1rem 0; width: 100%; }
+th, td { border-bottom: 1px solid #d5dbe3; padding: .5rem; text-align: left; }
+tr.selected { background: #eef4ff; }
+form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.amount { font-variant-numeric: tabular-nums; }
+.negative, .error { color: #b3261e; }
+.badge { border-radius: 1rem; padding: .1rem .6rem; background: #dff3e4; }
+.badge.frozen { background: #dbe9ff; }
+.badge.closed { background: #e6e6e6; }

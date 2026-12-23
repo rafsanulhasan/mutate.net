@@ -1,0 +1,38 @@
+<section class="month-end">
+    <h2>Month end</h2>
+    <button @onclick="Run" disabled="@_running">Close @Month.ToString("MMMM yyyy", CultureInfo.InvariantCulture)</button>
+    @if (_report is not null)
+    {
+        <table>
+            @foreach (MonthEndResult line in _report.Products.Where(p => p.Contracts > 0))
+            {
+                <tr><td>@line.Product</td><td>@line.Contracts</td><td><Amount Value="line.Net" /></td></tr>
+            }
+        </table>
+        <p class="summary">@_report.Contracts contracts, <Amount Value="_report.TotalCredited - _report.TotalCharged" /> net</p>
+    }
+</section>
+
+@code {
+    private MonthEndReport? _report;
+    private bool _running;
+
+    [Inject]
+    private MonthEndProcessor Processor { get; set; } = null!;
+
+    [Inject]
+    private IClock Clock { get; set; } = null!;
+
+    [Parameter]
+    public EventCallback OnClosed { get; set; }
+
+    private DateOnly Month => MonthEndProcessor.LastDayOf(Clock.Today.Year, Clock.Today.Month);
+
+    private async Task Run()
+    {
+        _running = true;
+        _report = await Processor.RunAsync(Month);
+        _running = false;
+        await OnClosed.InvokeAsync();
+    }
+}
