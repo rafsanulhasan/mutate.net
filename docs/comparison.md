@@ -192,7 +192,7 @@ In this table and the next two, "Mutants" and "Mutants tested" still include tim
 
 ### Large solution (preview6)
 
-`bench/enterprise/Bank` is a generated banking-style solution (Domain, Application and Infrastructure projects, 147
+`bench/enterprise/Bank`, since replaced by the [Bank sample](../samples/README.md), was a generated banking-style solution (Domain, Application and Infrastructure projects, 147
 files, 8.2k lines, 368 xUnit v3 tests with shared fixtures, theories, simulated I/O latency and end-to-end tests),
 built to reproduce a user's report that preview5 was only 1.0 to 1.5× faster than Stryker.NET on a real enterprise
 solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stryker.NET: 2 runs).
