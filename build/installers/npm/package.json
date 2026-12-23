@@ -1,7 +1,7 @@
 {
   "name": "mutate-net",
   "version": "0.0.0-version",
-  "description": "Fast mutation testing for JavaScript and TypeScript, on Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and TAP.",
+  "description": "A fast, cross-platform mutation testing tool for JavaScript and TypeScript, on Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and TAP.",
   "keywords": ["mutation-testing", "mutation", "testing", "vitest", "jest", "typescript", "stryker"],
   "license": "MIT",
   "homepage": "https://github.com/rafsanulhasan/mutate.net#readme",

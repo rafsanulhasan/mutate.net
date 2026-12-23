@@ -1,7 +1,8 @@
 # mutate.net
 
-A fast mutation testing tool for .NET (C# and F#), JavaScript/TypeScript, Rust, Go and Python. It aims to finish a typical run several
-times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
+**A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.**
+
+It aims to finish a typical run several times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.

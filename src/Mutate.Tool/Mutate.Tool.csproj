@@ -8,8 +8,8 @@
     <ToolCommandName>dotnet-mutate</ToolCommandName>
     <IsPackable>true</IsPackable>
     <PackageId>dotnet-mutate</PackageId>
-    <Description>Fast mutation testing for C#, JavaScript/TypeScript, Rust, Go and Python. Run it with 'dotnet mutate run'.</Description>
-    <PackageTags>mutation-testing;mutation;testing;roslyn;csharp;dotnet-tool;javascript;typescript;rust;go;python</PackageTags>
+    <Description>A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust. Run it with 'dotnet mutate'.</Description>
+    <PackageTags>mutation-testing;mutation;testing;roslyn;csharp;fsharp;polyglot;cross-platform;dotnet-tool;javascript;typescript;rust;go;python</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <!-- Roslyn's satellite resources for 13 languages would triple the package; the tool's messages are English. -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

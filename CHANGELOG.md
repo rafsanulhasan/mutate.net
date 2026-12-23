@@ -63,6 +63,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Changed
 
+- The README, the NuGet page and the installers describe mutate.net as "a fast, cross-platform, polyglot mutation testing
+  tool for .NET, JavaScript/TypeScript, Python, Go and Rust".
 - JavaScript/TypeScript: more test and config files are left out of mutation by default: `spec/`,
   `step_definitions/`, `features/support/`, `features/steps/`, `*Spec.*`, `*_test.*`, `*-spec.*`, `*.conf.*`,
   `.mocharc.*` and `cucumber.{js,mjs,cjs}`.

@@ -1,6 +1,7 @@
 # dotnet-mutate
 
-Fast mutation testing for **C#**, **F#**, **JavaScript/TypeScript**, **Rust**, **Go** and **Python**, as one .NET tool.
+A fast, cross-platform, polyglot mutation testing tool for **.NET** (C# and F#), **JavaScript/TypeScript**, **Python**, **Go**
+and **Rust**.
 
 ```shell
 dotnet tool install --global dotnet-mutate --prerelease

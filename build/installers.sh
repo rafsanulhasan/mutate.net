@@ -222,8 +222,9 @@ deb() {
     echo "Priority: optional"
     echo "Homepage: https://github.com/rafsanulhasan/mutate.net"
     echo "Description: $5"
-    echo " mutate.net is a mutation testing tool for C#, F#, JavaScript/TypeScript, Rust, Go"
-    echo " and Python: it makes small deliberate bugs in your code and checks that a test fails."
+    echo " mutate.net is a fast, cross-platform, polyglot mutation testing tool for .NET,"
+    echo " JavaScript/TypeScript, Python, Go and Rust: it makes small deliberate bugs in"
+    echo " your code and checks that a test fails."
   } > "$folder/DEBIAN/control"
   dpkg-deb --root-owner-group -Zxz --build "$folder" "$target/${package}_${version}_$architecture.deb" >/dev/null
 }
@@ -251,7 +252,7 @@ debian_packages() {
   write_hint "$folder/usr/lib/mutate-net" "Add it: sudo apt install mutate-net-{0}"
   mkdir -p "$folder/usr/bin"
   ln -s ../lib/mutate-net/mutate "$folder/usr/bin/mutate"
-  deb mutate-net-core "$architecture" "$folder" "$libraries" "mutation testing tool, without any language" \
+  deb mutate-net-core "$architecture" "$folder" "$libraries" "polyglot mutation testing tool, without any language" \
     "Recommends: git, $(deb_names "${common[@]}")"
 
   for part in "${components[@]}"; do
@@ -268,7 +269,7 @@ debian_packages() {
     deb "mutate-net-$part" "$package_architecture" "$folder" "$(deb_names "${requires[$part]:-core}")" \
       "mutation testing: ${group[$part]##*/}: ${title[$part]}" "$extra"
   done
-  deb mutate-net "$architecture" "$debs/all" "$(deb_names core)" "mutation testing tool, with every language" \
+  deb mutate-net "$architecture" "$debs/all" "$(deb_names core)" "polyglot mutation testing tool, with every language" \
     "Recommends: $(deb_names "${components[@]}")"
 
   folder="$debs/dashboard"

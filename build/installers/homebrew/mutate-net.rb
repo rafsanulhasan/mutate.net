@@ -4,7 +4,7 @@ class MutateNet < Formula
 @PARTS@
   }.freeze
 
-  desc "Fast mutation testing for C#, F#, JavaScript/TypeScript, Rust, Go and Python"
+  desc "Fast, cross-platform, polyglot mutation testing tool"
   homepage "https://github.com/rafsanulhasan/mutate.net"
   version "@VERSION@"
   license "MIT"

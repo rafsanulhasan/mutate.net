@@ -9,11 +9,12 @@ PackageName: mutate.net
 PackageUrl: https://github.com/rafsanulhasan/mutate.net
 License: MIT
 LicenseUrl: https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE
-ShortDescription: Fast mutation testing for C#, F#, JavaScript/TypeScript, Rust, Go and Python
+ShortDescription: A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust
 Description: |-
   mutate.net makes small, deliberate bugs in your code and runs your tests against each one, to find what the tests
-  miss. By default every language is installed. To pick some, pass the installer's switch:
-  winget install RafsanulHasan.MutateNet --custom "/COMPONENTS=csharp,js" (csharp, fsharp, js, rust, go, python).
+  miss. By default everything is installed. To pick languages, test runners, test frameworks, reporters and other
+  tools, pass the installer's switch: winget install RafsanulHasan.MutateNet --custom "/COMPONENTS=csharp,js".
+  The names are in https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md.
 Moniker: mutate-net
 Tags:
 - mutation-testing
