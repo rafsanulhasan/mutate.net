@@ -20,13 +20,21 @@ public sealed class CSharpLanguageModuleTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     /// <summary>Writes a project with one source file and builds it: its assembly, with a resource, and its saved inputs.</summary>
-    private async Task<string> CreateProjectAsync(string source, string? sourceNow = null, Dictionary<string, string>? properties = null)
+    private async Task<string> CreateProjectAsync(string source, string? sourceNow = null, Dictionary<string, string>? properties = null, bool signed = false)
     {
         CancellationToken token = TestContext.Current.CancellationToken;
         await File.WriteAllTextAsync(Project, "<Project />", token);
         string file = Path.Combine(_root, "A.cs");
         await File.WriteAllTextAsync(file, source, token);
         CSharpCompilation compilation = TestCompiler.Compile(source, file).WithAssemblyName("App.Built");
+        if (signed)
+        {
+            // The public key of any strong name; public signing needs no private key.
+            string key = Path.Combine(_root, "public.snk");
+            await File.WriteAllBytesAsync(key, typeof(Uri).Assembly.GetName().GetPublicKey()!, token);
+            compilation = compilation.WithOptions(compilation.Options.WithCryptoKeyFile(key).WithPublicSign(true));
+        }
+
         string built = Path.Combine(_root, "App.Built.dll");
         Assert.True(compilation.Emit(
             built,
@@ -111,20 +119,24 @@ public sealed class CSharpLanguageModuleTests : IDisposable
     [Fact]
     public async Task IL_mutants_come_with_their_warnings()
     {
-        await CreateProjectAsync("public static class A { public static int Add(int a, int b) => a + b; }");
+        await CreateProjectAsync("public static class A { public static int Add(int a, int b) => a + b; }", signed: true);
         var module = new CSharpLanguageModule { IlMutation = IlMutationMode.All };
 
         MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(Project, Output, MutationFilter.All), TestContext.Current.CancellationToken);
 
         Assert.Equal(["il.arith.add-to-sub"], result.Mutants.Select(m => m.MutatorId));
         Assert.Contains("il", result.Timings.Phases.Select(p => p.Key));
-        Assert.Empty(result.Warnings);
+        Assert.StartsWith("App.Built is strong-named: ", Assert.Single(result.Warnings), StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Architecture_mutants_follow_the_source_mutants_and_come_from_the_tests_copy_of_the_assembly()
     {
-        string built = await CreateProjectAsync("namespace App { public sealed class A { public int Add(int a, int b) => a + b; } }");
+        string built = await CreateProjectAsync("namespace App { public sealed class A { public int Add(int a, int b) => a + b - 1; } }");
+        // The first test application with a copy of the assembly counts: this one's is broken.
+        string later = Path.Combine(_root, "later");
+        Directory.CreateDirectory(later);
+        await File.WriteAllTextAsync(Path.Combine(later, "App.Built.dll"), "not an assembly", TestContext.Current.CancellationToken);
         string tests = Path.Combine(_root, "tests");
         Directory.CreateDirectory(tests);
         File.Copy(built, Path.Combine(tests, "App.Built.dll"));
@@ -133,12 +145,12 @@ public sealed class CSharpLanguageModuleTests : IDisposable
         MutationBuildResult without = await new CSharpLanguageModule().BuildAsync(
             request with { ArchitectureTestApplications = [Path.Combine(_root, "nowhere", "Rules.dll")] }, TestContext.Current.CancellationToken);
         MutationBuildResult with = await new CSharpLanguageModule().BuildAsync(
-            request with { ArchitectureTestApplications = [Path.Combine(_root, "nowhere", "Rules.dll"), Path.Combine(tests, "Rules.dll")] }, TestContext.Current.CancellationToken);
+            request with { ArchitectureTestApplications = [Path.Combine(_root, "nowhere", "Rules.dll"), Path.Combine(tests, "Rules.dll"), Path.Combine(later, "Rules.dll")] }, TestContext.Current.CancellationToken);
 
-        Assert.Equal(["arith.plus-to-minus"], without.Mutants.Select(m => m.MutatorId));
+        Assert.Equal([(3, "arith.minus-to-plus"), (4, "arith.plus-to-minus")], without.Mutants.Select(m => (m.Id, m.MutatorId)));
         Assert.Null(without.Variants);
-        Assert.Equal([(3, "arith.plus-to-minus"), (4, "arch.unseal")], with.Mutants.Select(m => (m.Id, m.MutatorId)));
-        Assert.Equal([4], with.Variants!.MutantIds);
+        Assert.Equal([(3, "arith.minus-to-plus"), (4, "arith.plus-to-minus"), (5, "arch.unseal")], with.Mutants.Select(m => (m.Id, m.MutatorId)));
+        Assert.Equal([5], with.Variants!.MutantIds);
         Assert.Equal("App.Built.dll", with.Variants.AssemblyFileName);
         Assert.Contains("architecture", with.Timings.Phases.Select(p => p.Key));
 
@@ -151,7 +163,7 @@ public sealed class CSharpLanguageModuleTests : IDisposable
         MutationBuildResult broken = await new CSharpLanguageModule().BuildAsync(
             request with { ArchitectureTestApplications = [Path.Combine(tests, "Rules.dll")] }, TestContext.Current.CancellationToken);
         Assert.StartsWith("No architecture mutants for App: BadImageFormatException: ", Assert.Single(broken.Warnings), StringComparison.Ordinal);
-        Assert.Equal([3], broken.Mutants.Select(m => m.Id));
+        Assert.Equal([3, 4], broken.Mutants.Select(m => m.Id));
         Assert.Empty(broken.Errors);
     }
 
