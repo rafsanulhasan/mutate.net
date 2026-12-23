@@ -6,7 +6,8 @@ and appends one JSON line per measured run to the results file: time, CPU and me
     python3 bench/run_sample_benchmarks.py --results FILE [--runs 3] [--only 'csharp-*' ...] [--list]
 
 Scenario names are <language>-<sample>-<suite>-<tool>. The suites are `unit`, `all` (unit and integration tests) and,
-for F#, `property` (all plus the FsCheck tests). The Calculator runs once to warm up and then --runs times; the Bank runs once.
+for F#, `property` (all plus the FsCheck tests). mutate.net runs the Calculator once to warm up and then
+--runs times. The Bank and the other tools take minutes to hours and run once.
 Every project is copied first; a unit suite is a copy without the integration tests.
 
 Needs a Release build of src/Mutate.Tool after npm ci in js, npm ci in the TypeScript samples, and on PATH: dotnet with
@@ -29,9 +30,13 @@ SAMPLES = f"{REPO}/samples"
 TOOL = f"{REPO}/src/Mutate.Tool/bin/Release/net11.0/dotnet-mutate"
 WORK = os.environ.get("MUTATE_BENCH_WORK", os.path.expanduser("~/mutate-bench"))
 PYTHON = os.environ.get("MUTATE_PYTHON", sys.executable)
-SKIP = shutil.ignore_patterns("bin", "obj", "target", "dist", ".mutate", ".angular", "mutants", "__pycache__", "*_cache", "StrykerOutput")
+BUILD_OUTPUT = shutil.ignore_patterns("bin", "obj", "target", "dist", ".mutate", ".angular", "mutants", "__pycache__", "*_cache", "StrykerOutput")
 
 Scenario = collections.namedtuple("Scenario", "name directory command counts runs")
+
+
+def skip(folder, names):
+    return [] if "node_modules" in folder else BUILD_OUTPUT(folder, names)
 
 
 def copy(sample, language, suite, tool, part=""):
@@ -39,7 +44,7 @@ def copy(sample, language, suite, tool, part=""):
     target = f"{WORK}/{language}-{sample}-{suite}-{tool}{part.replace('/', '-')}"
     if os.path.exists(target):
         return target
-    shutil.copytree(f"{SAMPLES}/{sample}/{language}{part}", target, symlinks=True, ignore=SKIP)
+    shutil.copytree(f"{SAMPLES}/{sample}/{language}{part}", target, symlinks=True, ignore=skip)
     if suite == "unit":
         for path in glob.glob(f"{target}/**/*integration*", recursive=True):
             if "node_modules" not in path and "Integration" not in path:
@@ -89,7 +94,7 @@ def scenarios(runs):
     found = []
 
     def add(name, directory, command, counts):
-        found.append(Scenario(name, directory, command, counts, runs if "-calculator-" in name else 1))
+        found.append(Scenario(name, directory, command, counts, runs if "-calculator-" in name and name.endswith("-mutate") else 1))
 
     def mutate(name, directory, project, *options):
         report = f"{WORK}/reports/{name}"
@@ -118,10 +123,12 @@ def scenarios(runs):
             dotnet("bank-application", "Bank", "src/Bank.Application", {"property": [unit, integration, properties]})
             dotnet("bank-domain", "Bank", "src/Bank.Domain", {"property": [domain, unit, integration, properties]})
 
-    for name, sample, project, folder in (("calculator", "Calculator", "Calculator", ""), ("bank-application", "Bank", "Bank.Application", "tests/")):
-        add(f"csharp-{name}-all-stryker", lambda s=sample: copy(s, "csharp", "all", "stryker"),
-            ["dotnet", "stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json", "-p", f"{project}.csproj",
-             *(o for kind in ("Unit", "Integration") for o in ("-tp", f"{folder}{project}.{kind}Tests/{project}.{kind}Tests.csproj"))],
+    for name, sample, project, folder, tests_folder in (("calculator", "Calculator", "Calculator", "Calculator", ".."),
+                                                       ("bank-application", "Bank", "Bank.Application", "src/Bank.Application", "../../tests")):
+        # Stryker.NET 5.2 stops without a word when it starts in the solution's folder, so it starts in the project's.
+        add(f"csharp-{name}-all-stryker", lambda s=sample, f=folder: f"{copy(s, 'csharp', 'all', 'stryker')}/{f}",
+            ["dotnet-stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json",
+             *(o for kind in ("Unit", "Integration") for o in ("-tp", f"{tests_folder}/{project}.{kind}Tests/{project}.{kind}Tests.csproj"))],
             stryker_counts("StrykerOutput/**/mutation-report.json"))
 
     for name, sample, language, part, runner in (("typescript-calculator", "Calculator", "typescript", "", "vitest"),
@@ -178,6 +185,9 @@ def main():
     parser.add_argument("--results")
     parser.add_argument("--list", action="store_true")
     args = parser.parse_args()
+    os.makedirs(WORK, exist_ok=True)
+    for props in glob.glob(f"{SAMPLES}/Directory.*"):
+        shutil.copy(props, WORK)
     for scenario in scenarios(args.runs):
         if not any(fnmatch.fnmatch(scenario.name, pattern) for pattern in args.only):
             continue
@@ -191,9 +201,9 @@ def main():
             try:
                 result["counts"] = scenario.counts(output, directory)
             except (OSError, ValueError, IndexError, KeyError) as error:
-                result["error"] = f"{error!r}: {output[-1500:]}"
+                sys.exit(f"{scenario.name} wrote no report ({error!r}):\n{output[-1500:]}")
             print(f"{scenario.name} run {run}: {result['wallMs'] / 1000:.1f} s wall, {result['cpuMs'] / 1000:.0f} s CPU, "
-                  f"{result['peakRssMb']:.0f} MB, exit {result['exitCode']}, {result.get('counts') or result['error']}", flush=True)
+                  f"{result['peakRssMb']:.0f} MB, exit {result['exitCode']}, {result['counts']}", flush=True)
             if run > 0 and args.results:
                 with open(args.results, "a", encoding="utf-8") as f:
                     f.write(json.dumps({"name": scenario.name, "run": run, **result}) + "\n")

@@ -167,7 +167,7 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 Mocha, Jasmine, Karma, Cucumber, Tap and the command runner are new in 1.0.0-preview7 (not published yet; see
 [javascript-test-runners.md](javascript-test-runners.md)). **These rows are from another machine** than the rest of
 this page: a cloud container with 4 vCPUs, .NET SDK 11.0.101, on 2026-12-22. Do not compare them with the Vitest and
-Jest rows above. Each project is the same TypeScript calculator with 7 tests (`samples/<runner>-calculator`; the
+Jest rows above. Each project is the same TypeScript calculator with 7 tests (`tests/fixtures/<runner>-calculator`; the
 command runner used the Mocha one). Whole runs through `bench/measure_run.py`, median of 5 after a warm-up run,
 mutate.net with `--no-cache --no-result-cache`, StrykerJS with `coverageAnalysis: perTest`, both with their default
 concurrency.
@@ -199,7 +199,7 @@ concurrency.
 
 ## Blazor components with bUnit
 
-`samples/Blazor`: a Razor class library (6 components in `.razor` files, one of them with code-behind, a component and a service in
+`tests/fixtures/Blazor`: a Razor class library (6 components in `.razor` files, one of them with code-behind, a component and a service in
 plain C#) and its 7 bUnit tests on xUnit v3. **Not the machine above:** a cloud container with 4 vCPUs on Ubuntu 24.04,
 .NET SDK 11.0.101, measured 2026-12-22 through `bench/measure_run.py`. Every run started without `bin`, `obj` or cached
 results, so it includes the build; medians of 5 runs after a warm-up run, the tools taking turns.
@@ -236,7 +236,7 @@ rustc 1.100.1 and cargo-mutants 27.1.0.
   mutate.net's parallelism; the one-job row on the sample shows the default. A single default run on strsim was
   stopped after about 25 minutes with fewer than half of its mutants tested, so it has no row.
 - strsim 0.11.1 is the crates.io release as it sits in the local cargo registry, with its own unit, integration
-  and doc tests; it was copied unchanged. The rust-calculator sample is `samples/rust-calculator`.
+  and doc tests; it was copied unchanged. The rust-calculator sample is `tests/fixtures/rust-calculator`.
 - Results: on the sample mutate.net killed 43 of 59 (4 survived, 12 not covered), cargo-mutants caught 43 of 58
   (15 missed). On strsim mutate.net killed 226 of 369 (44 survived, 92 not covered, 4 timeouts, 3 compile
   errors), cargo-mutants caught 276 of 363 (80 missed, 3 unviable, 4 timeouts).
@@ -300,7 +300,7 @@ folder, with its defaults. Measured 2026-12-19 with Go 1.27.5 and Gremlins 0.9.2
 
 - go-udiff 0.4.2 (`github.com/aymanbagabas/go-udiff`, four packages, about 2,300 lines of Go, no dependencies) is
   the release as it sits in the local Go module cache, copied unchanged. Its `difftest` tests run the `diff` command,
-  so Git for Windows' `usr\bin` was on `PATH` for both tools. The go-calculator sample is `samples/go-calculator`.
+  so Git for Windows' `usr\bin` was on `PATH` for both tools. The go-calculator sample is `tests/fixtures/go-calculator`.
 - Gremlins' mutant count is every mutant it reports: killed, lived, not covered and run timed out.
 - Results: on the sample mutate.net killed 16 of 21 (4 survived, 1 not covered), Gremlins killed 15 of 20 (4 lived,
   1 not covered). On go-udiff mutate.net killed 609 of 870 in the run with the median wall time (133 survived,
@@ -325,7 +325,7 @@ tool from main before and after the change, the default profile and an empty res
 
 | Project | Version | Runs | Mutants | Compile errors | Wall time (median) | Time per mutant |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `samples/fsharp-calculator` | before | 4 | 71 | 1 | 8.2 s | 115 ms |
+| `tests/fixtures/fsharp-calculator` | before | 4 | 71 | 1 | 8.2 s | 115 ms |
 | | after | 4 | 90 | 0 | 8.9 s | 99 ms |
 | The sample 25 times over (50 files, 1,725 lines) | before | 3 | 1,775 | 25 | 38.4 s | 21.6 ms |
 | | after | 3 | 2,250 | 0 | 46.7 s | 20.8 ms |
@@ -340,7 +340,7 @@ The phases of the last run of each on the larger project:
 | Mutants | 23.7 s | 26.5 s |
 
 The type check costs 2 to 3 s, and about half of that comes back: changes that cannot compile are no longer tried, so
-the second compile is gone. The larger project is written by `python3 bench/generate_fsharp_project.py <folder>`. No
+the second compile is gone. The larger project was written by a script that has since been removed, with the project it repeated. No
 other F# tool was timed.
 
 ## Linux (WSL 2)
@@ -405,7 +405,7 @@ runs every scenario (one warm-up, then 5 measured runs, except where it says one
 
 ## FsCheck and CsCheck tests
 
-`samples/PropertyBased` (a library of 5 files) with its CsCheck 5.0.2 project (10 tests, every kind CsCheck has) and
+`tests/fixtures/PropertyBased` (a library of 5 files) with its CsCheck 5.0.2 project (10 tests, every kind CsCheck has) and
 its FsCheck 3.6.0 project (6 properties), measured on 2026-12-22 on another machine than the rest of this page: a cloud
 container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101. Release build of the local preview7 work, `--no-cache
 --no-result-cache`; Stryker.NET with `--test-runner mtp`. Medians of 5 runs after a warm-up run.
@@ -477,7 +477,7 @@ because it has no test suggestions (15 MB installed).
 
 What the `arch.*` mutants of [architecture tests](architecture-tests.md) cost. **Not the machine above:** a cloud
 container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, 2026-12-22, a local Release build of preview7 with
-`--no-result-cache` and 4 test hosts. `samples/Architecture`: the `Shop` project (a 7 KB assembly) with the 11 tests of
+`--no-result-cache` and 4 test hosts. `tests/fixtures/Architecture`: the `Shop` project (a 7 KB assembly) with the 11 tests of
 `Shop.Tests` (xUnit v3, NetArchTest and ArchUnitNET), median of 3 runs. Stryker.NET ran once, with
 `--test-runner mtp --mutation-level Complete`.
 
@@ -604,7 +604,7 @@ run at a time through `bench/measure_run.py`, the tools taking turns, each run f
 --no-result-cache`; medians of 5 runs after a warm-up unless a row says otherwise. Raw runs:
 `bench/results/2026-12-22-tunit-linux.jsonl`.
 
-`samples/TUnit`, TUnit 1.95.10. preview6 stops when a project has an `[Explicit]` test that fails, so the first three
+`tests/fixtures/TUnit`, TUnit 1.95.10. preview6 stops when a project has an `[Explicit]` test that fails, so the first three
 rows are a copy without the sample's three:
 
 | Project | Tool | Mutants tested | Killed | Survived | Timeouts | Wall time | CPU time | Peak memory | vs Stryker.NET |

@@ -1,6 +1,6 @@
 # Performance notes
 
-Measured on `samples/Calculator` (1 source file, 14 mutants), Windows x64, .NET 11, 2026-12-19.
+Measured on `tests/fixtures/Calculator` (1 source file, 14 mutants), Windows x64, .NET 11, 2026-12-19.
 Milestone 1 does not run tests yet: these numbers cover load, generate, place and emit.
 
 ## Where the time went (before)
@@ -451,7 +451,7 @@ shows the start-ups as `host start (architecture)`.
 its output is mutated in place, in the same single build as the `.cs` files. What is added is reading each `.razor` file once and
 matching the generated code to it, one file per core.
 
-On `samples/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
+On `tests/fixtures/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
 
 | Phase | Time |
 | --- | ---: |

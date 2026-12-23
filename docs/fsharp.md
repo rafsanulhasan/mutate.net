@@ -4,8 +4,8 @@ mutate.net mutates F# projects (`.fsproj`) with the same command, reports and wa
 test hosts as C#:
 
 ```powershell
-cd samples/fsharp-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Calculator
+cd samples/Calculator/fsharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project Calculator
 ```
 
 Point `--project` at the `.fsproj` (or its folder). Test projects are found as for C# (the test projects, `.csproj` or

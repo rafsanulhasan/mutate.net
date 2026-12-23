@@ -55,9 +55,9 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 - **Method:** whole runs through `bench/measure_run.py`, from a clean checkout (`git clean -xfd`) so that each run
   includes its own build, median of 5 runs after one warm-up run. CPU and memory are summed over every process
   the run starts.
-- **Projects:** `samples/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
-  (14 files, 1,352 lines, 30 tests) at commit c02987b, and `samples/js-calculator` (Vitest) and
-  `samples/jest-calculator` (Jest), 41 lines and 7 tests each.
+- **Projects:** `tests/fixtures/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
+  (14 files, 1,352 lines, 30 tests) at commit c02987b, and `tests/fixtures/js-calculator` (Vitest) and
+  `tests/fixtures/jest-calculator` (Jest), 41 lines and 7 tests each.
 - **Settings:** mutate.net with `--no-cache --no-result-cache` for C# and `--no-result-cache` for JavaScript;
   Stryker.NET with `--test-runner mtp`; StrykerJS with `coverageAnalysis: perTest` and no checker, in copies of the
   samples with `@stryker-mutator/core` and the runner plugin added. Every other tool ran with its defaults.

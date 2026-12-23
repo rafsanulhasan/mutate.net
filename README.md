@@ -55,20 +55,17 @@ Requires the .NET 10 or .NET 11 runtime. The repository builds with the .NET 11 
 
 ```powershell
 dotnet build mutate.net.slnx
-dotnet build samples/samples.slnx
-dotnet run --project src/Mutate.Tool -f net11.0 -- run --project samples/Calculator/Calculator.csproj
+dotnet run --project src/Mutate.Tool -f net11.0 -- run --project samples/Calculator/csharp/Calculator
 ```
 
 Output:
 
 ```text
 Project   Calculator
-Mutants   37: Killed 59.5% (22) · Survived 16.2% (6) · No coverage 24.3% (9)
-Not counted as mutants: Timeout 0 · Hit limit 2 · Compile error 2
-Score     59.5% ❌ bad: below low 60% (covered code: 78.6%)
+@@OUT@@
 Threshold high 80% · low 60% · break off: passed
 ...
-Report            samples/Calculator/.mutate/mutate-report.json
+Report            samples/Calculator/csharp/Calculator/.mutate/mutate-report.json
 ```
 
 Test projects are found automatically (the test projects that reference the one being mutated) or given with
@@ -100,42 +97,41 @@ dotnet mutate --incremental --force    # retests every mutant, writes a fresh fi
 
 For JavaScript or TypeScript (Node.js 20+, with Vitest 5+ or Jest 30+ in the project; from preview7 also
 Mocha 8.2+, Jasmine 4+, Karma, Cucumber 9+, Tap or any test command). The runner is found from `package.json`; the
-options and limits of each are in [docs/javascript-test-runners.md](docs/javascript-test-runners.md). `samples/` has
-the same calculator for each of them:
+options and limits of each are in [docs/javascript-test-runners.md](docs/javascript-test-runners.md).
 
 ```powershell
-cd samples/js-calculator
+cd samples/Calculator/typescript
 npm ci
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 For Rust (cargo on the PATH or in `~/.cargo/bin`):
 
 ```powershell
-cd samples/rust-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+cd samples/Calculator/rust
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 For Go (Go 1.24 or later):
 
 ```powershell
-cd samples/go-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+cd samples/Calculator/go
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 For F# (an `.fsproj` with F# or C# test projects; see [docs/fsharp.md](docs/fsharp.md)):
 
 ```powershell
-cd samples/fsharp-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Calculator
+cd samples/Calculator/fsharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project Calculator
 ```
 
 For Python (3.10 or later, with pytest in the project's `.venv` or in the `python` on the PATH; `MUTATE_PYTHON`
 picks another):
 
 ```powershell
-cd samples/python-calculator
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project .
+cd samples/Calculator/python
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
 ### VSTest projects
@@ -147,8 +143,8 @@ Microsoft.NET.Test.Sdk 17.0 or later. Two things differ from `dotnet test`: a `.
 data collectors do not run. Tests marked explicit are left out, as in `dotnet test`.
 
 ```powershell
-cd samples/VsTest
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Pricing
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Domain -t tests/VSTest/Bank.Domain.XunitV2.Tests
 ```
 
 ### JavaScript test runners
@@ -172,12 +168,12 @@ mutate.json names and limits: [docs/javascript-test-runners.md](docs/javascript-
 
 TUnit projects need no option either. Tests marked `[Explicit]` are left out, as in a normal TUnit run. A test runs
 together with the tests it depends on (`[DependsOn]`), and a mutant that fails one of those is killed. TUnit's own
-HTML, JSON, JUnit and GitHub reports are switched off while mutants run. On the sample below (14 tests) a run takes
+HTML, JSON, JUnit and GitHub reports are switched off while mutants run. On a small project (14 tests) a run takes
 7.1 s, and 10.7 s with Stryker.NET 5.2.0; see [docs/benchmarks.md](docs/benchmarks.md#100-preview7-every-feature-together).
 
 ```powershell
-cd samples/TUnit
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Orders
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Domain -t tests/Bank.Domain.TUnit.Tests
 ```
 
 ### Blazor components (bUnit)
@@ -189,8 +185,8 @@ reported at their place in the `.razor` file, and `@* mutate-disable-next-line *
 `mutate.json` lists only `**/*.cs`, add `**/*.razor`. See [docs/blazor.md](docs/blazor.md).
 
 ```powershell
-cd samples/Blazor
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop.Components
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Operations
 ```
 
 ### Choosing tests
@@ -279,8 +275,8 @@ or that matches no type any more, shows up as a survivor. The tests are found on
 switch in it, at about 0.3 s per mutant. See [docs/architecture-tests.md](docs/architecture-tests.md).
 
 ```powershell
-cd samples/Architecture
-dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop -t Shop.Tests
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Application -t tests/Bank.Architecture.Tests
 ```
 
 ### Static mutants
@@ -312,7 +308,7 @@ project that covers several projects loads all their mutated assemblies in one s
 runs its coverage pass once, and every test project shares one pool of warm hosts within `--concurrency`. One report
 (json, html, markdown, stryker, toon, pdf) lists every project. A project that fails (it does not compile, or its tests fail
 before mutation) is recorded in the report's `errors` and makes the run exit with 1, while the other projects still
-run; `--break-at` applies to the overall score. On `samples/Solution` (two libraries, a test project each and one
+run; `--break-at` applies to the overall score. On `tests/fixtures/Solution` (two libraries, a test project each and one
 covering both) the solution run takes about 9 s against about 14 s for the two projects run one after another.
 
 Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) set where a
@@ -781,8 +777,8 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
-| `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | Small projects for end-to-end runs. C#: `Calculator`, `Generated` (mostly source-generator output, for IL mutation), `VsTest` (xUnit v2, NUnit and MSTest on VSTest), `TUnit`, `PropertyBased` (FsCheck and CsCheck), `Architecture` (NetArchTest and ArchUnitNET) and `Blazor` (components with bUnit tests). F#: `fsharp-calculator`. TypeScript: one calculator for each of Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and Tap (`*-calculator`). And one each for Rust, Go and Python |
+| `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
+| `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, .deb, Homebrew, npm and winget packages) |
 | `docs/spikes/` | Milestone 0 spike notes |
 
