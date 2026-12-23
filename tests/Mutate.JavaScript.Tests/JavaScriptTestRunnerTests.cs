@@ -392,6 +392,17 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_disposed_runner_starts_no_process()
+    {
+        var runner = new JavaScriptTestRunner(Options());
+
+        await runner.DisposeAsync();
+
+        await Assert.ThrowsAsync<ObjectDisposedException>(() => RunAsync(runner));
+        Assert.Empty(_node.Starts);
+    }
+
+    [Fact]
     public async Task Another_processs_copy_is_left_alone()
     {
         var runner = new JavaScriptTestRunner(Options());
