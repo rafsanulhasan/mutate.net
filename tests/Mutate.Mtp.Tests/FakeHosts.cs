@@ -48,6 +48,15 @@ internal sealed class FakeHost : TestHost
 
     public int HitLimit => _view.ReadInt32(16);
 
+    public bool Captures => _view.ReadInt32(8) != 0;
+
+    public int Discoveries { get; private set; }
+
+    public int Disposals { get; private set; }
+
+    /// <summary>True when a run goes on although it was given up.</summary>
+    public bool IgnoresCancellation { get; set; }
+
     /// <summary>What this host carries over from one test to the next.</summary>
     public HashSet<string> State { get; } = [];
 
@@ -56,6 +65,8 @@ internal sealed class FakeHost : TestHost
 
     /// <summary>Called before each run; may throw, or wait for ever.</summary>
     public Func<FakeHost, Task> BeforeRun { get; set; } = _ => Task.CompletedTask;
+
+    public Func<FakeHost, Task> AfterEachTest { get; set; } = _ => Task.CompletedTask;
 
     public Func<FakeHost, Task> BeforeDiscovery { get; set; } = _ => Task.CompletedTask;
 
@@ -68,6 +79,7 @@ internal sealed class FakeHost : TestHost
 
     public override async Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
     {
+        Discoveries++;
         await BeforeDiscovery(this);
         return [.. _tests.Select(t => t.Discovered)];
     }
@@ -75,7 +87,7 @@ internal sealed class FakeHost : TestHost
     private protected override async Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
     {
         Runs.Add((ActiveMutant, string.Join(',', testIds), stopAtFirstFailure));
-        await BeforeRun(this).WaitAsync(cancellationToken);
+        await BeforeRun(this).WaitAsync(IgnoresCancellation ? CancellationToken.None : cancellationToken);
         foreach (string id in testIds)
         {
             FakeTest test = _tests.Single(t => t.Id == id);
@@ -88,6 +100,8 @@ internal sealed class FakeHost : TestHost
             {
                 run.Add(new TestResult(id, outcome, test.Duration, test.Message));
             }
+
+            await AfterEachTest(this);
         }
     }
 
@@ -121,6 +135,7 @@ internal sealed class FakeHost : TestHost
     public override ValueTask DisposeAsync()
     {
         Disposed = true;
+        Disposals++;
         _view.Dispose();
         _file.Dispose();
         Page.Dispose();
@@ -148,17 +163,28 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
     /// <summary>Called for each host before it is handed out.</summary>
     public Action<FakeHost> Configure { get; set; } = _ => { };
 
+    /// <summary>What a start on Microsoft.Testing.Platform waits for.</summary>
+    public Task StartsAfter { get; set; } = Task.CompletedTask;
+
     public Func<int, TimeSpan?> Cpu { get; set; } = _ => TimeSpan.Zero;
 
     public ConcurrentDictionary<string, JsonElement>? VsTestCases { get; private set; }
 
-    public bool IsVsTestProject(string testApplication) => IsVsTest;
+    public bool IsVsTestProject(string testApplication)
+    {
+        Assert.True(File.Exists(testApplication));
+        return IsVsTest;
+    }
 
     public bool HasVsTestHost(string testApplication) => HasVsTest;
 
     public TimeSpan? CpuTime(int processId) => Cpu(processId);
 
-    public Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, CancellationToken cancellationToken) => Start("mtp", testApplication, page, MtpFails);
+    public async Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, CancellationToken cancellationToken)
+    {
+        await StartsAfter;
+        return await Start("mtp", testApplication, page, MtpFails);
+    }
 
     public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
     {
@@ -188,7 +214,7 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
 /// <summary>A clock that goes on by the same step each time it is read.</summary>
 internal sealed class SteppingTime(TimeSpan step) : TimeProvider
 {
-    private long _now;
+    private long _now = TimeSpan.TicksPerDay;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 

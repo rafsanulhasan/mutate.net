@@ -96,6 +96,9 @@ public sealed class ControlPageTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => page.ActiveMutant = 3);
         Assert.Throws<ArgumentOutOfRangeException>(() => page.Activate(1, -1));
         Assert.Equal(2, page.ActiveMutant);
+        // Off before anything else, so no hit of the mutant before lands in the new count.
+        Assert.Throws<ArgumentOutOfRangeException>(() => page.Activate(3, 1));
+        Assert.Equal(0, page.ActiveMutant);
     }
 
     [Fact]

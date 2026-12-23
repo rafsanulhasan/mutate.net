@@ -51,9 +51,9 @@ public sealed class PropertyTestInputsUnitTests : IDisposable
                 "8 0/1000", "8 0/1001", "8 0/1002", "8 0/1003",
             ],
             StandIns.Call(Library("CsCheck"), "CsCheck.Check",
-                ("Sample", eight), ("SampleTwice", eight), ("SampleLong", [8L]), ("SampleSize", eight), ("SampleLambda", eight), ("Single", eight), ("Faster", eight),
+                ("Sample", eight), ("SampleTwice", eight), ("SampleLong", [8L]), ("SampleSize", eight), ("SampleLambda", eight), ("Single", eight), ("FasterOne", eight),
                 ("InWorker", eight), ("InDeepWorker", eight),
-                ("SampleParallel", eight), ("SampleConcurrent", eight), ("Hash", eight), ("InOther", eight)));
+                ("SampleParallelOne", eight), ("SampleConcurrentOne", eight), ("Hash", eight), ("InOther", eight)));
     }
 
     [Fact]
@@ -131,5 +131,30 @@ public sealed class PropertyTestInputsUnitTests : IDisposable
         Assert.True(initialize is { IsPrivate: true, IsStatic: true, IsHideBySig: true, IsSpecialName: true, IsRuntimeSpecialName: true });
         MethodDefinition current = helper.Methods.Single(m => m.Name == "get_Current");
         Assert.True(current is { IsPublic: true, IsStatic: true, Body.InitLocals: true });
+    }
+
+    [Fact]
+    public void The_method_added_to_FsCheck_is_public_and_static()
+    {
+        Fix("FsCheck", PropertyLibraries.FsCheck3);
+
+        using ModuleDefinition module = ModuleDefinition.ReadModule(Library("FsCheck"));
+        MethodDefinition next = module.GetType("MutateNet.Runtime.FixedInputs").Methods.Single(m => m.Name != ".cctor");
+        Assert.True(next is { Name: "Next", IsPublic: true, IsStatic: true, Body.InitLocals: true });
+    }
+
+    [Fact]
+    public void A_library_finds_what_it_refers_to_beside_it()
+    {
+        // The value of an attribute can only be read with the assembly that declares its type.
+        string shared = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "sub")).FullName, "Shared.dll");
+        StandIns.Compile(shared, "namespace Shared { public enum Kind : byte { Some } public class MarkAttribute : System.Attribute { public MarkAttribute(Kind kind) { } } }", runtimeCore: true);
+        string library = Path.Combine(_root, "sub", "CsCheck.dll");
+        StandIns.Compile(library, PropertyLibraries.CsCheck.Replace("public static class Check", "[Shared.Mark(Shared.Kind.Some)] public static class Check", StringComparison.Ordinal), runtimeCore: true, references: shared);
+
+        Assert.Equal(["CsCheck"], PropertyTestInputs.Fix(Path.Combine(_root, "sub"), 0).Fixed);
+        File.Delete(shared);
+        StandIns.Compile(library, PropertyLibraries.CsCheck, runtimeCore: true);
+        Assert.Equal(["CsCheck"], PropertyTestInputs.Fix(Path.Combine(_root, "sub"), 0).Fixed);
     }
 }

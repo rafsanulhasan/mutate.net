@@ -256,6 +256,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
 
         Assert.Equal(["a", "b", "c", "d", "e"], coverage.Tests.Select(t => t.TestId));
+        Assert.Equal(5, runner.CoverageRequests);
         Assert.Equal(["a,c,e", "b,d"], platforms.Hosts.Select(h => string.Join(',', h.Runs.Select(r => r.Tests))).Order(StringComparer.Ordinal));
         Assert.Equal([0, 1, 2, 3, 4, 5], progress.Select(p => p.Done).Order());
     }
@@ -340,6 +341,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Equal(["a,a", "b,b"], platforms.Hosts.Select(h => string.Join(',', h.Runs.Select(r => r.Tests))));
         Assert.True(platforms.Hosts[0].Disposed);
         Assert.False(platforms.Hosts[1].Disposed);
+        Assert.Empty(coverage.ProcessStateMutantIds);
     }
 
     [Fact]
@@ -370,6 +372,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         Assert.Equal(TimeSpan.Zero, await OverheadAsync(Long("a"), Long("b"), Short("c")));
         Assert.True(await OverheadAsync(Long("a"), Short("b"), Short("c")) > TimeSpan.Zero);
+        // Of an even number the higher of the two in the middle.
+        Assert.True(await OverheadAsync(Long("a"), Long("b"), Short("c"), Short("d")) > TimeSpan.Zero);
         Assert.Equal(TimeSpan.Zero, await OverheadAsync(Long("a")));
 
         async Task<TimeSpan> OverheadAsync(params FakeTest[] tests)
@@ -402,6 +406,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         Assert.Equal(["sandbox copy", "host start", "discovery", "coverage request", "host start (fresh)", "host stop"], timings.Entries.Select(e => e.Name));
         Assert.Equal([1, 1, 1, 2, 1, 1], timings.Entries.Select(e => e.Count));
+        Assert.All(timings.Entries, e => Assert.True(e.Total > TimeSpan.Zero));
         Assert.Equal($"hosts used 25% of the machine's {Environment.ProcessorCount} cores", timings["coverage request"]!.Note);
         Assert.Equal("1 files linked (0.0 MB), 0 copied (0.0 MB)", timings["sandbox copy"]!.Note);
     }
@@ -441,7 +446,9 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Equal(0, limit);
         await runner.RunMutantAsync(2, ["a"], s_long, freshHost: true, Token);
         Assert.Equal(0, limit);
-        await Assert.ThrowsAsync<ArgumentNullException>(() => runner.RunMutantAsync(1, null!, s_long, Token));
+        int started = runner.HostsStarted;
+        await Assert.ThrowsAsync<ArgumentNullException>(() => runner.RunMutantAsync(1, null!, s_long, freshHost: true, Token));
+        Assert.Equal(started, runner.HostsStarted);
     }
 
     [Fact]
@@ -515,9 +522,11 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
                 throw new HostFailedException("gone");
             },
         };
-        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        var timings = new RunTimings();
+        await using MtpTestRunner runner = NewRunner(Options(timings: timings), platforms);
 
         MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit: 10, Token);
+        Assert.Equal(1, timings["host stop"]!.Count);
         MutantRunResult next = await runner.RunMutantAsync(1, ["a"], s_long, Token);
 
         Assert.Equal(new MutantRunResult(limitReached ? MutantStatus.HitLimit : MutantStatus.RuntimeError, null, TimeSpan.Zero, limitReached ? MutantRunResult.HitLimitReason(10) : null), result);
@@ -917,5 +926,206 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         Assert.Equal(["mark", null], await FingerprintsAsync(null));
         Assert.Empty(inputs);
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(255, 1)]
+    [InlineData(256, 1)]
+    [InlineData(257, 2)]
+    [InlineData(511, 2)]
+    [InlineData(512, 2)]
+    [InlineData(513, 3)]
+    [InlineData(25600, 100)]
+    [InlineData(25601, 100)]
+    [InlineData(1000000, 100)]
+    public void The_batch_grows_so_that_the_requests_stay_few(int tests, int size)
+    {
+        Assert.Equal(size, MtpTestRunner.CoverageBatchSizeFor(tests));
+    }
+
+    [Fact]
+    public async Task Coverage_ends_when_it_is_given_up()
+    {
+        using var cancel = new CancellationTokenSource();
+        var platforms = new FakePlatforms(new FakeTest("a"), new FakeTest("b"))
+        {
+            Configure = h => h.BeforeRun = _ => cancel.CancelAsync(),
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunCoveragePassAsync(cancel.Token));
+
+        Assert.True(platforms.Hosts.Single().Runs.Count <= 1);
+    }
+
+    [Fact]
+    public async Task Coverage_is_off_once_the_pass_is_over_and_each_state_mutant_is_named_once()
+    {
+        // Both tests fill a cache of their own with the same code.
+        FakeTest Caches(string id) => new(id, new() { [1] = 1 }, host =>
+        {
+            host.Hit(2, host.State.Add(id) ? 1 : 0);
+            return TestOutcome.Passed;
+        });
+        var platforms = new FakePlatforms(Caches("a"), Caches("b"));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        Assert.Equal([2], coverage.ProcessStateMutantIds);
+        Assert.False(platforms.Hosts.Single().Captures);
+    }
+
+    [Fact]
+    public async Task One_test_that_passes_does_not_vouch_for_the_host()
+    {
+        // Mutant 3 breaks only what "a" needs.
+        var platforms = new FakePlatforms(
+            new FakeTest("a", Runs: host =>
+            {
+                if (host.ActiveMutant == 3)
+                {
+                    host.State.Add("broken");
+                }
+
+                return host.State.Contains("broken") ? TestOutcome.Failed : TestOutcome.Passed;
+            }),
+            FakeTest.Kills("b", 2));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(2, ["b"], s_long, Token);
+        await runner.RunMutantAsync(3, ["a"], s_long, Token);
+
+        Assert.Equal([2, 3], await runner.FindDoubtfulVerdictsAsync(Token));
+        // A verdict in doubt gets a process of its own, asked for or not.
+        await runner.RunMutantAsync(2, ["b"], s_long, freshHost: true, Token);
+        Assert.Equal(2, platforms.Hosts[^1].MutantAtStart);
+    }
+
+    [Fact]
+    public async Task Verdicts_nobody_could_check_become_ones_of_a_broken_host_when_the_check_fails()
+    {
+        // The first host does not stop after mutant 1, so mutant 2 is in doubt; the second one is broken when it says it again.
+        var platforms = new FakePlatforms(
+            new FakeTest("a", Runs: h => h.ActiveMutant == 1 ? TestOutcome.Failed : TestOutcome.Passed),
+            new FakeTest("b", Runs: h =>
+            {
+                bool broken = h.State.Contains("broken");
+                h.State.Add("broken");
+                return broken || h.ActiveMutant == 3 ? TestOutcome.Failed : TestOutcome.Passed;
+            }))
+        {
+            Configure = h => h.Stoppable = h.ProcessId != 101,
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(2, ["a"], s_long, Token);
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
+        await runner.RunMutantAsync(3, ["b"], s_long, Token);
+        await runner.RunMutantAsync(2, ["a"], s_long, Token);
+
+        Assert.Equal([2, 3], await runner.FindDoubtfulVerdictsAsync(Token));
+        int started = runner.HostsStarted;
+        await runner.RunMutantAsync(2, ["a"], s_long, Token);
+
+        Assert.Equal(2, platforms.Hosts[^1].MutantAtStart);
+        Assert.Equal(started + 2, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task A_fresh_host_takes_no_place_in_the_pool()
+    {
+        var release = new TaskCompletionSource();
+        var platforms = new FakePlatforms(new FakeTest("a"));
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 2), platforms);
+        await runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, Token);
+        platforms.Configure = h => h.BeforeRun = _ => release.Task;
+        platforms.Hosts[0].BeforeRun = _ => release.Task;
+
+        Task<MutantRunResult>[] runs = [.. Enumerable.Range(1, 3).Select(i => runner.RunMutantAsync(i, ["a"], s_long, Token))];
+        int started = runner.HostsStarted;
+        release.SetResult();
+        await Task.WhenAll(runs).WaitAsync(TimeSpan.FromMinutes(1), Token);
+
+        Assert.Equal(3, started);
+        Assert.Equal(3, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task Hosts_that_are_still_starting_count()
+    {
+        var starts = new TaskCompletionSource();
+        var platforms = new FakePlatforms(new FakeTest("a")) { StartsAfter = starts.Task };
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 3), platforms);
+
+        Task<MutantRunResult>[] runs = [.. Enumerable.Range(1, 2).Select(i => runner.RunMutantAsync(i, ["a"], s_long, Token))];
+        Task warm = runner.WarmUpAsync(Token);
+        Task again = runner.WarmUpAsync(Token);
+        Task<MutantRunResult> last = runner.RunMutantAsync(3, ["a"], s_long, Token);
+        int started = runner.HostsStarted;
+        starts.SetResult();
+        await Task.WhenAll([.. runs, warm, again, last]).WaitAsync(TimeSpan.FromMinutes(1), Token);
+
+        Assert.Equal(3, started);
+        Assert.Equal(3, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task Whoever_waits_for_a_host_that_crashes_gets_a_new_one()
+    {
+        var crash = new TaskCompletionSource();
+        var platforms = new FakePlatforms(new FakeTest("a")) { Configure = h => h.BeforeRun = host => host.ProcessId == 101 ? crash.Task : Task.CompletedTask };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        Task<MutantRunResult> crashes = runner.RunMutantAsync(1, ["a"], s_long, Token);
+        Task<MutantRunResult> waits = runner.RunMutantAsync(2, ["a"], s_long, Token);
+        Assert.Equal(1, runner.HostsStarted);
+
+        crash.SetException(new HostFailedException("gone"));
+
+        Assert.Equal(MutantStatus.RuntimeError, (await crashes).Status);
+        Assert.Equal(MutantStatus.Survived, (await waits.WaitAsync(TimeSpan.FromMinutes(1), Token)).Status);
+        // The place that became free is used once: nobody else may start one beside it.
+        Assert.Equal(MutantStatus.Survived, (await runner.RunMutantAsync(3, ["a"], s_long, Token)).Status);
+        Assert.Empty(await runner.FindDoubtfulVerdictsAsync(Token));
+        Assert.Equal(2, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task A_second_dispose_leaves_the_hosts_alone()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a"));
+        MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.WarmUpAsync(Token);
+
+        await runner.DisposeAsync();
+        await runner.DisposeAsync();
+
+        Assert.Equal(1, platforms.Hosts.Single().Disposals);
+    }
+
+    [Fact]
+    public async Task Hosts_start_and_end_on_several_threads_at_once()
+    {
+        const int Lanes = 4;
+        const int Rounds = 6;
+        using var together = new Barrier(Lanes);
+        // Every host crashes, so each run starts one and takes one away.
+        var platforms = new FakePlatforms(new FakeTest("a")) { Configure = h => h.BeforeRun = _ => throw new HostFailedException("gone") };
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: Lanes), platforms);
+
+        await Task.WhenAll(Enumerable.Range(0, Lanes).Select(_ => Task.Factory.StartNew(() =>
+        {
+            for (int i = 0; i < Rounds; i++)
+            {
+                Assert.True(together.SignalAndWait(TimeSpan.FromSeconds(30)));
+                Assert.Equal(MutantStatus.RuntimeError, runner.RunMutantAsync(1, ["a"], s_long, Token).GetAwaiter().GetResult().Status);
+            }
+        }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        Assert.Equal(Lanes * Rounds, runner.HostsStarted);
+        Assert.Equal(Lanes * Rounds, platforms.Hosts.Count);
+        platforms.Configure = _ => { };
+        await runner.WarmUpAsync(Token);
+        // Every place is there again, and no more.
+        Assert.Equal((Lanes * Rounds) + Lanes, runner.HostsStarted);
     }
 }

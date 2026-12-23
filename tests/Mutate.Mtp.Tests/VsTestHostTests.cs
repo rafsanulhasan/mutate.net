@@ -44,6 +44,8 @@ public sealed class VsTestHostTests
         Assert.Equal(fake.Process!.Id, host.ProcessId);
         Assert.Equal(fake.Application, host.TestApplication);
         Assert.Same(fake.Page, host.Page);
+        // Nobody writes to it, so a test that reads its input goes on.
+        Assert.Throws<ObjectDisposedException>(() => fake.Launched!.StandardInput.WriteLine());
         await host.DisposeAsync();
         await host.DisposeAsync();
 
@@ -51,7 +53,9 @@ public sealed class VsTestHostTests
         Assert.Equal(
             ["""{"Version":7,"MessageType":"ProtocolVersion","Payload":7}""", """{"Version":4,"MessageType":"TestSession.Terminate","Payload":null}"""],
             fake.Received);
+        Assert.False(fake.EndedFirst);
         Assert.Throws<ObjectDisposedException>(() => fake.Page.ActiveMutant);
+        Assert.Throws<InvalidOperationException>(() => fake.Launched!.Id);
     }
 
     [Fact]
@@ -75,6 +79,8 @@ public sealed class VsTestHostTests
         await host.KillAsync();
 
         Assert.True(fake.HasEnded());
+        await fake.Serving.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        Assert.True(fake.EndedFirst);
         Assert.Throws<ObjectDisposedException>(() => fake.Page.ActiveMutant);
     }
 
@@ -83,6 +89,12 @@ public sealed class VsTestHostTests
         HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => fake.StartAsync(Token, timeout));
         Assert.NotNull(ex.InnerException);
         Assert.Throws<ObjectDisposedException>(() => fake.Page.ActiveMutant);
+        await fake.Serving.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        if (fake.Launched is { } process)
+        {
+            Assert.Throws<InvalidOperationException>(() => process.Id);
+        }
+
         string start = $"The VSTest host for {fake.Application} did not start: ";
         Assert.StartsWith(start, ex.Message, StringComparison.Ordinal);
         return ex.Message[start.Length..];
@@ -188,6 +200,32 @@ public sealed class VsTestHostTests
     }
 
     [Fact]
+    public void Leftovers_of_this_process_do_not_reach_the_host()
+    {
+        var environment = new Dictionary<string, string?> { ["MUTATE_CONTROL_FILE"] = "old", ["MUTATE_ACTIVE_MUTANT"] = "3", ["MUTATE_CAPTURE_COVERAGE"] = "1", ["PATH"] = "x" };
+
+        VsTestHost.SetEnvironment(environment, "page.ctl");
+
+        Assert.Equal(new Dictionary<string, string?> { ["MUTATE_CONTROL_FILE"] = "page.ctl", ["PATH"] = "x", ["DOTNET_TieredPGO"] = "0" }, environment);
+    }
+
+    [Fact]
+    public async Task The_last_word_on_a_test_case_counts()
+    {
+        await using var fake = new FakeVsTestHost
+        {
+            Answers = (type, _) => type != "TestDiscovery.Start" ? [] :
+            [
+                $$"""{"MessageType":"TestDiscovery.TestFound","Payload":[{{TestCase("a", "Shop.Cart.Old")}}]}""",
+                $$$"""{"MessageType":"TestDiscovery.Completed","Payload":{"LastDiscoveredTests":[{{{TestCase("a", "Shop.Cart.New")}}}],"IsAborted":false}}""",
+            ],
+        };
+        await using VsTestHost host = await fake.StartAsync(Token);
+
+        Assert.Equal("New", Assert.Single(await host.DiscoverAsync(Token)).MethodName);
+    }
+
+    [Fact]
     public async Task Discovery_asks_for_every_test_and_leaves_out_explicit_ones()
     {
         const string Explicit = ""","Properties":[{"Key":{"Id":"NUnit.Explicit"},"Value":true}]""";
@@ -248,6 +286,7 @@ public sealed class VsTestHostTests
         {
             Answers = (type, _) => type != "TestExecution.StartWithTests" ? [] :
             [
+                """{"MessageType":"TestExecution.Completed"}""",
                 """{"MessageType":"TestExecution.StatsChange","Payload":{}}""",
                 """{"MessageType":"TestExecution.StatsChange","Payload":{"NewTestResults":null}}""",
                 Stats(Result("passed", 1), Result("failed", 2, ""","ErrorMessage":"no" """)),
@@ -400,13 +439,14 @@ public sealed class VsTestHostTests
     [Fact]
     public async Task A_host_that_dies_fails_this_run_and_every_later_one()
     {
-        await using var fake = new FakeVsTestHost(new FakeAnswer { Error = "out of memory\nreally\n", DelayMilliseconds = 60_000 }) { Answers = (type, _) => type == "TestExecution.StartWithTests" ? null : [] };
+        await using var fake = new FakeVsTestHost(new FakeAnswer { Error = "out of memory\nreally\nend\n", DelayMilliseconds = 60_000 }) { Answers = (type, _) => type == "TestExecution.StartWithTests" ? null : [] };
         await using VsTestHost host = await fake.StartAsync(Token);
 
+        await fake.ErrorLines(3).WaitAsync(TimeSpan.FromSeconds(30), Token);
         string first = (await Assert.ThrowsAsync<HostFailedException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token))).Message;
         await Assert.ThrowsAsync<HostFailedException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token).WaitAsync(TimeSpan.FromMinutes(1), Token));
 
-        Assert.StartsWith("The test host stopped responding: ", first, StringComparison.Ordinal);
+        Assert.StartsWith($"The test host stopped responding: it closed the connection.{Environment.NewLine}out of memory{Environment.NewLine}really", first, StringComparison.Ordinal);
     }
 
     public static TheoryData<string, byte[]> Malformed => new()
@@ -415,6 +455,8 @@ public sealed class VsTestHostTests
         // Longer than any message, and negative.
         { "The test host sent a malformed message.", [0x81, 0x80, 0x80, 0x80, 0x04] },
         { "The test host sent a malformed message.", [0x80, 0x80, 0x80, 0x80, 0x08] },
+        { "The test host sent a malformed message.", [0x80, 0x80, 0x80, 0x80, 0x80, 0x00] },
+        { "The input does not contain any JSON tokens. Expected the input to start with a valid JSON token, when isFinalBlock is true. LineNumber: 0 | BytePositionInLine: 0.", [0] },
         { "Unable to read beyond the end of the stream.", [5, 1] },
         { "it closed the connection.", [] },
     };
@@ -474,7 +516,9 @@ public sealed class VsTestHostTests
         VsTestHost host = await fake.StartAsync(Token);
         await host.DisposeAsync();
 
-        Assert.StartsWith("The test host stopped responding: ", (await Assert.ThrowsAsync<HostFailedException>(() => host.DiscoverAsync(Token))).Message, StringComparison.Ordinal);
+        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => host.DiscoverAsync(Token));
+        Assert.StartsWith("The test host stopped responding: ", ex.Message, StringComparison.Ordinal);
+        Assert.NotNull(ex.InnerException);
     }
 
     [Theory]
@@ -484,6 +528,7 @@ public sealed class VsTestHostTests
     [InlineData("Shop.Tests.CartTests.Adds", "Shop.Tests.CartTests.Adds(x: 1)", "Shop.Tests.CartTests", "Adds", "Shop.Tests.CartTests.Adds(x: 1)")]
     [InlineData("C.A", "", "C", "A", "C.A")]
     [InlineData("C.A", null, "C", "A", "C.A")]
+    [InlineData("Shop.Cart.Adds(f(1.5))", "x", "Shop.Cart", "Adds", "Shop.Cart.x")]
     [InlineData("C.A(", "x", "C", "A", "C.x")]
     [InlineData("(odd).A", "x", "(odd)", "A", "(odd).x")]
     [InlineData("Adds", "Adds", null, null, "Adds")]

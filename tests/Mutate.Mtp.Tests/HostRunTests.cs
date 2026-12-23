@@ -58,6 +58,35 @@ public sealed class HostRunTests
         Assert.True(run.Failed.IsCompleted);
     }
 
+    [Fact]
+    public void The_last_state_of_a_test_counts()
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+
+        run.Add(Update(run.Id, "a", "passed"));
+        run.Add(Update(run.Id, "a", "skipped"));
+
+        Assert.Equal(TestOutcome.Skipped, Assert.Single(run.Results).Outcome);
+    }
+
+    [Fact]
+    public async Task Results_that_arrive_at_the_same_time_add_up()
+    {
+        var run = new HostRun(["a"], Stopwatch.StartNew());
+        using var together = new Barrier(4);
+
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Factory.StartNew(() =>
+        {
+            for (int i = 0; i < 25; i++)
+            {
+                together.SignalAndWait(TestContext.Current.CancellationToken);
+                run.Add(new TestResult("a", TestOutcome.Passed, TimeSpan.FromSeconds(1), null));
+            }
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        Assert.Equal(TimeSpan.FromSeconds(100), Assert.Single(run.Results).Duration);
+    }
+
     private static MtpTestNodeUpdateEventArgs Node(Guid runId, params (string Key, object? Value)[] properties) =>
         new(runId, [new MtpTestNodeUpdate(properties.ToDictionary(p => p.Key, p => p.Value), null)]);
 

@@ -228,11 +228,9 @@ public sealed class ArchitectureTestRunner : ITestRunner
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (IGrouping<string, DiscoveredTest> same in tests.GroupBy(t => $"{t.FullyQualifiedName}|{t.ReportName}", StringComparer.Ordinal))
         {
-            int number = 0;
-            foreach (DiscoveredTest test in same.OrderBy(t => t.LineStart).ThenBy(t => t.Id, StringComparer.Ordinal))
+            foreach ((int number, DiscoveredTest test) in same.OrderBy(t => t.LineStart).ThenBy(t => t.Id, StringComparer.Ordinal).Index())
             {
                 keys[number == 0 ? same.Key : string.Create(CultureInfo.InvariantCulture, $"{same.Key}|{number}")] = test.Id;
-                number++;
             }
         }
 
@@ -249,7 +247,6 @@ public sealed class ArchitectureTestRunner : ITestRunner
         int number = Interlocked.Increment(ref _slots);
         if (number > Math.Max(1, _options.Concurrency))
         {
-            Interlocked.Decrement(ref _slots);
             return await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         }
 
@@ -284,22 +281,32 @@ public sealed class ArchitectureTestRunner : ITestRunner
     private static async Task PutAsync(Slot slot, string fileName, byte[] assembly, byte[]? symbols, CancellationToken cancellationToken)
     {
         string path = Path.Combine(Path.GetDirectoryName(slot.Application!)!, fileName);
+        await RetryAsync(async () =>
+        {
+            await File.WriteAllBytesAsync(path, assembly, cancellationToken).ConfigureAwait(false);
+            if (symbols is not null)
+            {
+                await File.WriteAllBytesAsync(Path.ChangeExtension(path, ".pdb"), symbols, cancellationToken).ConfigureAwait(false);
+            }
+        }, () => Task.Delay(100, cancellationToken)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Writes files, up to 20 times more when that fails, with a wait before each: on Windows the process that just ended
+    /// may hold them a moment longer.
+    /// </summary>
+    internal static async Task RetryAsync(Func<Task> write, Func<Task> wait)
+    {
         for (int attempt = 0; ; attempt++)
         {
             try
             {
-                await File.WriteAllBytesAsync(path, assembly, cancellationToken).ConfigureAwait(false);
-                if (symbols is not null)
-                {
-                    await File.WriteAllBytesAsync(Path.ChangeExtension(path, ".pdb"), symbols, cancellationToken).ConfigureAwait(false);
-                }
-
+                await write().ConfigureAwait(false);
                 return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 20)
             {
-                // Windows: the process that just ended may hold the file a moment longer.
-                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+                await wait().ConfigureAwait(false);
             }
         }
     }

@@ -87,18 +87,21 @@ public sealed class TUnitExplicitTests : IDisposable
     public void Test_libraries_the_project_references_count_too()
     {
         CompileTUnit();
-        Compile("Shop.Shared", "namespace Shared { public class Cart { [Explicit] public void Slow() { } } }");
+        Compile("Shop.Shared", "namespace Shared { public class Cart { [Explicit] public void Slow() { } } public class Own { [Explicit] public void Slow() { } } public class Twice { [Explicit] public void Slow() { } } }");
         // These have the attribute's name only by chance, or are no test library.
-        StandIns.Compile(Library("Shop.Plain"), "namespace Plain { public class Cart { public void Slow() { } } }", runtimeCore: true);
+        StandIns.Compile(Library("Shop.Plain"), "namespace Plain { public class Cart { public void Slow() { } } } namespace Shared { public class Twice { public void Slow() { } } }", runtimeCore: true);
         Compile("TUnit.Extra", "namespace Extra { public class Cart { [Explicit] public void Slow() { } } }");
         Compile("Shop.Gone", "namespace Gone { public class Cart { [Explicit] public void Slow() { } } }");
         Compile("Shop.Tests", """
-            public class Uses { Shared.Cart a; Plain.Cart b; Extra.Cart c; Gone.Cart d; }
+            namespace Shared { public class Own { public void Slow() { } } }
+            public class Uses { Plain.Cart b; Shared.Cart a; Extra.Cart c; Gone.Cart d; }
             public class OnGone : Gone.Cart { public void Adds() { } }
             """, "Shop.Shared", "Shop.Plain", "TUnit.Extra", "Shop.Gone");
         File.Delete(Library("Shop.Gone"));
 
-        Assert.Equal(["Shared.Cart|Slow|"], Excluded(
+        // A class of the project itself comes before one of a library, and one that holds no tests does not count.
+        Assert.Equal(["Shared.Twice|Slow|", "Shared.Cart|Slow|"], Excluded(
+            Test("Shared.Own", "Slow"), Test("Shared.Twice", "Slow"),
             Test("Shared.Cart", "Slow"), Test("Plain.Cart", "Slow"), Test("Extra.Cart", "Slow"), Test("Gone.Cart", "Slow"), Test("OnGone", "Adds"), Test("Uses", "Slow")));
     }
 

@@ -47,7 +47,7 @@ public abstract class TestHost : IAsyncDisposable
     /// <summary>Held by the request being served. Never disposed: a run that killed the host still releases it on the way out.</summary>
     private protected SemaphoreSlim Gate { get; } = new(1, 1);
 
-    /// <summary>The run being served, to which results belong; null between runs.</summary>
+    /// <summary>The run being served, to which results belong, or the one before; null before the first.</summary>
     private protected HostRun? CurrentRun => _run;
 
     /// <summary>Discovers every test.</summary>
@@ -92,7 +92,7 @@ public abstract class TestHost : IAsyncDisposable
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task limit = Task.Delay(timeout, timer.Token);
             Task finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
-            while (finished == limit && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
+            while (finished == limit && limit.IsCompletedSuccessfully && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
             {
                 limit = Task.Delay(extra, timer.Token);
                 finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
@@ -107,6 +107,7 @@ public abstract class TestHost : IAsyncDisposable
                 throw new HostTimeoutException(timeout);
             }
 
+            // Every result of a run arrives before its end.
             bool stopped = failed.IsCompleted;
             TimeSpan elapsed = watch.Elapsed;
             if (stopped)
@@ -118,32 +119,24 @@ public abstract class TestHost : IAsyncDisposable
             else
             {
                 await run.ConfigureAwait(false);
-                // The last test's failure may have arrived just before the response.
-                stopped = failed.IsCompleted;
             }
 
-            return new HostRunResult(current.Results, stopped, stopped ? elapsed : watch.Elapsed);
+            return new HostRunResult(current.Results, stopped, elapsed);
         }
         finally
         {
-            _run = null;
             Gate.Release();
         }
     }
 
     /// <summary>
-    /// How much longer a run at its time limit may go on; zero when it is over. A run whose tests still finish is slow
+    /// How much longer a run at its time limit may go on; zero or less when it is over. A run whose tests still finish is slow
     /// (a busy machine), not stuck, so it gets the limit again from its last result, up to three times the limit in all.
     /// </summary>
     internal static TimeSpan ExtraTime(TimeSpan elapsed, TimeSpan lastResult, TimeSpan timeout)
     {
-        if (lastResult <= TimeSpan.Zero)
-        {
-            return TimeSpan.Zero;
-        }
-
-        TimeSpan end = lastResult + timeout < 3 * timeout ? lastResult + timeout : 3 * timeout;
-        return end > elapsed ? end - elapsed : TimeSpan.Zero;
+        long end = Math.Min((lastResult + timeout).Ticks, (3 * timeout).Ticks);
+        return TimeSpan.FromTicks(end) - elapsed;
     }
 
     /// <summary>A request fails once its host is gone; observe that so it is not reported as unobserved.</summary>

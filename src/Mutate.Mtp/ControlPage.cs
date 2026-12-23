@@ -42,7 +42,6 @@ public sealed class ControlPage : IDisposable
     /// <summary>Creates (or overwrites) a control file sized for <paramref name="mutantCount"/> mutants, with no mutant active.</summary>
     public static ControlPage Create(string path, int mutantCount)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentOutOfRangeException.ThrowIfNegative(mutantCount);
         long size = HeaderSize + (((long)mutantCount + 1) * sizeof(int));
         // The test host maps the same file, so share it both ways.

@@ -113,6 +113,34 @@ public sealed class MtpHostTests : IDisposable
     }
 
     [Fact]
+    public async Task A_failure_of_the_only_test_leaves_the_host_ready()
+    {
+        await using MtpHost host = await StartAsync();
+
+        for (int i = 0; i < 5; i++)
+        {
+            Assert.True((await host.RunAsync(["a-fails"], stopAtFirstFailure: true, s_long, Token)).StoppedEarly);
+            Assert.True(host.IsReusable);
+            Assert.False((await host.RunAsync(["b-passes"], stopAtFirstFailure: true, s_long, Token)).StoppedEarly);
+        }
+    }
+
+    [Fact]
+    public async Task A_request_does_not_wait_for_delayed_acknowledgements()
+    {
+        await using MtpHost host = await StartAsync();
+        TimeSpan fastest = TimeSpan.MaxValue;
+        for (int i = 0; i < 20; i++)
+        {
+            TimeSpan elapsed = (await host.RunAsync(["b-passes", "c-passes"], stopAtFirstFailure: true, s_long, Token)).Elapsed;
+            fastest = elapsed < fastest ? elapsed : fastest;
+        }
+
+        // Linux delays an acknowledgement by at least 40 ms. The fastest run counts, so a busy machine does not matter.
+        Assert.True(fastest < TimeSpan.FromMilliseconds(35), $"The fastest of 20 runs took {fastest.TotalMilliseconds:0} ms.");
+    }
+
+    [Fact]
     public async Task A_host_that_does_not_stop_is_not_used_again_and_can_be_killed()
     {
         await using MtpHost host = await StartAsync();
@@ -184,8 +212,10 @@ public sealed class MtpHostTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_root, "hangs-up"), "", Token);
         ControlPage page = NewPage();
 
-        await Assert.ThrowsAnyAsync<Exception>(() => MtpHost.StartAsync(Application, page, Token));
+        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => MtpHost.StartAsync(Application, page, Token));
 
+        Assert.StartsWith($"The test application {Application} did not start in server mode: ", ex.Message, StringComparison.Ordinal);
+        Assert.NotNull(ex.InnerException);
         Assert.Throws<ObjectDisposedException>(() => page.ActiveMutant);
     }
 

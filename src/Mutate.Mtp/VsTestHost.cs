@@ -89,7 +89,7 @@ public sealed class VsTestHost : TestHost
             }
 
             EntityHandle entry = MetadataTokens.EntityHandle(header.EntryPointTokenOrRelativeVirtualAddress);
-            if (entry.IsNil || entry.Kind != HandleKind.MethodDefinition)
+            if (entry.Kind != HandleKind.MethodDefinition)
             {
                 return true;
             }
@@ -126,11 +126,10 @@ public sealed class VsTestHost : TestHost
     {
         Process? process = null;
         TcpClient? client = null;
-        VsTestHost? host = null;
         try
         {
             string directory = Path.GetDirectoryName(testApplication)!;
-            string[] adapters = [.. Directory.EnumerateFiles(directory, "*.dll")
+            string[] adapters = [.. Directory.EnumerateFiles(directory)
                 .Where(f => f.EndsWith("TestAdapter.dll", StringComparison.OrdinalIgnoreCase))
                 .Order(StringComparer.Ordinal)];
             if (adapters.Length == 0)
@@ -151,17 +150,15 @@ public sealed class VsTestHost : TestHost
                 Task exited = process.WaitForExitAsync(limit.Token);
                 if (await Task.WhenAny(accept, exited).ConfigureAwait(false) == exited && exited.IsCompletedSuccessfully)
                 {
-                    await limit.CancelAsync().ConfigureAwait(false);
                     Observe(accept);
                     throw new HostFailedException($"testhost exited with code {process.ExitCode} before connecting back. {string.Join(Environment.NewLine, errors)}");
                 }
 
                 client = await accept.ConfigureAwait(false);
-                await limit.CancelAsync().ConfigureAwait(false);
             }
 
             client.NoDelay = true;
-            host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors);
+            var host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors);
             await host.NegotiateAsync(connectionTimeout, cancellationToken).ConfigureAwait(false);
             host._reading = Task.Run(host.ReadAsync, CancellationToken.None);
             return host;
@@ -173,17 +170,9 @@ public sealed class VsTestHost : TestHost
                 KillProcess(process.Id);
             }
 
-            if (host is not null)
-            {
-                await host.DisposeAsync().ConfigureAwait(false);
-            }
-            else
-            {
-                client?.Dispose();
-                process?.Dispose();
-                page.Dispose();
-            }
-
+            client?.Dispose();
+            process?.Dispose();
+            page.Dispose();
             if (cancellationToken.IsCancellationRequested)
             {
                 throw;
@@ -222,7 +211,6 @@ public sealed class VsTestHost : TestHost
         }
         finally
         {
-            _request = null;
             Gate.Release();
         }
 
@@ -362,12 +350,18 @@ public sealed class VsTestHost : TestHost
             info.ArgumentList.Add(arg);
         }
 
-        info.Environment[ControlPage.EnvironmentVariable] = pagePath;
-        // Coverage and the active mutant come from the page; stale values from the parent must not leak in.
-        info.Environment.Remove("MUTATE_ACTIVE_MUTANT");
-        info.Environment.Remove("MUTATE_CAPTURE_COVERAGE");
-        info.Environment["DOTNET_TieredPGO"] = "0";
+        SetEnvironment(info.Environment, pagePath);
         return info;
+    }
+
+    /// <summary>Turns the environment of this process into the host's.</summary>
+    internal static void SetEnvironment(IDictionary<string, string?> environment, string pagePath)
+    {
+        environment[ControlPage.EnvironmentVariable] = pagePath;
+        // Coverage and the active mutant come from the page; stale values from the parent must not leak in.
+        environment.Remove("MUTATE_ACTIVE_MUTANT");
+        environment.Remove("MUTATE_CAPTURE_COVERAGE");
+        environment["DOTNET_TieredPGO"] = "0";
     }
 
     // Reads what tests print, or the host blocks once the pipe is full; keeps the end of stderr to explain a crash.
@@ -527,7 +521,8 @@ public sealed class VsTestHost : TestHost
             };
             if (outcome is { } known)
             {
-                TimeSpan duration = TimeSpan.TryParse(result.GetProperty("Duration").GetString(), CultureInfo.InvariantCulture, out TimeSpan parsed) ? parsed : TimeSpan.Zero;
+                // Zero when it is no time.
+                _ = TimeSpan.TryParse(result.GetProperty("Duration").GetString(), CultureInfo.InvariantCulture, out TimeSpan duration);
                 run.Add(new TestResult(result.GetProperty("TestCase").GetProperty("Id").GetString()!, known, duration, result.TryGetProperty("ErrorMessage", out JsonElement error) ? error.GetString() : null));
             }
         }
@@ -589,7 +584,7 @@ public sealed class VsTestHost : TestHost
             }
         }
 
-        return new DiscoveredTest(id, displayName, string.IsNullOrEmpty(file) ? null : file, line > 0 ? line : null, null, type, method, traits)
+        return new DiscoveredTest(id, displayName, file is { Length: > 0 } ? file : null, line > 0 ? line : null, null, type, method, traits)
         {
             ReportName = type is null || displayName.StartsWith(type, StringComparison.Ordinal) ? displayName : $"{type}.{displayName}",
         };
@@ -632,7 +627,7 @@ public sealed class VsTestHost : TestHost
             json.WriteEndObject();
         }
 
-        using var frame = new MemoryStream((int)body.Length + 5);
+        using var frame = new MemoryStream();
         using (var writer = new BinaryWriter(frame, Encoding.UTF8, leaveOpen: true))
         {
             writer.Write7BitEncodedInt((int)body.Length);

@@ -17,6 +17,7 @@ internal sealed class FakeVsTestHost : IAsyncDisposable
     private readonly FakeCommand _program;
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-testhost-").FullName;
     private TcpClient? _client;
+    private readonly TaskCompletionSource[] _errors = [.. Enumerable.Range(0, 5).Select(_ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously))];
     private Task _serving = Task.CompletedTask;
 
     public FakeVsTestHost(FakeAnswer? process = null, params string[] adapters)
@@ -55,6 +56,18 @@ internal sealed class FakeVsTestHost : IAsyncDisposable
 
     public Process? Process { get; private set; }
 
+    /// <summary>The process as the host got it.</summary>
+    public Process? Launched { get; private set; }
+
+    /// <summary>True when the process had ended before it was asked to.</summary>
+    public bool EndedFirst { get; private set; }
+
+    /// <summary>Completes when the connection is closed.</summary>
+    public Task Serving => _serving;
+
+    /// <summary>Completes once the process has written so many lines to stderr, and the host has read those before the last.</summary>
+    public Task ErrorLines(int count) => _errors[count].Task;
+
     public Task<VsTestHost> StartAsync(CancellationToken cancellationToken, TimeSpan? connectionTimeout = null) =>
         VsTestHost.StartAsync(Application, Page, TestCases, Launch, connectionTimeout ?? TimeSpan.FromMinutes(1), cancellationToken);
 
@@ -65,6 +78,15 @@ internal sealed class FakeVsTestHost : IAsyncDisposable
     {
         var info = new ProcessStartInfo(_program.FilePath) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
         Process started = Process.Start(info)!;
+        Launched = started;
+        int lines = 0;
+        started.ErrorDataReceived += (_, e) =>
+        {
+            if (e.Data is not null && ++lines < _errors.Length)
+            {
+                _errors[lines].TrySetResult();
+            }
+        };
         // Of its own, since the host disposes the other.
         Process = Process.GetProcessById(started.Id);
         if (Connects)
@@ -89,9 +111,10 @@ internal sealed class FakeVsTestHost : IAsyncDisposable
                 string type = message.RootElement.GetProperty("MessageType").GetString()!;
                 if (type == "TestSession.Terminate")
                 {
+                    EndedFirst = Process!.WaitForExit(StaysOn ? 1000 : 0);
                     if (!StaysOn)
                     {
-                        Process!.Kill();
+                        Process.Kill();
                     }
 
                     continue;

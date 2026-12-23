@@ -112,6 +112,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
 
         Assert.Equal(expected, coverage.Tests.Select(t => t.TestId));
+        Assert.Empty(coverage.StaticMutantIds);
         Assert.Equal(expected.Length, platforms.Hosts.Single().Runs.Count);
     }
 
@@ -121,7 +122,9 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         var platforms = new FakePlatforms(Rule("a", 1));
         await using ArchitectureTestRunner runner = NewRunner(platforms, [new Variants("Other.dll", [1])]);
 
-        Assert.Empty((await runner.RunCoveragePassAsync(Token)).Tests);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+        Assert.Empty(coverage.Tests);
+        Assert.Empty(coverage.StaticMutantIds);
         Assert.Equal(new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero), await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, Token));
         await Assert.ThrowsAsync<ArgumentNullException>(() => runner.RunMutantAsync(1, null!, s_long, freshHost: false, Token));
 
@@ -155,6 +158,8 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         Assert.Equal(["original pdb", "pdb 1", "pdb 2", "original pdb"], symbols);
         Assert.Equal(Enumerable.Repeat(Path.Combine(_output.Output, "Shop.dll"), 2), variants.Originals);
         Assert.Equal([false, true, true, true], platforms.Hosts.Select(h => h.Runs.Single().Stops));
+        // The sandbox knows its tests from the first time.
+        Assert.Equal([1, 0, 0, 0], platforms.Hosts.Select(h => h.Discoveries));
         Assert.All(platforms.Hosts, h => Assert.True(h.Disposed));
         // One sandbox, given back as it was, with a page for each process.
         Assert.Equal(["1"], Directory.GetDirectories(_output.Work).Select(Path.GetFileName));
@@ -271,6 +276,66 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
 
         Assert.All(results, r => Assert.Equal((MutantStatus.Killed, "1-y"), (r.Status, r.KillingTestId)));
         Assert.Equal(["1-x,1-y,1-z", "2-x,2-y,2-z"], platforms.Runs.Distinct().Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Of_tests_with_the_same_name_the_first_by_line_and_id_kills()
+    {
+        FakeTest Broken(string id, string name, int line) =>
+            new(id, Runs: host => Read(host) == "original" ? TestOutcome.Passed : TestOutcome.Failed) { Discovered = new DiscoveredTest(id, "rule", LineStart: line) { ReportName = name } };
+        await using ArchitectureTestRunner runner = NewRunner(new FakePlatforms(Broken("a", "r", 9), Broken("c", "r", 2), Broken("b", "r", 2), Broken("0", "ra", 1)));
+        await runner.RunCoveragePassAsync(Token);
+
+        async Task<string?> KillerAsync(params string[] ids) => (await runner.RunMutantAsync(1, ids, s_long, freshHost: false, Token)).KillingTestId;
+
+        Assert.Equal("b", await KillerAsync("0", "a", "c", "b"));
+        // The further ones have a number behind the name, and come after every name.
+        Assert.Equal("0", await KillerAsync("0", "a", "c"));
+        Assert.Equal("c", await KillerAsync("a", "c"));
+    }
+
+    [Fact]
+    public async Task Runs_at_the_same_time_have_a_sandbox_each_and_a_further_one_waits_for_it()
+    {
+        using var together = new Barrier(3);
+        bool wait = false;
+        var platforms = new FakePlatforms(new FakeTest("a", Runs: _ =>
+        {
+            Assert.True(!wait || together.SignalAndWait(TimeSpan.FromSeconds(30)));
+            return TestOutcome.Passed;
+        }) { Discovered = new DiscoveredTest("a", "rule") });
+        await using ArchitectureTestRunner runner = NewRunner(platforms, concurrency: 3);
+        await runner.RunCoveragePassAsync(Token);
+        wait = true;
+
+        MutantRunResult[] results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => runner.RunMutantAsync(0, ["a"], s_long, freshHost: false, Token), Token)))
+            .WaitAsync(TimeSpan.FromMinutes(1), Token);
+
+        Assert.All(results, r => Assert.Equal(MutantStatus.Survived, r.Status));
+        Assert.Equal(["1", "2", "3"], Directory.GetDirectories(_output.Work).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Writing_a_file_that_is_still_in_use_is_tried_again_for_a_while()
+    {
+        int writes = 0;
+        int waits = 0;
+        Task Wait()
+        {
+            waits++;
+            return Task.CompletedTask;
+        }
+
+        await ArchitectureTestRunner.RetryAsync(() => ++writes < 3 ? throw (writes == 1 ? new IOException() : new UnauthorizedAccessException()) : Task.CompletedTask, Wait);
+        Assert.Equal((3, 2), (writes, waits));
+
+        (writes, waits) = (0, 0);
+        await Assert.ThrowsAsync<IOException>(() => ArchitectureTestRunner.RetryAsync(() => ++writes > 40 ? Task.CompletedTask : throw new IOException(), Wait));
+        Assert.Equal((21, 20), (writes, waits));
+
+        (writes, waits) = (0, 0);
+        await Assert.ThrowsAsync<NotSupportedException>(() => ArchitectureTestRunner.RetryAsync(() => ++writes > 1 ? Task.CompletedTask : throw new NotSupportedException(), Wait));
+        Assert.Equal((1, 0), (writes, waits));
     }
 
     /// <summary>Hosts whose tests depend on the number of their sandbox.</summary>

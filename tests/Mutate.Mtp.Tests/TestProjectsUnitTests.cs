@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MutateNet.Testing;
 
 namespace MutateNet.Mtp.Tests;
@@ -258,6 +259,50 @@ public sealed class TestProjectsUnitTests : IDisposable
         await cancel.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => build.WaitAsync(TimeSpan.FromSeconds(30), Token));
+    }
+
+    [Fact]
+    public async Task A_build_given_up_leaves_no_process_behind()
+    {
+        string program = "FakeTestApp" + (OperatingSystem.IsWindows() ? ".exe" : "");
+        foreach (string file in (string[])[program, "FakeTestApp.dll", "FakeTestApp.runtimeconfig.json", "FakeTestApp.deps.json", "Microsoft.Testing.Platform.dll"])
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, file), PathOf(file));
+        }
+
+        Write("starts-child");
+        using var cancel = new CancellationTokenSource();
+        Task<(int, string)> build = TestProjects.BuildSolutionAsync(PathOf(program), "a.sln", s_release, null, cancel.Token);
+        while (!File.Exists(PathOf("processes")))
+        {
+            Assert.False(build.IsCompleted);
+            await Task.Delay(20, Token);
+        }
+
+        int[] ids = [.. (await File.ReadAllTextAsync(PathOf("processes"), Token)).Split(' ').Select(int.Parse)];
+        using Process parent = Process.GetProcessById(ids[0]);
+        using Process child = Process.GetProcessById(ids[1]);
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => build.WaitAsync(TimeSpan.FromSeconds(30), Token));
+        Assert.True(parent.WaitForExit(20_000));
+        Assert.True(child.WaitForExit(20_000));
+    }
+
+    [Fact]
+    public void Dotnet_is_told_to_be_quiet()
+    {
+        var environment = new Dictionary<string, string?> { ["DOTNET_NOLOGO"] = "0", ["PATH"] = "x" };
+
+        TestProjects.SetEnvironment(environment);
+
+        Assert.Equal(new Dictionary<string, string?> { ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1", ["DOTNET_NOLOGO"] = "1", ["PATH"] = "x" }, environment);
+    }
+
+    [Fact]
+    public void Nothing_is_found_where_there_is_nothing()
+    {
+        Assert.Empty(TestProjects.Find(PathOf("gone/Shop/Shop.csproj")));
     }
 
     [Fact]

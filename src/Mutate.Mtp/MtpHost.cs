@@ -46,8 +46,8 @@ public sealed record DiscoveredTest(
     internal static DiscoveredTest FromNode(string uid, MtpTestNodeUpdate node)
     {
         IReadOnlyDictionary<string, object?> properties = node.Node;
-        string? type = properties.TryGetValue("location.type", out object? t) ? t as string : null;
-        string? signature = properties.TryGetValue("location.method", out object? m) ? m as string : null;
+        string? type = properties.GetValueOrDefault("location.type") as string;
+        string? signature = properties.GetValueOrDefault("location.method") as string;
         string? method = signature;
         if (method is not null && method.IndexOf('(', StringComparison.Ordinal) is int paren and > 0)
         {
@@ -160,7 +160,6 @@ public sealed class MtpHost : TestHost
     private readonly MtpServerClient _client;
     private readonly QuickAck _quickAck;
     private int _requestId;
-    private int _disposed;
 
     private MtpHost(MtpServerClient client, ControlPage page, string testApplication)
         : base(page, testApplication)
@@ -181,27 +180,28 @@ public sealed class MtpHost : TestHost
     {
         ArgumentException.ThrowIfNullOrEmpty(testApplication);
         ArgumentNullException.ThrowIfNull(page);
-        MtpServerClient client;
+        MtpHost? host = null;
         try
         {
-            client = await MtpServerClient.LaunchAsync(testApplication, ServerOptions(page.Path), cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            page.Dispose();
-            throw new HostFailedException($"The test application {testApplication} did not start in server mode: {ex.Message}", ex);
-        }
-
-        var host = new MtpHost(client, page, testApplication);
-        try
-        {
+            MtpServerClient client = await MtpServerClient.LaunchAsync(testApplication, ServerOptions(page.Path), cancellationToken).ConfigureAwait(false);
+            host = new MtpHost(client, page, testApplication);
             await client.InitializeAsync(cancellationToken).ConfigureAwait(false);
             return host;
         }
-        catch
+        catch (Exception ex)
         {
-            await host.DisposeAsync().ConfigureAwait(false);
-            throw;
+            if (host is not null)
+            {
+                await host.DisposeAsync().ConfigureAwait(false);
+            }
+
+            page.Dispose();
+            if (ex is OperationCanceledException)
+            {
+                throw;
+            }
+
+            throw new HostFailedException($"The test application {testApplication} did not start in server mode: {ex.Message}", ex);
         }
     }
 
@@ -309,12 +309,6 @@ public sealed class MtpHost : TestHost
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-        {
-            return;
-        }
-
-        _client.TestNodesUpdated -= OnTestNodesUpdated;
         try
         {
             using var exit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
@@ -322,19 +316,10 @@ public sealed class MtpHost : TestHost
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // The process may already be gone; shutdown below kills it if not.
+            // The process may already be gone; the shutdown kills it if not.
         }
 
-        try
-        {
-            await _client.ShutdownAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // Best effort.
-        }
-
-        _client.Dispose();
+        await _client.ShutdownAsync().ConfigureAwait(false);
         // Gate is not disposed: a run that killed the host still releases it on the way out.
         Page.Dispose();
     }

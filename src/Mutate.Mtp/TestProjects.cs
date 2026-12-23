@@ -253,12 +253,18 @@ public static class TestProjects
 
     private static string[] Lines(string output) => output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    /// <summary>What dotnet finds in its environment besides what this process has.</summary>
+    internal static void SetEnvironment(IDictionary<string, string?> environment)
+    {
+        environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
+        environment["DOTNET_NOLOGO"] = "1";
+    }
+
     private static async Task<(int ExitCode, string Output)> RunAsync(string dotnet, List<string> args, Action<string>? log, CancellationToken cancellationToken)
     {
         log?.Invoke("dotnet " + string.Join(' ', args.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
         var info = new ProcessStartInfo(dotnet, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
-        info.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-        info.Environment["DOTNET_NOLOGO"] = "1";
+        SetEnvironment(info.Environment);
         // Only a file that the shell opens can start without a process of its own.
         using Process process = Process.Start(info)!;
         Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);

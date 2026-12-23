@@ -98,8 +98,7 @@ public static class PropertyTestInputs
     {
         TypeDefinition? pcg = module.GetType("CsCheck.PCG");
         TypeDefinition? check = module.GetType("CsCheck.Check");
-        MethodDefinition? create = pcg?.Methods.FirstOrDefault(m => m.IsConstructor && !m.IsStatic
-            && m.Parameters is [{ ParameterType.MetadataType: MetadataType.UInt32 }, { ParameterType.MetadataType: MetadataType.UInt64 }]);
+        MethodDefinition? create = pcg?.Methods.FirstOrDefault(m => m.IsConstructor && m.Parameters is [{ ParameterType.MetadataType: MetadataType.UInt32 }, { ParameterType.MetadataType: MetadataType.UInt64 }]);
         if (pcg is null || check is null || create is null)
         {
             return false;
@@ -161,7 +160,7 @@ public static class PropertyTestInputs
         string name = method.Name;
         for (TypeDefinition? type = method.DeclaringType; type?.DeclaringType is not null; type = type.DeclaringType)
         {
-            name = type.Name + "/" + name;
+            name = $"{type.Name}/{name}";
         }
 
         return (name.Contains("Sample", StringComparison.Ordinal) || name.Contains("Single", StringComparison.Ordinal) || name.Contains("Faster", StringComparison.Ordinal))
@@ -178,20 +177,42 @@ public static class PropertyTestInputs
         TypeDefinition? random = module.GetType("FsCheck.Random");
         TypeDefinition? rnd = module.GetType("FsCheck.Rnd");
         MethodDefinition? create3 = random?.Methods.FirstOrDefault(m => m is { Name: "Create", HasParameters: false });
-        MethodDefinition? fromNumber = random?.Methods.FirstOrDefault(m => m.Name == "mkStdGen" && m.Parameters is [{ ParameterType.MetadataType: MetadataType.Int64 }]);
         MethodDefinition? fromSeed = rnd?.Methods.FirstOrDefault(m => m.IsConstructor && m.Parameters is [{ ParameterType.MetadataType: MetadataType.UInt64 }]);
+        if (create3 is not null && fromSeed is not null)
+        {
+            MethodDefinition number = AddSequence(module, seed);
+            create3.Body = new MethodBody(create3);
+            ILProcessor body = create3.Body.GetILProcessor();
+            body.Emit(OpCodes.Call, number);
+            body.Emit(OpCodes.Newobj, fromSeed);
+            body.Emit(OpCodes.Ret);
+            return true;
+        }
 
-        bool version3 = create3 is not null && fromSeed is not null;
-        (MethodDefinition Method, Instruction Ticks)[] clocks = version3 || fromNumber is null
-            ? []
-            : [.. module.Types.SelectMany(WithNested).SelectMany(t => t.Methods).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions
+        (MethodDefinition Method, Instruction Ticks)[] clocks =
+            [.. module.Types.SelectMany(WithNested).SelectMany(t => t.Methods).Where(m => m.HasBody).SelectMany(m => m.Body.Instructions
                 .Where(i => i.Operand is MethodReference { Name: "mkStdGen" } && i.Previous?.Operand is MethodReference { Name: "get_Ticks" })
                 .Select(i => (m, i.Previous)))];
-        if (!version3 && clocks.Length == 0)
+        if (clocks.Length == 0)
         {
             return false;
         }
 
+        MethodDefinition next = AddSequence(module, seed);
+        foreach ((MethodDefinition method, Instruction ticks) in clocks)
+        {
+            ILProcessor body = method.Body.GetILProcessor();
+            Instruction pop = body.Create(OpCodes.Pop);
+            body.InsertAfter(ticks, pop);
+            body.InsertAfter(pop, body.Create(OpCodes.Call, next));
+        }
+
+        return true;
+    }
+
+    /// <summary>Adds the method that returns the next seed of the sequence that starts at <paramref name="seed"/>.</summary>
+    private static MethodDefinition AddSequence(ModuleDefinition module, long seed)
+    {
         // static long Next() { long n = s_state.Value; s_state.Value = n + 1; return ((n * step) + seed) & long.MaxValue; }
         TypeReference int64 = module.TypeSystem.Int64;
         (TypeDefinition helper, FieldDefinition state, GenericInstanceType stateType) = AddHelper(module, int64);
@@ -204,8 +225,7 @@ public static class PropertyTestInputs
         il.Emit(OpCodes.Stloc_0);
         il.Emit(OpCodes.Ldsfld, state);
         il.Emit(OpCodes.Ldloc_0);
-        il.Emit(OpCodes.Ldc_I4_1);
-        il.Emit(OpCodes.Conv_I8);
+        il.Emit(OpCodes.Ldc_I8, 1L);
         il.Emit(OpCodes.Add);
         il.Emit(OpCodes.Callvirt, StateMethod(module, stateType, "set_Value"));
         il.Emit(OpCodes.Ldloc_0);
@@ -217,26 +237,7 @@ public static class PropertyTestInputs
         il.Emit(OpCodes.And);
         il.Emit(OpCodes.Ret);
         helper.Methods.Add(next);
-
-        if (version3)
-        {
-            create3!.Body = new MethodBody(create3);
-            ILProcessor body = create3.Body.GetILProcessor();
-            body.Emit(OpCodes.Call, next);
-            body.Emit(OpCodes.Newobj, fromSeed);
-            body.Emit(OpCodes.Ret);
-            return true;
-        }
-
-        foreach ((MethodDefinition method, Instruction ticks) in clocks)
-        {
-            ILProcessor body = method.Body.GetILProcessor();
-            Instruction pop = body.Create(OpCodes.Pop);
-            body.InsertAfter(ticks, pop);
-            body.InsertAfter(pop, body.Create(OpCodes.Call, next));
-        }
-
-        return true;
+        return next;
     }
 
     private const long Step = 0x1FB21C651E98DF25;
@@ -262,7 +263,7 @@ public static class PropertyTestInputs
         }
 
         var open = new TypeReference("System.Threading", "AsyncLocal`1", module, core);
-        open.GenericParameters.Add(new GenericParameter("T", open));
+        open.GenericParameters.Add(new GenericParameter(open));
         var stateType = new GenericInstanceType(open);
         stateType.GenericArguments.Add(value);
 
@@ -295,7 +296,7 @@ public static class PropertyTestInputs
     }
 
     private static IEnumerable<TypeDefinition> WithNested(TypeDefinition type) =>
-        type.NestedTypes.SelectMany(WithNested).Prepend(type);
+        [type, .. type.NestedTypes.SelectMany(WithNested)];
 }
 
 /// <summary>What <see cref="PropertyTestInputs.Fix"/> did.</summary>

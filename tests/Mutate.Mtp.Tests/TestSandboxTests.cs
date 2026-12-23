@@ -187,7 +187,9 @@ public sealed class TestSandboxTests : IDisposable
             TestSandbox.Create(Path.Combine(_output, "Tests.dll"), ["/x/One.dll", "/x/Two.dll"], _work, out _));
 
         Assert.Equal($"One.dll, Two.dll is not in the test output {_output}. Does the test project reference the project being mutated?", ex.Message);
-        Assert.Throws<ArgumentNullException>(() => TestSandbox.Create(Path.Combine(_output, "Tests.dll"), null!, _work, Copies, out _));
+        Assert.Equal("mutatedAssemblyPaths", Assert.Throws<ArgumentNullException>(() => TestSandbox.Create(Path.Combine(_output, "Tests.dll"), null!, _work, Copies, out _)).ParamName);
+        ArgumentException noFile = Assert.Throws<ArgumentException>(() => TestSandbox.Create(Path.GetPathRoot(_output)!, [_mutated], _work, Copies, out _));
+        Assert.StartsWith("The test application path has no directory.", noFile.Message, StringComparison.Ordinal);
         Assert.False(Directory.Exists(_work));
     }
 
@@ -227,6 +229,21 @@ public sealed class TestSandboxTests : IDisposable
                 throw new IOException();
             }
         }
+    }
+
+    [Fact]
+    public void A_link_is_asked_from_the_system_there_is()
+    {
+        string existing = Path.Combine(_output, "Tests.dll");
+        string link = Path.Combine(_root, "link.dll");
+
+        // The other system's function is not there.
+        Assert.False(TestSandbox.TryCreateHardLink(link, existing, !OperatingSystem.IsWindows()));
+        Assert.False(File.Exists(link));
+        Assert.True(TestSandbox.TryCreateHardLink(link, existing, OperatingSystem.IsWindows()));
+        Assert.Equal("tests", File.ReadAllText(link));
+        // Already there.
+        Assert.False(TestSandbox.TryCreateHardLink(link, existing, OperatingSystem.IsWindows()));
     }
 
     [Fact]

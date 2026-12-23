@@ -84,7 +84,10 @@ internal static class StandIns
 /// <summary>Stand-ins for the property-based testing libraries.</summary>
 internal static class PropertyLibraries
 {
-    /// <summary>CsCheck as far as its random numbers go. Each method returns its threads and the generator it took.</summary>
+    /// <summary>
+    /// CsCheck as far as its random numbers go. Each method returns its threads and the generator it took. The names only
+    /// contain CsCheck's own, or mutate.net would take these tests for ones that use them.
+    /// </summary>
     public const string CsCheck = """
         namespace CsCheck
         {
@@ -109,9 +112,9 @@ internal static class PropertyLibraries
                 public static string SampleSize(int size) => size + " " + PCG.ThreadPCG;
                 public static string SampleLambda(int threads) { System.Func<string> f = () => threads + " " + PCG.ThreadPCG; return f(); }
                 public static string Single(int threads) => threads + " " + PCG.ThreadPCG;
-                public static string Faster(int threads) => threads + " " + PCG.ThreadPCG;
-                public static string SampleParallel(int threads) => threads + " " + PCG.ThreadPCG;
-                public static string SampleConcurrent(int threads) => threads + " " + PCG.ThreadPCG;
+                public static string FasterOne(int threads) => threads + " " + PCG.ThreadPCG;
+                public static string SampleParallelOne(int threads) => threads + " " + PCG.ThreadPCG;
+                public static string SampleConcurrentOne(int threads) => threads + " " + PCG.ThreadPCG;
                 public static string Hash(int threads) => threads + " " + PCG.ThreadPCG;
                 public static string InWorker(int threads) => new SampleWorker().Run(threads);
                 public static string InDeepWorker(int threads) => new SampleWorker.Inner().Run(threads);

@@ -72,7 +72,6 @@ public sealed class TestHostTests : IDisposable
     [Fact]
     public async Task A_run_whose_tests_still_finish_gets_more_time()
     {
-        var release = new TaskCompletionSource();
         // The first test ends in time, the second half way through the limit that starts again with that result.
         await using FakeHost host = NewHost(
             new FakeTest("a"),
@@ -94,7 +93,6 @@ public sealed class TestHostTests : IDisposable
     {
         using var cancel = new CancellationTokenSource();
         await using FakeHost host = NewHost(new FakeTest("a"));
-        host.BeforeRun = _ => cancel.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(async () =>
         {
@@ -112,13 +110,54 @@ public sealed class TestHostTests : IDisposable
     }
 
     [Fact]
+    public async Task A_run_that_stops_finishing_tests_is_a_timeout_after_the_extra_time()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"), new FakeTest("b"));
+        var never = new TaskCompletionSource();
+        host.AfterEachTest = _ => never.Task;
+
+        await Assert.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(300), Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
+
+        Assert.True(host.Killed);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Giving_up_is_no_timeout_even_when_the_host_goes_on(bool afterAResult)
+    {
+        using var cancel = new CancellationTokenSource();
+        var never = new TaskCompletionSource();
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.IgnoresCancellation = true;
+        async Task GiveUpAsync(FakeHost _)
+        {
+            await cancel.CancelAsync();
+            await never.Task;
+        }
+
+        if (afterAResult)
+        {
+            host.AfterEachTest = GiveUpAsync;
+        }
+        else
+        {
+            host.BeforeRun = GiveUpAsync;
+        }
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, cancel.Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
+
+        Assert.False(host.Killed);
+    }
+
+    [Fact]
     public async Task A_host_failure_reaches_the_caller()
     {
         await using FakeHost host = NewHost(new FakeTest("a"));
         host.BeforeRun = _ => throw new HostFailedException("gone");
 
         Assert.Equal("gone", (await Assert.ThrowsAsync<HostFailedException>(() => host.RunAsync(["a"], stopAtFirstFailure: false, s_long, Token))).Message);
-        await Assert.ThrowsAsync<ArgumentNullException>(() => host.RunAsync(null!, stopAtFirstFailure: false, s_long, Token));
+        Assert.Equal("testIds", (await Assert.ThrowsAsync<ArgumentNullException>(() => host.RunAsync(null!, stopAtFirstFailure: false, s_long, Token))).ParamName);
     }
 
     [Fact]
@@ -141,16 +180,18 @@ public sealed class TestHostTests : IDisposable
     [Theory]
     // No result yet: stuck.
     [InlineData(100, 0, 100, 0)]
+    [InlineData(110, 0, 100, -10)]
     // The limit starts again with the last result.
     [InlineData(100, 60, 100, 60)]
     [InlineData(150, 60, 100, 10)]
     [InlineData(160, 60, 100, 0)]
-    [InlineData(170, 60, 100, 0)]
+    [InlineData(170, 60, 100, -10)]
     // Up to three times the limit in all.
     [InlineData(260, 199, 100, 39)]
     [InlineData(260, 200, 100, 40)]
     [InlineData(260, 250, 100, 40)]
     [InlineData(300, 290, 100, 0)]
+    [InlineData(320, 310, 100, -20)]
     public void A_slow_run_gets_the_limit_again_from_its_last_result(int elapsed, int lastResult, int timeout, int extra)
     {
         Assert.Equal(TimeSpan.FromMilliseconds(extra), TestHost.ExtraTime(TimeSpan.FromMilliseconds(elapsed), TimeSpan.FromMilliseconds(lastResult), TimeSpan.FromMilliseconds(timeout)));

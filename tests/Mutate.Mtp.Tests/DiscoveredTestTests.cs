@@ -13,6 +13,7 @@ public sealed class DiscoveredTestTests
     [InlineData("Shop.Cart", "Adds", "Shop.Cart.Adds", "Shop.Cart", "Adds", "Shop.Cart.Adds")]
     // TUnit's class with arguments.
     [InlineData("Shop.Cart(3)", "Adds", "Adds", "Shop.Cart", "Adds", "Shop.Cart(3).Adds")]
+    [InlineData("Shop.Cart(f(3))", "Adds(System.Func(T))", "x", "Shop.Cart", "Adds", "Shop.Cart(f(3)).x")]
     [InlineData("Shop.Cart(3", "(Adds", "x", "Shop.Cart(3", "(Adds", "Shop.Cart(3.x")]
     [InlineData("(3)", "Adds", "x", "(3)", "Adds", "(3).x")]
     [InlineData("Odd)", "Adds", "x", "Odd)", "Adds", "Odd).x")]

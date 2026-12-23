@@ -67,13 +67,13 @@ public static partial class TestSandbox
         // mutated .pdb the original one is left out, since it would not match.
         for (int i = 0; i < present.Length; i++)
         {
-            File.Copy(present[i], originals[i], overwrite: false);
+            File.Copy(present[i], originals[i]);
             counter.CopiedBytes += new FileInfo(originals[i]).Length;
             string mutatedPdb = Path.ChangeExtension(present[i], ".pdb");
             if (File.Exists(mutatedPdb))
             {
                 string originalPdb = Path.ChangeExtension(originals[i], ".pdb");
-                File.Copy(mutatedPdb, originalPdb, overwrite: false);
+                File.Copy(mutatedPdb, originalPdb);
                 counter.CopiedBytes += new FileInfo(originalPdb).Length;
             }
         }
@@ -164,7 +164,7 @@ public static partial class TestSandbox
                 canLink = false;
             }
 
-            File.Copy(file, destination, overwrite: true);
+            File.Copy(file, destination);
             counter.Copied++;
             counter.CopiedBytes += length;
         }
