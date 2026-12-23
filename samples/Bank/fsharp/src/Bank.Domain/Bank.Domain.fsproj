@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <Compile Include="DomainException.fs" />
+    <Compile Include="DomainError.fs" />
+    <Compile Include="Currencies.fs" />
+    <Compile Include="Money.fs" />
+    <Compile Include="Accounts.fs" />
+    <Compile Include="Customers.fs" />
+    <Compile Include="Iban.fs" />
+    <Compile Include="Products/SavingsPolicy.fs" />
+    <Compile Include="Products/CheckingPolicy.fs" />
+    <Compile Include="Products/TermDepositPolicy.fs" />
+    <Compile Include="Products/RewardsPolicy.fs" />
+    <Compile Include="Products/MortgagePolicy.fs" />
+    <Compile Include="Products/PersonalLoanPolicy.fs" />
+    <Compile Include="Products/CarLoanPolicy.fs" />
+    <Compile Include="Products/CreditCardPolicy.fs" />
+    <Compile Include="Products/PaymentsPolicy.fs" />
+    <Compile Include="Products/FraudPolicy.fs" />
+    <Compile Include="Products/ForeignExchangePolicy.fs" />
+    <Compile Include="Products/CompliancePolicy.fs" />
+  </ItemGroup>
+</Project>

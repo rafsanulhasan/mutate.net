@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Fixtures.fs" />
+    <Compile Include="Core/AccountServiceTests.fs" />
+    <Compile Include="Core/TransferServiceTests.fs" />
+    <Compile Include="Core/CustomerServiceTests.fs" />
+    <Compile Include="Core/StatementServiceTests.fs" />
+    <Compile Include="Savings/SavingsServiceTests.fs" />
+    <Compile Include="Checking/CheckingServiceTests.fs" />
+    <Compile Include="TermDeposit/TermDepositServiceTests.fs" />
+    <Compile Include="Rewards/RewardsServiceTests.fs" />
+    <Compile Include="Mortgage/MortgageServiceTests.fs" />
+    <Compile Include="PersonalLoan/PersonalLoanServiceTests.fs" />
+    <Compile Include="CarLoan/CarLoanServiceTests.fs" />
+    <Compile Include="CreditCard/CreditCardServiceTests.fs" />
+    <Compile Include="Payments/PaymentsServiceTests.fs" />
+    <Compile Include="Fraud/FraudServiceTests.fs" />
+    <Compile Include="ForeignExchange/ForeignExchangeServiceTests.fs" />
+    <Compile Include="Compliance/ComplianceServiceTests.fs" />
+    <Compile Include="EndToEnd/MonthEndTests.fs" />
+    <Compile Include="Journeys/Product.fs" />
+    <Compile Include="Journeys/ProductJourneyTests.fs" />
+    <Compile Include="Journeys/RiskJourneyTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bank.Application\Bank.Application.fsproj" />
+    <ProjectReference Include="..\..\src\Bank.Infrastructure\Bank.Infrastructure.fsproj" />
+  </ItemGroup>
+</Project>

@@ -188,7 +188,6 @@ func (s *Service) ApplyMonthEnd(monthEnd domain.Date) (application.MonthEndResul
 		}
 
 		result.Charged += bookedFee
-
 	}
 
 	return result, nil

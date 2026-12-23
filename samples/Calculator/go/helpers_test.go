@@ -36,13 +36,3 @@ func wantError(t *testing.T, err error, message string) {
 		t.Errorf("got message %q, want %q", calcErr.Message, message)
 	}
 }
-
-func evaluate(t *testing.T, session *calculator.Session, expression string) float64 {
-	t.Helper()
-	value, err := session.Evaluate(expression)
-	if err != nil {
-		t.Fatalf("%s: %v", expression, err)
-	}
-
-	return value
-}

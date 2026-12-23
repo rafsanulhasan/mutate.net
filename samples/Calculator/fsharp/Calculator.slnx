@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Calculator/Calculator.fsproj" />
+  <Project Path="Calculator.UnitTests/Calculator.UnitTests.fsproj" />
+  <Project Path="Calculator.IntegrationTests/Calculator.IntegrationTests.fsproj" />
+  <Project Path="Calculator.PropertyTests/Calculator.PropertyTests.fsproj" />
+</Solution>

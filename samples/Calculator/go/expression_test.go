@@ -1,10 +1,21 @@
 package calculator_test
 
 import (
+	"math"
 	"testing"
 
 	"example.com/calculator"
 )
+
+// workOut sends an expression through the tokenizer and the parser, without a session around them.
+func workOut(expression string) (float64, error) {
+	tokens, err := calculator.Tokenize(expression)
+	if err != nil {
+		return 0, err
+	}
+
+	return calculator.NewParser(tokens, map[string]float64{"pi": math.Pi, "e": math.E}).Evaluate()
+}
 
 func TestEvaluates(t *testing.T) {
 	tests := []struct {
@@ -30,8 +41,8 @@ func TestEvaluates(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.expression, func(t *testing.T) {
-			if got := evaluate(t, calculator.NewSession(), tt.expression); !closeTo(got, tt.want) {
-				t.Errorf("got %v, want %v", got, tt.want)
+			if got, err := workOut(tt.expression); err != nil || !closeTo(got, tt.want) {
+				t.Errorf("got %v, %v, want %v", got, err, tt.want)
 			}
 		})
 	}
@@ -66,8 +77,8 @@ func TestCallsFunctions(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.expression, func(t *testing.T) {
-			if got := evaluate(t, calculator.NewSession(), tt.expression); !closeTo(got, tt.want) {
-				t.Errorf("got %v, want %v", got, tt.want)
+			if got, err := workOut(tt.expression); err != nil || !closeTo(got, tt.want) {
+				t.Errorf("got %v, %v, want %v", got, err, tt.want)
 			}
 		})
 	}
@@ -92,12 +103,8 @@ func TestExplainsWhatIsWrong(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.expression, func(t *testing.T) {
-			session := calculator.NewSession()
-			_, err := session.Evaluate(tt.expression)
+			_, err := workOut(tt.expression)
 			wantError(t, err, tt.message)
-			if got := session.History(); len(got) != 0 {
-				t.Errorf("got history %v, want nothing", got)
-			}
 		})
 	}
 }

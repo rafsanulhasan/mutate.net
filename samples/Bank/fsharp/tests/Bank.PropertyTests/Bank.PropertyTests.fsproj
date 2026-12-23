@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MoneyProperties.fs" />
+    <Compile Include="IbanProperties.fs" />
+    <Compile Include="CustomerProperties.fs" />
+    <Compile Include="PolicyProperties.fs" />
+    <Compile Include="DepositProperties.fs" />
+    <Compile Include="LoanProperties.fs" />
+    <Compile Include="ScoringProperties.fs" />
+    <Compile Include="LedgerProperties.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="FsCheck.Xunit.v3" Version="3.6.0" />
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bank.Application\Bank.Application.fsproj" />
+    <ProjectReference Include="..\..\src\Bank.Infrastructure\Bank.Infrastructure.fsproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="MoneyTests.fs" />
+    <Compile Include="AccountTests.fs" />
+    <Compile Include="CustomerTests.fs" />
+    <Compile Include="PolicyTests.fs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Bank.Domain\Bank.Domain.fsproj" />
+  </ItemGroup>
+</Project>

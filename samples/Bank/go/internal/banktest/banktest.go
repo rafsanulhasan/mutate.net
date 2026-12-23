@@ -28,6 +28,12 @@ func New(t *testing.T) *Fixture {
 	return seeded(t, 0)
 }
 
+// NewEmpty makes a bank with nothing in it.
+func NewEmpty(t *testing.T) *Fixture {
+	t.Helper()
+	return withLatency(0)
+}
+
 // NewSlow makes an empty bank with a database-like delay on every repository call, for integration tests of 50 to 200 ms.
 func NewSlow(t *testing.T) *Fixture {
 	t.Helper()
