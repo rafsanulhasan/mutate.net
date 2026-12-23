@@ -2,7 +2,7 @@ using System.Text.Json;
 using MutateNet.Cli;
 using MutateNet.Core;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary>Output for agents and CI: --format json, exit codes, the github reporter and the report commands.</summary>
 public sealed class AgentOutputTests : IDisposable

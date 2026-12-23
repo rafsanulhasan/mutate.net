@@ -1,7 +1,7 @@
 using System.Text.Json;
 using MutateNet.Cli;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary>--ts-checker, --checker and the checker key of mutate.json, end to end on tests/fixtures/js-calculator.</summary>
 public sealed class TypeScriptCheckerOptionTests : IDisposable

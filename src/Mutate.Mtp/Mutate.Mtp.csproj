@@ -16,6 +16,7 @@
     <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Cli.Tests" />
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
     <InternalsVisibleTo Include="Mutate.Mtp.Tests" />
   </ItemGroup>

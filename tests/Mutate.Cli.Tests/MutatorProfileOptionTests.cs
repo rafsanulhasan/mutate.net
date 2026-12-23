@@ -1,8 +1,9 @@
 using System.Text.Json;
 using MutateNet.Cli;
 using MutateNet.Core;
+using MutateNet.CSharp;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 public sealed class MutatorProfileOptionTests
 {

@@ -1,7 +1,7 @@
 using MutateNet.Cli;
 using MutateNet.Core;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary>
 /// End to end on tests/fixtures/Architecture: NetArchTest and ArchUnitNET rules on Microsoft.Testing.Platform, NetArchTest and

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using MutateNet.Cli;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 public sealed class StrykerConfigTests : IDisposable
 {

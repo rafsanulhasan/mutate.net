@@ -2,7 +2,7 @@ using System.Text.Json;
 using MutateNet.Cli;
 using MutateNet.Core;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary><c>report suggest-tests</c>: prompts, test-file discovery, reply parsing and output, with a fake model.</summary>
 public sealed class SuggestTestsTests : IDisposable

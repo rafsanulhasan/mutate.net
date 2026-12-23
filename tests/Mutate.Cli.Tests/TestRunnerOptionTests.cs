@@ -1,6 +1,6 @@
 using MutateNet.Cli;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary>--test-runner and the options that configure a JavaScript test runner.</summary>
 public sealed class TestRunnerOptionTests

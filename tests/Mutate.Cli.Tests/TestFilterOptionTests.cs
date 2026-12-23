@@ -1,7 +1,7 @@
 using System.Text.Json;
 using MutateNet.Cli;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary>--test-filter on the command line and end to end on tests/fixtures/Calculator.</summary>
 public sealed class TestFilterOptionTests : IDisposable

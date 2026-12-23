@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using MutateNet.Cli;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary>The portable incremental file: options, and end to end on copies of tests/fixtures/Calculator.</summary>
 public sealed class IncrementalFileTests(ITestOutputHelper log) : IDisposable

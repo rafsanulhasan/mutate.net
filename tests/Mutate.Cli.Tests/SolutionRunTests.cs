@@ -2,7 +2,7 @@ using System.Diagnostics;
 using MutateNet.Cli;
 using MutateNet.Core;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 /// <summary>A built copy of tests/fixtures/Solution: two libraries, a test project each and one that covers both.</summary>
 public sealed class SolutionSample : IAsyncLifetime

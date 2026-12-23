@@ -1,7 +1,7 @@
 using MutateNet.Cli;
 using MutateNet.JavaScript;
 
-namespace MutateNet.CSharp.Tests;
+namespace MutateNet.Cli.Tests;
 
 public sealed class InstalledComponentsTests : IDisposable
 {
