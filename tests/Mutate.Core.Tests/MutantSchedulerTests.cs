@@ -225,7 +225,7 @@ public sealed class MutantSchedulerTests
 
     [Theory]
     [InlineData(LoopDetection.Both, 1000, 2)]
-    [InlineData(LoopDetection.HitLimit, 1000, 600)]
+    [InlineData(LoopDetection.HitLimit, 1000, 120)]
     [InlineData(LoopDetection.Timeout, 0, 2)]
     public async Task Loop_detection_picks_the_limits_a_mutant_gets(LoopDetection mode, int hitLimit, int seconds)
     {
@@ -236,6 +236,18 @@ public sealed class MutantSchedulerTests
         await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
 
         Assert.Equal((hitLimit, TimeSpan.FromSeconds(seconds)), (runner.Calls[1].HitLimit, runner.Calls[1].Timeout));
+    }
+
+    [Fact]
+    public async Task With_the_hit_limit_only_a_longer_normal_time_limit_is_kept()
+    {
+        Mutant[] mutants = [M(1)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 200_000, 1) with { HitCounts = [3] }], []), []);
+        var options = new SchedulerOptions { LoopDetection = LoopDetection.HitLimit, TimeoutFactor = 1, TimeoutBase = TimeSpan.FromSeconds(1) };
+
+        await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(TimeSpan.FromSeconds(201), runner.Calls[1].Timeout);
     }
 
     [Fact]
