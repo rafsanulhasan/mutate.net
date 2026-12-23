@@ -1,0 +1,276 @@
+using MutateNet.Testing;
+
+namespace MutateNet.Mtp.Tests;
+
+/// <summary>Finding test projects by their files, and building them with a dotnet that only writes down how it was called.</summary>
+public sealed class TestProjectsUnitTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("mutate-projects-").FullName;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose() => Directory.Delete(_root, recursive: true);
+
+    private string PathOf(string file) => Path.Combine([_root, .. file.Split('/')]);
+
+    private string Write(string file, string content = "")
+    {
+        string path = PathOf(file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content.StartsWith('<') || content.Length == 0 ? $"<Project>{content}</Project>" : content);
+        return path;
+    }
+
+    private string Referencing(string file, string project, string more = "") =>
+        Write(file, $"""<ItemGroup><ProjectReference Include="{Path.GetRelativePath(Path.GetDirectoryName(PathOf(file))!, project)}" /></ItemGroup>{more}""");
+
+    [Theory]
+    [InlineData("src")]
+    [InlineData("source")]
+    public void Looks_beside_the_source_folder_up_to_four_levels_down(string source)
+    {
+        string project = Referencing($"app/{source}/Shop/Shop.csproj", PathOf($"app/{source}/Shop/Shop.csproj"));
+        string deepest = Referencing("app/a/b/c/d/Shop.Tests.csproj", project);
+        Referencing("app/a/b/c/d/e/Deeper.Tests.csproj", project);
+        string fsharp = Referencing("app/tests/F.Tests.fsproj", project);
+        string top = Referencing("app/Top.Tests.csproj", project);
+        Referencing("Outside.Tests.csproj", project);
+        Referencing("app/tests/Visual.Tests.vbproj", project);
+        Write("app/tests/Other.Tests.csproj");
+        foreach (string skipped in (string[])["bin", "obj", "node_modules", ".git", ".vs", ".mutate", "Bin"])
+        {
+            Referencing($"app/tests/{skipped}/Copy.Tests.csproj", project);
+        }
+
+        Assert.Equal([top, deepest, fsharp], TestProjects.Find(project));
+    }
+
+    [Fact]
+    public void Looks_beside_the_project_when_there_is_no_source_folder()
+    {
+        string project = Write("app/Shop/Shop.csproj");
+        string tests = Referencing("app/Shop.Tests/Shop.Tests.csproj", project);
+        Referencing("Outside.Tests.csproj", project);
+
+        Assert.Equal([tests], TestProjects.Find(project));
+    }
+
+    [Fact]
+    public void Says_what_it_leaves_out_and_why()
+    {
+        string project = Write("src/Shop/Shop.csproj");
+        var log = new List<string>();
+        Assert.Empty(TestProjects.Find(project, log.Add));
+        Assert.Empty(log);
+
+        string layer = Referencing("src/Web/Web.csproj", project);
+        string other = Referencing("src/Api/Api.csproj", project);
+        Assert.Equal([other, layer], TestProjects.Find(project, log.Add));
+        Assert.Equal(["no project that references Shop.csproj looks like a test project; trying all of them"], log);
+        Assert.Equal([other, layer], TestProjects.Find(project));
+        log.Clear();
+
+        string tests = Referencing("tests/ShopUnitTests/ShopUnitTests.csproj", project);
+        Assert.Equal([tests], TestProjects.Find(project, log.Add));
+        Assert.Equal([$"not a test project: {other} (pass it with --test-project if it is one)", $"not a test project: {layer} (pass it with --test-project if it is one)"], log);
+        Assert.Equal([tests], TestProjects.Find(project));
+    }
+
+    [Fact]
+    public void References_are_full_paths_and_none_when_the_file_cannot_be_read()
+    {
+        string project = Write("a/a.csproj", """<ItemGroup><ProjectReference Include="..\b\b.csproj" /><ProjectReference /><PackageReference Include="x" /><ProjectReference Include="../c/c.csproj" /></ItemGroup>""");
+
+        Assert.Equal([PathOf("b/b.csproj"), PathOf("c/c.csproj")], TestProjects.References(project));
+        Assert.Empty(TestProjects.References(PathOf("missing.csproj")));
+        Assert.Empty(TestProjects.References(Write("broken.csproj", "no xml")));
+        Assert.False(TestProjects.IsTestProject(PathOf("missing.csproj")));
+        Assert.False(TestProjects.LooksLikeTestProject(PathOf("broken.csproj")));
+    }
+
+    [Fact]
+    public void The_closure_follows_references_once_even_in_a_circle()
+    {
+        string a = PathOf("a.csproj");
+        string b = PathOf("b.csproj");
+        Referencing("a.csproj", b, $"""<ItemGroup><ProjectReference Include="gone.csproj" /></ItemGroup>""");
+        Referencing("b.csproj", a);
+
+        Assert.True(TestProjects.ReferenceClosure(a).SetEquals([a, b, PathOf("gone.csproj")]));
+        Assert.Contains(b.ToUpperInvariant(), TestProjects.ReferenceClosure(a));
+    }
+
+    [Theory]
+    [InlineData("<PropertyGroup><IsTestProject> TRUE </IsTestProject></PropertyGroup>", true, true)]
+    [InlineData("<PropertyGroup><IsTestProject>false</IsTestProject></PropertyGroup>", false, false)]
+    [InlineData("<PropertyGroup><Other>true</Other></PropertyGroup>", false, false)]
+    [InlineData("""<ItemGroup><PackageReference Include="Microsoft.NET.Test.Sdk" /></ItemGroup>""", true, true)]
+    [InlineData("""<ItemGroup><PackageReference Include="XUNIT.v3" /></ItemGroup>""", true, true)]
+    [InlineData("""<ItemGroup><PackageReference Include="MSTest" /></ItemGroup>""", true, true)]
+    [InlineData("""<ItemGroup><PackageReference Include="NUnit" /></ItemGroup>""", true, true)]
+    [InlineData("""<ItemGroup><PackageReference Include="TUnit" /></ItemGroup>""", true, true)]
+    [InlineData("""<ItemGroup><PackageReference Include="My.xunit" /></ItemGroup>""", false, false)]
+    [InlineData("""<ItemGroup><PackageReference Include="microsoft.testing.platform.servermode.client.sources" /></ItemGroup>""", false, false)]
+    [InlineData("""<ItemGroup><PackageReference Update="xunit" /><Reference Include="xunit" /></ItemGroup>""", false, false)]
+    [InlineData("<PropertyGroup><IsTestingPlatformApplication>true</IsTestingPlatformApplication></PropertyGroup>", false, true)]
+    [InlineData("<PropertyGroup><EnableMSTestRunner> True </EnableMSTestRunner></PropertyGroup>", false, true)]
+    [InlineData("<PropertyGroup><UseMicrosoftTestingPlatformRunner>true</UseMicrosoftTestingPlatformRunner></PropertyGroup>", false, true)]
+    [InlineData("<PropertyGroup><EnableNUnitRunner>true</EnableNUnitRunner></PropertyGroup>", false, true)]
+    [InlineData("<PropertyGroup><TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport></PropertyGroup>", false, true)]
+    [InlineData("<PropertyGroup><EnableNUnitRunner>false</EnableNUnitRunner></PropertyGroup>", false, false)]
+    public void A_project_file_tells_whether_it_holds_tests(string content, bool isTest, bool looksLikeTest)
+    {
+        string project = Write("Shop.csproj", content);
+
+        Assert.Equal(isTest, TestProjects.IsTestProject(project));
+        Assert.Equal(looksLikeTest, TestProjects.LooksLikeTestProject(project));
+    }
+
+    [Theory]
+    [InlineData("mstest.sdk/4.0.0", true)]
+    [InlineData("Microsoft.NET.Sdk", false)]
+    [InlineData("My.MSTest.Sdk", false)]
+    public void The_MSTest_sdk_makes_a_test_project(string sdk, bool expected)
+    {
+        string project = PathOf("Shop.csproj");
+        File.WriteAllText(project, $"""<Project Sdk="{sdk}" />""");
+
+        Assert.Equal(expected, TestProjects.IsTestProject(project));
+    }
+
+    [Theory]
+    [InlineData("Shop.tests.csproj", true)]
+    [InlineData("Shop.TEST.csproj", true)]
+    [InlineData("ShopTests.csproj", false)]
+    [InlineData("Shop.Tests.Shared.csproj", false)]
+    public void The_name_alone_can_tell(string name, bool expected)
+    {
+        Assert.Equal(expected, TestProjects.LooksLikeTestProject(Write(name)));
+        Assert.Equal(expected, TestProjects.LooksLikeTestProject(PathOf("missing/" + name)));
+    }
+
+    private static readonly Dictionary<string, string> s_release = new() { ["Configuration"] = "Release" };
+
+    [Fact]
+    public async Task A_build_asks_for_the_output_and_passes_the_properties()
+    {
+        string output = Write("bin/Shop.Tests.dll");
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = $"old.dll\n  {output}  \nwarning: x\n\n", Error = "note\n" });
+        var log = new List<string>();
+
+        Assert.Equal(output, await TestProjects.BuildAsync(dotnet.FilePath, "My Tests.csproj", s_release, log.Add, Token));
+
+        FakeCall call = dotnet.Calls.Single();
+        Assert.Equal(["build", "My Tests.csproj", "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath", "-p:Configuration=Release"], call.Arguments);
+        Assert.Equal("1", call.Variables["DOTNET_CLI_TELEMETRY_OPTOUT"]);
+        Assert.Equal("1", call.Variables["DOTNET_NOLOGO"]);
+        Assert.Equal(["dotnet build \"My Tests.csproj\" -nologo -v:q -t:Build -getProperty:TargetPath -p:Configuration=Release", "  old.dll", "  " + output, "  warning: x", "  note"], log);
+    }
+
+    [Fact]
+    public async Task The_output_may_be_a_program()
+    {
+        string output = Write("bin/Shop.Tests.EXE");
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = output });
+
+        Assert.Equal(output, await TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", s_release, null, Token));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public async Task A_failed_build_says_what_dotnet_said(int exitCode, bool there)
+    {
+        string output = there ? Write("bin/a.dll") : PathOf("gone.dll");
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = output + "\n", ExitCode = exitCode });
+
+        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, PathOf("a.csproj"), s_release, null, Token));
+
+        Assert.Equal($"Building a.csproj failed (exit code {exitCode}):{Environment.NewLine}{output}", ex.Message);
+        Assert.Single(dotnet.Calls);
+    }
+
+    [Fact]
+    public async Task A_project_for_several_frameworks_needs_one_to_be_chosen()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { WhenArgument = "msbuild", Output = "net10.0;net11.0\n" }, new FakeAnswer { Output = "\n" });
+        var log = new List<string>();
+
+        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, PathOf("a.csproj"), s_release, log.Add, Token));
+
+        Assert.Equal("a.csproj targets several frameworks (net10.0;net11.0). Pick one with --property TargetFramework=<tfm>.", ex.Message);
+        Assert.Equal(["msbuild", PathOf("a.csproj"), "-nologo", "-getProperty:TargetFrameworks"], dotnet.Calls[1].Arguments);
+        Assert.Single(log);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task Other_builds_without_an_output_just_failed(int exitCode, bool chosen)
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = "oops", ExitCode = exitCode });
+        Dictionary<string, string> properties = chosen ? new() { ["TargetFramework"] = "net11.0" } : [];
+
+        Assert.StartsWith($"Building a.csproj failed (exit code {exitCode}):",
+            (await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", properties, null, Token))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_solution_is_built_as_a_whole()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = "out", Error = "err", ExitCode = 3 });
+        var log = new List<string>();
+
+        Assert.Equal((3, "outerr"), await TestProjects.BuildSolutionAsync(dotnet.FilePath, "a.slnx", s_release, log.Add, Token));
+
+        Assert.Equal(["build", "a.slnx", "-nologo", "-v:q", "-p:Configuration=Release"], dotnet.Calls.Single().Arguments);
+        Assert.Equal(["dotnet build a.slnx -nologo -v:q -p:Configuration=Release", "  outerr"], log);
+    }
+
+    [Theory]
+    [InlineData(0, true, true)]
+    [InlineData(1, true, false)]
+    [InlineData(0, false, false)]
+    public async Task The_output_of_a_built_project_is_read_without_building(int exitCode, bool there, bool found)
+    {
+        string output = there ? Write("bin/a.dll") : PathOf("gone.dll");
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = output + "\n", ExitCode = exitCode });
+
+        Assert.Equal(found ? output : null, await TestProjects.BuiltTargetPathAsync(dotnet.FilePath, "a.csproj", s_release, Token));
+
+        Assert.Equal(["msbuild", "a.csproj", "-nologo", "-getProperty:TargetPath", "-p:Configuration=Release"], dotnet.Calls.Single().Arguments);
+    }
+
+    [Fact]
+    public async Task A_project_without_an_output_has_none()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = "\n" });
+
+        Assert.Null(await TestProjects.BuiltTargetPathAsync(dotnet.FilePath, "a.csproj", s_release, Token));
+    }
+
+    [Fact]
+    public async Task Giving_up_a_build_ends_it()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { DelayMilliseconds = 60_000 });
+        using var cancel = new CancellationTokenSource();
+        Task<(int, string)> build = TestProjects.BuildSolutionAsync(dotnet.FilePath, "a.sln", s_release, null, cancel.Token);
+        await cancel.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => build.WaitAsync(TimeSpan.FromSeconds(30), Token));
+    }
+
+    [Fact]
+    public async Task The_real_dotnet_answers_too()
+    {
+        string project = PathOf("a.csproj");
+        await File.WriteAllTextAsync(project, "<Project><PropertyGroup><TargetPath>gone.dll</TargetPath></PropertyGroup></Project>", Token);
+        var none = new Dictionary<string, string>();
+
+        Assert.Null(await TestProjects.BuiltTargetPathAsync(project, none, Token));
+        (int exitCode, string output) = await TestProjects.BuildSolutionAsync(PathOf("gone.sln"), none, Token);
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("gone.sln", output, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(PathOf("gone.csproj"), none, Token));
+    }
+}

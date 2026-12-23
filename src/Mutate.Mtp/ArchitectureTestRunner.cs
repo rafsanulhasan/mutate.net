@@ -30,7 +30,7 @@ public sealed class ArchitectureTestRunnerOptions
     /// <summary>The run's test filter: an architecture test it leaves out does not run.</summary>
     public TestFilter? TestFilter { get; init; }
 
-    /// <summary>The limit for discovery and for the tests on the original assembly.</summary>
+    /// <summary>The limit for the tests on the original assembly.</summary>
     public TimeSpan BaselineTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
     /// <summary>Leaves <see cref="WorkingDirectory"/> in place on dispose, to look into a run.</summary>
@@ -53,6 +53,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
         ["TypeLoadException", "BadImageFormatException", "MissingMethodException", "MissingFieldException", "TypeAccessException", "MethodAccessException", "FileLoadException", "InvalidProgramException"];
 
     private readonly ArchitectureTestRunnerOptions _options;
+    private readonly ITestPlatforms _platforms;
     private readonly Dictionary<int, IAssemblyVariants> _variants;
     private readonly string _outputDirectory;
     private readonly Channel<Slot> _idle = Channel.CreateUnbounded<Slot>();
@@ -61,9 +62,15 @@ public sealed class ArchitectureTestRunner : ITestRunner
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public ArchitectureTestRunner(ArchitectureTestRunnerOptions options)
+        : this(options, new TestPlatforms())
+    {
+    }
+
+    internal ArchitectureTestRunner(ArchitectureTestRunnerOptions options, ITestPlatforms platforms)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
+        _platforms = platforms;
         _outputDirectory = Path.GetDirectoryName(Path.GetFullPath(options.TestApplicationPath))!;
         _variants = options.Variants
             .Where(v => File.Exists(Path.Combine(_outputDirectory, v.AssemblyFileName)))
@@ -250,7 +257,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
         string[] originals = [.. _variants.Values.Select(v => Path.Combine(_outputDirectory, v.AssemblyFileName)).Distinct(StringComparer.OrdinalIgnoreCase)];
         // Copies, not links, of the assemblies that change: writing one must not reach the original.
         slot.Application = TestSandbox.Create(_options.TestApplicationPath, originals, slot.Directory, out _);
-        slot.VsTest = VsTestHost.IsVsTestProject(slot.Application);
+        slot.VsTest = _platforms.IsVsTestProject(slot.Application);
         return slot;
     }
 
@@ -263,15 +270,15 @@ public sealed class ArchitectureTestRunner : ITestRunner
         {
             try
             {
-                return await MtpHost.StartAsync(slot.Application!, NewPage(), cancellationToken).ConfigureAwait(false);
+                return await _platforms.StartMtpAsync(slot.Application!, NewPage(), cancellationToken).ConfigureAwait(false);
             }
-            catch (HostFailedException) when (VsTestHost.IsAvailable(slot.Application!))
+            catch (HostFailedException) when (_platforms.HasVsTestHost(slot.Application!))
             {
                 slot.VsTest = true;
             }
         }
 
-        return await VsTestHost.StartAsync(slot.Application!, NewPage(), slot.VsTestCases, cancellationToken).ConfigureAwait(false);
+        return await _platforms.StartVsTestAsync(slot.Application!, NewPage(), slot.VsTestCases, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task PutAsync(Slot slot, string fileName, byte[] assembly, byte[]? symbols, CancellationToken cancellationToken)

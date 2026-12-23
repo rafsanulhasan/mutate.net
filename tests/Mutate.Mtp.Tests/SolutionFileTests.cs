@@ -79,4 +79,38 @@ public sealed class SolutionFileTests : IDisposable
 
         Assert.True(closure.SetEquals([Path.Combine(_root, "b", "b.csproj"), Path.Combine(_root, "c", "c.csproj")]));
     }
+
+    [Theory]
+    [InlineData("a.sln", true)]
+    [InlineData("a.SLNX", true)]
+    [InlineData("a.SLN", true)]
+    [InlineData("a.csproj", false)]
+    [InlineData("a.slnf", false)]
+    public void A_solution_is_known_by_its_extension(string path, bool expected)
+    {
+        Assert.Equal(expected, SolutionFile.IsSolution(path));
+    }
+
+    [Fact]
+    public void The_same_project_counts_once_whatever_its_case()
+    {
+        string path = Path.Combine(_root, "app.SLNX");
+        File.WriteAllText(path, """<Solution><Project Path="a/A.csproj" /><Project Path="a\a.csproj" /><Project Path="" /><Project /><File Path="b.csproj" /></Solution>""");
+
+        Assert.Equal([Path.Combine(_root, "a", "A.csproj")], SolutionFile.ReadProjects(path));
+    }
+
+    [Fact]
+    public void A_solution_folder_is_known_by_its_type_or_by_having_no_extension()
+    {
+        Assert.Equal(
+            ["c.csproj", "d.csproj"],
+            SolutionFile.ReadSln("""
+                Project("{2150e333-8fdc-42a3-9474-1a3956d46de8}") = "a.b", "a.b", "{1}"
+                Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "web", "web", "{2}"
+                Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "c", " c.csproj ", "{3}"
+                  Project ( "{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}" ) = "x", "x.csproj", "{4}"
+                  Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}")="d","d.csproj","{5}"
+                """));
+    }
 }

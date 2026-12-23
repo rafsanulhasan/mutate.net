@@ -16,6 +16,7 @@ public sealed class ControlPage : IDisposable
 
     internal const int Magic = 0x4D555432;
     internal const int HeaderSize = 32;
+    private const int MagicOffset = 0;
     private const int ActiveOffset = 4;
     private const int CaptureOffset = 8;
     private const int CountOffset = 12;
@@ -49,15 +50,18 @@ public sealed class ControlPage : IDisposable
         stream.SetLength(size);
         MemoryMappedFile file = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
         MemoryMappedViewAccessor view = file.CreateViewAccessor(0, size, MemoryMappedFileAccess.ReadWrite);
-        view.Write(CountOffset, mutantCount);
-        view.Write(ActiveOffset, 0);
-        view.Write(CaptureOffset, 0);
-        view.Flush();
+        var page = new ControlPage(path, file, view, mutantCount);
+        page.Write(CountOffset, mutantCount);
         // The magic goes last: the runtime rejects a page until it is set.
+        page.Write(MagicOffset, Magic);
+        return page;
+    }
+
+    // The host sees the writes in the order they were made.
+    private void Write(long offset, int value)
+    {
+        _view.Write(offset, value);
         Interlocked.MemoryBarrier();
-        view.Write(0, Magic);
-        view.Flush();
-        return new ControlPage(path, file, view, mutantCount);
     }
 
     /// <summary>The active mutant id (0 = none).</summary>
@@ -68,8 +72,7 @@ public sealed class ControlPage : IDisposable
         {
             ArgumentOutOfRangeException.ThrowIfNegative(value);
             ArgumentOutOfRangeException.ThrowIfGreaterThan(value, _mutantCount);
-            _view.Write(ActiveOffset, value);
-            Interlocked.MemoryBarrier();
+            Write(ActiveOffset, value);
         }
     }
 
@@ -82,22 +85,14 @@ public sealed class ControlPage : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(hitLimit);
         // Off first, so no hit of the previous mutant lands in the new count.
         ActiveMutant = 0;
-        _view.Write(HitLimitOffset, hitLimit);
-        _view.Write(ActiveHitsOffset, 0);
-        _view.Write(LimitReachedOffset, 0);
-        Interlocked.MemoryBarrier();
+        Write(HitLimitOffset, hitLimit);
+        Write(ActiveHitsOffset, 0);
+        Write(LimitReachedOffset, 0);
         ActiveMutant = mutantId;
     }
 
     /// <summary>True when the active mutant went past its hit limit since <see cref="Activate"/>.</summary>
-    public bool HitLimitReached
-    {
-        get
-        {
-            Interlocked.MemoryBarrier();
-            return _view.ReadInt32(LimitReachedOffset) != 0;
-        }
-    }
+    public bool HitLimitReached => _view.ReadInt32(LimitReachedOffset) != 0;
 
     /// <summary>How many times the active mutant's code was reached since <see cref="Activate"/> (stops at the limit).</summary>
     public int ActiveHits => _view.ReadInt32(ActiveHitsOffset);
@@ -107,19 +102,16 @@ public sealed class ControlPage : IDisposable
     {
         for (long i = 0; i <= _mutantCount; i++)
         {
-            _view.Write(HeaderSize + (i * sizeof(int)), 0);
+            Write(HeaderSize + (i * sizeof(int)), 0);
         }
 
-        Interlocked.MemoryBarrier();
-        _view.Write(CaptureOffset, 1);
-        Interlocked.MemoryBarrier();
+        Write(CaptureOffset, 1);
     }
 
     /// <summary>Stops recording and returns the ids of the mutants reached since <see cref="StartCoverage"/>, ascending.</summary>
     public int[] StopCoverage()
     {
-        _view.Write(CaptureOffset, 0);
-        Interlocked.MemoryBarrier();
+        Write(CaptureOffset, 0);
         return ReadHits();
     }
 

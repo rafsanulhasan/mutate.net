@@ -109,11 +109,21 @@ public sealed class VsTestHost : TestHost
     /// attached, and agrees on the protocol version. The host owns the page from here. <paramref name="testCases"/> is
     /// filled by discovery and shared by the hosts of a test project, since VSTest runs a test by its whole test case.
     /// </summary>
-    public static async Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
+    public static Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(testApplication);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(testCases);
+        return StartAsync(testApplication, page, testCases,
+            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable("DOTNET_HOST_PATH")))!, s_connectionTimeout, cancellationToken);
+    }
+
+    /// <summary>
+    /// With <paramref name="launch"/>, which starts the host for the port it connects back to. That and the first exchange
+    /// after it may each take <paramref name="connectionTimeout"/>.
+    /// </summary>
+    internal static async Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, Func<int, Process> launch, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+    {
         Process? process = null;
         TcpClient? client = null;
         VsTestHost? host = null;
@@ -131,11 +141,12 @@ public sealed class VsTestHost : TestHost
             using var listener = new TcpListener(IPAddress.Loopback, 0);
             listener.Start(1);
             var errors = new ConcurrentQueue<string>();
-            process = Launch(testApplication, directory, ((IPEndPoint)listener.LocalEndpoint).Port, page, errors);
+            process = launch(((IPEndPoint)listener.LocalEndpoint).Port);
+            Drain(process, errors);
 
             using (var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
-                limit.CancelAfter(s_connectionTimeout);
+                limit.CancelAfter(connectionTimeout);
                 Task<TcpClient> accept = listener.AcceptTcpClientAsync(limit.Token).AsTask();
                 Task exited = process.WaitForExitAsync(limit.Token);
                 if (await Task.WhenAny(accept, exited).ConfigureAwait(false) == exited && exited.IsCompletedSuccessfully)
@@ -151,7 +162,7 @@ public sealed class VsTestHost : TestHost
 
             client.NoDelay = true;
             host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors);
-            await host.NegotiateAsync(cancellationToken).ConfigureAwait(false);
+            await host.NegotiateAsync(connectionTimeout, cancellationToken).ConfigureAwait(false);
             host._reading = Task.Run(host.ReadAsync, CancellationToken.None);
             return host;
         }
@@ -178,7 +189,7 @@ public sealed class VsTestHost : TestHost
                 throw;
             }
 
-            string reason = ex is OperationCanceledException ? $"it did not connect back within {s_connectionTimeout.TotalSeconds:0} s" : ex.Message;
+            string reason = ex is OperationCanceledException ? $"it did not connect back within {connectionTimeout.TotalSeconds:0} s" : ex.Message;
             throw new HostFailedException($"The VSTest host for {testApplication} did not start: {reason}", ex);
         }
     }
@@ -329,10 +340,11 @@ public sealed class VsTestHost : TestHost
         Page.Dispose();
     }
 
-    private static Process Launch(string testApplication, string directory, int port, ControlPage page, ConcurrentQueue<string> errors)
+    /// <summary>The command that starts VSTest's host for a test application.</summary>
+    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, string? dotnetHostPath)
     {
-        string dotnet = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH") is { Length: > 0 } path ? path : "dotnet";
-        var info = new ProcessStartInfo(dotnet) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
+        string directory = Path.GetDirectoryName(testApplication)!;
+        var info = new ProcessStartInfo(dotnetHostPath is { Length: > 0 } ? dotnetHostPath : "dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
         foreach (string arg in (string[])
         [
             "exec",
@@ -350,14 +362,17 @@ public sealed class VsTestHost : TestHost
             info.ArgumentList.Add(arg);
         }
 
-        info.Environment[ControlPage.EnvironmentVariable] = page.Path;
+        info.Environment[ControlPage.EnvironmentVariable] = pagePath;
         // Coverage and the active mutant come from the page; stale values from the parent must not leak in.
         info.Environment.Remove("MUTATE_ACTIVE_MUTANT");
         info.Environment.Remove("MUTATE_CAPTURE_COVERAGE");
         info.Environment["DOTNET_TieredPGO"] = "0";
-        Process process = Process.Start(info) ?? throw new HostFailedException($"could not start {dotnet}.");
-        // Read what tests print, or the host blocks once the pipe is full; keep the end of stderr to explain a crash.
-        process.OutputDataReceived += static (_, _) => { };
+        return info;
+    }
+
+    // Reads what tests print, or the host blocks once the pipe is full; keeps the end of stderr to explain a crash.
+    private static void Drain(Process process, ConcurrentQueue<string> errors)
+    {
         process.ErrorDataReceived += (_, e) =>
         {
             if (e.Data is { Length: > 0 } line)
@@ -372,13 +387,12 @@ public sealed class VsTestHost : TestHost
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         process.StandardInput.Close();
-        return process;
     }
 
-    private async Task NegotiateAsync(CancellationToken cancellationToken)
+    private async Task NegotiateAsync(TimeSpan connectionTimeout, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(s_connectionTimeout);
+        limit.CancelAfter(connectionTimeout);
         await SendAsync("ProtocolVersion", json => json.WriteNumberValue(ProtocolVersion), limit.Token).ConfigureAwait(false);
         while (true)
         {

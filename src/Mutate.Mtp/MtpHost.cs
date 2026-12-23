@@ -181,25 +181,10 @@ public sealed class MtpHost : TestHost
     {
         ArgumentException.ThrowIfNullOrEmpty(testApplication);
         ArgumentNullException.ThrowIfNull(page);
-        var options = new MtpServerClientOptions
-        {
-            ClientName = "mutate.net",
-            ConnectionTimeout = TimeSpan.FromSeconds(60),
-        };
-        options.EnvironmentVariables[ControlPage.EnvironmentVariable] = page.Path;
-        // Coverage and the active mutant come from the page; stale values from the parent must not leak in.
-        options.EnvironmentVariables["MUTATE_ACTIVE_MUTANT"] = null;
-        options.EnvironmentVariables["MUTATE_CAPTURE_COVERAGE"] = null;
-        options.EnvironmentVariables["DOTNET_TieredPGO"] = "0";
-        foreach (string report in s_disabledReports)
-        {
-            options.EnvironmentVariables[report] = "true";
-        }
-
         MtpServerClient client;
         try
         {
-            client = await MtpServerClient.LaunchAsync(testApplication, options, cancellationToken).ConfigureAwait(false);
+            client = await MtpServerClient.LaunchAsync(testApplication, ServerOptions(page.Path), cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -218,6 +203,27 @@ public sealed class MtpHost : TestHost
             await host.DisposeAsync().ConfigureAwait(false);
             throw;
         }
+    }
+
+    /// <summary>How a test application is started: what it finds in its environment and how long it may take to connect back.</summary>
+    internal static MtpServerClientOptions ServerOptions(string pagePath)
+    {
+        var options = new MtpServerClientOptions
+        {
+            ClientName = "mutate.net",
+            ConnectionTimeout = TimeSpan.FromSeconds(60),
+        };
+        options.EnvironmentVariables[ControlPage.EnvironmentVariable] = pagePath;
+        // Coverage and the active mutant come from the page; stale values from the parent must not leak in.
+        options.EnvironmentVariables["MUTATE_ACTIVE_MUTANT"] = null;
+        options.EnvironmentVariables["MUTATE_CAPTURE_COVERAGE"] = null;
+        options.EnvironmentVariables["DOTNET_TieredPGO"] = "0";
+        foreach (string report in s_disabledReports)
+        {
+            options.EnvironmentVariables[report] = "true";
+        }
+
+        return options;
     }
 
     /// <inheritdoc />

@@ -39,7 +39,7 @@ public sealed class MtpTestRunnerOptions
     /// <summary>Computes a fingerprint of a test's source for the result cache; null leaves tests without one.</summary>
     public Func<DiscoveredTest, string?>? Fingerprint { get; init; }
 
-    /// <summary>The limit for discovery and for each test of the coverage pass.</summary>
+    /// <summary>The limit for each test of the coverage pass.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(2);
 
     /// <summary>Leaves <see cref="WorkingDirectory"/> in place on dispose instead of deleting it, to look into a run.</summary>
@@ -96,6 +96,8 @@ public sealed class MtpTestRunner : ITestRunner
         string.CompareOrdinal(a.Name, b.Name) is int byName and not 0 ? byName : string.CompareOrdinal(a.Id, b.Id));
 
     private readonly MtpTestRunnerOptions _options;
+    private readonly ITestPlatforms _platforms;
+    private readonly TimeProvider _time;
     private readonly Channel<TestHost> _idle = Channel.CreateUnbounded<TestHost>();
     private readonly List<TestHost> _all = [];
     private readonly Lock _lock = new();
@@ -114,9 +116,16 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public MtpTestRunner(MtpTestRunnerOptions options)
+        : this(options, new TestPlatforms(), TimeProvider.System)
+    {
+    }
+
+    internal MtpTestRunner(MtpTestRunnerOptions options, ITestPlatforms platforms, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
+        _platforms = platforms;
+        _time = time;
     }
 
     /// <summary>The tests found by the coverage pass, by id.</summary>
@@ -171,10 +180,9 @@ public sealed class MtpTestRunner : ITestRunner
         int[] staticHits;
         int[] staticCounts;
         TestHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
-        bool keep = true;
+        bool found = false;
         try
         {
-            host.Page.ActiveMutant = 0;
             host.Page.StartCoverage();
             using (_options.Timings?.Measure("discovery"))
             {
@@ -183,15 +191,11 @@ public sealed class MtpTestRunner : ITestRunner
 
             staticHits = host.Page.StopCoverage();
             staticCounts = Counts(host.Page, staticHits);
-        }
-        catch (HostTimeoutException)
-        {
-            keep = false;
-            throw;
+            found = true;
         }
         finally
         {
-            await ReturnAsync(host, keep).ConfigureAwait(false);
+            await ReturnAsync(host, found).ConfigureAwait(false);
         }
 
         Tests = discovered.ToDictionary(t => t.Id, StringComparer.Ordinal);
@@ -211,7 +215,7 @@ public sealed class MtpTestRunner : ITestRunner
 
         // Start every host now, so the CPU they use running the batches is measured over the same window for each.
         await WarmUpAsync(cancellationToken).ConfigureAwait(false);
-        CpuWindow window = CpuWindow.Start(HostProcessIds());
+        var window = new CpuWindow(HostProcessIds(), _time, _platforms.CpuTime);
         Array.Sort(selected, static (a, b) =>
         {
             int byName = string.Compare(a.FullyQualifiedName, b.FullyQualifiedName, StringComparison.Ordinal);
@@ -277,14 +281,15 @@ public sealed class MtpTestRunner : ITestRunner
     private string? Fingerprint(DiscoveredTest test) =>
         _options.Fingerprint?.Invoke(test) is { } fingerprint ? fingerprint + _inputs : null;
 
+    /// <summary>The limit of one test, and some room for each further test of the batch.</summary>
+    internal static TimeSpan BatchTimeout(TimeSpan one, int tests) => one + (TimeSpan.FromSeconds(10) * (tests - 1));
+
     private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
     private async Task<CoverageBatch> RunCoverageBatchAsync(TestHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
     {
-        host.Page.ActiveMutant = 0;
         host.Page.StartCoverage();
-        // The limit of one test, and some room for each further test of the batch.
-        TimeSpan timeout = _options.CoverageTimeout + (TimeSpan.FromSeconds(10) * (batch.Length - 1));
+        TimeSpan timeout = BatchTimeout(_options.CoverageTimeout, batch.Length);
         Interlocked.Increment(ref _coverageRequests);
         HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
         _options.Timings?.Add("coverage request", run.Elapsed);
@@ -664,11 +669,11 @@ public sealed class MtpTestRunner : ITestRunner
         {
             try
             {
-                MtpHost host = await MtpHost.StartAsync(application, page, cancellationToken).ConfigureAwait(false);
+                TestHost host = await _platforms.StartMtpAsync(application, page, cancellationToken).ConfigureAwait(false);
                 _mtpStarted = true;
                 return host;
             }
-            catch (HostFailedException) when (!_mtpStarted && VsTestHost.IsAvailable(application))
+            catch (HostFailedException) when (!_mtpStarted && _platforms.HasVsTestHost(application))
             {
                 _vsTest = true;
                 // The failed start took the page with it.
@@ -677,7 +682,7 @@ public sealed class MtpTestRunner : ITestRunner
             }
         }
 
-        return await VsTestHost.StartAsync(application, page, _vsTestCases, cancellationToken).ConfigureAwait(false);
+        return await _platforms.StartVsTestAsync(application, page, _vsTestCases, cancellationToken).ConfigureAwait(false);
     }
 
     private string PrepareSandbox()
@@ -707,7 +712,7 @@ public sealed class MtpTestRunner : ITestRunner
                 _options.PropertyInputsFixed?.Invoke(inputs);
             }
 
-            _vsTest = VsTestHost.IsVsTestProject(_sandboxApplication);
+            _vsTest = _platforms.IsVsTestProject(_sandboxApplication);
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;
         }
