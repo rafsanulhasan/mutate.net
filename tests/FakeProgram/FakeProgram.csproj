@@ -5,7 +5,7 @@
     FakeCommand (in this assembly, for the tests) copies it and writes fake.json.
   -->
   <PropertyGroup>
-    <TargetFramework>net11.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
     <RootNamespace>MutateNet.FakeProgram</RootNamespace>

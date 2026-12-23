@@ -32,35 +32,33 @@ public static class TestStages
     {
         ArgumentNullException.ThrowIfNull(durations);
         int count = durations.Count;
-        if (count < 2 || maxStages <= 1 || overhead <= TimeSpan.Zero)
+        if (overhead <= TimeSpan.Zero)
         {
             return [count];
         }
 
+        TimeSpan[] times = [.. durations.Select(d => Durations.Max(d, TimeSpan.Zero))];
         var ends = new List<int>(maxStages);
-        TimeSpan limit = overhead > MinFirstStage ? overhead : MinFirstStage;
+        TimeSpan limit = Durations.Max(overhead, MinFirstStage);
         TimeSpan before = TimeSpan.Zero;
         TimeSpan stage = TimeSpan.Zero;
-        int stageStart = 0;
         for (int i = 0; i < count; i++)
         {
-            TimeSpan duration = durations[i] < TimeSpan.Zero ? TimeSpan.Zero : durations[i];
-            if (i > stageStart && stage + duration > limit && ends.Count < maxStages - 1)
+            if (i > 0 && stage + times[i] > limit && ends.Count < maxStages - 1)
             {
                 ends.Add(i);
                 before += stage;
                 stage = TimeSpan.Zero;
-                stageStart = i;
                 limit = (before + overhead) * Growth;
             }
 
-            stage += duration;
+            stage += times[i];
         }
 
         ends.Add(count);
 
         // A tail shorter than a request's overhead is not worth a request of its own.
-        while (ends.Count > 1 && Sum(durations, ends[^2], ends[^1]) < overhead)
+        while (ends.Count > 1 && Sum(times[ends[^2]..]) < overhead)
         {
             ends.RemoveAt(ends.Count - 2);
         }
@@ -68,14 +66,5 @@ public static class TestStages
         return ends;
     }
 
-    private static TimeSpan Sum(IReadOnlyList<TimeSpan> durations, int from, int to)
-    {
-        TimeSpan sum = TimeSpan.Zero;
-        for (int i = from; i < to; i++)
-        {
-            sum += durations[i] < TimeSpan.Zero ? TimeSpan.Zero : durations[i];
-        }
-
-        return sum;
-    }
+    private static TimeSpan Sum(IEnumerable<TimeSpan> times) => times.Aggregate(TimeSpan.Zero, (sum, time) => sum + time);
 }

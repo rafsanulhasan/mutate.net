@@ -44,19 +44,13 @@ internal static class RegexPatternMutations
     public static List<Mutation> Mutate(string pattern, RegexOptions options)
     {
         var result = new List<Mutation>();
-        if (pattern.Length == 0 || (options & RegexOptions.IgnorePatternWhitespace) != 0 || !Parses(pattern, options))
+        if ((options & RegexOptions.IgnorePatternWhitespace) != 0 || !Parses(pattern, options))
         {
             return result;
         }
 
-        List<Edit>? edits = new Parser(pattern).Parse();
-        if (edits is null)
-        {
-            return result;
-        }
-
-        var seen = new HashSet<string>(StringComparer.Ordinal) { pattern };
-        foreach (Edit edit in edits)
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (Edit edit in new Parser(pattern).Parse())
         {
             string mutated = string.Concat(pattern.AsSpan(0, edit.Start), edit.Text, pattern.AsSpan(edit.Start + edit.Length));
             if (seen.Add(mutated) && Parses(mutated, options))
@@ -75,34 +69,55 @@ internal static class RegexPatternMutations
             _ = new Regex(pattern, options & ~RegexOptions.Compiled, TimeSpan.FromSeconds(1));
             return true;
         }
-        catch (ArgumentException)
+        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException)
         {
+            // .NET's own parser runs past the end of a pattern that ends in "[^".
             return false;
         }
     }
 
-    /// <summary>A single pass over the pattern that records edits as it recognizes each construct.</summary>
+    /// <summary>
+    /// A single pass over the pattern that records edits as it recognizes each construct. .NET has accepted the pattern
+    /// already, so its escapes are complete. With <see cref="RegexOptions.ECMAScript"/>, .NET reads <c>[^]</c> and
+    /// <c>\k&lt;</c> in another way than this parser; what does not fit then ends in a <see cref="NotSupportedException"/>.
+    /// </summary>
     private sealed class Parser(string pattern)
     {
         private readonly List<Edit> _edits = [];
         private int _position;
 
-        public List<Edit>? Parse()
+        /// <summary>The edits; none when the parser does not follow the pattern.</summary>
+        public List<Edit> Parse()
         {
             try
             {
                 ParseSequence(topLevel: true);
-                return _position == pattern.Length ? _edits : null;
+                return _edits;
             }
             catch (NotSupportedException)
             {
-                return null;
+                return [];
             }
         }
 
-        private char Current => pattern[_position];
+        /// <summary>The character to parse next; NUL at the end of the pattern.</summary>
+        private char Current => CharAt(_position);
+
+        private char CharAt(int index) => index < pattern.Length ? pattern[index] : '\0';
 
         private bool At(string text) => string.CompareOrdinal(pattern, _position, text, 0, text.Length) == 0;
+
+        /// <summary>Moves past the next <paramref name="close"/>.</summary>
+        private void SkipPast(char close)
+        {
+            int end = pattern.IndexOf(close, _position);
+            if (end == -1)
+            {
+                throw new NotSupportedException();
+            }
+
+            _position = end + 1;
+        }
 
         private void Add(int start, int length, string text, MutatorDescriptor descriptor, string description) =>
             _edits.Add(new Edit(start, length, text, descriptor, description));
@@ -123,12 +138,6 @@ internal static class RegexPatternMutations
                     }
 
                     return;
-                }
-
-                if (c == '|')
-                {
-                    _position++;
-                    continue;
                 }
 
                 if (c is '^' or '$')
@@ -162,7 +171,7 @@ internal static class RegexPatternMutations
                 case '(':
                     return ParseGroup();
                 default:
-                    _position++;
+                    _position++; // '|' as well: nothing can quantify it
                     return true;
             }
         }
@@ -171,83 +180,43 @@ internal static class RegexPatternMutations
         {
             int start = _position;
             _position++; // (
-            if (_position < pattern.Length && Current == '?')
+            if (Current == '?')
             {
                 _position++;
-                if (_position >= pattern.Length)
-                {
-                    throw new NotSupportedException();
-                }
-
                 if (Current == '#')
                 {
-                    int end = pattern.IndexOf(')', _position);
-                    if (end < 0)
-                    {
-                        throw new NotSupportedException();
-                    }
-
-                    _position = end + 1;
+                    SkipPast(')');
                     return false;
                 }
 
-                if (Current == '(')
-                {
-                    throw new NotSupportedException(); // (?(condition)yes|no)
-                }
-
+                // The marker or name that opens a group reads as plain characters below, which nothing can quantify.
                 if (Current is '=' or '!')
                 {
                     Add(_position, 1, Current == '=' ? "!" : "=", LookaroundNegation, $"lookahead \"(?{Current}\" negated at {start}");
-                    _position++;
                 }
                 else if (At("<=") || At("<!"))
                 {
-                    char marker = pattern[_position + 1];
+                    char marker = CharAt(_position + 1);
                     Add(_position + 1, 1, marker == '=' ? "!" : "=", LookaroundNegation, $"lookbehind \"(?<{marker}\" negated at {start}");
-                    _position += 2;
                 }
-                else if (Current is '<' or '\'')
-                {
-                    char close = Current == '<' ? '>' : '\'';
-                    int end = pattern.IndexOf(close, _position + 1);
-                    if (end < 0)
-                    {
-                        throw new NotSupportedException();
-                    }
-
-                    _position = end + 1; // named group: its name is how the code reads it, so it stays
-                }
-                else if (Current is ':' or '>')
-                {
-                    _position++;
-                }
-                else
+                else if (Current is not ('<' or '\'' or ':' or '>'))
                 {
                     // Inline options: (?imnsx-imnsx) or (?imnsx-imnsx:...). Free-spacing mode changes how the rest parses.
                     int optionsStart = _position;
-                    while (_position < pattern.Length && "imnsx-".Contains(Current, StringComparison.Ordinal))
+                    while ("imnsx-".Contains(Current, StringComparison.Ordinal))
                     {
                         _position++;
                     }
 
-                    if (_position >= pattern.Length || pattern.AsSpan(optionsStart, _position - optionsStart).Contains('x'))
+                    if (pattern[optionsStart.._position].Contains('x', StringComparison.Ordinal))
                     {
                         throw new NotSupportedException();
                     }
 
-                    if (Current == ')')
+                    if (Current is not (':' or ')'))
                     {
-                        _position++;
-                        return false;
+                        throw new NotSupportedException(); // (?(condition)yes|no)
                     }
-
-                    if (Current != ':')
-                    {
-                        throw new NotSupportedException();
-                    }
-
-                    _position++;
                 }
             }
             else
@@ -270,11 +239,6 @@ internal static class RegexPatternMutations
         {
             int start = _position;
             _position++;
-            if (_position >= pattern.Length)
-            {
-                throw new NotSupportedException();
-            }
-
             char c = Current;
             _position++;
             switch (c)
@@ -293,24 +257,15 @@ internal static class RegexPatternMutations
 
                     return true;
                 case 'p' or 'P':
-                    int end = _position < pattern.Length && Current == '{' ? pattern.IndexOf('}', _position) : -1;
-                    if (end < 0)
-                    {
-                        throw new NotSupportedException();
-                    }
-
-                    _position = end + 1;
-                    string negated = (c == 'p' ? "\\P" : "\\p") + Slice(start + 2, end + 1 - (start + 2));
-                    Add(start, end + 1 - start, negated, UnicodeNegation, $"\"{Slice(start, end + 1 - start)}\" → \"{negated}\" at {start}");
+                    SkipPast('}');
+                    string category = Slice(start, _position - start);
+                    string negated = (c == 'p' ? "\\P" : "\\p") + category[2..];
+                    Add(start, category.Length, negated, UnicodeNegation, $"\"{category}\" → \"{negated}\" at {start}");
                     return true;
-                case 'k' when _position < pattern.Length && Current is '<' or '\'':
-                    int close = pattern.IndexOf(Current == '<' ? '>' : '\'', _position + 1);
-                    if (close < 0)
-                    {
-                        throw new NotSupportedException();
-                    }
-
-                    _position = close + 1;
+                case 'k' when Current is '<' or '\'':
+                    char close = Current == '<' ? '>' : '\'';
+                    _position++;
+                    SkipPast(close);
                     return true;
                 case 'x':
                     _position += 2;
@@ -322,7 +277,7 @@ internal static class RegexPatternMutations
                     _position += 1;
                     return true;
                 case >= '0' and <= '9':
-                    while (_position < pattern.Length && char.IsAsciiDigit(Current))
+                    while (char.IsAsciiDigit(Current))
                     {
                         _position++;
                     }
@@ -337,7 +292,7 @@ internal static class RegexPatternMutations
         {
             int start = _position;
             _position++; // [
-            bool negated = _position < pattern.Length && Current == '^';
+            bool negated = Current == '^';
             if (negated)
             {
                 _position++;
@@ -345,46 +300,41 @@ internal static class RegexPatternMutations
 
             var children = new List<(int Start, int Length)>();
             bool first = true;
-            while (true)
+            while (Current != ']' || first)
             {
                 if (_position >= pattern.Length)
                 {
                     throw new NotSupportedException();
                 }
 
-                if (Current == ']' && !first)
+                if (At("-[") && !first)
                 {
-                    break;
-                }
-
-                if (Current == '-' && _position + 1 < pattern.Length && pattern[_position + 1] == '[' && !first)
-                {
-                    // Subtraction: [a-z-[aeiou]]. It is kept as it is; only the outer class is mutated.
+                    // Subtraction: [a-z-[aeiou]]. It is no member of the outer class, and is mutated on its own.
                     _position++;
                     ParseClass();
-                    if (_position >= pattern.Length || Current != ']')
+                    if (Current != ']')
                     {
                         throw new NotSupportedException();
                     }
-
-                    break;
                 }
-
-                first = false;
-                int itemStart = _position;
-                bool single = ParseClassCharacter(out char low);
-                if (single && _position + 1 < pattern.Length && Current == '-' && pattern[_position + 1] is not ']' and not '[')
+                else
                 {
-                    int highStart = _position + 1;
-                    _position++;
-                    bool highSingle = ParseClassCharacter(out char high);
-                    if (highSingle)
+                    first = false;
+                    int itemStart = _position;
+                    bool single = ParseClassCharacter(out char low);
+                    if (single && Current == '-' && CharAt(_position + 1) is not ']' and not '[')
                     {
-                        AddRangeEdits(itemStart, low, highStart, high);
+                        int highStart = _position + 1;
+                        _position++;
+                        bool highSingle = ParseClassCharacter(out char high);
+                        if (highSingle)
+                        {
+                            AddRangeEdits(itemStart, low, highStart, high);
+                        }
                     }
-                }
 
-                children.Add((itemStart, _position - itemStart));
+                    children.Add((itemStart, _position - itemStart));
+                }
             }
 
             _position++; // ]
@@ -441,16 +391,11 @@ internal static class RegexPatternMutations
 
         private void ParseQuantifier(int atomStart)
         {
-            if (_position >= pattern.Length)
-            {
-                return;
-            }
-
             int start = _position;
-            char c = Current;
-            int? min = null, max = null;
-            bool bounded = false;
-            switch (c)
+            int min;
+            int? max = null;
+            bool exact = false; // {n}
+            switch (Current)
             {
                 case '*':
                     min = 0;
@@ -472,9 +417,9 @@ internal static class RegexPatternMutations
                         return; // a literal '{'
                     }
 
-                    bounded = true;
+                    exact = !match.Groups[2].Success;
                     min = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
-                    max = !match.Groups[2].Success ? min : match.Groups[3].Length > 0 ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : null;
+                    max = match.Groups[3].Length > 0 ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : null;
                     _position += match.Length;
                     break;
                 default:
@@ -482,7 +427,7 @@ internal static class RegexPatternMutations
             }
 
             int quantifierLength = _position - start;
-            bool lazy = _position < pattern.Length && Current == '?';
+            bool lazy = Current == '?';
             if (lazy)
             {
                 _position++;
@@ -491,43 +436,26 @@ internal static class RegexPatternMutations
             string quantifier = Slice(start, _position - start);
             string atom = Slice(atomStart, start - atomStart);
             Add(start, _position - start, "", QuantifierRemoval, $"removed quantifier \"{quantifier}\" from \"{atom}\" at {start}");
-            if (!lazy)
-            {
-                Add(_position, 0, "?", QuantifierToLazy, $"\"{quantifier}\" made lazy at {start}");
-            }
+            // On a lazy one this does not parse, and is dropped.
+            Add(_position, 0, "?", QuantifierToLazy, $"\"{quantifier}\" made lazy at {start}");
 
             // {n} has one count: its neighbours would change what it means, not its bounds.
-            if (bounded && !quantifier.Contains(',', StringComparison.Ordinal))
+            if (exact)
             {
                 return;
             }
 
-            int low = min!.Value;
-            var variants = new List<(int Low, int? High)>();
-            if (max is null)
+            (int Low, int? High)[] variants = max is { } bound
+                ? [(min - 1, bound), (min + 1, bound), (min, bound - 1), (min, bound + 1)]
+                : [(min - 1, null), (min + 1, null)];
+            foreach ((int low, int? high) in variants)
             {
-                if (low > 0)
+                if (low < 0 || low > high)
                 {
-                    variants.Add((low - 1, null));
+                    continue;
                 }
 
-                variants.Add((low + 1, null));
-            }
-            else
-            {
-                int high = max.Value;
-                foreach ((int l, int h) in (ReadOnlySpan<(int, int)>)[(low - 1, high), (low + 1, high), (low, high - 1), (low, high + 1)])
-                {
-                    if (l >= 0 && h >= 0 && l <= h)
-                    {
-                        variants.Add((l, h));
-                    }
-                }
-            }
-
-            foreach ((int l, int? h) in variants)
-            {
-                string text = h is null ? $"{{{l},}}" : $"{{{l},{h}}}";
+                string text = $"{{{low},{high}}}";
                 Add(start, quantifierLength, text, QuantifierQuantity, $"\"{quantifier}\" → \"{text}\" at {start}");
             }
         }

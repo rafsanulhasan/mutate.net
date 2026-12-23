@@ -44,12 +44,7 @@ public sealed class TestFilter
     public static TestFilter Parse(string expression)
     {
         ArgumentNullException.ThrowIfNull(expression);
-        if (string.IsNullOrWhiteSpace(expression))
-        {
-            throw new FormatException("The test filter is empty.");
-        }
-
-        if (!HasOperator(expression) && expression.Contains(',', StringComparison.Ordinal))
+        if (!HasOperator(expression))
         {
             // A plain list of names or patterns: "MyApp.Tests.Orders.*, MyApp.Tests.Billing.*".
             Node? any = null;
@@ -64,7 +59,6 @@ public sealed class TestFilter
 
         var parser = new Parser(expression);
         Node root = parser.ParseOr();
-        parser.SkipSpaces();
         if (!parser.AtEnd)
         {
             throw parser.Error(parser.Peek == ')' ? "a ')' with no '(' before it" : $"unexpected '{parser.Peek}'");
@@ -120,11 +114,6 @@ public sealed class TestFilter
 
     private static string Unescape(string text)
     {
-        if (!text.Contains('\\', StringComparison.Ordinal))
-        {
-            return text;
-        }
-
         var builder = new StringBuilder(text.Length);
         for (int i = 0; i < text.Length; i++)
         {
@@ -140,9 +129,9 @@ public sealed class TestFilter
     }
 
     private static Condition Bare(string term) =>
-        term.AsSpan().IndexOfAny('*', '?') >= 0
-            ? new Condition("FullyQualifiedName", Operator.Equals, term)
-            : new Condition("FullyQualifiedName", Operator.Contains, term);
+        new("FullyQualifiedName", HasWildcard(term) ? Operator.Equals : Operator.Contains, term);
+
+    private static bool HasWildcard(string value) => value.AsSpan().ContainsAny("*?");
 
     /// <summary>The values a property has for a test; a test may have several (traits, categories) or none.</summary>
     internal static IEnumerable<string> Values(TestInfo test, string property)
@@ -238,7 +227,7 @@ public sealed class TestFilter
             _property = property;
             _operator = op;
             _value = value;
-            if (op is Operator.Equals or Operator.NotEquals && value.AsSpan().IndexOfAny('*', '?') >= 0)
+            if (op is Operator.Equals or Operator.NotEquals && HasWildcard(value))
             {
                 string regex = "^" + Regex.Escape(value).Replace(@"\*", ".*", StringComparison.Ordinal).Replace(@"\?", ".", StringComparison.Ordinal) + "$";
                 _pattern = new Regex(regex, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Singleline);
@@ -247,18 +236,9 @@ public sealed class TestFilter
 
         public override bool Evaluate(TestInfo test)
         {
-            bool any = false;
-            foreach (string value in Values(test, _property))
-            {
-                bool hit = _operator is Operator.Equals or Operator.NotEquals
-                    ? _pattern?.IsMatch(value) ?? value.Equals(_value, StringComparison.OrdinalIgnoreCase)
-                    : value.Contains(_value, StringComparison.OrdinalIgnoreCase);
-                if (hit)
-                {
-                    any = true;
-                    break;
-                }
-            }
+            bool any = Values(test, _property).Any(value => _operator is Operator.Equals or Operator.NotEquals
+                ? _pattern?.IsMatch(value) ?? value.Equals(_value, StringComparison.OrdinalIgnoreCase)
+                : value.Contains(_value, StringComparison.OrdinalIgnoreCase));
 
             // As in VSTest, "!=" and "!~" hold when no value matches, a test without the property included.
             return _operator is Operator.Equals or Operator.Contains ? any : !any;
@@ -276,7 +256,7 @@ public sealed class TestFilter
         public FormatException Error(string problem) =>
             new($"Test filter '{text}': {problem} at position {_position + 1}.");
 
-        public void SkipSpaces()
+        private void SkipSpaces()
         {
             while (!AtEnd && char.IsWhiteSpace(Peek))
             {
@@ -287,12 +267,10 @@ public sealed class TestFilter
         public Node ParseOr()
         {
             Node left = ParseAnd();
-            SkipSpaces();
             while (!AtEnd && Peek == '|')
             {
                 _position++;
                 left = new Or(left, ParseAnd());
-                SkipSpaces();
             }
 
             return left;
@@ -301,17 +279,16 @@ public sealed class TestFilter
         private Node ParseAnd()
         {
             Node left = ParseUnary();
-            SkipSpaces();
             while (!AtEnd && Peek == '&')
             {
                 _position++;
                 left = new And(left, ParseUnary());
-                SkipSpaces();
             }
 
             return left;
         }
 
+        /// <summary>One condition or group, with the spaces around it.</summary>
         private Node ParseUnary()
         {
             SkipSpaces();
@@ -320,7 +297,7 @@ public sealed class TestFilter
                 throw Error("a condition is missing");
             }
 
-            if (Peek == '!' && NextNonSpace(_position + 1) == '(')
+            if (Peek == '!' && text.AsSpan(_position + 1).TrimStart() is ['(', ..])
             {
                 _position = text.IndexOf('(', _position);
                 return new Not(ParseGroup());
@@ -334,7 +311,6 @@ public sealed class TestFilter
             int open = _position;
             _position++;
             Node inner = ParseOr();
-            SkipSpaces();
             if (AtEnd || Peek != ')')
             {
                 _position = open;
@@ -342,20 +318,8 @@ public sealed class TestFilter
             }
 
             _position++;
+            SkipSpaces();
             return inner;
-        }
-
-        private char? NextNonSpace(int from)
-        {
-            for (int i = from; i < text.Length; i++)
-            {
-                if (!char.IsWhiteSpace(text[i]))
-                {
-                    return text[i];
-                }
-            }
-
-            return null;
         }
 
         private Condition ParseCondition()
@@ -386,8 +350,7 @@ public sealed class TestFilter
                 char c = condition[i];
                 if (c == '\\')
                 {
-                    i++;
-                    continue;
+                    i++; // the character after it is text
                 }
 
                 Operator? op = c switch

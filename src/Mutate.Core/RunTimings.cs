@@ -24,8 +24,7 @@ public sealed record TimingEntry(string Name, TimeSpan Total, int Count, TimeSpa
 public sealed class RunTimings
 {
     private readonly Lock _lock = new();
-    private readonly List<string> _order = [];
-    private readonly Dictionary<string, (TimeSpan Total, int Count, TimeSpan Max, string? Note)> _entries = new(StringComparer.Ordinal);
+    private readonly OrderedDictionary<string, TimingEntry> _entries = new(StringComparer.Ordinal);
 
     /// <summary>Records one occurrence of <paramref name="name"/>.</summary>
     public void Add(string name, TimeSpan duration, int count = 1)
@@ -33,13 +32,8 @@ public sealed class RunTimings
         ArgumentException.ThrowIfNullOrEmpty(name);
         lock (_lock)
         {
-            if (!_entries.TryGetValue(name, out var entry))
-            {
-                _order.Add(name);
-                entry = (TimeSpan.Zero, 0, TimeSpan.Zero, null);
-            }
-
-            _entries[name] = (entry.Total + duration, entry.Count + count, duration > entry.Max ? duration : entry.Max, entry.Note);
+            TimingEntry entry = GetOrNew(name);
+            _entries[name] = entry with { Total = entry.Total + duration, Count = entry.Count + count, Max = Durations.Max(entry.Max, duration) };
         }
     }
 
@@ -49,15 +43,12 @@ public sealed class RunTimings
         ArgumentException.ThrowIfNullOrEmpty(name);
         lock (_lock)
         {
-            if (!_entries.TryGetValue(name, out var entry))
-            {
-                _order.Add(name);
-                entry = (TimeSpan.Zero, 0, TimeSpan.Zero, null);
-            }
-
-            _entries[name] = entry with { Note = note };
+            _entries[name] = GetOrNew(name) with { Note = note };
         }
     }
+
+    private TimingEntry GetOrNew(string name) =>
+        _entries.GetValueOrDefault(name) ?? new TimingEntry(name, TimeSpan.Zero, 0, TimeSpan.Zero);
 
     /// <summary>Starts timing one occurrence of <paramref name="name"/>; dispose the result to record it.</summary>
     public Scope Measure(string name) => new(this, name, Stopwatch.GetTimestamp());
@@ -69,13 +60,22 @@ public sealed class RunTimings
         {
             lock (_lock)
             {
-                return [.. _order.Select(n => new TimingEntry(n, _entries[n].Total, _entries[n].Count, _entries[n].Max, _entries[n].Note))];
+                return [.. _entries.Values];
             }
         }
     }
 
     /// <summary>The entry named <paramref name="name"/>, or null.</summary>
-    public TimingEntry? this[string name] => Entries.FirstOrDefault(e => e.Name == name);
+    public TimingEntry? this[string name]
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _entries.GetValueOrDefault(name);
+            }
+        }
+    }
 
     /// <summary>
     /// The breakdown as aligned text lines: name, total, count, mean and longest, then the note. Totals of activities
