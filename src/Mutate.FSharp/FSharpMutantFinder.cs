@@ -47,9 +47,12 @@ internal sealed record FSharpCandidate(int Start, int End, string MutatorId, str
 /// </summary>
 internal sealed partial class FSharpMutantFinder
 {
-    private static readonly HashSet<string> s_formatFunctions = new(StringComparer.Ordinal)
+    /// <summary>The functions that take a format string, with how many arguments come before it.</summary>
+    private static readonly Dictionary<string, int> s_formatFunctions = new(StringComparer.Ordinal)
     {
-        "printf", "printfn", "sprintf", "eprintf", "eprintfn", "fprintf", "fprintfn", "failwithf", "kprintf", "ksprintf", "bprintf", "kbprintf", "kfprintf",
+        ["printf"] = 0, ["printfn"] = 0, ["sprintf"] = 0, ["eprintf"] = 0, ["eprintfn"] = 0, ["failwithf"] = 0,
+        ["fprintf"] = 1, ["fprintfn"] = 1, ["bprintf"] = 1, ["kprintf"] = 1, ["ksprintf"] = 1,
+        ["kbprintf"] = 2, ["kfprintf"] = 2,
     };
 
     private static readonly HashSet<string> s_stringFunctions = new(StringComparer.Ordinal) { "string", "sprintf", "nameof" };

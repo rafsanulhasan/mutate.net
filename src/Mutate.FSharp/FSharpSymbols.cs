@@ -167,7 +167,7 @@ internal static class FSharpTypes
     public static bool IsOrdered(FSharpType? type) => IsNumber(type) || s_ordered.Contains(Name(type)) || type is { HasTypeDefinition: true, TypeDefinition.IsEnum: true };
 
     /// <summary>True for unit.</summary>
-    public static bool IsUnit(FSharpType? type) => Name(type) is "Microsoft.FSharp.Core.Unit" or "Microsoft.FSharp.Core.unit";
+    public static bool IsUnit(FSharpType? type) => Name(type) == "Microsoft.FSharp.Core.Unit";
 
     private static string WithoutArity(string name)
     {

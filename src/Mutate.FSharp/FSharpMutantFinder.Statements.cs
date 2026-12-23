@@ -8,7 +8,7 @@ namespace MutateNet.FSharp;
 /// <summary>Function bodies, statements and match arms.</summary>
 internal sealed partial class FSharpMutantFinder
 {
-    private static readonly HashSet<string> s_throwing = new(StringComparer.Ordinal) { "raise", "failwith", "failwithf", "invalidArg", "invalidOp", "nullArg", "rethrow" };
+    private static readonly HashSet<string> s_throwing = new(StringComparer.Ordinal) { "raise", "failwith", "failwithf", "invalidArg", "invalidOp", "nullArg", "reraise" };
 
     /// <summary>Computation expressions whose result a <c>return</c> gives, so that their body can be replaced by one.</summary>
     private static readonly HashSet<string> s_returning = new(StringComparer.Ordinal) { "task", "async", "backgroundTask" };
@@ -393,17 +393,17 @@ internal sealed partial class FSharpMutantFinder
         return FSharpTypes.Name(type) switch
         {
             "System.String" => ("return.empty-string", "\"\""),
-            "Microsoft.FSharp.Collections.FSharpList" or "Microsoft.FSharp.Collections.List" => (collection, "[]"),
-            "Microsoft.FSharp.Collections.FSharpSet" or "Microsoft.FSharp.Collections.Set" => (collection, "Set.empty"),
-            "Microsoft.FSharp.Collections.FSharpMap" or "Microsoft.FSharp.Collections.Map" => (collection, "Map.empty"),
+            "Microsoft.FSharp.Collections.FSharpList" => (collection, "[]"),
+            "Microsoft.FSharp.Collections.FSharpSet" => (collection, "Set.empty"),
+            "Microsoft.FSharp.Collections.FSharpMap" => (collection, "Map.empty"),
             "System.Collections.Generic.IEnumerable" => (collection, "Seq.empty"),
             "System.Collections.Generic.IReadOnlyList" or "System.Collections.Generic.IReadOnlyCollection"
                 or "System.Collections.Generic.ICollection" or "System.Collections.Generic.IList" => (collection, $"([||] :> {FSharpTypes.Name(type)}<_>)"),
             "System.Collections.Generic.List" or "System.Collections.Generic.HashSet" or "System.Collections.Generic.Queue"
                 or "System.Collections.Generic.Stack" => (collection, $"{FSharpTypes.Name(type)}<_>()"),
             "System.Collections.Generic.Dictionary" => (collection, "System.Collections.Generic.Dictionary<_, _>()"),
-            "Microsoft.FSharp.Core.FSharpOption" or "Microsoft.FSharp.Core.Option" => ("return.default", "None"),
-            "Microsoft.FSharp.Core.FSharpValueOption" or "Microsoft.FSharp.Core.ValueOption" => ("return.default", "ValueNone"),
+            "Microsoft.FSharp.Core.FSharpOption" => ("return.default", "None"),
+            "Microsoft.FSharp.Core.FSharpValueOption" => ("return.default", "ValueNone"),
             "System.Boolean" => ("return.default", "false"),
             _ when type.TypeDefinition.IsValueType => ("return.default", FSharpMutators.Default),
             _ => null,

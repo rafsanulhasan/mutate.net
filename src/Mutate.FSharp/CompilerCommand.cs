@@ -38,24 +38,24 @@ internal sealed class CompilerCommand
 
     /// <summary>
     /// Reads the command line. The project must have been built (its references are not built again); when its
-    /// output is missing it is built first.
+    /// output is missing it is built first. <paramref name="dotnetCommand"/> starts the dotnet command line.
     /// </summary>
-    public static async Task<CompilerCommand> ReadAsync(string project, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    public static async Task<CompilerCommand> ReadAsync(string project, IReadOnlyDictionary<string, string> properties, string dotnetCommand, CancellationToken cancellationToken)
     {
         string directory = Path.GetDirectoryName(project)!;
-        JsonDocument? document = await DesignTimeBuildAsync(project, properties, cancellationToken).ConfigureAwait(false);
+        JsonDocument? document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken).ConfigureAwait(false);
         string? targetPath = document is null ? null : Property(document, "TargetPath");
         if (targetPath is null || !File.Exists(targetPath) || Arguments(document!).Count == 0)
         {
             document?.Dispose();
             ProcessResult build = await ProcessRunner.RunAsync(
-                "dotnet", ["build", project, "-nologo", "-v:q", .. properties.Select(p => $"-p:{p.Key}={p.Value}")], directory, null, null, cancellationToken).ConfigureAwait(false);
+                dotnetCommand, ["build", project, "-nologo", "-v:q", .. properties.Select(p => $"-p:{p.Key}={p.Value}")], directory, null, null, cancellationToken).ConfigureAwait(false);
             if (build.ExitCode != 0)
             {
                 throw new InvalidOperationException($"Building {Path.GetFileName(project)} failed (exit code {build.ExitCode}):{Environment.NewLine}{(build.Output + build.Error).Trim()}");
             }
 
-            document = await DesignTimeBuildAsync(project, properties, cancellationToken).ConfigureAwait(false);
+            document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken).ConfigureAwait(false);
         }
 
         using (document)
@@ -75,12 +75,12 @@ internal sealed class CompilerCommand
             }
 
             string compiler = (Property(document, "DotnetFscCompilerPath") ?? "").Trim().Trim('"');
-            if (compiler.Length == 0 || !File.Exists(compiler))
+            if (!File.Exists(compiler))
             {
                 throw new InvalidOperationException($"The F# compiler (fsc.dll) of {Path.GetFileName(project)} was not found: DotnetFscCompilerPath is '{compiler}'.");
             }
 
-            string dotnet = Property(document, "DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet";
+            string dotnet = Property(document, "DOTNET_HOST_PATH") ?? dotnetCommand;
             var options = new List<string>();
             var sources = new List<string>();
             foreach (string argument in arguments)
@@ -136,10 +136,10 @@ internal sealed class CompilerCommand
     private static string Quote(string argument) =>
         argument.Contains(' ', StringComparison.Ordinal) && !argument.Contains('"', StringComparison.Ordinal) ? $"\"{argument}\"" : argument;
 
-    private static async Task<JsonDocument?> DesignTimeBuildAsync(string project, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    private static async Task<JsonDocument?> DesignTimeBuildAsync(string project, IReadOnlyDictionary<string, string> properties, string dotnetCommand, CancellationToken cancellationToken)
     {
         ProcessResult result = await ProcessRunner.RunAsync(
-            "dotnet",
+            dotnetCommand,
             [
                 "msbuild", project, "-nologo", "-t:Compile",
                 "-p:ProvideCommandLineArgs=true", "-p:SkipCompilerExecution=true", "-p:BuildProjectReferences=false",

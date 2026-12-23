@@ -33,7 +33,7 @@ internal sealed partial class FSharpMutantFinder
             return; // two dates have a difference and no sum
         }
 
-        bool ordered = FSharpTypes.IsOrdered(leftType) && !IsNull(left) && !IsNull(right);
+        bool ordered = FSharpTypes.IsOrdered(leftType);
         string leftText = Text(left.Range);
         string rightText = Text(right.Range);
         string symbol = Text(operatorRange);
@@ -46,8 +46,13 @@ internal sealed partial class FSharpMutantFinder
             }
 
             string replacement = Edited(app.Range, operatorRange, to);
+            if (to == "&&" && left is SynExpr.App { funcExpr: SynExpr.App { isInfix: true } chained } && OperatorName(chained.funcExpr) == name)
+            {
+                // a || b || c: without the parentheses && would take b from the left side.
+                replacement = $"({leftText}){replacement[leftText.Length..]}";
+            }
 
-            // Over several lines the operator is changed in place: every swap keeps the precedence of the whole.
+            // Over several lines the operator is changed in place: no other swap changes the precedence of the whole.
             string code = IsOneLine(app.Range) ? $"({leftText}) {to} ({rightText})" : replacement;
             Add(app.Range, id, code, replacement, once, description: $"{symbol} → {to}");
         }
@@ -74,8 +79,6 @@ internal sealed partial class FSharpMutantFinder
                 break;
         }
     }
-
-    private static bool IsNull(SynExpr expression) => Unparenthesize(expression) is SynExpr.Null;
 
     private static bool IsStringy(SynExpr expression) => expression switch
     {
@@ -214,8 +217,11 @@ internal sealed partial class FSharpMutantFinder
 
         public bool HasOpposite => -Value <= Maximum;
 
+        /// <summary>False when only the sign of <see cref="Value"/> is right: the number does not fit a decimal.</summary>
+        public bool IsExact { get; init; } = true;
+
         /// <summary>The value plus one, or null when it does not fit the type.</summary>
-        public decimal? Next => Value < Maximum ? Value + 1 : null;
+        public decimal? Next => IsExact && Value < Maximum ? Value + 1 : null;
 
         public string Write(decimal value)
         {
@@ -239,10 +245,10 @@ internal sealed partial class FSharpMutantFinder
             _ => null,
         };
 
-        // A value too large or too small for decimal has no exact "plus one": any limit below it turns that change off.
+        // A value too large or too small for decimal has no exact "plus one", so that change is off.
         private static NumberLiteral Float(double value, string suffix) =>
             value != 0 && (!double.IsFinite(value) || Math.Abs(value) is > 1e15 or < 1e-9)
-                ? new(value < 0 ? -1 : 1, suffix, true, -1, 1)
+                ? new(value < 0 ? -1 : 1, suffix, true, -1, 1) { IsExact = false }
                 : new((decimal)value, suffix, true, decimal.MinValue, decimal.MaxValue - 1);
     }
 

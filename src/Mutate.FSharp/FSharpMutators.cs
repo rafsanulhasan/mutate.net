@@ -122,11 +122,11 @@ internal static class FSharpMutators
         Add("async.configure-await-release", "ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)");
 
         foreach (var swap in FSharpSwaps.Functions.Values.SelectMany(s => s).Select(s => (s.Id, s.Description))
-            .Concat(FSharpSwaps.Methods.Values.SelectMany(s => s).Select(s => (s.Id, Description: s.To == "AsEnumerable" ? $"remove {s.From}()" : $"{s.From}() → {s.To}()"))).DistinctBy(s => s.Id))
+            .Concat(FSharpSwaps.Methods.Values.SelectMany(s => s).Select(s => (s.Id, Description: (string?)$"{s.From}() → {s.To}()"))).DistinctBy(s => s.Id))
         {
             if (all.All(d => d.Id != swap.Id))
             {
-                Add(swap.Id, swap.Description);
+                Add(swap.Id, swap.Description!);
             }
         }
 
@@ -167,10 +167,13 @@ internal static class FSharpMutators
 
 /// <summary>One change of a function used by name.</summary>
 /// <param name="Id">The mutator id.</param>
-/// <param name="Description">What a reader sees, for the mutator list.</param>
 /// <param name="Code">The code that takes the function's place; <c>{M}</c> stands for the module prefix as written.</param>
 /// <param name="Needs">What the use must satisfy for the change to compile.</param>
-internal sealed record FunctionSwap(string Id, string Description, string Code, SwapNeeds Needs = SwapNeeds.Nothing);
+internal sealed record FunctionSwap(string Id, string Code, SwapNeeds Needs = SwapNeeds.Nothing)
+{
+    /// <summary>What a reader sees in the mutator list; null when an earlier entry describes the id.</summary>
+    public string? Description { get; init; }
+}
 
 /// <summary>Conditions on the element type for a function swap to compile.</summary>
 internal enum SwapNeeds

@@ -84,10 +84,12 @@ internal static class FSharpSwaps
         {
             string prefix = $"Microsoft.FSharp.Collections.{module}.";
             void Swap(string from, string to, string linqFrom, string linqTo) =>
-                Add(prefix + from, new FunctionSwap(LinqId(linqFrom, linqTo), $"{module}.{from}, {linqFrom}() → {module}.{to}, {linqTo}()", "{M}" + to));
+                Add(prefix + from, new FunctionSwap(LinqId(linqFrom, linqTo), "{M}" + to) { Description = $"{module}.{from}, {linqFrom}() → {module}.{to}, {linqTo}()" });
             void Rewrite(string from, string linqFrom, string linqTo, string code, SwapNeeds needs = SwapNeeds.Nothing) =>
-                Add(prefix + from, new FunctionSwap(
-                    LinqId(linqFrom, linqTo), linqTo == "AsEnumerable" ? $"remove {module}.{from}, {linqFrom}()" : $"{module}.{from}, {linqFrom}() → {linqTo}()", code, needs));
+                Add(prefix + from, new FunctionSwap(LinqId(linqFrom, linqTo), code, needs)
+                {
+                    Description = linqTo == "AsEnumerable" ? $"remove {module}.{from}, {linqFrom}()" : $"{module}.{from}, {linqFrom}() → {linqTo}()",
+                });
 
             foreach ((string a, string b, string linqA, string linqB) in s_collectionPairs)
             {
@@ -120,13 +122,13 @@ internal static class FSharpSwaps
         }
 
         // Seq has no ofSeq; the excluded items are a seq already.
-        functions["Microsoft.FSharp.Collections.Seq.except"] = [new FunctionSwap("linq.except-to-concat", "Seq.except, Except() → Concat()", "(fun xs ys -> {M}append ys xs)")];
-        functions["Microsoft.FSharp.Collections.Set.union"] = [new FunctionSwap("linq.union-to-intersect", "Set.union, Union() → Set.intersect, Intersect()", "{M}intersect")];
-        functions["Microsoft.FSharp.Collections.Set.intersect"] = [new FunctionSwap("linq.intersect-to-union", "Set.intersect, Intersect() → Set.union, Union()", "{M}union")];
+        functions["Microsoft.FSharp.Collections.Seq.except"] = [new FunctionSwap("linq.except-to-concat", "(fun xs ys -> {M}append ys xs)")];
+        functions["Microsoft.FSharp.Collections.Set.union"] = [new FunctionSwap("linq.union-to-intersect", "{M}intersect") { Description = "Set.union, Union() → Set.intersect, Intersect()" }];
+        functions["Microsoft.FSharp.Collections.Set.intersect"] = [new FunctionSwap("linq.intersect-to-union", "{M}union") { Description = "Set.intersect, Intersect() → Set.union, Union()" }];
         foreach (string owner in (string[])["Collections.Set", "Collections.Map", "Core.String"])
         {
-            functions[$"Microsoft.FSharp.{owner}.exists"] = [new FunctionSwap("linq.any-to-all", "", "{M}forall")];
-            functions[$"Microsoft.FSharp.{owner}.forall"] = [new FunctionSwap("linq.all-to-any", "", "{M}exists")];
+            functions[$"Microsoft.FSharp.{owner}.exists"] = [new FunctionSwap("linq.any-to-all", "{M}forall")];
+            functions[$"Microsoft.FSharp.{owner}.forall"] = [new FunctionSwap("linq.all-to-any", "{M}exists")];
         }
 
         foreach ((string from, string[] targets) in s_math)
@@ -136,19 +138,22 @@ internal static class FSharpSwaps
                 functions[$"Microsoft.FSharp.Core.Operators.{name}"] =
                 [
                     .. targets.Where(s_coreMath.ContainsKey).Select(to => new FunctionSwap(
-                        $"math.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}", $"{name}, Math.{from}() → {s_coreMath[to]}, Math.{to}()", "{M}" + s_coreMath[to])),
+                        $"math.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}", "{M}" + s_coreMath[to])
+                    {
+                        Description = $"{name}, Math.{from}() → {s_coreMath[to]}, Math.{to}()",
+                    }),
                 ];
             }
         }
 
         functions["Microsoft.FSharp.Core.Operators.defaultArg"] =
-            [new FunctionSwap("null.coalesce-left", "", "(fun a _ -> Option.get a)"), new FunctionSwap("null.coalesce-right", "", "(fun _ b -> b)")];
+            [new FunctionSwap("null.coalesce-left", "(fun a _ -> Option.get a)"), new FunctionSwap("null.coalesce-right", "(fun _ b -> b)")];
         foreach (string module in (string[])["Option", "ValueOption"])
         {
             functions[$"Microsoft.FSharp.Core.{module}.defaultValue"] =
-                [new FunctionSwap("null.coalesce-left", "", "(fun _ a -> {M}get a)"), new FunctionSwap("null.coalesce-right", "", "(fun b _ -> b)")];
+                [new FunctionSwap("null.coalesce-left", "(fun _ a -> {M}get a)"), new FunctionSwap("null.coalesce-right", "(fun b _ -> b)")];
             functions[$"Microsoft.FSharp.Core.{module}.defaultWith"] =
-                [new FunctionSwap("null.coalesce-left", "", "(fun _ a -> {M}get a)"), new FunctionSwap("null.coalesce-right", "", "(fun b _ -> b ())")];
+                [new FunctionSwap("null.coalesce-left", "(fun _ a -> {M}get a)"), new FunctionSwap("null.coalesce-right", "(fun b _ -> b ())")];
         }
 
         return functions.ToDictionary(f => f.Key, f => f.Value.ToArray(), StringComparer.Ordinal);

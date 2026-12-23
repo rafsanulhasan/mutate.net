@@ -39,6 +39,9 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
     /// <summary>MSBuild global properties (Configuration, TargetFramework, ...) used to read the project.</summary>
     public IReadOnlyDictionary<string, string>? MSBuildProperties { get; init; }
 
+    /// <summary>What starts the dotnet command line.</summary>
+    internal string DotnetCommand { get; init; } = "dotnet";
+
     /// <summary>True when <paramref name="projectPath"/> names an .fsproj.</summary>
     public static bool IsProject(string projectPath) =>
         projectPath.EndsWith(ProjectExtension, StringComparison.OrdinalIgnoreCase);
@@ -59,7 +62,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         {
             try
             {
-                command = await CompilerCommand.ReadAsync(project, MSBuildProperties ?? new Dictionary<string, string>(), cancellationToken).ConfigureAwait(false);
+                command = await CompilerCommand.ReadAsync(project, MSBuildProperties ?? new Dictionary<string, string>(), DotnetCommand, cancellationToken).ConfigureAwait(false);
             }
             catch (InvalidOperationException ex)
             {
@@ -73,7 +76,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             warnings.Add("The project compiles F# with optimizations on (a Release build): the test assembly may have inlined small functions from it, and mutants there cannot be seen by the tests. Mutate a Debug build (the default) for exact results.");
         }
 
-        var filter = new FileSelector(projectDirectory, request.Filter);
+        var filter = new FileSelector(request.Filter);
         Func<string, bool> enabled = FSharpMutators.Selection(request.Filter);
         var files = new List<SourceFile>();
         var mutants = new List<Mutant>();
@@ -126,16 +129,10 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                     continue;
                 }
 
-                var file = new SourceFile(source, relative, Path.Combine(sources, MirrorPath(relative)), text);
-                int[] lineStarts = FSharpMutantFinder.LineStarts(text);
-                var occurrences = new Dictionary<(string, string, string), int>();
-                foreach (FSharpCandidate candidate in candidates)
-                {
-                    Mutant mutant = CreateMutant(nextId++, relative, text, lineStarts, candidate, occurrences);
-                    mutants.Add(mutant);
-                    file.Mutants.Add((candidate, mutant));
-                }
-
+                var file = new SourceFile(source, relative, Path.Combine(sources, relative), text);
+                file.Mutants.AddRange(candidates.Zip(CreateMutants(relative, text, candidates, nextId)));
+                mutants.AddRange(file.Mutants.Select(m => m.Mutant));
+                nextId += candidates.Count;
                 files.Add(file);
             }
         }
@@ -265,10 +262,15 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         return [.. candidates.Where(all.Contains)];
     }
 
-    private static StringComparer PathComparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static StringComparer PathComparer { get; } = StringComparer.FromComparison(Platform.PathComparison(OperatingSystem.IsWindows()));
 
-    /// <summary>A path under the work folder for a file relative to the project (linked files from above it included).</summary>
-    private static string MirrorPath(string relative) => relative.Replace("../", "__/", StringComparison.Ordinal);
+    /// <summary>The mutants of one file, numbered from <paramref name="firstId"/> in the order of their candidates.</summary>
+    internal static List<Mutant> CreateMutants(string relative, string text, IReadOnlyList<FSharpCandidate> candidates, int firstId)
+    {
+        int[] lineStarts = FSharpMutantFinder.LineStarts(text);
+        var occurrences = new Dictionary<(string, string, string), int>();
+        return [.. candidates.Select((candidate, i) => CreateMutant(firstId + i, relative, text, lineStarts, candidate, occurrences))];
+    }
 
     private static Mutant CreateMutant(int id, string relative, string text, int[] lineStarts, FSharpCandidate candidate, Dictionary<(string, string, string), int> occurrences)
     {
@@ -401,7 +403,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         Timings = timings,
     };
 
-    [GeneratedRegex(@"^\s*(?<file>[^\r\n(]+?\.fsi?)\((?<line>\d+),(?<column>\d+)(?:[-,]+\d+,\d+)?\)\s*:\s*error\s+(?<message>FS\d+:[^\r\n]*)$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^\s*(?<file>[^\r\n(]+?\.fsi?)\((?<line>\d+),(?<column>\d+)(?:[-,]+\d+,\d+)?\)\s*:\s*error\s+(?<message>FS\d+:[^\r\n]*)\r?$", RegexOptions.Multiline)]
     private static partial Regex ErrorLine();
 }
 
@@ -421,17 +423,19 @@ internal sealed record CompilerError(string File, int Line, int Column, string M
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{System.IO.Path.GetFileName(File)}({Line},{Column}): error {Message}");
 }
 
-/// <summary>Which files take part: the include and exclude globs, relative to the project.</summary>
-internal sealed class FileSelector(string projectDirectory, MutationFilter filter)
+/// <summary>
+/// Which files take part: the include and exclude globs, relative to the project. Files outside the project's folder
+/// (linked from above it, or from another drive, which leaves the path absolute) and generated ones never do.
+/// </summary>
+internal sealed class FileSelector(MutationFilter filter)
 {
     private readonly Glob[] _include = [.. filter.IncludeFiles.Select(p => new Glob(p))];
     private readonly Glob[] _exclude = [.. filter.ExcludeFiles.Select(p => new Glob(p))];
 
-    public string ProjectDirectory { get; } = projectDirectory;
-
     public bool Includes(string relative) =>
         !relative.StartsWith("obj/", StringComparison.Ordinal)
         && !relative.StartsWith("../", StringComparison.Ordinal)
+        && !Path.IsPathRooted(relative)
         && (_include.Length == 0 || _include.Any(g => g.IsMatch(relative)))
         && !_exclude.Any(g => g.IsMatch(relative));
 }

@@ -72,7 +72,7 @@ internal sealed partial class FSharpMutantFinder
             _builders[app.argExpr] = builder;
         }
 
-        if (LastName(app.funcExpr) is { } function && s_formatFunctions.Contains(function))
+        if (TakesFormat(app.funcExpr))
         {
             _skipped.Add(app.argExpr); // a format string must stay a literal
         }
@@ -92,6 +92,19 @@ internal sealed partial class FSharpMutantFinder
         {
             Call(app, called, once);
         }
+    }
+
+    /// <summary>True for <c>printfn</c>, <c>fprintfn writer</c> and the like: the next argument is the format string.</summary>
+    private static bool TakesFormat(SynExpr function)
+    {
+        int given = 0;
+        while (function is SynExpr.App { isInfix: false } app)
+        {
+            function = app.funcExpr;
+            given++;
+        }
+
+        return LastName(function) is { } name && s_formatFunctions.TryGetValue(name, out int position) && position == given;
     }
 
     /// <summary>A name used as a value or called: a function that has a counterpart, or a well-known static value.</summary>
@@ -138,7 +151,7 @@ internal sealed partial class FSharpMutantFinder
             return;
         }
 
-        if (names is [.., { idText: "String" or "string" }, { idText: "Empty" }])
+        if (names is [.., { idText: "String" }, { idText: "Empty" }])
         {
             Add(expression.Range, "string.empty-field-to-filled", $"\"{FSharpMutators.FillText}\"", null, once);
         }
@@ -373,7 +386,7 @@ internal sealed partial class FSharpMutantFinder
                     Add(call.Range, "culture.remove-provider", WithArguments(call, argument, kept), null, once);
                 }
             }
-            else if (parameter.IsOptionalArg && (name is not null || i == lastPositional) && !IsCallerInfo(parameter)
+            else if (parameter.IsOptionalArg && (name is not null || i == lastPositional)
                 && !IsLikelyDefault(arguments[i]) && !use.HasOverloadWithout(index))
             {
                 Add(call.Range, "argument.remove-optional", WithArguments(call, argument, kept), null, once);
@@ -393,9 +406,6 @@ internal sealed partial class FSharpMutantFinder
 
         return -1;
     }
-
-    private static bool IsCallerInfo(FSharpParameter parameter) =>
-        parameter.Attributes.Any(a => a.AttributeType.LogicalName is "CallerMemberNameAttribute" or "CallerFilePathAttribute" or "CallerLineNumberAttribute" or "CallerArgumentExpressionAttribute");
 
     /// <summary>The checker does not tell a parameter's default, so an argument that is most likely it is left alone.</summary>
     private static bool IsLikelyDefault(SynExpr argument) =>
@@ -471,7 +481,7 @@ internal sealed partial class FSharpMutantFinder
         switch (app.funcExpr)
         {
             case SynExpr.Ident { ident.idText: "raise" } when Created(Unparenthesize(app.argExpr)) is { } created:
-                if (created.Type is "Exception" or "exn" || !created.Type.EndsWith("Exception", StringComparison.Ordinal))
+                if (created.Type == "Exception" || !created.Type.EndsWith("Exception", StringComparison.Ordinal))
                 {
                     return;
                 }
