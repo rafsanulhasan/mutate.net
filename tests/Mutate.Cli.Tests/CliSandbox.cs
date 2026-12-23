@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using MutateNet.Core;
+using MutateNet.CSharp.Il;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli.Tests;
@@ -233,6 +234,16 @@ internal sealed class FakeRunner : ITestRunner
     }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
+/// <summary>The assembly with the architecture mutant 2, which no fake runner asks for.</summary>
+internal sealed class FakeVariants : IAssemblyVariants
+{
+    public string AssemblyFileName => "Shop.dll";
+
+    public IReadOnlyCollection<int> MutantIds => [2];
+
+    public (byte[] Assembly, byte[]? Symbols) Create(int mutantId, string assemblyPath) => throw new NotSupportedException();
 }
 
 /// <summary>A clock that stands still until a test moves it, with timers that go off when it does.</summary>

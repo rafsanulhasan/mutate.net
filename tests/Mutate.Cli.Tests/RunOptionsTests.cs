@@ -1,0 +1,252 @@
+using MutateNet.Core;
+
+namespace MutateNet.Cli.Tests;
+
+/// <summary>The options a project run and a solution run share.</summary>
+public sealed class RunOptionsTests : IDisposable
+{
+    private readonly CliSandbox _box = new();
+
+    public void Dispose() => _box.Dispose();
+
+    private (CliApp.RunOptions? Options, string? Error) Parse(MutateConfig config, params string[] args)
+    {
+        CliApp.RunOptions? options = CliApp.ParseRunOptions(CommandLine.Parse(args), config, _box.PathOf("cfg"), out string? error, defaultConcurrency: 7, autoMaxConcurrency: 9, _box.Host);
+        Assert.Equal(options is null, error is not null);
+        return (options, error);
+    }
+
+    private CliApp.RunOptions Valid(MutateConfig config, params string[] args)
+    {
+        (CliApp.RunOptions? options, string? error) = Parse(config, args);
+        Assert.Null(error);
+        return options!;
+    }
+
+    [Theory]
+    [InlineData("--mutator-profile", "loud", "--mutator-profile (\"mutatorProfile\") must be default, strong, all, got 'loud'.")]
+    [InlineData("--mutation-level", "loud", "--mutation-level (\"mutationLevel\") must be Basic, Standard, Advanced, Complete, got 'loud'.")]
+    [InlineData("--property", "Name", "--property needs name=value, got 'Name'.")]
+    [InlineData("--property", "=value", "--property needs name=value, got '=value'.")]
+    [InlineData("--reporter", "json,xml", "Unknown reporter 'xml'. Use json, html, markdown, stryker, toon, pdf, github or dashboard.")]
+    [InlineData("--property-seed", "1.5", "--property-seed (\"propertySeed\") must be a whole number or random, got '1.5'.")]
+    [InlineData("--loop-detection", "Never", "--loop-detection (\"loopDetection\") must be both, hit-limit or timeout, got 'Never'.")]
+    [InlineData("--time-budget", "soon", "--time-budget (\"timeBudget\") must be a duration above zero such as 90s, 5m, 1h30m or a number of seconds, got 'soon'.")]
+    [InlineData("--test-stages", "0", "--test-stages (\"testStages\") must be at least 1.")]
+    [InlineData("--test-stages", "many", "--test-stages (\"testStages\") must be at least 1.")]
+    [InlineData("--confirm-runs", "0", "--confirm-runs (\"confirmRuns\") must be at least 1.")]
+    [InlineData("--confirm-runs", "-1", "--confirm-runs (\"confirmRuns\") must be at least 1.")]
+    [InlineData("--max-mutants", "0", "--max-mutants (\"maxMutants\") must be at least 1.")]
+    [InlineData("--concurrency", "0", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.")]
+    [InlineData("--concurrency", "two", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.")]
+    [InlineData("--timeout-factor", "0", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.")]
+    [InlineData("--timeout-factor", "x", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.")]
+    [InlineData("--timeout-ms", "-1", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.")]
+    [InlineData("--hit-limit-factor", "-0.5", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.")]
+    public void A_bad_value_is_named_with_what_it_should_be(string option, string value, string message) =>
+        Assert.Equal((null, message), Parse(new MutateConfig(), option, value));
+
+    [Fact]
+    public void The_smallest_values_are_accepted()
+    {
+        SchedulerOptions scheduler = Valid(new MutateConfig(), "--concurrency", "1", "--timeout-factor", "0.1", "--timeout-ms", "0", "--hit-limit-factor", "0", "--max-mutants", "1", "--test-stages", "1", "--confirm-runs", "1").Scheduler;
+
+        Assert.Equal((1, 0.1, TimeSpan.Zero, 0), (scheduler.Concurrency, scheduler.TimeoutFactor, scheduler.TimeoutBase, scheduler.HitLimitFactor));
+        Assert.Equal((1, 1, 1), (scheduler.MaxMutants, scheduler.MaxTestStages, scheduler.ConfirmKills));
+    }
+
+    [Fact]
+    public void A_confirm_runs_below_zero_in_the_config_is_an_error_only_when_kills_are_confirmed()
+    {
+        Assert.Equal(0, Valid(new MutateConfig { ConfirmRuns = -1 }).Scheduler.ConfirmKills);
+        Assert.Equal("--confirm-runs (\"confirmRuns\") must be at least 1.", Parse(new MutateConfig { ConfirmRuns = -1, ConfirmKills = true }).Error);
+    }
+
+    [Fact]
+    public void A_filter_that_cannot_be_read_names_its_option()
+    {
+        Assert.False(TestFilter.TryParse("(", out _, out string? reason));
+
+        Assert.Equal($"{reason} (--test-filter, or \"testFilter\" in mutate.json)", Parse(new MutateConfig(), "--test-filter", "(").Error);
+        Assert.Equal($"{reason} (--test-filter, or \"testFilter\" in mutate.json)", Parse(new MutateConfig { TestFilter = "(" }).Error);
+        Assert.Equal($"{reason} (--architecture-tests, or \"architectureTests\" in mutate.json)", Parse(new MutateConfig(), "--architecture-tests", "(").Error);
+        Assert.Equal($"{reason} (--architecture-tests, or \"architectureTests\" in mutate.json)", Parse(new MutateConfig { ArchitectureTests = "(" }).Error);
+    }
+
+    [Fact]
+    public void Thresholds_out_of_order_name_their_options()
+    {
+        string? error = Parse(new MutateConfig(), "--threshold-high", "50", "--threshold-low", "70").Error;
+
+        Assert.Equal($"{new MutationThresholds(50, 70, 0).Validate()} (--threshold-high, --threshold-low, --break-at, or \"thresholds\" in mutate.json)", error);
+    }
+
+    [Fact]
+    public void Profile_and_level_exclude_each_other_on_the_command_line_only()
+    {
+        Assert.Equal("Give --mutator-profile or --mutation-level, not both.", Parse(new MutateConfig(), "--mutator-profile", "strong", "--mutation-level", "Basic").Error);
+
+        MutationFilter profile = Valid(new MutateConfig { MutationLevel = "Basic" }, "--mutator-profile", "strong").Filter;
+        Assert.Equal((MutatorProfile.Strong, null), (profile.Profile, profile.Level));
+        Assert.Equal(MutationLevel.Basic, Valid(new MutateConfig { MutatorProfile = "strong" }, "--mutation-level", "Basic").Filter.Level);
+        Assert.Equal(MutationLevel.Complete, Valid(new MutateConfig { MutatorProfile = "strong", MutationLevel = "Complete" }).Filter.Level);
+    }
+
+    [Fact]
+    public void A_config_alone_sets_everything()
+    {
+        CliApp.RunOptions options = Valid(new MutateConfig
+        {
+            Output = "out",
+            Mutate = ["a/*.cs", "!b.cs"],
+            ExcludeMutators = ["x.*"],
+            IncludeMutators = ["y.*"],
+            KeepEquivalent = true,
+            DisableEquivalentFilters = ["equivalent.one"],
+            MSBuildProperties = { ["Configuration"] = "Debug" },
+            Reporters = ["JSON , stryker", "json"],
+            TestFilter = "Name=A",
+            ArchitectureTests = "Name=B",
+            Concurrency = 3,
+            TimeoutFactor = 2,
+            TimeoutMs = 100,
+            HitLimitFactor = 5,
+            MaxMutants = 6,
+            TimeBudget = "90s",
+            IgnoreStatic = true,
+            ConfirmKills = true,
+            ConfirmRuns = 4,
+            TestStages = 8,
+            Thresholds = new ThresholdsConfig { High = 90, Low = 70, Break = 50 },
+        });
+
+        Assert.Equal(_box.PathOf("cfg", "out"), options.OutputDirectory);
+        Assert.Equal(["a/*.cs"], options.Filter.IncludeFiles);
+        Assert.Equal(["b.cs"], options.Filter.ExcludeFiles);
+        Assert.Equal(["x.*"], options.Filter.ExcludeMutators);
+        Assert.Equal(["y.*"], options.Filter.IncludeMutators);
+        Assert.True(options.Filter.KeepEquivalent);
+        Assert.Equal(["equivalent.one"], options.Filter.DisabledEquivalentFilters);
+        Assert.Equal("Debug", options.Properties["configuration"]);
+        Assert.Equal(["json", "stryker"], options.Reporters);
+        Assert.Equal(("Name=A", "Name=B"), (options.TestFilter!.Expression, options.ArchitectureTests!.Expression));
+        SchedulerOptions scheduler = options.Scheduler;
+        Assert.Equal((3, null, 2.0, TimeSpan.FromMilliseconds(100), 5.0), (scheduler.Concurrency, scheduler.MaxConcurrency, scheduler.TimeoutFactor, scheduler.TimeoutBase, scheduler.HitLimitFactor));
+        Assert.Equal((6, TimeSpan.FromSeconds(90), true, 4, 8), (scheduler.MaxMutants, scheduler.TimeBudget, scheduler.IgnoreStatic, scheduler.ConfirmKills, scheduler.MaxTestStages));
+        Assert.Equal(new MutationThresholds(90, 70, 50), options.Thresholds);
+        Assert.True(options.TimeoutGiven);
+    }
+
+    [Fact]
+    public void The_command_line_replaces_the_config_or_adds_to_it()
+    {
+        var config = new MutateConfig
+        {
+            Output = "out",
+            Mutate = ["a/*.cs"],
+            ExcludeMutators = ["x.*"],
+            IncludeMutators = ["y.*"],
+            DisableEquivalentFilters = ["equivalent.one"],
+            MSBuildProperties = { ["Configuration"] = "Debug", ["Other"] = "1" },
+            Reporters = ["stryker"],
+            TestFilter = "Name=A",
+            ArchitectureTests = "Name=B",
+            Concurrency = 3,
+            TimeoutFactor = 2,
+            TimeoutMs = 100,
+            HitLimitFactor = 5,
+            MaxMutants = 6,
+            TimeBudget = "90s",
+            TestStages = 8,
+            Thresholds = new ThresholdsConfig { High = 90, Low = 70, Break = 50 },
+        };
+
+        CliApp.RunOptions options = Valid(
+            config,
+            "--output", "here", "--mutate", "c.cs", "--mutate", "!d.cs", "--exclude-mutator", "x2", "--include-mutator", "y2", "--disable-equivalent-filter", "equivalent.two",
+            "--property", "configuration=Release", "--property", "Empty=", "--reporter", "toon", "--test-filter", "Name=C", "--architecture-tests", "Name=D",
+            "--concurrency", "4", "--timeout-factor", "2.5", "--timeout-ms", "200", "--hit-limit-factor", "6", "--max-mutants", "7", "--time-budget", "2m", "--test-stages", "9",
+            "--threshold-high", "91", "--threshold-low", "71", "--break-at", "51", "--keep-equivalent", "--ignore-static", "--confirm-kills");
+
+        Assert.Equal(_box.PathOf("here"), options.OutputDirectory);
+        Assert.Equal(["c.cs"], options.Filter.IncludeFiles);
+        Assert.Equal(["d.cs"], options.Filter.ExcludeFiles);
+        Assert.Equal(["x.*", "x2"], options.Filter.ExcludeMutators);
+        Assert.Equal(["y.*", "y2"], options.Filter.IncludeMutators);
+        Assert.True(options.Filter.KeepEquivalent);
+        Assert.Equal(["equivalent.one", "equivalent.two"], options.Filter.DisabledEquivalentFilters);
+        Assert.Equal([("Configuration", "Release"), ("Empty", ""), ("Other", "1")], options.Properties.Select(p => (p.Key, p.Value)).Order());
+        Assert.Equal(["toon"], options.Reporters);
+        Assert.Equal(("Name=C", "Name=D"), (options.TestFilter!.Expression, options.ArchitectureTests!.Expression));
+        SchedulerOptions scheduler = options.Scheduler;
+        Assert.Equal((4, null, 2.5, TimeSpan.FromMilliseconds(200), 6.0), (scheduler.Concurrency, scheduler.MaxConcurrency, scheduler.TimeoutFactor, scheduler.TimeoutBase, scheduler.HitLimitFactor));
+        Assert.Equal((7, TimeSpan.FromMinutes(2), true, 2, 9), (scheduler.MaxMutants, scheduler.TimeBudget, scheduler.IgnoreStatic, scheduler.ConfirmKills, scheduler.MaxTestStages));
+        Assert.Equal(new MutationThresholds(91, 71, 51), options.Thresholds);
+    }
+
+    [Fact]
+    public void Nothing_given_means_the_defaults()
+    {
+        CliApp.RunOptions options = Valid(new MutateConfig());
+
+        Assert.Equal(_box.PathOf("cfg", ".mutate"), options.OutputDirectory);
+        Assert.Empty(options.Filter.IncludeFiles);
+        Assert.Empty(options.Filter.ExcludeFiles);
+        Assert.False(options.Filter.KeepEquivalent);
+        Assert.Empty(options.Properties);
+        Assert.Equal(["json", "html"], options.Reporters);
+        Assert.Null(options.TestFilter);
+        Assert.Null(options.ArchitectureTests);
+        SchedulerOptions scheduler = options.Scheduler;
+        Assert.Equal((7, 9, 1.5, TimeSpan.FromSeconds(5), 100.0), (scheduler.Concurrency, scheduler.MaxConcurrency, scheduler.TimeoutFactor, scheduler.TimeoutBase, scheduler.HitLimitFactor));
+        Assert.Equal((null, null, false, 0, 3), (scheduler.MaxMutants, scheduler.TimeBudget, scheduler.IgnoreStatic, scheduler.ConfirmKills, scheduler.MaxTestStages));
+        Assert.False(options.TimeoutGiven);
+    }
+
+    [Fact]
+    public void Every_reporter_is_known()
+    {
+        string[] all = ["json", "html", "markdown", "stryker", "toon", "pdf", "dashboard", "github"];
+
+        Assert.Equal(all, Valid(new MutateConfig(), "--reporter", string.Join(',', all)).Reporters);
+    }
+
+    [Fact]
+    public void A_reporter_that_is_not_installed_is_an_error()
+    {
+        _box.Write("components/core", "Add {0}.");
+
+        Assert.Equal("This install of mutate.net has no PDF reporter (component 'reporter-pdf'). Add reporter-pdf.", Parse(new MutateConfig(), "--reporter", "json,pdf").Error);
+    }
+
+    [Theory]
+    [InlineData("off", "Off")]
+    [InlineData("none", "Off")]
+    [InlineData("false", "Off")]
+    [InlineData("generated", "Generated")]
+    [InlineData("gen", "Generated")]
+    [InlineData("all", "All")]
+    [InlineData("some", null)]
+    public void Il_modes_have_names(string value, string? mode) => Assert.Equal(mode, CliApp.ParseIlMode(value)?.ToString());
+
+    [Fact]
+    public void Hosts_start_per_core_for_dotnet_and_per_two_cores_elsewhere()
+    {
+        int cores = Environment.ProcessorCount;
+
+        Assert.Equal(Math.Min(cores, 16), CliApp.DefaultConcurrency(csharp: true));
+        Assert.Equal(Math.Max(cores / 2, 1), CliApp.DefaultConcurrency(csharp: false));
+        Assert.Equal(Math.Min(cores * 2, 24), CliApp.AutoMaxConcurrency());
+    }
+
+    [Theory]
+    [InlineData("1.0.0.0-preview2+abc", "1.0.0-preview2")]
+    [InlineData("1.2.3.0", "1.2.3")]
+    [InlineData("1.2.3.4", "1.2.3.4")]
+    [InlineData("1.2.0", "1.2.0")]
+    [InlineData("1.2.3.0+abc", "1.2.3")]
+    [InlineData("1.0", "1.0")]
+    [InlineData("1.2.3.4-rc.1", "1.2.3.4-rc.1")]
+    [InlineData("1.2.3-a.0", "1.2.3-a.0")]
+    public void Versions_are_written_as_NuGet_writes_them(string version, string expected) => Assert.Equal(expected, CliApp.NormalizeVersion(version));
+}

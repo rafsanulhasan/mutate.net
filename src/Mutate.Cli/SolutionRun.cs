@@ -33,10 +33,10 @@ internal static class SolutionRun
         IlMutationMode IlMutation = IlMutationMode.Off)
     {
         /// <summary>The run's record, for the end-of-run summary and exit code.</summary>
-        public RunRecord Run { get; init; } = new(Output);
+        public required RunRecord Run { get; init; }
 
         /// <summary>What the run reaches outside the tool.</summary>
-        public CliHost Host { get; init; } = new();
+        public required CliHost Host { get; init; }
     }
 
     /// <summary>A project to mutate and what the run learned about it.</summary>
@@ -178,7 +178,6 @@ internal static class SolutionRun
             {
                 await BuildTestsAsync(context, usedTests, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
             }
-
         }
 
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
@@ -420,22 +419,10 @@ internal static class SolutionRun
         SchedulerOptions baseOptions = context.Options.Scheduler;
         StepReporter steps = context.Steps;
         Mutant[] mutants = [.. mutated.SelectMany(t => t.Result!.Mutants)];
-        int mutantCount = mutants.Length == 0 ? 0 : mutants.Max(m => m.Id);
+        int mutantCount = mutants.Max(m => m.Id);
 
         // Which project each mutant id belongs to.
-        var ranges = mutated.Select((t, index) => (First: t.Result!.Mutants.Count == 0 ? int.MaxValue : t.Result.Mutants.Min(m => m.Id), Last: t.Result.Mutants.Count == 0 ? 0 : t.Result.Mutants.Max(m => m.Id), Index: index)).ToArray();
-        int ProjectOf(int id)
-        {
-            foreach ((int first, int last, int index) in ranges)
-            {
-                if (id >= first && id <= last)
-                {
-                    return index;
-                }
-            }
-
-            return -1;
-        }
+        Dictionary<int, int> projectOf = mutated.SelectMany((t, index) => t.Result!.Mutants.Select(m => (m.Id, index))).ToDictionary(p => p.Id, p => p.index);
 
         // One runner per test project, over a sandbox with every mutated assembly its output holds.
         TestSandbox.TryDeleteDirectory(Path.Combine(context.Options.OutputDirectory, "work"));
@@ -507,7 +494,7 @@ internal static class SolutionRun
             }
 
             inScope = (mutant, tests) =>
-                (ProjectOf(mutant.Id) is int index and >= 0 && changed.Contains(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(mutated[index].Path)!, mutant.FilePath))))
+                changed.Contains(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(mutated[projectOf[mutant.Id]].Path)!, mutant.FilePath)))
                 || tests.Any(t => t.SourceFile is { } file && changed.Contains(Path.GetFullPath(file)));
         }
 
@@ -584,7 +571,8 @@ internal static class SolutionRun
         // The concurrency budget is the run's, not each project's: at most that many mutants run at once over every
         // test project, and no more coverage passes than that run side by side.
         SchedulerResult testing;
-        await using (var runner = new CompositeTestRunner(runners, (id, index) => reaches[index].Contains(ProjectOf(id)), baseOptions.Concurrency))
+        // Id 0 is the original code, which belongs to no project: the composite then runs every runner it asks for.
+        await using (var runner = new CompositeTestRunner(runners, (id, index) => projectOf.TryGetValue(id, out int project) && reaches[index].Contains(project), baseOptions.Concurrency))
         {
             try
             {

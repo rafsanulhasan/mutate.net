@@ -651,15 +651,6 @@ public sealed class ProjectRunTests : IDisposable
         Assert.Equal(2, Assert.Single(architecture.Runs).Mutant);
     }
 
-    private sealed class FakeVariants : IAssemblyVariants
-    {
-        public string AssemblyFileName => "Shop.dll";
-
-        public IReadOnlyCollection<int> MutantIds => [2];
-
-        public (byte[] Assembly, byte[]? Symbols) Create(int mutantId, string assemblyPath) => throw new NotSupportedException();
-    }
-
     [Fact]
     public async Task Progress_shows_every_tenth_of_the_mutants_and_the_time_left()
     {

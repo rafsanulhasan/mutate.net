@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using MutateNet.Core;
 using static MutateNet.Cli.Tests.Fakes;
 
@@ -137,27 +136,11 @@ public sealed class ReuseTests : IDisposable
         Assert.Equal("--no-result-cache and --incremental cannot be used together. Use --force to retest everything and write a fresh incremental file.\n", error);
     }
 
-    private void Git(params string[] args)
-    {
-        var info = new ProcessStartInfo("git") { WorkingDirectory = _cli.Root, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (string arg in (string[])["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false", .. args])
-        {
-            info.ArgumentList.Add(arg);
-        }
-
-        using Process process = Process.Start(info)!;
-        string error = process.StandardError.ReadToEnd();
-        process.WaitForExit();
-        Assert.True(process.ExitCode == 0, error);
-    }
-
     [Fact]
     public async Task Since_tests_only_mutants_in_changed_files_or_covered_by_changed_tests()
     {
         _cli.Write(".gitignore", ".mutate/\n");
-        Git("init", "-q");
-        Git("add", ".");
-        Git("commit", "-q", "-m", "first");
+        GitRepository.Commit(_cli.Root);
 
         (_, string unchanged, _) = await RunAsync("--since", "HEAD");
         Assert.Equal("Tests     2, 0 mutants tested, 0 reused from earlier runs, 2 unchanged and skipped", TestsLine(unchanged));
@@ -168,8 +151,7 @@ public sealed class ReuseTests : IDisposable
         Assert.Equal(2, Assert.Single(_cli.Runner.Runs).Mutant);
         Assert.Contains("Not changed since HEAD, and no earlier result applies.", _cli.Read(".mutate/mutate-report.json"), StringComparison.Ordinal);
 
-        Git("add", ".");
-        Git("commit", "-q", "-m", "second");
+        GitRepository.Commit(_cli.Root);
         // An untracked test file, found through the config.
         _cli.Write("tests/Shop.Tests/ShopTests.cs", "class ShopTests;\n");
         _cli.Write("mutate.json", """{ "since": "HEAD" }""");
@@ -182,7 +164,7 @@ public sealed class ReuseTests : IDisposable
     [Fact]
     public async Task Since_an_unknown_ref_is_a_usage_error()
     {
-        Git("init", "-q");
+        GitRepository.Git(_cli.Root, "init", "-q");
 
         (int exit, _, string error) = await RunAsync("--since", "nope");
 
