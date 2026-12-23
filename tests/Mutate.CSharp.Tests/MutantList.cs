@@ -1,4 +1,6 @@
+using Microsoft.CodeAnalysis;
 using MutateNet.Core;
+using MutateNet.CSharp.Il;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -31,6 +33,39 @@ internal static class MutantList
         Assert.Empty(result.UnresolvedErrors);
         Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.EquivalentMutants.Select(m =>
             $"{m.Line} {m.FilterId["equivalent.".Length..]} {m.MutatorId}: {OneLine(m.OriginalText)} => {OneLine(m.ReplacementText)}")));
+    }
+
+    /// <summary>
+    /// Mutates the IL of <paramref name="source"/> without source mutants, and expects exactly the lines of
+    /// <paramref name="expected"/>, "line mutator: description", in order, without a warning.
+    /// </summary>
+    public static void CheckIl(string source, OptimizationLevel optimization, string expected)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(
+            TestCompiler.Compile(source, optimization: optimization, allowUnsafe: true),
+            new CSharpMutationOptions { IlMutation = IlMutationMode.All });
+
+        Assert.Empty(result.UnresolvedErrors);
+        Assert.Empty(result.Warnings);
+        Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.Mutants.Select(m =>
+            $"{m.Location.StartLine} {m.MutatorId}: {m.Description}")));
+    }
+
+    /// <summary>
+    /// Mutates and compiles <paramref name="source"/>, and expects exactly <paramref name="expected"/> as its placed code.
+    /// The namespace and class of the runtime switch are left out there.
+    /// </summary>
+    public static void CheckPlaced(string source, string[] include, string expected)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(
+            TestCompiler.Compile(source.ReplaceLineEndings("\n"), preprocessorSymbols: ["NETCOREAPP"], allowUnsafe: true),
+            new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = include } });
+
+        Assert.Empty(result.UnresolvedErrors);
+        Assert.DoesNotContain(result.Mutants, m => m.Status == MutantStatus.CompileError);
+        Assert.Equal(expected.ReplaceLineEndings("\n"), result.Compilation.SyntaxTrees[0].ToString()
+            .Replace("global::MutateNet.Runtime.MutantControl.", "", StringComparison.Ordinal)
+            .Replace("global::MutateNet.Runtime.", "", StringComparison.Ordinal));
     }
 
     /// <summary>The mutants of <paramref name="result"/> as lines.</summary>
