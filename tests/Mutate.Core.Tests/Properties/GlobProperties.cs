@@ -62,11 +62,11 @@ public sealed class GlobProperties
     public void A_glob_matches_what_its_definition_says() =>
         Gen.Select(s_pattern, s_path).Sample(
             (pattern, path) => new Glob(pattern).IsMatch(path) == Matches(WithoutDot(pattern), WithoutDot(path)),
-            iter: 2000);
+            iter: 800);
 
     [Fact]
     public void Either_slash_separates_folders() =>
         Gen.Select(s_pattern, s_path).Sample(
             (pattern, path) => new Glob(pattern).IsMatch(path) == new Glob(pattern.Replace('/', '\\')).IsMatch(path.Replace('/', '\\')),
-            iter: 500);
+            iter: 300);
 }

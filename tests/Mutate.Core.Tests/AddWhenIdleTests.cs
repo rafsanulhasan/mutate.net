@@ -104,7 +104,7 @@ public sealed class AddWhenIdleTests
     /// <summary>What a run of <see cref="GatedRunner"/> looks like from outside.</summary>
     private sealed class Watch
     {
-        /// <summary>How often the scheduler read the cores' busy time; the first is its starting point.</summary>
+        /// <summary>How often the scheduler read the cores' busy time: twice a look, before and after an interval.</summary>
         public int Looks;
 
         public int Running;
@@ -185,9 +185,9 @@ public sealed class AddWhenIdleTests
                     return false;
                 }
 
-                // Two readings make one look.
-                raisedAt = Math.Min(raisedAt, watch.Looks);
-                return watch.Looks <= raisedAt + 1;
+                // Both readings of the first look that starts from here on.
+                raisedAt = Math.Min(raisedAt, watch.Looks % 2 == 1 ? watch.Looks : watch.Looks + 1);
+                return watch.Looks >= raisedAt && watch.Looks <= raisedAt + 1;
             },
             release: started =>
             {
@@ -265,9 +265,8 @@ public sealed class AddWhenIdleTests
             });
 
         Assert.Equal(4, result.Concurrency);
-        // The starting point, the look that added two, and the starting point of the second pass, over the verdicts in
-        // doubt (here none).
-        Assert.Equal(3, watch.Looks);
+        // The look that added two: a reading before and one after.
+        Assert.Equal(2, watch.Looks);
     }
 
     [Fact]
@@ -341,7 +340,7 @@ public sealed class AddWhenIdleTests
         }
 
         // One core was busy for all of it.
-        Assert.InRange(meter.Next()!.Value, 0.5 / Environment.ProcessorCount, 1);
+        Assert.InRange(meter.Read()!.Value, 0.5 / Environment.ProcessorCount, 1);
         MachineLoad.MemoryIsShort();
     }
 }

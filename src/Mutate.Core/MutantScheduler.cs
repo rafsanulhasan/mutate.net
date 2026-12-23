@@ -334,9 +334,9 @@ public static class MutantScheduler
 
         async Task AddWhenIdleAsync(SemaphoreSlim free, Func<int> left, int most, CancellationToken token)
         {
-            var meter = new CoreMeter(options.BusyTime, Environment.ProcessorCount, options.Clock);
             while (concurrency < most)
             {
+                var meter = new CoreMeter(options.BusyTime, Environment.ProcessorCount, options.Clock);
                 await Task.Delay(options.IdleCheckInterval, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 if (token.IsCancellationRequested)
                 {
@@ -344,7 +344,7 @@ public static class MutantScheduler
                 }
 
                 // More processes than mutants left would only cost their start.
-                double? busy = meter.Next();
+                double? busy = meter.Read();
                 int wanted = Math.Min(WhenIdle(concurrency, most, busy), left());
                 if (wanted > concurrency && !options.MemoryIsShort())
                 {

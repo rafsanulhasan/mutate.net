@@ -106,20 +106,17 @@ internal static partial class MachineLoad
     private static partial int host_statistics(uint host, int flavor, ref uint info, ref uint count);
 }
 
-/// <summary>The share of the <paramref name="cores"/> that was busy since the last question.</summary>
+/// <summary>Measures from when it is made which share of the <paramref name="cores"/> is busy.</summary>
 internal sealed class CoreMeter(Func<TimeSpan?> busyTime, int cores, TimeProvider clock)
 {
-    private TimeSpan? _busy = busyTime();
-    private long _time = clock.GetTimestamp();
+    private readonly TimeSpan? _busy = busyTime();
+    private readonly long _start = clock.GetTimestamp();
 
-    /// <summary>0 to 1; null when the system does not tell.</summary>
-    public double? Next()
+    /// <summary>The share so far, 0 to 1; null when the system does not tell.</summary>
+    public double? Read()
     {
-        TimeSpan? before = _busy;
-        TimeSpan elapsed = clock.GetElapsedTime(_time);
-        _busy = busyTime();
-        _time = clock.GetTimestamp();
-        return _busy is { } now && before is { } then && elapsed > TimeSpan.Zero
+        TimeSpan elapsed = clock.GetElapsedTime(_start);
+        return busyTime() is { } now && _busy is { } then && elapsed > TimeSpan.Zero
             ? Math.Clamp((now - then) / (elapsed * cores), 0, 1)
             : null;
     }

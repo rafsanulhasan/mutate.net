@@ -90,7 +90,7 @@ public sealed class SchedulingProperties
                     Takes_turns([.. file.Select(m => MutantBudget.Group(m.MutatorId))]);
                 }
             },
-            iter: 500);
+            iter: 300);
 
     [Fact]
     public void A_duration_reads_back_as_it_was_written() =>

@@ -143,58 +143,37 @@ public sealed class MachineLoadTests
         }
     }
 
-    [Fact]
-    public void The_meter_gives_the_share_of_all_cores_since_the_last_question()
+    /// <summary>What the meter reads after the busy time and the clock went from one value to another.</summary>
+    private static double? Measure(double? busyBefore, double? busyAfter, double seconds, int cores)
     {
+        // The clock and the cores were running long before.
         var clock = new ManualClock { Now = TimeSpan.FromSeconds(100) };
-        TimeSpan? busy = TimeSpan.FromSeconds(50);
-        var meter = new CoreMeter(() => busy, cores: 4, clock);
-
-        clock.Now = TimeSpan.FromSeconds(102);
-        busy = TimeSpan.FromSeconds(52);
-        Assert.Equal(0.25, meter.Next());
-
-        clock.Now = TimeSpan.FromSeconds(103);
-        busy = TimeSpan.FromSeconds(55);
-        Assert.Equal(0.75, meter.Next());
+        double? busy = busyBefore;
+        var meter = new CoreMeter(() => busy is { } s ? TimeSpan.FromSeconds(s) : null, cores, clock);
+        busy = busyAfter;
+        clock.Now += TimeSpan.FromSeconds(seconds);
+        return meter.Read();
     }
 
-    [Fact]
-    public void The_meter_stays_between_zero_and_one()
-    {
-        var clock = new ManualClock();
-        TimeSpan busy = TimeSpan.FromSeconds(50);
-        var meter = new CoreMeter(() => busy, cores: 2, clock);
+    [Theory]
+    [InlineData(50, 52, 2, 4, 0.25)]
+    [InlineData(50, 53, 1, 4, 0.75)]
+    [InlineData(50, 50, 1, 4, 0)]
+    public void The_meter_gives_the_share_of_all_cores_that_was_busy(int before, int after, int seconds, int cores, double expected) =>
+        Assert.Equal(expected, Measure(before, after, seconds, cores));
 
-        clock.Now += TimeSpan.FromSeconds(1);
-        busy += TimeSpan.FromSeconds(3);
-        Assert.Equal(1, meter.Next());
-
-        clock.Now += TimeSpan.FromSeconds(1);
-        busy -= TimeSpan.FromSeconds(1);
-        Assert.Equal(0, meter.Next());
-    }
+    [Theory]
+    [InlineData(50, 53, 1)]
+    [InlineData(50, 49, 0)]
+    public void The_meter_stays_between_zero_and_one(int before, int after, double expected) =>
+        Assert.Equal(expected, Measure(before, after, seconds: 1, cores: 2));
 
     [Fact]
     public void The_meter_says_nothing_without_time_between_or_a_reading_at_both_ends()
     {
-        var clock = new ManualClock();
-        TimeSpan? busy = TimeSpan.FromSeconds(1);
-        var meter = new CoreMeter(() => busy, cores: 1, clock);
-
-        busy = TimeSpan.FromSeconds(2);
-        Assert.Null(meter.Next());
-
-        clock.Now += TimeSpan.FromSeconds(1);
-        busy = null;
-        Assert.Null(meter.Next());
-
-        clock.Now += TimeSpan.FromSeconds(1);
-        busy = TimeSpan.FromSeconds(3);
-        Assert.Null(meter.Next());
-
-        clock.Now += TimeSpan.FromSeconds(2);
-        busy = TimeSpan.FromSeconds(4);
-        Assert.Equal(0.5, meter.Next());
+        Assert.Null(Measure(1, 2, seconds: 0, cores: 1));
+        Assert.Null(Measure(1, 1, seconds: 0, cores: 1));
+        Assert.Null(Measure(null, 2, seconds: 1, cores: 1));
+        Assert.Null(Measure(1, null, seconds: 1, cores: 1));
     }
 }
