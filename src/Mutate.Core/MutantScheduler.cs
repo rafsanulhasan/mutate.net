@@ -37,6 +37,25 @@ public sealed class SchedulerOptions
     /// </summary>
     public double HitLimitFactor { get; init; } = 100;
 
+    /// <summary>Which limits stop a mutant that does not end (<c>--loop-detection</c>).</summary>
+    public LoopDetection LoopDetection { get; init; } = LoopDetection.Both;
+
+    /// <summary>
+    /// With <see cref="LoopDetection.HitLimit"/>, the time limit of a mutant that has a hit limit, when longer than its
+    /// normal one: a deadlock never reaches the hit limit, and without any time limit it would hang the whole run.
+    /// </summary>
+    public TimeSpan SafetyTimeLimit { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    /// The time limit of a run whose tests take <paramref name="baseline"/> without a mutant. <paramref name="hitLimited"/>
+    /// is false for a mutant whose hits cannot be counted: it always gets the normal limit.
+    /// </summary>
+    internal TimeSpan TimeLimit(TimeSpan baseline, bool hitLimited)
+    {
+        TimeSpan normal = TimeSpan.FromTicks((long)(baseline.Ticks * TimeoutFactor)) + TimeoutBase;
+        return hitLimited && LoopDetection == LoopDetection.HitLimit && SafetyTimeLimit > normal ? SafetyTimeLimit : normal;
+    }
+
     /// <summary>The lowest hit limit, so code the coverage pass reached only a few times still has room to run.</summary>
     public int HitLimitFloor { get; init; } = 1000;
 
@@ -339,7 +358,7 @@ public static class MutantScheduler
         {
             IReadOnlyList<string> ids = stages.Count == 1 ? job.TestIds : [.. job.TestIds.Skip(start).Take(end - start)];
             TimeSpan baseline = stages.Count == 1 ? job.BaselineTime : Baseline(job, start, end);
-            limit = TimeSpan.FromTicks((long)((baseline + overhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
+            limit = options.TimeLimit(baseline + overhead, job.HitLimit > 0);
             long requestStart = System.Diagnostics.Stopwatch.GetTimestamp();
             result = await runner.RunMutantAsync(job.Mutant.Id, ids, limit, job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
             options.Timings?.Add("mutant run", System.Diagnostics.Stopwatch.GetElapsedTime(requestStart));
@@ -397,11 +416,11 @@ public static class MutantScheduler
         }
 
         Dictionary<string, TimeSpan> durations = coverage.Tests.GroupBy(t => t.TestId, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().Duration, StringComparer.Ordinal);
-        TimeSpan Limit(IEnumerable<string> tests) =>
-            TimeSpan.FromTicks((long)((tests.Aggregate(TimeSpan.Zero, (sum, t) => sum + durations.GetValueOrDefault(t)) + coverage.RunOverhead).Ticks * options.TimeoutFactor)) + options.TimeoutBase;
+        TimeSpan Limit(IEnumerable<string> tests, bool hitLimited) =>
+            options.TimeLimit(tests.Aggregate(TimeSpan.Zero, (sum, t) => sum + durations.GetValueOrDefault(t)) + coverage.RunOverhead, hitLimited);
 
         string[] killingTests = [.. killed.Select(j => killers[j.Mutant.Id]).Distinct(StringComparer.Ordinal)];
-        IReadOnlySet<string> flaky = await KillConfirmation.FindFailingAsync(runner, killingTests, Limit, options.ConfirmKills, cancellationToken).ConfigureAwait(false);
+        IReadOnlySet<string> flaky = await KillConfirmation.FindFailingAsync(runner, killingTests, tests => Limit(tests, hitLimited: false), options.ConfirmKills, cancellationToken).ConfigureAwait(false);
         int confirmed = 0;
         int retested = 0;
         int unconfirmed = 0;
@@ -428,7 +447,7 @@ public static class MutantScheduler
                 continue;
             }
 
-            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, Limit(others), job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
+            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, Limit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
             job.Mutant.Status = again.Status;
             job.Mutant.KillingTest = again.KillingTestId is { } k && names.TryGetValue(k, out string? kn) ? kn : again.KillingTestId;
             job.Mutant.StatusReason = again.Status == MutantStatus.Killed
@@ -586,7 +605,8 @@ public static class MutantScheduler
                 continue;
             }
 
-            if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest, out string? reason))
+            if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest, out string? reason)
+                && (status != MutantStatus.HitLimit || HitLimit(0, options) > 0))
             {
                 mutant.Status = status;
                 mutant.KillingTest = killingTest;
@@ -622,7 +642,7 @@ public static class MutantScheduler
     /// <summary>The hit limit for a mutant the coverage pass reached <paramref name="hits"/> times; 0 when the limit is off.</summary>
     internal static int HitLimit(long hits, SchedulerOptions options)
     {
-        if (options.HitLimitFactor <= 0)
+        if (options.HitLimitFactor <= 0 || options.LoopDetection == LoopDetection.Timeout)
         {
             return 0;
         }

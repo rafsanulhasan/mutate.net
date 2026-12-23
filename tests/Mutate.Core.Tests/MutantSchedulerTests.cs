@@ -223,6 +223,55 @@ public sealed class MutantSchedulerTests
         Assert.Equal(0, counted.Calls[1].HitLimit);
     }
 
+    [Theory]
+    [InlineData(LoopDetection.Both, 1000, 2)]
+    [InlineData(LoopDetection.HitLimit, 1000, 600)]
+    [InlineData(LoopDetection.Timeout, 0, 2)]
+    public async Task Loop_detection_picks_the_limits_a_mutant_gets(LoopDetection mode, int hitLimit, int seconds)
+    {
+        Mutant[] mutants = [M(1)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 1000, 1) with { HitCounts = [3] }], []), []);
+        var options = new SchedulerOptions { LoopDetection = mode, TimeoutFactor = 1, TimeoutBase = TimeSpan.FromSeconds(1) };
+
+        await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal((hitLimit, TimeSpan.FromSeconds(seconds)), (runner.Calls[1].HitLimit, runner.Calls[1].Timeout));
+    }
+
+    [Fact]
+    public async Task With_the_hit_limit_only_a_mutant_that_cannot_be_counted_keeps_its_normal_time_limit()
+    {
+        Mutant[] mutants = [M(1)];
+        var runner = new FakeRunner(new CoverageResult([T("a", 1000, 1)], []), []);
+        var options = new SchedulerOptions { LoopDetection = LoopDetection.HitLimit, TimeoutFactor = 1, TimeoutBase = TimeSpan.FromSeconds(1) };
+
+        await MutantScheduler.RunAsync(mutants, runner, options, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal((0, TimeSpan.FromSeconds(2)), (runner.Calls[1].HitLimit, runner.Calls[1].Timeout));
+    }
+
+    [Theory]
+    [InlineData(LoopDetection.Both, MutantStatus.HitLimit)]
+    [InlineData(LoopDetection.Timeout, MutantStatus.Timeout)]
+    public async Task A_saved_hit_limit_is_reused_only_while_the_hit_limit_is_on(LoopDetection mode, MutantStatus expected)
+    {
+        ResultCache cache = ResultCache.Empty();
+        CoverageResult coverage = new([T("a", 10, 1) with { HitCounts = [3], Fingerprint = "f" }], []);
+        await MutantScheduler.RunAsync([M(1)], Looping(), new SchedulerOptions { Cache = cache }, null, TestContext.Current.CancellationToken);
+        Mutant[] again = [M(1)];
+
+        await MutantScheduler.RunAsync(again, Looping(), new SchedulerOptions { Cache = cache, LoopDetection = mode }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal((expected, mode == LoopDetection.Both), (again[0].Status, again[0].Reused));
+
+        FakeRunner Looping()
+        {
+            var runner = new FakeRunner(coverage, []);
+            runner.Loops.Add(1);
+            return runner;
+        }
+    }
+
     [Fact]
     public async Task A_mutant_stopped_by_its_hit_limit_has_its_own_status_and_says_why()
     {

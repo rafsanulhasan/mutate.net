@@ -351,6 +351,7 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
   "hitLimitFactor": 100,
+  "loopDetection": "both",
   "testStages": 3,
   "timings": false,
   "maxMutants": 500,
@@ -522,7 +523,7 @@ int total = a + b;
    process at once (Python's `monitoring` coverage takes the counts from the workers' timing run). With a plain test
    command (`--test-runner command`) the command's own processes count and stop. The time limit stays for what no
    count can see: a deadlock, or an await that never completes.
-   `--hit-limit-factor 0` turns the hit limit off. Mutants in code that runs once per process (static constructors, static field
+   `--loop-detection` picks one of the two; see [docs/loop-detection.md](docs/loop-detection.md). Mutants in code that runs once per process (static constructors, static field
    and property initializers) run every test in a fresh host that has the mutant active from the start (`--ignore-static` skips the static ones). For C# the
    coverage pass runs each test twice in the same host to find more such code (caches, lazily loaded tables) and
    tests that pass only once per process; their mutants run in a fresh host too. The killing

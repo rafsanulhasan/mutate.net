@@ -102,6 +102,19 @@ public sealed class HangTests : IDisposable
         Assert.Equal(MutantStatus.Killed, next.Status);
         Assert.Equal(3, runner.HostsStarted);
 
+        // With the hit limit alone, the safety limit still ends both, and the rest of the run goes on.
+        await MutantScheduler.RunAsync(
+            [.. build.Mutants],
+            runner,
+            new SchedulerOptions { Concurrency = 1, LoopDetection = LoopDetection.HitLimit, TimeoutBase = TimeSpan.FromSeconds(1), SafetyTimeLimit = TimeSpan.FromSeconds(6) },
+            null,
+            token);
+        Mutant stuck = build.Mutants.First(m => m.OriginalText == "open" && m.ReplacementText == "false");
+        Assert.Equal(MutantStatus.Timeout, stuck.Status);
+        Assert.Contains("6000 ms", stuck.StatusReason, StringComparison.Ordinal);
+        Assert.Equal(MutantStatus.Timeout, build.Mutants.First(m => m.OriginalText == "free + 1" && m.ReplacementText == "free - 1").Status);
+        Assert.Equal(MutantStatus.Killed, build.Mutants.First(m => m.OriginalText == "a + b" && m.ReplacementText == "a - b").Status);
+
         Task<MutantRunResult> RunAsync(string original, string replacement, TimeSpan timeout)
         {
             int id = build.Mutants.First(m => m.OriginalText == original && m.ReplacementText == replacement).Id;
