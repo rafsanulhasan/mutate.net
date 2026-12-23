@@ -67,6 +67,7 @@ button {
   flex-basis: 100%;
 }
 .receipt {
+  margin-top: 1rem;
   background: #dff3e4;
   border-radius: 0.5rem;
   padding: 0.1rem 1rem;
