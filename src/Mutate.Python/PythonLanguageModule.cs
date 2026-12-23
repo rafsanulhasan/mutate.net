@@ -41,30 +41,15 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
     public string? MutantMapFile { get; private set; }
 
     /// <summary>Writes {"files": {path: [[id, first line, last line], ...]}} for the mutants that can still run.</summary>
-    internal static async Task WriteMutantMapAsync(string path, IEnumerable<Mutant> mutants, CancellationToken cancellationToken)
+    internal static Task WriteMutantMapAsync(string path, IEnumerable<Mutant> mutants, CancellationToken cancellationToken)
     {
-        await using FileStream stream = File.Create(path);
-        await using var writer = new Utf8JsonWriter(stream);
-        writer.WriteStartObject();
-        writer.WriteStartObject("files");
-        foreach (IGrouping<string, Mutant> file in mutants.Where(m => m.Status != MutantStatus.CompileError).GroupBy(m => m.FilePath, StringComparer.Ordinal))
-        {
-            writer.WriteStartArray(file.Key.Replace('\\', '/'));
-            foreach (Mutant mutant in file)
-            {
-                writer.WriteStartArray();
-                writer.WriteNumberValue(mutant.Id);
-                writer.WriteNumberValue(mutant.Location.StartLine);
-                writer.WriteNumberValue(Math.Max(mutant.Location.StartLine, mutant.Location.EndLine));
-                writer.WriteEndArray();
-            }
-
-            writer.WriteEndArray();
-        }
-
-        writer.WriteEndObject();
-        writer.WriteEndObject();
-        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+        var files = mutants.Where(m => m.Status != MutantStatus.CompileError)
+            .GroupBy(m => m.FilePath.Replace('\\', '/'), StringComparer.Ordinal)
+            .ToDictionary(
+                file => file.Key,
+                file => file.Select(m => new[] { m.Id, m.Location.StartLine, Math.Max(m.Location.StartLine, m.Location.EndLine) }),
+                StringComparer.Ordinal);
+        return File.WriteAllTextAsync(path, JsonSerializer.Serialize(new { files }), cancellationToken);
     }
 
     /// <inheritdoc />
@@ -262,16 +247,14 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
 
             string path = Path.Combine(sandbox, error.File);
             byte[] bytes = File.Exists(path) ? File.ReadAllBytes(path) : [];
-            (int lineStart, int lineEnd) = Line(bytes, error.Line);
-            if (lineStart < 0)
+            if (Line(bytes, error.Line) is not (int lineStart, int lineEnd))
             {
                 continue;
             }
 
-            // Python counts columns in characters, from 1.
+            // Python counts columns in characters (code points), from 1.
             string line = Encoding.UTF8.GetString(bytes, lineStart, lineEnd - lineStart);
-            int characters = Math.Clamp(error.Column - 1, 0, line.Length);
-            int at = lineStart + Encoding.UTF8.GetByteCount(line.AsSpan(0, characters));
+            int at = lineStart + line.EnumerateRunes().Take(error.Column - 1).Sum(r => r.Utf8SequenceLength);
             var inside = ranges.Where(r => r.Start <= at && at < r.End).ToList();
             if (inside.Count == 0)
             {
@@ -287,7 +270,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
         return blamed;
     }
 
-    private static (int Start, int End) Line(byte[] bytes, int line)
+    private static (int Start, int End)? Line(byte[] bytes, int line)
     {
         int start = 0;
         for (int current = 1; current < line; current++)
@@ -295,7 +278,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
             int next = Array.IndexOf(bytes, (byte)'\n', start);
             if (next < 0)
             {
-                return (-1, -1);
+                return null;
             }
 
             start = next + 1;
@@ -361,9 +344,9 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
             {
                 inProject = trimmed == "[project]";
             }
-            else if (inProject && trimmed.StartsWith("name", StringComparison.Ordinal) && trimmed.IndexOf('=', StringComparison.Ordinal) is > 0 and int equals)
+            else if (inProject && trimmed.Split('=', 2, StringSplitOptions.TrimEntries) is ["name", string name])
             {
-                return trimmed[(equals + 1)..].Trim().Trim('"', '\'');
+                return name.Trim('"', '\'');
             }
         }
 
@@ -389,7 +372,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
             string folder = Path.GetFileName(directory);
             if (SkippedFolders.Contains(folder)
                 || File.Exists(Path.Combine(directory, "pyvenv.cfg"))
-                || string.Equals(Path.GetFullPath(directory), outputDirectory, StringComparison.OrdinalIgnoreCase))
+                || string.Equals(Path.GetFullPath(directory), outputDirectory, Platform.PathComparison(OperatingSystem.IsWindows())))
             {
                 continue;
             }
