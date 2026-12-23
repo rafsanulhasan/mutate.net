@@ -13,10 +13,10 @@ internal static class MutantList
     /// mutators whose ids start with one of <paramref name="prefixes"/>, in order. A mutant that does not compile ends with
     /// the error's code. <paramref name="include"/> turns on opt-in mutators.
     /// </summary>
-    public static void Check(string source, string[] prefixes, string[] include, string expected, LanguageVersion language = LanguageVersion.Preview)
+    public static void Check(string source, string[] prefixes, string[] include, string expected, LanguageVersion language = LanguageVersion.Preview, OutputKind output = OutputKind.DynamicallyLinkedLibrary)
     {
         CSharpMutationResult result = TestCompiler.Mutate(
-            TestCompiler.Compile(source, preprocessorSymbols: ["NETCOREAPP"], allowUnsafe: true, language: language),
+            TestCompiler.Compile(source, preprocessorSymbols: ["NETCOREAPP"], allowUnsafe: true, language: language, output: output),
             new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = include } });
 
         Assert.Empty(result.UnresolvedErrors);

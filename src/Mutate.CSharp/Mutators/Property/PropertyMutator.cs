@@ -42,8 +42,6 @@ internal static class PropertyMutator
                     return model.GetDeclaredSymbol(current, cancellationToken) as IMethodSymbol;
                 case BasePropertyDeclarationSyntax:
                     return (model.GetDeclaredSymbol(current, cancellationToken) as IPropertySymbol)?.GetMethod;
-                case BaseTypeDeclarationSyntax:
-                    return null;
             }
         }
 

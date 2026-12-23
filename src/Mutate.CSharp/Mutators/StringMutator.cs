@@ -29,13 +29,7 @@ internal sealed class StringMutator : IMutator
         switch (node)
         {
             case LiteralExpressionSyntax literal:
-                if (!literal.Token.IsKind(SyntaxKind.StringLiteralToken)
-                    && !literal.Token.IsKind(SyntaxKind.SingleLineRawStringLiteralToken)
-                    && !literal.Token.IsKind(SyntaxKind.MultiLineRawStringLiteralToken))
-                {
-                    return; // UTF-8 literals ("..."u8) are spans of bytes, not strings.
-                }
-
+                // Never a UTF-8 literal ("..."u8), a span of bytes: that is a syntax kind of its own.
                 if (literal.Token.ValueText.Length == 0)
                 {
                     output.Add(new(node, Literal(FillText).AsExpression(), s_emptyToFilled.Id, s_emptyToFilled.Description));

@@ -155,13 +155,12 @@ internal sealed class PatternMutator : IMutator
         return top != binary || !(IsDisjoint(binary.Left) || IsDisjoint(binary.Right));
     }
 
-    /// <summary>True when the pattern is (an or of) constants or types, which cannot all match one value.</summary>
+    /// <summary>True when the pattern is (an or of) constants, which cannot all match one value.</summary>
     private static bool IsDisjoint(PatternSyntax pattern) => pattern switch
     {
         ParenthesizedPatternSyntax p => IsDisjoint(p.Pattern),
         BinaryPatternSyntax { RawKind: (int)SyntaxKind.OrPattern } b => IsDisjoint(b.Left) || IsDisjoint(b.Right),
-        ConstantPatternSyntax or TypePatternSyntax or DeclarationPatternSyntax => true,
-        RecursivePatternSyntax { Type: not null } => true,
+        ConstantPatternSyntax => true,
         _ => false,
     };
 

@@ -39,12 +39,7 @@ internal sealed class RegexMutator : IMutator
             {
                 if (other.Value.ConstantValue is not { HasValue: true, Value: int value })
                 {
-                    if (other.ArgumentKind == ArgumentKind.Explicit)
-                    {
-                        return; // options only known at run time, possibly free-spacing
-                    }
-
-                    continue;
+                    return; // options only known at run time, possibly free-spacing
                 }
 
                 options = (RegexOptions)value;

@@ -60,18 +60,13 @@ internal sealed class AssignmentMutator : IMutator
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var assignment = (AssignmentExpressionSyntax)node;
-        if (!s_rules.TryGetValue(assignment.Kind(), out Rule[]? rules))
-        {
-            return;
-        }
-
         if (model.GetSymbolInfo(assignment.Left, cancellationToken).Symbol is IEventSymbol)
         {
             // Swapping += and -= on an event only turns a subscription into a no-op unsubscription.
             return;
         }
 
-        foreach (Rule rule in rules)
+        foreach (Rule rule in s_rules[assignment.Kind()])
         {
             AssignmentExpressionSyntax replacement = AssignmentExpression(
                 rule.To,
