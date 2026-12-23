@@ -61,7 +61,7 @@ public sealed class TypeScriptCheckerOptionTests : IDisposable
         string text = output.ToString();
         Assert.Contains("TypeScript checker (typescript ", text, StringComparison.Ordinal);
         Assert.Contains(": 7 of 46 mutants do not compile and are not tested;", text, StringComparison.Ordinal);
-        Assert.Contains("(39 placed, 7 compile errors, 0 ignored)", text, StringComparison.Ordinal);
+        Assert.Contains("Mutants   39 placed (not counted: 7 compile errors, 0 ignored)", text, StringComparison.Ordinal);
         Assert.Contains("  typecheck ", text, StringComparison.Ordinal);
 
         using JsonDocument report = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(_output, "mutate-report.json"), TestContext.Current.CancellationToken));
@@ -89,7 +89,7 @@ public sealed class TypeScriptCheckerOptionTests : IDisposable
             TestContext.Current.CancellationToken);
 
         Assert.True(exit == CliApp.Success, error.ToString() + output);
-        Assert.Contains($"({46 - compileErrors} placed, {compileErrors} compile errors, 0 ignored)", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains($"Mutants   {46 - compileErrors} placed (not counted: {compileErrors} compile errors, 0 ignored)", output.ToString(), StringComparison.Ordinal);
         Assert.Equal(compileErrors > 0, output.ToString().Contains("TypeScript checker", StringComparison.Ordinal));
     }
 

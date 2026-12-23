@@ -3,7 +3,8 @@
 //   tap      one Node.js process per test file, for node-tap, node:test, tape and anything else whose test files
 //            run with plain "node file" and end with a non-zero exit code when a test fails. A test is a file.
 //   command  any shell command ("npm test"); a zero exit code means the tests passed. The whole command is the one
-//            test, and as nothing can be known about what it reaches, it runs for every mutant.
+//            test, and as what it reaches cannot be known for sure, it runs for every mutant. The switch in the
+//            instrumented code itself (RUNTIME_PRELUDE) counts hits, as the command may start any runner.
 //
 // The mutant is passed in environment variables, which processes the tests start inherit.
 import { spawn } from 'node:child_process';
@@ -21,6 +22,8 @@ export const DEFAULT_TAP_FILES = [
   '**/{test,tests}.{js,mjs,cjs,jsx,ts,mts,cts,tsx}',
 ];
 const OUTPUT_TAIL = 4000;
+/** How long a command may take to end by itself after the hit limit was reached, in ms. */
+const LIMIT_GRACE = 1000;
 /** A failed assertion in TAP output; "# TODO" and "# SKIP" ones do not fail the file. */
 const NOT_OK = /^\s*not ok\b(?!.*#\s*(?:TODO|SKIP))/im;
 
@@ -88,20 +91,36 @@ export async function startCommandRunner({ command = 'npm test', ...options }) {
   const { project, sandbox, execute } = setUp(options);
   const bin = path.join(sandbox.directory, 'node_modules', '.bin');
 
-  const start = (mutant) => {
-    const env = { ...process.env, MUTATE_ACTIVE_MUTANT: String(mutant) };
+  /** Runs the command: { code, output, counts, limitReached, busy }. `count` turns counting on when there is no limit. */
+  async function start({ mutant = 0, hitLimit = 0, count = false }) {
+    const folder = count || hitLimit > 0 ? mkdtempSync(path.join(tmpdir(), 'mutate-command-')) : '';
+    const env = { ...process.env, MUTATE_ACTIVE_MUTANT: String(mutant), MUTATE_HIT_LIMIT: String(hitLimit), MUTATE_COUNTS: folder };
     // Like npx, find the project's own tools. Windows spells the variable "Path".
     const pathName = Object.keys(env).find((key) => key.toUpperCase() === 'PATH') ?? 'PATH';
     env[pathName] = `${bin}${path.delimiter}${env[pathName] ?? ''}`;
-    return execute(command, [], { shell: true, env });
-  };
+    const limitFile = path.join(folder, 'limit');
+    let timer;
+    try {
+      const ended = execute(command, [], { shell: true, env });
+      // The rest of the tests may take long, or never end: once the limit is reached the verdict is known.
+      const stuck = new Promise((resolve) => {
+        if (hitLimit > 0) timer = setInterval(() => existsSync(limitFile) && setTimeout(resolve, LIMIT_GRACE, { busy: true }), 100);
+      });
+      const result = await Promise.race([ended, stuck]);
+      return { ...result, limitReached: hitLimit > 0 && existsSync(limitFile), counts: count ? readCounts(folder) : new Map() };
+    } finally {
+      clearInterval(timer);
+      if (folder) rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+    }
+  }
 
   return runner(
     'command',
     project,
     async () => {
       const started = performance.now();
-      const { code, output } = await start(0);
+      const { code, output, counts } = await start({ count: true });
+      const hits = project.mutants.filter((m) => m.status === 'Pending').map((m) => m.id);
       return {
         tests: [{
           id: command,
@@ -110,14 +129,34 @@ export async function startCommandRunner({ command = 'npm test', ...options }) {
           line: null,
           state: code === 0 ? 'passed' : 'failed',
           duration: performance.now() - started,
-          hits: project.mutants.filter((m) => m.status === 'Pending').map((m) => m.id),
+          hits,
+          hitCounts: hits.map((id) => counts.get(id) ?? 0),
           fingerprint: sandbox.fingerprint(),
         }],
         errors: code === 0 ? [] : [`'${command}' ended with exit code ${code}. ${output}`],
       };
     },
-    async ({ mutant }) => ({ killedBy: (await start(mutant)).code === 0 ? null : command, ran: 1, hitLimit: false }),
+    async ({ mutant, hitLimit = 0 }) => {
+      const { code, limitReached, busy = false } = await start({ mutant, hitLimit });
+      return { killedBy: limitReached || code === 0 ? null : command, ran: 1, hitLimit: limitReached, busy };
+    },
   );
+}
+
+/**
+ * Adds up what the switches counted: each process (and each test file's own global scope) has a file with "id count "
+ * entries. The real count is less than twice the last one written, so that is doubled.
+ */
+function readCounts(folder) {
+  const totals = new Map();
+  for (const name of readdirSync(folder)) {
+    const numbers = readFileSync(path.join(folder, name), 'utf8').trim().split(' ').map(Number);
+    const highest = new Map();
+    for (let i = 0; i + 1 < numbers.length; i += 2) highest.set(numbers[i], numbers[i + 1]);
+    for (const [id, count] of highest) totals.set(id, Math.min((totals.get(id) ?? 0) + count * 2, 2 ** 31 - 1));
+  }
+
+  return totals;
 }
 
 export async function startTapRunner({ testFiles = [], nodeArgs = [], hookFile, ...options }) {

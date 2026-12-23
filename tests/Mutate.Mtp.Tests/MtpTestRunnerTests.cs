@@ -119,7 +119,7 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
         MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1100, TestContext.Current.CancellationToken);
         MutantRunResult next = await runner.RunMutantAsync(MutantOn(5, "-"), [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
         Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
         Assert.Equal(MutantStatus.Killed, next.Status);

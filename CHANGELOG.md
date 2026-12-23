@@ -63,6 +63,15 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Changed
 
+- **Timeouts, hit limits and compile errors no longer count as mutants.** The total is killed + survived + not covered, the
+  score is killed ÷ that total, and every reporter, the dashboard and `--format json` show the rest as counts of their own
+  (`notCounted` in JSON and TOON). Scores differ from earlier versions, where a timeout counted as detected: check your
+  `--break-at`.
+- An endless loop stopped by the hit limit now has its own status, `HitLimit`, instead of `Timeout`. A `Timeout` is a test
+  that ran past its time limit, such as a deadlock or an await that never completes. Saved verdicts and dashboard databases
+  from earlier versions are read as before.
+- The hit limit now works in the two places it was missing: the JavaScript command runner (Node.js 20.16, 22.3 or later) and
+  Python code that runs on import.
 - The README, the NuGet page and the installers describe mutate.net as "a fast, cross-platform, polyglot mutation testing
   tool for .NET, JavaScript/TypeScript, Python, Go and Rust".
 - JavaScript/TypeScript: more test and config files are left out of mutation by default: `spec/`,

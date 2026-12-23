@@ -275,7 +275,7 @@ public sealed class EquivalentMutantTests
 
         Assert.Equal(3, report.EquivalentFiltered);
         Assert.Equal(3, report.Projects[0].EquivalentMutants!.Count);
-        Assert.Equal(mutation.Mutants.Count, report.Score.Total);
+        Assert.Equal(mutation.Mutants.Count, report.Score.Total + report.Score.NotCounted);
         Assert.Equal(
             "3 equivalent mutants filtered (shift-by-zero 2, arithmetic-identity 1); --keep-equivalent keeps them",
             CliApp.EquivalentLine(mutation.EquivalentMutants));

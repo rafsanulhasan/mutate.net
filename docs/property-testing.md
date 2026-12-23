@@ -95,8 +95,8 @@ kill means that the tests do run the code on several threads at once, and a surv
 - **The time limit of a mutant** is 30 s plus 1.5 times its tests' time, instead of 5 s, when the tests use threads of
   their own or measure time: with a test host on every core they take several times as long as alone. `--timeout-ms`
   sets it. Endless loops still stop at the hit limit.
-- **A mutant that loops forever in one test and fails another** can be Killed in one run and Timeout in the next,
-  depending on which test came first. Both count as detected, so the score stays the same.
+- **A mutant that loops forever in one test and fails another** can be `Killed` in one run and `HitLimit` or `Timeout` in the next,
+  depending on which test came first. Only the kill counts in the score, so the score can move a little.
 - **Detection reads text**, not the compiled tests: an API name in a comment counts, and a helper library that wraps
   FsCheck without naming it in the test project does not (use `--include-mutator`).
 - CsCheck's causal profiling is a measuring tool, not a test, and gets no mutators.

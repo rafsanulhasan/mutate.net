@@ -264,7 +264,7 @@ it out: the first three segments are the project and the rest is the version
 | --- | --- |
 | `PUT /api/reports/{project}/{version}?module={module}` | Stores a report. Header `X-Api-Key`; body a `mutate-report.json`, optionally with a top-level `sources` object (`{ "<project path>": { "<file>": "<text>" } }`). Answers `200` with `{ href, project, version, module, score }`, `401` for a missing or wrong key, `400` for a body that is not a report, `413` when too large. |
 | `GET /api/reports/{project}/{version}?module={module}` | The latest report, as uploaded (`404` when there is none). Without a module: the module-less report, else all modules' latest reports merged. |
-| `GET /api/history/{project}/{version}?module={module}&limit={n}` | Score history, oldest first: `uploadedAt`, `module`, `score`, `coveredScore`, `killed`, `survived`, `timeout`, `noCoverage`, `total`, `toolVersion`. Default limit 200. |
+| `GET /api/history/{project}/{version}?module={module}&limit={n}` | Score history, oldest first: `uploadedAt`, `module`, `score`, `coveredScore`, `killed`, `survived`, `noCoverage`, `total` (the three together), `timeout`, `hitLimit`, `compileError` (not in `total` or the score), `toolVersion`. Default limit 200. |
 | `GET /api/projects` | Every project with its number of versions and uploads and its latest upload's version and score. |
 | `GET /api/versions/{project}` | A project's versions and modules with their latest score. |
 | `GET /api/badges/{project}/{version}?module={module}` | The SVG badge. |

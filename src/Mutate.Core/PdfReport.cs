@@ -165,7 +165,7 @@ public static class PdfReport
         private void Legend(MutationScore score)
         {
             double x = Margin;
-            foreach ((string label, int count, string kind) in ReportFormats.Outcomes(score, all: false))
+            foreach ((string label, int count, string kind) in ReportFormats.Outcomes(score))
             {
                 string text = string.Create(s_invariant, $"{label} {count} ({ReportFormats.Share(score, count)})");
                 double width = 12 + PdfDocument.Measure(text, PdfFont.Regular, 9) + 14;
@@ -181,6 +181,7 @@ public static class PdfReport
             }
 
             _y += 18;
+            Paragraph("Not counted as mutants: " + ReportFormats.NotCountedLine(score) + ".", PdfFont.Regular, 9.5, s_text);
         }
 
         private void Files()
@@ -211,7 +212,7 @@ public static class PdfReport
                     Text(Margin, FitEnd(file.Path, PdfFont.Regular, 9, 226), PdfFont.Regular, 9, s_text);
                     Bar(284, _y - 7, 92, 8, score);
                     RightText(416, ReportFormats.Percent(score.Score), PdfFont.Bold, ScoreColor(score.Score, breaks: false));
-                    RightText(460, Count(score.Killed + score.Timeout), PdfFont.Regular, s_text);
+                    RightText(460, Count(score.Killed), PdfFont.Regular, s_text);
                     RightText(501, Count(score.Survived), PdfFont.Regular, s_text);
                     RightText(Right, Count(score.NoCoverage), PdfFont.Regular, s_text);
                     _y += 3;
@@ -227,7 +228,7 @@ public static class PdfReport
             Text(Margin, "File", PdfFont.Regular, 8, s_muted);
             Text(284, "Outcomes", PdfFont.Regular, 8, s_muted);
             RightText(416, "Score", PdfFont.Regular, s_muted, 8);
-            RightText(460, "Detected", PdfFont.Regular, s_muted, 8);
+            RightText(460, "Killed", PdfFont.Regular, s_muted, 8);
             RightText(501, "Survived", PdfFont.Regular, s_muted, 8);
             RightText(Right, "Uncovered", PdfFont.Regular, s_muted, 8);
             _y += 4;
@@ -240,7 +241,7 @@ public static class PdfReport
             Heading(string.Create(s_invariant, $"Undetected mutants ({total})"), level: 0);
             if (total == 0)
             {
-                Paragraph("None: the tests detected every mutant they could.", PdfFont.Regular, 9.5, s_text);
+                Paragraph("None: the tests killed every mutant.", PdfFont.Regular, 9.5, s_text);
                 return;
             }
 
@@ -453,7 +454,7 @@ public static class PdfReport
         private void RightText(double right, string text, PdfFont font, PdfColor color, double size = 9) =>
             Text(right - PdfDocument.Measure(text, font, size), text, font, size, color);
 
-        /// <summary>Every outcome as a segment as wide as its share of the mutants.</summary>
+        /// <summary>The outcomes as segments as wide as their share of the mutants.</summary>
         private void Bar(double x, double y, double width, double height, MutationScore score)
         {
             if (score.Total == 0)
@@ -462,7 +463,7 @@ public static class PdfReport
                 return;
             }
 
-            foreach ((string _, int count, string kind) in ReportFormats.Outcomes(score, all: false))
+            foreach ((string _, int count, string kind) in ReportFormats.Outcomes(score))
             {
                 double segment = width * count / score.Total;
                 if (count > 0)
@@ -487,10 +488,7 @@ public static class PdfReport
         {
             "killed" => s_good,
             "survived" => s_danger,
-            "timeout" => PdfColor.Hex(0xd4a72c),
             "nocoverage" => s_uncovered,
-            "runtime" => PdfColor.Hex(0x8250df),
-            "compile" => PdfColor.Hex(0xbc4c00),
             _ => PdfColor.Hex(0xc8ccd1),
         };
 

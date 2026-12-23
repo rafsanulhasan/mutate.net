@@ -1,0 +1,69 @@
+using Microsoft.Data.Sqlite;
+using MutateNet.Core;
+using Xunit;
+
+namespace MutateNet.Dashboard.Tests;
+
+/// <summary>What the report database keeps, and how it opens one written by an earlier version.</summary>
+public sealed class ReportStoreTests : IDisposable
+{
+    private readonly string _path = Path.Combine(Path.GetTempPath(), $"mutate-store-{Guid.NewGuid():N}.db");
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        foreach (string file in new[] { _path, _path + "-wal", _path + "-shm" })
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task Timeouts_hit_limits_and_compile_errors_are_kept_apart_from_the_total()
+    {
+        var store = new SqliteReportStore(_path);
+        await store.InitializeAsync(Token);
+        var score = new MutationScore(Killed: 6, Survived: 1, Timeout: 2, HitLimit: 3, NoCoverage: 1, CompileError: 4, RuntimeError: 0, Ignored: 5, Pending: 0);
+        await store.SaveAsync(new ReportUpload("p", "main", "", DateTimeOffset.UnixEpoch, score, "1.0.0", "{}"), Token);
+
+        ScorePoint point = Assert.Single(await store.GetHistoryAsync("p", "main", null, 10, Token));
+
+        Assert.Equal((8, 6, 1, 1), (point.Total, point.Killed, point.Survived, point.NoCoverage));
+        Assert.Equal((2, 3, 4), (point.Timeout, point.HitLimit, point.CompileError));
+        Assert.Equal(75, point.Score);
+        Assert.Equal(score, (await store.GetLatestAsync("p", "main", "", Token))!.Score);
+    }
+
+    [Fact]
+    public async Task A_database_from_before_hit_limits_opens_and_its_totals_follow_the_new_rule()
+    {
+        await using (var connection = new SqliteConnection($"Data Source={_path}"))
+        {
+            await connection.OpenAsync(Token);
+            await using SqliteCommand command = connection.CreateCommand();
+            command.CommandText = """
+                CREATE TABLE reports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, project TEXT NOT NULL, version TEXT NOT NULL, module TEXT NOT NULL,
+                    uploaded_at INTEGER NOT NULL, total INTEGER NOT NULL, killed INTEGER NOT NULL, survived INTEGER NOT NULL,
+                    timeout INTEGER NOT NULL, no_coverage INTEGER NOT NULL, compile_error INTEGER NOT NULL, runtime_error INTEGER NOT NULL,
+                    ignored INTEGER NOT NULL, pending INTEGER NOT NULL, tool_version TEXT NOT NULL, report TEXT NOT NULL);
+                INSERT INTO reports (project, version, module, uploaded_at, total, killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending, tool_version, report)
+                VALUES ('p', 'main', '', 0, 12, 3, 1, 2, 0, 6, 0, 0, 0, '0.9.0', '{"old":true}');
+                """;
+            await command.ExecuteNonQueryAsync(Token);
+        }
+
+        var store = new SqliteReportStore(_path);
+        await store.InitializeAsync(Token);
+        await store.InitializeAsync(Token);
+
+        StoredReport? report = await store.GetLatestAsync("p", "main", "", Token);
+        Assert.NotNull(report);
+        Assert.Equal("{\"old\":true}", report.Json);
+        Assert.Equal("0.9.0", report.ToolVersion);
+        Assert.Equal((4, 2, 0, 6), (report.Score.Total, report.Score.Timeout, report.Score.HitLimit, report.Score.CompileError));
+        Assert.Equal(75, report.Score.Score);
+    }
+}

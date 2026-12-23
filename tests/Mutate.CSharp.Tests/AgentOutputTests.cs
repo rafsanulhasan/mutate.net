@@ -124,6 +124,10 @@ public sealed class AgentOutputTests : IDisposable
         Assert.True(root.GetProperty("thresholds").GetProperty("passed").GetBoolean());
         Assert.Equal(4, root.GetProperty("counts").GetProperty("total").GetInt32());
         Assert.Equal(1, root.GetProperty("counts").GetProperty("noCoverage").GetInt32());
+        Assert.False(root.GetProperty("counts").TryGetProperty("timeout", out _));
+        Assert.Equal(0, root.GetProperty("notCounted").GetProperty("timeout").GetInt32());
+        Assert.Equal(0, root.GetProperty("notCounted").GetProperty("hitLimit").GetInt32());
+        Assert.Equal(0, root.GetProperty("notCounted").GetProperty("compileError").GetInt32());
         Assert.Equal("/x/mutate-report.json", root.GetProperty("reports")[0].GetString());
         JsonElement survivor = Assert.Single(root.GetProperty("survivors").EnumerateArray());
         Assert.Equal("Sub/Other.cs", survivor.GetProperty("file").GetString());

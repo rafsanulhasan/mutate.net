@@ -41,7 +41,8 @@ Timings:
   analyze           209 ms   cpu       33 ms   alloc      0.2 MB
   typecheck        1202 ms
 ...
-Mutants   46: Killed 50.0% (23) · Survived 13.0% (6) · Timeout 4.3% (2) · No coverage 17.4% (8) · Compile error 15.2% (7)
+Mutants   37: Killed 62.2% (23) · Survived 16.2% (6) · No coverage 21.6% (8)
+Not counted as mutants: Timeout 0 · Hit limit 2 · Compile error 7
 ```
 
 Each rejected mutant's reason in the reports is the first new error, such as
@@ -80,10 +81,10 @@ as the whole file is type-checked again; batching cuts the number of checks.
 
 What the samples' scores look like before and after (`--js-engine babel`, either test runner):
 
-| | Killed | Survived | Timeout | No coverage | Compile error | Score |
+| | Killed | Survived | Hit limit | No coverage | Compile error | Score |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| without the checker | 28 | 6 | 2 | 10 | 0 | 65.2% |
-| `--ts-checker` | 23 | 6 | 2 | 8 | 7 | 64.1% |
+| without the checker | 28 | 6 | 2 | 10 | 0 | 63.6% |
+| `--ts-checker` | 23 | 6 | 2 | 8 | 7 | 62.2% |
 
 The 7 rejected mutants are the five `block.removal`s of functions with a return type (killed before) and the two
 `arrow.to-undefined`s of arrows typed `boolean` and `number` (no coverage before).

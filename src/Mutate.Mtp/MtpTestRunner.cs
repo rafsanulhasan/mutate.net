@@ -450,7 +450,7 @@ public sealed class MtpTestRunner : ITestRunner
             host.Page.ActiveMutant = 0;
             if (host.Page.HitLimitReached)
             {
-                return new MutantRunResult(MutantStatus.Timeout, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
+                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
             }
 
             // Tests run in parallel, so which of several failures came first is chance: name the first by name.
@@ -497,7 +497,7 @@ public sealed class MtpTestRunner : ITestRunner
             keep = freshHost;
             // The exception the hit limit threw can take the host down (on a thread of the code's own, say).
             return host.Page.HitLimitReached
-                ? new MutantRunResult(MutantStatus.Timeout, null, TimeSpan.Zero, MutantRunResult.HitLimitReason(hitLimit))
+                ? new MutantRunResult(MutantStatus.HitLimit, null, TimeSpan.Zero, MutantRunResult.HitLimitReason(hitLimit))
                 : new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
         }
         finally

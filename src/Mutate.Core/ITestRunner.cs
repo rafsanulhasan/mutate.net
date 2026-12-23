@@ -19,7 +19,7 @@ public interface ITestRunner : IAsyncDisposable
     /// <summary>
     /// Like <see cref="RunMutantAsync(int, IReadOnlyList{string}, TimeSpan, bool, CancellationToken)"/>, with a hit
     /// limit: once the active mutant's code is reached more than <paramref name="hitLimit"/> times, the run stops and
-    /// the mutant is a <see cref="MutantStatus.Timeout"/> at once, without waiting for <paramref name="timeout"/>
+    /// the mutant is a <see cref="MutantStatus.HitLimit"/> at once, without waiting for <paramref name="timeout"/>
     /// (a mutant that makes a loop endless). 0 means no limit. Runners that cannot count hits ignore it.
     /// </summary>
     Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>

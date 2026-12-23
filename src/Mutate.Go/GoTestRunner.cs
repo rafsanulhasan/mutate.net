@@ -166,7 +166,7 @@ public sealed partial class GoTestRunner : ITestRunner
 
             if (hitLimit > 0 && run.ExitCode == HitLimitExitCode && (run.Error + run.Output).Contains("mutate.net: hit limit reached", StringComparison.Ordinal))
             {
-                return new MutantRunResult(MutantStatus.Timeout, null, total, MutantRunResult.HitLimitReason(hitLimit));
+                return new MutantRunResult(MutantStatus.HitLimit, null, total, MutantRunResult.HitLimitReason(hitLimit));
             }
 
             if (run.ExitCode != 0)

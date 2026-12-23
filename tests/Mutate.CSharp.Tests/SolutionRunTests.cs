@@ -116,7 +116,7 @@ public sealed class SolutionRunTests(SolutionSample sample) : IClassFixture<Solu
         Mutant[] all = [.. report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))];
         // Ids are unique across the solution: the test hosts load both mutated assemblies at once.
         Assert.Equal(all.Length, all.Select(m => m.Id).Distinct().Count());
-        Assert.Equal(report.Score.Total, all.Length);
+        Assert.Equal(report.Score.Total + report.Score.NotCounted, all.Length);
         // Perimeter is tested only by Shop.Tests, which covers both projects.
         Assert.Contains(MutantsOf(report, "Geometry"), m => m.OriginalText == "width + height" && m.Status == MutantStatus.Killed);
         // Label's "price > 100" has no test at the boundary.

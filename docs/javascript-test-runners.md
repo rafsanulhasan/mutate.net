@@ -56,8 +56,9 @@ CLI's own setup and have not been tried; `--test-command "npx ng test --watch=fa
 - **Karma:** only the first browser of the config is used. With a framework other than Jasmine or Mocha, every mutant
   that is reached runs all tests.
 - **Tap:** a test file is one test, so a mutant runs whole files, and static mutants are not marked as such.
-- **Command:** no coverage, so every mutant runs the whole command and none is reported as `NoCoverage`. There is
-  no hit limit either: an endless loop runs into the time limit. Use it only when no other runner fits.
+- **Command:** no coverage, so every mutant runs the whole command and none is reported as `NoCoverage`.
+  An endless loop stops at the hit limit when the command runs the code in Node.js 20.16, 22.3 or later (Vitest, Jest,
+  Mocha, a plain script); in a browser, or in an older Node.js, it runs into the time limit. Use this runner only when no other fits.
 - **Workspaces:** a package of a monorepo that imports another workspace package by name gets the original of that
   package, not the mutated copy. Run mutate.net on each package.
 - **Old versions:** Mocha before 8.2, Jasmine before 4 and Cucumber before 9 have not been tried or do not work; the

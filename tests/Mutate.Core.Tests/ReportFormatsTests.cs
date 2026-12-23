@@ -68,18 +68,18 @@ public sealed class ReportFormatsTests
     }
 
     [Fact]
-    public void Markdown_shows_every_outcome_as_a_count_and_a_share_of_all_mutants()
+    public void Markdown_shows_every_outcome_as_a_count_and_a_share_and_lists_the_rest_apart()
     {
         string markdown = ReportFormats.Markdown(Report([.. Mixed(), M(5, 6, MutantStatus.CompileError), M(6, 6, MutantStatus.Ignored), M(7, 6, MutantStatus.Timeout), M(8, 6, MutantStatus.RuntimeError)]));
 
-        Assert.Contains("| Killed | 2 | 25.0% |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Survived | 1 | 12.5% |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Timeout | 1 | 12.5% |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| No coverage | 1 | 12.5% |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Runtime error | 1 | 12.5% |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Compile error | 1 | 12.5% |", markdown, StringComparison.Ordinal);
-        Assert.Contains("| Ignored | 1 | 12.5% |", markdown, StringComparison.Ordinal);
-        Assert.Contains("covered code 75.0%", markdown, StringComparison.Ordinal);
+        Assert.Contains("| Killed | 2 | 50.0% |", markdown, StringComparison.Ordinal);
+        Assert.Contains("| Survived | 1 | 25.0% |", markdown, StringComparison.Ordinal);
+        Assert.Contains("| Timeout | 1 |", markdown, StringComparison.Ordinal);
+        Assert.Contains("| No coverage | 1 | 25.0% |", markdown, StringComparison.Ordinal);
+        Assert.Contains("| Runtime error | 1 |", markdown, StringComparison.Ordinal);
+        Assert.Contains("| Compile error | 1 |", markdown, StringComparison.Ordinal);
+        Assert.Contains("| Ignored | 1 |", markdown, StringComparison.Ordinal);
+        Assert.Contains("covered code 66.7%", markdown, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -109,7 +109,8 @@ public sealed class ReportFormatsTests
     {
         MutationScore score = Report([.. Mixed(), M(5, 6, MutantStatus.CompileError)]).Score;
 
-        Assert.Equal("Killed 40.0% (2) · Survived 20.0% (1) · Timeout 0% · No coverage 20.0% (1) · Compile error 20.0% (1)", ReportFormats.Breakdown(score));
+        Assert.Equal("Killed 50.0% (2) · Survived 25.0% (1) · No coverage 25.0% (1)", ReportFormats.Breakdown(score));
+        Assert.Equal("Timeout 0 · Hit limit 0 · Compile error 1", ReportFormats.NotCountedLine(score));
     }
 
     [Fact]
@@ -133,7 +134,7 @@ public sealed class ReportFormatsTests
 
         Assert.Contains("<span class=\"bar\" role=\"img\" aria-label=\"Killed 50.0% (2), Survived 25.0% (1), No coverage 25.0% (1)\"><span class=\"seg killed\" style=\"flex-grow:2\" title=\"Killed: 2 (50.0%)\"></span>", html, StringComparison.Ordinal);
         Assert.DoesNotContain("seg timeout", html, StringComparison.Ordinal);
-        Assert.Contains("<li><i class=\"sw timeout\"></i>Timeout <b>0%</b> <span class=\"n\">0</span></li>", html, StringComparison.Ordinal);
+        Assert.Contains("<li><i class=\"sw timeout\"></i>Timeout <b>0</b></li>", html, StringComparison.Ordinal);
         Assert.Contains("<li><i class=\"sw survived\"></i>Survived <b>25.0%</b> <span class=\"n\">1</span></li>", html, StringComparison.Ordinal);
         Assert.Contains("<span class=\"bar mini\" role=\"img\"", html, StringComparison.Ordinal);
         Assert.Contains("2 killed (50.0%) &#183; 1 survived (25.0%) &#183; 1 no coverage (25.0%) &#183; 4 total", html, StringComparison.Ordinal);
@@ -223,7 +224,7 @@ public sealed class ReportFormatsTests
         Mutant noCoverage = M(3, 3, MutantStatus.NoCoverage);
         noCoverage.StatusReason = "No test reaches it.";
         MutationReport report = Report(killed, survived, noCoverage, M(4, 3, MutantStatus.CompileError), M(5, 3, MutantStatus.RuntimeError),
-            M(6, 3, MutantStatus.Timeout), M(7, 3, MutantStatus.Ignored), M(8, 3, MutantStatus.Pending));
+            M(6, 3, MutantStatus.Timeout), M(7, 3, MutantStatus.Ignored), M(8, 3, MutantStatus.Pending), M(9, 3, MutantStatus.HitLimit));
 
         using var json = System.Text.Json.JsonDocument.Parse(
             StrykerReport.Create(report, new MutationThresholds(85, 65, 50), (_, path) => path == "src/Calc.cs" ? "class Calc {}\n" : null).ToJson());
@@ -242,7 +243,7 @@ public sealed class ReportFormatsTests
         Assert.Equal("class Calc {}\n", file.GetProperty("source").GetString());
         var mutants = file.GetProperty("mutants").EnumerateArray().ToList();
         Assert.Equal(
-            ["Killed", "Survived", "NoCoverage", "CompileError", "RuntimeError", "Timeout", "Ignored", "Pending"],
+            ["Killed", "Survived", "NoCoverage", "CompileError", "RuntimeError", "Timeout", "Ignored", "Pending", "Timeout"],
             mutants.Select(m => m.GetProperty("status").GetString()));
 
         var first = mutants[0];

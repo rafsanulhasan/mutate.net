@@ -16,9 +16,15 @@ export const RUNTIME_NAME = '__mutate$';
 /**
  * The runtime switch, prepended to every instrumented file. It is shared through globalThis so every module in a
  * worker sees the same active mutant; the Vitest setup file sets it before each test file runs.
+ *
+ * When nothing has set it (the command runner), it takes the active mutant from the environment. With MUTATE_COUNTS
+ * naming a folder it also counts: without MUTATE_HIT_LIMIT how often each mutant is reached, as "id count " at each
+ * power of two from 8 on, so a process that is killed loses less than half; with it the active mutant's hits, and past
+ * the limit it leaves a file named "limit" there and throws. getBuiltinModule (Node.js 20.16 and 22.3 on) needs no
+ * import a bundler could trip over; without it, or in a browser, nothing is counted and nothing is stopped.
  */
 export const RUNTIME_PRELUDE =
-  `var ${RUNTIME_NAME} = (globalThis.__mutate$ ??= (() => { const s = { active: Number(globalThis.process?.env?.MUTATE_ACTIVE_MUTANT ?? 0) || 0, capture: false, hits: new Set(), is(id) { if (s.capture) s.hits.add(id); return id === s.active; } }; return s; })());\n`;
+  "var __mutate$ = (globalThis.__mutate$ ??= (() => { const p = globalThis.process, e = p?.env ?? {}, number = (v) => Number(v ?? 0) || 0, limit = number(e.MUTATE_HIT_LIMIT), folder = e.MUTATE_COUNTS, counts = new Map(); let fs = folder ? p.getBuiltinModule?.('fs') : undefined; const file = p?.pid + '-' + p?.hrtime?.().join('-'), write = (name, text) => { try { fs.appendFileSync(folder + '/' + name, text); return true; } catch { fs = undefined; return false; } }; const s = { active: number(e.MUTATE_ACTIVE_MUTANT), is(id) { if (fs && (limit === 0 || id === s.active)) { const n = (counts.get(id) ?? 0) + 1; counts.set(id, n); if (limit === 0) { if (n > 7 && (n & (n - 1)) === 0) write(file, id + ' ' + n + ' '); } else if (n > limit && write('limit', '')) throw new Error('mutate.net: the active mutant ran more often than its hit limit allows (likely an endless loop).'); } return id === s.active; } }; return s; })());\n";
 
 const SUPPRESS = /^\s*mutate-disable-next-line(?:\s+([^-]*?))?\s*(?:--.*)?$/;
 
