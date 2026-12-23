@@ -146,15 +146,20 @@ public sealed class PropertyTestInputsUnitTests : IDisposable
     [Fact]
     public void A_library_finds_what_it_refers_to_beside_it()
     {
-        // The value of an attribute can only be read with the assembly that declares its type.
-        string shared = Path.Combine(Directory.CreateDirectory(Path.Combine(_root, "sub")).FullName, "Shared.dll");
-        StandIns.Compile(shared, "namespace Shared { public enum Kind : byte { Some } public class MarkAttribute : System.Attribute { public MarkAttribute(Kind kind) { } } }", runtimeCore: true);
-        string library = Path.Combine(_root, "sub", "CsCheck.dll");
-        StandIns.Compile(library, PropertyLibraries.CsCheck.Replace("public static class Check", "[Shared.Mark(Shared.Kind.Some)] public static class Check", StringComparison.Ordinal), runtimeCore: true, references: shared);
+        // Writing the default value of a parameter takes the assembly that declares its type.
+        string directory = Directory.CreateDirectory(Path.Combine(_root, "sub")).FullName;
+        string shared = Path.Combine(directory, "Shared.dll");
+        StandIns.Compile(shared, "namespace Shared { public enum Kind : byte { None, Some } }", runtimeCore: true);
+        string source = PropertyLibraries.CsCheck.Replace("public static class Check", "public static class Other { public static void Of(Shared.Kind kind = Shared.Kind.Some) { } } public static class Check", StringComparison.Ordinal);
+        string library = Path.Combine(directory, "CsCheck.dll");
+        StandIns.Compile(library, source, runtimeCore: true, references: shared);
+        byte[] original = File.ReadAllBytes(library);
 
-        Assert.Equal(["CsCheck"], PropertyTestInputs.Fix(Path.Combine(_root, "sub"), 0).Fixed);
+        Assert.Equal(["CsCheck"], PropertyTestInputs.Fix(directory, 0).Fixed);
+
+        File.WriteAllBytes(library, original);
         File.Delete(shared);
-        StandIns.Compile(library, PropertyLibraries.CsCheck, runtimeCore: true);
-        Assert.Equal(["CsCheck"], PropertyTestInputs.Fix(Path.Combine(_root, "sub"), 0).Fixed);
+        Assert.Equal(["CsCheck"], PropertyTestInputs.Fix(directory, 0).Unsupported);
+        Assert.Equal(original, File.ReadAllBytes(library));
     }
 }

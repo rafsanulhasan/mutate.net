@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using MutateNet.Testing;
 
 namespace MutateNet.Mtp.Tests;
@@ -264,29 +263,14 @@ public sealed class TestProjectsUnitTests : IDisposable
     [Fact]
     public async Task A_build_given_up_leaves_no_process_behind()
     {
-        string program = "FakeTestApp" + (OperatingSystem.IsWindows() ? ".exe" : "");
-        foreach (string file in (string[])[program, "FakeTestApp.dll", "FakeTestApp.runtimeconfig.json", "FakeTestApp.deps.json", "Microsoft.Testing.Platform.dll"])
-        {
-            File.Copy(Path.Combine(AppContext.BaseDirectory, file), PathOf(file));
-        }
-
-        Write("starts-child");
+        using var dotnet = new FakeParent();
         using var cancel = new CancellationTokenSource();
-        Task<(int, string)> build = TestProjects.BuildSolutionAsync(PathOf(program), "a.sln", s_release, null, cancel.Token);
-        while (!File.Exists(PathOf("processes")))
-        {
-            Assert.False(build.IsCompleted);
-            await Task.Delay(20, Token);
-        }
-
-        int[] ids = [.. (await File.ReadAllTextAsync(PathOf("processes"), Token)).Split(' ').Select(int.Parse)];
-        using Process parent = Process.GetProcessById(ids[0]);
-        using Process child = Process.GetProcessById(ids[1]);
+        Task<(int, string)> build = TestProjects.BuildSolutionAsync(dotnet.FilePath, "a.sln", s_release, null, cancel.Token);
+        dotnet.WaitForChild();
         await cancel.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => build.WaitAsync(TimeSpan.FromSeconds(30), Token));
-        Assert.True(parent.WaitForExit(20_000));
-        Assert.True(child.WaitForExit(20_000));
+        dotnet.AssertEnded();
     }
 
     [Fact]

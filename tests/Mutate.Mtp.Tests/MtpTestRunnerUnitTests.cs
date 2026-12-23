@@ -1128,4 +1128,40 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         // Every place is there again, and no more.
         Assert.Equal((Lanes * Rounds) + Lanes, runner.HostsStarted);
     }
+
+    [Fact]
+    public async Task A_host_that_was_warmed_up_and_crashed_leaves_its_place()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a")) { Configure = h => h.BeforeRun = host => host.ProcessId == 101 ? throw new HostFailedException("gone") : Task.CompletedTask };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.WarmUpAsync(Token);
+
+        Assert.Equal(MutantStatus.RuntimeError, (await runner.RunMutantAsync(1, ["a"], s_long, Token)).Status);
+
+        Assert.Equal(MutantStatus.Survived, (await runner.RunMutantAsync(1, ["a"], s_long, Token).WaitAsync(TimeSpan.FromSeconds(30), Token)).Status);
+    }
+
+    [Fact]
+    public async Task Warming_up_and_disposing_on_several_threads_at_once_happens_once()
+    {
+        const int Lanes = 4;
+        using var together = new Barrier(Lanes);
+        var starts = new TaskCompletionSource();
+        var platforms = new FakePlatforms(new FakeTest("a")) { StartsAfter = starts.Task };
+        MtpTestRunner runner = NewRunner(Options(concurrency: 2), platforms);
+
+        Task AtOnceAsync(Func<Task> what) => Task.WhenAll(Enumerable.Range(0, Lanes).Select(_ => Task.Factory.StartNew(() =>
+        {
+            Assert.True(together.SignalAndWait(TimeSpan.FromSeconds(30)));
+            what().GetAwaiter().GetResult();
+        }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        Task warm = AtOnceAsync(() => runner.WarmUpAsync(Token));
+        starts.SetResult();
+        await warm;
+        Assert.Equal(2, runner.HostsStarted);
+
+        await AtOnceAsync(() => runner.DisposeAsync().AsTask());
+        Assert.Equal([1, 1], platforms.Hosts.Select(h => h.Disposals));
+    }
 }

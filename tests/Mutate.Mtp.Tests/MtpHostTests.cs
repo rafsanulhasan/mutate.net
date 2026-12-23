@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using MutateNet.Testing;
 
 namespace MutateNet.Mtp.Tests;
@@ -157,6 +158,18 @@ public sealed class MtpHostTests : IDisposable
     }
 
     [Fact]
+    public async Task A_busy_host_ends_when_it_is_disposed()
+    {
+        MtpHost host = await StartAsync();
+        using Process process = Process.GetProcessById(host.ProcessId);
+        await host.RunAsync(["a-fails", "ignores-cancel"], stopAtFirstFailure: true, s_long, Token);
+
+        await host.DisposeAsync();
+
+        Assert.True(process.WaitForExit(20_000));
+    }
+
+    [Fact]
     public async Task A_crash_fails_the_run_and_every_later_request()
     {
         await using MtpHost host = await StartAsync();
@@ -217,6 +230,21 @@ public sealed class MtpHostTests : IDisposable
         Assert.StartsWith($"The test application {Application} did not start in server mode: ", ex.Message, StringComparison.Ordinal);
         Assert.NotNull(ex.InnerException);
         Assert.Throws<ObjectDisposedException>(() => page.ActiveMutant);
+        // It would go on for a minute.
+        AssertEnded(int.Parse(await File.ReadAllTextAsync(Path.Combine(_root, "process"), Token), CultureInfo.InvariantCulture));
+    }
+
+    private static void AssertEnded(int processId)
+    {
+        try
+        {
+            using Process process = Process.GetProcessById(processId);
+            Assert.True(process.WaitForExit(20_000));
+        }
+        catch (ArgumentException)
+        {
+            // Gone already.
+        }
     }
 
     [Fact]
@@ -246,5 +274,12 @@ public sealed class MtpHostTests : IDisposable
         Assert.True(platforms.HasVsTestHost(Application));
         Assert.False(platforms.IsVsTestProject(Application));
         await Assert.ThrowsAsync<HostFailedException>(() => platforms.StartVsTestAsync(Application, NewPage(), new(), Token));
+
+        // The program stands in for testhost.dll too.
+        File.Copy(Application, Path.Combine(_root, "testhost.dll"), overwrite: true);
+        await File.WriteAllTextAsync(Path.Combine(_root, "speaks-vstest"), "", Token);
+        await File.WriteAllTextAsync(Path.Combine(_root, "Fake.TestAdapter.dll"), "", Token);
+        await using TestHost vsTest = await platforms.StartVsTestAsync(Application, NewPage(), new(), Token);
+        Assert.IsType<VsTestHost>(vsTest);
     }
 }

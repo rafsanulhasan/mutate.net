@@ -130,6 +130,23 @@ public sealed class VsTestHostTests
     }
 
     [Fact]
+    public async Task A_host_that_does_not_connect_takes_its_children_with_it()
+    {
+        using var app = new FakeParent();
+        await using var fake = new FakeVsTestHost();
+        Process Launch(int port)
+        {
+            Process started = Process.Start(new ProcessStartInfo(app.FilePath) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+            app.WaitForChild();
+            return started;
+        }
+
+        await Assert.ThrowsAsync<HostFailedException>(() => VsTestHost.StartAsync(fake.Application, fake.Page, fake.TestCases, Launch, TimeSpan.FromMilliseconds(100), Token));
+
+        app.AssertEnded();
+    }
+
+    [Fact]
     public async Task A_host_that_ends_at_once_is_explained_by_the_end_of_what_it_wrote()
     {
         string[] lines = [.. Enumerable.Range(1, 25).Select(i => $"line {i}")];

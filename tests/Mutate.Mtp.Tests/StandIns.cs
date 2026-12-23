@@ -24,7 +24,13 @@ internal static class StandIns
         using var image = new MemoryStream();
         Assert.Empty(compilation.Emit(image).Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
         image.Position = 0;
-        using ModuleDefinition module = ModuleDefinition.ReadModule(image);
+        using var resolver = new DefaultAssemblyResolver();
+        foreach (string reference in references)
+        {
+            resolver.AddSearchDirectory(Path.GetDirectoryName(reference));
+        }
+
+        using ModuleDefinition module = ModuleDefinition.ReadModule(image, new ReaderParameters { AssemblyResolver = resolver });
         module.Attributes |= ModuleAttributes.StrongNameSigned;
         if (!runtimeCore)
         {
