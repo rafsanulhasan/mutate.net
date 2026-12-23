@@ -172,26 +172,23 @@ internal static partial class ArchitectureEngine
                 return ($"{declaration.Text} /* {shown} is not readonly */", $"has a field that is not readonly ({shown})", t => t.Fields.First(f => f.Name == field).IsInitOnly = false);
             });
 
-            if (enabled(ArchitectureMutators.RemoveAttribute))
+            foreach (IGrouping<string, TypeDefinition> carriers in _model.Types
+                .SelectMany(t => t.CustomAttributes.Select(a => (Type: t, Name: a.AttributeType.FullName)).DistinctBy(a => a.Name))
+                .Where(a => !a.Name.StartsWith("System.", StringComparison.Ordinal) && !a.Name.StartsWith("Microsoft.CodeAnalysis.", StringComparison.Ordinal))
+                .GroupBy(a => a.Name, a => a.Type).Where(g => g.Count() > 1))
             {
-                foreach (IGrouping<string, TypeDefinition> carriers in _model.Types
-                    .SelectMany(t => t.CustomAttributes.Select(a => (Type: t, Name: a.AttributeType.FullName)).DistinctBy(a => a.Name))
-                    .Where(a => !a.Name.StartsWith("System.", StringComparison.Ordinal) && !a.Name.StartsWith("Microsoft.CodeAnalysis.", StringComparison.Ordinal))
-                    .GroupBy(a => a.Name, a => a.Type).Where(g => g.Count() > 1))
-                {
-                    string attribute = carriers.Key;
-                    string shown = attribute[(attribute.LastIndexOfAny(['.', '/']) + 1)..];
-                    shown = shown.EndsWith("Attribute", StringComparison.Ordinal) ? shown[..^"Attribute".Length] : shown;
-                    HashSet<TypeDefinition> set = [.. carriers];
-                    Each(ArchitectureMutators.RemoveAttribute, set.Contains, t => t.Namespace, (_, declaration) =>
-                        ($"/* without [{shown}] */ {declaration.Text}", $"has lost its [{shown}] attribute", t =>
+                string attribute = carriers.Key;
+                string shown = attribute[(attribute.LastIndexOfAny(['.', '/']) + 1)..];
+                shown = shown.EndsWith("Attribute", StringComparison.Ordinal) ? shown[..^"Attribute".Length] : shown;
+                HashSet<TypeDefinition> set = [.. carriers];
+                Each(ArchitectureMutators.RemoveAttribute, set.Contains, t => t.Namespace, (_, declaration) =>
+                    ($"/* without [{shown}] */ {declaration.Text}", $"has lost its [{shown}] attribute", t =>
+                    {
+                        foreach (CustomAttribute removed in t.CustomAttributes.Where(a => a.AttributeType.FullName == attribute).ToArray())
                         {
-                            foreach (CustomAttribute removed in t.CustomAttributes.Where(a => a.AttributeType.FullName == attribute).ToArray())
-                            {
-                                t.CustomAttributes.Remove(removed);
-                            }
-                        }));
-                }
+                            t.CustomAttributes.Remove(removed);
+                        }
+                    }));
             }
         }
 
@@ -236,7 +233,7 @@ internal static partial class ArchitectureEngine
                 }
             }
 
-            foreach ((string user, SortedSet<string> layers) in uses.OrderBy(u => u.Key, StringComparer.Ordinal))
+            foreach ((string user, SortedSet<string> layers) in uses)
             {
                 foreach (string layer in layers)
                 {
@@ -255,7 +252,7 @@ internal static partial class ArchitectureEngine
 
                 if (enabled(ArchitectureMutators.PeerDependency))
                 {
-                    foreach (string peer in uses.Keys.Where(p => p != user && !Nested(user, p) && uses[p].Overlaps(layers)).Order(StringComparer.Ordinal))
+                    foreach (string peer in uses.Keys.Where(p => p != user && !Nested(user, p) && uses[p].Overlaps(layers)))
                     {
                         if (!Reaches(uses, user, peer) && !Reaches(uses, peer, user))
                         {
@@ -269,7 +266,7 @@ internal static partial class ArchitectureEngine
         /// <summary>Whether <paramref name="from"/> uses <paramref name="to"/>, directly or through other namespaces.</summary>
         private static bool Reaches(Dictionary<string, SortedSet<string>> uses, string from, string to)
         {
-            var seen = new HashSet<string>(StringComparer.Ordinal) { from };
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             var queue = new Queue<string>([from]);
             while (queue.TryDequeue(out string? space))
             {
@@ -395,20 +392,14 @@ internal static partial class ArchitectureEngine
             return declaration;
         }
 
-        private Declaration? Declare(MemberDeclarationSyntax node)
+        private Declaration Declare(MemberDeclarationSyntax node)
         {
             (SyntaxToken keyword, SyntaxToken identifier) = node switch
             {
                 TypeDeclarationSyntax type => (type.Keyword, type.Identifier),
                 EnumDeclarationSyntax type => (type.EnumKeyword, type.Identifier),
-                DelegateDeclarationSyntax type => (type.DelegateKeyword, type.Identifier),
-                _ => default,
+                _ => (((DelegateDeclarationSyntax)node).DelegateKeyword, ((DelegateDeclarationSyntax)node).Identifier),
             };
-            if (identifier.IsKind(SyntaxKind.None))
-            {
-                return null;
-            }
-
             int start = node.Modifiers.Count > 0 ? node.Modifiers[0].SpanStart : keyword.SpanStart;
             return new Declaration(node, files.RelativePath(node.SyntaxTree), Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(start, identifier.Span.End));
         }
@@ -463,7 +454,7 @@ internal static partial class ArchitectureEngine
         private static string PropertyOf(string field) => field.StartsWith('<') && field.IndexOf('>', StringComparison.Ordinal) is int end and > 1 ? field[1..end] : field;
 
         private static string ReplaceWord(string text, string word, string replacement) =>
-            Regex.Replace(text, $@"\b{Regex.Escape(word)}\b", replacement.Replace("$", "$$", StringComparison.Ordinal), RegexOptions.CultureInvariant);
+            Regex.Replace(text, $@"\b{Regex.Escape(word)}\b", replacement, RegexOptions.CultureInvariant);
 
         private static string WithoutWord(string text, string word) => Regex.Replace(text, $@"\b{word}\s+", "", RegexOptions.CultureInvariant);
     }
@@ -506,12 +497,11 @@ internal static partial class ArchitectureEngine
                 resolver.AddSearchDirectory(directory);
             }
 
-            using var peIn = new MemoryStream(assembly, writable: false);
-            using MemoryStream? pdbIn = symbols is null ? null : new MemoryStream(symbols, writable: false);
+            using var peIn = new MemoryStream(assembly);
+            using MemoryStream? pdbIn = symbols is null ? null : new MemoryStream(symbols);
             using ModuleDefinition module = ModuleDefinition.ReadModule(peIn, new ReaderParameters
             {
                 ReadingMode = ReadingMode.Immediate,
-                InMemory = true,
                 ReadSymbols = pdbIn is not null,
                 SymbolReaderProvider = pdbIn is null ? null : new PortablePdbReaderProvider(),
                 SymbolStream = pdbIn,
