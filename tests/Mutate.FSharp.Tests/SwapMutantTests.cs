@@ -600,4 +600,21 @@ public sealed class SwapMutantTests
             linq.firstordefault-to-lastordefault: q.FirstOrDefault 5 -> q.LastOrDefault 5
             """,
             "linq.*");
+
+    [Fact]
+    public void A_function_swaps_with_its_type_arguments_and_module() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a xs = List.head<int> xs
+            let b (x: float) = Operators.floor x
+            let c (x: float) = Microsoft.FSharp.Core.Operators.ceil x
+            let d (x: float) = floor x
+            """,
+            """
+            math.floor-to-ceiling: Operators.floor -> Operators.ceil
+            math.ceiling-to-floor: Microsoft.FSharp.Core.Operators.ceil -> Microsoft.FSharp.Core.Operators.floor
+            math.floor-to-ceiling: floor -> ceil
+            """,
+            "linq.*", "math.*");
 }

@@ -181,6 +181,27 @@ public sealed class SchemataTests
             "bit.*");
 
     [Fact]
+    public void A_switch_and_its_branches_start_with_their_first_character_and_end_before_the_next() =>
+        WithPlaced(
+            "module M\nlet f a b = a ^^^ b, a &&& b\n",
+            (path, placed) =>
+            {
+                int line = "module M\n".Length;
+                PlacedMutant[] mutants = [.. Assert.Single(placed).Value.Placed.OrderBy(p => p.Id)];
+                int[] Blamed(int at) => [.. FSharpLanguageModule.Blame([new CompilerError(path, 2, at - line + 1, "FS0001: no")], placed, new Dictionary<int, string>()).Keys.Order()];
+
+                Assert.Equal([1, 2, 3], mutants.Select(m => m.Id));
+                Assert.Equal([1, 2], Blamed(mutants[0].SiteStart));
+                Assert.Equal([1, 2], Blamed(mutants[0].SiteEnd - 1));
+                Assert.Equal([1, 2, 3], Blamed(mutants[0].SiteEnd));
+                Assert.Equal([1, 2], Blamed(mutants[1].CodeStart - 1));
+                Assert.Equal([2], Blamed(mutants[1].CodeStart));
+                Assert.Equal([2], Blamed(mutants[1].CodeEnd - 1));
+                Assert.Equal([1, 2], Blamed(mutants[1].CodeEnd));
+            },
+            "bit.*");
+
+    [Fact]
     public void Skipped_mutants_and_other_files_are_not_blamed_and_the_first_error_counts() =>
         WithPlaced(
             "module M\nlet f a b = a + b\nlet g a b = a - b\n",
@@ -302,6 +323,31 @@ public sealed class SchemataTests
         (string text, _) = FSharpSchemata.Place("\n ab", [(Candidate(2, 4, "x\n y"), 1)]);
 
         Assert.Equal($"\n (if {Is} 1 then\n      x\n      y\n  else\n      ab)", text);
+    }
+
+    [Fact]
+    public void One_replacement_over_lines_puts_the_others_on_lines_too()
+    {
+        (string text, _) = FSharpSchemata.Place("ab", [(Candidate(0, 2), 1), (Candidate(0, 2, "y\nz"), 2)]);
+
+        Assert.Equal($"(if {Is} 1 then\n     x\n elif {Is} 2 then\n     y\n     z\n else\n     ab)", text);
+    }
+
+    [Fact]
+    public void The_column_of_a_switch_counts_from_its_own_line()
+    {
+        (string text, _) = FSharpSchemata.Place("a\nb\nc", [(Candidate(0, 1), 1), (Candidate(2, 5, "y"), 2)]);
+
+        Assert.Equal($"(if {Is} 1 then x else a)\n(if {Is} 2 then\n     y\n else\n     b\n     c)", text);
+    }
+
+    [Fact]
+    public void Neighbours_inside_of_a_switch_stay_inside()
+    {
+        (string text, List<PlacedMutant> placed) = FSharpSchemata.Place("abc", [(Candidate(0, 3), 1), (Candidate(0, 1, "y"), 2), (Candidate(1, 2, "z"), 3)]);
+
+        Assert.Equal($"(if {Is} 1 then x else (if {Is} 2 then y else a)(if {Is} 3 then z else b)c)", text);
+        Assert.Equal((0, text.Length), placed.Where(p => p.Id == 1).Select(p => (p.SiteStart, p.SiteEnd)).Single());
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MutateNet.Core;
 using MutateNet.Testing;
 
@@ -47,14 +48,14 @@ public sealed class CompilerCommandTests : IDisposable
     {
         _project.Properties["DotnetFscCompilerPath"] = $" \"{_project.Compiler}\" ";
         _project.Properties.Remove("DOTNET_HOST_PATH");
-        _project.Properties.Remove("TargetFileName");
+        _project.Properties["TargetFileName"] = "Other.dll";
         _project.Dotnet.Answer(new FakeAnswer { Output = "Welcome!\n" + _project.Json("A.fs") });
 
         CompilerCommand command = await ReadAsync();
 
         Assert.Equal(_project.Compiler, command.Compiler);
         Assert.Equal(_project.Dotnet.FilePath, command.Dotnet);
-        Assert.Equal("Calc.dll", command.TargetFileName);
+        Assert.Equal("Other.dll", command.TargetFileName);
     }
 
     [Fact]
@@ -90,6 +91,18 @@ public sealed class CompilerCommandTests : IDisposable
             new FakeAnswer { WhenArgument = "msbuild", Output = _project.Json("A.fs") });
 
         Assert.Equal([_project.PathOf("A.fs")], (await ReadAsync()).Sources);
+    }
+
+    [Fact]
+    public async Task An_answer_without_items_builds_the_project()
+    {
+        _project.Dotnet.Answer(
+            new FakeAnswer { WhenArgument = "msbuild", Times = 1, Output = JsonSerializer.Serialize(new { _project.Properties }) },
+            new FakeAnswer { WhenArgument = "build" },
+            new FakeAnswer { WhenArgument = "msbuild", Output = _project.Json("A.fs") });
+
+        Assert.Equal([_project.PathOf("A.fs")], (await ReadAsync()).Sources);
+        Assert.Equal(3, _project.Dotnet.Calls.Count);
     }
 
     [Fact]
@@ -150,7 +163,7 @@ public sealed class CompilerCommandTests : IDisposable
     {
         _project.Fsc.Answer(new FakeAnswer { Output = "compiled", ExitCode = 4 });
         _project.Answer(
-            "-o:obj/Calc.dll", "--out:obj/Calc.dll", "--refout:ref/Calc.dll", "--refonly", "--doc:Calc.xml", "--pdb:Calc.pdb", "--warnaserror+:3239", "--warnaserror",
+            "-o:obj/Calc.dll", "--out:obj/Calc.dll", "--refout:ref/Calc.dll", "--refonly", "--refonly+", "--doc:Calc.xml", "--pdb:Calc.pdb", "--warnaserror+:3239", "--warnaserror",
             "-g", "--define:A B", "--quoted:\"a b\"", "A.fs", "B.fs", "C D.fs");
         CompilerCommand command = await ReadAsync();
         string response = _project.PathOf("work", "new", "fsc.rsp");

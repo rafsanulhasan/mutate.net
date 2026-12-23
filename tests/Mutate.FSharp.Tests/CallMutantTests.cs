@@ -472,4 +472,106 @@ public sealed class CallMutantTests
             string.to-empty: "p" -> ""
             """,
             "string.*");
+
+    [Fact]
+    public void Named_and_curried_arguments_of_functions_and_methods_are_still_code() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System.Linq
+            open System.Linq.Expressions
+            let use' (e: Expression, n: int) = n
+            let a = use'(null, 1 + 2)
+            let b (q: IQueryable<int>) = q.Aggregate(0, fun a x -> a + x)
+            let c (s: seq<int>) = s.Aggregate(0, fun a x -> a + x)
+            """,
+            """
+            arith.plus-to-minus: 1 + 2 -> 1 - 2 as (1) - (2) [once]
+            number.to-zero: 1 -> 0 [once]
+            number.to-zero: 2 -> 0 [once]
+            number.zero-to-one: 0 -> 1
+            arith.plus-to-minus: a + x -> a - x as (a) - (x)
+            """,
+            "arith.*", "number.*");
+
+    [Fact]
+    public void A_provider_is_dropped_wherever_it_stands() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System
+            let a (x: int) (c: IFormatProvider) = x.ToString c
+            let b (x: int) (c: IFormatProvider) = x.ToString(provider = c, format = "N0")
+            let c (c: IFormatProvider) = String.Format(c, "{0}{1}{2}{3}", 1, 2, 3, 4)
+            let d (x: int) (c: IFormatProvider) = x.ToString("N0", c)
+            """,
+            """
+            culture.remove-provider: x.ToString(provider = c, format = "N0") -> x.ToString(format = "N0")
+            culture.remove-provider: String.Format(c, "{0}{1}{2}{3}", 1, 2, 3, 4) -> String.Format("{0}{1}{2}{3}", 1, 2, 3, 4)
+            culture.remove-provider: x.ToString("N0", c) -> x.ToString("N0")
+            """,
+            "culture.*");
+
+    [Fact]
+    public void Properties_set_in_a_constructor_call_are_no_comparisons() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            type C(size: int) =
+                member val Title = "" with get, set
+                member _.Size = size
+            type D(a: int, ?b: int) =
+                member val Title = "" with get, set
+                member _.Sum = a + defaultArg b 0
+            let a = C(Title = "x", size = 5)
+            let b = new C(5, Title = "x")
+            let c = D(1, Title = "x")
+            let d = D(1, 2, Title = "x")
+            let e = D(1, b = 2)
+            """,
+            """
+            initializer.object-to-empty: C(Title = "x", size = 5) -> C(size = 5) [once]
+            initializer.object-to-empty: new C(5, Title = "x") -> new C(5) [once]
+            initializer.object-to-empty: D(1, Title = "x") -> D(1) [once]
+            initializer.object-to-empty: D(1, 2, Title = "x") -> D(1, 2) [once]
+            argument.remove-optional: D(1, 2, Title = "x") -> D(1, Title = "x") [once]
+            argument.remove-optional: D(1, b = 2) -> D(1) [once]
+            """,
+            "initializer.*", "argument.*", "eq.*", "rel.*");
+
+    [Fact]
+    public void Only_patterns_of_regular_expressions_are_mutated() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System.Text.RegularExpressions
+            type T() =
+                member _.F(pattern: string) = pattern
+            let a (t: T) = t.F("^a")
+            let b = Regex("^a", RegexOptions.IgnoreCase ||| RegexOptions.Compiled)
+            let c = Regex("^a", RegexOptions.IgnoreCase ||| RegexOptions.IgnorePatternWhitespace)
+            let d = Regex("^a", RegexOptions.IgnoreCase &&& RegexOptions.IgnorePatternWhitespace)
+            let e = Regex(options = RegexOptions.None, pattern = "^a")
+            """,
+            """
+            regex.anchor-removal: "^a" -> @"a" [once]
+            regex.anchor-removal: "^a" -> @"a" [once]
+            """,
+            "regex.*");
+
+    [Fact]
+    public void The_receiver_of_ConfigureAwait_can_have_dots() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System.Threading.Tasks
+            type Request = { Task: Task }
+            let a (r: Request) = r.Task.ConfigureAwait(false)
+            let b (r: Request) = task { do! r.Task.ConfigureAwait(true) }
+            """,
+            """
+            async.configure-await-capture: r.Task.ConfigureAwait(false) -> global.MutateNet.Runtime.MutantAwait.ResumeOnCapturedContext(r.Task)
+            async.configure-await-release: r.Task.ConfigureAwait(true) -> global.MutateNet.Runtime.MutantAwait.ResumeOffCapturedContext(r.Task)
+            """,
+            "async.*");
 }

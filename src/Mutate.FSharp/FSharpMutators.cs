@@ -14,8 +14,6 @@ internal static class FSharpMutators
     /// <summary>The default value of whatever type the context asks for.</summary>
     public const string Default = "Unchecked.defaultof<_>";
 
-    private const string Strong = "strong";
-
     /// <summary>Binary operators by compiled name: the operator's text and what it becomes.</summary>
     public static readonly IReadOnlyDictionary<string, (string Symbol, (string Id, string To)[] Targets)> Binary =
         new Dictionary<string, (string, (string, string)[])>(StringComparer.Ordinal)
@@ -65,9 +63,9 @@ internal static class FSharpMutators
     private static List<MutatorDescriptor> Build()
     {
         var all = new List<MutatorDescriptor>();
-        void Add(string id, string description, string profile = "") => all.Add(new MutatorDescriptor(id, Group(id), description)
+        void Add(string id, string description, MutatorProfile profile = MutatorProfile.Default) => all.Add(new MutatorDescriptor(id, Group(id), description)
         {
-            Profile = profile switch { Strong => MutatorProfile.Strong, "all" => MutatorProfile.All, _ => MutatorProfile.Default },
+            Profile = profile,
         });
 
         foreach ((string symbol, (string Id, string To)[] targets) in Binary.Values)
@@ -75,7 +73,7 @@ internal static class FSharpMutators
             foreach ((string id, string to) in targets)
             {
                 bool relational = id.StartsWith("rel.", StringComparison.Ordinal) || id.StartsWith("eq.", StringComparison.Ordinal);
-                Add(id, $"{symbol} → {to}", relational && !s_defaultRelational.Contains(id) ? Strong : "");
+                Add(id, $"{symbol} → {to}", relational && !s_defaultRelational.Contains(id) ? MutatorProfile.Strong : MutatorProfile.Default);
             }
         }
 
@@ -132,24 +130,24 @@ internal static class FSharpMutators
 
         all.AddRange(RegexPatternMutations.Descriptors);
 
-        Add("constant.increment", "n → n + 1", "all");
-        Add("constant.negate", "n → -n", "all");
-        Add("switch.remove-arm", "remove a match arm (not the _ arm)", Strong);
-        Add("with.remove", "{ x with A = 1 } → x", Strong);
-        Add("time.add-negate", "d.AddDays n → d.AddDays -n", Strong);
-        Add("time.add-to-subtract", "d.Add t → d.Subtract t", Strong);
-        Add("time.subtract-to-add", "d.Subtract t → d.Add t", Strong);
-        Add("comparison.ignore-case", "StringComparison.Ordinal → OrdinalIgnoreCase (and every case-sensitive comparison)", Strong);
-        Add("comparison.match-case", "StringComparison.OrdinalIgnoreCase → Ordinal (and every case-insensitive comparison)", Strong);
-        Add("comparison.culture-swap", "StringComparison.CurrentCulture ↔ InvariantCulture (with or without IgnoreCase)", Strong);
-        Add("culture.invariant-to-current", "CultureInfo.InvariantCulture → CultureInfo.CurrentCulture", Strong);
-        Add("culture.current-to-invariant", "CultureInfo.CurrentCulture → CultureInfo.InvariantCulture", Strong);
-        Add("culture.remove-provider", "drop an IFormatProvider argument: x.ToString(c) → x.ToString()", Strong);
-        Add("argument.remove-optional", "drop an argument to an optional parameter: M(a, b) → M(a)", Strong);
-        Add("return.default", "the returned value → the default of its type (0, false, None)", Strong);
-        Add("return.empty-string", "a returned string → \"\"", Strong);
-        Add("return.empty-collection", "a returned list, array, seq, set, map or .NET collection → an empty one", Strong);
-        Add("exception.to-base", "raise (XException m) → raise (Exception m), invalidOp m → failwith m", Strong);
+        Add("constant.increment", "n → n + 1", MutatorProfile.All);
+        Add("constant.negate", "n → -n", MutatorProfile.All);
+        Add("switch.remove-arm", "remove a match arm (not the _ arm)", MutatorProfile.Strong);
+        Add("with.remove", "{ x with A = 1 } → x", MutatorProfile.Strong);
+        Add("time.add-negate", "d.AddDays n → d.AddDays -n", MutatorProfile.Strong);
+        Add("time.add-to-subtract", "d.Add t → d.Subtract t", MutatorProfile.Strong);
+        Add("time.subtract-to-add", "d.Subtract t → d.Add t", MutatorProfile.Strong);
+        Add("comparison.ignore-case", "StringComparison.Ordinal → OrdinalIgnoreCase (and every case-sensitive comparison)", MutatorProfile.Strong);
+        Add("comparison.match-case", "StringComparison.OrdinalIgnoreCase → Ordinal (and every case-insensitive comparison)", MutatorProfile.Strong);
+        Add("comparison.culture-swap", "StringComparison.CurrentCulture ↔ InvariantCulture (with or without IgnoreCase)", MutatorProfile.Strong);
+        Add("culture.invariant-to-current", "CultureInfo.InvariantCulture → CultureInfo.CurrentCulture", MutatorProfile.Strong);
+        Add("culture.current-to-invariant", "CultureInfo.CurrentCulture → CultureInfo.InvariantCulture", MutatorProfile.Strong);
+        Add("culture.remove-provider", "drop an IFormatProvider argument: x.ToString(c) → x.ToString()", MutatorProfile.Strong);
+        Add("argument.remove-optional", "drop an argument to an optional parameter: M(a, b) → M(a)", MutatorProfile.Strong);
+        Add("return.default", "the returned value → the default of its type (0, false, None)", MutatorProfile.Strong);
+        Add("return.empty-string", "a returned string → \"\"", MutatorProfile.Strong);
+        Add("return.empty-collection", "a returned list, array, seq, set, map or .NET collection → an empty one", MutatorProfile.Strong);
+        Add("exception.to-base", "raise (XException m) → raise (Exception m), invalidOp m → failwith m", MutatorProfile.Strong);
         return all;
     }
 

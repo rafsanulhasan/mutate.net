@@ -110,7 +110,8 @@ public sealed class LanguageModuleTests : IDisposable
     [Fact]
     public async Task Files_that_are_left_out_missing_or_broken_are_not_mutated()
     {
-        Project(("A.fs", Add), ("Out.fs", Add), ("obj/Generated.fs", Add), ("Broken.fs", "module Broken\nlet = 1 + 2\n"), ("Gone.fs", Add));
+        Project(
+            ("Broken.fs", "module Broken\nlet a = 1 + 2\nlet =\n"), ("Broken.fsi", "module Broken\nval =\n"), ("Out.fs", Add), ("obj/Generated.fs", Add), ("Gone.fs", Add), ("A.fs", Add));
         File.Delete(_project.PathOf("Gone.fs"));
 
         MutationBuildResult result = await BuildAsync(filter: MutationFilter.All with { ExcludeFiles = ["Out.fs"] });
@@ -118,6 +119,44 @@ public sealed class LanguageModuleTests : IDisposable
         Assert.Equal("A.fs", Assert.Single(result.Mutants).FilePath);
         Assert.Equal(["Broken.fs has syntax errors; it is not mutated."], result.Warnings);
         Assert.False(File.Exists(MutatedPath("Out.fs")));
+    }
+
+    [Fact]
+    public async Task A_request_is_needed() =>
+        await Assert.ThrowsAsync<ArgumentNullException>("request", () => new FSharpLanguageModule().BuildAsync(null!, TestContext.Current.CancellationToken));
+
+    [Fact]
+    public async Task Code_is_read_with_the_symbols_of_the_project()
+    {
+        Project(("A.fs", "module A\n#if EXTRA\nlet f (a: int) b = a + b\n#else\nlet f (a: int) b = a * b\n#endif\n"));
+        _project.Answer([.. FSharpCode.Options, "--define:EXTRA", "A.fs"]);
+
+        Assert.Equal("a + b", Assert.Single((await BuildAsync()).Mutants).OriginalText);
+    }
+
+    [Fact]
+    public async Task Changes_the_layout_does_not_allow_are_left_out()
+    {
+        Project(("A.fs", "module A\nlet f (x: int) = x + 1\n"), ("B.fs", "module B\nlet n (x: int) = if x + 1 > 0 then printfn \"a\"\n                               printfn \"b\"\n"));
+
+        MutationBuildResult result = await BuildAsync("rel.gt-to-ge");
+        MutationBuildResult both = await BuildAsync("*");
+
+        Assert.Empty(result.Mutants);
+        Assert.Contains(both.Mutants, m => m.FilePath == "A.fs" && m.MutatorId == "arith.plus-to-minus");
+        Assert.DoesNotContain(both.Mutants, m => m.MutatorId.StartsWith("cond", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task The_folder_of_the_assembly_is_made()
+    {
+        Project(("A.fs", Add));
+        Directory.Delete(_project.PathOf("out"), recursive: true);
+
+        MutationBuildResult result = await BuildAsync();
+
+        Assert.NotEmpty(result.Errors); // the fake fsc writes no assembly
+        Assert.True(Directory.Exists(Path.GetDirectoryName(Artifact)));
     }
 
     [Fact]
@@ -324,5 +363,28 @@ public sealed class LanguageModuleTests : IDisposable
         Mutant mutant = Assert.Single(FSharpLanguageModule.CreateMutants("M.fs", source, FSharpCode.Find(source), 1));
 
         Assert.Equal(new SourceLocation(3, 5, 4, 8, 25, 9), mutant.Location);
+    }
+
+    [Fact]
+    public void A_removed_match_arm_is_shown_whole()
+    {
+        const string source = "let f x =\n    match x with\n    | 1 -> 2\n    | _ -> 3";
+        FSharpCandidate candidate = Assert.Single(FSharpCode.Find(source, id => id == "switch.remove-arm"));
+
+        Mutant mutant = Assert.Single(FSharpLanguageModule.CreateMutants("M.fs", source, [candidate], 1));
+
+        Assert.Equal(("1 -> 2", ""), (mutant.OriginalText, mutant.ReplacementText));
+        Assert.Equal(new SourceLocation(3, 7, 3, 13, 33, 6), mutant.Location);
+        Assert.Equal(MutantKeyBuilder.Create().Append("fsharp").Append("M.fs").Append("| 1 -> 2").Append("1 -> 2").Append("switch.remove-arm").Append(0).Build(), mutant.Key);
+    }
+
+    [Fact]
+    public void The_first_character_of_a_file_is_at_line_and_column_one()
+    {
+        const string source = "g 1\ng 2";
+
+        Assert.Equal(
+            [new SourceLocation(1, 1, 1, 4, 0, 3), new SourceLocation(2, 1, 2, 4, 4, 3)],
+            FSharpLanguageModule.CreateMutants("M.fs", source, FSharpCode.Find(source, id => id == "statement.remove-void-call"), 1).Select(m => m.Location));
     }
 }

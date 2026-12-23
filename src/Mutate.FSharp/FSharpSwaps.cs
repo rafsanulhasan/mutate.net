@@ -131,19 +131,17 @@ internal static class FSharpSwaps
             functions[$"Microsoft.FSharp.{owner}.forall"] = [new FunctionSwap("linq.all-to-any", "{M}exists")];
         }
 
-        foreach ((string from, string[] targets) in s_math)
+        foreach ((string from, string[] targets) in s_math.Where(m => s_coreMath.ContainsKey(m.From)))
         {
-            if (s_coreMath.TryGetValue(from, out string? name))
-            {
-                functions[$"Microsoft.FSharp.Core.Operators.{name}"] =
-                [
-                    .. targets.Where(s_coreMath.ContainsKey).Select(to => new FunctionSwap(
-                        $"math.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}", "{M}" + s_coreMath[to])
-                    {
-                        Description = $"{name}, Math.{from}() → {s_coreMath[to]}, Math.{to}()",
-                    }),
-                ];
-            }
+            string name = s_coreMath[from];
+            functions[$"Microsoft.FSharp.Core.Operators.{name}"] =
+            [
+                .. targets.Where(s_coreMath.ContainsKey).Select(to => new FunctionSwap(
+                    $"math.{from.ToLowerInvariant()}-to-{to.ToLowerInvariant()}", "{M}" + s_coreMath[to])
+                {
+                    Description = $"{name}, Math.{from}() → {s_coreMath[to]}, Math.{to}()",
+                }),
+            ];
         }
 
         functions["Microsoft.FSharp.Core.Operators.defaultArg"] =

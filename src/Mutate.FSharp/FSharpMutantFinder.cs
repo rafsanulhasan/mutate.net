@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using FSharp.Compiler.Symbols;
 using FSharp.Compiler.Syntax;
 using Microsoft.FSharp.Collections;
@@ -57,7 +58,7 @@ internal sealed partial class FSharpMutantFinder
 
     private static readonly HashSet<string> s_stringFunctions = new(StringComparer.Ordinal) { "string", "sprintf", "nameof" };
 
-    private static readonly Dictionary<Type, PropertyInfo[]> s_children = [];
+    private static readonly ConditionalWeakTable<Type, PropertyInfo[]> s_children = [];
 
     private readonly string _text;
     private readonly int[] _lineStarts;
@@ -123,6 +124,13 @@ internal sealed partial class FSharpMutantFinder
         return [.. starts];
     }
 
+    /// <summary>The line (1-based) that holds an offset.</summary>
+    internal static int LineOf(int[] lineStarts, int offset)
+    {
+        int line = Array.BinarySearch(lineStarts, offset);
+        return line >= 0 ? line + 1 : ~line;
+    }
+
     private void Declarations(FSharpList<SynModuleDecl> declarations)
     {
         foreach (SynModuleDecl declaration in declarations)
@@ -167,9 +175,9 @@ internal sealed partial class FSharpMutantFinder
     }
 
     private static bool IsLiteralAttribute(SynAttribute attribute) =>
-        LastIdent(attribute.TypeName.LongIdent)?.idText is "Literal" or "LiteralAttribute";
+        LastIdent(attribute.TypeName.LongIdent).idText is "Literal" or "LiteralAttribute";
 
-    private static Ident? LastIdent(FSharpList<Ident> idents) => idents.IsEmpty ? null : idents[idents.Length - 1];
+    private static Ident LastIdent(FSharpList<Ident> idents) => idents[idents.Length - 1];
 
     /// <summary>
     /// Finds the mutants of an expression and what is inside it. <paramref name="unit"/> says that it stands where a
@@ -277,7 +285,7 @@ internal sealed partial class FSharpMutantFinder
                 return;
             case SynExpr.ArrayOrListComputed collection:
                 Collection(collection, collection.isArray, isEmpty: false, once);
-                InComputation(collection.isArray ? "array" : "list", () => Expression(collection.expr, once));
+                InComputation("list", () => Expression(collection.expr, once));
                 return;
             case SynExpr.ArrayOrList collection:
                 Collection(collection, collection.isArray, collection.exprs.IsEmpty, once);
@@ -352,37 +360,28 @@ internal sealed partial class FSharpMutantFinder
 
     private void DotLambdaArguments(SynExpr expression)
     {
-        while (true)
+        switch (expression)
         {
-            switch (expression)
-            {
-                case SynExpr.App app:
-                    Expression(app.argExpr, once: false);
-                    expression = app.funcExpr;
-                    continue;
-                case SynExpr.DotGet get:
-                    expression = get.expr;
-                    continue;
-                default:
-                    return;
-            }
+            case SynExpr.App app:
+                Expression(app.argExpr, once: false);
+                DotLambdaArguments(app.funcExpr);
+                break;
+            case SynExpr.DotGet get:
+                DotLambdaArguments(get.expr);
+                break;
         }
     }
 
     /// <summary>Visits the children of any syntax node, finding the expressions inside.</summary>
     private void Walk(object node, bool once)
     {
-        foreach (PropertyInfo property in Children(node.GetType()))
+        foreach (PropertyInfo property in s_children.GetValue(node.GetType(), Children))
         {
-            object? value = property.GetValue(node);
-            if (value is not null)
-            {
-                Visit(value, once);
-            }
+            Visit(property.GetValue(node), once);
         }
     }
 
-    private void Visit(object value, bool once)
+    private void Visit(object? value, bool once)
     {
         switch (value)
         {
@@ -403,15 +402,12 @@ internal sealed partial class FSharpMutantFinder
             case SynMemberDefn.AutoProperty property:
                 Expression(property.synExpr, once: property.isStatic);
                 break;
-            case SynPat or SynType or SynAttributeList or SynAttribute or SynConst or SynValData or SynSimplePats or Ident or SynLongIdent or string:
+            case null or SynPat or SynType or SynAttributeList or SynAttribute or SynConst or SynValData or SynSimplePats or Ident or SynLongIdent or string:
                 break;
-            case IEnumerable sequence when IsContainer(value.GetType()):
-                foreach (object? item in sequence)
+            case IEnumerable list:
+                foreach (object? item in list)
                 {
-                    if (item is not null)
-                    {
-                        Visit(item, once);
-                    }
+                    Visit(item, once);
                 }
 
                 break;
@@ -419,22 +415,16 @@ internal sealed partial class FSharpMutantFinder
                 Type type = value.GetType();
                 if (IsTuple(type))
                 {
-                    foreach (PropertyInfo item in type.GetProperties().Where(p => p.Name.StartsWith("Item", StringComparison.Ordinal)))
+                    foreach (PropertyInfo item in type.GetProperties())
                     {
-                        if (item.GetValue(value) is { } part)
-                        {
-                            Visit(part, once);
-                        }
+                        Visit(item.GetValue(value), once);
                     }
                 }
                 else if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(FSharpOption<>))
                 {
-                    if (type.GetProperty("Value")!.GetValue(value) is { } inner)
-                    {
-                        Visit(inner, once);
-                    }
+                    Visit(type.GetProperty("Value")!.GetValue(value), once);
                 }
-                else if (type.Namespace == "FSharp.Compiler.Syntax")
+                else
                 {
                     Walk(value, once);
                 }
@@ -443,30 +433,17 @@ internal sealed partial class FSharpMutantFinder
         }
     }
 
-    private static bool IsContainer(Type type) =>
-        type.IsGenericType && type.GetGenericTypeDefinition() == typeof(FSharpList<>);
-
     private static bool IsTuple(Type type) =>
         type.IsGenericType && type.FullName?.StartsWith("System.Tuple`", StringComparison.Ordinal) == true;
 
     /// <summary>The fields of a union case or record that may hold syntax.</summary>
-    private static PropertyInfo[] Children(Type type)
-    {
-        lock (s_children)
-        {
-            if (!s_children.TryGetValue(type, out PropertyInfo[]? properties))
-            {
-                // F# marks the fields of unions and records; everything else is computed from them.
-                properties = [.. type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                    .Where(p => p.GetCustomAttribute<CompilationMappingAttribute>() is { SourceConstructFlags: SourceConstructFlags.Field })
-                    .Where(p => !p.PropertyType.IsValueType || p.PropertyType.IsGenericType)
-                    .Where(p => p.PropertyType.Namespace is not "FSharp.Compiler.SyntaxTrivia" and not "FSharp.Compiler.Text" and not "FSharp.Compiler.Xml")];
-                s_children[type] = properties;
-            }
-
-            return properties;
-        }
-    }
+    private static PropertyInfo[] Children(Type type) =>
+    [
+        // F# marks the fields of unions and records; everything else is computed from them.
+        .. type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(p => p.GetCustomAttribute<CompilationMappingAttribute>() is { SourceConstructFlags: SourceConstructFlags.Field })
+            .Where(p => !p.PropertyType.IsValueType || p.PropertyType.IsGenericType),
+    ];
 
     /// <summary>
     /// Records a mutant. <paramref name="replacement"/> is the code as a reader would write it; null when that is
@@ -479,12 +456,12 @@ internal sealed partial class FSharpMutantFinder
             return;
         }
 
-        (int start, int end) = Span(range);
-        if (start < 0 || end > _text.Length || end <= start || !IsBlock(range))
+        if (!IsBlock(range))
         {
             return;
         }
 
+        (int start, int end) = Span(range);
         _found.Add(new FSharpCandidate(start, end, mutatorId, description ?? FSharpMutators.Describe(mutatorId), code, replacement ?? code, once) { Placement = placement });
     }
 
@@ -501,21 +478,11 @@ internal sealed partial class FSharpMutantFinder
             return true;
         }
 
-        if (_inHole)
-        {
-            return false;
-        }
-
         for (int line = range.StartLine + 1; line <= range.EndLine; line++)
         {
-            int start = _lineStarts[line - 1];
-            int at = start;
-            while (at < _text.Length && _text[at] == ' ')
-            {
-                at++;
-            }
-
-            if (at < _text.Length && _text[at] is not ('\r' or '\n') && at - start < range.StartColumn)
+            ReadOnlySpan<char> text = _text.AsSpan(_lineStarts[line - 1]);
+            int indentation = text.IndexOfAnyExcept(' ');
+            if (indentation < range.StartColumn && text[indentation] is not ('\r' or '\n'))
             {
                 return false;
             }
@@ -527,26 +494,14 @@ internal sealed partial class FSharpMutantFinder
     /// <summary>True when placing the mutant would indent the text of a string literal that spans lines.</summary>
     private bool MovesString(FSharpCandidate candidate)
     {
-        if (_multiLineStrings.Count == 0 || candidate.Placement == FSharpPlacement.Guard)
-        {
-            return false;
-        }
-
-        int first = Line(candidate.Start), last = Line(candidate.End);
+        int first = LineOf(_lineStarts, candidate.Start), last = LineOf(_lineStarts, candidate.End);
         return first != last && _multiLineStrings.Any(s => s.First <= last && s.Last > first);
-    }
-
-    private int Line(int offset)
-    {
-        int line = Array.BinarySearch(_lineStarts, offset);
-        return line >= 0 ? line + 1 : ~line;
     }
 
     private (int Start, int End) Span(Range range) =>
         (Offset(range.StartLine, range.StartColumn), Offset(range.EndLine, range.EndColumn));
 
-    private int Offset(int line, int column) =>
-        line >= 1 && line <= _lineStarts.Length ? _lineStarts[line - 1] + column : -1;
+    private int Offset(int line, int column) => _lineStarts[line - 1] + column;
 
     private string Text(Range range)
     {
@@ -554,7 +509,7 @@ internal sealed partial class FSharpMutantFinder
         return Text(start, end);
     }
 
-    private string Text(int start, int end) => start >= 0 && end <= _text.Length && end >= start ? _text[start..end] : string.Empty;
+    private string Text(int start, int end) => _text[start..end];
 
     /// <summary>The text of <paramref name="whole"/> with the part at <paramref name="part"/> replaced.</summary>
     private string Edited(Range whole, Range part, string to)

@@ -37,14 +37,9 @@ internal sealed partial class FSharpMutantFinder
         string leftText = Text(left.Range);
         string rightText = Text(right.Range);
         string symbol = Text(operatorRange);
-        foreach ((string id, string to) in binary.Targets)
+        // = and <> work on everything; an ordering makes sense on numbers, dates and enums only, as for C#.
+        foreach ((string id, string to) in binary.Targets.Where(t => ordered || !t.Id.StartsWith("eq.", StringComparison.Ordinal) || t.To is "=" or "<>"))
         {
-            // = and <> work on everything; an ordering makes sense on numbers, dates and enums only, as for C#.
-            if (id.StartsWith("eq.", StringComparison.Ordinal) && to is not ("=" or "<>") && !ordered)
-            {
-                continue;
-            }
-
             string replacement = Edited(app.Range, operatorRange, to);
             if (to == "&&" && left is SynExpr.App { funcExpr: SynExpr.App { isInfix: true } chained } && OperatorName(chained.funcExpr) == name)
             {
@@ -87,7 +82,7 @@ internal sealed partial class FSharpMutantFinder
         SynExpr.Paren paren => IsStringy(paren.expr),
         SynExpr.Typed typed => IsStringy(typed.expr),
         SynExpr.App { funcExpr: SynExpr.App { isInfix: true } inner } app when OperatorName(inner.funcExpr) == "op_Addition" => IsStringy(inner.argExpr) || IsStringy(app.argExpr),
-        SynExpr.App { isInfix: false } app when LastName(app.funcExpr) is { } name && s_stringFunctions.Contains(name) => true,
+        SynExpr.App { isInfix: false } app when LastName(Applied(app).Function) is { } name && s_stringFunctions.Contains(name) => true,
         _ => false,
     };
 
@@ -217,7 +212,7 @@ internal sealed partial class FSharpMutantFinder
 
         public bool HasOpposite => -Value <= Maximum;
 
-        /// <summary>False when only the sign of <see cref="Value"/> is right: the number does not fit a decimal.</summary>
+        /// <summary>False when the number does not fit a decimal: <see cref="Value"/> only says that it is not zero.</summary>
         public bool IsExact { get; init; } = true;
 
         /// <summary>The value plus one, or null when it does not fit the type.</summary>
@@ -248,7 +243,7 @@ internal sealed partial class FSharpMutantFinder
         // A value too large or too small for decimal has no exact "plus one", so that change is off.
         private static NumberLiteral Float(double value, string suffix) =>
             value != 0 && (!double.IsFinite(value) || Math.Abs(value) is > 1e15 or < 1e-9)
-                ? new(value < 0 ? -1 : 1, suffix, true, -1, 1) { IsExact = false }
+                ? new(1, suffix, true, -1, 1) { IsExact = false }
                 : new((decimal)value, suffix, true, decimal.MinValue, decimal.MaxValue - 1);
     }
 
@@ -268,7 +263,6 @@ internal sealed partial class FSharpMutantFinder
     {
         SynExpr.Const { constant: var constant } when constant.IsUnit => [],
         SynExpr.Paren { expr: SynExpr.Tuple { isStruct: false } tuple } => [.. tuple.exprs],
-        SynExpr.Paren { expr: SynExpr.Const { constant: var constant } } when constant.IsUnit => [],
         SynExpr.Paren paren => [paren.expr],
         _ => [argument],
     };

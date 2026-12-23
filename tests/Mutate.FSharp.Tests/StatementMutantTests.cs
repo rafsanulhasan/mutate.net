@@ -655,4 +655,140 @@ public sealed class StatementMutantTests
             return.default: ValueTask<int>(f ()) -> Unchecked.defaultof<_>
             """,
             "return.*");
+
+    [Fact]
+    public void A_block_can_end_with_the_file_or_a_comment() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let xs = [
+                yield 1
+                yield 2 ]
+            """,
+            """
+            statement.remove-yield-return: yield 1 -> () [statement] [once]
+            statement.remove-yield-return: yield 2 -> () [statement] [once]
+            """,
+            "statement.*", "block.*");
+
+    [Fact]
+    public void Comments_after_a_statement() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let f g = seq {
+                yield 1 // one
+                yield 2 (* two *)
+                yield 3 / 1
+                match g with
+                | 1 -> yield 1
+                | _ -> yield 2 // two
+                match g with
+                | 1 -> yield 1
+                | _ -> yield 2 (* two *)
+                yield 4 }
+            """,
+            """
+            block.remove: yield 1 // one\n    yield 2 (* two *)\n    yield 3 / 1\n    match g with\n    | 1 -> yield 1\n    | _ -> yield 2 // two\n    match g with\n    | 1 -> yield 1\n    | _ -> yield 2 (* two *)\n    yield 4 -> () [statement]
+            statement.remove-yield-return: yield 1 -> () [statement]
+            statement.remove-yield-return: yield 3 / 1 -> () [statement]
+            statement.remove-yield-return: yield 1 -> () [statement]
+            statement.remove-yield-return: yield 2 -> () [statement]
+            statement.remove-yield-return: yield 1 -> () [statement]
+            statement.remove-yield-return: yield 4 -> () [statement]
+            """,
+            "statement.*", "block.*");
+
+    [Fact]
+    public void Nested_alternatives_combine_too() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a (o: obj) =
+                match o with
+                | :? string | ((:? int) | (:? float)) -> 1
+                | _ -> 2
+            let (|Two|_|) (n: int) (o: int) = if o = n then Some n else None
+            let b o =
+                match o with
+                | Two 1 x & Two 2 y -> x
+                | Two 1 _ & Two 2 _ -> 1
+                | _ -> 2
+            """,
+            """
+            pattern.or-to-and: match o with\n    | :? string | ((:? int) | (:? float)) -> 1\n    | _ -> 2 -> match o with\n    | :? string | ((:? int) & (:? float)) -> 1\n    | _ -> 2
+            pattern.or-to-and: match o with\n    | :? string | ((:? int) | (:? float)) -> 1\n    | _ -> 2 -> match o with\n    | :? string & ((:? int) | (:? float)) -> 1\n    | _ -> 2
+            pattern.and-to-or: match o with\n    | Two 1 x & Two 2 y -> x\n    | Two 1 _ & Two 2 _ -> 1\n    | _ -> 2 -> match o with\n    | Two 1 x & Two 2 y -> x\n    | Two 1 _ | Two 2 _ -> 1\n    | _ -> 2
+            """,
+            "pattern.*");
+
+    [Fact]
+    public void A_guard_that_hangs_back_is_not_moved() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a x (y: bool) z =
+                match x with
+                | 1 when (y
+              && z) -> 1
+                | _ -> 2
+            """,
+            "",
+            "switch.*", "logic.*");
+
+    [Fact]
+    public void Qualified_empty_values_are_left() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a (x: int) : int option = if x > 0 then Some x else Option.None
+            let b (x: int) : int voption = if x > 0 then ValueSome x else ValueOption.ValueNone
+            let c (x: int) : int list = if x > 0 then [ x ] else List.empty
+            let d (x: int) : Set<int> = if x > 0 then set [ x ] else Set.empty
+            let e (x: int) : int list = if x > 0 then [ x ] else List.Empty
+            let f (x: int) : string = if x > 0 then "a" else System.String.Empty
+            """,
+            """
+            return.default: Some x -> None
+            return.default: ValueSome x -> ValueNone
+            return.empty-collection: set [ x ] -> Set.empty
+            """,
+            "return.*");
+
+    [Fact]
+    public void Arrays_with_two_dimensions_have_no_empty_literal() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let line (row: int[]) = row
+            let grid (table: int[,]) = table
+            """,
+            "return.empty-collection: row -> [||]",
+            "return.*");
+
+    [Fact]
+    public void Functions_and_members_of_every_shape_return_a_value() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            type T() =
+                member _.F: int -> int = fun n -> n
+                member _.G (n: int) : int = n
+                member _.H (n: int, m: int) : bool = n > m
+                member _.I (n: int) (m: int) : int = n
+                static member J (n: int) (m: int) : int option = Some m
+                static member (+) (a: T, b: T) : int = 1
+            let f: int -> int -> int = fun a b -> a
+            let g (n: int) : int -> int = fun a -> n
+            type Next = int -> int
+            let h (n: int) : Next = fun a -> n
+            let i (n: int) = id
+            """,
+            """
+            return.default: n -> Unchecked.defaultof<_>
+            return.default: n > m -> false
+            return.default: n -> Unchecked.defaultof<_>
+            return.default: Some m -> None
+            """,
+            "return.*");
 }

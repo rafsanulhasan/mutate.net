@@ -273,4 +273,187 @@ public sealed class SourceLayoutTests
             bool.true-to-false: true -> false [once]
             """,
             "arith.*", "bool.*");
+
+    [Fact]
+    public void Strings_over_several_lines_stay_where_they_are() =>
+        FSharpCode.HasMutants(
+            """"
+            module M
+            let a b n =
+                (b && $"""x
+            {n + 1}
+            deep""" = "") || b
+            let c b =
+                (b && "x
+                  deep" = "") || b
+            let d b n =
+                (b && $"x{n + 1}" = "") || b
+            """",
+            """
+            arith.plus-to-minus: n + 1 -> n - 1 as (n) - (1)
+            logic.or-to-and: (b && $"x{n + 1}" = "") || b -> (b && $"x{n + 1}" = "") && b as ((b && $"x{n + 1}" = "")) && (b)
+            logic.and-to-or: b && $"x{n + 1}" = "" -> b || $"x{n + 1}" = "" as (b) || ($"x{n + 1}" = "")
+            arith.plus-to-minus: n + 1 -> n - 1 as (n) - (1)
+            """,
+            "logic.*", "arith.*");
+
+    [Fact]
+    public void Base_calls_attributes_and_functions_by_cases() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System
+            type E() =
+                inherit Exception("x")
+            [<Literal; Obsolete>]
+            let L = "l"
+            let f g = function 1 -> g 1 | _ -> g 2
+            let g (x: int) = match x + 1 with 1 -> 1 | _ -> 2
+            """,
+            """
+            string.to-empty: "x" -> ""
+            switch.remove-arm: 1 -> g 1 ->  [guard]
+            number.to-zero: 1 -> 0
+            constant.increment: 1 -> 2
+            constant.negate: 1 -> -1 as (-1)
+            number.to-zero: 2 -> 0
+            constant.increment: 2 -> 3
+            constant.negate: 2 -> -2 as (-2)
+            arith.plus-to-minus: x + 1 -> x - 1 as (x) - (1)
+            number.to-zero: 1 -> 0
+            constant.increment: 1 -> 2
+            constant.negate: 1 -> -1 as (-1)
+            switch.remove-arm: 1 -> 1 ->  [guard]
+            number.to-zero: 1 -> 0
+            constant.increment: 1 -> 2
+            constant.negate: 1 -> -1 as (-1)
+            number.to-zero: 2 -> 0
+            constant.increment: 2 -> 3
+            constant.negate: 2 -> -2 as (-2)
+            """);
+
+    [Fact]
+    public void Loops_and_matches_have_code_in_their_heads() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a (g: int -> unit) x =
+                while x + 1 > 2 do g 3
+                for i = x + 4 to x + 5 do g i
+                for i in [ x + 6 ] do g i
+            let b (g: int -> System.Threading.Tasks.Task<int>) = task {
+                match! g (1 + 2) with
+                | 1 -> do! System.Threading.Tasks.Task.Delay 1
+                | _ -> do! System.Threading.Tasks.Task.Delay 2
+                return 3 }
+            """,
+            """
+            arith.plus-to-minus: x + 1 -> x - 1 as (x) - (1)
+            number.to-zero: 1 -> 0
+            number.to-zero: 2 -> 0
+            statement.remove-void-call: g 3 -> ()
+            number.to-zero: 3 -> 0
+            arith.plus-to-minus: x + 4 -> x - 4 as (x) - (4)
+            number.to-zero: 4 -> 0
+            arith.plus-to-minus: x + 5 -> x - 5 as (x) - (5)
+            number.to-zero: 5 -> 0
+            statement.remove-void-call: g i -> ()
+            arith.plus-to-minus: x + 6 -> x - 6 as (x) - (6)
+            number.to-zero: 6 -> 0
+            statement.remove-void-call: g i -> ()
+            arith.plus-to-minus: 1 + 2 -> 1 - 2 as (1) - (2)
+            number.to-zero: 1 -> 0
+            number.to-zero: 2 -> 0
+            statement.remove-expression: do! System.Threading.Tasks.Task.Delay 1 -> () [statement]
+            number.to-zero: 1 -> 0
+            statement.remove-expression: do! System.Threading.Tasks.Task.Delay 2 -> () [statement]
+            number.to-zero: 2 -> 0
+            number.to-zero: 3 -> 0
+            """,
+            "arith.*", "statement.*", "number.*");
+
+    [Fact]
+    public void One_statement_of_a_computation_is_kept() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a = [ 1; 2 ]
+            let b = [| 1; 2 |]
+            let c (g: int -> unit) = task { g 1 }
+            let d (g: int -> unit) = seq {
+                yield 1
+                g 2 }
+            """,
+            """
+            collection.list-to-empty: [ 1; 2 ] -> [] [once]
+            number.to-zero: 1 -> 0 [once]
+            number.to-zero: 2 -> 0 [once]
+            collection.array-to-empty: [| 1; 2 |] -> [||] [once]
+            number.to-zero: 1 -> 0 [once]
+            number.to-zero: 2 -> 0 [once]
+            statement.remove-void-call: g 1 -> () [statement]
+            number.to-zero: 1 -> 0
+            block.remove: yield 1\n    g 2 -> () [statement]
+            statement.remove-yield-return: yield 1 -> () [statement]
+            number.to-zero: 1 -> 0
+            number.to-zero: 2 -> 0
+            """,
+            "statement.*", "block.*", "number.*", "collection.*");
+
+    [Fact]
+    public void Properties_and_records_hold_code() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            type S() =
+                member val Title = "" with get, set
+                member val Next: int -> int = id with get, set
+            type R = { A: int; B: int }
+            let a = new S(Title = "x")
+            let b = {| A = 1 + 2 |}
+            let c f = { f (1 + 2) with A = 3 }
+            let d (t: S) = t.Next (1 + 2)
+            """,
+            """
+            arith.plus-to-minus: 1 + 2 -> 1 - 2 as (1) - (2) [once]
+            arith.plus-to-minus: 1 + 2 -> 1 - 2 as (1) - (2)
+            arith.plus-to-minus: 1 + 2 -> 1 - 2 as (1) - (2)
+            """,
+            "eq.*", "arith.*");
+
+    [Fact]
+    public void A_hole_over_several_lines_is_not_moved() =>
+        FSharpCode.HasMutants(
+            """"
+            module M
+            let a n = 
+                let x = 1
+                $"""x{n
+                           + 1}y"""
+            """",
+            "",
+            "arith.*", "logic.*");
+
+    [Fact]
+    public void A_script_like_file_is_mutated_from_its_first_character() =>
+        FSharpCode.HasMutantsWithoutTypes(
+            """
+            printfn "a"
+            """,
+            """
+            statement.remove-void-call: printfn "a" -> () [once]
+            """);
+
+    [Fact]
+    public void Arguments_in_a_dot_lambda_are_code() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a (xs: string list) = xs |> List.map _.Substring(1 + 2).Trim().Substring(3 + 4)
+            """,
+            """
+            arith.plus-to-minus: 1 + 2 -> 1 - 2 as (1) - (2)
+            arith.plus-to-minus: 3 + 4 -> 3 - 4 as (3) - (4)
+            """,
+            "arith.*");
 }

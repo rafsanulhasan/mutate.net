@@ -145,7 +145,6 @@ public sealed class OperatorMutantTests
             let c8 b = string >> b + b
             """,
             """
-            arith.plus-to-minus: sprintf "%d" b + c -> sprintf "%d" b - c as (sprintf "%d" b) - (c)
             arith.plus-to-minus: b + c -> b - c as (b) - (c)
             arith.mul-to-div: string b * c -> string b / c as (string b) / (c)
             arith.plus-to-minus: other b + c -> other b - c as (other b) - (c)
@@ -674,4 +673,141 @@ public sealed class OperatorMutantTests
             checked.remove: Checked.int -> int
             """,
             "checked.*");
+
+    [Fact]
+    public void Dates_of_one_type_subtract_and_other_types_do_not() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System
+            let a (day: DateTime) (other: DateTime) = day - other
+            let b (day: DateTime) (span: TimeSpan) = day - span
+            let c (span: TimeSpan) (rest: TimeSpan) = span - rest
+            let d (day: DateTimeOffset) (span: TimeSpan) = day - span
+            let e (day: DateTimeOffset) (other: DateTimeOffset) = day - other
+            let f (day: DateTime) (span: TimeSpan) = day + span
+            """,
+            """
+            arith.minus-to-plus: day - span -> day + span as (day) + (span)
+            arith.minus-to-plus: span - rest -> span + rest as (span) + (rest)
+            arith.minus-to-plus: day - span -> day + span as (day) + (span)
+            arith.plus-to-minus: day + span -> day - span as (day) - (span)
+            """,
+            "arith.*");
+
+    [Fact]
+    public void Every_type_with_an_order_gets_the_orders() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System
+            let a1 (a: DateTime) b = a = b
+            let a2 (a: DateTimeOffset) b = a = b
+            let a3 (a: DateOnly) b = a = b
+            let a4 (a: TimeOnly) b = a = b
+            let a5 (a: TimeSpan) b = a = b
+            let a6 (a: char) b = a = b
+            let a7 (a: DayOfWeek) b = a = b
+            let b1 (a: int64) b = a = b
+            let b2 (a: int16) b = a = b
+            let b3 (a: sbyte) b = a = b
+            let b4 (a: byte) b = a = b
+            let b5 (a: uint16) b = a = b
+            let b6 (a: uint32) b = a = b
+            let b7 (a: uint64) b = a = b
+            let b8 (a: float32) b = a = b
+            let b9 (a: float) b = a = b
+            let c1 (a: decimal) b = a = b
+            let c2 (a: nativeint) b = a = b
+            let c3 (a: unativeint) b = a = b
+            let d1 (a: string) b = a = b
+            let d2 (a: Guid) b = a = b
+            let d3 (a: bool) b = a = b
+            """,
+            """
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            eq.eq-to-lt: a = b -> a < b as (a) < (b)
+            eq.eq-to-ge: a = b -> a >= b as (a) >= (b)
+            """,
+            "eq.eq-to-lt", "eq.eq-to-ge");
+
+    [Fact]
+    public void Orders_that_do_not_fit_leave_the_others() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a (x: string) y = x = y
+            let b (x: string) y = x <> y
+            let c (x: string) y = x < y
+            """,
+            """
+            eq.eq-to-ne: x = y -> x <> y as (x) <> (y)
+            eq.ne-to-eq: x <> y -> x = y as (x) = (y)
+            """,
+            "eq.*");
+
+    [Fact]
+    public void A_string_from_sprintf_is_not_subtracted() =>
+        FSharpCode.HasMutantsWithoutTypes(
+            """
+            module M
+            let a b c = sprintf "%d" b + c
+            let b b c = c + sprintf "%d%d" b b
+            let c b c = other "%d" b + c
+            """,
+            """
+            arith.plus-to-minus: other "%d" b + c -> other "%d" b - c as (other "%d" b) - (c)
+            """,
+            "arith.*");
+
+    [Fact]
+    public void A_string_next_to_a_hole_is_changed() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a n = $"{n}", "x"
+            let b n = $"{n}{n}", $"x{n}"
+            """,
+            """
+            string.interpolated-to-empty: $"{n}" -> ""
+            string.to-empty: "x" -> ""
+            string.interpolated-to-empty: $"{n}{n}" -> ""
+            string.interpolated-to-empty: $"x{n}" -> ""
+            """,
+            "string.*");
 }
