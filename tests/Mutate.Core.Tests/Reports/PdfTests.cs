@@ -111,16 +111,19 @@ public sealed partial class PdfTests
     [GeneratedRegex(@"^BT .* Tf \S+ (\S+) Td \((.*)\) Tj ET$")]
     private static partial Regex TextLine();
 
-    [Fact]
-    public void A_line_that_just_fits_is_still_on_the_page()
+    // The lines of the first error move the others: after nine the last one needs all that is left of the page, and
+    // after three the next one would need a little more than is left.
+    [Theory]
+    [InlineData(9, 24)]
+    [InlineData(3, 28)]
+    public void A_line_is_on_the_page_when_it_just_fits(int linesOfTheFirst, int last)
     {
-        // The nine lines of the first error put the others where the last one needs all that is left of the page.
-        string[] errors = [string.Join('\n', Enumerable.Range(1, 9)), .. Enumerable.Range(1, 25).Select(i => $"error {i}")];
+        string[] errors = [string.Join('\n', Enumerable.Range(1, linesOfTheFirst)), .. Enumerable.Range(1, last + 1).Select(i => $"error {i}")];
 
         string[] pages = Pdf(Sample.Report(null, Sample.Project("P", "/p", "go", [], errors))).Split("\nendstream");
 
-        Assert.Contains("Td (P failed: error 24) Tj", pages[0], StringComparison.Ordinal);
-        Assert.Contains("Td (P failed: error 25) Tj", pages[1], StringComparison.Ordinal);
+        Assert.Contains($"Td (P failed: error {last}) Tj", pages[0], StringComparison.Ordinal);
+        Assert.Contains($"Td (P failed: error {last + 1}) Tj", pages[1], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -179,8 +182,8 @@ public sealed partial class PdfTests
     [InlineData("abab", 2224, "abab", "abab")]
     [InlineData("ababl", 2224, "ab…", "…bl")]
     [InlineData("lllll", 1109, "l…", "…l")]
-    [InlineData("llllll", 1222, "l…", "…l")]
-    [InlineData("llllll", 1221, "l…", "…l")]
+    [InlineData("lllllll", 1444, "ll…", "…ll")]
+    [InlineData("lllllll", 1443, "l…", "…l")]
     [InlineData("llWWl", 1500, "ll…", "…l")]
     [InlineData("abc", 0, "a…", "…c")]
     [InlineData("本", 9000, "\\u672c", "\\u672c")]
@@ -217,21 +220,28 @@ public sealed partial class PdfTests
     }
 
     [Fact]
-    public void Pdf_breaks_a_legend_of_large_numbers()
-    {
-        MutationReport empty = Sample.Report();
-        var report = new MutationReport
-        {
-            ToolVersion = "1",
-            StartedAt = Sample.Start,
-            EndedAt = Sample.Start,
-            Phases = [],
-            Projects = empty.Projects,
-            Score = new MutationScore(1_234_567_890, 123_456_789, 0, 0, 123_456_789, 0, 0, 0, 23_456_789),
-        };
+    public void Pdf_breaks_a_legend_of_large_numbers() =>
+        Approved.Matches("legend.pdf.txt", Pdf(WithScore(new MutationScore(1_234_567_890, 123_456_789, 0, 0, 123_456_789, 0, 0, 0, 23_456_789))));
 
-        Approved.Matches("legend.pdf.txt", Pdf(report));
+    [Fact]
+    public void Pdf_does_not_break_a_legend_that_just_fits()
+    {
+        string pdf = Pdf(WithScore(new MutationScore(1_234_567, 1_234_567, 0, 0, 1_234_567, 0, 0, 0, 12)));
+
+        // The last entry ends less than the gap between two of them before the margin.
+        Assert.Matches(@"Tf 60 617\.89 Td \(Killed 1234567 \\\(33\.3%\\\)\)", pdf);
+        Assert.Matches(@"Tf 4\d\d\.\d+ 617\.89 Td \(Pending 12 \\\(0\.0%\\\)\)", pdf);
     }
+
+    private static MutationReport WithScore(MutationScore score) => new()
+    {
+        ToolVersion = "1",
+        StartedAt = Sample.Start,
+        EndedAt = Sample.Start,
+        Phases = [],
+        Projects = Sample.Report().Projects,
+        Score = score,
+    };
 
     [Fact]
     public void A_document_without_bookmarks_has_no_outline()
