@@ -434,14 +434,8 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         foreach ((string name, string? value) in Environment())
         {
-            if (value is null)
-            {
-                info.Environment.Remove(name);
-            }
-            else
-            {
-                info.Environment[name] = value;
-            }
+            // Null leaves the variable out.
+            info.Environment[name] = value;
         }
 
         info.Environment["MUTATE_WORKER"] = "1";
@@ -468,9 +462,8 @@ public sealed partial class PythonTestRunner : ITestRunner
         if (ready is not { } message)
         {
             worker.Stop();
-            // Its error output is complete only once it ended.
-            await worker.Process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            throw new PythonRunFailedException($"A pytest worker did not start: {Tail(worker.Log)}");
+            OutputTail log = await worker.Log.WaitAsync(cancellationToken).ConfigureAwait(false);
+            throw new PythonRunFailedException($"A pytest worker did not start: {Tail(log.ToString())}");
         }
 
         if (message.TryGetProperty("counts", out JsonElement counts))
@@ -528,14 +521,23 @@ public sealed partial class PythonTestRunner : ITestRunner
         public Worker(Process process)
         {
             Process = process;
-            Process.ErrorDataReceived += (_, e) => _log.Add(e.Data);
-            Process.BeginErrorReadLine();
+            Log = ReadErrorsAsync();
         }
 
         public Process Process { get; }
 
-        /// <summary>The last lines it wrote, besides the plugin's messages.</summary>
-        public string Log => _log.ToString();
+        /// <summary>The last lines it wrote, besides the plugin's messages; complete once it has ended.</summary>
+        public Task<OutputTail> Log { get; }
+
+        private async Task<OutputTail> ReadErrorsAsync()
+        {
+            while (await Process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)
+            {
+                _log.Add(line);
+            }
+
+            return _log;
+        }
 
         /// <summary>The next message from the plugin, or null when the process ended.</summary>
         public async Task<JsonElement?> ReadAsync(CancellationToken cancellationToken)
