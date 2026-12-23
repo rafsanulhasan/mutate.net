@@ -14,6 +14,12 @@ public sealed record MutatorDescriptor(string Id, string Group, string Descripti
     /// excluded); the others are opt-in, through <c>--mutator-profile</c> or <c>--include-mutator</c>.
     /// </summary>
     public MutatorProfile Profile { get; init; } = MutatorProfile.Default;
+
+    /// <summary>
+    /// True when the mutator only makes sense with a certain kind of test: no profile or level turns it on. It runs
+    /// when <see cref="TestLibraryMutators"/> finds that kind of test, or when <c>--include-mutator</c> names it.
+    /// </summary>
+    public bool NeedsTestLibrary { get; init; }
 }
 
 /// <summary>A single mutant in a source file, independent of the language it came from.</summary>
@@ -62,7 +68,8 @@ public sealed class Mutant
 
     /// <summary>
     /// How the mutant was placed when not from source: <c>il</c> for a mutant placed in the compiled assembly's IL
-    /// (code with no hand-written source, such as source-generator output). Null for source mutants.
+    /// (code with no hand-written source, such as source-generator output); <c>architecture</c> for one that changes a
+    /// type's metadata in a copy of the original assembly (<see cref="IAssemblyVariants"/>). Null for source mutants.
     /// </summary>
     public string? Origin { get; init; }
 

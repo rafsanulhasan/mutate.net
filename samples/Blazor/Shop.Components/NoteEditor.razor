@@ -1,0 +1,35 @@
+<textarea @ref="_box" @bind="Text" @bind:event="oninput" @bind:after="Save" @onkeydown="OnKey" @onkeydown:preventDefault></textarea>
+<button class="clear" @onclick="() => Clear()">Clear</button>
+@* mutate-disable-next-line blazor.remove-output -- shown for debugging only *@
+<small>@_renders</small>
+<Panel @ref="_help" Title="@($"Help for {Text.Length}")"><i>Press Escape to clear.</i></Panel>
+
+@code {
+    private ElementReference _box;
+    private Panel? _help;
+    private int _renders;
+
+    [Parameter] public string Text { get; set; } = "";
+
+    [Parameter] public bool Frozen { get; set; }
+
+    [Parameter] public EventCallback<string> OnSave { get; set; }
+
+    public string? Reference => _box.Id;
+
+    public bool HasHelp => _help is not null;
+
+    protected override bool ShouldRender() => !Frozen;
+
+    protected override void OnAfterRender(bool firstRender) => _renders++;
+
+    private Task Save() => OnSave.InvokeAsync(Text);
+
+    private Task Clear()
+    {
+        Text = "";
+        return Save();
+    }
+
+    private Task OnKey(KeyboardEventArgs e) => e.Key == "Escape" ? Clear() : Task.CompletedTask;
+}

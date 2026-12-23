@@ -1,7 +1,7 @@
 # mutate-js-core
 
 The JavaScript/TypeScript mutation engine of mutate.net, in Rust on [oxc](https://oxc.rs). It finds and numbers
-mutants and writes the instrumented code; the Node drivers in `js/` run the tests with Vitest or Jest.
+mutants and writes the instrumented code; the Node drivers in `js/` run the tests.
 See [docs/milestones/m6.md](../../docs/milestones/m6.md).
 
 ```powershell

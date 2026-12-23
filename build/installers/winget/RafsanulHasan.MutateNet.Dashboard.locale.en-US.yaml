@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+PackageIdentifier: RafsanulHasan.MutateNet.Dashboard
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: Rafsanul Hasan
+PublisherUrl: https://github.com/rafsanulhasan
+PublisherSupportUrl: https://github.com/rafsanulhasan/mutate.net/issues
+PackageName: mutate.net dashboard
+PackageUrl: https://github.com/rafsanulhasan/mutate.net
+License: MIT
+LicenseUrl: https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE
+ShortDescription: Dashboard that keeps and charts mutate.net mutation testing reports, as a Windows service
+Description: |-
+  A small web app that keeps the reports of mutate.net runs, charts the score over time and serves README badges.
+  The installer registers it as a Windows service on http://localhost:5080.
+Tags:
+- mutation-testing
+- testing
+- dotnet
+- typescript
+ReleaseNotesUrl: https://github.com/rafsanulhasan/mutate.net/blob/main/CHANGELOG.md
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

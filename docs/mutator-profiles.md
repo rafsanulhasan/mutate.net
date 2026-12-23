@@ -1,4 +1,4 @@
-# Mutator profiles (C#)
+# Mutator profiles (C# and F#)
 
 The default C# mutators are chosen so that most surviving mutants point at a real gap in the tests. Stronger
 profiles add mutators that find more weak tests (boundary checks that only test one side, unchecked default
@@ -32,12 +32,15 @@ dotnet mutate --mutator-profile all --exclude-mutator constant.*
 - `--include-mutator <id or group.*>` (`"includeMutators"`, repeatable) turns on single opt-in ids or groups without
   the rest of their profile. Includes from `mutate.json` and the command line add up.
 - `--exclude-mutator` (`"excludeMutators"`) always wins, whatever the profile or the includes say.
-- `// mutate-disable-next-line <ids>` comments work for the new ids too.
+- `// mutate-disable-next-line <ids>` comments (C#) work for the new ids too.
 - `dotnet mutate list-mutators` prints each id with the profile that turns it on;
   `list-mutators --mutator-profile strong` prints only what that profile runs.
 - A Stryker.NET config's `mutation-level` becomes `"mutationLevel"` (below).
 
-Profiles and levels apply to C# (source mutation). The F#, JavaScript, Rust, Go and Python engines ignore them
+The `property.*` mutators belong to no profile or level: FsCheck and CsCheck tests turn them on, or
+`--include-mutator`. See [property-testing.md](property-testing.md).
+
+Profiles and levels apply to C# (source mutation) and, from preview7, to F#. The JavaScript, Rust, Go and Python engines ignore them
 (`list-mutators --language <name>` still prints a level for each of their ids).
 
 ## Mutation levels (Stryker.NET style)
@@ -90,14 +93,21 @@ string-method and collection-expression mutators. Note that Stryker.NET's own de
 | `return.empty-string` | strong | A returned string → `""`. |
 | `return.empty-collection` | strong | A returned array, `IEnumerable<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `ICollection<T>` or `IList<T>` → `Array.Empty<T>()`; a returned `List<T>`, `HashSet<T>`, `Dictionary<K, V>` (and other concrete `System.Collections.*` collections) → `new T()`. |
 | `exception.to-base` | strong | `throw new ArgumentException(m)` → `throw new Exception(m)` (a leading string argument is kept as the message), in throw statements and throw expressions. Removing a throw is the default `statement.remove-throw`. |
+| `arch.skip-layer`, `arch.peer-dependency`, `arch.dependent-dependency`, `arch.package-dependency`, `arch.drop-interface-prefix`, `arch.make-mutable`, `arch.remove-attribute` | strong | Break a design rule, for architecture tests only (six more `arch.*` run by default). See [architecture-tests.md](architecture-tests.md). |
+| `blazor.remove-markup`, `blazor.remove-static-attribute`, `blazor.remove-key`, `blazor.remove-render-mode` | strong | Removes static text or elements, a plain HTML attribute, `@key` or `@rendermode` from a `.razor` file. See [blazor.md](blazor.md). |
 
-The return-value mutators cover `return x;` and expression bodies (`=> x`) of methods, local functions, properties,
+F# has these mutators too, in its own syntax (`<>` for `!=`, a `match` arm, `{ x with A = 1 }`, `raise (XException m)`
+and `invalidArg`). It lacks `switch.remove-section` (F# has one `match`), and `constant.zero-to-one` and
+`constant.to-zero`, which it has as `number.zero-to-one` and `number.to-zero` in the default profile.
+[mutators.md](mutators.md) lists both languages' mutators in full.
+
+In C#, the return-value mutators cover `return x;` and expression bodies (`=> x`) of methods, local functions, properties,
 indexers and operators, not lambdas. They skip literals (the literal mutators cover those), values that are already
 empty or default, and values that assign something (`return TryGet(k, out v);`: the caller relies on `v`).
 
 ## Compiling
 
-Every opt-in mutant is placed in the same mutant schemata as the default ones (`MutantControl.Is(id) ? mutant :
+Every opt-in mutant but the `arch.*` ones (changed copies of the compiled assembly) is placed in the same mutant schemata as the default ones (`MutantControl.Is(id) ? mutant :
 original`), and proposed only where the semantic model says it compiles: the replacement must bind to the same type
 (and, for calls, to a real method; for `argument.remove-optional`, to the same method), literals that the compiler
 converts as constants (`byte b = 5`, `mode == 0` on an enum) are left alone, and constant contexts (case labels,

@@ -8,6 +8,10 @@
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The encoder tests of the TOON specification (@toon-format/spec 4.4.0, MIT). -->
+    <EmbeddedResource Include="ToonFixtures\*.json" LogicalName="ToonFixtures/%(Filename)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-v2" />
     <Using Include="Xunit" />
   </ItemGroup>

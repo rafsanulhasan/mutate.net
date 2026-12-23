@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+PackageIdentifier: RafsanulHasan.MutateNet
+PackageVersion: @VERSION@
+PackageLocale: en-US
+Publisher: Rafsanul Hasan
+PublisherUrl: https://github.com/rafsanulhasan
+PublisherSupportUrl: https://github.com/rafsanulhasan/mutate.net/issues
+PackageName: mutate.net
+PackageUrl: https://github.com/rafsanulhasan/mutate.net
+License: MIT
+LicenseUrl: https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE
+ShortDescription: A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust
+Description: |-
+  mutate.net makes small, deliberate bugs in your code and runs your tests against each one, to find what the tests
+  miss. By default everything is installed. To pick languages, test runners, test frameworks, reporters and other
+  tools, pass the installer's switch: winget install RafsanulHasan.MutateNet --custom "/COMPONENTS=csharp,js".
+  The names are in https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md.
+Moniker: mutate-net
+Tags:
+- mutation-testing
+- testing
+- dotnet
+- typescript
+ReleaseNotesUrl: https://github.com/rafsanulhasan/mutate.net/blob/main/CHANGELOG.md
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

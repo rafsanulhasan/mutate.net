@@ -1,16 +1,18 @@
 # mutate.net
 
-A fast mutation testing tool for .NET (C# and F#), JavaScript/TypeScript, Rust, Go and Python. It aims to finish a typical run several
-times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
+**A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.**
+
+It aims to finish a typical run several times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
-TypeScript (with Vitest or Jest) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
+TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
 > **Status: 1.0.0-preview6.** mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
 > test hosts, on Microsoft.Testing.Platform (MTP; xUnit v3, MSTest, NUnit or TUnit) or, from preview7, on VSTest
 > (any framework with an adapter, such as xUnit v2, NUnit and MSTest). It finds out by itself which one a project uses.
-> JavaScript and TypeScript projects run on warm Vitest or Jest processes: point `--project` at a `package.json`.
+> JavaScript and TypeScript projects run on warm Vitest or Jest processes or, from preview7, on
+> Mocha, Jasmine, Karma, Cucumber, Tap or any test command: point `--project` at a `package.json`.
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
@@ -29,9 +31,23 @@ dotnet mutate run --project src/MyLib/MyLib.csproj
 
 Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
 
+Standalone packages need no .NET to run mutate.net and let you pick the languages, test
+runners, test frameworks, reporters and other tools you want. They are built from this repository
+and **not published yet**:
+
+| | Command, once published |
+| --- | --- |
+| Windows | `winget install RafsanulHasan.MutateNet` (some languages: `--custom "/COMPONENTS=csharp,js"`) |
+| Debian, Ubuntu | `sudo apt install mutate-net` (some languages: `mutate-net-csharp mutate-net-js`) |
+| macOS, Linux | `brew install rafsanulhasan/mutate/mutate-net` (some languages: `--without-rust`) |
+| JavaScript/TypeScript projects | `npm install --save-dev mutate-net`, then `npx mutate-net` |
+
+[docs/installation.md](docs/installation.md) has every way to install, the components and the unattended switches.
+
 Releases are published by the [Release workflow](.github/workflows/release.yml) with nuget.org Trusted Publishing
 (no stored API key): push a `v*` tag or run it by hand. To build the package locally, run `build/pack.sh`
-(it cross-builds the engines for every platform; see the script for what it needs).
+(it cross-builds the engines for every platform; see the script for what it needs), then `build/installers.sh` for the
+standalone packages. [docs/publishing-installers.md](docs/publishing-installers.md) covers publishing those.
 
 ## Quick start
 
@@ -58,10 +74,11 @@ Survived:
 Report            samples/Calculator/.mutate/mutate-report.json
 ```
 
-Test projects are found automatically (the projects that reference the one being mutated) or given with
-`--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown,stryker` picks the formats;
+Test projects are found automatically (the test projects that reference the one being mutated) or given with
+`--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown,stryker,toon,pdf` picks the formats;
 `stryker` writes `mutation-report.json` in Stryker's [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema),
-for any language, so Stryker's HTML viewer, dashboard and other tools can read it) and
+for any language, so Stryker's HTML viewer, dashboard and other tools can read it; `toon` and `pdf` are described
+under [TOON and PDF reports](#toon-and-pdf-reports)) and
 a result cache: the next run reuses a mutant's verdict when the mutant and the tests that cover it are
 unchanged, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
 the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
@@ -84,7 +101,10 @@ dotnet mutate --incremental            # reads and updates mutate-incremental.js
 dotnet mutate --incremental --force    # retests every mutant, writes a fresh file
 ```
 
-For JavaScript or TypeScript (Node.js 20+, and Vitest 5+ or Jest 30+ in the project; `samples/jest-calculator` is the Jest twin):
+For JavaScript or TypeScript (Node.js 20+, with Vitest 5+ or Jest 30+ in the project; from preview7 also
+Mocha 8.2+, Jasmine 4+, Karma, Cucumber 9+, Tap or any test command). The runner is found from `package.json`; the
+options and limits of each are in [docs/javascript-test-runners.md](docs/javascript-test-runners.md). `samples/` has
+the same calculator for each of them:
 
 ```powershell
 cd samples/js-calculator
@@ -132,6 +152,48 @@ data collectors do not run. Tests marked explicit are left out, as in `dotnet te
 ```powershell
 cd samples/VsTest
 dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Pricing
+```
+
+### JavaScript test runners
+
+mutate.net runs JavaScript and TypeScript tests with every runner StrykerJS supports: Vitest and Jest, and from
+preview7 also Mocha, Jasmine, Karma (including Angular's `ng test`), Cucumber, Tap (node-tap, `node:test`, tape) and,
+for anything else, a test command. `package.json` decides which one; these options override it:
+
+```powershell
+dotnet mutate --project web/package.json --test-runner cucumber                 # when the project has several
+dotnet mutate --project web/package.json --test-runner-config test/.mocharc.json # the runner's own config file
+dotnet mutate --project web/package.json --test-node-args "--import tsx"        # Node.js options for the test processes
+dotnet mutate --project web/package.json --test-runner tap --test-files "test/*.test.js"
+dotnet mutate --project web/package.json --test-command "npm run test:unit"     # any command: every mutant runs it whole
+```
+
+All but Tap and the test command keep their processes warm between mutants and have per-test coverage. Versions,
+mutate.json names and limits: [docs/javascript-test-runners.md](docs/javascript-test-runners.md).
+
+### TUnit projects
+
+TUnit projects need no option either. Tests marked `[Explicit]` are left out, as in a normal TUnit run. A test runs
+together with the tests it depends on (`[DependsOn]`), and a mutant that fails one of those is killed. TUnit's own
+HTML, JSON, JUnit and GitHub reports are switched off while mutants run. On the sample below (14 tests) a run takes
+7.1 s, and 10.7 s with Stryker.NET 5.2.0; see [docs/benchmarks.md](docs/benchmarks.md#100-preview7-every-feature-together).
+
+```powershell
+cd samples/TUnit
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Orders
+```
+
+### Blazor components (bUnit)
+
+Blazor projects need no setup: `.razor` files are mutated, both their C# and their markup, and bUnit tests run like any
+others. The `blazor.*` mutators remove an event handler, a component parameter, child content, an `@expression` or a
+dynamic attribute, make `@bind` one-way, skip an `EventCallback` or a requested render, and force `ShouldRender`. Mutants are
+reported at their place in the `.razor` file, and `@* mutate-disable-next-line *@` leaves a line out. If your
+`mutate.json` lists only `**/*.cs`, add `**/*.razor`. See [docs/blazor.md](docs/blazor.md).
+
+```powershell
+cd samples/Blazor
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop.Components
 ```
 
 ### Choosing tests
@@ -210,6 +272,20 @@ dotnet mutate report suggest-tests --mutant 42 --dry-run
 
 See [docs/suggested-tests.md](docs/suggested-tests.md).
 
+### Architecture tests (C#)
+
+Tests that use NetArchTest or ArchUnitNET get mutants of their own: `arch.*` mutants break one design rule each (the
+domain uses the infrastructure, a handler is no longer sealed, a repository becomes public), so a rule that is missing,
+or that matches no type any more, shows up as a survivor. The tests are found on their own; `--architecture-tests <expr>`
+(`"architectureTests"`, same syntax as `--test-filter`) adds rules written with plain reflection, and
+`--exclude-mutator arch.*` turns the mutants off. They run against the original assembly, never the one with mutate.net's
+switch in it, at about 0.3 s per mutant. See [docs/architecture-tests.md](docs/architecture-tests.md).
+
+```powershell
+cd samples/Architecture
+dotnet run --project ../../src/Mutate.Tool -f net11.0 -- run --project Shop -t Shop.Tests
+```
+
 ### Static mutants
 
 A static mutant sits in code that runs once per process, while it starts or loads the code: C# static constructors,
@@ -237,7 +313,7 @@ in `.Tests`) is mutated, and each runs the test projects that reference it, dire
 The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
 project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
 runs its coverage pass once, and every test project shares one pool of warm hosts within `--concurrency`. One report
-(json, html, markdown, stryker) lists every project. A project that fails (it does not compile, or its tests fail
+(json, html, markdown, stryker, toon, pdf) lists every project. A project that fails (it does not compile, or its tests fail
 before mutation) is recorded in the report's `errors` and makes the run exit with 1, while the other projects still
 run; `--break-at` applies to the overall score. On `samples/Solution` (two libraries, a test project each and one
 covering both) the solution run takes about 9 s against about 14 s for the two projects run one after another.
@@ -254,7 +330,8 @@ arguments or config, 3 score below `--break-at`, 4 the run is incomplete (cancel
 5 a mutant survived and `--fail-on-survivors` is set.
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs),
-`report survivors` and `report mutant <id>` (query an existing report).
+`report survivors` and `report mutant <id>` (query an existing report), and `report suggest-tests` (asks Claude for tests
+that kill survivors).
 Run with `--help` for every option. Options can also come from `mutate.json`, or from another file given with
 `--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins.
 
@@ -289,9 +366,13 @@ Run with `--help` for every option. Options can also come from `mutate.json`, or
   "failOnSurvivors": false,
   "since": "main",
   "testFilter": "Category!=Integration",
+  "architectureTests": "FullyQualifiedName~DesignRules",
+  "propertySeed": 0,
   "incremental": true,
   "incrementalFile": "mutate-incremental.json",
-  "testRunner": "vitest",
+  "testRunner": "mocha",
+  "testRunnerConfig": ".mocharc.json",
+  "testNodeArgs": ["--import tsx"],
   "jsEngine": "rust",
   "checker": "typescript",
   "pythonCoverage": "monitoring"
@@ -318,6 +399,19 @@ dotnet mutate report mutant 42
 
 The exit codes, the JSON fields and a workflow example are in [docs/agent-output.md](docs/agent-output.md).
 
+### TOON and PDF reports
+
+```powershell
+dotnet mutate --reporter json,html,toon,pdf
+```
+
+`toon` writes `mutate-report.toon`: the score, the counts and every mutant in
+[TOON](https://github.com/toon-format/spec), a compact text form of JSON meant for language models. Each file's mutants
+are a table with the column names written once; on `src/Mutate.Core` (2,623 mutants) it takes 73% fewer tokens than
+`mutate-report.json`. `pdf` writes `mutate-report.pdf`, to print, archive or attach: the score
+against the thresholds, every outcome, a table of files, and each undetected mutant with its line before and after.
+Both work for every language. What they hold and leave out: [docs/reports.md](docs/reports.md).
+
 ### TypeScript checker
 
 For TypeScript projects, `--ts-checker` (or `--checker typescript`, `"checker": "typescript"` in mutate.json)
@@ -331,8 +425,10 @@ service, so the 46 mutants of the sample take 16 checks and about a second. See
 ### Dashboard
 
 mutate.net has its own dashboard, like the Stryker Dashboard but self-hosted: a small ASP.NET Core app
-(`src/Mutate.Dashboard`, one SQLite file, a Docker image) that keeps every uploaded report, shows it with the same
-HTML report view, charts the score per branch over time and serves a README badge. Upload from a run with the
+(`src/Mutate.Dashboard`, one SQLite file) that keeps every uploaded report, shows it with the same HTML report view,
+charts the score per branch over time and serves a README badge. Run it in the background with
+`mutate-dashboard service install` (a Windows service, systemd unit or launchd daemon), or as a container (linux/amd64
+and linux/arm64, non-root). Upload from a run with the
 `dashboard` reporter; the project and branch come from CI variables or git when not given:
 
 ```powershell
@@ -438,15 +534,43 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 
 ## Mutators
 
-`dotnet mutate list-mutators` prints all of them. The C# set covers what Stryker.NET mutates, and more:
+By language, with the changes every language has first. This is an overview: [docs/mutators.md](docs/mutators.md) lists
+every mutator by id, and `dotnet mutate list-mutators --language <name>` prints them.
+
+| Language | Mutators | Of them |
+| --- | ---: | --- |
+| C# | 352 | 227 by default, 41 opt-in, 37 for IL (`--il`), 17 for Blazor, 17 for FsCheck and CsCheck tests, 13 for architecture tests |
+| F# | 223 | 185 by default, 38 opt-in |
+| JavaScript and TypeScript | 72 | |
+| Rust | 58 | |
+| Go | 40 | |
+| Python | 79 | |
+
+### Common Mutators
+
+These 22 are in all six languages, each in the language's own syntax, and are counted in the table above:
+
+| Kind | Changes |
+| --- | --- |
+| Arithmetic | `+` ↔ `-`, `*` ↔ `/`, `%` → `*` (`/` in Rust and Python) |
+| Relational | `<` → `<=`, `<=` → `<` and `>`, `>` → `>=`, `>=` → `>` and `<` |
+| Equality | `==` ↔ `!=` |
+| Logical | `&&` ↔ `\|\|`, `!x` → `x` |
+| Bitwise | `&` ↔ `\|`, `^` → `&`, `<<` ↔ `>>` |
+| Unary | `-x` → `x` (`+x` in Python) |
+
+`true` ↔ `false` is in every language but Go, and `+=` ↔ `-=` in every language but F#, which has no such operator.
+The sections below list what each language has on top.
+
+### C#
+
+The C# set covers what Stryker.NET mutates, and more:
 
 | Group | Examples |
 | --- | --- |
-| Arithmetic | `+` ↔ `-`, `*` ↔ `/`, `%` → `*` |
-| Relational and equality | `<` → `<=` and `>=`, `==` ↔ `!=` |
-| Logical and bitwise | `&&` ↔ `\|\|`, `!x` → `x`, `&` ↔ `\|`, `<<` ↔ `>>` |
+| Relational, logical and bitwise | `<` → `>=`, `>` → `<=`, `^` → `==` on booleans, `<<` and `>>` ↔ `>>>` |
 | Conditions | the condition of `if`, `while`, `do`, `for` and `?:` → `true`, `false`, `!(condition)` |
-| Unary | `++` ↔ `--` (also in `for` incrementors), `-x` → `x`, `~x` → `x`, `checked(x)` → `x` |
+| Unary | `++` ↔ `--` (also in `for` incrementors), `+x` → `-x`, `~x` → `x`, `checked(x)` → `x` |
 | Assignment | `+=` ↔ `-=`, `*=` ↔ `/=`, `??=` → `=` |
 | Null | `a ?? b` → `a`, `b` or `b ?? a` |
 | Patterns | `x is P` ↔ `x is not P`, `and` ↔ `or` |
@@ -458,38 +582,46 @@ leaves the key unchanged, which is what the result cache in milestone 3 builds o
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
+| Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
+| Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
 
-### Equivalent mutants
-
-Some mutants cannot change what the code does, so no test can kill them: `x * 1` → `x / 1`, `b < 300` → `b <= 300` on
-a `byte`, `new[] { x }.First()` → `.Last()`, `-0` → `0`, a `continue;` at the end of the loop body's last `if` branch.
-C# runs filters that prove such mutants equivalent, each with an id (`equivalent.*`, listed by `list-mutators`); a
-proven mutant is not placed or tested and does not count in the score. The console summary says "N equivalent mutants
-filtered", `mutate-report.json` has `equivalentFiltered` and lists them per project under `equivalentMutants`, and
-`--verbose` prints each one. The filters only drop a mutant when the original and the mutant compute the same value,
-with the same side effects and exceptions, for every input (decimal, floating-point `-0.0` and user-defined operators
-are left alone). `--keep-equivalent` (`"keepEquivalent": true`) turns them off, `--disable-equivalent-filter <id>`
-(`"disableEquivalentFilters"`) one of them. Real code rarely holds such mutants: none of the 9,203 mutants of
-mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filtered. See
-[docs/equivalent-mutants.md](docs/equivalent-mutants.md).
-
-### Stronger mutator profile (C#)
+#### Stronger mutator profile (C# and F#)
 
 More mutators find more weak tests, at the cost of more mutants to run and more equivalent ones. They are opt-in:
 `--mutator-profile strong` (`"mutatorProfile": "strong"`) adds the full relational matrix (`<` → `>`, `==`, `!=`,
 ...), switch arm and section removal, `x with { ... }` → `x`, date/time sign flips (`AddDays(n)` → `AddDays(-n)`),
 `StringComparison` and culture swaps, dropping optional and format-provider arguments, type-driven return values
 (`""`, empty collections, `default`), `throw new XException(...)` → `throw new Exception(...)`, and `0` ↔ `1`/`n` → `0`
-constants; `all` also adds `n` → `n + 1` and `n` → `-n`. To pick single ids or groups instead,
+constants, and seven more `arch.*` mutators for architecture tests; `all` also adds `n` → `n + 1` and `n` → `-n`.
+To pick single ids or groups instead,
 `--include-mutator return.*` (`"includeMutators"`); `--exclude-mutator` still wins. Stryker.NET's levels work
 too: `--mutation-level Basic|Standard|Advanced|Complete` (`"mutationLevel"`) picks mutators by level instead of a
 profile, and a Stryker config's `mutation-level` is kept. `list-mutators` shows each id's
 profile (`--mutator-profile strong` lists only what that profile runs). See [docs/mutator-profiles.md](docs/mutator-profiles.md).
 
-### IL mutation: generated code
+#### FsCheck and CsCheck tests (C#)
+
+Property-based tests generate random inputs, so a mutant that only some inputs reveal would be killed in one run and
+survive the next. mutate.net gives FsCheck and CsCheck tests the same inputs in every run (`--property-seed <n>`,
+`"propertySeed"`, default 0; `random` leaves them random), and turns on mutators made for the kinds of tests it finds:
+
+| Kind of test | Mutators |
+| --- | --- |
+| Any FsCheck or CsCheck test | swap two arguments, `a - b` → `b - a`, `a.CompareTo(b)` → `b.CompareTo(a)` |
+| Model-based | add or remove at the other end of a list, lose the second write to a dictionary key |
+| Metamorphic | swap two neighbouring statements that use the same state |
+| Specification, state machine | `State.Sent` → `State.Settled` |
+| Parallel | remove a `lock`, `Interlocked.Increment(ref x)` → a plain read and write, `ConcurrentDictionary.AddOrUpdate` → a lookup, then a write |
+| Equality | `GetHashCode` by identity, `Equals` by reference, `Equals` without one of its members |
+| Regression (`Check.Hash`) | no rounding, the other midpoint rounding, `float` precision |
+| Performance (`Faster`) | a method with a loop takes ten times as long |
+
+`--exclude-mutator property.*` turns them off. See [docs/property-testing.md](docs/property-testing.md).
+
+#### IL mutation: generated code
 
 Code with no hand-written source, such as source-generator output (System.Text.Json contexts, `[GeneratedRegex]`,
 `[LoggerMessage]`, MVVM toolkit properties, your own generators), is not mutated in source. `--il generated`
@@ -516,6 +648,8 @@ and `--mutate '!generated/System.Text.Json.SourceGeneration/**'` or `--exclude-m
 A strong-named assembly is rewritten without re-signing (a warning says so): .NET and full-trust .NET Framework do not
 check the signature.
 
+#### ConfigureAwait
+
 `ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that no test can kill reliably: resuming on the
 caller's context only matters when a SynchronizationContext is present, and only when the task is still running
 at the await. mutate.net's `async.configure-await-capture` mutant instead behaves as the code would for the caller
@@ -537,19 +671,53 @@ nothing to leave and the mutant awaits as the original does: an equivalent mutan
 of flaking. A caller that blocks the context's only thread on that await waits forever, as it would with the original
 while the task runs (the runner's timeout catches it). No `true` ↔ `false` mutant is made for either flag.
 
+#### Equivalent mutants
+
+Some mutants cannot change what the code does, so no test can kill them: `x * 1` → `x / 1`, `b < 300` → `b <= 300` on
+a `byte`, `new[] { x }.First()` → `.Last()`, `-0` → `0`, a `continue;` at the end of the loop body's last `if` branch.
+C# runs filters that prove such mutants equivalent, each with an id (`equivalent.*`, listed by `list-mutators`); a
+proven mutant is not placed or tested and does not count in the score. The console summary says "N equivalent mutants
+filtered", `mutate-report.json` has `equivalentFiltered` and lists them per project under `equivalentMutants`, and
+`--verbose` prints each one. The filters only drop a mutant when the original and the mutant compute the same value,
+with the same side effects and exceptions, for every input (decimal, floating-point `-0.0` and user-defined operators
+are left alone). `--keep-equivalent` (`"keepEquivalent": true`) turns them off, `--disable-equivalent-filter <id>`
+(`"disableEquivalentFilters"`) one of them. Real code rarely holds such mutants: none of the 9,203 mutants of
+mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filtered. See
+[docs/equivalent-mutants.md](docs/equivalent-mutants.md).
+
+### F#
+
+The F# set (`dotnet mutate list-mutators --language fsharp`) has every C# mutator whose syntax exists in F#, under
+the same id: 223 mutators from preview7, 30 before. They are found with FSharp.Compiler.Service's syntax tree and
+types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
+See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
+
+| Group | Examples |
+| --- | --- |
+| Operators and conditions | `<` → `>=`, `>` → `<=`, `+x` → `-x`, `~~~x` → `x`; an `if`, `while` or `when` condition → `true`, `false` or negated |
+| Statements and blocks | removes `x <- y`, calls that return unit, `do!`, `yield`, `raise` and `failwith`, and whole bodies |
+| Collections and LINQ | `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, `[ a; b ]` ↔ `[]` |
+| Literals, strings, math, regex | `true` ↔ `false`, `"text"` ↔ `""`, numbers → `0`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
+| Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)` |
+| `strong` profile | match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, optional arguments, exception types |
+
+### JavaScript and TypeScript
+
 The JavaScript/TypeScript set (`dotnet mutate list-mutators --language javascript`) covers what StrykerJS mutates.
 The Babel and the Rust engine find the same mutants:
 
 | Group | Examples |
 | --- | --- |
-| Operators | arithmetic, relational, equality, logical, bitwise and assignment swaps, as in C#, and `??` → `&&` |
+| Operators | `<` → `>=`, `>` → `<=`, `===` ↔ `!==`, assignment swaps as in C#, and `??` → `&&` |
 | Conditions | the condition of `if`, `while`, `do`, `for` and `?:`, and any comparison or `&&`/`\|\|` → `true`, `false` |
-| Unary | `++` ↔ `--`, `!x` → `x`, `-x` → `x`, `+x` → `-x`, `~x` → `x` |
+| Unary | `++` ↔ `--`, `+x` → `-x`, `~x` → `x` |
 | Literals | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, `` `text` `` → ``` `` ```, `[a]` → `[]`, `[]` → `["mutate.net"]`, `{ a: 1 }` → `{}` |
 | Calls | `some` ↔ `every`, `startsWith` ↔ `endsWith`, `min` ↔ `max`, ...; `xs.filter(f)`, `xs.sort()`, `s.trim()`, `xs.slice(1)` → the receiver; `a?.b` → `a.b` |
 | Functions | `() => x` → `() => undefined` |
 | Statements and blocks | remove a call, assignment, increment, `return;`, `throw`, `break` or `continue`; empty a function, `if`, `else`, loop or `try` body |
 | Regex | in `/ab+c/g` literals and string patterns of `new RegExp("...")` / `RegExp("...")`, the 14 `regex.*` mutators of the C# set: remove an anchor (`^`, `$`, `\b`), remove a quantifier or make it lazy or change its bounds (`a+` → `a`, `a+?`, `a{2,}`), negate a class, remove a member or widen it (`[a-z]` → `[^a-z]`, `[b-z]`, `[\w\W]`), `\d` ↔ `\D`, `\d` → `d` or `[\d\D]`, `\p{L}` ↔ `\P{L}`, `(a)` → `(?:a)`, `(?=a)` ↔ `(?!a)`; flags stay, and a result that is not a valid regex is dropped |
+
+### Rust
 
 The Rust set (`dotnet mutate list-mutators --language rust`) covers what cargo-mutants mutates, plus the boundary
 swaps Stryker makes:
@@ -557,8 +725,7 @@ swaps Stryker makes:
 | Group | Examples |
 | --- | --- |
 | Function bodies | replaced by a value of the return type: `0`, `1`, `-1`, `true`, `false`, `String::new()`, `"xyzzy".into()`, `None`, `Some(..)`, `vec![]`, `Ok(..)`, `Default::default()`, `()` |
-| Operators | `+` → `-`, `*`; `-` → `+`, `/`; `*` → `+`, `/`; `/` → `%`, `*`; `%` → `/`, `+`; `<` → `<=`, `>`, `==`; `>` → `>=`, `<`, `==`; `<=` → `<`, `>`; `>=` → `>`, `<`; `==` ↔ `!=`; `&&` ↔ `\|\|`; bitwise and shifts; the same for `+=` and the other compound assignments |
-| Unary | `!x` → `x`, `-x` → `x` |
+| Operators | `+` → `*`; `-` → `/`; `*` → `+`; `/` → `%`; `%` → `+`; `<` → `>`, `==`; `>` → `<`, `==`; the same and the common changes for `+=` and the other compound assignments |
 | Boolean | `true` ↔ `false` |
 | Match | remove an arm when a `_` arm follows; a guard → `true`, `false` |
 
@@ -566,38 +733,29 @@ Tests, `#[cfg(test)]` code, `const` items and `const fn`, macro bodies and `#[mu
 A mutant that does not compile (a `-` on a `String`, a `Default::default()` for a type without `Default`) is found
 from the compiler's error spans, left out as a compile error, and the build runs again.
 
+### Go
+
 The Go set (`dotnet mutate list-mutators --language go`) covers what Gremlins mutates, checked against the types
-from go/types so every mutant compiles:
+from go/types so every mutant compiles (`+` → `-` is not tried on strings):
 
 | Group | Examples |
 | --- | --- |
-| Arithmetic | `+` ↔ `-` (not on strings), `*` ↔ `/`, `%` → `*` |
-| Relational and equality | `<` → `<=` and `>=`, `>` → `>=` and `<=`, `==` ↔ `!=` |
-| Logical and bitwise | `&&` ↔ `\|\|`, `&` ↔ `\|`, `^` → `&`, `&^` → `&`, `<<` ↔ `>>` |
-| Unary | `-x` → `x` (also `-1` outside constant expressions), `!x` → `x` |
+| Relational and bitwise | `<` → `>=`, `>` → `<=`, `&^` → `&` |
 | Statements | `x++` ↔ `x--`, `+=` ↔ `-=` and the other compound assignments, `x += y` → `x = y`, `break` → `continue` in a loop |
+
+### Python
 
 The Python set (`dotnet mutate list-mutators --language python`) covers every mutant mutmut makes, plus the
 boundary negations and `break` → `continue`:
 
 | Group | Examples |
 | --- | --- |
-| Arithmetic and bitwise | `+` ↔ `-`, `*` ↔ `/`, `//` → `/`, `%` → `/`, `**` → `*`, `<<` ↔ `>>`, `&` ↔ `\|`, `^` → `&` |
-| Comparison | `<` → `<=` and `>=`, `>` → `>=` and `<=`, `==` ↔ `!=`, `is` ↔ `is not`, `in` ↔ `not in` |
-| Logic and unary | `and` ↔ `or`, `not x` → `x`, `~x` → `x`, `-x` ↔ `+x`, a conditional expression forced down each branch |
+| Arithmetic | `//` → `/`, `**` → `*` |
+| Comparison | `<` → `>=`, `>` → `<=`, `is` ↔ `is not`, `in` ↔ `not in` |
+| Unary and conditional | `~x` → `x`, `+x` → `-x`, a conditional expression forced down each branch |
 | Literals | numbers + 1, strings to `"XX…XX"`, lower and upper case, `True` ↔ `False`, also in `case` patterns |
 | Calls | each argument to `None` and removed, `dict(a=…)` keywords renamed, `.lower()` ↔ `.upper()` and the other mirrored string methods, `deepcopy` → `copy` |
 | Statements | `a = b` → `a = None`, `+=` ↔ `-=` and the other augmented assignments, `a += b` → `a = b`, `break` → `return` and `continue`, `continue` → `break`, a `case` removed, `lambda: x` → `lambda: None` |
-
-The F# set (`dotnet mutate list-mutators --language fsharp`) is found on FSharp.Compiler.Service's syntax tree and
-placed as `(if MutantControl.Is n then mutated else original)` on the expression's own line; mutants that do not
-type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
-
-| Group | Examples |
-| --- | --- |
-| Operators | `+` ↔ `-`, `*` ↔ `/`, `%` → `*`, `<` → `<=` and `>=` (and the other relational pairs), `=` ↔ `<>`, `&&` ↔ `\|\|`, `&&&` ↔ `\|\|\|` |
-| Unary and conditions | `-x` → `x`, `not x` → `x`, `if c then` → `if not (c) then` |
-| Literals and collections | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0` (`0` → `1`) in their own type, `[ a; b ]` → `[]`, `[\| a \|]` → `[\|\|]` |
 
 ## Repository layout
 
@@ -605,10 +763,10 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | --- | --- |
 | `src/Mutate.Core` | Language-neutral core: mutants, stable keys, outcomes, scores, the report model, `ILanguageModule`, `ITestRunner`, the scheduler |
 | `src/Mutate.Runtime` | The runtime switch compiled into every mutated assembly (kept C# 7.3 / netstandard2.0 compatible) |
-| `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading, IL mutation of the emitted assembly (Mono.Cecil) |
-| `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform and VSTest projects: sandbox, warm test hosts, control file |
-| `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runner (Vitest or Jest); drives the `mutate-js` engine |
-| `js/` | `mutate-js`, the Node.js engine: warm Vitest and Jest drivers, and the Babel mutators and schemata (the fallback) |
+| `src/Mutate.CSharp` | C# language module: mutators, placement guards, schemata, rollback, project loading, IL mutation of the emitted assembly and architecture mutants (Mono.Cecil) |
+| `src/Mutate.Mtp` | Test runner for Microsoft.Testing.Platform and VSTest projects: sandbox, warm test hosts, control file, and the separate runner for architecture tests |
+| `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runners (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap, command); drives the `mutate-js` engine |
+| `js/` | `mutate-js`, the Node.js engine: warm drivers for the test runners, and the Babel mutators and schemata (the fallback) |
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
 | `src/Mutate.Rust` | Rust language module and test runner: copies the package, builds the tests with cargo and runs the test binaries |
 | `rust/mutate-rust-core` | The Rust engine (syn): finds the mutants of a Cargo package and writes them into its sources; shipped as `rust/native/<rid>/` |
@@ -622,7 +780,8 @@ type-check are dropped by the compiler. See [docs/fsharp.md](docs/fsharp.md) for
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform |
-| `samples/` | A small C# library, a C# library that is mostly source-generator output (`Generated`, for IL mutation), a small TypeScript module tested with Vitest and with Jest, a small Rust crate, a small Go module, a small Python package a small F# library with F# xUnit v3 tests (`fsharp-calculator`) and a C# library with xUnit v2, NUnit and MSTest projects on VSTest (`VsTest`), used for end-to-end runs |
+| `samples/` | Small projects for end-to-end runs. C#: `Calculator`, `Generated` (mostly source-generator output, for IL mutation), `VsTest` (xUnit v2, NUnit and MSTest on VSTest), `TUnit`, `PropertyBased` (FsCheck and CsCheck), `Architecture` (NetArchTest and ArchUnitNET) and `Blazor` (components with bUnit tests). F#: `fsharp-calculator`. TypeScript: one calculator for each of Vitest, Jest, Mocha, Jasmine, Karma, Cucumber and Tap (`*-calculator`). And one each for Rust, Go and Python |
+| `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, .deb, Homebrew, npm and winget packages) |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends
@@ -656,7 +815,7 @@ How mutate.net compares with the other .NET mutation tools on NuGet (stryker-net
 and more) and with StrykerJS, by features, mutators and speed, and what it could adopt from them, is in
 [docs/comparison.md](docs/comparison.md).
 
-What is coming in the next previews is in [docs/release-plan.md](docs/release-plan.md).
+The features of each preview, and which are done, are in [docs/release-plan.md](docs/release-plan.md).
 
 In these runs mutate.net started one test host per two logical processors: 8 on Windows here, 4 under this WSL.
 C# runs now start one per core (see [Phase timings, test stages and host count](#phase-timings-test-stages-and-host-count)). The other tools
@@ -670,6 +829,25 @@ use their own defaults (cargo-mutants runs with `-j 8`).
 | Calculator sample | Linux | 7.4 s wall<br>12.1 s CPU<br>926 MB peak<br>29 mutants, 15 killed | 10.4 s wall<br>16.8 s CPU<br>884 MB peak<br>26 mutants, 9 killed |
 | Mutate.Core with its tests | Windows | 10.9 s wall<br>41.5 s CPU<br>2.54 GB peak<br>594 mutants, 280 killed | 29.6 s wall<br>73.9 s CPU<br>6.70 GB peak<br>580 mutants, 173 killed |
 | Mutate.Core with its tests | Linux | 16.1 s wall<br>39.1 s CPU<br>3.23 GB peak<br>594 mutants, 280 killed | 30.7 s wall<br>80.1 s CPU<br>7.28 GB peak<br>580 mutants, 173 killed |
+
+preview7 (not published yet), with every feature together, on another machine (a 4 vCPU Linux container), so compare these
+rows only with each other:
+
+| Project | mutate.net 1.0.0-preview7 | Stryker.NET 5.2.0 | mutate.net's speed |
+| --- | ---: | ---: | ---: |
+| Bank.Application, 368 tests | 183.4 s wall<br>3,235 mutants tested | 974.4 s wall<br>2,411 mutants tested | 5.3× |
+| Mutate.Core with its tests | 73.1 s wall<br>3,419 mutants tested | 281.7 s wall<br>2,462 mutants tested | 3.9× |
+| Calculator sample | 5.4 s wall<br>30 mutants tested | 10.9 s wall<br>18 mutants tested | 2.0× |
+| VSTest sample, xUnit v2 | 5.6 s wall<br>24 mutants tested | 14.5 s wall<br>18 mutants tested | 2.6× |
+| TUnit sample | 7.1 s wall<br>41 mutants tested | 10.7 s wall<br>31 mutants tested | 1.5× |
+| Blazor sample with bUnit | 6.4 s wall<br>138 mutants tested | 12.3 s wall<br>30 mutants tested | 1.9× |
+| Architecture tests sample | 9.9 s wall<br>28 mutants tested | 10.8 s wall<br>10 mutants tested | 1.1× |
+| CsCheck sample | 15.5 s wall<br>108 mutants tested | 14.0 s wall<br>39 mutants tested | 0.9× |
+| FsCheck sample | 5.6 s wall<br>45 mutants tested | 10.0 s wall<br>19 mutants tested | 1.8× |
+
+Of the Blazor sample's mutants 100 are in `.razor` files, where Stryker.NET makes none. An `arch.*` mutant of an
+[architecture test](docs/architecture-tests.md) costs about 0.3 s, because each needs a test process of its own. CPU, memory
+and preview6 next to it are in [docs/benchmarks.md](docs/benchmarks.md#100-preview7-every-feature-together).
 
 Stryker.NET ran with `--test-runner mtp`. On Mutate.Core, mutate.net reused its cached compiler inputs but not
 earlier results. The standalone `mutate.exe`, the cached and incremental runs, and per-phase CPU and allocations
@@ -686,8 +864,27 @@ are in [docs/benchmarks.md](docs/benchmarks.md#whole-runs).
 
 StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.net does not type-check by default
 (`--ts-checker` turns it on).
-**StrykerJS is faster on Linux**, where starting Node.js processes is cheap: it gains more from the move than
-mutate.net, whose JavaScript runs go through 4 test hosts there.
+**StrykerJS was faster on Linux** in these runs. They are from before the hit limit of preview5, so mutate.net waited 5 s for
+each of the sample's two endless loops. With preview7 it is level on Vitest and 2.3× as fast on Jest, as the next table
+shows.
+
+preview7 (not published yet) runs every test runner StrykerJS supports. These rows are from another machine, a 4 vCPU
+Linux container with the default 2 processes at once, so compare them only with each other. Same calculator and 7 tests,
+median of 5 runs (command: 3), 28 mutants killed by both tools on every runner:
+
+| Test runner | mutate.net 1.0.0-preview7 | StrykerJS 10.2.0 | mutate.net's speed |
+| --- | ---: | ---: | ---: |
+| Vitest 5 | 3.1 s wall<br>6.2 s CPU<br>513 MB peak | 3.1 s wall<br>7.8 s CPU<br>759 MB peak | 1.0× |
+| Jest 30 | 2.9 s wall<br>6.4 s CPU<br>649 MB peak | 6.6 s wall<br>19.0 s CPU<br>2.02 GB peak | 2.3× |
+| Mocha 12 | 1.5 s wall<br>3.1 s CPU<br>376 MB peak | 2.2 s wall<br>5.2 s CPU<br>528 MB peak | 1.5× |
+| Jasmine 7 | 1.0 s wall<br>1.6 s CPU<br>351 MB peak | 1.9 s wall<br>4.2 s CPU<br>479 MB peak | 1.9× |
+| Karma, Chromium | 3.2 s wall<br>5.4 s CPU<br>2.34 GB peak | 11.4 s wall<br>11.0 s CPU<br>4.81 GB peak | 3.6× |
+| Cucumber 12 | 1.5 s wall<br>2.4 s CPU<br>407 MB peak | 2.3 s wall<br>5.1 s CPU<br>551 MB peak | 1.5× |
+| Tap (`node:test`) | 3.0 s wall<br>7.4 s CPU<br>350 MB peak | 3.0 s wall<br>8.7 s CPU<br>716 MB peak | 1.0× |
+| Command, `npm test` | 16.9 s wall<br>44.0 s CPU<br>796 MB peak | 13.2 s wall<br>33.7 s CPU<br>958 MB peak | 0.8× |
+
+The command runner is slower because mutate.net runs 2 commands at once there and StrykerJS 3; `--concurrency 3` makes
+them level. Details are in [docs/benchmarks.md](docs/benchmarks.md#javascripttypescript).
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates. The
 engine only matters on large code bases (Windows):
@@ -794,12 +991,18 @@ The test machine in full, how each number was measured, build times and how to r
   filters; the TypeScript checker (`--ts-checker`); `--format json`, the `github` reporter, `--fail-on-survivors`
   (exit code 5) and `report survivors` / `report mutant`; the `strong` and `all` C# mutator profiles and Stryker.NET's
   mutation levels (`--mutation-level`). See [docs/release-plan.md](docs/release-plan.md).
-- **Next:** preview7 (see [docs/release-plan.md](docs/release-plan.md)); test on macOS.
+- **1.0.0-preview7** (developed, not published yet): VSTest and TUnit projects; every test runner StrykerJS supports; F#
+  mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
+  confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
+  the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
+- **Next:** publish preview7; test on macOS.
 
 ## Releases
 
 What changed in each preview is in the [CHANGELOG](CHANGELOG.md) and in [docs/release-notes](docs/release-notes).
 
+- **1.0.0-preview7** (not released yet): the features listed above. See
+  [the draft release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview6** (released 2026-12-22): F#, agent and CI output, budgets, static mutants, equivalent-mutant
   filters, mutator profiles and Stryker.NET mutation levels, a TypeScript checker, much faster runs on large
   solutions, and consistent C# verdicts. See [the release notes](docs/release-notes/1.0.0-preview6.md).

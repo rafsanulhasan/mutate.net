@@ -1,0 +1,14 @@
+<EditForm Model="Model" OnValidSubmit="Submit">
+    <DataAnnotationsValidator />
+    <label for="email">Email</label>
+    <InputText id="email" @bind-Value="Model.Email" />
+    <ValidationMessage For="() => Model.Email" />
+    <button type="submit" class="submit">Pay</button>
+</EditForm>
+<CascadingValue Value="Currency">
+    <PriceTag Amount="Total" />
+</CascadingValue>
+@if (_sent)
+{
+    <p role="status">Thanks, @Model.Email!</p>
+}

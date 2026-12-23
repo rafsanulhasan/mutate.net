@@ -169,15 +169,16 @@ public static class CliApp
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
-              --mutator-profile <name>  C#: default, strong (adds opt-in mutators: full relational matrix, switch arm,
+              --mutator-profile <name>  C#, F#: default, strong (adds opt-in mutators: full relational matrix, switch arm,
                                         with, date/time, string comparison, culture, optional argument, return value,
                                         exception and 0/1 constant mutants) or all (also n+1 and -n constants).
                                         See list-mutators for each id's profile.
-              --mutation-level <level>  C#: Stryker.NET's levels instead of a profile: Basic, Standard, Advanced
+              --mutation-level <level>  C#, F#: Stryker.NET's levels instead of a profile: Basic, Standard, Advanced
                                         (adds math, regex, string-method mutators and the strong profile) or
                                         Complete (every mutator). See list-mutators for each id's level.
               --include-mutator <id>    Turn on an opt-in mutator id or group (return.*) without its whole profile.
-                                        Repeatable; --exclude-mutator still wins.
+                                        Repeatable; --exclude-mutator still wins. The property.* ids turn on by
+                                        themselves when the test projects use FsCheck or CsCheck.
               --keep-equivalent         C#: keep mutants that cannot change behaviour (x * 1 -> x / 1, b < 300 ->
                                         b <= 300 on a byte, ...). By default they are not placed or tested, only
                                         counted in the summary and the report (listed with --verbose).
@@ -193,13 +194,26 @@ public static class CliApp
                                         {StrykerConfig.FileName}, converted on the fly. A Stryker config's paths are
                                         read from the current folder, as Stryker.NET reads them.
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
-          -t, --test-project <path>     A test project to run (default: projects that reference the project). Repeatable.
+          -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
                                         JavaScript, Rust, Go and Python projects run their own tests instead.
               --test-filter <expr>      C#: run only the tests this selects (alias --test-case-filter), with the syntax
                                         of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
-              --test-runner <name>      For JavaScript: vitest or jest (default: from package.json).
+              --architecture-tests <expr>
+                                        C#: tests that check the design by reading assemblies, besides those that use
+                                        NetArchTest or ArchUnitNET (found on their own). Same syntax as --test-filter.
+                                        They run against the original assembly, and the arch.* mutants are for them.
+              --test-runner <name>      For JavaScript: vitest, jest, mocha, jasmine, karma, cucumber, tap (each test
+                                        file run with node: node-tap, node:test, tape) or command (default: from
+                                        package.json).
+              --test-runner-config <f>  For mocha, jasmine, karma and cucumber: the runner's config file, relative to
+                                        the project (default: the one the runner finds).
+              --test-command <command>  For the command runner: the shell command that runs the tests (default:
+                                        npm test). Selects that runner. Every mutant runs the whole command.
+              --test-files <glob>       For tap: the test files. Repeatable. Default: test folders and *.test.* files.
+              --test-node-args <args>   For mocha, jasmine, karma, cucumber and tap: Node.js options for the test
+                                        processes, such as "--import tsx". Repeatable.
               --js-engine <name>        For JavaScript: rust or babel, the engine that finds and places mutants
                                         (default: rust when it is built for this platform, else babel).
               --checker <name>          For TypeScript: typescript type-checks every mutant with the project's own
@@ -218,6 +232,7 @@ public static class CliApp
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000). C#: a run whose tests keep
                                         finishing is slow, not stuck, and gets up to three times the limit.
+                                        With FsCheck or CsCheck tests that use threads or time code: 30000.
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
                                         often as in the coverage pass (at least 1000 times) is a Timeout at
                                         once, without waiting for the time limit (default: 100; 0: off).
@@ -232,6 +247,9 @@ public static class CliApp
                                         (no mutant, a fresh process). A test that fails there is flaky: each mutant
                                         it killed is tested again without it, and survives if nothing else kills it.
               --confirm-runs <n>        How many times --confirm-kills runs the killing tests (default: 2).
+              --property-seed <n>       C#: the seed FsCheck and CsCheck tests generate their inputs from, the same
+                                        in every run (default: 0), so that verdicts repeat. random leaves them
+                                        random. A test that sets its own seed keeps it.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -257,6 +275,9 @@ public static class CliApp
                                         copy, host start-ups, discovery, coverage and mutant requests, reports
                                         ("timings": true). The JSON report's "phases" always carry them.
           -r, --reporter <names>        json, html, markdown, stryker (mutation-report.json in Stryker's schema),
+                                        toon ({ToonReport.FileName}, a compact form for language models),
+                                        pdf ({PdfReport.FileName}: the score, a table of files and every
+                                        undetected mutant, to print or attach),
                                         github (a Markdown job summary appended to $GITHUB_STEP_SUMMARY, else
                                         <output>/{GitHubReporter.FileName}, and ::warning annotations for up to
                                         {GitHubReporter.MaxAnnotations} survivors when GITHUB_ACTIONS=true),
@@ -308,6 +329,12 @@ public static class CliApp
 
     private static int ListMutators(CommandLine commandLine, TextWriter output, TextWriter error)
     {
+        if (InstalledComponents.ForLanguage(commandLine.Value("--language")) is { } component && InstalledComponents.Current.MissingMessage(component) is { } missing)
+        {
+            error.WriteLine(missing);
+            return Failure;
+        }
+
         IReadOnlyList<MutatorDescriptor> mutators;
         switch (commandLine.Value("--language")?.ToLowerInvariant())
         {
@@ -378,7 +405,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            mutators = [.. mutators.Where(m => m.Profile <= profile)];
+            mutators = [.. mutators.Where(m => m.Profile <= profile && !m.NeedsTestLibrary)];
         }
 
         if (commandLine.Value("--mutation-level") is { } levelText)
@@ -389,18 +416,19 @@ public static class CliApp
                 return UsageError;
             }
 
-            mutators = [.. mutators.Where(m => MutationLevels.Of(m) <= level)];
+            mutators = [.. mutators.Where(m => MutationLevels.Of(m) <= level && !m.NeedsTestLibrary)];
         }
 
         int width = mutators.Max(m => m.Id.Length);
         int profileWidth = MutatorProfiles.Names.Max(n => n.Length);
+        const string byTests = "tests"; // on when the test projects hold the kind of test the mutator is for
         int levelWidth = MutationLevels.Names.Max(n => n.Length);
         foreach (MutatorDescriptor descriptor in mutators)
         {
-            output.WriteLine($"{descriptor.Id.PadRight(width)}  {MutatorProfiles.Name(descriptor.Profile).PadRight(profileWidth)}  {MutationLevels.Of(descriptor).ToString().PadRight(levelWidth)}  {descriptor.Description}");
+            output.WriteLine($"{descriptor.Id.PadRight(width)}  {(descriptor.NeedsTestLibrary ? byTests : MutatorProfiles.Name(descriptor.Profile)).PadRight(profileWidth)}  {(descriptor.NeedsTestLibrary ? byTests : MutationLevels.Of(descriptor).ToString()).PadRight(levelWidth)}  {descriptor.Description}");
         }
 
-        if (ReferenceEquals(mutators, MutationEngine.Mutators))
+        if (InstalledComponents.ForLanguage(commandLine.Value("--language")) == "csharp")
         {
             output.WriteLine();
             output.WriteLine("Equivalent-mutant filters (mutants they match are not placed; --keep-equivalent or --disable-equivalent-filter <id> keeps them):");
@@ -430,7 +458,8 @@ public static class CliApp
             Project = project is null ? null : Path.GetRelativePath(Path.GetDirectoryName(path)!, project),
             Output = ".mutate",
             Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? []
-                : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"] : ["**/*.cs"],
+                : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"]
+                : project is not null && HasRazorFiles(project) ? ["**/*.cs", "**/*.razor"] : ["**/*.cs"],
             Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
         };
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
@@ -674,6 +703,12 @@ public static class CliApp
             run.Kind = "solution";
             run.Target = solution;
             run.Thresholds = solutionOptions.Thresholds;
+            if (InstalledComponents.Current.MissingMessage("csharp") is { } noCSharp)
+            {
+                error.WriteLine(noCSharp);
+                return Failure;
+            }
+
             return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configPath, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -713,6 +748,12 @@ public static class CliApp
             return UsageError;
         }
 
+        if (InstalledComponents.Current.MissingMessage(InstalledComponents.ForProject(project)) is { } missingComponent)
+        {
+            error.WriteLine(missingComponent);
+            return Failure;
+        }
+
         run.Target = project;
         run.Thresholds = runOptions.Thresholds;
         string outputDirectory = runOptions.OutputDirectory;
@@ -729,10 +770,18 @@ public static class CliApp
         bool go = GoLanguageModule.IsProject(project);
         bool python = PythonLanguageModule.IsProject(project);
         string? testRunner = commandLine.Value("--test-runner") ?? config.TestRunner;
-        if (testRunner is not null and not ("vitest" or "jest"))
+        string? testCommand = commandLine.Value("--test-command") ?? config.TestCommand;
+        testRunner = testRunner?.ToLowerInvariant() ?? (testCommand is null ? null : JavaScriptTestRunnerOptions.CommandRunner);
+        if (testRunner is not null && !JavaScriptTestRunnerOptions.Runners.Contains(testRunner))
         {
-            error.WriteLine($"Unknown test runner '{testRunner}'. Use vitest or jest.");
+            error.WriteLine($"Unknown test runner '{testRunner}'. Use {string.Join(", ", JavaScriptTestRunnerOptions.Runners.SkipLast(1))} or {JavaScriptTestRunnerOptions.Runners[^1]}.");
             return UsageError;
+        }
+
+        if (javascript && testRunner is not null && InstalledComponents.Current.MissingMessage(InstalledComponents.ForJavaScriptRunner(testRunner)) is { } missingRunner)
+        {
+            error.WriteLine(missingRunner);
+            return Failure;
         }
 
         string? jsEngine = (commandLine.Value("--js-engine") ?? config.JsEngine)?.ToLowerInvariant();
@@ -752,6 +801,11 @@ public static class CliApp
         if (checker == JavaScriptLanguageModule.TypeScriptChecker && !javascript)
         {
             steps.Line("note: the TypeScript checker applies to JavaScript/TypeScript projects only.");
+        }
+        else if (checker == JavaScriptLanguageModule.TypeScriptChecker && InstalledComponents.Current.MissingMessage(InstalledComponents.TypeScriptChecker) is { } missingChecker)
+        {
+            error.WriteLine(missingChecker);
+            return Failure;
         }
 
         string ilValue = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
@@ -798,6 +852,11 @@ public static class CliApp
                 steps.Detail($"test project: {testProject}");
             }
 
+            if (IsCSharp(project) && !FSharpLanguageModule.IsProject(project))
+            {
+                filter = IncludeTestLibraryMutators(filter, testProjects, steps);
+            }
+
             foreach (string testProject in testProjects)
             {
                 try
@@ -811,6 +870,12 @@ public static class CliApp
                 catch (InvalidOperationException ex)
                 {
                     error.WriteLine(ex.Message);
+                    return Failure;
+                }
+
+                if (InstalledComponents.Current.MissingForTests(testApplications[^1]) is { } missingForTests)
+                {
+                    error.WriteLine(missingForTests);
                     return Failure;
                 }
             }
@@ -876,9 +941,10 @@ public static class CliApp
             module = new CSharpLanguageModule { MSBuildProperties = properties, UseInputsCache = !commandLine.Has("--no-cache"), IlMutation = ilMode };
         }
 
+        var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
         MutationBuildResult result = await steps.StepAsync(
             $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
-            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter), cancellationToken),
+            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
         foreach (PhaseSample phase in result.Timings.Samples)
         {
@@ -904,6 +970,11 @@ public static class CliApp
         {
             Mutant[] ilMutants = [.. result.Mutants.Where(m => m.Origin == "il")];
             output.WriteLine($"IL mutation ({ilValue}): {ilMutants.Length} mutants in {ilMutants.Select(m => m.FilePath).Distinct().Count()} files");
+        }
+
+        if (ArchitectureTestSelection.Line(architecture, result.Mutants) is { } architectureLine)
+        {
+            steps.Line(architectureLine);
         }
 
         SchedulerResult? testing = null;
@@ -944,7 +1015,7 @@ public static class CliApp
             {
                 Concurrency = schedulerOptions.Concurrency,
                 TimeoutFactor = schedulerOptions.TimeoutFactor,
-                TimeoutBase = schedulerOptions.TimeoutBase,
+                TimeoutBase = runOptions.TimeoutBase(TestLibraryMutators.HasThreadedTests(filter)),
                 HitLimitFactor = schedulerOptions.HitLimitFactor,
                 HitLimitFloor = schedulerOptions.HitLimitFloor,
                 MaxMutants = schedulerOptions.MaxMutants,
@@ -965,7 +1036,7 @@ public static class CliApp
             {
                 IReadOnlyList<ITestRunner> runners = module switch
                 {
-                    JavaScriptLanguageModule js => [JavaScriptRunner(js, result, filter, testRunner, schedulerOptions)],
+                    JavaScriptLanguageModule js => [JavaScriptRunner(js, result, filter, testRunner, testCommand, commandLine, config, schedulerOptions)],
                     RustLanguageModule rs => [new RustTestRunner(new RustTestRunnerOptions
                     {
                         Binaries = rs.TestBinaries,
@@ -991,7 +1062,7 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, steps),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, TestLibraryMutators.HasThreadedTests(filter), architecture, steps),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, cancellationToken).ConfigureAwait(false);
                 if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
@@ -1112,6 +1183,11 @@ public static class CliApp
         return run.ScoreExitCode(report, thresholds, error);
     }
 
+    /// <summary>True when the project's folder holds Blazor components, whose files a <c>**/*.cs</c> glob would leave out.</summary>
+    private static bool HasRazorFiles(string project) =>
+        Path.GetDirectoryName(Path.GetFullPath(project)) is { } directory
+        && Directory.EnumerateFiles(directory, "*.razor", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Any();
+
     /// <summary>How many times <c>--confirm-kills</c> runs the killing tests on the original code unless told otherwise.</summary>
     internal const int DefaultConfirmRuns = 2;
 
@@ -1145,7 +1221,23 @@ public static class CliApp
         string[] Reporters,
         MutationThresholds Thresholds,
         SchedulerOptions Scheduler,
-        TestFilter? TestFilter);
+        TestFilter? TestFilter,
+        long? PropertySeed = PropertyTestInputs.DefaultSeed,
+        TestFilter? ArchitectureTests = null)
+    {
+        /// <summary>
+        /// <see cref="SchedulerOptions.TimeoutBase"/>, or 30 seconds when the tests start threads of their own
+        /// (CsCheck's SampleParallel) or measure time (Faster) and the user set no limit: with a test host on every
+        /// core, such a test takes several times as long as in the coverage pass.
+        /// </summary>
+        internal TimeSpan TimeoutBase(bool threadedTests) =>
+            threadedTests && !TimeoutGiven && Scheduler.TimeoutBase < s_threadedTimeoutBase ? s_threadedTimeoutBase : Scheduler.TimeoutBase;
+
+        /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
+        internal bool TimeoutGiven { get; init; }
+
+        private static readonly TimeSpan s_threadedTimeoutBase = TimeSpan.FromSeconds(30);
+    }
 
     /// <summary>Resolves the shared run options; null, with the reason, when one is invalid.</summary>
     /// <summary>
@@ -1231,12 +1323,18 @@ public static class CliApp
         string[] reporters = [.. reporterValues.SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)).Select(v => v.ToLowerInvariant()).Distinct()];
         if (reporters.Length == 0)
         {
-            reporters = ["json", "html"];
+            reporters = InstalledComponents.Current.DefaultReporters;
         }
 
-        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
+        if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "toon" or "pdf" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
         {
-            error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, github or dashboard.";
+            error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, toon, pdf, github or dashboard.";
+            return null;
+        }
+
+        if (InstalledComponents.Current.MissingReporterMessage(reporters) is { } missingReporter)
+        {
+            error = missingReporter;
             return null;
         }
 
@@ -1245,6 +1343,32 @@ public static class CliApp
             && !TestFilter.TryParse(filterExpression, out testFilter, out string? filterError))
         {
             error = $"{filterError} (--test-filter, or \"testFilter\" in {MutateConfig.FileName})";
+            return null;
+        }
+
+        long? propertySeed = PropertyTestInputs.DefaultSeed;
+        if ((commandLine.Value("--property-seed") ?? config.PropertySeed?.ToString()) is { } seedText)
+        {
+            if (long.TryParse(seedText, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out long seed))
+            {
+                propertySeed = seed;
+            }
+            else if (string.Equals(seedText, "random", StringComparison.OrdinalIgnoreCase))
+            {
+                propertySeed = null;
+            }
+            else
+            {
+                error = $"--property-seed (\"propertySeed\") must be a whole number or random, got '{seedText}'.";
+                return null;
+            }
+        }
+
+        TestFilter? architectureTests = null;
+        if ((commandLine.Value("--architecture-tests") ?? config.ArchitectureTests) is { } architectureExpression
+            && !TestFilter.TryParse(architectureExpression, out architectureTests, out string? architectureError))
+        {
+            error = $"{architectureError} (--architecture-tests, or \"architectureTests\" in {MutateConfig.FileName})";
             return null;
         }
 
@@ -1306,8 +1430,43 @@ public static class CliApp
             return null;
         }
 
-        return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter);
+        return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed, architectureTests)
+        {
+            TimeoutGiven = (commandLine.Value("--timeout-ms") ?? config.TimeoutMs?.ToString(CultureInfo.InvariantCulture)) is not null,
+        };
     }
+
+    /// <summary>
+    /// <paramref name="filter"/> with the mutators written for the FsCheck and CsCheck tests in
+    /// <paramref name="testProjects"/>, and a line that says so.
+    /// </summary>
+    internal static MutationFilter IncludeTestLibraryMutators(MutationFilter filter, IEnumerable<string> testProjects, StepReporter steps)
+    {
+        IReadOnlyList<TestLibraryMatch> matches = TestLibraryMutators.Detect(testProjects);
+        MutationFilter extended = TestLibraryMutators.Include(filter, matches);
+        if (!ReferenceEquals(extended, filter))
+        {
+            string[] kinds = [.. matches.SelectMany(m => m.Patterns).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(p => p.Split('.')[1])];
+            steps.Line($"{string.Join(" and ", matches.Select(m => m.Library))} tests found: added the property.* mutators for {string.Join(", ", kinds)} (--exclude-mutator property.* turns them off).");
+        }
+
+        return extended;
+    }
+
+    /// <summary>Says what became of the random inputs of a test project's FsCheck and CsCheck tests.</summary>
+    internal static Action<PropertyTestInputsResult> PropertyInputsPrinter(StepReporter steps, string testApplication, long? seed) => result =>
+    {
+        string name = Path.GetFileNameWithoutExtension(testApplication);
+        if (result.Fixed.Count > 0)
+        {
+            steps.Detail(string.Create(CultureInfo.InvariantCulture, $"{name}: {string.Join(" and ", result.Fixed)} inputs come from seed {seed}, the same in every run"));
+        }
+
+        foreach (string library in result.Unsupported)
+        {
+            steps.Line($"note: this version of {library} in {name} is not known, so its tests use random inputs and verdicts may differ between runs.");
+        }
+    };
 
     /// <summary>
     /// The solution to run, or null for a project run: --solution, then "solution" in the config, then --project or
@@ -1362,6 +1521,8 @@ public static class CliApp
                 "html" => "mutate-report.html",
                 "markdown" => "mutate-report.md",
                 "stryker" => StrykerReport.FileName,
+                "toon" => ToonReport.FileName,
+                "pdf" => PdfReport.FileName,
                 _ => "mutate-report.json",
             });
             switch (reporter)
@@ -1373,6 +1534,16 @@ public static class CliApp
                     await using (FileStream stream = File.Create(path))
                     {
                         await StrykerReport.Create(report, thresholds, readSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                    }
+
+                    break;
+                case "toon":
+                    await File.WriteAllTextAsync(path, ToonReport.Create(report, thresholds), cancellationToken).ConfigureAwait(false);
+                    break;
+                case "pdf":
+                    await using (FileStream stream = File.Create(path))
+                    {
+                        PdfReport.Write(report, stream, readSource, thresholds);
                     }
 
                     break;
@@ -1528,7 +1699,7 @@ public static class CliApp
     private static IReadOnlyList<string> FindTestProjects(string project, StepReporter steps)
     {
         long start = Stopwatch.GetTimestamp();
-        IReadOnlyList<string> found = TestProjects.Find(project);
+        IReadOnlyList<string> found = TestProjects.Find(project, steps.Detail);
         TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
         steps.Detail(string.Create(CultureInfo.InvariantCulture, $"found {found.Count} test project(s) in {elapsed.TotalSeconds:F1} s"));
         if (elapsed > TimeSpan.FromSeconds(1))
@@ -1539,7 +1710,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, StepReporter steps)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, bool threadedTests, ArchitectureTestSelection architecture, StepReporter steps)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -1559,15 +1730,23 @@ public static class CliApp
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
+                PropertySeed = propertySeed,
+                HitCountsVary = threadedTests,
+                PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),
+                LeaveOut = architecture.For(testApplications[i]),
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter),
                 Timings = options.Timings,
             }));
+            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, fingerprints) is { } architectureRunner)
+            {
+                runners.Add(architectureRunner);
+            }
         }
 
         return runners;
     }
 
-    private static JavaScriptTestRunner JavaScriptRunner(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, string? testRunner, SchedulerOptions options) =>
+    private static JavaScriptTestRunner JavaScriptRunner(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, string? testRunner, string? testCommand, CommandLine commandLine, MutateConfig config, SchedulerOptions options) =>
         new(new JavaScriptTestRunnerOptions
         {
             Engine = module.Engine,
@@ -1575,6 +1754,16 @@ public static class CliApp
             Filter = filter,
             ExpectedMutants = result.Mutants.Count,
             Runner = testRunner,
+            RunnerProblem = runner => InstalledComponents.Current.MissingMessage(InstalledComponents.ForJavaScriptRunner(runner)),
+            RunnerConfig = commandLine.Value("--test-runner-config") ?? config.TestRunnerConfig,
+            Command = testCommand,
+            TestFiles = commandLine.Values("--test-files") is { Count: > 0 } files ? files : config.TestFiles,
+            // One value may hold several options, as they are written on a command line.
+            NodeArguments =
+            [
+                .. (commandLine.Values("--test-node-args") is { Count: > 0 } arguments ? arguments : config.TestNodeArgs)
+                    .SelectMany(value => value.Split(' ', StringSplitOptions.RemoveEmptyEntries)),
+            ],
             Concurrency = options.Concurrency,
         });
 

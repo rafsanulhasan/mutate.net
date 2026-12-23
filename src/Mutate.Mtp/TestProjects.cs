@@ -10,10 +10,12 @@ public static class TestProjects
     private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate"];
 
     /// <summary>
-    /// Finds the projects that reference <paramref name="projectPath"/> under the folder above the project's
+    /// Finds the test projects that reference <paramref name="projectPath"/> under the folder above the project's
     /// folder (where sibling src/ and tests/ folders usually meet), up to four levels down, skipping build output.
+    /// Another layer of the solution references the project too, so only those that look like test projects count.
+    /// When none does (its test packages can come from an imported file), every referencing project is returned.
     /// </summary>
-    public static IReadOnlyList<string> Find(string projectPath)
+    public static IReadOnlyList<string> Find(string projectPath, Action<string>? log = null)
     {
         string project = Path.GetFullPath(projectPath);
         string projectDirectory = Path.GetDirectoryName(project)!;
@@ -33,7 +35,23 @@ public static class TestProjects
         }
 
         found.Sort(StringComparer.Ordinal);
-        return found;
+        List<string> tests = found.FindAll(HoldsTests);
+        if (tests.Count == 0)
+        {
+            if (found.Count > 0)
+            {
+                log?.Invoke($"no project that references {Path.GetFileName(project)} looks like a test project; trying all of them");
+            }
+
+            return found;
+        }
+
+        foreach (string other in found.Except(tests))
+        {
+            log?.Invoke($"not a test project: {other} (pass it with --test-project if it is one)");
+        }
+
+        return tests;
     }
 
     /// <summary>
@@ -137,6 +155,13 @@ public static class TestProjects
             return false;
         }
     }
+
+    /// <summary>
+    /// <see cref="LooksLikeTestProject"/>, or a name such as <c>ShopUnitTests</c>, which alone is too weak a sign to
+    /// leave a project of a solution unmutated.
+    /// </summary>
+    private static bool HoldsTests(string projectPath) =>
+        Path.GetFileNameWithoutExtension(projectPath).EndsWith("Tests", StringComparison.Ordinal) || LooksLikeTestProject(projectPath);
 
     /// <summary>The projects a project references, directly or through other references, as full paths.</summary>
     public static IReadOnlySet<string> ReferenceClosure(string projectPath)

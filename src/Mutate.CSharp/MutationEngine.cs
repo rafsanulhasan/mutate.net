@@ -7,6 +7,7 @@ using MutateNet.Core;
 using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Mutators;
 using MutateNet.CSharp.Placement;
+using MutateNet.CSharp.Razor;
 
 namespace MutateNet.CSharp;
 
@@ -33,6 +34,9 @@ public sealed class CSharpMutationOptions
     /// relative (as a generator driver names them) or the file is otherwise generated.
     /// </summary>
     public IReadOnlySet<string>? GeneratorOutput { get; init; }
+
+    /// <summary>Reads a <c>.razor</c> file by the path Razor recorded in its output; null when it is missing. Default: from disk.</summary>
+    public Func<string, Microsoft.CodeAnalysis.Text.SourceText?> ReadRazorFile { get; init; } = RazorDocument.ReadFile;
 }
 
 /// <summary>The mutated compilation and every mutant in it.</summary>
@@ -95,10 +99,14 @@ public static class MutationEngine
     private const string RuntimePath = "MutateNet.Runtime/MutantControl.g.cs";
     private const string RuntimeCountPath = "MutateNet.Runtime/MutantControl.Count.g.cs";
 
-    private static readonly Lazy<string> s_runtimeSource = new(LoadRuntimeSource);
+    private const string PropertyRuntimeResourceName = "MutateNet.Runtime.PropertyMutants.cs";
+    private const string PropertyRuntimePath = "MutateNet.Runtime/PropertyMutants.g.cs";
+
+    private static readonly Lazy<string> s_runtimeSource = new(() => LoadRuntimeSource(RuntimeResourceName));
+    private static readonly Lazy<string> s_propertyRuntimeSource = new(() => LoadRuntimeSource(PropertyRuntimeResourceName));
 
     /// <summary>Every mutator id the engine knows.</summary>
-    public static IReadOnlyList<MutatorDescriptor> Mutators { get; } = [.. MutatorCatalog.Default.Descriptors, .. IlMutators.Descriptors];
+    public static IReadOnlyList<MutatorDescriptor> Mutators { get; } = [.. MutatorCatalog.Default.Descriptors, .. IlMutators.Descriptors, .. Architecture.ArchitectureMutators.Descriptors];
 
     /// <summary>Every equivalent-mutant filter: mutants they prove unable to change behaviour are not placed.</summary>
     public static IReadOnlyList<MutatorDescriptor> EquivalentFilters => Equivalence.EquivalentMutantFilters.Descriptors;
@@ -116,11 +124,25 @@ public static class MutationEngine
 
         var fileFilter = new FileFilter(options.ProjectDirectory, options.Filter);
         SyntaxTree[] allTrees = [.. compilation.SyntaxTrees];
+
+        // Razor compiles a .razor file to a generated tree that maps back to it: those trees stand for the .razor files.
+        var razorByTree = new Dictionary<int, RazorDocument>();
+        for (int i = 0; i < allTrees.Length && options.IlMutation != IlMutationMode.All; i++)
+        {
+            if (fileFilter.IncludedRazorFile(allTrees[i], cancellationToken) is { } path
+                && RazorDocument.Open(allTrees[i], path, options.ReadRazorFile, cancellationToken) is { } document)
+            {
+                razorByTree.Add(i, document);
+            }
+        }
+
         int[] targets = [.. Enumerable.Range(0, allTrees.Length)
             .Where(i => options.IlMutation != IlMutationMode.All
-                && options.GeneratorOutput?.Contains(allTrees[i].FilePath) != true
-                && fileFilter.Includes(allTrees[i], cancellationToken))
+                && (razorByTree.ContainsKey(i)
+                    || (options.GeneratorOutput?.Contains(allTrees[i].FilePath) != true && fileFilter.Includes(allTrees[i], cancellationToken))))
             .OrderBy(i => allTrees[i].FilePath, StringComparer.Ordinal)];
+        RazorDocument?[] razor = [.. targets.Select(i => razorByTree.GetValueOrDefault(i))];
+        string[] relativePaths = [.. targets.Select((tree, i) => fileFilter.RelativePath(razor[i]?.Path ?? allTrees[tree].FilePath))];
 
         using (timings.Measure("bind-refs"))
         {
@@ -141,8 +163,8 @@ public static class MutationEngine
                 SyntaxTree tree = allTrees[targets[i]];
                 SemanticModel model = compilation.GetSemanticModel(tree);
                 equivalent[i] = options.Filter.KeepEquivalent ? null : [];
-                perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, cancellationToken, equivalent[i], filterEnabled);
-                keys[i] = MutantKeys.Compute(fileFilter.RelativePath(tree), perTree[i]);
+                perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, cancellationToken, equivalent[i], filterEnabled, razor[i]);
+                keys[i] = MutantKeys.Compute(relativePaths[i], perTree[i]);
             });
         }
 
@@ -153,11 +175,11 @@ public static class MutationEngine
             {
                 GeneratedMutation mutation = filtered.Mutation;
                 equivalentMutants.Add(new EquivalentMutant(
-                    fileFilter.RelativePath(allTrees[targets[i]]),
-                    allTrees[targets[i]].GetLineSpan(mutation.Mutated.Span, cancellationToken).StartLinePosition.Line + 1,
+                    relativePaths[i],
+                    Locate(allTrees[targets[i]], razor[i], mutation).StartLine,
                     mutation.MutatorId,
                     filtered.FilterId,
-                    mutation.Mutated.ToString(),
+                    OriginalText(razor[i], mutation),
                     mutation.Replacement.NormalizeWhitespace(elasticTrivia: true).ToString()));
             }
         }
@@ -168,13 +190,12 @@ public static class MutationEngine
         for (int i = 0; i < targets.Length; i++)
         {
             SyntaxTree tree = allTrees[targets[i]];
-            string relativePath = fileFilter.RelativePath(tree);
             placed[i] = new(perTree[i].Count);
             for (int j = 0; j < perTree[i].Count; j++)
             {
                 GeneratedMutation mutation = perTree[i][j];
                 int id = options.FirstMutantId + mutants.Count;
-                Mutant mutant = CreateMutant(id, keys[i][j], relativePath, tree, mutation);
+                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation);
                 mutants.Add(mutant);
                 if (mutation.Suppressed)
                 {
@@ -210,7 +231,7 @@ public static class MutationEngine
         CSharpCompilation mutated = compilation
             .RemoveAllSyntaxTrees()
             .AddSyntaxTrees(newTrees)
-            .AddSyntaxTrees(RuntimeTrees(parseOptions, options.FirstMutantId - 1 + mutants.Count))
+            .AddSyntaxTrees(RuntimeTrees(parseOptions, options.FirstMutantId - 1 + mutants.Count, mutants.Any(m => m.MutatorId.StartsWith("property.", StringComparison.Ordinal))))
             .WithOptions(RelaxDiagnostics(compilation.Options).WithAllowUnsafe(true));
 
         return new CSharpMutationResult
@@ -399,7 +420,7 @@ public static class MutationEngine
         }
     }
 
-    private static bool IsRuntimeTree(SyntaxTree tree) => tree.FilePath is RuntimePath or RuntimeCountPath;
+    private static bool IsRuntimeTree(SyntaxTree tree) => tree.FilePath is RuntimePath or RuntimeCountPath or PropertyRuntimePath;
 
     private static SyntaxTree? PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded, CancellationToken cancellationToken)
     {
@@ -553,27 +574,49 @@ public static class MutationEngine
             && model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error);
     }
 
-    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, GeneratedMutation mutation)
-    {
-        FileLinePositionSpan lines = tree.GetLineSpan(mutation.Mutated.Span);
-        return new Mutant
+    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation) =>
+        new()
         {
             Id = id,
             Key = key,
             MutatorId = mutation.MutatorId,
             Description = mutation.Description,
             FilePath = relativePath,
-            Location = new SourceLocation(
-                lines.StartLinePosition.Line + 1,
-                lines.StartLinePosition.Character + 1,
-                lines.EndLinePosition.Line + 1,
-                lines.EndLinePosition.Character + 1,
-                mutation.Mutated.Span.Start,
-                mutation.Mutated.Span.Length),
-            OriginalText = mutation.Mutated.ToString(),
-            ReplacementText = mutation.Replacement.NormalizeWhitespace(elasticTrivia: true).ToString(),
+            Location = Locate(tree, razor, mutation),
+            OriginalText = OriginalText(razor, mutation),
+            ReplacementText = ReplacementText(mutation),
             RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
         };
+
+    /// <summary>Where the mutated code is written: in the tree, or in the <c>.razor</c> file the tree was generated from.</summary>
+    private static SourceLocation Locate(SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation)
+    {
+        Microsoft.CodeAnalysis.Text.TextSpan span = mutation.RazorSpan ?? mutation.Mutated.Span;
+        Microsoft.CodeAnalysis.Text.LinePositionSpan lines = razor is null ? tree.GetLineSpan(span).Span : razor.Text.Lines.GetLinePositionSpan(span);
+        return new SourceLocation(lines.Start.Line + 1, lines.Start.Character + 1, lines.End.Line + 1, lines.End.Character + 1, span.Start, span.Length);
+    }
+
+    private static string OriginalText(RazorDocument? razor, GeneratedMutation mutation) =>
+        razor is not null && mutation.RazorSpan is { } span ? razor.Text.ToString(span) : mutation.Mutated.ToString();
+
+    /// <summary>The replacement as reports show it. Razor's generated calls mean nothing to a reader, so they are never shown.</summary>
+    private static string ReplacementText(GeneratedMutation mutation)
+    {
+        if (mutation.RazorSpan is not null)
+        {
+            if (mutation.MutatorId.StartsWith("blazor.remove-", StringComparison.Ordinal))
+            {
+                return "@* removed *@";
+            }
+
+            if (mutation.MutatorId == "blazor.bind-one-way"
+                || mutation.Replacement.DescendantTokens().Any(t => t.ValueText.StartsWith("__builder", StringComparison.Ordinal)))
+            {
+                return $"@* {mutation.Description} *@";
+            }
+        }
+
+        return mutation.Replacement.NormalizeWhitespace(elasticTrivia: true).ToString();
     }
 
     /// <summary>
@@ -617,9 +660,14 @@ public static class MutationEngine
             return name is "ModuleInitializer" or "ModuleInitializerAttribute";
         });
 
-    private static IEnumerable<SyntaxTree> RuntimeTrees(CSharpParseOptions parseOptions, int mutantCount)
+    private static IEnumerable<SyntaxTree> RuntimeTrees(CSharpParseOptions parseOptions, int mutantCount, bool propertyMutants)
     {
         yield return CSharpSyntaxTree.ParseText(s_runtimeSource.Value, parseOptions, RuntimePath, System.Text.Encoding.UTF8);
+        if (propertyMutants)
+        {
+            yield return CSharpSyntaxTree.ParseText(s_propertyRuntimeSource.Value, parseOptions, PropertyRuntimePath, System.Text.Encoding.UTF8);
+        }
+
         string count = $$"""
             // <auto-generated/>
             namespace MutateNet.Runtime
@@ -651,10 +699,10 @@ public static class MutationEngine
         return relaxed;
     }
 
-    private static string LoadRuntimeSource()
+    private static string LoadRuntimeSource(string resourceName)
     {
-        using Stream stream = typeof(MutationEngine).Assembly.GetManifestResourceStream(RuntimeResourceName)
-            ?? throw new InvalidOperationException($"The embedded resource {RuntimeResourceName} is missing.");
+        using Stream stream = typeof(MutationEngine).Assembly.GetManifestResourceStream(resourceName)
+            ?? throw new InvalidOperationException($"The embedded resource {resourceName} is missing.");
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd();
     }

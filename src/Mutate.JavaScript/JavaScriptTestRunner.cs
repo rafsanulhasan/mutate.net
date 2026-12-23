@@ -22,8 +22,39 @@ public sealed class JavaScriptTestRunnerOptions
     /// <summary>The number of mutants the language module found; every test process must find the same.</summary>
     public int? ExpectedMutants { get; init; }
 
-    /// <summary>The test framework, <c>vitest</c> or <c>jest</c>; null picks it from the project's package.json.</summary>
+    /// <summary>The runner that runs a shell command for every mutant.</summary>
+    public const string CommandRunner = "command";
+
+    /// <summary>The test runners mutate-js can drive.</summary>
+    public static IReadOnlyList<string> Runners { get; } = ["vitest", "jest", "mocha", "jasmine", "karma", "cucumber", "tap", CommandRunner];
+
+    /// <summary>The test runner, one of <see cref="Runners"/>; null picks it from the project's package.json.</summary>
     public string? Runner { get; init; }
+
+    /// <summary>Says why the runner found in package.json cannot be used, or null when it can; checked before any test runs.</summary>
+    public Func<string, string?>? RunnerProblem { get; init; }
+
+    /// <summary>Mocha, Jasmine, Karma, Cucumber: the runner's config file, relative to the project; null lets the runner find it.</summary>
+    public string? RunnerConfig { get; init; }
+
+    /// <summary>The command runner's shell command; null is <c>npm test</c>.</summary>
+    public string? Command { get; init; }
+
+    /// <summary>Tap: globs of the test files; empty takes the usual places.</summary>
+    public IReadOnlyList<string> TestFiles { get; init; } = [];
+
+    /// <summary>Mocha, Jasmine, Karma, Cucumber, Tap: Node.js options for the test processes.</summary>
+    public IReadOnlyList<string> NodeArguments { get; init; } = [];
+
+    /// <summary>The engine arguments that select and configure the test runner.</summary>
+    internal IEnumerable<string> RunnerArguments() =>
+    [
+        .. Runner is { } runner ? new[] { "--runner", runner } : [],
+        .. RunnerConfig is { } config ? new[] { "--runner-config", config } : [],
+        .. Command is { } command ? new[] { "--command", command } : [],
+        .. TestFiles.SelectMany(glob => new[] { "--test-file", glob }),
+        .. NodeArguments.SelectMany(argument => new[] { "--node-arg", argument }),
+    ];
 
     /// <summary>How many warm test processes run mutants at once.</summary>
     public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
@@ -33,11 +64,11 @@ public sealed class JavaScriptTestRunnerOptions
 }
 
 /// <summary>
-/// Runs a project's Vitest or Jest tests against mutants. Each process is a warm mutate-js test server: for Vitest
+/// Runs a JavaScript project's tests against mutants. Each process is a warm mutate-js test server: for Vitest
 /// a warm Vitest instance with a Vite plugin, for Jest in-band <c>runCLI</c> calls with a wrapping transformer and
-/// environment. Either way every source file is served with all of its mutants in place, and the runner switches
-/// the active mutant per run. Both frameworks load the test files and the code they import again for every run, so
-/// code that runs on import sees the mutant without a new process. A process is replaced only after a timeout or a crash.
+/// environment. Mocha, Jasmine, Cucumber and Karma run in a warm worker of the server, and Tap files and commands in
+/// a process per run, on an instrumented copy of the project. Either way every source file has all of its mutants
+/// in place, and the runner switches the active mutant per run. A process is replaced only after a timeout or a crash.
 /// </summary>
 public sealed class JavaScriptTestRunner : ITestRunner
 {
@@ -58,7 +89,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
     /// <summary>Processes started so far, replacements included.</summary>
     public int ProcessesStarted { get; private set; }
 
-    /// <summary>The test framework in use (<c>vitest</c> or <c>jest</c>), once a process has started.</summary>
+    /// <summary>The test framework in use (one of <see cref="JavaScriptTestRunnerOptions.Runners"/>), once a process has started.</summary>
     public string? Runner { get; private set; }
 
     /// <inheritdoc />
@@ -81,23 +112,30 @@ public sealed class JavaScriptTestRunner : ITestRunner
             foreach (JsonElement test in root.GetProperty("tests").EnumerateArray())
             {
                 string id = test.GetProperty("id").GetString()!;
-                string file = test.GetProperty("file").GetString()!;
+                string name = test.GetProperty("name").GetString()!;
+                // A browser test or a command has no file to show; the engine then sends a fingerprint of its own.
+                string? file = test.GetProperty("file").GetString();
                 string state = test.GetProperty("state").GetString() ?? "";
-                _testFiles[id] = file;
-                if (!fingerprints.TryGetValue(file, out string? fingerprint))
+                string? fingerprint = test.TryGetProperty("fingerprint", out JsonElement sent) ? sent.GetString() : null;
+                if (file is not null)
                 {
-                    fingerprints[file] = fingerprint = Fingerprint(file);
+                    _testFiles[id] = file;
+                    if (fingerprint is null && !fingerprints.TryGetValue(file, out fingerprint))
+                    {
+                        fingerprints[file] = fingerprint = Fingerprint(file);
+                    }
+
+                    name = $"{Path.GetRelativePath(_options.ProjectDirectory, file).Replace('\\', '/')} > {name}";
                 }
 
-                string relative = Path.GetRelativePath(_options.ProjectDirectory, file).Replace('\\', '/');
                 tests.Add(new TestCoverage(
                     id,
-                    $"{relative} > {test.GetProperty("name").GetString()}",
+                    name,
                     Passed: state is "passed" or "skipped" or "pending",
                     TimeSpan.FromMilliseconds(test.GetProperty("duration").GetDouble()),
                     [.. test.GetProperty("hits").EnumerateArray().Select(h => h.GetInt32())],
                     fingerprint,
-                    Path.GetFullPath(file),
+                    file is null ? null : Path.GetFullPath(file),
                     Ints(test, "hitCounts")));
             }
 
@@ -121,8 +159,9 @@ public sealed class JavaScriptTestRunner : ITestRunner
 
     /// <inheritdoc />
     /// <remarks>
-    /// <paramref name="freshHost"/> is not needed: Vitest and Jest import the test files and the code under test again
-    /// for every run, so code that runs on import already sees the mutant in a warm process. Past
+    /// <paramref name="freshHost"/> goes to the server, which starts a new worker for Mocha, Jasmine and Cucumber. The
+    /// others load the test files and the code under test again for every run, so code that runs on import already
+    /// sees the mutant in a warm process. Past
     /// <paramref name="hitLimit"/> the runtime switch throws out of the loop and the process stays warm.
     /// </remarks>
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
@@ -150,6 +189,11 @@ public sealed class JavaScriptTestRunner : ITestRunner
                     if (hitLimit > 0)
                     {
                         w.WriteNumber("hitLimit", hitLimit);
+                    }
+
+                    if (freshHost)
+                    {
+                        w.WriteBoolean("fresh", true);
                     }
 
                     w.WriteStartArray("tests");
@@ -262,9 +306,15 @@ public sealed class JavaScriptTestRunner : ITestRunner
             TestServerProcess process = await TestServerProcess.StartAsync(
                 _options.Engine,
                 _options.ProjectDirectory,
-                [.. NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter), .. _options.Runner is { } r ? new[] { "--runner", r } : []],
+                [.. NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter), .. _options.RunnerArguments()],
                 _options.StartTimeout,
                 cancellationToken).ConfigureAwait(false);
+            if (_options.RunnerProblem?.Invoke(process.Runner) is { } problem)
+            {
+                await process.DisposeAsync().ConfigureAwait(false);
+                throw new TestServerFailedException(problem);
+            }
+
             if (_options.ExpectedMutants is { } expected && process.Mutants != expected)
             {
                 await process.DisposeAsync().ConfigureAwait(false);

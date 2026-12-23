@@ -1,0 +1,115 @@
+name: Installers
+
+# Builds the standalone packages (build/installers.sh): Windows installers, .deb packages, Homebrew formulas, npm
+# packages, winget manifests and archives. A manual run only builds them and keeps them as an artifact.
+#
+# Publishing is off until these repository variables are set to "true":
+#   RELEASE_INSTALLERS  when a GitHub release is published, attach the installers to it
+#   PUBLISH_NPM         and publish the npm packages (npm Trusted Publishing: workflow installers.yml)
+# winget, the apt repository and the Homebrew tap are updated from the artifact: docs/publishing-installers.md.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the packages
+    if: github.event_name == 'workflow_dispatch' || vars.RELEASE_INSTALLERS == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Set up NSIS and Rust cross-compilation (cargo-zigbuild and Zig)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis zip
+          rustup update stable
+          rustup default stable
+          pip install ziglang
+          cargo install --locked cargo-zigbuild
+
+      - name: Build the engines for every platform
+        run: build/pack.sh artifacts/package
+
+      - name: Build the installers
+        run: build/installers.sh artifacts/installers
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers
+          path: artifacts/installers
+
+  attach:
+    name: Attach to the GitHub release
+    if: github.event_name == 'release' && vars.RELEASE_INSTALLERS == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: installers
+
+      - name: Upload the installers, archives and checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: find installers -maxdepth 1 -type f -print0 | xargs -0 gh release upload "$TAG" --repo "$GITHUB_REPOSITORY"
+
+  npm:
+    name: Publish to npm
+    if: github.event_name == 'release' && vars.RELEASE_INSTALLERS == 'true' && vars.PUBLISH_NPM == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm exchanges GitHub's OIDC token for a short-lived one
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: installers
+          path: installers
+
+      # The platform packages first: mutate-net depends on them.
+      - name: Publish the platform packages, then mutate-net
+        run: |
+          npm install --global npm@latest
+          for package in installers/npm/mutate-net-{win,linux,darwin}-*.tgz installers/npm/mutate-net-[0-9]*.tgz; do
+            npm publish "./$package" --access public --tag latest
+          done

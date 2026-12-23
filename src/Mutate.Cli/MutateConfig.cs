@@ -61,8 +61,23 @@ public sealed class MutateConfig
     /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
     public List<string> TestProjects { get; set; } = [];
 
-    /// <summary>For JavaScript projects: <c>vitest</c> or <c>jest</c>. Null picks it from package.json.</summary>
+    /// <summary>
+    /// For JavaScript projects: <c>vitest</c>, <c>jest</c>, <c>mocha</c>, <c>jasmine</c>, <c>karma</c>, <c>cucumber</c>,
+    /// <c>tap</c> or <c>command</c>. Null picks it from package.json.
+    /// </summary>
     public string? TestRunner { get; set; }
+
+    /// <summary>For Mocha, Jasmine, Karma and Cucumber: the test runner's config file, relative to the project. Null: the one the runner finds itself.</summary>
+    public string? TestRunnerConfig { get; set; }
+
+    /// <summary>For the <c>command</c> test runner: the shell command that runs the tests (null: <c>npm test</c>). Setting it selects that runner.</summary>
+    public string? TestCommand { get; set; }
+
+    /// <summary>For the <c>tap</c> test runner: globs of the test files. Empty: files in test folders and <c>*.test.*</c> or <c>*.spec.*</c> files.</summary>
+    public List<string> TestFiles { get; set; } = [];
+
+    /// <summary>For Mocha, Jasmine, Karma, Cucumber and Tap: Node.js options for the test processes, such as <c>--import tsx</c>.</summary>
+    public List<string> TestNodeArgs { get; set; } = [];
 
     /// <summary>For JavaScript projects: <c>rust</c> or <c>babel</c>, the engine that finds and places mutants. Null takes Rust when it is built for this platform.</summary>
     public string? JsEngine { get; set; }
@@ -134,7 +149,7 @@ public sealed class MutateConfig
     /// <summary>Print where the run spent its time, phase by phase, at the end (like <c>--timings</c>).</summary>
     public bool? Timings { get; set; }
 
-    /// <summary>Reports to write: json, html, markdown, stryker, and dashboard (an upload). Empty: json and html.</summary>
+    /// <summary>Reports to write: json, html, markdown, stryker, toon, pdf, github, and dashboard (an upload). Empty: json and html.</summary>
     public List<string> Reporters { get; set; } = [];
 
     /// <summary>
@@ -142,6 +157,18 @@ public sealed class MutateConfig
     /// Category=Fast, ...) or as a comma-separated list of names with * wildcards.
     /// </summary>
     public string? TestFilter { get; set; }
+
+    /// <summary>
+    /// The seed FsCheck and CsCheck tests generate their inputs from, a whole number (default 0), or <c>random</c> to
+    /// leave them random (<c>--property-seed</c>).
+    /// </summary>
+    public JsonElement? PropertySeed { get; set; }
+
+    /// <summary>
+    /// C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain
+    /// reflection, say), in the syntax of <see cref="TestFilter"/>.
+    /// </summary>
+    public string? ArchitectureTests { get; set; }
 
     /// <summary>Where the dashboard reporter uploads the report.</summary>
     public DashboardConfig? Dashboard { get; set; }

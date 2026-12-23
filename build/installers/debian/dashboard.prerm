@@ -1,0 +1,9 @@
+#!/bin/sh
+# Removing the package unregisters the service; reports and settings stay. An upgrade only stops it.
+set -e
+if [ -d /run/systemd/system ]; then
+    case "$1" in
+        remove) /usr/lib/mutate-dashboard/mutate-dashboard service uninstall || true ;;
+        upgrade) /usr/lib/mutate-dashboard/mutate-dashboard service stop || true ;;
+    esac
+fi

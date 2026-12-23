@@ -8,6 +8,17 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- Standalone packages that need no .NET, built by `build/installers.sh` and not published yet: a per-user Windows installer
+  with winget manifests, `.deb` packages with an apt repository, Homebrew formulas, npm packages (`mutate-net`, for
+  JavaScript/TypeScript) and archives. The Windows installer, apt and Homebrew let you choose the parts, grouped by
+  language (each with its test runners and test frameworks), reporters and other tools; a run that needs a part that was
+  left out stops with a message that says how to add it. The dashboard is a package of its own,
+  `mutate-dashboard`. See [docs/installation.md](docs/installation.md).
+- F# mutators level with C#: 223 (30 before), every C# mutator whose syntax exists in F#, under the same ids. New are
+  statement and block removal, condition → `true`/`false`, the `List`/`Seq`/`Array`/`Set` functions and LINQ, string,
+  math and regex mutators, options, patterns, `Checked`, `ConfigureAwait`, and the `strong` and `all` profiles.
+  `--mutator-profile`, `--mutation-level` and `--include-mutator` now apply to F#.
+- [docs/mutators.md](docs/mutators.md): every mutator by language, with the ones common to all languages.
 - VSTest support: test projects without a Microsoft.Testing.Platform entry point (xUnit v2, NUnit, MSTest with
   Microsoft.NET.Test.Sdk 17+) run in VSTest's own `testhost`, kept warm between mutants. The platform is detected per
   test project. `.runsettings` files and data collectors are not used.
@@ -18,6 +29,67 @@ its own notes in [docs/release-notes](docs/release-notes).
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
   is sent unless this command runs.
+- JavaScript test runners: Mocha (8.2+), Jasmine (4+), Karma (also through Angular's `ng test`), Cucumber (9+), Tap
+  (node-tap, `node:test`, tape) and any test command, next to Vitest and Jest: every runner StrykerJS supports.
+  Detected from `package.json`; `--test-runner` (`testRunner`), `--test-runner-config` (`testRunnerConfig`),
+  `--test-command` (`testCommand`), `--test-files` (`testFiles`) and `--test-node-args` (`testNodeArgs`) override it.
+- Dashboard as a background service: `mutate-dashboard service install|uninstall|start|stop|status` registers a Windows
+  service, a systemd unit or a launchd daemon with its own settings file and an upload key; `--settings <file>` reads
+  settings from outside the program's folder.
+- `build/dashboard.sh` packs the dashboard as a self-contained program for Windows, Linux and macOS, and
+  `.github/workflows/dashboard-image.yml` builds its image for linux/amd64 and linux/arm64 and can push it to Docker Hub.
+- `toon` reporter: `mutate-report.toon`, the score and every mutant in
+  [TOON](https://github.com/toon-format/spec) (specification 4.4), a compact text form of JSON for language
+  models: 73% fewer tokens than `mutate-report.json` on a report of 2,623 mutants.
+- `pdf` reporter: `mutate-report.pdf`, an A4 report with the score against the thresholds, a table of files and every
+  undetected mutant as a before and after. No new package: the writer is part of the tool.
+- TUnit support, tested with TUnit 1.95: `[Explicit]` tests are left out as in a normal TUnit run (one of them used to
+  stop the whole run as a failing test), `--test-filter` matches the class name without its constructor arguments,
+  a mutant that fails only the test another one depends on (`[DependsOn]`) is killed, and TUnit's HTML, JSON, JUnit and
+  GitHub reports are switched off in test hosts.
+- FsCheck and CsCheck: their tests get the same generated inputs in every run (`--property-seed <n|random>`,
+  `propertySeed`, default 0), and 17 `property.*` C# mutators turn on by themselves for the kinds of tests a project
+  has: random, model-based, metamorphic, specification, parallel, equality, regression and performance.
+  `--exclude-mutator property.*` turns them off. Test projects with parallel or performance tests get a mutant time
+  limit of 30 s instead of 5 s unless `--timeout-ms` is set.
+- Mutators for architecture tests (C#): 13 `arch.*` mutators (6 by default, 7 with `--mutator-profile strong`) break
+  the design rules that NetArchTest and ArchUnitNET tests check: dependencies between layers, projects and packages,
+  sealed, internal, names, namespaces, immutability, attributes. Each is a changed copy of the original assembly that
+  only the architecture tests run against. `--architecture-tests` (`architectureTests`) names further such tests.
+- Blazor: `.razor` files are mutated, `@code` and markup, with mutants reported at their place in the file; 17
+  `blazor.*` mutators (event handlers, `@bind`, component parameters, child content, output, attributes,
+  `EventCallback`, `StateHasChanged`, `ShouldRender`), 4 of them in the `strong` profile. Tested with bUnit. Before,
+  `.razor` files got no mutants, so scores of Blazor projects will change. See [docs/blazor.md](docs/blazor.md).
+
+### Changed
+
+- The README, the NuGet page and the installers describe mutate.net as "a fast, cross-platform, polyglot mutation testing
+  tool for .NET, JavaScript/TypeScript, Python, Go and Rust".
+- JavaScript/TypeScript: more test and config files are left out of mutation by default: `spec/`,
+  `step_definitions/`, `features/support/`, `features/steps/`, `*Spec.*`, `*_test.*`, `*-spec.*`, `*.conf.*`,
+  `.mocharc.*` and `cucumber.{js,mjs,cjs}`.
+- The dashboard's container image is built on .NET's chiseled Ubuntu image: 133 MB instead of 313 MB, without a shell.
+- Test hosts on Microsoft.Testing.Platform answer about 40 ms sooner per request on Linux, whatever the framework: on
+  the Calculator sample (xUnit v3) a surviving mutant takes 7 ms instead of 42 ms. With a fixed `--concurrency 4`,
+  Mutate.Core takes 54.5 s instead of 71.9 s; with the automatic host count it takes as long as before, on fewer hosts
+  and with less memory.
+- Tests on Microsoft.Testing.Platform whose display name leaves out the class (TUnit, custom display names) are
+  reported with it, and tests that still share a name are numbered (`Adds #2`), so the result cache can tell them
+  apart. Cached verdicts that such tests cover run once more.
+
+### Changed
+
+- F# projects are type-checked before they are mutated: changes that would not compile (`-` on strings) are no longer
+  tried, which saves a second compile, and expressions over several lines and the holes of interpolated strings are
+  mutated.
+
+### Fixed
+
+- Architecture tests run against the original assembly. A rule over every type of the assembly saw mutate.net's own
+  types and stopped the run ("Tests fail without any mutant active").
+- Without `--test-project`, a project that references the mutated one but holds no tests is no longer run as a test
+  project, which ended the run with "did not start in server mode".
+- `--solution` runs test the kills of a broken warm host again at the end, as project runs do.
 
 ## [1.0.0-preview6] - 2026-12-22
 

@@ -1,0 +1,23 @@
+<section class="panel @(Open ? "open" : "closed")">
+    <h2 @onclick="Toggle" @onclick:stopPropagation="true">@Title</h2>
+    @if (Open)
+    {
+        <div class="body">@ChildContent</div>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    [Parameter] public bool Open { get; set; }
+
+    [Parameter] public EventCallback<bool> OpenChanged { get; set; }
+
+    private async Task Toggle()
+    {
+        Open = !Open;
+        await OpenChanged.InvokeAsync(Open);
+    }
+}

@@ -73,13 +73,14 @@ internal static class InputsCache
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
-    /// <summary>Hashes the user source files that MSBuild's default glob would pick up (bin and obj excluded).</summary>
+    /// <summary>Hashes the names of the user source files, Razor files included, that MSBuild's default globs would pick up (bin and obj excluded).</summary>
     public static string SourceSetHash(string projectPath)
     {
         string directory = Path.GetDirectoryName(projectPath)!;
         string bin = Path.Combine(directory, "bin") + Path.DirectorySeparatorChar;
         string obj = Path.Combine(directory, "obj") + Path.DirectorySeparatorChar;
-        var files = Directory.EnumerateFiles(directory, "*.cs", s_recursive)
+        var files = Directory.EnumerateFiles(directory, "*", s_recursive)
+            .Where(f => System.IO.Path.GetExtension(f).ToLowerInvariant() is ".cs" or ".razor" or ".cshtml")
             .Where(f => !f.StartsWith(bin, StringComparison.OrdinalIgnoreCase) && !f.StartsWith(obj, StringComparison.OrdinalIgnoreCase))
             .Order(StringComparer.OrdinalIgnoreCase);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);

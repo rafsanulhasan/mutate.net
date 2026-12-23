@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
+using MutateNet.CSharp.Razor;
 
 namespace MutateNet.CSharp;
 
@@ -21,9 +22,10 @@ internal sealed class FileFilter
         _exclude = [.. filter.ExcludeFiles.Select(p => new Glob(p))];
     }
 
-    public string RelativePath(SyntaxTree tree)
+    public string RelativePath(SyntaxTree tree) => RelativePath(tree.FilePath);
+
+    public string RelativePath(string path)
     {
-        string path = tree.FilePath;
         if (string.IsNullOrEmpty(path))
         {
             return string.Empty;
@@ -52,6 +54,18 @@ internal sealed class FileFilter
 
         return IncludesPath(relative);
     }
+
+    /// <summary>
+    /// The path of the <c>.razor</c> file <paramref name="tree"/> was generated from, when that file is in the project and
+    /// matches the globs; null for any other tree.
+    /// </summary>
+    public string? IncludedRazorFile(SyntaxTree tree, CancellationToken cancellationToken) =>
+        RazorDocument.SourcePath(tree, cancellationToken) is { } path
+        && RelativePath(path) is var relative
+        && !(relative.StartsWith("../", StringComparison.Ordinal) && _projectDirectory is not null)
+        && IncludesPath(relative)
+            ? path
+            : null;
 
     /// <summary>True when a path relative to the project matches the include globs and none of the exclude globs.</summary>
     public bool IncludesPath(string relative) =>

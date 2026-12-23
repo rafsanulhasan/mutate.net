@@ -106,7 +106,7 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | `solution` | (none) | Read from the base path to find `project`, then dropped. |
 | `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` line spans are dropped (the whole file is mutated). |
 | `ignore-mutations` | `excludeMutators` | Stryker mutator names map to mutate.net ids; see below. |
-| `mutation-level` | `mutationLevel` | Kept as is (`Basic`, `Standard`, `Advanced`, `Complete`), with the same meaning. See [mutator-profiles.md](mutator-profiles.md#mutation-levels-stryker-net-style). |
+| `mutation-level` | `mutationLevel` | Kept as is (`Basic`, `Standard`, `Advanced`, `Complete`), with the same meaning. See [mutator-profiles.md](mutator-profiles.md#mutation-levels-strykernet-style). |
 | `reporters` | `reporters` | `html`, `markdown` kept; `json` becomes `json` and `stryker` (Stryker's `json` reporter writes the mutation-testing-report-schema file, which mutate.net's `stryker` reporter writes as `mutation-report.json`); `all` is all four; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary). |
 | `thresholds` (`high`, `low`, `break`) | `thresholds` | Same numbers and defaults (80, 60, 0). A score below `break` exits with code 3 (Stryker uses 1). `break` may be above `low`. |
 | `break-at` | `thresholds.break` | Also `--break-at`/`-b` on the command line. |

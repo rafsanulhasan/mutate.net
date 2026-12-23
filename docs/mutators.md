@@ -1,0 +1,659 @@
+# Mutators by language
+
+Every mutator mutate.net has, by language. The [Common Mutators](#common-mutators) are in all of them; each language's
+own section lists what it has on top. A change has the same id in C# and F#, and mostly in the other languages.
+
+| Language | Mutators | Common | Own section |
+| --- | --- | --- | --- |
+| C# | 352 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
+| F# | 223 | 22 | [F#](#f) |
+| JavaScript and TypeScript | 72 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
+| Rust | 58 | 22 | [Rust](#rust) |
+| Go | 40 | 22 | [Go](#go) |
+| Python | 79 | 22 | [Python](#python) |
+
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python>` prints the same lists.
+- `--exclude-mutator <id or group.*>` turns mutators off, in every language.
+- C#'s 352 are 268 for any project, 37 for compiled code (`il.*`), and three sets that wait for what they are made for:
+  17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
+  [property-testing.md](property-testing.md)) and 13 for architecture tests (`arch.*`,
+  [architecture-tests.md](architecture-tests.md)).
+- **Profile** and **Level** say when a C# or F# mutator runs: `default` ones always, `strong` and `all` ones with
+  `--mutator-profile` or `--include-mutator`; levels are for `--mutation-level`. See
+  [mutator-profiles.md](mutator-profiles.md). The other languages run all of theirs.
+- A row with two ids is a swap, one id for each direction.
+
+## Common Mutators
+
+Common to C#, F#, JavaScript and TypeScript, Rust, Go and Python.
+
+<!-- mutators:common -->
+| Kind | Change | Id |
+| --- | --- | --- |
+| Arithmetic | `+` → `-` | `arith.plus-to-minus` |
+|  | `-` → `+` | `arith.minus-to-plus` |
+|  | `*` → `/` | `arith.mul-to-div` |
+|  | `/` → `*` | `arith.div-to-mul` |
+|  | `%` → `*`, or `/` in Rust and Python | `arith.mod-to-mul` (C#, F#, JS/TS, Go); `arith.mod-to-div` (Rust, Python) |
+| Relational | `<` → `<=` | `rel.lt-to-le` |
+|  | `<=` → `<` | `rel.le-to-lt` |
+|  | `<=` → `>` | `rel.le-to-gt` |
+|  | `>` → `>=` | `rel.gt-to-ge` |
+|  | `>=` → `>` | `rel.ge-to-gt` |
+|  | `>=` → `<` | `rel.ge-to-lt` |
+| Equality | `==` → `!=` (`=` → `<>` in F#) | `eq.eq-to-ne` |
+|  | `!=` → `==` (`<>` → `=` in F#) | `eq.ne-to-eq` |
+| Logical | `&&` → `\|\|` (`and` → `or` in Python) | `logic.and-to-or` |
+|  | `\|\|` → `&&` (`or` → `and` in Python) | `logic.or-to-and` |
+|  | `!x` → `x` (`not x` in F# and Python) | `logic.remove-not` (C#, F#); `unary.not-removal` (JS/TS, Rust, Go, Python) |
+| Bitwise | `&` → `\|` (`&&&` → `\|\|\|` in F#) | `bit.and-to-or` |
+|  | `\|` → `&` (`\|\|\|` → `&&&` in F#) | `bit.or-to-and` |
+|  | `^` → `&` (`^^^` → `&&&` in F#) | `bit.xor-to-and` |
+|  | `<<` → `>>` (`<<<` → `>>>` in F#) | `bit.shl-to-shr` |
+|  | `>>` → `<<` (`>>>` → `<<<` in F#) | `bit.shr-to-shl` |
+| Unary | `-x` → `x` (`+x` in Python) | `unary.remove-negate` (C#, F#); `unary.negate-removal` (JS/TS, Rust, Go); `unary.minus-to-plus` (Python) |
+<!-- /mutators -->
+
+Nearly common: `true` ↔ `false` (`bool.true-to-false`, `bool.false-to-true`) is in every language but Go. Compound
+assignments (`assign.*`, `+=` → `-=`) are in every language but F#, which has none.
+
+## C#
+
+The [Common Mutators](#common-mutators), and these.
+
+<!-- mutators:csharp -->
+| Kind | Id | Change | Profile | Level |
+| --- | --- | --- | --- | --- |
+| `arch` | `arch.dependent-dependency` | a type uses a project that depends on its own project | strong | Advanced |
+|  | `arch.drop-interface-prefix` | IOrders → Orders | strong | Advanced |
+|  | `arch.drop-suffix` | OrderHandler → Order, for a suffix that several types share | default | Standard |
+|  | `arch.make-mutable` | a readonly field of an immutable type → not readonly | strong | Advanced |
+|  | `arch.make-public` | internal type → public type | default | Standard |
+|  | `arch.move-namespace` | a type with a shared suffix moves to the parent namespace | default | Standard |
+|  | `arch.package-dependency` | a type uses a package that only other projects of the solution use | strong | Advanced |
+|  | `arch.peer-dependency` | namespaces A and B both use C, but not each other → A uses B (two features or two adapters get tied) | strong | Advanced |
+|  | `arch.remove-attribute` | an attribute that several types carry is removed from one | strong | Advanced |
+|  | `arch.reverse-dependency` | namespace B uses A → A also uses B (a layer depends on the one above it) | default | Standard |
+|  | `arch.sibling-dependency` | a type uses a project of the solution that is unrelated to its own project | default | Standard |
+|  | `arch.skip-layer` | namespace A uses B and B uses C → A also uses C (a layer is skipped) | strong | Advanced |
+|  | `arch.unseal` | sealed class → class | default | Standard |
+| `argument` | `argument.remove-optional` | drop an argument to an optional parameter: M(a, b) → M(a) | strong | Advanced |
+| `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= | default | Standard |
+|  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= | default | Standard |
+|  | `assign.and-to-xor`, `assign.xor-to-and` | &= ↔ ^= | default | Standard |
+|  | `assign.coalesce-to-plain` | ??= → = | default | Standard |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= | default | Standard |
+|  | `assign.mod-to-mul` | %= → \*= | default | Standard |
+|  | `assign.or-to-xor`, `assign.xor-to-or` | \|= ↔ ^= | default | Standard |
+|  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= | default | Standard |
+|  | `assign.shl-to-ushr`, `assign.ushr-to-shl` | \<\<= ↔ \>\>\>= | default | Standard |
+|  | `assign.shr-to-ushr`, `assign.ushr-to-shr` | \>\>= ↔ \>\>\>= | default | Standard |
+| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock) | default | Standard |
+|  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
+| `bit` | `bit.shl-to-ushr`, `bit.ushr-to-shl` | \<\< ↔ \>\>\> | default | Basic |
+|  | `bit.shr-to-ushr`, `bit.ushr-to-shr` | \>\> ↔ \>\>\> | default | Basic |
+|  | `bit.xor-to-not` | a ^ b → \~(a ^ b) | default | Basic |
+| `blazor` | `blazor.bind-one-way` | @bind keeps showing the value but no longer writes it back | default | Standard |
+|  | `blazor.remove-attribute` | remove an attribute whose value is C#, or @attributes | default | Standard |
+|  | `blazor.remove-child-content` | do not pass child content (a RenderFragment) to a component | default | Standard |
+|  | `blazor.remove-event-handler` | remove an event handler: @onclick="Save" | default | Standard |
+|  | `blazor.remove-event-modifier` | remove @onclick:preventDefault or @onclick:stopPropagation | default | Standard |
+|  | `blazor.remove-key` | remove @key | strong | Advanced |
+|  | `blazor.remove-markup` | remove static text or elements | strong | Advanced |
+|  | `blazor.remove-output` | do not render @expression | default | Standard |
+|  | `blazor.remove-parameter` | do not pass a parameter to a component, so its default applies | default | Standard |
+|  | `blazor.remove-ref` | do not set the @ref field | default | Standard |
+|  | `blazor.remove-render-mode` | remove @rendermode | strong | Advanced |
+|  | `blazor.remove-static-attribute` | remove a plain HTML attribute: class="total" | strong | Advanced |
+|  | `blazor.should-render-false` | ShouldRender returns false | default | Standard |
+|  | `blazor.should-render-true` | ShouldRender returns true | default | Standard |
+|  | `blazor.skip-bind-after` | do not call the @bind:after callback | default | Standard |
+|  | `blazor.skip-callback` | do not raise an EventCallback: Changed.InvokeAsync(x) → Task.CompletedTask | default | Standard |
+|  | `blazor.skip-state-has-changed` | InvokeAsync(StateHasChanged) → InvokeAsync(() =\> \{ \}) | default | Standard |
+| `block` | `block.remove` | \{ body \} → \{ \} (or return default) | default | Basic |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true | default | Standard |
+| `checked` | `checked.remove` | checked(x) → x | default | Standard |
+| `comparison` | `comparison.culture-swap` | StringComparison.CurrentCulture ↔ InvariantCulture (with or without IgnoreCase) | strong | Advanced |
+|  | `comparison.ignore-case` | StringComparison.Ordinal → OrdinalIgnoreCase (and every case-sensitive comparison) | strong | Advanced |
+|  | `comparison.match-case` | StringComparison.OrdinalIgnoreCase → Ordinal (and every case-insensitive comparison) | strong | Advanced |
+| `conditional` | `conditional.negate` | condition → !(condition) | default | Standard |
+|  | `conditional.to-false` | condition → false | default | Standard |
+|  | `conditional.to-true` | condition → true | default | Standard |
+| `constant` | `constant.increment` | n → n + 1 | all | Complete |
+|  | `constant.negate` | n → -n | all | Complete |
+|  | `constant.to-zero` | n → 0 | strong | Advanced |
+|  | `constant.zero-to-one` | 0 → 1 | strong | Advanced |
+| `culture` | `culture.current-to-invariant`, `culture.invariant-to-current` | CultureInfo.CurrentCulture ↔ CultureInfo.InvariantCulture | strong | Advanced |
+|  | `culture.remove-provider` | drop an IFormatProvider argument: x.ToString(c) → x.ToString() | strong | Advanced |
+| `eq` | `eq.eq-to-ge` | == → \>= | strong | Advanced |
+|  | `eq.eq-to-gt` | == → \> | strong | Advanced |
+|  | `eq.eq-to-le` | == → \<= | strong | Advanced |
+|  | `eq.eq-to-lt` | == → \< | strong | Advanced |
+|  | `eq.ne-to-ge` | != → \>= | strong | Advanced |
+|  | `eq.ne-to-gt` | != → \> | strong | Advanced |
+|  | `eq.ne-to-le` | != → \<= | strong | Advanced |
+|  | `eq.ne-to-lt` | != → \< | strong | Advanced |
+| `exception` | `exception.to-base` | throw new XException(m) → throw new Exception(m) | strong | Advanced |
+| `initializer` | `initializer.array-to-empty` | new T\[\] \{ 1, 2 \} → new T\[\] \{ \} | default | Standard |
+|  | `initializer.collection-expression-to-empty` | \[1, 2\] → \[\] | default | Advanced |
+|  | `initializer.collection-to-empty` | new T \{ 1, 2 \} → new T \{ \} | default | Standard |
+|  | `initializer.empty-collection-expression-to-default` | \[\] → \[default\] | default | Advanced |
+|  | `initializer.object-to-empty` | new T \{ A = 1 \} → new T \{ \} | default | Standard |
+| `linq` | `linq.all-to-any`, `linq.any-to-all` | All() ↔ Any() | default | Standard |
+|  | `linq.append-to-prepend`, `linq.prepend-to-append` | Append() ↔ Prepend() | default | Standard |
+|  | `linq.average-to-min` | Average() → Min() | default | Standard |
+|  | `linq.concat-to-except`, `linq.except-to-concat` | Concat() ↔ Except() | default | Standard |
+|  | `linq.count-to-sum` | Count() → Sum() | default | Standard |
+|  | `linq.elementat-to-elementatordefault`, `linq.elementatordefault-to-elementat` | ElementAt() ↔ ElementAtOrDefault() | default | Standard |
+|  | `linq.first-to-firstordefault`, `linq.firstordefault-to-first` | First() ↔ FirstOrDefault() | default | Standard |
+|  | `linq.first-to-last`, `linq.last-to-first` | First() ↔ Last() | default | Standard |
+|  | `linq.firstordefault-to-lastordefault`, `linq.lastordefault-to-firstordefault` | FirstOrDefault() ↔ LastOrDefault() | default | Standard |
+|  | `linq.intersect-to-union`, `linq.union-to-intersect` | Intersect() ↔ Union() | default | Standard |
+|  | `linq.intersectby-to-unionby`, `linq.unionby-to-intersectby` | IntersectBy() ↔ UnionBy() | default | Standard |
+|  | `linq.last-to-lastordefault`, `linq.lastordefault-to-last` | Last() ↔ LastOrDefault() | default | Standard |
+|  | `linq.max-to-min`, `linq.min-to-max` | Max() ↔ Min() | default | Standard |
+|  | `linq.maxby-to-minby`, `linq.minby-to-maxby` | MaxBy() ↔ MinBy() | default | Standard |
+|  | `linq.order-to-orderdescending`, `linq.orderdescending-to-order` | Order() ↔ OrderDescending() | default | Standard |
+|  | `linq.orderby-to-orderbydescending`, `linq.orderbydescending-to-orderby` | OrderBy() ↔ OrderByDescending() | default | Standard |
+|  | `linq.remove-distinct` | remove Distinct() | default | Standard |
+|  | `linq.remove-reverse` | remove Reverse() | default | Standard |
+|  | `linq.single-to-singleordefault`, `linq.singleordefault-to-single` | Single() ↔ SingleOrDefault() | default | Standard |
+|  | `linq.skip-to-take`, `linq.take-to-skip` | Skip() ↔ Take() | default | Standard |
+|  | `linq.skiplast-to-takelast`, `linq.takelast-to-skiplast` | SkipLast() ↔ TakeLast() | default | Standard |
+|  | `linq.skipwhile-to-takewhile`, `linq.takewhile-to-skipwhile` | SkipWhile() ↔ TakeWhile() | default | Standard |
+|  | `linq.sum-to-max` | Sum() → Max() | default | Standard |
+|  | `linq.thenby-to-thenbydescending`, `linq.thenbydescending-to-thenby` | ThenBy() ↔ ThenByDescending() | default | Standard |
+| `logic` | `logic.xor-to-eq` | ^ → == | default | Basic |
+| `math` | `math.acos-to-acosh`, `math.acosh-to-acos` | Acos() ↔ Acosh() | default | Advanced |
+|  | `math.acos-to-asin`, `math.asin-to-acos` | Acos() ↔ Asin() | default | Advanced |
+|  | `math.acos-to-atan`, `math.atan-to-acos` | Acos() ↔ Atan() | default | Advanced |
+|  | `math.acosh-to-asinh`, `math.asinh-to-acosh` | Acosh() ↔ Asinh() | default | Advanced |
+|  | `math.acosh-to-atanh`, `math.atanh-to-acosh` | Acosh() ↔ Atanh() | default | Advanced |
+|  | `math.asin-to-asinh`, `math.asinh-to-asin` | Asin() ↔ Asinh() | default | Advanced |
+|  | `math.asin-to-atan`, `math.atan-to-asin` | Asin() ↔ Atan() | default | Advanced |
+|  | `math.asinh-to-atanh`, `math.atanh-to-asinh` | Asinh() ↔ Atanh() | default | Advanced |
+|  | `math.atan-to-atanh`, `math.atanh-to-atan` | Atan() ↔ Atanh() | default | Advanced |
+|  | `math.bitdecrement-to-bitincrement`, `math.bitincrement-to-bitdecrement` | BitDecrement() ↔ BitIncrement() | default | Advanced |
+|  | `math.ceiling-to-floor`, `math.floor-to-ceiling` | Ceiling() ↔ Floor() | default | Advanced |
+|  | `math.cos-to-cosh`, `math.cosh-to-cos` | Cos() ↔ Cosh() | default | Advanced |
+|  | `math.cos-to-sin`, `math.sin-to-cos` | Cos() ↔ Sin() | default | Advanced |
+|  | `math.cos-to-tan`, `math.tan-to-cos` | Cos() ↔ Tan() | default | Advanced |
+|  | `math.cosh-to-sinh`, `math.sinh-to-cosh` | Cosh() ↔ Sinh() | default | Advanced |
+|  | `math.cosh-to-tanh`, `math.tanh-to-cosh` | Cosh() ↔ Tanh() | default | Advanced |
+|  | `math.exp-to-log`, `math.log-to-exp` | Exp() ↔ Log() | default | Advanced |
+|  | `math.log-to-pow`, `math.pow-to-log` | Log() ↔ Pow() | default | Advanced |
+|  | `math.max-to-min`, `math.min-to-max` | Max() ↔ Min() | default | Advanced |
+|  | `math.maxmagnitude-to-minmagnitude`, `math.minmagnitude-to-maxmagnitude` | MaxMagnitude() ↔ MinMagnitude() | default | Advanced |
+|  | `math.reciprocalestimate-to-reciprocalsqrtestimate`, `math.reciprocalsqrtestimate-to-reciprocalestimate` | ReciprocalEstimate() ↔ ReciprocalSqrtEstimate() | default | Advanced |
+|  | `math.reciprocalsqrtestimate-to-sqrt` | ReciprocalSqrtEstimate() → Sqrt() | default | Advanced |
+|  | `math.sin-to-sinh`, `math.sinh-to-sin` | Sin() ↔ Sinh() | default | Advanced |
+|  | `math.sin-to-tan`, `math.tan-to-sin` | Sin() ↔ Tan() | default | Advanced |
+|  | `math.sinh-to-tanh`, `math.tanh-to-sinh` | Sinh() ↔ Tanh() | default | Advanced |
+|  | `math.tan-to-tanh`, `math.tanh-to-tan` | Tan() ↔ Tanh() | default | Advanced |
+| `null` | `null.coalesce-left` | a ?? b → a | default | Basic |
+|  | `null.coalesce-right` | a ?? b → b | default | Basic |
+|  | `null.coalesce-swap` | a ?? b → b ?? a | default | Basic |
+| `pattern` | `pattern.and-to-or`, `pattern.or-to-and` | P and Q ↔ P or Q | default | Basic |
+|  | `pattern.ge-to-gt`, `pattern.gt-to-ge` | is \>= x ↔ is \> x | default | Basic |
+|  | `pattern.ge-to-lt`, `pattern.lt-to-ge` | is \>= x ↔ is \< x | default | Basic |
+|  | `pattern.gt-to-le`, `pattern.le-to-gt` | is \> x ↔ is \<= x | default | Basic |
+|  | `pattern.le-to-lt`, `pattern.lt-to-le` | is \<= x ↔ is \< x | default | Basic |
+|  | `pattern.negate` | x is P → x is not P | default | Basic |
+|  | `pattern.remove-not` | x is not P → x is P | default | Basic |
+| `property.algebra` | `property.algebra.reverse-compare` | a.CompareTo(b) → b.CompareTo(a) | tests | tests |
+|  | `property.algebra.swap-arguments` | f(a, b) → f(b, a), for two arguments of one type | tests | tests |
+|  | `property.algebra.swap-operands` | a - b → b - a (also /, % and string +) | tests | tests |
+| `property.equality` | `property.equality.identity-hash` | GetHashCode returns the object's identity hash: equal values get different hash codes | tests | tests |
+|  | `property.equality.ignore-member` | Equals ignores one of the members it compares: a && b → a && true | tests | tests |
+|  | `property.equality.reference-equals` | Equals compares references instead of values | tests | tests |
+| `property.metamorphic` | `property.metamorphic.swap-statements` | swap two neighbouring statements that use the same state | tests | tests |
+| `property.parallel` | `property.parallel.check-then-act` | ConcurrentDictionary GetOrAdd, AddOrUpdate and TryAdd → a lookup, then a write | tests | tests |
+|  | `property.parallel.interlocked-to-plain` | Interlocked.Increment(ref x) and the like → a plain read, then a write | tests | tests |
+|  | `property.parallel.remove-lock` | lock (x) \{ ... \} → \{ ... \}, for a section that changes something (fails when two threads are inside) | tests | tests |
+| `property.performance` | `property.performance.slow-down` | a method with a loop takes ten times as long | tests | tests |
+| `property.regression` | `property.regression.midpoint-rounding` | MidpointRounding.ToEven ↔ AwayFromZero | tests | tests |
+|  | `property.regression.remove-rounding` | Math.Round(x, n) → x | tests | tests |
+|  | `property.regression.single-precision` | return a double → return it rounded to a float | tests | tests |
+| `property.specification` | `property.specification.wrong-state` | State.A → State.B where a state is assigned, returned or passed on | tests | tests |
+| `property.stateful` | `property.stateful.keep-first-value` | d\[key\] = value → d.TryAdd(key, value): a second write to a key is lost | tests | tests |
+|  | `property.stateful.other-end` | add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast | tests | tests |
+| `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |
+|  | `regex.class-child-removal` | remove one member of a character class (\[abc\] → \[bc\]) | default | Advanced |
+|  | `regex.class-negation` | \[abc\] ↔ \[^abc\] | default | Advanced |
+|  | `regex.class-range` | narrow or widen a range (\[a-z\] → \[b-z\]) | default | Advanced |
+|  | `regex.class-to-any` | \[abc\] → \[\\w\\W\] | default | Advanced |
+|  | `regex.group-to-noncapturing` | (a) → (?:a) | default | Advanced |
+|  | `regex.lookaround-negation` | (?=a) ↔ (?!a), (?\<=a) ↔ (?\<!a) | default | Advanced |
+|  | `regex.quantifier-quantity` | change a quantifier's bounds (a\{1,3\} → a\{2,3\}, a+ → a\{2,\}) | default | Advanced |
+|  | `regex.quantifier-removal` | remove a quantifier (a+ → a) | default | Advanced |
+|  | `regex.quantifier-to-lazy` | greedy quantifier → lazy (a+ → a+?) | default | Advanced |
+|  | `regex.shorthand-negation` | \\d ↔ \\D, \\w ↔ \\W, \\s ↔ \\S | default | Advanced |
+|  | `regex.shorthand-nullification` | \\d → d | default | Advanced |
+|  | `regex.shorthand-to-any` | \\d → \[\\d\\D\] | default | Advanced |
+|  | `regex.unicode-negation` | \\p\{L\} ↔ \\P\{L\} | default | Advanced |
+| `rel` | `rel.ge-to-eq` | \>= → == | strong | Advanced |
+|  | `rel.ge-to-le`, `rel.le-to-ge` | \>= ↔ \<= | strong | Advanced |
+|  | `rel.ge-to-ne` | \>= → != | strong | Advanced |
+|  | `rel.gt-to-eq` | \> → == | strong | Advanced |
+|  | `rel.gt-to-le` | \> → \<= | default | Basic |
+|  | `rel.gt-to-lt`, `rel.lt-to-gt` | \> ↔ \< | strong | Advanced |
+|  | `rel.gt-to-ne` | \> → != | strong | Advanced |
+|  | `rel.le-to-eq` | \<= → == | strong | Advanced |
+|  | `rel.le-to-ne` | \<= → != | strong | Advanced |
+|  | `rel.lt-to-eq` | \< → == | strong | Advanced |
+|  | `rel.lt-to-ge` | \< → \>= | default | Basic |
+|  | `rel.lt-to-ne` | \< → != | strong | Advanced |
+| `return` | `return.default` | return x → return default(T) (0, false, null) | strong | Advanced |
+|  | `return.empty-collection` | return xs → return an empty array or collection | strong | Advanced |
+|  | `return.empty-string` | return s → return "" | strong | Advanced |
+| `statement` | `statement.break-to-continue`, `statement.continue-to-break` | break ↔ continue | default | Standard |
+|  | `statement.remove-break` | remove break in a loop | default | Standard |
+|  | `statement.remove-continue` | remove continue | default | Standard |
+|  | `statement.remove-expression` | remove an assignment, increment, await or call whose value is unused | default | Standard |
+|  | `statement.remove-goto` | remove goto | default | Standard |
+|  | `statement.remove-return` | remove return; | default | Standard |
+|  | `statement.remove-throw` | remove throw | default | Standard |
+|  | `statement.remove-void-call` | remove a call to a void method | default | Standard |
+|  | `statement.remove-yield-break` | remove yield break | default | Standard |
+|  | `statement.remove-yield-return` | remove yield return | default | Standard |
+| `string` | `string.elementat-to-nul` | s.ElementAt(i) → '\\0' | default | Advanced |
+|  | `string.empty-field-to-filled` | string.Empty → "mutate.net" | default | Standard |
+|  | `string.empty-to-filled` | "" → "mutate.net" | default | Standard |
+|  | `string.endswith-to-startswith`, `string.startswith-to-endswith` | EndsWith() ↔ StartsWith() | default | Advanced |
+|  | `string.indexof-to-lastindexof`, `string.lastindexof-to-indexof` | IndexOf() ↔ LastIndexOf() | default | Advanced |
+|  | `string.indexofany-to-lastindexofany`, `string.lastindexofany-to-indexofany` | IndexOfAny() ↔ LastIndexOfAny() | default | Advanced |
+|  | `string.interpolated-to-empty` | \$"..." → "" | default | Standard |
+|  | `string.isnullor-to-null-check` | string.IsNullOrEmpty(s) → s is null | default | Standard |
+|  | `string.isnullorempty-to-empty-check` | string.IsNullOrEmpty(s) → s == "" | default | Standard |
+|  | `string.isnullorwhitespace-to-blank-check` | string.IsNullOrWhiteSpace(s) → s?.Trim() == "" | default | Standard |
+|  | `string.isnullorwhitespace-to-isnullorempty` | string.IsNullOrWhiteSpace(s) → string.IsNullOrEmpty(s) | default | Standard |
+|  | `string.padleft-to-padright`, `string.padright-to-padleft` | PadLeft() ↔ PadRight() | default | Advanced |
+|  | `string.substring-to-empty` | s.Substring(i) → "" | default | Advanced |
+|  | `string.to-empty` | "text" → "" | default | Standard |
+|  | `string.tolower-to-toupper`, `string.toupper-to-tolower` | ToLower() ↔ ToUpper() | default | Advanced |
+|  | `string.tolowerinvariant-to-toupperinvariant`, `string.toupperinvariant-to-tolowerinvariant` | ToLowerInvariant() ↔ ToUpperInvariant() | default | Advanced |
+|  | `string.trim-to-empty` | s.Trim() → "" | default | Advanced |
+|  | `string.trimend-to-trimstart`, `string.trimstart-to-trimend` | TrimEnd() ↔ TrimStart() | default | Advanced |
+| `switch` | `switch.remove-arm` | remove a switch expression arm (not the discard arm) | strong | Advanced |
+|  | `switch.remove-section` | remove a switch statement section (not the default section) | strong | Advanced |
+| `time` | `time.add-negate` | d.AddDays(n) → d.AddDays(-n) | strong | Advanced |
+|  | `time.add-to-subtract`, `time.subtract-to-add` | d.Add(t) ↔ d.Subtract(t) | strong | Advanced |
+| `unary` | `unary.plus-to-minus` | +x → -x | default | Standard |
+|  | `unary.postdec-to-postinc`, `unary.postinc-to-postdec` | x-- ↔ x++ | default | Standard |
+|  | `unary.predec-to-preinc`, `unary.preinc-to-predec` | --x ↔ ++x | default | Standard |
+|  | `unary.remove-bitwise-not` | \~x → x | default | Standard |
+| `with` | `with.remove` | x with \{ A = 1 \} → x | strong | Advanced |
+<!-- /mutators -->
+
+### IL mutators
+
+With `--il`, code that has no C# source to change (source-generated code) is mutated in the compiled assembly.
+
+<!-- mutators:il -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `il.arith` | `il.arith.add-to-sub`, `il.arith.sub-to-add` | IL: add ↔ sub (also the overflow-checked forms) |
+|  | `il.arith.div-to-mul`, `il.arith.mul-to-div` | IL: div ↔ mul |
+|  | `il.arith.rem-to-mul` | IL: rem → mul |
+| `il.bitwise` | `il.bitwise.and-to-or`, `il.bitwise.or-to-and` | IL: and ↔ or |
+|  | `il.bitwise.shl-to-shr`, `il.bitwise.shr-to-shl` | IL: shl ↔ shr |
+|  | `il.bitwise.xor-to-and` | IL: xor → and |
+| `il.boolean` | `il.boolean.false-to-true`, `il.boolean.true-to-false` | IL: a false constant ↔ true |
+| `il.branch` | `il.branch.eq-to-ne`, `il.branch.ne-to-eq` | IL conditional branch (beq, bne, blt, ble, bgt, bge): == ↔ != |
+|  | `il.branch.false-to-true`, `il.branch.true-to-false` | IL: brfalse ↔ brtrue (the branch's condition negated) |
+|  | `il.branch.ge-to-gt`, `il.branch.gt-to-ge` | IL conditional branch (beq, bne, blt, ble, bgt, bge): \>= ↔ \> |
+|  | `il.branch.ge-to-lt`, `il.branch.lt-to-ge` | IL conditional branch (beq, bne, blt, ble, bgt, bge): \>= ↔ \< |
+|  | `il.branch.gt-to-le`, `il.branch.le-to-gt` | IL conditional branch (beq, bne, blt, ble, bgt, bge): \> ↔ \<= |
+|  | `il.branch.le-to-lt`, `il.branch.lt-to-le` | IL conditional branch (beq, bne, blt, ble, bgt, bge): \<= ↔ \< |
+| `il.compare` | `il.compare.eq-to-ne`, `il.compare.ne-to-eq` | IL comparison (ceq, cgt, clt and their negations): == ↔ != |
+|  | `il.compare.ge-to-gt`, `il.compare.gt-to-ge` | IL comparison (ceq, cgt, clt and their negations): \>= ↔ \> |
+|  | `il.compare.ge-to-lt`, `il.compare.lt-to-ge` | IL comparison (ceq, cgt, clt and their negations): \>= ↔ \< |
+|  | `il.compare.gt-to-le`, `il.compare.le-to-gt` | IL comparison (ceq, cgt, clt and their negations): \> ↔ \<= |
+|  | `il.compare.le-to-lt`, `il.compare.lt-to-le` | IL comparison (ceq, cgt, clt and their negations): \<= ↔ \< |
+| `il.number` | `il.number.increment` | IL: a number constant n → n + 1 |
+| `il.string` | `il.string.empty-to-text` | IL: "" → "mutate.net" |
+|  | `il.string.to-empty` | IL: a string constant → "" |
+<!-- /mutators -->
+
+## F#
+
+The [Common Mutators](#common-mutators), and these. F# has every C# mutator whose syntax exists in F#, under the same
+id: `List.head` → `List.last` is `linq.first-to-last`, as `First()` → `Last()` is. How they are placed and what is left
+alone is in [fsharp.md](fsharp.md).
+
+<!-- mutators:fsharp -->
+| Kind | Id | Change | Profile | Level |
+| --- | --- | --- | --- | --- |
+| `argument` | `argument.remove-optional` | drop an argument to an optional parameter: M(a, b) → M(a) | strong | Advanced |
+| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock) | default | Standard |
+|  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
+| `bit` | `bit.xor-to-not` | a ^^^ b → \~\~\~(a ^^^ b) | default | Basic |
+| `block` | `block.remove` | \{ body \} → () (or the default value) | default | Basic |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true | default | Standard |
+| `checked` | `checked.remove` | Checked.int x → int x (and the Checked operators) | default | Standard |
+| `collection` | `collection.array-to-empty` | \[\| a; b \|\] → \[\|\|\] | default | Standard |
+|  | `collection.empty-array-to-default` | \[\|\|\] → \[\| Unchecked.defaultof\<\_\> \|\] | default | Standard |
+|  | `collection.empty-list-to-default` | \[\] → \[ Unchecked.defaultof\<\_\> \] | default | Standard |
+|  | `collection.list-to-empty` | \[ a; b \] → \[\] | default | Standard |
+| `comparison` | `comparison.culture-swap` | StringComparison.CurrentCulture ↔ InvariantCulture (with or without IgnoreCase) | strong | Advanced |
+|  | `comparison.ignore-case` | StringComparison.Ordinal → OrdinalIgnoreCase (and every case-sensitive comparison) | strong | Advanced |
+|  | `comparison.match-case` | StringComparison.OrdinalIgnoreCase → Ordinal (and every case-insensitive comparison) | strong | Advanced |
+| `conditional` | `conditional.negate` | if c then → if not (c) then | default | Standard |
+|  | `conditional.to-false` | condition → false | default | Standard |
+|  | `conditional.to-true` | condition → true | default | Standard |
+| `constant` | `constant.increment` | n → n + 1 | all | Complete |
+|  | `constant.negate` | n → -n | all | Complete |
+| `culture` | `culture.current-to-invariant`, `culture.invariant-to-current` | CultureInfo.CurrentCulture ↔ CultureInfo.InvariantCulture | strong | Advanced |
+|  | `culture.remove-provider` | drop an IFormatProvider argument: x.ToString(c) → x.ToString() | strong | Advanced |
+| `eq` | `eq.eq-to-ge` | = → \>= | strong | Advanced |
+|  | `eq.eq-to-gt` | = → \> | strong | Advanced |
+|  | `eq.eq-to-le` | = → \<= | strong | Advanced |
+|  | `eq.eq-to-lt` | = → \< | strong | Advanced |
+|  | `eq.ne-to-ge` | \<\> → \>= | strong | Advanced |
+|  | `eq.ne-to-gt` | \<\> → \> | strong | Advanced |
+|  | `eq.ne-to-le` | \<\> → \<= | strong | Advanced |
+|  | `eq.ne-to-lt` | \<\> → \< | strong | Advanced |
+| `exception` | `exception.to-base` | raise (XException m) → raise (Exception m), invalidOp m → failwith m | strong | Advanced |
+| `initializer` | `initializer.object-to-empty` | T(A = 1) → T(), where A is a property | default | Standard |
+| `linq` | `linq.all-to-any`, `linq.any-to-all` | List.forall, All() ↔ List.exists, Any() | default | Standard |
+|  | `linq.append-to-prepend`, `linq.prepend-to-append` | Append() ↔ Prepend() | default | Standard |
+|  | `linq.average-to-min` | List.average, Average() → Min() | default | Standard |
+|  | `linq.concat-to-except`, `linq.except-to-concat` | List.append, Concat() ↔ Except() | default | Standard |
+|  | `linq.count-to-sum` | List.length, Count() → Sum() | default | Standard |
+|  | `linq.elementat-to-elementatordefault`, `linq.elementatordefault-to-elementat` | List.item, ElementAt() ↔ ElementAtOrDefault() | default | Standard |
+|  | `linq.first-to-firstordefault`, `linq.firstordefault-to-first` | List.head, First() ↔ FirstOrDefault() | default | Standard |
+|  | `linq.first-to-last`, `linq.last-to-first` | List.head, First() ↔ List.last, Last() | default | Standard |
+|  | `linq.firstordefault-to-lastordefault`, `linq.lastordefault-to-firstordefault` | List.tryHead, FirstOrDefault() ↔ List.tryLast, LastOrDefault() | default | Standard |
+|  | `linq.intersect-to-union`, `linq.union-to-intersect` | Set.intersect, Intersect() ↔ Set.union, Union() | default | Standard |
+|  | `linq.intersectby-to-unionby`, `linq.unionby-to-intersectby` | IntersectBy() ↔ UnionBy() | default | Standard |
+|  | `linq.last-to-lastordefault`, `linq.lastordefault-to-last` | List.last, Last() ↔ LastOrDefault() | default | Standard |
+|  | `linq.max-to-min`, `linq.min-to-max` | List.max, Max() ↔ List.min, Min() | default | Standard |
+|  | `linq.maxby-to-minby`, `linq.minby-to-maxby` | List.maxBy, MaxBy() ↔ List.minBy, MinBy() | default | Standard |
+|  | `linq.order-to-orderdescending`, `linq.orderdescending-to-order` | List.sort, Order() ↔ List.sortDescending, OrderDescending() | default | Standard |
+|  | `linq.orderby-to-orderbydescending`, `linq.orderbydescending-to-orderby` | List.sortBy, OrderBy() ↔ List.sortByDescending, OrderByDescending() | default | Standard |
+|  | `linq.remove-distinct` | remove List.distinct, Distinct() | default | Standard |
+|  | `linq.remove-reverse` | remove List.rev, Reverse() | default | Standard |
+|  | `linq.single-to-singleordefault`, `linq.singleordefault-to-single` | List.exactlyOne, Single() ↔ SingleOrDefault() | default | Standard |
+|  | `linq.skip-to-take`, `linq.take-to-skip` | List.skip, Skip() ↔ List.take, Take() | default | Standard |
+|  | `linq.skiplast-to-takelast`, `linq.takelast-to-skiplast` | SkipLast() ↔ TakeLast() | default | Standard |
+|  | `linq.skipwhile-to-takewhile`, `linq.takewhile-to-skipwhile` | List.skipWhile, SkipWhile() ↔ List.takeWhile, TakeWhile() | default | Standard |
+|  | `linq.sum-to-max` | List.sum, Sum() → Max() | default | Standard |
+|  | `linq.thenby-to-thenbydescending`, `linq.thenbydescending-to-thenby` | ThenBy() ↔ ThenByDescending() | default | Standard |
+| `math` | `math.acos-to-acosh`, `math.acosh-to-acos` | Acos() ↔ Acosh() | default | Advanced |
+|  | `math.acos-to-asin`, `math.asin-to-acos` | acos, Math.Acos() ↔ asin, Math.Asin() | default | Advanced |
+|  | `math.acos-to-atan`, `math.atan-to-acos` | acos, Math.Acos() ↔ atan, Math.Atan() | default | Advanced |
+|  | `math.acosh-to-asinh`, `math.asinh-to-acosh` | Acosh() ↔ Asinh() | default | Advanced |
+|  | `math.acosh-to-atanh`, `math.atanh-to-acosh` | Acosh() ↔ Atanh() | default | Advanced |
+|  | `math.asin-to-asinh`, `math.asinh-to-asin` | Asin() ↔ Asinh() | default | Advanced |
+|  | `math.asin-to-atan`, `math.atan-to-asin` | asin, Math.Asin() ↔ atan, Math.Atan() | default | Advanced |
+|  | `math.asinh-to-atanh`, `math.atanh-to-asinh` | Asinh() ↔ Atanh() | default | Advanced |
+|  | `math.atan-to-atanh`, `math.atanh-to-atan` | Atan() ↔ Atanh() | default | Advanced |
+|  | `math.bitdecrement-to-bitincrement`, `math.bitincrement-to-bitdecrement` | BitDecrement() ↔ BitIncrement() | default | Advanced |
+|  | `math.ceiling-to-floor`, `math.floor-to-ceiling` | ceil, Math.Ceiling() ↔ floor, Math.Floor() | default | Advanced |
+|  | `math.cos-to-cosh`, `math.cosh-to-cos` | cos, Math.Cos() ↔ cosh, Math.Cosh() | default | Advanced |
+|  | `math.cos-to-sin`, `math.sin-to-cos` | cos, Math.Cos() ↔ sin, Math.Sin() | default | Advanced |
+|  | `math.cos-to-tan`, `math.tan-to-cos` | cos, Math.Cos() ↔ tan, Math.Tan() | default | Advanced |
+|  | `math.cosh-to-sinh`, `math.sinh-to-cosh` | cosh, Math.Cosh() ↔ sinh, Math.Sinh() | default | Advanced |
+|  | `math.cosh-to-tanh`, `math.tanh-to-cosh` | cosh, Math.Cosh() ↔ tanh, Math.Tanh() | default | Advanced |
+|  | `math.exp-to-log`, `math.log-to-exp` | exp, Math.Exp() ↔ log, Math.Log() | default | Advanced |
+|  | `math.log-to-pow`, `math.pow-to-log` | Log() ↔ Pow() | default | Advanced |
+|  | `math.max-to-min`, `math.min-to-max` | max, Math.Max() ↔ min, Math.Min() | default | Advanced |
+|  | `math.maxmagnitude-to-minmagnitude`, `math.minmagnitude-to-maxmagnitude` | MaxMagnitude() ↔ MinMagnitude() | default | Advanced |
+|  | `math.reciprocalestimate-to-reciprocalsqrtestimate`, `math.reciprocalsqrtestimate-to-reciprocalestimate` | ReciprocalEstimate() ↔ ReciprocalSqrtEstimate() | default | Advanced |
+|  | `math.reciprocalsqrtestimate-to-sqrt` | ReciprocalSqrtEstimate() → Sqrt() | default | Advanced |
+|  | `math.sin-to-sinh`, `math.sinh-to-sin` | sin, Math.Sin() ↔ sinh, Math.Sinh() | default | Advanced |
+|  | `math.sin-to-tan`, `math.tan-to-sin` | sin, Math.Sin() ↔ tan, Math.Tan() | default | Advanced |
+|  | `math.sinh-to-tanh`, `math.tanh-to-sinh` | sinh, Math.Sinh() ↔ tanh, Math.Tanh() | default | Advanced |
+|  | `math.tan-to-tanh`, `math.tanh-to-tan` | tan, Math.Tan() ↔ tanh, Math.Tanh() | default | Advanced |
+| `null` | `null.coalesce-left` | defaultArg a b, Option.defaultValue b a → Option.get a | default | Basic |
+|  | `null.coalesce-right` | defaultArg a b, Option.defaultValue b a → b | default | Basic |
+| `number` | `number.to-zero` | a number literal → 0 | default | Standard |
+|  | `number.zero-to-one` | 0 → 1 | default | Standard |
+| `pattern` | `pattern.and-to-or`, `pattern.or-to-and` | \| P & Q ↔ \| P \| Q | default | Basic |
+|  | `pattern.negate` | x :? T → not (x :? T) | default | Basic |
+| `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |
+|  | `regex.class-child-removal` | remove one member of a character class (\[abc\] → \[bc\]) | default | Advanced |
+|  | `regex.class-negation` | \[abc\] ↔ \[^abc\] | default | Advanced |
+|  | `regex.class-range` | narrow or widen a range (\[a-z\] → \[b-z\]) | default | Advanced |
+|  | `regex.class-to-any` | \[abc\] → \[\\w\\W\] | default | Advanced |
+|  | `regex.group-to-noncapturing` | (a) → (?:a) | default | Advanced |
+|  | `regex.lookaround-negation` | (?=a) ↔ (?!a), (?\<=a) ↔ (?\<!a) | default | Advanced |
+|  | `regex.quantifier-quantity` | change a quantifier's bounds (a\{1,3\} → a\{2,3\}, a+ → a\{2,\}) | default | Advanced |
+|  | `regex.quantifier-removal` | remove a quantifier (a+ → a) | default | Advanced |
+|  | `regex.quantifier-to-lazy` | greedy quantifier → lazy (a+ → a+?) | default | Advanced |
+|  | `regex.shorthand-negation` | \\d ↔ \\D, \\w ↔ \\W, \\s ↔ \\S | default | Advanced |
+|  | `regex.shorthand-nullification` | \\d → d | default | Advanced |
+|  | `regex.shorthand-to-any` | \\d → \[\\d\\D\] | default | Advanced |
+|  | `regex.unicode-negation` | \\p\{L\} ↔ \\P\{L\} | default | Advanced |
+| `rel` | `rel.ge-to-eq` | \>= → = | strong | Advanced |
+|  | `rel.ge-to-le`, `rel.le-to-ge` | \>= ↔ \<= | strong | Advanced |
+|  | `rel.ge-to-ne` | \>= → \<\> | strong | Advanced |
+|  | `rel.gt-to-eq` | \> → = | strong | Advanced |
+|  | `rel.gt-to-le` | \> → \<= | default | Basic |
+|  | `rel.gt-to-lt`, `rel.lt-to-gt` | \> ↔ \< | strong | Advanced |
+|  | `rel.gt-to-ne` | \> → \<\> | strong | Advanced |
+|  | `rel.le-to-eq` | \<= → = | strong | Advanced |
+|  | `rel.le-to-ne` | \<= → \<\> | strong | Advanced |
+|  | `rel.lt-to-eq` | \< → = | strong | Advanced |
+|  | `rel.lt-to-ge` | \< → \>= | default | Basic |
+|  | `rel.lt-to-ne` | \< → \<\> | strong | Advanced |
+| `return` | `return.default` | the returned value → the default of its type (0, false, None) | strong | Advanced |
+|  | `return.empty-collection` | a returned list, array, seq, set, map or .NET collection → an empty one | strong | Advanced |
+|  | `return.empty-string` | a returned string → "" | strong | Advanced |
+| `statement` | `statement.remove-expression` | remove an assignment, a do! or a call piped to ignore | default | Standard |
+|  | `statement.remove-throw` | remove a raise, failwith, invalidArg, invalidOp or nullArg in statement position | default | Standard |
+|  | `statement.remove-void-call` | remove a call that returns unit | default | Standard |
+|  | `statement.remove-yield-return` | remove a yield or yield! | default | Standard |
+| `string` | `string.elementat-to-nul` | s.ElementAt i → '\\000' | default | Advanced |
+|  | `string.empty-field-to-filled` | String.Empty → "mutate.net" | default | Standard |
+|  | `string.empty-to-filled` | "" → "mutate.net" | default | Standard |
+|  | `string.endswith-to-startswith`, `string.startswith-to-endswith` | EndsWith() ↔ StartsWith() | default | Advanced |
+|  | `string.indexof-to-lastindexof`, `string.lastindexof-to-indexof` | IndexOf() ↔ LastIndexOf() | default | Advanced |
+|  | `string.indexofany-to-lastindexofany`, `string.lastindexofany-to-indexofany` | IndexOfAny() ↔ LastIndexOfAny() | default | Advanced |
+|  | `string.interpolated-to-empty` | \$"..." → "" | default | Standard |
+|  | `string.isnullor-to-null-check` | String.IsNullOrEmpty s → isNull s | default | Standard |
+|  | `string.isnullorempty-to-empty-check` | String.IsNullOrEmpty s → s = "" | default | Standard |
+|  | `string.isnullorwhitespace-to-blank-check` | String.IsNullOrWhiteSpace s → s is not null and s.Trim() = "" | default | Standard |
+|  | `string.isnullorwhitespace-to-isnullorempty` | String.IsNullOrWhiteSpace s → String.IsNullOrEmpty s | default | Standard |
+|  | `string.padleft-to-padright`, `string.padright-to-padleft` | PadLeft() ↔ PadRight() | default | Advanced |
+|  | `string.substring-to-empty` | s.Substring i → "" | default | Advanced |
+|  | `string.to-empty` | "text" → "" | default | Standard |
+|  | `string.tolower-to-toupper`, `string.toupper-to-tolower` | ToLower() ↔ ToUpper() | default | Advanced |
+|  | `string.tolowerinvariant-to-toupperinvariant`, `string.toupperinvariant-to-tolowerinvariant` | ToLowerInvariant() ↔ ToUpperInvariant() | default | Advanced |
+|  | `string.trim-to-empty` | s.Trim() → "" | default | Advanced |
+|  | `string.trimend-to-trimstart`, `string.trimstart-to-trimend` | TrimEnd() ↔ TrimStart() | default | Advanced |
+| `switch` | `switch.remove-arm` | remove a match arm (not the \_ arm) | strong | Advanced |
+| `time` | `time.add-negate` | d.AddDays n → d.AddDays -n | strong | Advanced |
+|  | `time.add-to-subtract`, `time.subtract-to-add` | d.Add t ↔ d.Subtract t | strong | Advanced |
+| `unary` | `unary.plus-to-minus` | +x → -x | default | Standard |
+|  | `unary.remove-bitwise-not` | \~\~\~x → x | default | Standard |
+| `with` | `with.remove` | \{ x with A = 1 \} → x | strong | Advanced |
+<!-- /mutators -->
+
+### C# mutators F# does not have
+
+| C# mutators | Why F# has none |
+| --- | --- |
+| `assign.*` | F# has no compound assignment. The operator in `x <- x + 1` is mutated by `arith.*` and `bit.*`. |
+| `unary.preinc-to-predec`, `unary.predec-to-preinc`, `unary.postinc-to-postdec`, `unary.postdec-to-postinc` | F# has no `++` or `--`. |
+| `bit.shl-to-ushr`, `bit.shr-to-ushr`, `bit.ushr-to-shl`, `bit.ushr-to-shr` | F# has no unsigned shift: its `>>>` is C#'s `>>`. |
+| `logic.xor-to-eq` | F# has no `^` on booleans. People write `a <> b`, which `eq.ne-to-eq` changes. |
+| `null.coalesce-swap` | In `defaultArg a b` the two sides have different types (`'T option` and `'T`), so they cannot trade places. |
+| `statement.remove-return`, `statement.remove-break`, `statement.remove-continue`, `statement.remove-goto`, `statement.remove-yield-break`, `statement.break-to-continue`, `statement.continue-to-break` | F# has none of these statements. |
+| `pattern.lt-to-le`, `pattern.lt-to-ge`, `pattern.le-to-lt`, `pattern.le-to-gt`, `pattern.gt-to-ge`, `pattern.gt-to-le`, `pattern.ge-to-gt`, `pattern.ge-to-lt` | F# has no relational patterns. A `when` guard does their work, and `rel.*` changes it. |
+| `pattern.remove-not` | F# has no `not` pattern. `not (x :? T)` is changed by `logic.remove-not`. |
+| `switch.remove-section` | F# has one `match`, not two kinds of switch: `switch.remove-arm` covers it. |
+| `initializer.array-to-empty`, `initializer.collection-to-empty`, `initializer.collection-expression-to-empty`, `initializer.empty-collection-expression-to-default` | F# writes collections as `[ ... ]` and `[\| ... \|]`: the `collection.*` mutators change those the same way. |
+| `constant.zero-to-one`, `constant.to-zero` | F# has the same changes as `number.zero-to-one` and `number.to-zero`, in the default profile. |
+| `il.*` | `--il` reads C# projects only. |
+| `blazor.*` | Razor components (`.razor` files) are C#. |
+| `arch.*` | Finding the source of a type uses Roslyn, which reads C# only. In a run over an F# project architecture tests are left out. |
+| `property.*` | Written for C# syntax. FsCheck tests of an F# project run, with the ordinary F# mutators. |
+
+## JavaScript and TypeScript
+
+The [Common Mutators](#common-mutators), and these.
+
+<!-- mutators:javascript -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `array` | `array.empty-to-filled` | \[\] → \["mutate.net"\] |
+|  | `array.to-empty` | \[a, b\] → \[\] |
+| `arrow` | `arrow.to-undefined` | () =\> x → () =\> undefined |
+| `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
+|  | `assign.and-to-or`, `assign.or-to-and` | &&= ↔ \|\|= |
+|  | `assign.coalesce-to-and` | ??= → &&= |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
+|  | `assign.mod-to-mul` | %= → \*= |
+| `block` | `block.removal` | empty a function, if, else, loop or try body |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
+| `cond` | `cond.to-false` | condition → false |
+|  | `cond.to-true` | condition → true |
+| `eq` | `eq.strict-eq-to-ne` | === → !== |
+|  | `eq.strict-ne-to-eq` | !== → === |
+| `logic` | `logic.coalesce-to-and` | ?? → && |
+| `method` | `method.filter-removal` | xs.filter(f) → xs |
+|  | `method.removal` | xs.sort(), s.trim(), xs.slice(1), ... to the receiver |
+|  | `method.swap` | some/every, startsWith/endsWith, min/max, ... swapped |
+| `object` | `object.to-empty` | \{ a: 1 \} → \{\} |
+| `optional` | `optional.removal` | a?.b → a.b |
+| `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, \\B) |
+|  | `regex.class-child-removal` | remove one member of a character class (\[abc\] → \[bc\]) |
+|  | `regex.class-negation` | \[abc\] → \[^abc\] and back |
+|  | `regex.class-range` | narrow or widen a range (\[a-z\] → \[b-z\]) |
+|  | `regex.class-to-any` | \[abc\] → \[\\w\\W\] |
+|  | `regex.group-to-noncapturing` | (a) → (?:a) |
+|  | `regex.lookaround-negation` | (?=a) → (?!a), (?\<=a) → (?\<!a) and back |
+|  | `regex.quantifier-quantity` | change a quantifier's bounds (a\{1,3\} to a\{2,3\}, a+ to a\{2,\}) |
+|  | `regex.quantifier-removal` | remove a quantifier (a+ to a) |
+|  | `regex.quantifier-to-lazy` | greedy quantifier → lazy (a+ to a+?) |
+|  | `regex.shorthand-negation` | \\d → \\D, \\w → \\W, \\s → \\S and back |
+|  | `regex.shorthand-nullification` | \\d → d |
+|  | `regex.shorthand-to-any` | \\d → \[\\d\\D\] |
+|  | `regex.unicode-negation` | \\p\{L\} → \\P\{L\} and back (u and v flags) |
+| `rel` | `rel.gt-to-le` | \> → \<= |
+|  | `rel.lt-to-ge` | \< → \>= |
+| `statement` | `statement.call-removal` | remove a call statement |
+|  | `statement.expression-removal` | remove an assignment or increment statement |
+|  | `statement.jump-removal` | remove return;, throw, break or continue |
+| `string` | `string.empty-to-text` | "" → "mutate.net" |
+|  | `string.template-to-empty` | \`text\` → \`\` |
+|  | `string.to-empty` | "text" → "" |
+| `unary` | `unary.bitwise-not-removal` | \~x → x |
+|  | `unary.plus-to-minus` | +x → -x |
+| `update` | `update.dec-to-inc`, `update.inc-to-dec` | -- ↔ ++ |
+<!-- /mutators -->
+
+## Rust
+
+The [Common Mutators](#common-mutators), and these.
+
+<!-- mutators:rust -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `arith` | `arith.div-to-mod` | / → % |
+|  | `arith.minus-to-div` | - → / |
+|  | `arith.mod-to-plus` | % → + |
+|  | `arith.mul-to-plus`, `arith.plus-to-mul` | \* ↔ + |
+| `assign` | `assign.add-to-mul`, `assign.mul-to-add` | += ↔ \*= |
+|  | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
+|  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= |
+|  | `assign.and-to-xor`, `assign.xor-to-and` | &= ↔ ^= |
+|  | `assign.div-to-mod`, `assign.mod-to-div` | /= ↔ %= |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
+|  | `assign.mod-to-add` | %= → += |
+|  | `assign.or-to-xor`, `assign.xor-to-or` | \|= ↔ ^= |
+|  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= |
+|  | `assign.sub-to-div` | -= → /= |
+| `bit` | `bit.and-to-xor` | & → ^ |
+|  | `bit.or-to-xor`, `bit.xor-to-or` | \| ↔ ^ |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
+| `fn` | `fn.body-to-value` | replace a function body with a value of its return type |
+| `match` | `match.arm-removal` | remove a match arm when a wildcard arm follows |
+|  | `match.guard-to-false` | match guard → false |
+|  | `match.guard-to-true` | match guard → true |
+| `rel` | `rel.gt-to-eq` | \> → == |
+|  | `rel.gt-to-lt`, `rel.lt-to-gt` | \> ↔ \< |
+|  | `rel.lt-to-eq` | \< → == |
+<!-- /mutators -->
+
+## Go
+
+The [Common Mutators](#common-mutators), and these.
+
+<!-- mutators:go -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
+|  | `assign.and-not-to-and` | &^= → &= |
+|  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
+|  | `assign.mod-to-mul` | %= → \*= |
+|  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= |
+|  | `assign.to-plain` | x += y → x = y (any compound assignment) |
+|  | `assign.xor-to-and` | ^= → &= |
+| `bit` | `bit.and-not-to-and` | &^ → & |
+| `loop` | `loop.break-to-continue` | break → continue in a loop |
+| `rel` | `rel.gt-to-le` | \> → \<= |
+|  | `rel.lt-to-ge` | \< → \>= |
+| `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+<!-- /mutators -->
+
+## Python
+
+The [Common Mutators](#common-mutators), and these.
+
+<!-- mutators:python -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `arith` | `arith.floordiv-to-div` | // → / |
+|  | `arith.pow-to-mul` | \*\* → \* |
+| `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
+|  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
+|  | `assign.floordiv-to-div` | //= → /= |
+|  | `assign.mod-to-div` | %= → /= |
+|  | `assign.pow-to-mul` | \*\*= → \*= |
+|  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= |
+|  | `assign.to-plain` | a += b → a = b (any augmented assignment) |
+|  | `assign.value-to-none` | a = b → a = None (a = None → a = "") |
+|  | `assign.xor-to-and` | ^= → &= |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | False ↔ True |
+| `call` | `call.arg-removal` | remove a call argument |
+|  | `call.arg-to-none` | a call argument → None |
+|  | `call.dict-keyword` | dict(a=b) → dict(aXX=b) |
+| `identity` | `identity.is-not-to-is`, `identity.is-to-is-not` | is not ↔ is |
+| `lambda` | `lambda.body-to-none` | lambda: x → lambda: None |
+| `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue |
+|  | `loop.break-to-return` | break → return |
+| `match` | `match.case-removal` | remove a case of a match |
+| `membership` | `membership.in-to-not-in`, `membership.not-in-to-in` | in ↔ not in |
+| `method` | `method.find-to-rfind`, `method.rfind-to-find` | .find() ↔ .rfind() |
+|  | `method.index-to-rindex`, `method.rindex-to-index` | .index() ↔ .rindex() |
+|  | `method.ljust-to-rjust`, `method.rjust-to-ljust` | .ljust() ↔ .rjust() |
+|  | `method.lower-to-upper`, `method.upper-to-lower` | .lower() ↔ .upper() |
+|  | `method.lstrip-to-rstrip`, `method.rstrip-to-lstrip` | .lstrip() ↔ .rstrip() |
+|  | `method.partition-to-rpartition`, `method.rpartition-to-partition` | .partition() ↔ .rpartition() |
+|  | `method.removeprefix-to-removesuffix`, `method.removesuffix-to-removeprefix` | .removeprefix() ↔ .removesuffix() |
+|  | `method.rsplit-to-split`, `method.split-to-rsplit` | .rsplit() ↔ .split() |
+| `name` | `name.deepcopy-to-copy` | deepcopy → copy |
+| `number` | `number.increment` | a number to that number plus one |
+| `rel` | `rel.gt-to-le` | \> → \<= |
+|  | `rel.lt-to-ge` | \< → \>= |
+| `string` | `string.lower` | a string literal → lower case |
+|  | `string.upper` | a string literal → upper case |
+|  | `string.wrap` | "s" → "XXsXX" |
+| `ternary` | `ternary.condition-to-false` | a if c else b → a if (c) and False else b |
+|  | `ternary.condition-to-true` | a if c else b → a if (c) or True else b |
+| `unary` | `unary.invert-removal` | \~x → x |
+|  | `unary.plus-to-minus` | +x → -x |
+<!-- /mutators -->
+
+## Keeping this page right
+
+The tables between the `<!-- mutators:... -->` markers are written from the code by `MutatorDocumentTests`, which fails
+when they differ. After adding or changing a mutator:
+
+```sh
+MUTATE_UPDATE_DOCS=1 dotnet run --project tests/Mutate.CSharp.Tests -- -class MutateNet.CSharp.Tests.MutatorDocumentTests
+```

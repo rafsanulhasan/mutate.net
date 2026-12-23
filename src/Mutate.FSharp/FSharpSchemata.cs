@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 
 namespace MutateNet.FSharp;
@@ -13,7 +14,9 @@ internal sealed record PlacedMutant(int Id, int SiteStart, int SiteEnd, int Code
 /// <summary>
 /// Writes mutant schemata into F# source. Every mutated expression becomes, on its own line,
 /// <c>(if MutantControl.Is 1 then mutated elif MutantControl.Is 2 then other else original)</c>; an <c>if</c> is an
-/// expression in F#, so this works wherever the original stood. Mutants inside the original part nest.
+/// expression in F#, so this works wherever the original stood. Mutants inside the original part nest. When the original
+/// or a mutant spans lines, each branch goes on lines of its own, moved right as a block, so that the lines of
+/// a branch keep their places relative to each other and the offside rule reads them as before.
 /// </summary>
 internal static class FSharpSchemata
 {
@@ -80,45 +83,96 @@ internal static class FSharpSchemata
             stack.Push(site);
         }
 
-        var output = new StringBuilder(text.Length + (mutants.Count * 64));
+        var output = new Output(new StringBuilder(text.Length + (mutants.Count * 64)));
         var placed = new List<PlacedMutant>();
-        Copy(text, 0, text.Length, roots, output, placed);
-        return (output.ToString(), placed);
+        Copy(text, 0, text.Length, 0, roots, output, placed);
+        return (output.Text.ToString(), placed);
     }
 
-    private static void Copy(string text, int start, int end, List<Site> children, StringBuilder output, List<PlacedMutant> placed)
+    /// <summary>Copies source text with the switches of the sites in it; lines after the first move right by <paramref name="shift"/>.</summary>
+    private static void Copy(string text, int start, int end, int shift, List<Site> children, Output output, List<PlacedMutant> placed)
     {
         int at = start;
         foreach (Site child in children)
         {
-            output.Append(text, at, child.Start - at);
+            output.Append(text.AsSpan(at, child.Start - at), shift);
             Render(text, child, output, placed);
             at = child.End;
         }
 
-        output.Append(text, at, end - at);
+        output.Append(text.AsSpan(at, end - at), shift);
     }
 
-    private static void Render(string text, Site site, StringBuilder output, List<PlacedMutant> placed)
+    private static void Render(string text, Site site, Output output, List<PlacedMutant> placed)
     {
-        int siteStart = output.Length;
+        int siteStart = output.Text.Length;
         var codes = new List<(int Id, int Start, int End)>();
-        output.Append('(');
-        for (int i = 0; i < site.Mutants.Count; i++)
+        if (site.Mutants[0].Candidate.Placement == FSharpPlacement.Guard)
         {
-            (FSharpCandidate candidate, int id) = site.Mutants[i];
-            output.Append(i == 0 ? "if " : " elif ").Append(IsFunction).Append(' ').Append(id).Append(" then ");
-            int codeStart = output.Length;
-            output.Append(candidate.Code);
-            codes.Add((id, codeStart, output.Length));
+            output.Append(" when not (");
+            for (int i = 0; i < site.Mutants.Count; i++)
+            {
+                int start = output.Text.Length;
+                output.Append(string.Create(CultureInfo.InvariantCulture, $"{(i == 0 ? "" : " || ")}{IsFunction} {site.Mutants[i].Id}"));
+                codes.Add((site.Mutants[i].Id, start, output.Text.Length));
+            }
+
+            output.Append(")");
+        }
+        else
+        {
+            bool parentheses = site.Mutants.All(m => m.Candidate.Placement == FSharpPlacement.Expression);
+            bool lines = text.AsSpan(site.Start, site.End - site.Start).Contains('\n') || site.Mutants.Any(m => m.Candidate.Code.Contains('\n', StringComparison.Ordinal));
+            output.Append(parentheses ? "(" : "");
+            int column = output.Column;
+            int inner = column + 4;
+            int shift = inner - (site.Start - (site.Start == 0 ? 0 : text.LastIndexOf('\n', site.Start - 1) + 1));
+            string gap = lines ? "\n" + new string(' ', inner) : " ";
+            string next = lines ? "\n" + new string(' ', column) : " ";
+            for (int i = 0; i < site.Mutants.Count; i++)
+            {
+                (FSharpCandidate candidate, int id) = site.Mutants[i];
+                output.Append(string.Create(CultureInfo.InvariantCulture, $"{(i == 0 ? "if " : next + "elif ")}{IsFunction} {id} then{gap}"));
+                int start = output.Text.Length;
+                output.Append(candidate.Code, shift);
+                codes.Add((id, start, output.Text.Length));
+            }
+
+            output.Append(next + "else" + gap);
+            Copy(text, site.Start, site.End, lines ? shift : 0, site.Children, output, placed);
+            output.Append(parentheses ? ")" : "");
         }
 
-        output.Append(" else ");
-        Copy(text, site.Start, site.End, site.Children, output, placed);
-        output.Append(')');
         foreach ((int id, int start, int end) in codes)
         {
-            placed.Add(new PlacedMutant(id, siteStart, output.Length, start, end));
+            placed.Add(new PlacedMutant(id, siteStart, output.Text.Length, start, end));
+        }
+    }
+
+    /// <summary>The text written so far, with the column the next character goes in.</summary>
+    private sealed class Output(StringBuilder text)
+    {
+        public StringBuilder Text { get; } = text;
+
+        public int Column { get; private set; }
+
+        /// <summary>Appends text whose lines after the first move right by <paramref name="shift"/> columns; empty lines stay empty.</summary>
+        public void Append(ReadOnlySpan<char> value, int shift = 0)
+        {
+            while (value.IndexOf('\n') is var end and >= 0)
+            {
+                Text.Append(value[..(end + 1)]);
+                Column = 0;
+                value = value[(end + 1)..];
+                if (shift > 0 && !(value.Length > 0 && value[0] is '\r' or '\n'))
+                {
+                    Text.Append(' ', shift);
+                    Column = shift;
+                }
+            }
+
+            Text.Append(value);
+            Column += value.Length;
         }
     }
 

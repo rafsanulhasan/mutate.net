@@ -103,6 +103,16 @@ namespace MutateNet.Runtime
             }
         }
 
+        /// <summary>How often the active mutant's code has run since it was activated; 0 when nobody counts.</summary>
+        public static int ActiveHits
+        {
+            get
+            {
+                int* page = s_page;
+                return page != null ? Volatile.Read(ref page[5]) : 0;
+            }
+        }
+
         /// <summary>True when a control file is attached.</summary>
         public static bool IsAttached
         {

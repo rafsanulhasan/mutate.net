@@ -81,16 +81,45 @@ public sealed class CSharpLanguageModule : ILanguageModule
             }
         }
 
+        List<Mutant> mutants = [.. mutation.Mutants];
+        List<string> warnings = [.. mutation.Warnings];
+        IAssemblyVariants? variants = null;
+        // The original assembly, as the tests were built with it.
+        if (artifactPath is not null && request.ArchitectureTestApplications
+            .Select(t => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(t))!, project.AssemblyName + ".dll")).FirstOrDefault(File.Exists) is { } original)
+        {
+            using (timings.Measure("architecture"))
+            {
+                try
+                {
+                    (List<Mutant> found, variants) = Architecture.ArchitectureEngine.Generate(
+                        project.Compilation,
+                        original,
+                        request.ArchitectureTestApplications,
+                        new FileFilter(Path.GetDirectoryName(project.ProjectPath), request.Filter),
+                        MutateNet.CSharp.Mutators.MutatorSelection.For(request.Filter),
+                        mutants.Count == 0 ? request.FirstMutantId : mutants.Max(m => m.Id) + 1,
+                        cancellationToken);
+                    mutants.AddRange(found);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    warnings.Add($"No architecture mutants for {project.Name}: {ex.GetType().Name}: {ex.Message}");
+                }
+            }
+        }
+
         return new MutationBuildResult
         {
             ProjectName = project.Name,
             ProjectPath = project.ProjectPath,
             Language = Language,
-            Mutants = mutation.Mutants,
+            Mutants = mutants,
+            Variants = variants,
             EquivalentMutants = mutation.EquivalentMutants,
             ArtifactPath = artifactPath,
             Errors = errors,
-            Warnings = mutation.Warnings,
+            Warnings = warnings,
             SourceTexts = mutation.SourceTexts,
             Timings = timings,
             LoadedFromCache = project.FromCache,

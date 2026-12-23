@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using MutateNet.Core;
 using MutateNet.CSharp.Mutators;
 
 namespace MutateNet.CSharp.Tests;

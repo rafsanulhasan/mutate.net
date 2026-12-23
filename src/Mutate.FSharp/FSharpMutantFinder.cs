@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Reflection;
+using FSharp.Compiler.Symbols;
 using FSharp.Compiler.Syntax;
 using Microsoft.FSharp.Collections;
 using Microsoft.FSharp.Core;
@@ -7,21 +8,44 @@ using Range = FSharp.Compiler.Text.Range;
 
 namespace MutateNet.FSharp;
 
+/// <summary>How a mutant's switch is written.</summary>
+internal enum FSharpPlacement
+{
+    /// <summary><c>(if ... then mutated else original)</c>, an expression.</summary>
+    Expression,
+
+    /// <summary>
+    /// The same without the parentheses: a statement of a computation expression, where <c>do!</c>, <c>yield</c> and
+    /// <c>return</c> may not stand in parentheses.
+    /// </summary>
+    Statement,
+
+    /// <summary><c> when not (...)</c> after a match arm's pattern, so the arm never matches while the mutant is active.</summary>
+    Guard,
+}
+
 /// <summary>
 /// One change found in an F# file. <see cref="Start"/> and <see cref="End"/> are character offsets of the
 /// original expression; <see cref="Code"/> is what stands in its place while the mutant is active (operands in
 /// parentheses, so precedence cannot change), and <see cref="Replacement"/> is the same change as a reader would
 /// write it, for the reports.
 /// </summary>
-internal sealed record FSharpCandidate(int Start, int End, string MutatorId, string Description, string Code, string Replacement, bool RunsOncePerProcess);
+internal sealed record FSharpCandidate(int Start, int End, string MutatorId, string Description, string Code, string Replacement, bool RunsOncePerProcess)
+{
+    /// <summary>How the switch is written.</summary>
+    public FSharpPlacement Placement { get; init; }
+
+    /// <summary>What the reports show as the original, when it is more than the expression that is switched (a match arm).</summary>
+    public (int Start, int End)? Shown { get; init; }
+}
 
 /// <summary>
-/// Finds mutants in one parsed F# file by walking the untyped syntax tree. Only expressions that sit on one line are
-/// mutated: the schema wraps them in <c>(if ... then ... else ...)</c> on that line, which never moves the start of
-/// a line, so the offside rule sees the same layout. Some changes still do not type-check (<c>-</c> on strings);
-/// the build finds those and leaves them out.
+/// Finds mutants in one parsed F# file by walking the untyped syntax tree, with <see cref="FSharpSymbols"/> to say what
+/// the names mean. An expression over several lines is mutated when all its lines start at or right of its first
+/// column: the schema can then move it as a block (see <see cref="FSharpSchemata"/>). Some changes may still not
+/// type-check; the build finds those and leaves them out.
 /// </summary>
-internal sealed class FSharpMutantFinder
+internal sealed partial class FSharpMutantFinder
 {
     private static readonly HashSet<string> s_formatFunctions = new(StringComparer.Ordinal)
     {
@@ -35,20 +59,37 @@ internal sealed class FSharpMutantFinder
     private readonly string _text;
     private readonly int[] _lineStarts;
     private readonly Func<string, bool> _enabled;
+    private readonly FSharpSymbols _symbols;
     private readonly List<FSharpCandidate> _found = [];
     private readonly HashSet<object> _skipped = new(ReferenceEqualityComparer.Instance);
 
-    private FSharpMutantFinder(string text, Func<string, bool> enabled)
+    /// <summary>Line ranges (1-based, inclusive) of string literals that span lines: text that must not be moved.</summary>
+    private readonly List<(int First, int Last)> _multiLineStrings = [];
+
+    /// <summary>The computation expression whose statements are being walked, or null in plain code.</summary>
+    private string? _computation;
+
+    /// <summary>The builder in front of each computation expression's braces (<c>task</c>, <c>seq</c>).</summary>
+    private readonly Dictionary<object, string> _builders = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Arguments the compiler turns into expression trees: nothing in them can be switched at run time.</summary>
+    private readonly HashSet<object> _expressionTrees = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>True inside a hole of a <c>$"..."</c> string, where no other string literal may stand.</summary>
+    private bool _inHole;
+
+    private FSharpMutantFinder(string text, FSharpSymbols symbols, Func<string, bool> enabled)
     {
         _text = text;
         _lineStarts = LineStarts(text);
+        _symbols = symbols;
         _enabled = enabled;
     }
 
     /// <summary>The mutants of a parsed file, in the order they appear.</summary>
-    public static List<FSharpCandidate> Find(ParsedInput tree, string text, Func<string, bool> enabled)
+    public static List<FSharpCandidate> Find(ParsedInput tree, string text, FSharpSymbols symbols, Func<string, bool> enabled)
     {
-        var finder = new FSharpMutantFinder(text, enabled);
+        var finder = new FSharpMutantFinder(text, symbols, enabled);
         if (tree is ParsedInput.ImplFile file)
         {
             foreach (SynModuleOrNamespace module in file.Item.contents)
@@ -59,6 +100,7 @@ internal sealed class FSharpMutantFinder
 
         // The same expression can be reached twice (a desugared copy); keep one of each change.
         return [.. finder._found
+            .Where(c => !finder.MovesString(c))
             .DistinctBy(c => (c.Start, c.End, c.MutatorId, c.Code))
             .OrderBy(c => c.Start).ThenByDescending(c => c.End)];
     }
@@ -96,7 +138,7 @@ internal sealed class FSharpMutantFinder
                     Declarations(nested.decls);
                     break;
                 case SynModuleDecl.Expr expr:
-                    Expression(expr.expr, once: true);
+                    Expression(expr.expr, once: true, unit: true);
                     break;
                 default:
                     Walk(declaration, once: false);
@@ -114,59 +156,214 @@ internal sealed class FSharpMutantFinder
             return;
         }
 
-        Expression(binding.expr, once);
+        (string? computation, bool inHole) = (_computation, _inHole);
+        (_computation, _inHole) = (null, false);
+        FSharpType? returned = FunctionBody(binding, once);
+        Expression(binding.expr, once, unit: FSharpTypes.IsUnit(returned));
+        (_computation, _inHole) = (computation, inHole);
     }
 
     private static bool IsLiteralAttribute(SynAttribute attribute) =>
-        LastIdent(attribute.TypeName.LongIdent) is "Literal" or "LiteralAttribute";
+        LastIdent(attribute.TypeName.LongIdent)?.idText is "Literal" or "LiteralAttribute";
 
-    private static string? LastIdent(FSharpList<Ident> idents) => idents.IsEmpty ? null : idents[idents.Length - 1].idText;
+    private static Ident? LastIdent(FSharpList<Ident> idents) => idents.IsEmpty ? null : idents[idents.Length - 1];
 
-    private void Expression(SynExpr expression, bool once)
+    /// <summary>
+    /// Finds the mutants of an expression and what is inside it. <paramref name="unit"/> says that it stands where a
+    /// statement does: its value is unit, so it can be removed.
+    /// </summary>
+    private void Expression(SynExpr expression, bool once, bool unit = false)
     {
+        if (_expressionTrees.Contains(expression))
+        {
+            return;
+        }
+
         switch (expression)
         {
             case SynExpr.Quote:
-            case SynExpr.InterpolatedString:
-                // A quotation is data, and a hole of an interpolated string is no place for new string literals.
+                return; // data, not code
+            case SynExpr.InterpolatedString interpolated:
+                InterpolatedString(interpolated, once);
                 return;
             case SynExpr.Lambda lambda:
                 // The parser keeps the lambda as written in parsedData; the body is a desugared copy.
-                Expression(lambda.parsedData is { } parsed ? parsed.Value.Item2 : lambda.body, once: false);
+                InPlainCode(() => Expression(lambda.parsedData is { } parsed ? parsed.Value.Item2 : lambda.body, once: false));
                 return;
             case SynExpr.MatchLambda matchLambda:
-                foreach (SynMatchClause clause in matchLambda.matchClauses)
+                InPlainCode(() => Clauses(matchLambda, matchLambda.matchClauses, once: false, unit: false));
+                return;
+            case SynExpr.Match match:
+                InPlainCode(() => Expression(match.expr, once));
+                Clauses(match, match.clauses, once, unit);
+                return;
+            case SynExpr.MatchBang match:
+                InPlainCode(() => Expression(match.expr, once));
+                Clauses(match, match.clauses, once, unit);
+                return;
+            case SynExpr.TryWith tryWith:
+                Expression(tryWith.tryExpr, once, unit);
+                foreach (SynMatchClause clause in tryWith.withCases)
                 {
-                    Walk(clause, once: false);
+                    if (clause.whenExpr is { } filter)
+                    {
+                        InPlainCode(() => Expression(filter.Value, once));
+                    }
+
+                    Expression(clause.resultExpr, once, unit);
                 }
 
                 return;
-            case SynExpr.Const constant:
-                Constant(constant, once);
+            case SynExpr.TryFinally tryFinally:
+                Expression(tryFinally.tryExpr, once, unit);
+                InnerBlock(tryFinally.finallyExpr, once);
+                Expression(tryFinally.finallyExpr, once, unit: true);
+                return;
+            case SynExpr.Sequential sequential:
+                Expression(sequential.expr1, once, unit: true);
+                Expression(sequential.expr2, once, unit);
                 return;
             case SynExpr.IfThenElse ifThenElse:
                 Condition(ifThenElse.ifExpr, once);
-                break;
-            case SynExpr.ArrayOrListComputed collection:
-                Collection(collection, once);
-                break;
-            case SynExpr.App app:
-                App(app, once);
-                break;
-            case SynExpr.New created:
-                NamedArguments(created.expr);
-                break;
+                InPlainCode(() => Expression(ifThenElse.ifExpr, once));
+                bool statement = unit || ifThenElse.elseExpr is null;
+                if (statement)
+                {
+                    InnerBlock(ifThenElse.thenExpr, once);
+                }
+
+                Expression(ifThenElse.thenExpr, once, statement);
+                if (ifThenElse.elseExpr is { } other)
+                {
+                    if (unit && other.Value is not SynExpr.IfThenElse)
+                    {
+                        InnerBlock(other.Value, once);
+                    }
+
+                    Expression(other.Value, once, unit);
+                }
+
+                return;
+            case SynExpr.While loop:
+                Condition(loop.whileExpr, once);
+                InPlainCode(() => Expression(loop.whileExpr, once));
+                InnerBlock(loop.doExpr, once);
+                Expression(loop.doExpr, once, unit: true);
+                return;
+            case SynExpr.For loop:
+                InPlainCode(() => Expression(loop.identBody, once));
+                InPlainCode(() => Expression(loop.toBody, once));
+                InnerBlock(loop.doBody, once);
+                Expression(loop.doBody, once, unit: true);
+                return;
+            case SynExpr.ForEach loop:
+                InPlainCode(() => Expression(loop.enumExpr, once));
+                InnerBlock(loop.bodyExpr, once);
+                Expression(loop.bodyExpr, once, unit: true);
+                return;
+            case SynExpr.Do statementBlock:
+                Expression(statementBlock.expr, once, unit: true);
+                return;
             case SynExpr.LetOrUse letOrUse:
                 foreach (SynBinding binding in letOrUse.Item.Bindings)
                 {
                     Binding(binding, once: once && binding.valData.SynValInfo.CurriedArgInfos.IsEmpty);
                 }
 
-                Expression(letOrUse.Item.Body, once);
+                Expression(letOrUse.Item.Body, once, unit);
                 return;
+            case SynExpr.ArrayOrListComputed collection:
+                Collection(collection, collection.isArray, isEmpty: false, once);
+                InComputation(collection.isArray ? "array" : "list", () => Expression(collection.expr, once));
+                return;
+            case SynExpr.ArrayOrList collection:
+                Collection(collection, collection.isArray, collection.exprs.IsEmpty, once);
+                InPlainCode(() => Walk(expression, once));
+                return;
+            case SynExpr.ComputationExpr computation:
+                // The builder in front of the braces names it: see App.
+                string kind = _builders.GetValueOrDefault(computation, "");
+                if (kind != "query")
+                {
+                    // query { } becomes an expression tree: the switch would be part of the query.
+                    InComputation(kind, () => Expression(computation.expr, once, unit: kind is not "seq"));
+                }
+
+                return;
+            case SynExpr.YieldOrReturn or SynExpr.YieldOrReturnFrom or SynExpr.DoBang:
+                Statement(expression, once);
+                InPlainCode(() => Walk(expression, once));
+                return;
+            case SynExpr.DotLambda dotLambda:
+                // _.Name(argument): the call has no receiver to repeat, so only its arguments are mutated.
+                InPlainCode(() => DotLambdaArguments(dotLambda.expr));
+                return;
+            case SynExpr.AddressOf:
+                return; // &x needs a variable
+            case SynExpr.TypeApp typeApp:
+                _skipped.Add(typeApp.expr); // f<int>: the name cannot stand apart from its type arguments
+                break;
+            case SynExpr.Const constant:
+                Constant(constant, once);
+                return;
+            case SynExpr.Ident ident:
+                Name(ident, ident.ident.idRange, once);
+                return;
+            case SynExpr.LongIdent longIdent:
+                LongName(longIdent, once);
+                return;
+            case SynExpr.App app:
+                App(app, once);
+                break;
+            case SynExpr.New created:
+                Construction(created, created.targetType.Range, created.expr, once);
+                NamedArguments(created.expr);
+                break;
+            case SynExpr.TypeTest test:
+                Add(test.Range, "pattern.negate", $"not ({Text(test.Range)})", null, once);
+                break;
+            case SynExpr.Record { copyInfo: { } copy } record:
+                string source = Text(copy.Value.Item1.Range);
+                Add(record.Range, "with.remove", $"({source})", source, once);
+                break;
         }
 
-        Walk(expression, once);
+        if (unit)
+        {
+            Statement(expression, once);
+        }
+
+        InPlainCode(() => Walk(expression, once));
+    }
+
+    /// <summary>Walks code whose statements do not belong to the computation expression around it.</summary>
+    private void InPlainCode(Action walk) => InComputation(null, walk);
+
+    private void InComputation(string? kind, Action walk)
+    {
+        string? outer = _computation;
+        _computation = kind;
+        walk();
+        _computation = outer;
+    }
+
+    private void DotLambdaArguments(SynExpr expression)
+    {
+        while (true)
+        {
+            switch (expression)
+            {
+                case SynExpr.App app:
+                    Expression(app.argExpr, once: false);
+                    expression = app.funcExpr;
+                    continue;
+                case SynExpr.DotGet get:
+                    expression = get.expr;
+                    continue;
+                default:
+                    return;
+            }
+        }
     }
 
     /// <summary>Visits the children of any syntax node, finding the expressions inside.</summary>
@@ -268,185 +465,79 @@ internal sealed class FSharpMutantFinder
         }
     }
 
-    private void App(SynExpr.App app, bool once)
+    /// <summary>
+    /// Records a mutant. <paramref name="replacement"/> is the code as a reader would write it; null when that is
+    /// <paramref name="code"/> itself.
+    /// </summary>
+    private void Add(Range range, string mutatorId, string code, string? replacement, bool once, FSharpPlacement placement = FSharpPlacement.Expression, string? description = null)
     {
-        if (!app.isInfix && app.funcExpr is SynExpr.App { isInfix: true } inner && OperatorName(inner.funcExpr) is { } name
-            && FSharpMutators.Binary.TryGetValue(name, out (string Symbol, (string Id, string To)[] Targets) binary)
-            && !_skipped.Contains(app))
-        {
-            BinaryOperator(app, inner.argExpr, app.argExpr, inner.funcExpr.Range, binary.Targets, once);
-        }
-        else if (!app.isInfix && OperatorName(app.funcExpr) == "op_UnaryNegation")
-        {
-            Add(app.Range, "unary.remove-negate", "-x → x", "(" + Text(app.argExpr.Range) + ")", Text(app.argExpr.Range), once);
-        }
-        else if (!app.isInfix && app.funcExpr is SynExpr.Ident { ident.idText: "not" })
-        {
-            Add(app.Range, "logic.remove-not", "not x → x", "(" + Text(app.argExpr.Range) + ")", Text(app.argExpr.Range), once);
-        }
-
-        if (!app.isInfix && LastName(app.funcExpr) is { } function && s_formatFunctions.Contains(function) && app.argExpr is SynExpr.Const)
-        {
-            // A format string must stay a literal.
-            _skipped.Add(app.argExpr);
-        }
-
-        if (app.flag == ExprAtomicFlag.Atomic)
-        {
-            // f(name = value) passes a named argument; xs[0] indexes. Neither is an expression to mutate.
-            NamedArguments(app.argExpr);
-            if (app.argExpr is SynExpr.ArrayOrListComputed)
-            {
-                _skipped.Add(app.argExpr);
-            }
-        }
-    }
-
-    private void NamedArguments(SynExpr argument)
-    {
-        if (argument is not SynExpr.Paren paren)
-        {
-            return;
-        }
-
-        IEnumerable<SynExpr> items = paren.expr is SynExpr.Tuple tuple ? tuple.exprs : [paren.expr];
-        foreach (SynExpr item in items)
-        {
-            if (item is SynExpr.App { funcExpr: SynExpr.App { isInfix: true } inner } named && OperatorName(inner.funcExpr) == "op_Equality" && inner.argExpr is SynExpr.Ident)
-            {
-                _skipped.Add(named);
-            }
-        }
-    }
-
-    private void BinaryOperator(SynExpr.App app, SynExpr left, SynExpr right, Range operatorRange, (string Id, string To)[] targets, bool once)
-    {
-        if (!IsOneLine(app.Range) || !IsOneLine(operatorRange))
-        {
-            return;
-        }
-
-        string leftText = Text(left.Range);
-        string rightText = Text(right.Range);
-        string symbol = Text(operatorRange);
-        foreach ((string id, string to) in targets)
-        {
-            // "a" + b concatenates; there is no string minus.
-            if (id == "arith.plus-to-minus" && (IsStringy(left) || IsStringy(right)))
-            {
-                continue;
-            }
-
-            (int start, int end) = Span(app.Range);
-            (int opStart, int opEnd) = Span(operatorRange);
-            string replacement = string.Concat(_text.AsSpan(start, opStart - start), to, _text.AsSpan(opEnd, end - opEnd));
-            Add(app.Range, id, $"{symbol} → {to}", $"({leftText}) {to} ({rightText})", replacement, once);
-        }
-    }
-
-    private static bool IsStringy(SynExpr expression) => expression switch
-    {
-        SynExpr.Const { constant: SynConst.String } => true,
-        SynExpr.InterpolatedString => true,
-        SynExpr.Paren paren => IsStringy(paren.expr),
-        SynExpr.Typed typed => IsStringy(typed.expr),
-        SynExpr.App { funcExpr: SynExpr.App { isInfix: true } inner } app when OperatorName(inner.funcExpr) == "op_Addition" => IsStringy(inner.argExpr) || IsStringy(app.argExpr),
-        SynExpr.App { isInfix: false } app when LastName(app.funcExpr) is { } name && s_stringFunctions.Contains(name) => true,
-        _ => false,
-    };
-
-    private void Condition(SynExpr condition, bool once)
-    {
-        if (condition is SynExpr.Const { constant: SynConst.Bool })
-        {
-            return;
-        }
-
-        string text = Text(condition.Range);
-        Add(condition.Range, "conditional.negate", "if c then → if not (c) then", $"not ({text})", $"not ({text})", once);
-    }
-
-    private void Collection(SynExpr.ArrayOrListComputed collection, bool once)
-    {
-        if (_skipped.Contains(collection))
-        {
-            return;
-        }
-
-        string empty = collection.isArray ? "[||]" : "[]";
-        string id = collection.isArray ? "collection.array-to-empty" : "collection.list-to-empty";
-        Add(collection.Range, id, collection.isArray ? "[| a; b |] → [||]" : "[ a; b ] → []", empty, empty, once);
-    }
-
-    private void Constant(SynExpr.Const constant, bool once)
-    {
-        if (_skipped.Contains(constant))
-        {
-            return;
-        }
-
-        switch (constant.constant)
-        {
-            case SynConst.Bool b:
-                Add(constant.Range, b.Item ? "bool.true-to-false" : "bool.false-to-true", b.Item ? "true → false" : "false → true", b.Item ? "false" : "true", b.Item ? "false" : "true", once);
-                break;
-            case SynConst.String s when s.synStringKind.IsRegular || s.synStringKind.IsVerbatim || s.synStringKind.IsTripleQuote:
-                if (s.text.Length == 0)
-                {
-                    string filled = $"\"{FSharpMutators.FillText}\"";
-                    Add(constant.Range, "string.empty-to-filled", $"\"\" → {filled}", filled, filled, once);
-                }
-                else
-                {
-                    Add(constant.Range, "string.to-empty", "\"text\" → \"\"", "\"\"", "\"\"", once);
-                }
-
-                break;
-            default:
-                if (Number(constant.constant) is ({ } zero, { } one, bool isZero))
-                {
-                    string to = isZero ? one : zero;
-                    Add(constant.Range, isZero ? "number.zero-to-one" : "number.to-zero", $"{Text(constant.Range)} → {to}", to, to, once);
-                }
-
-                break;
-        }
-    }
-
-    /// <summary>For a number literal: 0 and 1 in its type, and whether it is 0. Null for anything else.</summary>
-    private static (string Zero, string One, bool IsZero)? Number(SynConst constant) => constant switch
-    {
-        SynConst.Int32 v => ("0", "1", v.Item == 0),
-        SynConst.Int64 v => ("0L", "1L", v.Item == 0),
-        SynConst.Double v => ("0.0", "1.0", v.Item == 0),
-        SynConst.Single v => ("0.0f", "1.0f", v.Item == 0),
-        SynConst.Decimal v => ("0M", "1M", v.Item == 0),
-        SynConst.Byte v => ("0uy", "1uy", v.Item == 0),
-        SynConst.SByte v => ("0y", "1y", v.Item == 0),
-        SynConst.Int16 v => ("0s", "1s", v.Item == 0),
-        SynConst.UInt16 v => ("0us", "1us", v.Item == 0),
-        SynConst.UInt32 v => ("0u", "1u", v.Item == 0),
-        SynConst.UInt64 v => ("0UL", "1UL", v.Item == 0),
-        _ => null,
-    };
-
-    private void Add(Range range, string mutatorId, string description, string code, string replacement, bool once)
-    {
-        if (!_enabled(mutatorId) || !IsOneLine(range))
+        if (!_enabled(mutatorId) || (_inHole && code.Contains('"', StringComparison.Ordinal)))
         {
             return;
         }
 
         (int start, int end) = Span(range);
-        if (start < 0 || end > _text.Length || end <= start)
+        if (start < 0 || end > _text.Length || end <= start || !IsBlock(range))
         {
             return;
         }
 
-        _found.Add(new FSharpCandidate(start, end, mutatorId, description, code, replacement, once));
+        _found.Add(new FSharpCandidate(start, end, mutatorId, description ?? FSharpMutators.Describe(mutatorId), code, replacement ?? code, once) { Placement = placement });
     }
 
     private static bool IsOneLine(Range range) => range.StartLine == range.EndLine;
+
+    /// <summary>
+    /// True when the expression can be moved as a block: it sits on one line, or none of its lines starts left of its
+    /// first column (a lambda body that hangs back under the line it opened on does).
+    /// </summary>
+    private bool IsBlock(Range range)
+    {
+        if (IsOneLine(range))
+        {
+            return true;
+        }
+
+        if (_inHole)
+        {
+            return false;
+        }
+
+        for (int line = range.StartLine + 1; line <= range.EndLine; line++)
+        {
+            int start = _lineStarts[line - 1];
+            int at = start;
+            while (at < _text.Length && _text[at] == ' ')
+            {
+                at++;
+            }
+
+            if (at < _text.Length && _text[at] is not ('\r' or '\n') && at - start < range.StartColumn)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>True when placing the mutant would indent the text of a string literal that spans lines.</summary>
+    private bool MovesString(FSharpCandidate candidate)
+    {
+        if (_multiLineStrings.Count == 0 || candidate.Placement == FSharpPlacement.Guard)
+        {
+            return false;
+        }
+
+        int first = Line(candidate.Start), last = Line(candidate.End);
+        return first != last && _multiLineStrings.Any(s => s.First <= last && s.Last > first);
+    }
+
+    private int Line(int offset)
+    {
+        int line = Array.BinarySearch(_lineStarts, offset);
+        return line >= 0 ? line + 1 : ~line;
+    }
 
     private (int Start, int End) Span(Range range) =>
         (Offset(range.StartLine, range.StartColumn), Offset(range.EndLine, range.EndColumn));
@@ -457,16 +548,39 @@ internal sealed class FSharpMutantFinder
     private string Text(Range range)
     {
         (int start, int end) = Span(range);
-        return start >= 0 && end <= _text.Length && end >= start ? _text[start..end] : string.Empty;
+        return Text(start, end);
+    }
+
+    private string Text(int start, int end) => start >= 0 && end <= _text.Length && end >= start ? _text[start..end] : string.Empty;
+
+    /// <summary>The text of <paramref name="whole"/> with the part at <paramref name="part"/> replaced.</summary>
+    private string Edited(Range whole, Range part, string to)
+    {
+        (int start, int end) = Span(whole);
+        (int partStart, int partEnd) = Span(part);
+        return string.Concat(Text(start, partStart), to, Text(partEnd, end));
     }
 
     /// <summary>The compiled name of an operator expression (<c>op_Addition</c>), or null.</summary>
     private static string? OperatorName(SynExpr expression) => LastName(expression) is { } name && name.StartsWith("op_", StringComparison.Ordinal) ? name : null;
 
-    private static string? LastName(SynExpr expression) => expression switch
+    private static string? LastName(SynExpr expression) => LastIdent(expression)?.idText;
+
+    private static Ident? LastIdent(SynExpr expression) => expression switch
     {
-        SynExpr.Ident ident => ident.ident.idText,
+        SynExpr.Ident ident => ident.ident,
         SynExpr.LongIdent longIdent => LastIdent(longIdent.longDotId.LongIdent),
+        SynExpr.DotGet get => LastIdent(get.longDotId.LongIdent),
         _ => null,
     };
+
+    private static SynExpr Unparenthesize(SynExpr expression)
+    {
+        while (expression is SynExpr.Paren paren)
+        {
+            expression = paren.expr;
+        }
+
+        return expression;
+    }
 }

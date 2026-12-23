@@ -23,7 +23,7 @@ Milestone 1 does not run tests yet: these numbers cover load, generate, place an
    rebuild the compilation directly: parallel parse, file references, only the generators that matter.
    The cache is used only while its fingerprint matches: the project file, every `Directory.Build.*`,
    `Directory.Packages.props`, `global.json` and `NuGet.config` above it, the restore output, the MSBuild
-   properties, the tool build and the set of `.cs` files. If a cached build fails, the run falls back to a
+   properties, the tool build and the set of `.cs`, `.razor` and `.cshtml` files. If a cached build fails, the run falls back to a
    full MSBuild load once before reporting an error. `--no-cache` forces the full load.
 2. **Optimistic emit.** The separate "check" pass bound every mutated file before emitting, then emit bound
    them again. Placement guards make compile errors rare, so the engine now emits once and only rolls back
@@ -52,7 +52,9 @@ takes about 1.5 s: most of that is JIT-compiling Roslyn.
   does not grow with project size; on large projects generate and emit run file-parallel.
 - **The `dotnet mutate` tool** would get the standalone binary's speed from RID-specific, ReadyToRun tool
   packages (`ToolPackageRuntimeIdentifiers`). That needs the RID packages split from the multi-targeted
-  framework-dependent package; it is a packaging change, not a code change.
+  framework-dependent package; it is a packaging change, not a code change. The
+  [standalone packages](installation.md) have it already: 4.8 s against 6.2 s on the Calculator sample
+  ([benchmarks](benchmarks.md#standalone-packages-next-to-the-net-tool)).
 - **A warm compile server** (like the C# compiler's VBCSCompiler) that keeps Roslyn loaded between runs would
   remove the remaining start-up and warm-up cost in watch-mode or IDE use.
 - **First run** stays bound by the MSBuild design-time build. It happens once per change to the project's
@@ -126,6 +128,22 @@ What is left: each mutant is one run request, and with xUnit that request pays f
 does not lower that cost per request (the framework still finds every test); `--mutate`, `--since` and the result
 cache lower the number of mutants. Testing several mutants in one request would need the host to switch the active
 mutant per test, which needs a hook into each framework.
+
+## F# projects
+
+Since preview7 the F# module type-checks the project while it parses it. That is what lets it swap `List.head` for
+`List.last` and leave `+` on strings alone, and it is not free: FSharp.Compiler.Service needs about 2 s for its first
+check, mostly to compile itself (JIT), and little more on a larger project. What it saves is a compile:
+a change that does not type-check used to fail the first `fsc` run, and every round of failures costs a whole
+compile. On the sample repeated 25 times, analyze went from 0.6 to 3.8 s and compiling from 6.1 to 4.7 s, while the
+number of mutants grew by 27%; the time per mutant is the same (21 ms). The numbers are in
+[benchmarks.md](benchmarks.md#f-preview6-against-preview7).
+
+- **One parse to check the layout.** After placing its mutants, each file is parsed once, in parallel, so a switch that
+  breaks F#'s indentation rules is dropped in milliseconds and not by a failed compile. Only a file that does not
+  parse is searched, by halving.
+- **What is left:** the type checker starts cold in every run. Shipping FSharp.Compiler.Service precompiled
+  (ReadyToRun) with the tool should cut most of those 2 s; that is not measured.
 
 ## Enterprise solutions
 
@@ -221,6 +239,13 @@ Test hosts (summed over hosts running at once):
   roughly. `host start (fresh)` is the hosts started for mutants in static initializers.
 - Hints name the biggest cost: survivors (slow tests that cover much of the code), timeouts, fresh hosts, the build.
 
+### What the reports cost
+
+Reports are written once, at the end, so they hardly count. On a report of 2,623 mutants the first `toon` file takes
+about 0.1 s and the first `pdf` a little less, two to three times as long as `json`, in a run of over a minute.
+`--timings` shows them on the `reports` line, and nothing is spent on a reporter that is not asked for. The figures for
+every format are in [benchmarks.md](benchmarks.md#report-formats).
+
 ### Tuning
 
 - **Survivors dominate**: narrow the run (`--mutate`, `--since`, `--test-filter "Category!=EndToEnd"` when the slow
@@ -276,3 +301,167 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
   for a slow fixture the first time it is used in a host.
 - The Bank solution's latency is simulated (`Task.Delay`); real I/O also uses CPU, so the gain from more hosts on a
   real solution is likely smaller than here.
+
+## 1.0.0-preview7 as a whole
+
+preview7 adds features, not speed. With all of them merged, whole runs next to preview6 on one 4 vCPU Linux container
+(medians; the method and every row are in [benchmarks.md](benchmarks.md#100-preview7-every-feature-together)):
+
+| Project | preview6 | preview7 | What changed |
+| --- | ---: | ---: | --- |
+| Bank.Application | 174.1 s | 183.4 s | Same mutants |
+| Mutate.Core | 84.0 s | 73.1 s | Same mutants |
+| Calculator | 5.6 s | 5.4 s | Same mutants |
+| Blazor sample | 6.8 s | 6.4 s | 138 mutants tested, 40 before: `.razor` files are new |
+| F# sample | 7.6 s | 7.4 s | 77 mutants tested, 57 before: more mutators |
+
+The differences on the same mutants are within what runs vary by on this machine: Bank.Application took 182 to 215 s with
+preview7 and 172 to 191 s with preview6 (3 runs each).
+
+What makes a preview7 run take longer than a preview6 one is work it did not do before:
+
+- **`arch.*` mutants** need a test process each, about 0.3 s ([Architecture tests](#architecture-tests)).
+- **`property.*` mutants** and the 30 s time limit apply to projects where FsCheck or CsCheck code is found. It is found by
+  text, so a test file that only mentions such code in a string turns them on too: Mutate.Core's own tests do that, and the
+  run took 143 s instead of 73 s. `--exclude-mutator property.*` turns the mutants off ([property-testing.md](property-testing.md)).
+
+## JavaScript test runners
+
+How long the runners added in 1.0.0-preview7 take per phase, from `--timings`: the TypeScript calculator (46 mutants,
+7 tests), 4 vCPU Linux container, 2 processes at once (the default there), no caches, median of 3 runs after a
+warm-up, 2026-12-22. Next to StrykerJS they are in
+[benchmarks.md](benchmarks.md#the-other-javascript-test-runners-next-to-strykerjs).
+
+| Runner | Analyze | Coverage | Mutants | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Jasmine 7 | 143 ms | 390 ms | 467 ms | 1,152 ms |
+| Cucumber 13 | 137 ms | 458 ms | 782 ms | 1,564 ms |
+| Mocha 12 | 136 ms | 608 ms | 750 ms | 1,690 ms |
+| Karma, Chromium | 139 ms | 1,436 ms | 1,446 ms | 3,174 ms |
+| Tap (`node:test`) | 114 ms | 337 ms | 2,841 ms | 3,527 ms |
+| Command, `npm test` | 107 ms | 607 ms | 17,921 ms | 18,811 ms |
+
+- **Mocha, Jasmine and Cucumber** load the framework, the TypeScript loader and the tests once per worker process
+  and switch mutants in memory. A new worker is needed only for a static mutant, or after a mutant ended the process.
+- **Karma** pays for the server and the browser once per process, in the coverage phase, and then reloads the page for
+  each run.
+- **Tap** starts a Node.js process per test file and mutant, so start-up is most of the mutant phase. Coverage is per
+  file: many small test files let a mutant run fewer tests, but each costs a process.
+- **Command** runs everything for every mutant and has no hit limit, so the two endless loops of this sample wait out
+  their time limit. Prefer any other runner that fits the project.
+
+### Tuning
+
+- `--concurrency` defaults to half the logical cores for JavaScript, and unlike for C# it is not raised automatically.
+  With the command runner on 4 cores, `--concurrency 3` cut the run from 19.0 s to 14.9 s.
+- `--test-node-args "--import tsx"` applies to every test process. With Tap a slow loader is paid for in each one.
+
+### What is left
+
+- A higher default concurrency for the Tap and command runners, whose processes are short-lived.
+- Tap could keep processes warm for test files that allow it.
+
+## The dashboard's image and program
+
+The image went from 313 MB to 133 MB by moving from `aspnet:11.0` (258 MB) to `aspnet:11.0-resolute-chiseled` (129 MB)
+and by keeping only the linux-x64 and linux-arm64 builds of SQLite, of the 31 platforms its package carries.
+The app inside is portable IL, compiled once, so an arm64 image is built on an amd64 machine without emulation.
+
+The stand-alone program is a single file but not trimmed or compressed: compressing it would shrink its 106 MB on disk
+but adds decompression to every start, and the archives it ships in are compressed already. Its start time, memory and
+size are in [benchmarks.md](benchmarks.md#the-dashboard).
+
+## Delayed acknowledgements on Linux
+
+Every run request to a Microsoft.Testing.Platform host took 40 ms more than its tests on Linux, whatever the framework
+(found with TUnit, 2026-12-22). A host writes each message as two small packets, the header and the body. Its socket
+holds the second back until the first is acknowledged (Nagle's algorithm), and Linux delays an acknowledgement by
+40 ms when the receiver has nothing to send. The host's end is Microsoft.Testing.Platform's code, so mutate.net changes its own: it
+asks for immediate acknowledgements (`TCP_QUICKACK`) with each request and again with each update that arrives
+(`src/Mutate.Mtp/QuickAck.cs`), because the kernel drops the setting on its own. Windows, macOS and
+VSTest hosts are unchanged, and were not measured.
+
+- **Per request**: a surviving mutant on Calculator went from 42 ms to 7 ms of host time, and killed mutants on Mutate.Core
+  from 64 ms to 42 ms.
+- **Fixed host count**: Mutate.Core with `--concurrency 4` went from 71.9 s to 54.5 s, 1.3 times as fast.
+- **Automatic host count**: no faster. The wait left the cores idle, and the coverage pass answered that with more
+  hosts: on Mutate.Core it saw 50% of the cores busy and went from 4 hosts to 8. It now sees 78% and starts 6, for the
+  same wall time (about 50 s) with 1.85 GB of memory instead of 2.30 GB. The cores are the limit either way.
+- **Slow tests**: on Bank a survivor takes a second, so 40 ms does not show (195.7 s before and after).
+
+TUnit hosts also wrote an HTML and a JSON report after every request; those are switched off. The numbers are in
+[benchmarks.md](benchmarks.md#tunit-and-faster-test-requests-preview7).
+
+## FsCheck and CsCheck tests
+
+Property-based tests take their inputs from the clock, so what a mutant's run finds is partly chance. Measured on
+2026-12-22 (4 vCPUs, Ubuntu 24.04) on a small library with one branch that about 1 input in 150 reaches, tested by two
+MSTest properties of 100 inputs each, 8 runs per row:
+
+| Tests | Tool | Mutants | Verdicts that changed between runs | Score, lowest to highest |
+| --- | --- | ---: | ---: | --- |
+| CsCheck 5.0.2 | mutate.net | 14 | 0 | 21% |
+| CsCheck 5.0.2 | mutate.net, `--property-seed random` | 14 | 6 | 21 to 36% |
+| CsCheck 5.0.2 | Stryker.NET 5.2.0, VSTest runner | 11 | 5 | 18 to 36% |
+| FsCheck 3.3.4 | mutate.net | 14 | 0 | 64% |
+| FsCheck 3.3.4 | mutate.net, `--property-seed random` | 14 | 3 | 57 to 64% |
+| FsCheck 3.3.4 | Stryker.NET 5.2.0, VSTest runner | 11 | 3 | 45 to 55% |
+
+The seed does not make a test stronger: the CsCheck score is the low end of what random inputs give, because seed 0
+does not reach the branch within 100 inputs. It makes the score repeatable, and the survivors say which case the
+generator should reach more often.
+
+What else such tests changed in the runner:
+
+- **Hit counts that vary.** The coverage pass runs each test twice, and code that runs less often the second time
+  marks its mutants for a fresh test host each, since something stayed in the process. `Faster` and `SampleParallel`
+  run code as often as time and the scheduler decide, so in 2 of 10 runs of the CsCheck sample about 30 mutants got a fresh
+  host for nothing, and a run took 35 s instead of 15 to 19 s. In projects with such tests only code that is no
+  longer reached at all counts now; the 20 runs since took 13.7 to 20.0 s.
+- **The time limit** is 30 s plus 1.5 times the tests' time in those projects. `SampleParallel` takes 3 to 8 s with a
+  test host on every core, against under 1 s alone, and passed the usual 5 s now and then.
+- **`property.performance.slow-down`** wraps the whole method, mutant switches included. Slowing a clean copy of the
+  body, as other mutants are placed, had no effect on short loops: in a loop that adds up numbers the
+  switches took about 85 times as long as the loop itself.
+
+## Architecture tests
+
+Architecture tests read the compiled assembly, so their `arch.*` mutants ([architecture-tests.md](architecture-tests.md))
+cannot share one build behind the run-time switch, and cannot share a process either: NetArchTest and ArchUnitNET keep
+what they read. What keeps them affordable:
+
+- **No compiling.** A mutant is a Mono.Cecil edit of the original assembly, made when a host is free to test it. Finding
+  the mutants takes 60 to 120 ms on a small project and about 0.24 s on `Mutate.CSharp` (389 KB). With `arch.*` excluded,
+  or no architecture tests, the step is skipped.
+- **One mutant per group of similar types**, so their number follows the design (namespaces, suffixes, projects) and not
+  the number of types: 60 on `Mutate.CSharp` with the default profile.
+- **Only the architecture tests run**, in one request, on `--concurrency` sandboxes that are reused: between two
+  mutants only the changed assembly is written.
+- **Verdicts are cached by design.** Editing a method body reuses them all. On the sample's solution, a second run
+  tested 0 mutants and reused 50.
+
+What is left is starting a test process per mutant and loading the libraries in it: about 0.3 s per mutant with 4 hosts
+on 4 cores ([figures](benchmarks.md#architecture-mutants)). To spend less, exclude single ids
+(`--exclude-mutator arch.make-public`), use `--max-mutants`, or keep the strong profile for a nightly run. `--timings`
+shows the start-ups as `host start (architecture)`.
+
+## Blazor components
+
+`.razor` files need no second compile or extra pass. Razor's source generator already runs when the project is loaded;
+its output is mutated in place, in the same single build as the `.cs` files. What is added is reading each `.razor` file once and
+matching the generated code to it, one file per core.
+
+On `samples/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
+
+| Phase | Time |
+| --- | ---: |
+| Load (MSBuild, Razor's generator included) | 4,272 ms |
+| Generate, `.razor` matching included | 374 ms |
+| Place and emit | 784 ms |
+| Coverage pass (7 bUnit tests) | 2,672 ms |
+| Test 138 mutants | 2,045 ms |
+
+- A cached load still has to run Razor's generator: about 1.4 s on this sample, against 3.5 to 4.3 s through MSBuild.
+- Adding a `.razor` or `.cshtml` file now drops the cached compiler inputs, as adding a `.cs` file does.
+- A project without `.razor` files pays one file-name check per generated file.
+- All the markup of a component is one method, so an edit to it tests that component's markup mutants again.

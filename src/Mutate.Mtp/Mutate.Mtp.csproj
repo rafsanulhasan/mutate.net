@@ -9,6 +9,8 @@
   <ItemGroup>
     <!-- Source-only: compiles the MTP server-mode client into this assembly as internal types. -->
     <PackageReference Include="Microsoft.Testing.Platform.ServerMode.Client.Sources" PrivateAssets="all" />
+    <!-- Reads TUnit's [Explicit] from metadata (TUnitExplicit), and fixes the random seed in the sandbox's copy of FsCheck and CsCheck (PropertyTestInputs). -->
+    <PackageReference Include="Mono.Cecil" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />

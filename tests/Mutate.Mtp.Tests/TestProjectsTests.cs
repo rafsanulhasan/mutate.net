@@ -13,6 +13,54 @@ public sealed class TestProjectsTests
     }
 
     [Fact]
+    public void Leaves_out_a_layer_that_references_the_project_but_has_no_tests()
+    {
+        using var solution = new LayeredSolution();
+        string unit = solution.Add("tests/Bank.Application.Tests");
+        string checks = solution.Add("tests/BankUnitTests");
+        string layer = solution.Add("src/Bank.Infrastructure");
+        var log = new List<string>();
+
+        IReadOnlyList<string> found = TestProjects.Find(solution.Project, log.Add);
+
+        Assert.Equal([unit, checks], found);
+        Assert.Contains(layer, Assert.Single(log), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Returns_every_referencing_project_when_none_looks_like_a_test_project()
+    {
+        using var solution = new LayeredSolution();
+        string checks = solution.Add("tests/Bank.Checks");
+        string layer = solution.Add("src/Bank.Infrastructure");
+
+        Assert.Equal([layer, checks], TestProjects.Find(solution.Project));
+    }
+
+    private sealed class LayeredSolution : IDisposable
+    {
+        private readonly string _root = Directory.CreateTempSubdirectory("mutate-layers-").FullName;
+
+        public LayeredSolution() => Project = Write("src/Bank.Application", "");
+
+        public string Project { get; }
+
+        public string Add(string folder) =>
+            Write(folder, """<ItemGroup><ProjectReference Include="..\..\src\Bank.Application\Bank.Application.csproj" /></ItemGroup>""");
+
+        public void Dispose() => Directory.Delete(_root, recursive: true);
+
+        private string Write(string folder, string content)
+        {
+            string directory = Path.Combine([_root, .. folder.Split('/')]);
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, Path.GetFileName(directory) + ".csproj");
+            File.WriteAllText(path, $"<Project Sdk=\"Microsoft.NET.Sdk\">{content}</Project>");
+            return path;
+        }
+    }
+
+    [Fact]
     public async Task Builds_a_test_project_that_was_never_built()
     {
         string samples = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "samples"));

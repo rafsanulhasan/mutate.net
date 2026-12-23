@@ -1,0 +1,203 @@
+# Installing mutate.net
+
+Pick the row that fits. They all have the same program and the same options; they differ in what must already be on
+the machine and in how much of it you can leave out.
+
+| Install | For | Needs .NET | Command | Parts |
+| --- | --- | --- | --- | --- |
+| [.NET tool](#net-tool) | .NET developers, any OS | The .NET 10 or 11 runtime | `dotnet mutate` | All |
+| [Windows installer](#windows), winget | Windows x64, and Arm through emulation | No | `mutate` | Your choice |
+| [apt](#debian-and-ubuntu) | Debian and Ubuntu, x64 and arm64 | No | `mutate` | Your choice |
+| [Homebrew](#macos-and-homebrew) | macOS 15+ on Apple silicon and Intel, and Linux | No | `mutate` | Your choice |
+| [npm](#npm) | JavaScript and TypeScript projects | No | `npx mutate-net` | JavaScript/TypeScript |
+| [Archive](#archives) | Anything else, CI images | No | `mutate` | All |
+
+> **Status:** the .NET tool is on NuGet. The other packages are built and tested from this repository but not
+> published yet, so the winget, apt, Homebrew and npm commands below do not work until they are. To build them
+> yourself, see [Building the packages](#building-the-packages).
+
+"Needs .NET: no" is about running mutate.net itself. Mutating a project needs that project's own tools: the .NET SDK for
+C# and F#, Node.js 20+ for JavaScript/TypeScript, cargo for Rust, Go 1.24+ for Go, Python 3.10+ with pytest for Python.
+
+The [dashboard](dashboard.md) is a separate package, `mutate-dashboard`: see [Dashboard](#dashboard).
+
+## Choosing the parts
+
+The Windows installer, apt and Homebrew let you choose what is installed. The parts are the same everywhere:
+
+| Group | Part | Name |
+| --- | --- | --- |
+| **Languages** / .NET | C# | `csharp` |
+| | F# (brings C#) | `fsharp` |
+| .NET / Test runners | Microsoft.Testing.Platform | `dotnet-runner-mtp` |
+| | VSTest | `dotnet-runner-vstest` |
+| .NET / Test frameworks | xUnit v2 and v3 | `dotnet-framework-xunit` |
+| | NUnit | `dotnet-framework-nunit` |
+| | MSTest | `dotnet-framework-mstest` |
+| | TUnit | `dotnet-framework-tunit` |
+| | bUnit | `dotnet-framework-bunit` |
+| | FsCheck and CsCheck | `dotnet-framework-property` |
+| | NetArchTest and ArchUnitNET | `dotnet-framework-architecture` |
+| **Languages** / JavaScript and TypeScript | The language | `js` |
+| JavaScript / Test runners | Vitest | `js-runner-vitest` |
+| | Jest | `js-runner-jest` |
+| | Karma, Angular included | `js-runner-karma` |
+| | `node:test`, node-tap and tape | `js-runner-tap` |
+| | Any other test command | `js-runner-command` |
+| JavaScript / Test frameworks | Mocha | `js-framework-mocha` |
+| | Jasmine | `js-framework-jasmine` |
+| | Cucumber | `js-framework-cucumber` |
+| **Languages** / Python | pytest | `python` |
+| **Languages** / Go | go test | `go` |
+| **Languages** / Rust | cargo test | `rust` |
+| **Reporters** | HTML | `reporter-html` |
+| | Markdown | `reporter-markdown` |
+| | PDF | `reporter-pdf` |
+| | Stryker JSON | `reporter-stryker` |
+| | TOON | `reporter-toon` |
+| | GitHub Actions | `reporter-github` |
+| | Dashboard upload | `reporter-dashboard` |
+| **Other tools** | Test suggestions (`report suggest-tests`) | `tool-suggest-tests` |
+| | TypeScript checker (`--ts-checker`) | `tool-ts-checker` |
+
+- Everything is on unless you leave it out.
+- Python, Go and Rust have one test tool each, which is runner and framework in one, so they are a single part.
+- The JSON report is always there: other commands read it. Without the HTML reporter, a run writes JSON only by default.
+- The [dashboard](#dashboard) belongs to the other tools but is a package of its own.
+
+**Leaving out a test runner, a framework or a reporter saves next to no disk space.** Their code is a few kilobytes, or
+shared, so it stays on disk and the part only turns it on. What takes space is the core (about 88 MB on Linux x64, with
+the .NET runtime), C# (47 MB), F# (48 MB), Go (6 MB), JavaScript (4 MB), Rust and Python (3 MB each), and test
+suggestions (15 MB).
+
+A run that needs a part you left out stops and says how to add it:
+
+```text
+Shop.Tests.dll: This install of mutate.net has no NUnit support (component 'dotnet-framework-nunit'). Add it: sudo apt install mutate-net-dotnet-framework-nunit
+```
+
+## .NET tool
+
+```shell
+dotnet tool install --global dotnet-mutate --prerelease
+dotnet mutate
+```
+
+Per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`. This package always has
+every language.
+
+## Windows
+
+```powershell
+winget install RafsanulHasan.MutateNet
+winget install RafsanulHasan.MutateNet --custom "/COMPONENTS=csharp,js"   # only these languages
+```
+
+Or run `mutate-net-<version>-win-x64-setup.exe` and tick the parts in the tree. It installs for the current user, in
+`%LocalAppData%\Programs\mutate.net`, so it needs no administrator, and adds that folder to your PATH: open a new
+terminal afterwards. Unattended:
+
+| Switch | Meaning |
+| --- | --- |
+| `/S` | Silent |
+| `/COMPONENTS=<names>` | Only these parts, by the names above; `/COMPONENTS=all` for everything. Without it an upgrade keeps the parts you have, and a first install takes them all |
+| `/NOPATH` | Leave the PATH alone |
+| `/D=C:\Tools\mutate` | Another folder. Must come last, without quotes |
+
+A group that `/COMPONENTS` names nothing of is installed whole, and a minus leaves one part out:
+
+| `/COMPONENTS=` | Installs |
+| --- | --- |
+| `js` | JavaScript with every runner and framework, every reporter and tool; no other language |
+| `js-runner-vitest,reporter-html` | JavaScript with Vitest only, the HTML and JSON reports, every tool |
+| `csharp,dotnet-framework-xunit` | C# with xUnit only, on either test runner, every reporter and tool |
+| `csharp,reporter-json` | C# with everything of .NET but F#, the JSON report only, every tool |
+| `all,-rust,-tool-suggest-tests` | Everything but these two |
+
+The groups are the languages, .NET's runners, .NET's frameworks, JavaScript's runners and frameworks together, the
+reporters and the other tools. A name that does not exist stops the installer with exit code 2.
+
+To add or remove parts later, run the installer again. Uninstall from Settings > Apps, or with
+`winget uninstall RafsanulHasan.MutateNet`; only files the installer put there are deleted.
+
+The installer is not code-signed yet, so Windows SmartScreen can warn when you download and open it by hand.
+
+## Debian and Ubuntu
+
+```shell
+sudo install -d /etc/apt/keyrings
+curl -fsSL https://rafsanulhasan.github.io/mutate-apt/mutate-net.gpg | sudo tee /etc/apt/keyrings/mutate-net.gpg > /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/mutate-net.gpg] https://rafsanulhasan.github.io/mutate-apt stable main" |
+  sudo tee /etc/apt/sources.list.d/mutate-net.list
+sudo apt update
+
+sudo apt install mutate-net                          # everything
+sudo apt install mutate-net-csharp mutate-net-js     # or some languages, each with its runners and frameworks
+sudo apt remove mutate-net-js-runner-karma           # leave out a part you do not want
+
+# Only what you name:
+sudo apt install --no-install-recommends mutate-net-js mutate-net-js-runner-vitest mutate-net-reporter-html
+```
+
+apt has no tree to tick, so every part is a package: `mutate-net-` followed by its [name](#choosing-the-parts), with
+`mutate-net-core` below them and `mutate-net` for all of them. A language recommends its runners and frameworks, and the core
+recommends the reporters and tools, which is why apt installs them without being asked and lets you remove any of them.
+They need glibc 2.27 or later. Without the repository, use an [archive](#archives).
+
+## macOS and Homebrew
+
+```shell
+brew install rafsanulhasan/mutate/mutate-net
+brew install rafsanulhasan/mutate/mutate-net --without-rust --without-reporter-pdf   # leave parts out
+```
+
+The full name makes Homebrew 6 trust this one formula; `brew trust` has more on that. The options are `--without-` followed by
+a part's [name](#choosing-the-parts); `brew options rafsanulhasan/mutate/mutate-net` lists them. Leaving out a language leaves
+out its runners and frameworks. The formula works on Linux too.
+
+No Mac was available to run the macOS build on. The formula is tested with Homebrew on Linux.
+
+## npm
+
+```shell
+npm install --save-dev mutate-net
+npx mutate-net
+```
+
+For JavaScript and TypeScript only, with every JavaScript runner and framework, reporter and tool of the
+[list](#choosing-the-parts): npm has no way to choose. It works on Windows, macOS and Linux with glibc (not Alpine). npm
+downloads the program for your platform as a second package, such as `@mutate-net/linux-x64`, so do not install with
+`--omit=optional`. Tests run on the Node.js that started `mutate-net`.
+
+## Archives
+
+`mutate-net-<version>-<platform>.zip` (Windows) or `.tar.gz` (`linux-x64`, `linux-arm64`, `osx-x64`, `osx-arm64`): extract
+it anywhere and run `mutate` in it. Archives have every part; to turn one
+off, delete the file with its [name](#choosing-the-parts) in the `components` folder. `SHA256SUMS` lists the checksums.
+
+On macOS, an archive downloaded with a browser is quarantined and Gatekeeper refuses to open it, because it is not
+notarized. Use Homebrew, or `curl` to download it.
+
+## Dashboard
+
+The dashboard is a web app that runs in the background, for a team or on a build server. It is never installed with the CLI:
+
+| | |
+| --- | --- |
+| Windows | `winget install RafsanulHasan.MutateNet.Dashboard`, or `mutate-dashboard-<version>-win-x64-setup.exe`. Needs an administrator: it installs in Program Files and registers a Windows service. The upload key of the first install is in `%ProgramData%\mutate-dashboard\first-install.txt`, which only administrators can read; delete the file once you have stored the key |
+| Debian, Ubuntu | `sudo apt install mutate-dashboard`. Registers a systemd service and prints the upload key once |
+| macOS | `brew install rafsanulhasan/mutate/mutate-dashboard`, then `brew services start mutate-dashboard`. It runs as you and refuses uploads until you give it a key (see [Configuration](dashboard.md#configuration)). For a daemon with a key of its own, run `sudo mutate-dashboard service install` instead |
+
+Removing the package keeps the reports; `sudo apt purge mutate-dashboard` deletes them. Settings, the container image and
+the service commands are in [dashboard.md](dashboard.md).
+
+## Building the packages
+
+```shell
+build/pack.sh            # the .NET tool, and the native engines for every platform
+build/installers.sh      # everything else, in artifacts/installers
+build/installers.sh artifacts/installers linux-x64     # one platform
+```
+
+They run on Linux and cross-build for every platform; the scripts list what they need. How each package gets to its
+registry is in [publishing-installers.md](publishing-installers.md).
