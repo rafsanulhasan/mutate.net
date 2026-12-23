@@ -190,6 +190,10 @@ public sealed class ArchitectureVariantTests : IDisposable
             Difference(compilation, variants!, 1));
         // Each copy starts from the original.
         Assert.Equal(variants!.Create(1, Dll("Subject")).Assembly, variants.Create(1, Dll("Subject")).Assembly);
+        // And is another module than it, always the same one.
+        using var original = ModuleDefinition.ReadModule(Dll("Subject"));
+        using var copy = ModuleDefinition.ReadModule(new MemoryStream(variants.Create(1, Dll("Subject")).Assembly));
+        Assert.NotEqual(original.Mvid, copy.Mvid);
     }
 
     [Theory]
@@ -322,6 +326,23 @@ public sealed class ArchitectureVariantTests : IDisposable
             "A.cs:1 arch.skip-layer App.User.U uses App.Deep.D, which it used only through App.L2\n"
             + "A.cs:1 arch.skip-layer App.User.U uses App.DeepX.D, which it used only through App.L1",
             Lines(Generate(compilation, [ArchitectureMutators.SkipLayer]).Mutants));
+    }
+
+    [Fact]
+    public void Namespaces_that_only_start_alike_are_different_layers()
+    {
+        CSharpCompilation compilation = Compile("Alike", """
+            namespace App.Order { public class Low { } }
+            namespace App.Orders { public class High { public object A() => new App.Order.Low(); } }
+            namespace Web.Pages { public class Low { } }
+            namespace Web.Page { public class High { public object A() => new Web.Pages.Low(); } }
+            namespace Web.Page.Parts { public class Part { public object A() => new High(); } }
+            """);
+
+        Assert.Equal(
+            "A.cs:1 arch.reverse-dependency App.Order.Low uses App.Orders.High, although App.Orders already uses App.Order\n"
+            + "A.cs:3 arch.reverse-dependency Web.Pages.Low uses Web.Page.High, although Web.Page already uses Web.Pages",
+            Lines(Generate(compilation, [ArchitectureMutators.ReverseDependency]).Mutants));
     }
 
     [Fact]

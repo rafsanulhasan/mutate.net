@@ -86,7 +86,7 @@ internal static partial class ArchitectureEngine
         }
 
         string[] references = [.. compilation.References.OfType<PortableExecutableReference>()
-            .Select(r => Path.GetDirectoryName(r.FilePath)).OfType<string>().Where(d => d.Length > 0).Distinct(StringComparer.Ordinal)];
+            .Select(r => Path.GetDirectoryName(r.FilePath)).OfType<string>().Distinct(StringComparer.Ordinal)];
         return (mutants, new Variants(Path.GetFileName(assemblyPath), edits, references));
     }
 
@@ -101,7 +101,7 @@ internal static partial class ArchitectureEngine
         {
             builder.Append(type.FullName);
             builder.Append((int)type.Attributes);
-            builder.Append(type.BaseType?.FullName ?? "");
+            builder.Append($"{type.BaseType?.FullName}");
             builder.Append(string.Join(',', type.Interfaces.Select(i => i.InterfaceType.FullName).Order(StringComparer.Ordinal)));
             builder.Append(string.Join(',', type.CustomAttributes.Select(a => a.AttributeType.FullName).Order(StringComparer.Ordinal)));
             builder.Append(string.Join(',', type.Fields.Select(f => $"{f.Name}:{(int)f.Attributes}").Order(StringComparer.Ordinal)));
@@ -218,11 +218,6 @@ internal static partial class ArchitectureEngine
 
         private void FindLayers()
         {
-            if (!enabled(ArchitectureMutators.ReverseDependency) && !enabled(ArchitectureMutators.SkipLayer) && !enabled(ArchitectureMutators.PeerDependency))
-            {
-                return;
-            }
-
             // Which namespace uses which. A namespace and the one it is nested in count as one layer.
             var uses = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
             foreach (TypeDefinition type in _model.Types)
@@ -250,14 +245,11 @@ internal static partial class ArchitectureEngine
                     }
                 }
 
-                if (enabled(ArchitectureMutators.PeerDependency))
+                foreach (string peer in uses.Keys.Where(p => p != user && !Nested(user, p) && uses[p].Overlaps(layers)))
                 {
-                    foreach (string peer in uses.Keys.Where(p => p != user && !Nested(user, p) && uses[p].Overlaps(layers)))
+                    if (!Reaches(uses, user, peer) && !Reaches(uses, peer, user))
                     {
-                        if (!Reaches(uses, user, peer) && !Reaches(uses, peer, user))
-                        {
-                            AddUse(ArchitectureMutators.PeerDependency, user, peer, _ => true, "which had nothing to do with it");
-                        }
+                        AddUse(ArchitectureMutators.PeerDependency, user, peer, _ => true, "which had nothing to do with it");
                     }
                 }
             }
@@ -334,13 +326,9 @@ internal static partial class ArchitectureEngine
                 string type = target.Name;
                 Each(mutatorId, HasCode, _ => "", (_, declaration) => ($"{declaration.Text} /* uses {name} */", $"uses {name} of {assembly}, {what}", t =>
                 {
-                    AssemblyNameReference? scope = t.Module.AssemblyReferences.FirstOrDefault(r => r.Name == identity.Name);
-                    if (scope is null)
-                    {
-                        scope = new AssemblyNameReference(identity.Name, identity.Version) { PublicKeyToken = identity.PublicKeyToken };
-                        t.Module.AssemblyReferences.Add(scope);
-                    }
-
+                    // The assembly does not refer to it yet: that is what makes it another project or package.
+                    var scope = new AssemblyNameReference(identity.Name, identity.Version) { PublicKeyToken = identity.PublicKeyToken };
+                    t.Module.AssemblyReferences.Add(scope);
                     Use(t, new TypeReference(space, type, t.Module, scope, isValueType));
                 }), assembly + "|");
             }
@@ -361,7 +349,6 @@ internal static partial class ArchitectureEngine
 
             foreach (IGrouping<string, TypeDefinition> members in _model.Types.Where(applies).Where(t => DeclarationOf(t) is not null).GroupBy(group, StringComparer.Ordinal))
             {
-                cancellationToken.ThrowIfCancellationRequested();
                 TypeDefinition[] ordered = [.. members.OrderBy(t => t.FullName, StringComparer.Ordinal)];
                 TypeDefinition type = ordered.FirstOrDefault(t => !IsSuppressed(t, mutatorId)) ?? ordered[0];
                 Declaration declaration = DeclarationOf(type)!;
@@ -503,7 +490,6 @@ internal static partial class ArchitectureEngine
             {
                 ReadingMode = ReadingMode.Immediate,
                 ReadSymbols = pdbIn is not null,
-                SymbolReaderProvider = pdbIn is null ? null : new PortablePdbReaderProvider(),
                 SymbolStream = pdbIn,
                 AssemblyResolver = resolver,
             });
@@ -514,7 +500,7 @@ internal static partial class ArchitectureEngine
             {
                 WriteSymbols = pdbIn is not null,
                 SymbolWriterProvider = pdbIn is null ? null : new PortablePdbWriterProvider(),
-                SymbolStream = pdbIn is null ? null : pdbOut,
+                SymbolStream = pdbOut,
                 DeterministicMvid = true,
             });
             return (peOut.ToArray(), pdbIn is null ? null : pdbOut.ToArray());
