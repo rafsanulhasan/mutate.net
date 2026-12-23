@@ -38,7 +38,7 @@ internal static partial class ArchitectureEngine
         }
 
         var finder = new Finder(compilation, files, enabled, cancellationToken);
-        using AssemblyModel model = AssemblyModel.Read(assemblyPath, testApplications);
+        AssemblyModel model = AssemblyModel.Read(assemblyPath, testApplications);
         finder.Find(model);
         if (finder.Found.Count == 0)
         {
@@ -328,16 +328,16 @@ internal static partial class ArchitectureEngine
                 }
 
                 string name = target.FullName;
-                var reference = new AssemblyNameReference(other.Assembly.Name.Name, other.Assembly.Name.Version) { PublicKeyToken = other.Assembly.Name.PublicKeyToken };
+                AssemblyNameDefinition identity = other.Assembly.Name;
                 bool isValueType = target.IsValueType;
                 string space = target.Namespace;
                 string type = target.Name;
                 Each(mutatorId, HasCode, _ => "", (_, declaration) => ($"{declaration.Text} /* uses {name} */", $"uses {name} of {assembly}, {what}", t =>
                 {
-                    AssemblyNameReference scope = t.Module.AssemblyReferences.FirstOrDefault(r => r.Name == reference.Name) ?? reference;
-                    if (scope == reference)
+                    AssemblyNameReference? scope = t.Module.AssemblyReferences.FirstOrDefault(r => r.Name == identity.Name);
+                    if (scope is null)
                     {
-                        scope = new AssemblyNameReference(reference.Name, reference.Version) { PublicKeyToken = reference.PublicKeyToken };
+                        scope = new AssemblyNameReference(identity.Name, identity.Version) { PublicKeyToken = identity.PublicKeyToken };
                         t.Module.AssemblyReferences.Add(scope);
                     }
 
