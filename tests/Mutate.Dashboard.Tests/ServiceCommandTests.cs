@@ -179,9 +179,8 @@ public sealed class ServiceCommandTests : IDisposable
     [Fact]
     public void Windows_creates_the_service_once_and_then_updates_it()
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "Would touch this machine's event log sources.");
         var runner = new FakeRunner { Answers = { ["sc.exe query mutate-dashboard"] = (1060, "") } };
-        var manager = new WindowsServiceManager(runner, _root);
+        var manager = new WindowsServiceManager(runner, NoEvents, _root);
         string program = Path.Combine(_root, "Program Files", "mutate-dashboard.exe");
         Assert.Equal(ServiceState.NotInstalled, manager.GetState());
 
@@ -199,9 +198,10 @@ public sealed class ServiceCommandTests : IDisposable
     public void Windows_reports_a_service_that_stops_while_starting()
     {
         var runner = new FakeRunner { Answers = { ["sc.exe query mutate-dashboard"] = (0, Query(1, "STOPPED")) } };
-        var manager = new WindowsServiceManager(runner, _root) { PollInterval = TimeSpan.Zero };
+        var manager = new WindowsServiceManager(runner, NoEvents, _root) { Sleep = _ => { } };
 
         Assert.Contains("did not start", Assert.Throws<ServiceException>(manager.Start).Message, StringComparison.Ordinal);
+        Assert.Equal(["sc.exe start mutate-dashboard", "sc.exe query mutate-dashboard"], runner.Calls);
         manager.Stop();
     }
 
@@ -210,9 +210,42 @@ public sealed class ServiceCommandTests : IDisposable
     {
         var states = new Queue<int>([4, 4, 1]);
         var runner = new FakeRunner { Query = () => (0, Query(states.Dequeue(), "STATE")) };
-        var manager = new WindowsServiceManager(runner, _root) { PollInterval = TimeSpan.Zero, SettleTime = TimeSpan.FromMinutes(1) };
+        var manager = new WindowsServiceManager(runner, NoEvents, _root) { Sleep = _ => { }, SettleTime = TimeSpan.FromMinutes(1) };
 
         Assert.Contains("did not start", Assert.Throws<ServiceException>(manager.Start).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_settings_file_is_readable_and_may_have_comments_and_trailing_commas()
+    {
+        var paths = new ServicePaths(Path.Combine(_root, "settings"), Path.Combine(_root, "data"));
+        string key = ServiceSettings.Write(paths, "http://a")!;
+        Assert.Equal($$"""
+            {
+              "Urls": "http://a",
+              "Dashboard": {
+                "Database": {{System.Text.Json.JsonSerializer.Serialize(paths.Database)}},
+                "ApiKeys": [
+                  "{{ApiKeyValidator.HashForConfig(key)}}"
+                ]
+              }
+            }
+
+            """, File.ReadAllText(paths.SettingsFile), ignoreLineEndingDifferences: true);
+
+        const string edited = """
+            {
+              // Behind the proxy.
+              "Urls": "http://b",
+            }
+            """;
+        File.WriteAllText(paths.SettingsFile, edited);
+        Assert.Null(ServiceSettings.Write(paths, null));
+        Assert.Equal(edited, File.ReadAllText(paths.SettingsFile));
+        Assert.Equal("http://b", ServiceSettings.ReadUrls(paths));
+
+        File.WriteAllText(paths.SettingsFile, "[]");
+        Assert.Equal($"{paths.SettingsFile} is not a JSON object.", Assert.Throws<System.Text.Json.JsonException>(() => ServiceSettings.ReadUrls(paths)).Message);
     }
 
     [Fact]
@@ -231,63 +264,134 @@ public sealed class ServiceCommandTests : IDisposable
         Assert.Throws<ArgumentException>(() => DashboardApp.CreateBuilder(["--settings"]));
     }
 
+    [Fact]
+    public void Every_command_says_what_it_did()
+    {
+        var manager = new FakeManager(_root);
+
+        (_, string output, _) = Run(manager, "install", "--urls", "http://*:9000");
+        string key = output.Split(": ")[^1].Split('\n')[0].Trim();
+        Assert.Matches("^[0-9a-f]{48}$", key);
+        Assert.Equal(Text(
+            "mutate-dashboard is installed: http://*:9000",
+            $"  Settings: {manager.Paths.SettingsFile}",
+            $"  Reports:  {manager.Paths.Database}",
+            $"  Upload key (shown only now; MUTATE_DASHBOARD_API_KEY for uploads): {key}",
+            "mutate-dashboard is started."), output);
+        Assert.Equal(Path.Combine(_root, "data", "dashboard.db"), manager.Paths.Database);
+
+        manager.State = ServiceState.Running;
+        manager.Calls.Clear();
+        Assert.Equal((0, Text("mutate-dashboard is running."), ""), Run(manager, "status"));
+        Assert.Equal((0, Text("mutate-dashboard is stopped."), ""), Run(manager, "stop"));
+        manager.State = ServiceState.Stopped;
+        Assert.Equal((3, Text("mutate-dashboard is installed but not running."), ""), Run(manager, "status"));
+        Assert.Equal((0, Text("mutate-dashboard is started."), ""), Run(manager, "start"));
+        Assert.Equal((0, Text("mutate-dashboard is removed.", $"  Kept: {manager.Paths.SettingsDirectory}", $"  Kept: {manager.Paths.DataDirectory}"), ""), Run(manager, "uninstall"));
+        Assert.Equal(["Stop", "Start", "Uninstall"], manager.Calls);
+
+        manager.State = ServiceState.NotInstalled;
+        Assert.Equal((4, Text("mutate-dashboard is not installed."), ""), Run(manager, "status"));
+        Assert.Equal((0, Text("mutate-dashboard is not installed."), ""), Run(manager, "stop"));
+        Assert.Equal((4, "", Text("mutate-dashboard is not installed. Run 'mutate-dashboard service install' first.")), Run(manager, "start"));
+        Directory.Delete(manager.Paths.SettingsDirectory, recursive: true);
+        Assert.Equal((0, Text("mutate-dashboard is not installed.", $"  Deleted: {manager.Paths.DataDirectory}"), ""), Run(manager, "uninstall", "--purge"));
+    }
+
+    [Fact]
+    public void Refusals_say_what_is_needed()
+    {
+        using var error = new StringWriter();
+
+        Assert.Equal(1, ServiceCommand.Run(["stop"], new FakeManager(_root), elevated: false, "/opt/mutate-dashboard", TextWriter.Null, error));
+        Assert.Equal(1, ServiceCommand.Run(["install"], new FakeManager(_root), elevated: true, null, TextWriter.Null, error));
+
+        Assert.Equal(Text(
+            "'service stop' needs administrator rights: use an elevated terminal on Windows, or sudo.",
+            "Install the service from the published mutate-dashboard program, not through 'dotnet run' or 'dotnet mutate-dashboard.dll'."), error.ToString());
+    }
+
+    [Theory]
+    [InlineData("install", 5)]
+    [InlineData("start", 5)]
+    [InlineData("stop", 0)]
+    [InlineData("uninstall", 0)]
+    [InlineData("status", 4)]
+    public void A_system_without_a_service_manager_has_an_exit_code_for_each_command(string command, int expected)
+    {
+        using var error = new StringWriter();
+
+        Assert.Equal(expected, ServiceCommand.Run([command], null, elevated: true, "/opt/mutate-dashboard", TextWriter.Null, error));
+
+        Assert.Equal(Text("This system has no service manager that mutate-dashboard knows (Windows services, systemd, launchd). Run 'mutate-dashboard' itself, or the container image."), error.ToString());
+    }
+
+    [Fact]
+    public void Each_system_has_its_service_manager()
+    {
+        Assert.IsType<WindowsServiceManager>(ServiceCommand.ManagerOf(windows: true, macOS: false, _root));
+        Assert.Equal(Path.Combine(_root, "Library/Application Support", "mutate-dashboard"), Assert.IsType<LaunchdServiceManager>(ServiceCommand.ManagerOf(windows: false, macOS: true, _root)).Paths.SettingsDirectory);
+        Assert.Null(ServiceCommand.ManagerOf(windows: false, macOS: false, _root));
+
+        Directory.CreateDirectory(Path.Combine(_root, "run", "systemd", "system"));
+
+        Assert.Equal(Path.Combine(_root, "etc", "mutate-dashboard"), Assert.IsType<SystemdServiceManager>(ServiceCommand.ManagerOf(windows: false, macOS: false, _root)).Paths.SettingsDirectory);
+    }
+
+    [Fact]
+    public void The_service_runs_the_program_itself_and_not_a_link_to_it()
+    {
+        string program = Path.Combine(_root, "mutate-dashboard");
+        File.WriteAllText(program, "");
+        Assert.Equal(program, ServiceCommand.ProgramPath(program));
+        Assert.Null(ServiceCommand.ProgramPath(null));
+        Assert.Null(ServiceCommand.ProgramPath(Path.Combine(_root, "dotnet")));
+
+        // Windows lets only some users make links.
+        Assert.SkipWhen(OperatingSystem.IsWindows() && !Environment.IsPrivilegedProcess, "This user cannot make symbolic links.");
+        string first = Path.Combine(_root, "first"), second = Path.Combine(_root, "second");
+        File.CreateSymbolicLink(first, program);
+        File.CreateSymbolicLink(second, first);
+        Assert.Equal(program, ServiceCommand.ProgramPath(second));
+    }
+
+    [Fact]
+    public void Deleting_waits_for_files_that_are_still_in_use()
+    {
+        // A folder that is not there yet fails like one that is in use.
+        string folder = Path.Combine(_root, "busy");
+        var waits = new List<TimeSpan>();
+        ServiceCommand.Delete(folder, wait =>
+        {
+            waits.Add(wait);
+            if (waits.Count == 2)
+            {
+                Directory.CreateDirectory(folder);
+            }
+        });
+        Assert.False(Directory.Exists(folder));
+        Assert.Equal([TimeSpan.FromMilliseconds(250), TimeSpan.FromMilliseconds(250)], waits);
+
+        waits.Clear();
+        Assert.Throws<DirectoryNotFoundException>(() => ServiceCommand.Delete(folder, waits.Add));
+        Assert.Equal(39, waits.Count);
+    }
+
+    private static string Text(params string[] lines) => string.Concat(lines.Select(l => l + Environment.NewLine));
+
     // What 'sc.exe query' prints.
     private static string Query(int state, string name) =>
         $"\r\nSERVICE_NAME: mutate-dashboard \r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : {state}  {name} \r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n";
 
-    private static JsonNode Settings(IServiceManager manager) => JsonNode.Parse(File.ReadAllText(manager.Paths.SettingsFile))!;
+    private static readonly EventSources NoEvents = new(_ => false, (_, _) => { }, _ => { });
 
-    private static (int ExitCode, string Output, string Error) Run(IServiceManager manager, params string[] args)
+    private static JsonNode Settings(FakeManager manager) => JsonNode.Parse(File.ReadAllText(manager.Paths.SettingsFile))!;
+
+    private static (int ExitCode, string Output, string Error) Run(FakeManager manager, params string[] args)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
         int exitCode = ServiceCommand.Run(args, manager, elevated: true, "/opt/mutate-dashboard", output, error);
         return (exitCode, output.ToString(), error.ToString());
-    }
-
-    private sealed class FakeManager(string root) : IServiceManager
-    {
-        public List<string> Calls { get; } = [];
-
-        public ServiceState State { get; set; }
-
-        public string? StartError { get; init; }
-
-        public ServicePaths Paths { get; init; } = new(Path.Combine(root, "settings"), Path.Combine(root, "data"));
-
-        public ServiceState GetState() => State;
-
-        public void Install(string program) => Calls.Add($"Install {program}");
-
-        public void Uninstall() => Calls.Add("Uninstall");
-
-        public void Start()
-        {
-            Calls.Add("Start");
-            if (StartError is not null)
-            {
-                throw new ServiceException(StartError);
-            }
-        }
-
-        public void Stop() => Calls.Add("Stop");
-    }
-
-    /// <summary>Records commands; every one succeeds unless it has an answer here.</summary>
-    private sealed class FakeRunner : ICommandRunner
-    {
-        public Dictionary<string, (int ExitCode, string Output)> Answers { get; } = [];
-
-        /// <summary>Answers 'sc.exe query', for a state that changes.</summary>
-        public Func<(int ExitCode, string Output)>? Query { get; init; }
-
-        public List<string> Calls { get; } = [];
-
-        public (int ExitCode, string Output) Run(string file, params string[] args)
-        {
-            string call = $"{file} {string.Join(' ', args)}";
-            Calls.Add(call);
-            return Query is not null && args[0] == "query" ? Query() : Answers.GetValueOrDefault(call, (0, ""));
-        }
     }
 }

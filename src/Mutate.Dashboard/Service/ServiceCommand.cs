@@ -1,5 +1,4 @@
-using System.Diagnostics;
-using Microsoft.Extensions.Hosting.WindowsServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MutateNet.Dashboard;
 
@@ -34,9 +33,8 @@ internal static class ServiceCommand
         All but status need an elevated terminal (Windows) or sudo.
         """;
 
-    public static int Run(string[] args, TextWriter output, TextWriter error)
+    public static int Run(string[] args, IServiceManager? manager, bool elevated, string? program, TextWriter output, TextWriter error)
     {
-        IServiceManager? manager = Current();
         if (manager is null)
         {
             error.WriteLine("This system has no service manager that mutate-dashboard knows (Windows services, systemd, launchd). Run 'mutate-dashboard' itself, or the container image.");
@@ -48,23 +46,7 @@ internal static class ServiceCommand
             };
         }
 
-        return Run(args, manager, Environment.IsPrivilegedProcess, ProgramPath(), output, error);
-    }
-
-    /// <summary>Tells why the dashboard did not start or stopped: on the console, and for a Windows service in the event log.</summary>
-    public static void ReportFailure(Exception exception)
-    {
-        ArgumentNullException.ThrowIfNull(exception);
-        Console.Error.WriteLine($"mutate-dashboard failed: {exception.Message}");
-        if (OperatingSystem.IsWindows() && WindowsServiceHelpers.IsWindowsService())
-        {
-            EventLog.WriteEntry(ServiceName, exception.ToString(), EventLogEntryType.Error);
-        }
-    }
-
-    internal static int Run(string[] args, IServiceManager manager, bool elevated, string? program, TextWriter output, TextWriter error)
-    {
-        if (!TryParse(args, out string command, out string? urls, out bool start, out bool purge))
+        if (!TryParse(args, out string? command, out string? urls, out bool start, out bool purge))
         {
             error.WriteLine(Usage);
             return 2;
@@ -182,7 +164,7 @@ internal static class ServiceCommand
 
             if (purge)
             {
-                Delete(folder);
+                Delete(folder, Thread.Sleep);
             }
 
             output.WriteLine($"  {(purge ? "Deleted" : "Kept")}: {folder}");
@@ -190,26 +172,25 @@ internal static class ServiceCommand
     }
 
     // A process that is just ending can hold its files a little longer than its service exists.
-    private static void Delete(string folder)
+    internal static void Delete(string folder, Action<TimeSpan> wait)
     {
-        var watch = Stopwatch.StartNew();
-        while (true)
+        for (int attempt = 1; ; attempt++)
         {
             try
             {
                 Directory.Delete(folder, recursive: true);
                 return;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && watch.Elapsed < TimeSpan.FromSeconds(10))
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 40)
             {
-                Thread.Sleep(250);
+                wait(TimeSpan.FromMilliseconds(250));
             }
         }
     }
 
-    private static bool TryParse(string[] args, out string command, out string? urls, out bool start, out bool purge)
+    private static bool TryParse(string[] args, [NotNullWhen(true)] out string? command, out string? urls, out bool start, out bool purge)
     {
-        command = args.Length > 0 ? args[0] : "";
+        command = args.FirstOrDefault();
         urls = null;
         start = true;
         purge = false;
@@ -239,30 +220,16 @@ internal static class ServiceCommand
         return true;
     }
 
-    private static IServiceManager? Current()
-    {
-        if (OperatingSystem.IsWindows())
-        {
-            return new WindowsServiceManager(new CommandRunner());
-        }
-
-        if (OperatingSystem.IsMacOS())
-        {
-            return new LaunchdServiceManager(new CommandRunner());
-        }
-
+    /// <summary>The service manager of a Windows, macOS or other system whose files are under <paramref name="root"/>, or null when it has none.</summary>
+    public static IServiceManager? ManagerOf(bool windows, bool macOS, string root = "/") =>
+        windows ? new WindowsServiceManager(new CommandRunner(), EventSources.System)
+        : macOS ? new LaunchdServiceManager(new CommandRunner(), root)
         // systemd's own test for "this machine was booted with systemd" (sd_booted).
-        return Directory.Exists("/run/systemd/system") ? new SystemdServiceManager(new CommandRunner()) : null;
-    }
+        : Directory.Exists(Path.Combine(root, "run/systemd/system")) ? new SystemdServiceManager(new CommandRunner(), root)
+        : null;
 
-    // The program itself, not the link on the PATH that started it; null under the dotnet host.
-    private static string? ProgramPath()
-    {
-        if (Environment.ProcessPath is not { } path || Path.GetFileNameWithoutExtension(path) == "dotnet")
-        {
-            return null;
-        }
-
-        return File.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName ?? path;
-    }
+    /// <summary>The program itself, not the link on the PATH that started it; null under the dotnet host.</summary>
+    public static string? ProgramPath(string? processPath) =>
+        processPath is null || Path.GetFileNameWithoutExtension(processPath) == "dotnet" ? null
+        : File.ResolveLinkTarget(processPath, returnFinalTarget: true)?.FullName ?? processPath;
 }

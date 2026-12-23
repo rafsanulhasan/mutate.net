@@ -68,11 +68,12 @@ internal sealed class CommandRunner : ICommandRunner
         var info = new ProcessStartInfo(file, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         try
         {
-            using Process process = Process.Start(info) ?? throw new ServiceException($"{file} did not start.");
+            // Only a file that the shell opens can start without a process of its own.
+            using Process process = Process.Start(info)!;
+            Task<string> output = process.StandardOutput.ReadToEndAsync();
             Task<string> errors = process.StandardError.ReadToEndAsync();
-            string output = process.StandardOutput.ReadToEnd();
             process.WaitForExit();
-            return (process.ExitCode, (output + errors.GetAwaiter().GetResult()).Trim());
+            return (process.ExitCode, (output.GetAwaiter().GetResult() + errors.GetAwaiter().GetResult()).Trim());
         }
         catch (Win32Exception ex)
         {

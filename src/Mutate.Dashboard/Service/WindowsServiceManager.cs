@@ -1,9 +1,10 @@
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MutateNet.Dashboard;
 
 /// <summary>Windows: a service that runs as its own virtual account, <c>NT SERVICE\mutate-dashboard</c>.</summary>
-internal sealed class WindowsServiceManager(ICommandRunner runner, string? programData = null) : IServiceManager
+internal sealed class WindowsServiceManager(ICommandRunner runner, EventSources events, string? programData = null) : IServiceManager
 {
     private const string Name = ServiceCommand.ServiceName;
     private const string Account = @"NT SERVICE\" + Name;
@@ -18,6 +19,9 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
 
     // How long a started service must stay up. Windows calls it running before it listens, so a port in use shows only then.
     internal TimeSpan SettleTime { get; init; } = TimeSpan.FromSeconds(2);
+
+    // Tests put a clock of their own here.
+    internal Action<TimeSpan> Sleep { get; init; } = Thread.Sleep;
 
     public ServiceState GetState() => QueryState() switch
     {
@@ -39,10 +43,10 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
         runner.Check("icacls.exe", Paths.SettingsDirectory, "/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", $"{Account}:(OI)(CI)M", "/Q");
         runner.Check("icacls.exe", Path.GetDirectoryName(program)!, "/grant", $"{Account}:(OI)(CI)RX", "/Q");
 
-        if (OperatingSystem.IsWindows() && !EventLog.SourceExists(Name))
+        if (!events.Exists(Name))
         {
             // Only an administrator can create it, so the service could not do this itself.
-            EventLog.CreateEventSource(Name, "Application");
+            events.Create(Name, "Application");
         }
     }
 
@@ -50,9 +54,9 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
     {
         Stop();
         runner.Check("sc.exe", "delete", Name);
-        if (OperatingSystem.IsWindows() && EventLog.SourceExists(Name))
+        if (events.Exists(Name))
         {
-            EventLog.DeleteEventSource(Name);
+            events.Delete(Name);
         }
     }
 
@@ -60,10 +64,9 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
     {
         runner.Check("sc.exe", "start", Name);
         WaitFor(4, "start");
-        var watch = Stopwatch.StartNew();
-        while (watch.Elapsed < SettleTime)
+        for (TimeSpan waited = TimeSpan.Zero; waited < SettleTime; waited += PollInterval)
         {
-            Thread.Sleep(PollInterval);
+            Sleep(PollInterval);
             if (QueryState() != 4)
             {
                 throw Failed("start");
@@ -114,16 +117,17 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
 
     private void WaitFor(int state, string verb)
     {
-        var watch = Stopwatch.StartNew();
+        TimeSpan waited = TimeSpan.Zero;
         while (QueryState() is { } now && now != state)
         {
             // Stopped again while starting: it failed.
-            if ((state == 4 && now == 1) || watch.Elapsed > s_timeout)
+            if ((state == 4 && now == 1) || waited > s_timeout)
             {
                 throw Failed(verb);
             }
 
-            Thread.Sleep(PollInterval);
+            Sleep(PollInterval);
+            waited += PollInterval;
         }
     }
 
@@ -132,8 +136,7 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
             .Select(line => line.Split(':', 2))
             .Where(parts => parts.Length == 2)
             .Select(parts => parts[1].Trim().Split(' ')[0])
-            .Select(text => int.TryParse(text, out int number) ? number : -1)
-            .Where(number => number >= 0)];
+            .SelectMany(text => int.TryParse(text, out int number) ? new[] { number } : [])];
 
     private static ServiceException Failed(string verb) =>
         new($"The service did not {verb}. Look in the Windows event log (Application, source {Name}).");
@@ -153,4 +156,12 @@ internal sealed class WindowsServiceManager(ICommandRunner runner, string? progr
             ? numbers[1]
             : throw new ServiceException($"'sc.exe query {Name}' failed with exit code {exitCode}. {output}".TrimEnd());
     }
+}
+
+/// <summary>The names that programs write to the Windows event log under.</summary>
+internal sealed record EventSources(Func<string, bool> Exists, Action<string, string> Create, Action<string> Delete)
+{
+    /// <summary>This machine's.</summary>
+    [SuppressMessage("Interoperability", "CA1416", Justification = "Only called by the Windows service manager.")]
+    public static EventSources System => new(EventLog.SourceExists, EventLog.CreateEventSource, EventLog.DeleteEventSource);
 }

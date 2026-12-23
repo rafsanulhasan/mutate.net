@@ -14,7 +14,7 @@ internal readonly record struct ReportPath(string Project, string Version)
     /// <summary>The longest project name or version accepted.</summary>
     public const int MaxLength = 512;
 
-    /// <summary>Parses the still URL-encoded path after the route prefix.</summary>
+    /// <summary>Parses the still URL-encoded path after the route prefix, without the query.</summary>
     public static bool TryParse(string rawPath, out ReportPath path)
     {
         path = default;
@@ -24,9 +24,7 @@ internal readonly record struct ReportPath(string Project, string Version)
             return false;
         }
 
-        int projectSegments = segments.Length == 2 ? 1
-            : segments[0].Contains('.', StringComparison.Ordinal) && !segments[0].Contains('/', StringComparison.Ordinal) && segments.Length >= 4 ? 3
-            : 1;
+        int projectSegments = segments.Length >= 4 && segments[0].Contains('.', StringComparison.Ordinal) && !segments[0].Contains('/', StringComparison.Ordinal) ? 3 : 1;
         string project = string.Join('/', segments[..projectSegments]);
         string version = string.Join('/', segments[projectSegments..]);
         if (!IsValidName(project) || !IsValidName(version))
@@ -52,14 +50,6 @@ internal readonly record struct ReportPath(string Project, string Version)
     /// <summary>The path segment for a project or version: one segment, slashes encoded.</summary>
     public static string Encode(string name) => Uri.EscapeDataString(name);
 
-    private static string[] Segments(string rawPath)
-    {
-        int query = rawPath.IndexOf('?', StringComparison.Ordinal);
-        if (query >= 0)
-        {
-            rawPath = rawPath[..query];
-        }
-
-        return [.. rawPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString)];
-    }
+    private static string[] Segments(string rawPath) =>
+        [.. rawPath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString)];
 }

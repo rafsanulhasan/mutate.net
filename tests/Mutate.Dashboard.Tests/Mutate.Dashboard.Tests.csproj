@@ -14,6 +14,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Dashboard\Mutate.Dashboard.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Cli\Mutate.Cli.csproj" />
   </ItemGroup>
