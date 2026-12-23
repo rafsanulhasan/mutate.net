@@ -4,7 +4,7 @@ using MutateNet.Mtp;
 namespace MutateNet.FSharp.Tests;
 
 /// <summary>
-/// End to end on a copy of samples/fsharp-calculator: the module compiles the mutants with the project's fsc command
+/// End to end on a copy of tests/fixtures/fsharp-calculator: the module compiles the mutants with the project's fsc command
 /// line, and the Microsoft.Testing.Platform runner switches them in a warm xUnit v3 host through the F# MutantControl.
 /// </summary>
 public sealed class EndToEndTests : IDisposable
@@ -101,7 +101,7 @@ public sealed class EndToEndTests : IDisposable
 
     private string CopySample()
     {
-        string samples = Path.Combine(RepositoryRoot(), "samples");
+        string samples = Path.Combine(RepositoryRoot(), "tests", "fixtures");
         string target = Path.Combine(_root, "samples");
         if (Directory.Exists(Path.Combine(target, "fsharp-calculator")))
         {

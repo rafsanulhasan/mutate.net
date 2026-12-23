@@ -187,7 +187,7 @@ public sealed class AgentOutputTests : IDisposable
         await cancelled.CancelAsync();
         var output = new StringWriter();
         var error = new StringWriter();
-        string project = Path.Combine(SolutionSample.RepositoryRoot(), "samples", "Calculator", "Calculator.csproj");
+        string project = Path.Combine(SolutionSample.RepositoryRoot(), "tests", "fixtures", "Calculator", "Calculator.csproj");
 
         int exit = await CliApp.RunAsync(["--format", "json", "--project", project, "--output", Path.Combine(_root, "out")], "dotnet mutate", output, error, cancelled.Token);
 

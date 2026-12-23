@@ -4,7 +4,7 @@ using MutateNet.Cli;
 
 namespace MutateNet.CSharp.Tests;
 
-/// <summary>The portable incremental file: options, and end to end on copies of samples/Calculator.</summary>
+/// <summary>The portable incremental file: options, and end to end on copies of tests/fixtures/Calculator.</summary>
 public sealed class IncrementalFileTests(ITestOutputHelper log) : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-incremental-").FullName;
@@ -90,7 +90,7 @@ public sealed class IncrementalFileTests(ITestOutputHelper log) : IDisposable
 
     private static string CopySample(string target)
     {
-        string samples = Path.Combine(RepositoryRoot(), "samples");
+        string samples = Path.Combine(RepositoryRoot(), "tests", "fixtures");
         foreach (string project in new[] { "Calculator", "Calculator.Tests" })
         {
             foreach (string path in Directory.EnumerateFiles(Path.Combine(samples, project), "*", SearchOption.AllDirectories))

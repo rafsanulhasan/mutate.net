@@ -3,7 +3,7 @@ using MutateNet.Core;
 namespace MutateNet.Python.Tests;
 
 /// <summary>
-/// End to end on samples/python-calculator: mutate-py-core places the mutants, Python compiles them and pytest
+/// End to end on tests/fixtures/python-calculator: mutate-py-core places the mutants, Python compiles them and pytest
 /// runs them through mutate.net's plugin. Skipped when the engine, Python or pytest is missing.
 /// </summary>
 public sealed class PythonRunnerTests : IDisposable
@@ -267,7 +267,7 @@ public sealed class PythonRunnerTests : IDisposable
         {
             if (File.Exists(Path.Combine(directory.FullName, "mutate.net.slnx")))
             {
-                return Path.Combine(directory.FullName, "samples", "python-calculator");
+                return Path.Combine(directory.FullName, "tests", "fixtures", "python-calculator");
             }
         }
 

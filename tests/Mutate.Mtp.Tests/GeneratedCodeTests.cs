@@ -5,7 +5,7 @@ using MutateNet.CSharp.Il;
 namespace MutateNet.Mtp.Tests;
 
 /// <summary>
-/// Builds samples/Generated.Tests and mutates samples/Generated with IL mutation of generated code: a custom incremental
+/// Builds tests/fixtures/Generated.Tests and mutates tests/fixtures/Generated with IL mutation of generated code: a custom incremental
 /// generator's output and the Regex generator's, next to the hand-written code's source mutants, in one assembly.
 /// </summary>
 public sealed class GeneratedCodeFixture : IAsyncLifetime
@@ -18,7 +18,7 @@ public sealed class GeneratedCodeFixture : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "samples");
+        string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "tests", "fixtures");
         string output = Path.Combine(_root, "tests-bin");
         await SampleFixture.RunAsync("dotnet", $"build \"{Path.Combine(samples, "Generated.Tests", "Generated.Tests.csproj")}\" -c Release -o \"{output}\" -nologo -v q");
 

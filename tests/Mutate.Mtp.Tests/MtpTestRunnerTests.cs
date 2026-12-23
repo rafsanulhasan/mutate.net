@@ -2,7 +2,7 @@ using MutateNet.Core;
 
 namespace MutateNet.Mtp.Tests;
 
-/// <summary>End to end on samples/Calculator: warm server-mode hosts run the real xUnit v3 tests against the mutated assembly.</summary>
+/// <summary>End to end on tests/fixtures/Calculator: warm server-mode hosts run the real xUnit v3 tests against the mutated assembly.</summary>
 public sealed class MtpTestRunnerTests(SampleFixture sample)
 {
     private MtpTestRunner NewRunner(int concurrency = 1, string? filter = null, int? batchSize = null, Action<CoverageProgress>? progress = null) => new(new MtpTestRunnerOptions

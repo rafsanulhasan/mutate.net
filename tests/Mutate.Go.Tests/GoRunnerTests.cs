@@ -3,7 +3,7 @@ using MutateNet.Core;
 namespace MutateNet.Go.Tests;
 
 /// <summary>
-/// End to end on samples/go-calculator: mutate-go-core places the mutants, go test -c builds each package's test
+/// End to end on tests/fixtures/go-calculator: mutate-go-core places the mutants, go test -c builds each package's test
 /// binary once and the runner runs them per mutant. Skipped when go or the engine is missing.
 /// </summary>
 public sealed class GoRunnerTests : IDisposable
@@ -231,7 +231,7 @@ public sealed class GoRunnerTests : IDisposable
         {
             if (File.Exists(Path.Combine(directory.FullName, "mutate.net.slnx")))
             {
-                return Path.Combine(directory.FullName, "samples", "go-calculator");
+                return Path.Combine(directory.FullName, "tests", "fixtures", "go-calculator");
             }
         }
 

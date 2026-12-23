@@ -4,7 +4,7 @@ using MutateNet.Core;
 
 namespace MutateNet.CSharp.Tests;
 
-/// <summary>A built copy of samples/Solution: two libraries, a test project each and one that covers both.</summary>
+/// <summary>A built copy of tests/fixtures/Solution: two libraries, a test project each and one that covers both.</summary>
 public sealed class SolutionSample : IAsyncLifetime
 {
     public string Root { get; } = Directory.CreateTempSubdirectory("mutate-solution-").FullName;
@@ -34,10 +34,10 @@ public sealed class SolutionSample : IAsyncLifetime
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>Copies samples/Solution (or another sample folder) and the samples' build settings under <paramref name="root"/>.</summary>
+    /// <summary>Copies tests/fixtures/Solution (or another sample folder) and the samples' build settings under <paramref name="root"/>.</summary>
     public static void CopySample(string root, string sample = "Solution")
     {
-        string samples = Path.Combine(RepositoryRoot(), "samples");
+        string samples = Path.Combine(RepositoryRoot(), "tests", "fixtures");
         foreach (string file in new[] { "Directory.Build.props", "Directory.Packages.props" })
         {
             File.Copy(Path.Combine(samples, file), Path.Combine(root, file), overwrite: true);
@@ -81,7 +81,7 @@ public sealed class SolutionSample : IAsyncLifetime
     }
 }
 
-/// <summary>End to end: <c>run --solution</c> on samples/Solution.</summary>
+/// <summary>End to end: <c>run --solution</c> on tests/fixtures/Solution.</summary>
 public sealed class SolutionRunTests(SolutionSample sample) : IClassFixture<SolutionSample>
 {
     private static async Task<(int Exit, string Output, string Error)> RunAsync(params string[] args)

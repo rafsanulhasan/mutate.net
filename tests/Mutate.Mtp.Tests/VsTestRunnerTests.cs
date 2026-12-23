@@ -6,7 +6,7 @@ using MutateNet.CSharp;
 
 namespace MutateNet.Mtp.Tests;
 
-/// <summary>End to end on samples/VsTest: test projects without a Microsoft.Testing.Platform entry point, run in VSTest's own host.</summary>
+/// <summary>End to end on tests/fixtures/VsTest: test projects without a Microsoft.Testing.Platform entry point, run in VSTest's own host.</summary>
 public sealed class VsTestRunnerTests(VsTestRunnerTests.PricingFixture sample, SampleFixture calculator) : IClassFixture<VsTestRunnerTests.PricingFixture>
 {
     public sealed class PricingFixture : IAsyncLifetime
@@ -23,7 +23,7 @@ public sealed class VsTestRunnerTests(VsTestRunnerTests.PricingFixture sample, S
 
         public async ValueTask InitializeAsync()
         {
-            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "samples", "VsTest");
+            string samples = Path.Combine(SampleFixture.FindRepositoryRoot(), "tests", "fixtures", "VsTest");
             // One at a time: they share the Pricing project.
             foreach (string framework in (string[])["Xunit2", "NUnit", "MSTest"])
             {
