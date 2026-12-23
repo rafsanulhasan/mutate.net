@@ -30,7 +30,7 @@ let isValid (iban: string) =
 
     if compact.Length < 15 || compact.Length > 34 then
         false
-    elif not (compact |> Seq.forall Char.IsLetterOrDigit) then
+    elif not (compact |> Seq.forall Char.IsAsciiLetterOrDigit) then
         false
     else
         mod97 (compact.Substring 4 + compact.Substring(0, 4)) = 1

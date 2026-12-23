@@ -26,7 +26,7 @@ public static class Iban
             return false;
         }
 
-        if (!compact.All(char.IsLetterOrDigit))
+        if (!compact.All(char.IsAsciiLetterOrDigit))
         {
             return false;
         }

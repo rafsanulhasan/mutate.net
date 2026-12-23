@@ -97,6 +97,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- Theory rows that share one test id on Microsoft.Testing.Platform (rows of class objects or F# unions, which xUnit v3 cannot
+  tell apart): only the last row counted, so a mutant that an earlier row killed was reported as survived. One failing row
+  now kills the mutant.
 - Architecture tests run against the original assembly. A rule over every type of the assembly saw mutate.net's own
   types and stopped the run ("Tests fail without any mutant active").
 - Without `--test-project`, a project that references the mutated one but holds no tests is no longer run as a test
