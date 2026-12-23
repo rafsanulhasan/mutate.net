@@ -42,7 +42,7 @@ public sealed class StrykerReport
         ArgumentNullException.ThrowIfNull(thresholds);
         ArgumentNullException.ThrowIfNull(readSource);
 
-        string? root = CommonRoot(report.Projects.Select(p => ProjectDirectory(p.Path)));
+        string? root = CommonRoot([.. report.Projects.Select(p => ProjectDirectory(p.Path))]);
         var files = new SortedDictionary<string, StrykerFile>(StringComparer.Ordinal);
         var tests = new SortedSet<string>(StringComparer.Ordinal);
         foreach (ReportProject project in report.Projects)
@@ -158,21 +158,12 @@ public sealed class StrykerReport
         path.StartsWith(root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     /// <summary>The deepest folder that holds every project folder; null when there is none.</summary>
-    private static string? CommonRoot(IEnumerable<string> directories)
+    private static string? CommonRoot(string[] directories)
     {
-        string? root = null;
-        foreach (string directory in directories)
+        string? root = directories.FirstOrDefault();
+        while (root is not null && !Array.TrueForAll(directories, directory => directory == root || IsUnder(directory, root)))
         {
-            if (root is null)
-            {
-                root = directory;
-                continue;
-            }
-
-            while (root is not null && directory != root && !IsUnder(directory, root))
-            {
-                root = Path.GetDirectoryName(root);
-            }
+            root = Path.GetDirectoryName(root);
         }
 
         return root;

@@ -436,10 +436,13 @@ public static class PdfReport
             return "…" + text[start..];
         }
 
-        /// <summary>Starts a new page when less than <paramref name="height"/> is left; true when it did.</summary>
+        /// <summary>
+        /// Starts a new page when less than <paramref name="height"/> is left; true when it did. Nothing asked for is
+        /// taller than a page (see <see cref="MaxCodeLines"/>).
+        /// </summary>
         private bool Ensure(double height)
         {
-            if (_y + height <= Bottom || _y <= Margin)
+            if (_y + height <= Bottom)
             {
                 return false;
             }

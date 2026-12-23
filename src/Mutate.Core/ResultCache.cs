@@ -118,33 +118,20 @@ public sealed class ResultCache
                         continue;
                     }
 
-                    var covering = new List<CachedTest>();
-                    bool complete = true;
-                    foreach (JsonElement name in m.GetProperty("tests").EnumerateArray())
-                    {
-                        string testName = name.GetString() ?? "";
-                        if (!tests.TryGetValue(testName, out string? fingerprint))
-                        {
-                            complete = false;
-                            break;
-                        }
-
-                        covering.Add(new CachedTest(testName, fingerprint));
-                    }
-
-                    if (!complete)
+                    string[] covering = [.. m.GetProperty("tests").EnumerateArray().Select(name => name.GetString() ?? "")];
+                    if (!covering.All(tests.ContainsKey))
                     {
                         continue;
                     }
 
-                    MutantKey key = MutantKey.Parse(m.GetProperty("key").GetString() ?? "");
+                    MutantKey key = MutantKey.Parse(m.GetProperty("key").GetString()!);
                     entries[key] = new Entry(
                         key,
                         m.TryGetProperty("file", out JsonElement f) ? f.GetString() ?? "" : "",
                         m.TryGetProperty("mutator", out JsonElement mutator) ? mutator.GetString() ?? "" : "",
                         status,
                         m.TryGetProperty("killedBy", out JsonElement killer) ? killer.GetString() : null,
-                        [.. covering.OrderBy(t => t.Name, StringComparer.Ordinal)])
+                        [.. covering.Order(StringComparer.Ordinal).Select(name => new CachedTest(name, tests[name]))])
                     {
                         Reason = reason,
                     };
@@ -188,30 +175,23 @@ public sealed class ResultCache
         }
 
         // One fingerprint per test name. An entry kept from an earlier run (not tested or reused in this one) can
-        // name a test whose fingerprint has changed since; such an entry could never be reused, so it is dropped.
+        // name a test whose fingerprint has changed since; such an entry could never be reused, so it is dropped (the
+        // entries of this run come first).
         var tests = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (Entry entry in kept.Where(e => e.Fresh))
-        {
-            foreach (CachedTest test in entry.Tests)
-            {
-                tests[test.Name] = test.Fingerprint;
-            }
-        }
-
-        var written = new List<Entry>(kept.Length);
+        var dropped = new HashSet<MutantKey>();
         foreach (Entry entry in kept.OrderBy(e => !e.Fresh).ThenBy(e => e.Key.ToString(), StringComparer.Ordinal))
         {
             if (entry.Tests.Any(t => tests.TryGetValue(t.Name, out string? fingerprint) && fingerprint != t.Fingerprint))
             {
-                continue;
+                dropped.Add(entry.Key);
             }
-
-            foreach (CachedTest test in entry.Tests)
+            else
             {
-                tests.TryAdd(test.Name, test.Fingerprint);
+                foreach (CachedTest test in entry.Tests)
+                {
+                    tests.TryAdd(test.Name, test.Fingerprint);
+                }
             }
-
-            written.Add(entry);
         }
 
         var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
@@ -247,7 +227,7 @@ public sealed class ResultCache
 
             writer.WriteEndObject();
             writer.WriteStartArray("mutants");
-            foreach (Entry entry in written.OrderBy(e => Portable(e.File), StringComparer.Ordinal).ThenBy(e => e.Key.ToString(), StringComparer.Ordinal))
+            foreach (Entry entry in kept.Where(e => !dropped.Contains(e.Key)).OrderBy(e => Portable(e.File), StringComparer.Ordinal).ThenBy(e => e.Key.ToString(), StringComparer.Ordinal))
             {
                 writer.WriteStartObject();
                 writer.WriteString("key", entry.Key.ToString());
