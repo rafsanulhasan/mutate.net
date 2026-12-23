@@ -63,9 +63,9 @@ internal sealed class StringMutator : IMutator
                     break;
                 }
 
-                ExpressionSyntax empty = target.SpecialType == SpecialType.System_String
+                ExpressionSyntax empty = target.SpecialType is SpecialType.System_String or SpecialType.System_Object
                     ? Literal(string.Empty).AsExpression()
-                    : InterpolatedStringExpression(Token(SyntaxKind.InterpolatedStringStartToken), Token(SyntaxKind.InterpolatedStringEndToken));
+                    : EmptyInterpolated(target);
                 output.Add(new(node, empty, s_interpolatedToEmpty.Id, s_interpolatedToEmpty.Description));
 
                 break;
@@ -79,6 +79,14 @@ internal sealed class StringMutator : IMutator
                 break;
         }
     }
+
+    /// <summary>
+    /// <c>$""</c> cast to the type the string converts to: a conditional of two interpolated strings is a string, which
+    /// is no FormattableString.
+    /// </summary>
+    private static CastExpressionSyntax EmptyInterpolated(ITypeSymbol target) => CastExpression(
+        ParseTypeName(target.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+        InterpolatedStringExpression(Token(SyntaxKind.InterpolatedStringStartToken), Token(SyntaxKind.InterpolatedStringEndToken)));
 
     private static bool IsHandler(ITypeSymbol type) =>
         type.GetAttributes().Any(a => a.AttributeClass is { Name: "InterpolatedStringHandlerAttribute" });

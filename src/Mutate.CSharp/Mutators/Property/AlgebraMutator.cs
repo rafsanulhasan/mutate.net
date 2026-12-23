@@ -125,8 +125,11 @@ internal sealed class AlgebraMutator : IMutator
             {
                 InvocationExpressionSyntax invocation => invocation.WithArgumentList(swapped),
                 ObjectCreationExpressionSyntax creation => creation.WithArgumentList(swapped),
-                ImplicitObjectCreationExpressionSyntax creation => creation.WithArgumentList(swapped),
-                _ => call,
+                // new(b, a) has no type of its own to compare with the original's, so the replacement names it.
+                _ => ObjectCreationExpression(
+                    ParseTypeName(method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                    swapped,
+                    ((ImplicitObjectCreationExpressionSyntax)call).Initializer),
             };
             output.Add(new(call, replacement.WithoutTrivia(), s_arguments.Id, s_arguments.Description));
             return;
