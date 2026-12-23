@@ -68,7 +68,7 @@ internal static class GitHubReporter
     /// <c>GITHUB_ACTIONS</c> is <c>true</c>. File paths are relative to <c>$GITHUB_WORKSPACE</c> (else the current
     /// folder), as GitHub expects. Returns how many were written.
     /// </summary>
-    public static int WriteAnnotations(MutationReport report, TextWriter output, Func<string, string?> environment)
+    public static int WriteAnnotations(MutationReport report, TextWriter output, Func<string, string?> environment, string currentDirectory)
     {
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(environment);
@@ -77,7 +77,7 @@ internal static class GitHubReporter
             return 0;
         }
 
-        string root = environment("GITHUB_WORKSPACE") is { Length: > 0 } workspace ? workspace : Directory.GetCurrentDirectory();
+        string root = environment("GITHUB_WORKSPACE") is { Length: > 0 } workspace ? workspace : currentDirectory;
         RunRecord.SurvivorRow[] survivors = [.. RunRecord.Survivors(report)];
         int written = 0;
         foreach (RunRecord.SurvivorRow row in survivors.Take(MaxAnnotations))

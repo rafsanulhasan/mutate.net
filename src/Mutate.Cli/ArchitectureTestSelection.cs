@@ -37,12 +37,12 @@ internal sealed class ArchitectureTestSelection
     }
 
     /// <summary>The runner for an application's architecture tests; null when it has none, or no architecture mutant was made.</summary>
-    public ArchitectureTestRunner? RunnerFor(string testApplication, IReadOnlyList<MutationBuildResult> results, string workingDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, TestFingerprints fingerprints)
+    public ITestRunner? RunnerFor(string testApplication, IReadOnlyList<MutationBuildResult> results, string workingDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, TestFingerprints fingerprints, CliHost host)
     {
         IAssemblyVariants[] variants = [.. results.Select(r => r.Variants).OfType<IAssemblyVariants>()];
         return variants.Length == 0 || For(testApplication) is not { } isArchitectureTest
             ? null
-            : new ArchitectureTestRunner(new ArchitectureTestRunnerOptions
+            : host.ArchitectureRunner(new ArchitectureTestRunnerOptions
             {
                 TestApplicationPath = testApplication,
                 Variants = variants,

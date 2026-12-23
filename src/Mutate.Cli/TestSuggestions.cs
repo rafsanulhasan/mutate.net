@@ -41,9 +41,6 @@ internal static class TestSuggestions
 
     private const int TestFileLines = 250;
 
-    /// <summary>Lets tests replace the model.</summary>
-    internal static Func<string, ITestSuggester> SuggesterFactory { get; set; } = model => new ClaudeTestSuggester(model);
-
     internal const string SystemPrompt = """
         You help developers strengthen their unit tests using mutation testing results.
         A mutant is a small change to the code under test. It "survived" when every test still passed with the change
@@ -66,7 +63,7 @@ internal static class TestSuggestions
         """;
 
     /// <summary>Runs <c>report suggest-tests</c> on a report that has been read.</summary>
-    public static async Task<int> RunAsync(CommandLine commandLine, string reportPath, MutationReport report, TextWriter output, TextWriter error, OutputFormat format, CancellationToken cancellationToken)
+    public static async Task<int> RunAsync(CommandLine commandLine, string reportPath, MutationReport report, TextWriter output, TextWriter error, OutputFormat format, CliHost host, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(commandLine);
         ArgumentNullException.ThrowIfNull(report);
@@ -94,12 +91,12 @@ internal static class TestSuggestions
 
         int total = rows.Length;
         rows = [.. rows.Take(max)];
-        string baseDirectory = Path.GetDirectoryName(Path.GetDirectoryName(reportPath)) ?? Directory.GetCurrentDirectory();
+        string baseDirectory = Path.GetDirectoryName(Path.GetDirectoryName(reportPath)) ?? host.CurrentDirectory;
         bool dryRun = commandLine.Has("--dry-run");
         string model = commandLine.Value("--model") ?? ClaudeTestSuggester.DefaultModel;
-        string outputPath = Path.GetFullPath(commandLine.Value("--output") ?? DefaultOutputPath);
+        string outputPath = host.FullPath(commandLine.Value("--output") ?? DefaultOutputPath);
 
-        using ITestSuggester? suggester = dryRun ? null : SuggesterFactory(model);
+        using ITestSuggester? suggester = dryRun ? null : host.Suggester(model);
         model = suggester?.Model ?? model;
         if (format == OutputFormat.Text)
         {
@@ -153,14 +150,14 @@ internal static class TestSuggestions
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-        await File.WriteAllTextAsync(outputPath, Markdown(results, dryRun ? null : model, dryRun), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(outputPath, Markdown(results, dryRun ? null : model, dryRun, host.CurrentDirectory), cancellationToken).ConfigureAwait(false);
 
         int proposed = results.Count(r => r.Verdict == "test");
         int equivalent = results.Count(r => r.Verdict == "equivalent");
         int failed = results.Count(r => r.Verdict == "error");
         if (format == OutputFormat.Json)
         {
-            output.Write(Json(results, dryRun ? null : model, outputPath, total));
+            output.Write(Json(results, dryRun ? null : model, outputPath, total, host.CurrentDirectory));
         }
         else
         {
@@ -502,7 +499,7 @@ internal static class TestSuggestions
     private static string Shorten(string text) => text.Length <= 200 ? text : text[..200] + "...";
 
     /// <summary>The Markdown file with every suggestion.</summary>
-    internal static string Markdown(IReadOnlyList<TestSuggestion> results, string? model, bool dryRun)
+    internal static string Markdown(IReadOnlyList<TestSuggestion> results, string? model, bool dryRun, string currentDirectory)
     {
         var text = new StringBuilder();
         text.AppendLine("# Suggested tests for surviving mutants");
@@ -520,7 +517,7 @@ internal static class TestSuggestions
             text.AppendLine(CultureInfo.InvariantCulture, $"- Change: `{OneLine(m.OriginalText)}` → `{OneLine(m.ReplacementText)}`");
             if (result.TestFile is { } testFile)
             {
-                text.AppendLine(CultureInfo.InvariantCulture, $"- Example test file: `{Relative(testFile)}`");
+                text.AppendLine(CultureInfo.InvariantCulture, $"- Example test file: `{Relative(currentDirectory, testFile)}`");
             }
 
             text.AppendLine();
@@ -553,7 +550,7 @@ internal static class TestSuggestions
         return text.ToString();
     }
 
-    private static string Json(IReadOnlyList<TestSuggestion> results, string? model, string outputPath, int total)
+    private static string Json(IReadOnlyList<TestSuggestion> results, string? model, string outputPath, int total, string currentDirectory)
     {
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream, RunRecord.JsonOptions))
@@ -587,7 +584,7 @@ internal static class TestSuggestions
 
                 if (result.TestFile is { } testFile)
                 {
-                    json.WriteString("testFile", Relative(testFile));
+                    json.WriteString("testFile", Relative(currentDirectory, testFile));
                 }
 
                 json.WriteEndObject();
@@ -600,7 +597,7 @@ internal static class TestSuggestions
         return Encoding.UTF8.GetString(stream.ToArray()) + Environment.NewLine;
     }
 
-    private static string Relative(string path) => Path.GetRelativePath(Directory.GetCurrentDirectory(), path).Replace('\\', '/');
+    private static string Relative(string directory, string path) => Path.GetRelativePath(directory, path).Replace('\\', '/');
 
     private static string Fence(string language) => language switch
     {

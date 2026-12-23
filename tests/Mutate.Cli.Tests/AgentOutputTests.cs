@@ -243,7 +243,7 @@ public sealed class AgentOutputTests : IDisposable
         Mutant tricky = M(1, 7, MutantStatus.Survived, "Calc.cs", "a, b", "a:\nb");
         var output = new StringWriter();
 
-        Assert.Equal(0, GitHubReporter.WriteAnnotations(Report(null, tricky), output, _ => null));
+        Assert.Equal(0, GitHubReporter.WriteAnnotations(Report(null, tricky), output, _ => null, _root));
         Assert.Equal("", output.ToString());
 
         int written = GitHubReporter.WriteAnnotations(Report(null, tricky), output, name => name switch
@@ -251,7 +251,7 @@ public sealed class AgentOutputTests : IDisposable
             "GITHUB_ACTIONS" => "true",
             "GITHUB_WORKSPACE" => workspace,
             _ => null,
-        });
+        }, _root);
 
         Assert.Equal(1, written);
         string line = output.ToString().TrimEnd();
@@ -259,7 +259,7 @@ public sealed class AgentOutputTests : IDisposable
         Assert.DoesNotContain('\n', line);
 
         var many = new StringWriter();
-        Assert.Equal(GitHubReporter.MaxAnnotations, GitHubReporter.WriteAnnotations(Report(null, [.. Enumerable.Range(1, 60).Select(i => M(i, i, MutantStatus.Survived))]), many, name => name == "GITHUB_ACTIONS" ? "true" : null));
+        Assert.Equal(GitHubReporter.MaxAnnotations, GitHubReporter.WriteAnnotations(Report(null, [.. Enumerable.Range(1, 60).Select(i => M(i, i, MutantStatus.Survived))]), many, name => name == "GITHUB_ACTIONS" ? "true" : null, _root));
         Assert.Contains("::notice title=mutate.net::10 more surviving mutants", many.ToString(), StringComparison.Ordinal);
     }
 

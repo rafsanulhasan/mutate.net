@@ -197,8 +197,8 @@ public sealed class FindSolutionTests : IDisposable
     [Fact]
     public void Takes_the_solution_from_the_command_line_the_project_option_or_the_config()
     {
-        Assert.Equal(Path.GetFullPath("a.slnx"), Find(new MutateConfig(), "--solution", "a.slnx"));
-        Assert.Equal(Path.GetFullPath("b.sln"), Find(new MutateConfig(), "--project", "b.sln"));
+        Assert.Equal(Path.Combine(_root, "a.slnx"), Find(new MutateConfig(), "--solution", "a.slnx"));
+        Assert.Equal(Path.Combine(_root, "b.sln"), Find(new MutateConfig(), "--project", "b.sln"));
         Assert.Equal(Path.Combine(_root, "c.slnx"), Find(new MutateConfig { Solution = "c.slnx" }));
         Assert.Null(Find(new MutateConfig { Solution = "c.slnx" }, "--project", "x.csproj"));
     }

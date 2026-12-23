@@ -8,7 +8,7 @@ namespace MutateNet.Cli.Tests;
 public sealed class SuggestTestsTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-suggest-").FullName;
-    private readonly Func<string, ITestSuggester> _factory = TestSuggestions.SuggesterFactory;
+    private Func<string, ITestSuggester> _suggester = _ => throw new InvalidOperationException("No model was expected.");
 
     public SuggestTestsTests()
     {
@@ -41,7 +41,6 @@ public sealed class SuggestTestsTests : IDisposable
 
     public void Dispose()
     {
-        TestSuggestions.SuggesterFactory = _factory;
         try
         {
             Directory.Delete(_root, recursive: true);
@@ -83,11 +82,11 @@ public sealed class SuggestTestsTests : IDisposable
         return path;
     }
 
-    private static async Task<(int Exit, string Output, string Error)> RunAsync(params string[] args)
+    private async Task<(int Exit, string Output, string Error)> RunAsync(params string[] args)
     {
         var output = new StringWriter();
         var error = new StringWriter();
-        int exit = await CliApp.RunAsync(args, "dotnet mutate", output, error, TestContext.Current.CancellationToken);
+        int exit = await CliApp.RunAsync(args, "dotnet mutate", output, error, new CliHost { CurrentDirectory = _root, Suggester = model => _suggester(model) }, TestContext.Current.CancellationToken);
         return (exit, output.ToString(), error.ToString());
     }
 
@@ -127,7 +126,7 @@ public sealed class SuggestTestsTests : IDisposable
         var fake = new FakeSuggester(p => p.User.Contains("a <= b", StringComparison.Ordinal)
             ? "Equal inputs tell them apart: the original returns false.\n\n```csharp\n[Fact]\npublic void Less_is_false_for_equal() => Assert.False(Calc.Less(2, 2));\n```\n"
             : "EQUIVALENT: renaming cannot change behavior.");
-        TestSuggestions.SuggesterFactory = _ => fake;
+        _suggester = _ => fake;
         string output = Path.Combine(_root, "out", "suggested.md");
 
         (int exit, string text, string error) = await RunAsync("report", "suggest-tests", "--report", report, "--output", output);
@@ -157,7 +156,7 @@ public sealed class SuggestTestsTests : IDisposable
     public async Task Dry_run_sends_nothing_and_json_lists_the_prompts()
     {
         string report = await WriteReportAsync(M(2, MutantStatus.Survived), M(3, MutantStatus.Survived, "a", "b"));
-        TestSuggestions.SuggesterFactory = _ => throw new InvalidOperationException("no model in a dry run");
+        _suggester = _ => throw new InvalidOperationException("no model in a dry run");
         string output = Path.Combine(_root, "dry.md");
 
         (int exit, string text, _) = await RunAsync("report", "suggest-tests", "--report", report, "--output", output, "--dry-run", "--max-suggestions", "1", "--format", "json");
@@ -177,7 +176,7 @@ public sealed class SuggestTestsTests : IDisposable
     {
         string report = await WriteReportAsync(M(2, MutantStatus.Survived), M(3, MutantStatus.Survived, "a", "b"));
         var fake = new FakeSuggester(_ => throw new TestSuggestionException("the model declined to answer"));
-        TestSuggestions.SuggesterFactory = _ => fake;
+        _suggester = _ => fake;
 
         (int exit, string text, _) = await RunAsync("report", "suggest-tests", "--report", report, "--mutant", "3", "--output", Path.Combine(_root, "f.md"));
 

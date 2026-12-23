@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -20,7 +19,7 @@ internal enum OutputFormat
 /// What a run records for its end-of-run summary and exit code: the output format, the completion state, the
 /// report and the files written. Filled in as the run goes, so even a run that fails early can be summarized.
 /// </summary>
-internal sealed class RunRecord(TextWriter stdout)
+internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
 {
     /// <summary>Most survivors listed in the JSON summary.</summary>
     public const int MaxSurvivors = 20;
@@ -58,8 +57,10 @@ internal sealed class RunRecord(TextWriter stdout)
     /// <summary>What the scheduler did, when tests ran.</summary>
     public SchedulerResult? Testing { get; set; }
 
-    /// <summary>The run's start, as a <see cref="Stopwatch"/> timestamp.</summary>
-    public long Start { get; } = Stopwatch.GetTimestamp();
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+
+    /// <summary>The run's start, as a timestamp of its clock.</summary>
+    public long Start { get; } = (time ?? TimeProvider.System).GetTimestamp();
 
     /// <summary>Sets the format and points progress lines at stderr for JSON.</summary>
     public void UseFormat(OutputFormat format, TextWriter error)
@@ -195,7 +196,7 @@ internal sealed class RunRecord(TextWriter stdout)
                 json.WriteNumber("reused", testing.Reused);
             }
 
-            json.WriteNumber("durationMs", Math.Round(Stopwatch.GetElapsedTime(Start).TotalMilliseconds));
+            json.WriteNumber("durationMs", Math.Round(_time.GetElapsedTime(Start).TotalMilliseconds));
             json.WriteStartArray("reports");
             foreach (string path in ReportPaths)
             {

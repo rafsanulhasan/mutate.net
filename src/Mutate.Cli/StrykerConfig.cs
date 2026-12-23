@@ -78,7 +78,7 @@ public static class StrykerConfig
         string fullPath = Path.GetFullPath(path);
         if (!fullPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
         {
-            throw new InvalidOperationException($"{Path.GetFileName(path)}: only the JSON form of the Stryker config can be read. Convert the YAML file to stryker-config.json first.");
+            throw new InvalidOperationException("Only the JSON form of the Stryker config can be read. Convert the YAML file to stryker-config.json first.");
         }
 
         await using FileStream stream = File.OpenRead(fullPath);
