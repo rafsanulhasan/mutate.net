@@ -258,7 +258,7 @@ public sealed class CommandTests : IDisposable
         _box.Write("Shop.csproj");
 
         Assert.Equal((0, "stryker-config.json -> ~/config/shop.JSON\nRun 'mutate --config shop.JSON' from ~/config. The Stryker files were left as they were.\n", ""), await _box.RunAsync("migrate", "--target", "config/shop.JSON"));
-        Assert.Equal(Path.Combine("..", "Shop.csproj"), JsonElement.Parse(_box.Read("config/shop.JSON")).GetProperty("project").GetString());
+        Assert.Equal("../Shop.csproj", JsonElement.Parse(_box.Read("config/shop.JSON")).GetProperty("project").GetString());
 
         Directory.CreateDirectory(_box.PathOf("folder.json"));
         Assert.Equal((0, "stryker-config.json -> ~/folder.json/mutate.json\nRun 'mutate' from ~/folder.json. The Stryker files were left as they were.\n", ""), await _box.RunAsync("migrate", "--target", "folder.json"));
@@ -341,7 +341,7 @@ public sealed class CommandTests : IDisposable
         (exit, output, _) = await _box.RunAsync("migrate", "config", "--base-path", "src", "--force");
         Assert.Equal(0, exit);
         Assert.DoesNotContain(Hint, output, StringComparison.Ordinal);
-        Assert.Equal(Path.Combine("..", "src", "tests", "Shop.Tests.csproj"), JsonElement.Parse(_box.Read("config/mutate.json")).GetProperty("testProjects")[0].GetString());
+        Assert.Equal("../src/tests/Shop.Tests.csproj", JsonElement.Parse(_box.Read("config/mutate.json")).GetProperty("testProjects")[0].GetString());
     }
 
     [Fact]
