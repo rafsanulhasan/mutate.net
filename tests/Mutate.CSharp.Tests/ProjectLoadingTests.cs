@@ -54,6 +54,32 @@ public sealed class ProjectLoadingTests : IDisposable
         Assert.Contains(afterEdit.Mutants, m => m.MutatorId == "arith.div-to-mul" && m.FilePath == "Extra.cs");
     }
 
+    [Fact]
+    public async Task The_mutated_assembly_keeps_the_embedded_resources_of_the_built_one()
+    {
+        File.WriteAllText(Path.Combine(_root, "greeting.txt"), "hello");
+        File.WriteAllText(Path.Combine(_root, "empty.txt"), "");
+        File.WriteAllText(Project, File.ReadAllText(Project).Replace(
+            "</Project>",
+            "<ItemGroup><EmbeddedResource Include=\"empty.txt;greeting.txt\" LogicalName=\"%(Filename)\" /></ItemGroup></Project>",
+            StringComparison.Ordinal));
+        Run("dotnet", "build Calculator.csproj");
+
+        // With the inputs from MSBuild, then from the cache.
+        for (int run = 0; run < 2; run++)
+        {
+            MutationBuildResult result = await new CSharpLanguageModule().BuildAsync(
+                new MutationBuildRequest(Project, Path.Combine(_root, ".mutate"), MutationFilter.All), TestContext.Current.CancellationToken);
+
+            Assert.Empty(result.Errors);
+            var mutated = System.Reflection.Assembly.Load(File.ReadAllBytes(result.ArtifactPath!));
+            Assert.Equal(["empty", "greeting"], mutated.GetManifestResourceNames().Order());
+            using var reader = new StreamReader(mutated.GetManifestResourceStream("greeting")!);
+            Assert.Equal("hello", reader.ReadToEnd());
+            Assert.Equal(0, mutated.GetManifestResourceStream("empty")!.Length);
+        }
+    }
+
     public void Dispose()
     {
         try

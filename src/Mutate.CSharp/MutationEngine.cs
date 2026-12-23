@@ -256,7 +256,11 @@ public static class MutationEngine
     /// With IL mutation on, the emitted assembly is then rewritten (timed as <c>il</c> in the timings given to
     /// <see cref="Mutate"/>, as a part of the emit), and the IL mutants are added to <see cref="CSharpMutationResult.Mutants"/>.
     /// </remarks>
-    public static CSharpEmitOutcome Emit(CSharpMutationResult result, Stream peStream, Stream? pdbStream, CancellationToken cancellationToken = default)
+    public static CSharpEmitOutcome Emit(CSharpMutationResult result, Stream peStream, Stream? pdbStream, CancellationToken cancellationToken = default) =>
+        EmitWith([], result, peStream, pdbStream, cancellationToken);
+
+    /// <summary><see cref="Emit"/> with <paramref name="resources"/> embedded in the assembly.</summary>
+    internal static CSharpEmitOutcome EmitWith(IReadOnlyList<ResourceDescription> resources, CSharpMutationResult result, Stream peStream, Stream? pdbStream, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(result);
         ArgumentNullException.ThrowIfNull(peStream);
@@ -268,7 +272,7 @@ public static class MutationEngine
             bool il = result.Il is { Mode: not IlMutationMode.Off, Done: false };
             using var pe = new MemoryStream();
             using MemoryStream? pdb = pdbStream is null && !il ? null : new MemoryStream();
-            EmitResult emit = result.Compilation.Emit(pe, pdb, options: emitOptions, cancellationToken: cancellationToken);
+            EmitResult emit = result.Compilation.Emit(pe, pdb, manifestResources: resources, options: emitOptions, cancellationToken: cancellationToken);
             if (emit.Success)
             {
                 byte[] assembly = pe.ToArray();
