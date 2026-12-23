@@ -1,0 +1,58 @@
+@page "/orders/{Id:int}"
+@implements IDisposable
+@using System
+<!-- a comment -->
+<h1 class="title" data-x='one'>Orders &amp; more</h1>
+@* a Razor comment *@
+<p title="@Name" class="wide @(Count > 3 ? "big" : "small")" hidden="@(Count == 0)">@Count of @(Count + 1): @Name</p>
+<button type="button" disabled @onclick="Add" @onclick:preventDefault @onclick:stopPropagation="true">Add</button>
+<button @onclick="() => Count--" @onclick:stopPropagation>Remove</button>
+<input @bind="Name" /> <input @bind-value="Count" @bind-value:event="oninput" type="number" />
+<input @bind="Name" @bind:after="Changed" @ref="_input" />
+@if (Count > 2)
+{
+    <ul>
+        @foreach (string item in Items)
+        {
+            <li @key="item">@item <b>x</b></li>
+        }
+    </ul>
+}
+else
+{
+    <em>Few</em>
+}
+<Row Title="Static" Size="Count * 2" OnClose="Close" @ref="_row">Body @Count</Row>
+<Row Title="@Name" @bind-Size="Count" data-extra="7">
+    <ChildContent><i>Inner</i></ChildContent>
+    <Footer Context="size">@size px</Footer>
+</Row>
+<Pages.Row />
+@{ int local = Count + 5; }
+<span>@local</span>@Html
+<div @attributes="Extra" style=@Name></div>
+@* mutate-disable-next-line blazor.* *@
+<s>@Count</s>
+
+@code {
+    private int Count = 4;
+    private string Name = "n";
+    private ElementReference _input;
+    private Row? _row;
+    private static readonly string[] Items = ["a", "b"];
+    private MarkupString Html => new("<hr>");
+    private Dictionary<string, object> Extra => [];
+    [Parameter] public int Id { get; set; }
+    [Parameter] public EventCallback<int> Saved { get; set; }
+
+    private void Add() => Count++;
+    // mutate-disable-next-line
+    private void Close() { Count = 0; }
+    private async Task Changed()
+    {
+        await Saved.InvokeAsync(Count);
+        StateHasChanged();
+    }
+
+    public void Dispose() => _row = null;
+}

@@ -184,7 +184,7 @@ internal sealed partial class RazorDocument
     private void ReadRenderCalls(SyntaxNode root, CancellationToken cancellationToken)
     {
         int cursor = 0;
-        var open = new Stack<(int Tag, int NameLength, bool IsComponent)>();
+        var open = new Stack<(int Tag, bool IsComponent)>();
         foreach (SyntaxNode node in root.DescendantNodes())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -200,7 +200,7 @@ internal sealed partial class RazorDocument
             }
 
             SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
-            (int Tag, int NameLength, bool IsComponent) element = open.Count > 0 ? open.Peek() : (-1, 0, false);
+            (int Tag, bool IsComponent) element = open.Count > 0 ? open.Peek() : (-1, false);
             switch (access.Name.Identifier.ValueText)
             {
                 case "OpenElement" or "OpenComponent":
@@ -214,7 +214,7 @@ internal sealed partial class RazorDocument
                         cursor = tag + 1;
                     }
 
-                    open.Push((tag, name?.Length ?? 0, component));
+                    open.Push((tag, component));
                     continue;
 
                 case "CloseElement" or "CloseComponent":
@@ -280,7 +280,7 @@ internal sealed partial class RazorDocument
     private void ReadAttribute(
         InvocationExpressionSyntax invocation,
         SeparatedSyntaxList<ArgumentSyntax> arguments,
-        (int Tag, int NameLength, bool IsComponent) element,
+        (int Tag, bool IsComponent) element,
         Action<RenderCallKind, TextSpan> add,
         Action<RenderCallKind, string, SyntaxNode> addAttribute)
     {
@@ -291,9 +291,11 @@ internal sealed partial class RazorDocument
             // <Row Context="r">...</Row> has a tag of its own; plain child content is shown at the component's tag.
             if (element.Tag >= 0)
             {
-                TextSpan span = Literal(arguments, 1) is { } fragment && Find($"<{Regex.Escape(fragment)}(?![\\w-])", element.Tag) is { } tag
+                string component = OpeningTag().Match(Source, element.Tag).Value;
+                int end = Find($"</{Regex.Escape(component[1..])}>", element.Tag)?.Start ?? Text.Length;
+                TextSpan span = Literal(arguments, 1) is { } fragment && Find($"<{Regex.Escape(fragment)}(?![\\w-])", element.Tag) is { } tag && tag.Start < end
                     ? tag
-                    : new TextSpan(element.Tag, element.NameLength + 1);
+                    : new TextSpan(element.Tag, component.Length);
                 add(RenderCallKind.ChildContent, span);
             }
 
@@ -466,6 +468,9 @@ internal sealed partial class RazorDocument
         AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
         _ => null,
     };
+
+    [GeneratedRegex(@"\G<[\w.]+", RegexOptions.CultureInvariant)]
+    private static partial Regex OpeningTag();
 
     [GeneratedRegex(@"^(?:<[\w-]+|[^\s<]+)", RegexOptions.CultureInvariant)]
     private static partial Regex FirstPiece();

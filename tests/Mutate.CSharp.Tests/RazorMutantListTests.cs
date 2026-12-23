@@ -1,0 +1,213 @@
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
+using MutateNet.Core;
+
+namespace MutateNet.CSharp.Tests;
+
+/// <summary>
+/// Every mutant of a component that uses each feature of Razor the blazor.* mutators know, from the code the Razor source
+/// generator really writes for it (Razor/Orders_razor*.g.cs.txt), against stand-ins for the Blazor types that code calls.
+/// </summary>
+public sealed class RazorMutantListTests
+{
+    private const string Blazor = """
+        namespace Microsoft.AspNetCore.Components
+        {
+            using System;
+            using System.Globalization;
+            using System.Threading.Tasks;
+            public delegate void RenderFragment(Rendering.RenderTreeBuilder builder);
+            public delegate RenderFragment RenderFragment<T>(T value);
+            public sealed class ParameterAttribute : Attribute;
+            public sealed class RouteAttribute(string template) : Attribute { public string Template => template; }
+            public struct ElementReference;
+            public readonly struct MarkupString(string value) { public string Value => value; }
+            public readonly struct EventCallback
+            {
+                public static readonly EventCallbackFactory Factory = new();
+                public Task InvokeAsync() => Task.CompletedTask;
+            }
+            public readonly struct EventCallback<T> { public Task InvokeAsync(T value) => Task.CompletedTask; }
+            public sealed class EventCallbackFactory
+            {
+                public EventCallback Create(object receiver, Action callback) => default;
+                public EventCallback Create(object receiver, Func<Task> callback) => default;
+                public EventCallback<T> Create<T>(object receiver, Action callback) => default;
+                public EventCallback<T> Create<T>(object receiver, Func<Task> callback) => default;
+                public EventCallback<T> Create<T>(object receiver, EventCallback<T> callback) => default;
+                public EventCallback<EventArgs> CreateBinder<T>(object receiver, Action<T> setter, T existing, CultureInfo? culture = null) => default;
+                public EventCallback<EventArgs> CreateBinder<T>(object receiver, Func<T, Task> setter, T existing, CultureInfo? culture = null) => default;
+            }
+            public static class BindConverter { public static string FormatValue<T>(T value, CultureInfo? culture = null) => value + ""; }
+            public abstract class ComponentBase
+            {
+                protected virtual void BuildRenderTree(Rendering.RenderTreeBuilder builder) { }
+                protected void StateHasChanged() { }
+            }
+        }
+        namespace Microsoft.AspNetCore.Components.Web { public class MouseEventArgs : System.EventArgs; }
+        namespace Microsoft.AspNetCore.Components.CompilerServices
+        {
+            using System;
+            using System.Threading.Tasks;
+            public static class RuntimeHelpers
+            {
+                public static T TypeCheck<T>(T value) => value;
+                public static Func<T, Task> CreateInferredBindSetter<T>(Func<T, Task> callback, T value) => callback;
+                public static Task InvokeAsynchronousDelegate(Func<Task> callback) => callback();
+                public static EventCallback<T> CreateInferredEventCallback<T>(object receiver, Action<T> callback, T value) => default;
+            }
+        }
+        namespace Microsoft.AspNetCore.Components.Rendering
+        {
+            using System;
+            using System.Collections.Generic;
+            public sealed class RenderTreeBuilder
+            {
+                public void OpenElement(int sequence, string name) { }
+                public void CloseElement() { }
+                public void OpenComponent<T>(int sequence) { }
+                public void CloseComponent() { }
+                public void AddAttribute(int sequence, string name, object? value = null) { }
+                public void AddComponentParameter(int sequence, string name, object? value) { }
+                public void AddMultipleAttributes(int sequence, IEnumerable<KeyValuePair<string, object>> values) { }
+                public void AddContent(int sequence, object value) { }
+                public void AddMarkupContent(int sequence, string value) { }
+                public void AddElementReferenceCapture(int sequence, Action<ElementReference> capture) { }
+                public void AddComponentReferenceCapture(int sequence, Action<object> capture) { }
+                public void AddEventPreventDefaultAttribute(int sequence, string name, bool value) { }
+                public void AddEventStopPropagationAttribute(int sequence, string name, bool value) { }
+                public void SetUpdatesAttributeName(string name) { }
+                public void SetKey(object value) { }
+            }
+        }
+        namespace App.Pages
+        {
+            public class Row : Microsoft.AspNetCore.Components.ComponentBase
+            {
+                public string? Title { get; set; }
+                public int Size { get; set; }
+                public Microsoft.AspNetCore.Components.EventCallback<int> SizeChanged { get; set; }
+                public Microsoft.AspNetCore.Components.EventCallback OnClose { get; set; }
+                public Microsoft.AspNetCore.Components.RenderFragment? ChildContent { get; set; }
+                public Microsoft.AspNetCore.Components.RenderFragment<int>? Footer { get; set; }
+            }
+        }
+        """;
+
+    private static string Resource(string name)
+    {
+        using var reader = new StreamReader(typeof(RazorMutantListTests).Assembly.GetManifestResourceStream(name)!);
+        return reader.ReadToEnd().ReplaceLineEndings("\n");
+    }
+
+    private static CSharpMutationResult Mutate(string razor, MutationFilter filter)
+    {
+        CSharpCompilation compilation = TestCompiler.Compile(
+        [
+            (Blazor, "Blazor.g.cs"),
+            (Resource("Orders_razor.g.cs.txt"), "Razor/Pages/Orders_razor.g.cs"),
+            (Resource("Orders_razor.decl.g.cs.txt"), "Razor/Pages/Orders_razor.decl.g.cs"),
+        ]);
+        return TestCompiler.Mutate(compilation, new CSharpMutationOptions
+        {
+            Filter = filter,
+            ReadRazorFile = path => path == "/app/Pages/Orders.razor" ? SourceText.From(razor) : null,
+        });
+    }
+
+    [Fact]
+    public void Every_mutant_of_a_component()
+    {
+        string razor = Resource("Orders.razor.txt");
+        const string expected = """
+            39 string.to-empty: "n" => ""
+            42 initializer.collection-expression-to-empty: ["a", "b"] => (string[])[]
+            42 string.to-empty: "a" => ""
+            42 string.to-empty: "b" => ""
+            43 string.to-empty: "<hr>" => ""
+            50 block.remove: { Count = 0; } => { } [off]
+            50 statement.remove-expression: Count = 0; => { } [off]
+            52 block.remove: { await Saved.InvokeAsync(Count); StateHasChanged(); } => { }
+            53 statement.remove-expression: await Saved.InvokeAsync(Count); => { }
+            54 statement.remove-void-call: StateHasChanged(); => { }
+            5 blazor.remove-markup: <h1 class="title" data-x='one'>Orders &amp; more</h1> => @* removed *@
+            7 blazor.remove-attribute: title="@Name" => @* removed *@
+            7 blazor.remove-attribute: class="wide @(Count > 3 ? "big" : "small")" => @* removed *@
+            7 conditional.to-true: Count > 3 => true
+            7 conditional.to-false: Count > 3 => false
+            7 conditional.negate: Count > 3 => !(Count > 3)
+            7 rel.gt-to-ge: Count > 3 => Count >= 3
+            7 rel.gt-to-le: Count > 3 => Count <= 3
+            7 string.to-empty: "big" => ""
+            7 string.to-empty: "small" => ""
+            7 blazor.remove-attribute: hidden="@(Count == 0)" => @* removed *@
+            7 eq.eq-to-ne: Count == 0 => Count != 0
+            7 blazor.remove-output: @Count => @* removed *@
+            7 blazor.remove-markup: of => @* removed *@
+            7 blazor.remove-output: @(Count + 1) => @* removed *@
+            7 arith.plus-to-minus: Count + 1 => Count - 1
+            7 blazor.remove-markup: : => @* removed *@
+            7 blazor.remove-output: @Name => @* removed *@
+            8 blazor.remove-static-attribute: type="button" => @* removed *@
+            8 blazor.remove-static-attribute: disabled => @* removed *@
+            8 blazor.remove-event-handler: @onclick="Add" => @* removed *@
+            8 blazor.remove-event-modifier: @onclick:preventDefault => @* removed *@
+            8 bool.true-to-false: true => false
+            8 blazor.remove-markup: Add => @* removed *@
+            9 blazor.remove-event-handler: @onclick="() => Count--" => @* removed *@
+            9 blazor.remove-event-modifier: @onclick:stopPropagation => @* removed *@
+            9 blazor.remove-markup: Remove => @* removed *@
+            10 blazor.remove-attribute: @bind="Name" => @* removed *@
+            10 blazor.bind-one-way: @bind="Name" => @* @bind keeps showing the value but no longer writes it back *@
+            10 blazor.remove-static-attribute: type="number" => @* removed *@
+            10 blazor.remove-attribute: @bind-value="Count" => @* removed *@
+            10 blazor.bind-one-way: @bind-value="Count" => @* @bind keeps showing the value but no longer writes it back *@
+            11 blazor.remove-attribute: @bind="Name" => @* removed *@
+            11 blazor.bind-one-way: @bind="Name" => @* @bind keeps showing the value but no longer writes it back *@
+            11 blazor.skip-bind-after: Changed => global::System.Threading.Tasks.Task.CompletedTask
+            11 blazor.remove-ref: @ref="_input" => @* removed *@
+            12 conditional.to-true: Count > 2 => true
+            12 conditional.to-false: Count > 2 => false
+            12 conditional.negate: Count > 2 => !(Count > 2)
+            12 rel.gt-to-ge: Count > 2 => Count >= 2
+            12 rel.gt-to-le: Count > 2 => Count <= 2
+            13 block.remove: { <ul> @foreach (string item in Items) { <li @key="item">@item <b>x</b></li> } </ul> } => { }
+            16 block.remove: { <li @key="item">@item <b>x</b></li> } => { }
+            17 blazor.remove-key: @key="item" => @* removed *@
+            17 blazor.remove-output: @item => @* removed *@
+            17 blazor.remove-markup: <b>x</b> => @* removed *@
+            23 blazor.remove-markup: <em>Few</em> => @* removed *@
+            25 blazor.remove-parameter: Title="Static" => @* removed *@
+            25 blazor.remove-parameter: Size="Count * 2" => @* removed *@
+            25 arith.mul-to-div: Count * 2 => Count / 2
+            25 blazor.remove-event-handler: OnClose="Close" => @* removed *@
+            25 blazor.remove-child-content: <Row => @* removed *@
+            25 blazor.remove-markup: Body => @* removed *@
+            25 blazor.remove-output: @Count => @* removed *@
+            25 blazor.remove-ref: @ref="_row" => @* removed *@
+            26 blazor.remove-parameter: Title="@Name" => @* removed *@
+            26 blazor.remove-parameter: data-extra="7" => @* removed *@
+            26 blazor.remove-parameter: Size="Count" => @* removed *@
+            27 blazor.remove-child-content: <ChildContent => @* removed *@
+            27 blazor.remove-markup: <i>Inner</i> => @* removed *@
+            28 blazor.remove-child-content: <Footer => @* removed *@
+            28 blazor.remove-output: @size => @* removed *@
+            28 blazor.remove-markup: px => @* removed *@
+            31 arith.plus-to-minus: Count + 5 => Count - 5
+            32 blazor.remove-output: @local => @* removed *@
+            32 blazor.remove-output: @Html => @* removed *@
+            33 blazor.remove-attribute: @attributes="Extra" => @* removed *@
+            33 blazor.remove-attribute: style=@Name => @* removed *@
+            35 blazor.remove-output: @Count => @* removed *@ [off]
+            """;
+
+        CSharpMutationResult result = Mutate(razor, new MutationFilter { IncludeMutators = ["blazor.*"] });
+
+        Assert.Empty(result.UnresolvedErrors);
+        Assert.All(result.Mutants, m => Assert.Equal("/app/Pages/Orders.razor", m.FilePath));
+        Assert.All(result.Mutants, m => Assert.Equal(m.OriginalText, razor.Substring(m.Location.SpanStart, m.Location.SpanLength)));
+        Assert.All(result.Mutants, m => Assert.Equal(m.Location.StartColumn - 1, m.Location.SpanStart - (razor.LastIndexOf('\n', Math.Max(0, m.Location.SpanStart - 1)) + 1)));
+        Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.Mutants.Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}{(m.Status == MutantStatus.Ignored ? " [off]" : "")}")));
+    }
+}
