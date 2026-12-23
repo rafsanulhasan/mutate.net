@@ -9,7 +9,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 ### Added
 
 - `--loop-detection both|hit-limit|timeout` (`"loopDetection"`) picks what stops a mutant that never ends, in every language.
-  `both` is the default. `hit-limit` raises the timeout to 10 minutes, so that a deadlock still cannot hang the run. See
+  `both` is the default. `hit-limit` raises the timeout to 2 minutes, so that a deadlock still cannot hang the run. See
   [loop-detection.md](docs/loop-detection.md).
 - Standalone packages that need no .NET, built by `build/installers.sh` and not published yet: a per-user Windows installer
   with winget manifests, `.deb` packages with an apt repository, Homebrew formulas, npm packages (`mutate-net`, for

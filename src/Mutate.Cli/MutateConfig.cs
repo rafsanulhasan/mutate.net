@@ -117,7 +117,7 @@ public sealed class MutateConfig
     public double? HitLimitFactor { get; set; }
 
     /// <summary>
-    /// What stops a mutant that does not end: <c>both</c> (the default), <c>hit-limit</c> (with a time limit of 10 minutes,
+    /// What stops a mutant that does not end: <c>both</c> (the default), <c>hit-limit</c> (with a time limit of 2 minutes,
     /// so a deadlock cannot hang the run) or <c>timeout</c>.
     /// </summary>
     public string? LoopDetection { get; set; }

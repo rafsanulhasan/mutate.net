@@ -44,7 +44,7 @@ public sealed class SchedulerOptions
     /// With <see cref="LoopDetection.HitLimit"/>, the time limit of a mutant that has a hit limit, when longer than its
     /// normal one: a deadlock never reaches the hit limit, and without any time limit it would hang the whole run.
     /// </summary>
-    public TimeSpan SafetyTimeLimit { get; init; } = TimeSpan.FromMinutes(10);
+    public TimeSpan SafetyTimeLimit { get; init; } = TimeSpan.FromMinutes(2);
 
     /// <summary>
     /// The time limit of a run whose tests take <paramref name="baseline"/> without a mutant. <paramref name="hitLimited"/>

@@ -231,7 +231,7 @@ public static class CliApp
                                         1: one request). See docs/performance.md.
               --loop-detection <mode>   What stops a mutant that does not end (default: both).
                                         both: the hit limit and the time limit, whichever comes first.
-                                        hit-limit: the hit limit; the time limit is 10 minutes, only so that a
+                                        hit-limit: the hit limit; the time limit is 2 minutes, only so that a
                                         deadlock cannot hang the run. Where hits cannot be counted, the normal
                                         time limit applies. timeout: the time limit alone.
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
