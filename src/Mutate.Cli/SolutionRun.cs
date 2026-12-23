@@ -525,26 +525,7 @@ internal static class SolutionRun
             }
         }
 
-        var options = new SchedulerOptions
-        {
-            Concurrency = baseOptions.Concurrency,
-            TimeoutFactor = baseOptions.TimeoutFactor,
-            TimeoutBase = context.Options.TimeoutBase(mutated.Any(t => t.ThreadedTests)),
-            HitLimitFactor = baseOptions.HitLimitFactor,
-            LoopDetection = baseOptions.LoopDetection,
-            HitLimitFloor = baseOptions.HitLimitFloor,
-            MaxMutants = baseOptions.MaxMutants,
-            TimeBudget = baseOptions.TimeBudget,
-            IgnoreStatic = baseOptions.IgnoreStatic,
-            ConfirmKills = baseOptions.ConfirmKills,
-            MaxTestStages = baseOptions.MaxTestStages,
-            Timings = baseOptions.Timings,
-            MaxConcurrency = baseOptions.MaxConcurrency,
-            Cache = cache,
-            InScope = inScope,
-            OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
-            Completion = context.Run.Completion,
-        };
+        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, "csharp");
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
         int lastShown = 0;

@@ -954,31 +954,7 @@ public static class CliApp
             }
 
             ResultCache? cache = await LoadResultCacheAsync(commandLine, cachePath, incrementalPath, force, result.Mutants, projectDirectory, steps, host, cancellationToken).ConfigureAwait(false);
-            schedulerOptions = new SchedulerOptions
-            {
-                Concurrency = schedulerOptions.Concurrency,
-                TimeoutFactor = schedulerOptions.TimeoutFactor,
-                TimeoutBase = runOptions.TimeoutBase(TestLibraryMutators.HasThreadedTests(filter)),
-                HitLimitFactor = schedulerOptions.HitLimitFactor,
-                LoopDetection = schedulerOptions.LoopDetection,
-                HitLimitFloor = schedulerOptions.HitLimitFloor,
-                MaxMutants = schedulerOptions.MaxMutants,
-                TimeBudget = schedulerOptions.TimeBudget,
-                IgnoreStatic = schedulerOptions.IgnoreStatic,
-                ConfirmKills = schedulerOptions.ConfirmKills,
-                MaxTestStages = schedulerOptions.MaxTestStages,
-                Timings = schedulerOptions.Timings,
-                MaxConcurrency = javascript && schedulerOptions.MaxConcurrency is { } most
-                    // A warm Node.js process or browser takes a core and up to a gigabyte: no more than one per core.
-                    ? Math.Min(most, Environment.ProcessorCount)
-                    : schedulerOptions.MaxConcurrency,
-                // .NET's coverage pass runs on every host and tells how busy they are; the others' runs in one process.
-                AddWhenIdle = !dotnet,
-                Cache = cache,
-                InScope = inScope,
-                OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
-                Completion = run.Completion,
-            };
+            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component);
 
             try
             {
@@ -1015,10 +991,9 @@ public static class CliApp
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
                 if (runners.OfType<PythonTestRunner>().FirstOrDefault() is { } pythonRunner)
                 {
-                    output.WriteLine(pythonRunner.CoverageModeUsed == PythonCoverageMode.Monitoring
-                        ? $"Python coverage: monitoring; instrumented code ran {pythonRunner.SwitchOverhead:0.00}x the plain time in calibration"
-                        : "Python coverage: switch");
+                    output.WriteLine(PythonCoverageLine(pythonRunner.CoverageModeUsed, pythonRunner.SwitchOverhead));
                 }
+
                 if (cache is not null)
                 {
                     await cache.SaveAsync(cachePath, result.Mutants, cancellationToken, projectDirectory).ConfigureAwait(false);
@@ -1138,6 +1113,11 @@ public static class CliApp
             + $"{testing.RetestedKills} mutant(s) tested again without them, {testing.UnconfirmedKills} now survive.";
     }
 
+    /// <summary>How a Python run collected coverage.</summary>
+    internal static string PythonCoverageLine(PythonCoverageMode used, double switchOverhead) => used == PythonCoverageMode.Monitoring
+        ? string.Create(CultureInfo.InvariantCulture, $"Python coverage: monitoring; instrumented code ran {switchOverhead:0.00}x the plain time in calibration")
+        : "Python coverage: switch";
+
     /// <summary>The summary line for a run a budget cut short, or null.</summary>
     internal static string? IncompleteLine(SchedulerResult? testing) =>
         testing is { Incomplete: true } ? $"INCOMPLETE {testing.IncompleteReason} The score covers only the mutants that were tested." : null;
@@ -1161,6 +1141,38 @@ public static class CliApp
         /// </summary>
         internal TimeSpan TimeoutBase(bool threadedTests) =>
             threadedTests && !TimeoutGiven && Scheduler.TimeoutBase < s_threadedTimeoutBase ? s_threadedTimeoutBase : Scheduler.TimeoutBase;
+
+        /// <summary>The scheduler's options, with what a run learned since they were read.</summary>
+        /// <param name="threadedTests">See <see cref="TimeoutBase"/>.</param>
+        /// <param name="cache">The verdicts to start from.</param>
+        /// <param name="inScope">Which mutants <c>--since</c> keeps; null for all.</param>
+        /// <param name="since">The git ref of <c>--since</c>.</param>
+        /// <param name="completion">Where a run cut short is marked.</param>
+        /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it.</param>
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string component) => new()
+        {
+            Concurrency = Scheduler.Concurrency,
+            TimeoutFactor = Scheduler.TimeoutFactor,
+            TimeoutBase = TimeoutBase(threadedTests),
+            HitLimitFactor = Scheduler.HitLimitFactor,
+            LoopDetection = Scheduler.LoopDetection,
+            MaxMutants = Scheduler.MaxMutants,
+            TimeBudget = Scheduler.TimeBudget,
+            IgnoreStatic = Scheduler.IgnoreStatic,
+            ConfirmKills = Scheduler.ConfirmKills,
+            MaxTestStages = Scheduler.MaxTestStages,
+            Timings = Scheduler.Timings,
+            MaxConcurrency = component == "js" && Scheduler.MaxConcurrency is { } most
+                // A warm Node.js process or browser takes a core and up to a gigabyte: no more than one per core.
+                ? Math.Min(most, Environment.ProcessorCount)
+                : Scheduler.MaxConcurrency,
+            // .NET's coverage pass runs on every host and tells how busy they are; the others' runs in one process.
+            AddWhenIdle = component is not ("csharp" or "fsharp"),
+            Cache = cache,
+            InScope = inScope,
+            OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
+            Completion = completion,
+        };
 
         /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
         internal bool TimeoutGiven { get; init; }

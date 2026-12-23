@@ -203,6 +203,36 @@ public sealed class RunOptionsTests : IDisposable
         Assert.False(options.TimeoutGiven);
     }
 
+    [Theory]
+    [InlineData("csharp", false, 1000)]
+    [InlineData("fsharp", false, 1000)]
+    [InlineData("js", true, null)]
+    [InlineData("python", true, 1000)]
+    public void A_run_adds_what_it_learned_to_the_schedulers_options(string component, bool addWhenIdle, int? max)
+    {
+        CliApp.RunOptions options = CliApp.ParseRunOptions(
+            CommandLine.Parse([
+                "--timeout-factor", "2.5", "--hit-limit-factor", "6", "--loop-detection", "hit-limit", "--max-mutants", "7", "--time-budget", "2m", "--test-stages", "9",
+                "--ignore-static", "--confirm-kills"]),
+            new MutateConfig(), _box.Root, out _, defaultConcurrency: 7, autoMaxConcurrency: 1000, _box.Host)!;
+        ResultCache cache = ResultCache.Empty();
+        var completion = new RunCompletion();
+        Func<Mutant, IReadOnlyList<TestCoverage>, bool> inScope = (_, _) => true;
+
+        SchedulerOptions run = options.ForRun(threadedTests: true, cache, inScope, "main", completion, component);
+
+        Assert.Equal((7, max ?? Environment.ProcessorCount, addWhenIdle), (run.Concurrency, run.MaxConcurrency, run.AddWhenIdle));
+        Assert.Equal((2.5, TimeSpan.FromSeconds(30), 6.0, LoopDetection.HitLimit), (run.TimeoutFactor, run.TimeoutBase, run.HitLimitFactor, run.LoopDetection));
+        Assert.Equal((7, TimeSpan.FromMinutes(2), true, 2, 9), (run.MaxMutants, run.TimeBudget, run.IgnoreStatic, run.ConfirmKills, run.MaxTestStages));
+        Assert.Equal("Not changed since main, and no earlier result applies.", run.OutOfScopeReason);
+        Assert.Same(cache, run.Cache);
+        Assert.Same(inScope, run.InScope);
+        Assert.Same(completion, run.Completion);
+        Assert.Same(options.Scheduler.Timings, run.Timings);
+        Assert.NotNull(run.Timings);
+        Assert.Equal(TimeSpan.FromSeconds(5), options.ForRun(threadedTests: false, null, null, null, completion, component).TimeoutBase);
+    }
+
     [Fact]
     public void Every_reporter_is_known()
     {
