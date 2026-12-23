@@ -10,11 +10,24 @@ namespace MutateNet.CSharp.Tests;
 /// </summary>
 internal static class RunnerIsolation
 {
+    private static string? s_controlFile;
+
+    /// <summary>Attaches a copy of the mutated project that a test loads on its own to the runner's page, when there is one.</summary>
+    public static void Attach(Assembly assembly)
+    {
+        if (s_controlFile is not null && assembly.GetType("MutateNet.Runtime.MutantControl") is { } control)
+        {
+            control.GetMethod("AttachControlFile")!.Invoke(null, [s_controlFile]);
+        }
+    }
+
     [ModuleInitializer]
     internal static void Detach()
     {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable(Mtp.ControlPage.EnvironmentVariable)))
+        s_controlFile = Environment.GetEnvironmentVariable(Mtp.ControlPage.EnvironmentVariable);
+        if (string.IsNullOrEmpty(s_controlFile))
         {
+            s_controlFile = null;
             return;
         }
 
