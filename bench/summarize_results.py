@@ -44,8 +44,9 @@ def markdown(rows):
         c = sorted(runs, key=lambda r: r["wallMs"])[len(runs) // 2]["counts"]
         killed, survived, uncovered = (c.get(key, 0) for key in ("killed", "survived", "noCoverage"))
         total = killed + survived + uncovered
+        score = f"{killed / total:.1%}" if total else "did not finish"
         apart = " | ".join(f"{c[key]:,}" if key in c else "" for key in ("timeout", "hitLimit", "compileError", "runtimeError"))
-        print(f"| {name} | {len(runs)} | {total:,} | {killed:,} | {survived:,} | {uncovered:,} | {killed / total:.1%} | {apart} "
+        print(f"| {name} | {len(runs)} | {total:,} | {killed:,} | {survived:,} | {uncovered:,} | {score} | {apart} "
               f"| {med(lambda r: r['wallMs']) / 1000:,.1f} s | {med(lambda r: r['cpuMs']) / 1000:,.0f} s | {med(lambda r: r['peakRssMb']) / 1024:.2f} GB |")
 
 

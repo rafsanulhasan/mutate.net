@@ -240,6 +240,25 @@ Whole runs on the same machine (Intel i7-11700K, Windows 11), median of 5 runs, 
 | Rust, rust-calculator sample | 2.2 s | cargo-mutants 27.1.0 (`-j 8`): 22.2 s |
 | Go, go-udiff | 88.2 s | Gremlins 0.9.2: 812.2 s (one run) |
 
+The [two samples](https://github.com/rafsanulhasan/mutate.net/tree/main/samples), a Calculator and a Bank with unit and integration
+tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered):
+
+| Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C# | Stryker.NET 5.2.0 | 23.4 s | 4 min 20 s | **11.1×** | 562 | 357 | 98.0% | 97.5% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 87.3 s | 38.4 s | **0.4×** | 652 | 616 | 95.6% | 95.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 6.2 s | 2 min 20 s | **22.7×** | 379 | 373 | 96.8% | 96.8% |
+| Calculator, Go | Gremlins 0.9.2 | 0.7 s | 36.0 s | **53.5×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Python | mutmut 3.10.0 | 10.4 s | 52.8 s | **5.1×** | 794 | 745 | 95.0% | 94.9% |
+| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 20 s | 18 min 40 s | **8.0×** | 3,457 | 2,550 | 86.4% | 75.6% |
+| Bank, Rust | cargo-mutants 27.1.0 | 4 min 21 s | 17 min 24 s | **4.0×** | 2,204 | 2,017 | 79.8% | 80.7% |
+| Bank, Go | Gremlins 0.9.2 | 3 min 29 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Python | mutmut 3.10.0 | 15 min 28 s | 5 min 47 s | **0.4×** | 9,176 | 8,247 | 84.8% | 85.4% |
+| Bank, React module | StrykerJS 10.2.0 | 6 min 27 s | 2 min 34 s | **0.4×** | 448 | 368 | 86.2% | 88.6% |
+
+Outside .NET, set `--concurrency` when your tests wait for a database or a network: with 8, the Bank takes 74 s in Rust and 249 s
+in Python.
+
 Results differ by machine and project. On a 4 vCPU Linux container preview7 is 5.3× as
 fast as Stryker.NET on a banking-style project with 368 tests and 3.9× on Mutate.Core; next to StrykerJS it is level on
 Vitest and 2.3× as fast on Jest. All numbers, the method and the Linux runs are in the
