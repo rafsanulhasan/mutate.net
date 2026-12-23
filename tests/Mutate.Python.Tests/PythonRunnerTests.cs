@@ -195,11 +195,11 @@ public sealed class PythonRunnerTests : IDisposable
         MutantRunResult after = await runner.RunMutantAsync(minus.Id, ["tests/test_core.py::test_add"], TimeSpan.FromSeconds(60), freshHost: false, hitLimit: 1000, token);
         MutantRunResult fresh = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: true, hitLimit: 1000, token);
 
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
         Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
         Assert.Equal(MutantStatus.Killed, after.Status);
-        Assert.Equal(MutantStatus.Timeout, fresh.Status);
+        Assert.Equal(MutantStatus.HitLimit, fresh.Status);
         Assert.StartsWith("Hit limit reached", fresh.Reason, StringComparison.Ordinal);
         // The worker that stopped the loop ran the next mutant too (only the fresh run started a process).
         Assert.Equal(started + 1 + (mode == PythonCoverageMode.Switch ? 1 : 0), runner.ProcessesStarted);
@@ -224,6 +224,95 @@ public sealed class PythonRunnerTests : IDisposable
         Assert.Contains(limit.Id, coverage.StaticMutantIds);
         MutantRunResult run = await runner.RunMutantAsync(limit.Id, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(60), freshHost: false, token);
         Assert.Equal(MutantStatus.Killed, run.Status);
+    }
+
+    [Theory]
+    [InlineData(PythonCoverageMode.Switch)]
+    [InlineData(PythonCoverageMode.Monitoring)]
+    public async Task An_endless_loop_on_import_stops_at_its_hit_limit(PythonCoverageMode mode)
+    {
+        string project = Path.Combine(_output, "project");
+        Directory.CreateDirectory(Path.Combine(project, "tests"));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(project, "pyproject.toml"), "[project]\nname = \"table\"\n\n[tool.pytest.ini_options]\npythonpath = [\".\"]\n", token);
+        await File.WriteAllTextAsync(Path.Combine(project, "table.py"), "def count(n):\n    i = 0\n    while i < n:\n        i += 1\n    return i\n\n\nSIZE = count(20)\n", token);
+        await File.WriteAllTextAsync(Path.Combine(project, "tests", "test_table.py"), "from table import SIZE\n\n\ndef test_size():\n    assert SIZE == 20\n", token);
+        (PythonLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        await using PythonTestRunner runner = Runner(module, mode);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        Mutant endless = result.Mutants.First(m => m.ReplacementText == "i -= 1");
+        int index = coverage.StaticMutantIds.ToList().IndexOf(endless.Id);
+        Assert.NotEqual(-1, index);
+        Assert.Equal(20, coverage.StaticHitCounts![index]);
+
+        MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromMinutes(1), freshHost: true, hitLimit: 2000, token);
+
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
+        Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+        Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+    }
+
+    [Fact]
+    public async Task An_await_that_never_completes_and_a_deadlock_end_at_the_time_limit()
+    {
+        string project = Path.Combine(_output, "project");
+        Directory.CreateDirectory(Path.Combine(project, "tests"));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(project, "pyproject.toml"), "[project]\nname = \"gate\"\n\n[tool.pytest.ini_options]\npythonpath = [\".\"]\n", token);
+        await File.WriteAllTextAsync(Path.Combine(project, "gate.py"), """
+            import asyncio
+            import threading
+
+
+            async def wait(done):
+                event = asyncio.Event()
+                if done > 0:
+                    event.set()
+                await event.wait()
+                return 1
+
+
+            def enter(free):
+                gate = threading.Semaphore(free + 1)
+                gate.acquire()
+                return 1
+
+
+            def add(a, b):
+                return a + b
+            """, token);
+        await File.WriteAllTextAsync(Path.Combine(project, "tests", "test_gate.py"), """
+            import asyncio
+
+            import gate
+
+
+            def test_wait():
+                assert asyncio.run(gate.wait(1)) == 1
+
+
+            def test_enter():
+                assert gate.enter(1) == 1
+
+
+            def test_add():
+                assert gate.add(1, 2) == 3
+            """, token);
+        (PythonLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        await using PythonTestRunner runner = Runner(module);
+        await runner.RunCoveragePassAsync(token);
+
+        MutantRunResult awaits = await RunAsync("done > 0", "done <= 0", "test_wait", 3);
+        MutantRunResult waits = await RunAsync("free + 1", "free - 1", "test_enter", 3);
+        MutantRunResult next = await RunAsync("a + b", "a - b", "test_add", 60);
+
+        Assert.Equal((MutantStatus.Timeout, null), (awaits.Status, awaits.Reason));
+        Assert.Equal((MutantStatus.Timeout, null), (waits.Status, waits.Reason));
+        Assert.Equal(MutantStatus.Killed, next.Status);
+
+        Task<MutantRunResult> RunAsync(string original, string replacement, string test, int seconds) => runner.RunMutantAsync(
+            result.Mutants.First(m => m.OriginalText == original && m.ReplacementText == replacement).Id, [$"tests/test_gate.py::{test}"], TimeSpan.FromSeconds(seconds), freshHost: false, hitLimit: 1000, token);
     }
 
     [Fact]

@@ -59,12 +59,14 @@ public sealed partial class ToonAndPdfReportTests
               total: 2
               killed: 1
               survived: 1
-              timeout: 0
               noCoverage: 0
+              pending: 0
+            notCounted:
+              timeout: 0
+              hitLimit: 0
               compileError: 0
               runtimeError: 0
               ignored: 0
-              pending: 0
             equivalentFiltered: 0
             projects[1]:
               - name: Calc

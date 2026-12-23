@@ -59,7 +59,7 @@ public sealed class ProcessRunnerTests
 
         Assert.Equal((MutantStatus.Killed, "test/values.test.ts"), (killed.Status, killed.KillingTestId));
         Assert.Equal(MutantStatus.Survived, survived.Status);
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
     }
 
@@ -106,6 +106,82 @@ public sealed class ProcessRunnerTests
         Assert.NotNull(test.Fingerprint);
         Assert.Equal(MutantStatus.Killed, killed.Status);
         Assert.Equal(MutantStatus.Survived, survived.Status);
+    }
+
+    [Fact]
+    public async Task A_command_stops_an_endless_loop_at_its_hit_limit()
+    {
+        const string Command = "node --import tsx --test test/calc.test.ts";
+        (MutationBuildResult result, JavaScriptTestRunner runner) = await StartAsync(o => new JavaScriptTestRunnerOptions
+        {
+            Engine = o.Engine,
+            ProjectDirectory = o.ProjectDirectory,
+            Concurrency = 1,
+            Runner = JavaScriptTestRunnerOptions.CommandRunner,
+            Command = Command,
+        });
+        await using JavaScriptTestRunner disposed = runner;
+        CancellationToken token = TestContext.Current.CancellationToken;
+        TestCoverage test = Assert.Single((await runner.RunCoveragePassAsync(token)).Tests);
+        Assert.Equal(test.CoveredMutantIds.Count, test.HitCounts!.Count);
+
+        MutantRunResult loop = await runner.RunMutantAsync(Mutant(result, "i++", "i--"), [test.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
+        MutantRunResult next = await runner.RunMutantAsync(Mutant(result, "a + b", "a - b"), [test.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
+
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
+        Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+        Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+        Assert.Equal((MutantStatus.Killed, 1), (next.Status, runner.ProcessesStarted));
+    }
+
+    [Fact]
+    public async Task A_command_that_goes_on_after_the_hit_limit_is_stopped()
+    {
+        (MutationBuildResult result, JavaScriptTestRunner runner) = await StartAsync(o => new JavaScriptTestRunnerOptions
+        {
+            Engine = o.Engine,
+            ProjectDirectory = o.ProjectDirectory,
+            Concurrency = 1,
+            Runner = JavaScriptTestRunnerOptions.CommandRunner,
+            // Failing tests are followed by a minute of something else.
+            Command = "node --import tsx --test test/calc.test.ts || node -e \"setTimeout(Object, 60000)\"",
+        });
+        await using JavaScriptTestRunner disposed = runner;
+        CancellationToken token = TestContext.Current.CancellationToken;
+        TestCoverage test = Assert.Single((await runner.RunCoveragePassAsync(token)).Tests);
+
+        for (int run = 0; run < 2; run++)
+        {
+            MutantRunResult loop = await runner.RunMutantAsync(Mutant(result, "i++", "i--"), [test.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
+
+            Assert.Equal(MutantStatus.HitLimit, loop.Status);
+            Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
+            Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
+        }
+
+        // Each run left a process that had to be replaced.
+        Assert.Equal(2, runner.ProcessesStarted);
+    }
+
+    [Fact]
+    public async Task A_command_that_waits_forever_ends_at_the_time_limit()
+    {
+        (MutationBuildResult _, JavaScriptTestRunner runner) = await StartAsync(o => new JavaScriptTestRunnerOptions
+        {
+            Engine = o.Engine,
+            ProjectDirectory = o.ProjectDirectory,
+            Concurrency = 1,
+            Runner = JavaScriptTestRunnerOptions.CommandRunner,
+            // Stands for an await that never completes with the mutant active.
+            Command = "node -e \"process.env.MUTATE_ACTIVE_MUTANT > 0 && setInterval(Object, 1000)\"",
+        });
+        await using JavaScriptTestRunner disposed = runner;
+        CancellationToken token = TestContext.Current.CancellationToken;
+        TestCoverage test = Assert.Single((await runner.RunCoveragePassAsync(token)).Tests);
+
+        MutantRunResult waits = await runner.RunMutantAsync(1, [test.TestId], TimeSpan.FromSeconds(3), freshHost: false, hitLimit: 1000, token);
+
+        Assert.Equal((MutantStatus.Timeout, null), (waits.Status, waits.Reason));
     }
 
     [Fact]

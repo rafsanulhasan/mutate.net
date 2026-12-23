@@ -44,7 +44,7 @@ public sealed class MutantSchedulerTests
             if (Loops.Contains(mutantId))
             {
                 return Task.FromResult(hitLimit > 0
-                    ? new MutantRunResult(MutantStatus.Timeout, null, TimeSpan.FromMilliseconds(3), MutantRunResult.HitLimitReason(hitLimit))
+                    ? new MutantRunResult(MutantStatus.HitLimit, null, TimeSpan.FromMilliseconds(3), MutantRunResult.HitLimitReason(hitLimit))
                     : new MutantRunResult(MutantStatus.Timeout, null, timeout));
             }
 
@@ -224,7 +224,7 @@ public sealed class MutantSchedulerTests
     }
 
     [Fact]
-    public async Task A_mutant_stopped_by_its_hit_limit_is_a_timeout_that_says_why()
+    public async Task A_mutant_stopped_by_its_hit_limit_has_its_own_status_and_says_why()
     {
         Mutant[] mutants = [M(1)];
         var runner = new FakeRunner(new CoverageResult([T("a", 10, 1) with { HitCounts = [3] }], []), []);
@@ -232,7 +232,7 @@ public sealed class MutantSchedulerTests
 
         await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(MutantStatus.Timeout, mutants[0].Status);
+        Assert.Equal(MutantStatus.HitLimit, mutants[0].Status);
         Assert.StartsWith("Hit limit reached", mutants[0].StatusReason, StringComparison.Ordinal);
         Assert.Contains("1000", mutants[0].StatusReason, StringComparison.Ordinal);
     }

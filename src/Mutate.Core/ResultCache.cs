@@ -106,7 +106,14 @@ public sealed class ResultCache
                 foreach (JsonElement m in mutants.EnumerateArray())
                 {
                     string? reason = m.TryGetProperty("reason", out JsonElement r) ? r.GetString() : null;
-                    if (!Enum.TryParse(m.GetProperty("status").GetString(), ignoreCase: false, out MutantStatus status) || !Cacheable(status, reason))
+                    bool known = Enum.TryParse(m.GetProperty("status").GetString(), ignoreCase: false, out MutantStatus status);
+                    if (status == MutantStatus.Timeout && MutantRunResult.IsHitLimitReason(reason))
+                    {
+                        // Written before a hit limit was an outcome of its own.
+                        status = MutantStatus.HitLimit;
+                    }
+
+                    if (!known || !Cacheable(status))
                     {
                         continue;
                     }
@@ -281,7 +288,7 @@ public sealed class ResultCache
 
     /// <summary>
     /// Returns the earlier verdict for <paramref name="mutant"/> if it still holds for these covering tests, with
-    /// the status reason it had (set for a hit-limit timeout).
+    /// the status reason it had (set for a hit limit).
     /// </summary>
     public bool TryReuse(Mutant mutant, IReadOnlyList<TestCoverage> covering, out MutantStatus status, out string? killingTest, out string? reason)
     {
@@ -326,14 +333,14 @@ public sealed class ResultCache
     }
 
     /// <summary>
-    /// Records a fresh verdict. Kills, survivors and hit-limit timeouts (an endless loop, found by counting, not by
-    /// the clock) are kept; timeouts by the clock and runtime errors depend on the machine and run again.
+    /// Records a fresh verdict. Kills, survivors and hit limits (an endless loop, found by counting, not by
+    /// the clock) are kept; timeouts and runtime errors depend on the machine and run again.
     /// </summary>
     public void Record(Mutant mutant, IReadOnlyList<TestCoverage> covering)
     {
         ArgumentNullException.ThrowIfNull(mutant);
         ArgumentNullException.ThrowIfNull(covering);
-        if (!Cacheable(mutant.Status, mutant.StatusReason) || covering.Any(t => t.Fingerprint is null))
+        if (!Cacheable(mutant.Status) || covering.Any(t => t.Fingerprint is null))
         {
             lock (_lock)
             {
@@ -351,7 +358,7 @@ public sealed class ResultCache
             mutant.KillingTest,
             [.. covering.Select(t => new CachedTest(t.DisplayName, t.Fingerprint!)).DistinctBy(t => t.Name, StringComparer.Ordinal).OrderBy(t => t.Name, StringComparer.Ordinal)])
         {
-            Reason = mutant.Status == MutantStatus.Timeout ? mutant.StatusReason : null,
+            Reason = mutant.Status == MutantStatus.HitLimit ? mutant.StatusReason : null,
             Fresh = true,
         };
         lock (_lock)
@@ -389,13 +396,12 @@ public sealed class ResultCache
 
     private static string Portable(string path) => path.Replace('\\', '/');
 
-    private static bool Cacheable(MutantStatus status, string? reason) =>
-        status is MutantStatus.Killed or MutantStatus.Survived
-        || (status == MutantStatus.Timeout && MutantRunResult.IsHitLimitReason(reason));
+    private static bool Cacheable(MutantStatus status) =>
+        status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.HitLimit;
 
     private sealed record Entry(MutantKey Key, string File, string Mutator, MutantStatus Status, string? KillingTest, IReadOnlyList<CachedTest> Tests)
     {
-        /// <summary>The status reason of a hit-limit timeout.</summary>
+        /// <summary>The status reason of a hit limit.</summary>
         public string? Reason { get; init; }
 
         /// <summary>Written or confirmed by this run, so its test fingerprints are current.</summary>

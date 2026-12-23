@@ -120,7 +120,7 @@ public sealed class GoRunnerTests : IDisposable
         MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
         MutantRunResult unlimited = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromSeconds(3), freshHost: false, hitLimit: 0, token);
 
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
         Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
         Assert.Equal(MutantStatus.Timeout, unlimited.Status);
@@ -151,6 +151,26 @@ public sealed class GoRunnerTests : IDisposable
         Mutant failed = Assert.Single(result.Mutants, m => m.Status == MutantStatus.CompileError);
         Assert.Equal("x / 0", failed.ReplacementText);
         Assert.Contains("division by zero", failed.StatusReason, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_mutant_that_waits_forever_ends_at_the_time_limit()
+    {
+        string module = Path.Combine(_output, "gate");
+        Directory.CreateDirectory(module);
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(module, "go.mod"), "module example.com/gate\n\ngo 1.24\n", token);
+        // The ticker's goroutine keeps Go's own deadlock detector quiet.
+        await File.WriteAllTextAsync(Path.Combine(module, "gate.go"), "package gate\n\nimport \"time\"\n\nfunc Enter(free int) int {\n\tgo func() {\n\t\tfor {\n\t\t\ttime.Sleep(time.Second)\n\t\t}\n\t}()\n\tgate := make(chan int, 2)\n\tif free > 0 {\n\t\tgate <- free\n\t}\n\treturn <-gate\n}\n", token);
+        await File.WriteAllTextAsync(Path.Combine(module, "gate_test.go"), "package gate\n\nimport \"testing\"\n\nfunc TestEnter(t *testing.T) {\n\tif Enter(1) != 1 {\n\t\tt.Fatal(\"wrong\")\n\t}\n}\n", token);
+        (GoLanguageModule built, MutationBuildResult result) = await BuildAsync(module);
+        await using GoTestRunner runner = Runner(built);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        Mutant closed = result.Mutants.First(m => m.OriginalText == "free > 0" && m.ReplacementText == "free <= 0");
+
+        MutantRunResult waits = await runner.RunMutantAsync(closed.Id, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(3), freshHost: false, hitLimit: 1000, token);
+
+        Assert.Equal((MutantStatus.Timeout, null), (waits.Status, waits.Reason));
     }
 
     [Fact]

@@ -142,7 +142,7 @@ public sealed class IncrementalFileTests(ITestOutputHelper log) : IDisposable
             .ToList();
         string Status(JsonElement m) => m.GetProperty("status").GetString()!;
         bool Cacheable(JsonElement m) => Status(m) is "Killed" or "Survived"
-            || (Status(m) == "Timeout" && m.TryGetProperty("statusReason", out JsonElement r) && r.GetString()!.StartsWith("Hit limit", StringComparison.Ordinal));
+            || Status(m) == "HitLimit";
         return new Report(
             mutants.Count(m => m.Mutant.GetProperty("reused").GetBoolean()),
             mutants.Count(m => Cacheable(m.Mutant)),

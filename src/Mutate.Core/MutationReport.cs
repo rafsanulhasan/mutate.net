@@ -27,7 +27,7 @@ public sealed class MutationReport
     /// <summary>Counts and scores over every project.</summary>
     public required MutationScore Score { get; init; }
 
-    /// <summary>Each outcome as a percentage of all mutants, with the two scores. Null in reports from before 1.0.0-preview5.</summary>
+    /// <summary>Each outcome that counts as a percentage of the mutants, with the two scores. Null in reports from before 1.0.0-preview5.</summary>
     public ReportPercentages? Percentages { get; init; }
 
     /// <summary>The score thresholds the run used and how the score fared. Null in reports from before 1.0.0-preview5.</summary>
@@ -138,17 +138,14 @@ public sealed record ReportPhase(string Name, double Milliseconds)
 }
 
 /// <summary>
-/// Each outcome as a percentage of all mutants (they add up to 100), rounded to two decimals, and the two scores:
-/// <see cref="MutationScore.Score"/> (detected over valid mutants) and <see cref="MutationScore.CoveredScore"/>.
+/// Each outcome that counts as a percentage of <see cref="MutationScore.Total"/> (they add up to 100), rounded to two
+/// decimals, and the two scores: <see cref="MutationScore.Score"/> and <see cref="MutationScore.CoveredScore"/>.
+/// Timeouts, hit limits, compile errors, runtime errors and ignored mutants have only their counts, in the score.
 /// </summary>
 public sealed record ReportPercentages(
     double Killed,
     double Survived,
-    double Timeout,
     double NoCoverage,
-    double CompileError,
-    double RuntimeError,
-    double Ignored,
     double Pending,
     double? MutationScore,
     double? CoveredScore)
@@ -157,11 +154,7 @@ public sealed record ReportPercentages(
     public static ReportPercentages From(MutationScore score) => new(
         Round(score.PercentOfTotal(score.Killed)),
         Round(score.PercentOfTotal(score.Survived)),
-        Round(score.PercentOfTotal(score.Timeout)),
         Round(score.PercentOfTotal(score.NoCoverage)),
-        Round(score.PercentOfTotal(score.CompileError)),
-        Round(score.PercentOfTotal(score.RuntimeError)),
-        Round(score.PercentOfTotal(score.Ignored)),
         Round(score.PercentOfTotal(score.Pending)),
         score.Score is { } s ? Round(s) : null,
         score.CoveredScore is { } c ? Round(c) : null);

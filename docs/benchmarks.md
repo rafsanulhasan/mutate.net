@@ -44,6 +44,15 @@ tools are the useful part.
 
 Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores / 16 threads), 80 GB RAM, Microsoft Windows 11 Pro 10.0.26300.0; .NET SDK 11.0.101, Node.js v24.11.1, rustc 1.100.1 (20ddd0171 2026-11-25). Median of 5 runs after one warm-up run.
 
+## How mutants are counted
+
+- **Mutants are the ones a test could judge:** killed, survived and not covered. Timeouts, hit limits and compile errors do
+  not count as mutants and are shown on their own. A kill is never a timeout.
+- **Hit limit and timeout differ:** a hit limit is an endless loop, stopped because its code ran far more often than in the
+  coverage pass. A timeout is a test that ran past its time limit, such as a deadlock or an await that never completes.
+- **The runs on this page are from before hit limits had a count of their own,** so their Timeouts hold both. In the older
+  tables without a Timeouts column, "Mutants" is every mutant the tool made, timeouts and compile errors included.
+
 ## 1.0.0-preview7, every feature together
 
 Measured on 2026-12-22 with a Release package of the local preview7 code with every feature merged (commit 46b58b8, not
@@ -51,63 +60,65 @@ published yet), next to preview6 from NuGet, Stryker.NET 5.2.0 and StrykerJS 10.
 (4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24.0), one run at a time, from clean build output and without cached
 results, through `bench/measure_run.py`. Times are medians of the runs in the Runs column. The small projects had a warm-up
 run first; Mutate.Core, Bank and the command runner did not.
+"Mutants tested" is Killed + Survived. Timeouts and compile errors do not count as mutants, so they have columns of their
+own. These builds still reported a hit limit as a timeout, so Timeouts holds both.
 **This is not the test machine above,** so compare these rows only with each other. The sections further down that belong to
 one preview7 feature were measured while it was built, on other containers; where they differ, these numbers are the newer ones.
 
 ### C# and F#
 
-| Project | Tool | Runs | Mutants tested | Killed or timed out | Wall time | CPU time | Peak memory | vs Stryker.NET |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Bank.Application, 368 tests | **mutate.net 1.0.0-preview7** | 3 | 3,235 | 2,443 | **183.4 s** | 288.8 s | 3.84 GB | **5.3×** |
-| Bank.Application, 368 tests | mutate.net 1.0.0-preview6 | 3 | 3,235 | 2,443 | 174.1 s | 285.2 s | 4.17 GB | 5.6× |
-| Bank.Application, 368 tests | Stryker.NET 5.2.0, MTP runner, `--mutation-level Complete` | 1 | 2,411 | 1,526 | 974.4 s | 266.2 s | 1.31 GB |  |
-| Mutate.Core | **mutate.net 1.0.0-preview7** | 3 | 3,419 | 2,328 | **73.1 s** | 210.7 s | 2.96 GB | **3.9×** |
-| Mutate.Core | mutate.net 1.0.0-preview6 | 2 | 3,419 | 2,328 | 84.0 s | 227.3 s | 3.38 GB | 3.4× |
-| Mutate.Core | Stryker.NET 5.2.0, MTP runner | 1 | 2,462 | 1,502 | 281.7 s | 483.3 s | 6.38 GB |  |
-| Calculator, 7 tests | **mutate.net 1.0.0-preview7** | 5 | 30 | 24 | **5.4 s** | 8.5 s | 613 MB | **2.0×** |
-| Calculator, 7 tests | mutate.net 1.0.0-preview6 | 5 | 30 | 24 | 5.6 s | 8.8 s | 615 MB | 2.0× |
-| Calculator, 7 tests | Stryker.NET 5.2.0, MTP runner | 5 | 18 | 13 | 10.9 s | 12.9 s | 378 MB |  |
-| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | **mutate.net 1.0.0-preview7** | 5 | 24 | 23 | **5.6 s** | 8.2 s | 642 MB | **2.6×** |
-| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | Stryker.NET 5.2.0, VSTest runner | 5 | 18 | 17 | 14.5 s | 24.0 s | 600 MB |  |
-| TUnit/Orders, 14 tests | **mutate.net 1.0.0-preview7** | 5 | 41 | 37 | **7.1 s** | 16.5 s | 843 MB | **1.5×** |
-| TUnit/Orders, 14 tests | mutate.net 1.0.0-preview6 | 1 | fails |  |  |  |  |  |
-| TUnit/Orders, 14 tests | Stryker.NET 5.2.0, MTP runner | 5 | 31 | 26 | 10.7 s | 13.7 s | 390 MB |  |
-| Blazor/Shop.Components, 7 bUnit tests | **mutate.net 1.0.0-preview7** | 5 | 138 | 88 | **6.4 s** | 11.5 s | 932 MB | **1.9×** |
-| Blazor/Shop.Components, 7 bUnit tests | mutate.net 1.0.0-preview6 | 5 | 40 | 25 | 6.8 s | 10.9 s | 739 MB | 1.8× |
-| Blazor/Shop.Components, 7 bUnit tests | Stryker.NET 5.2.0, MTP runner | 5 | 30 | 19 | 12.3 s | 15.0 s | 507 MB |  |
-| PropertyBased, 10 CsCheck tests | **mutate.net 1.0.0-preview7** | 5 | 108 | 91 | **15.5 s** | 44.9 s | 1.03 GB | **0.9×** |
-| PropertyBased, 10 CsCheck tests | Stryker.NET 5.2.0, MTP runner | 5 | 39 | 33 | 14.0 s | 22.6 s | 440 MB |  |
-| PropertyBased, 6 FsCheck properties | **mutate.net 1.0.0-preview7** | 5 | 45 | 39 | **5.6 s** | 9.5 s | 722 MB | **1.8×** |
-| PropertyBased, 6 FsCheck properties | Stryker.NET 5.2.0, MTP runner | 5 | 19 | 17 | 10.0 s | 12.4 s | 406 MB |  |
-| Architecture/Shop, 11 tests | **mutate.net 1.0.0-preview7** | 5 | 28 | 18 | **9.9 s** | 23.0 s | 826 MB | **1.1×** |
-| Architecture/Shop, 11 tests | Stryker.NET 5.2.0, MTP runner, `--mutation-level Complete` | 5 | 10 | 8 | 10.8 s | 12.2 s | 396 MB |  |
-| fsharp-calculator (F#) | **mutate.net 1.0.0-preview7** | 5 | 77 | 54 | **7.4 s** | 8.1 s | 688 MB |  |
-| fsharp-calculator (F#) | mutate.net 1.0.0-preview6 | 5 | 57 | 39 | 7.6 s | 11.0 s | 848 MB |  |
+| Project | Tool | Runs | Mutants tested | Killed | Survived | Timeouts | Compile errors | Wall time | CPU time | Peak memory | vs Stryker.NET |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bank.Application, 368 tests | **mutate.net 1.0.0-preview7** | 3 | 3,219 | 2,427 | 792 | 16 | 0 | **183.4 s** | 288.8 s | 3.84 GB | **5.3×** |
+| Bank.Application, 368 tests | mutate.net 1.0.0-preview6 | 3 | 3,219 | 2,427 | 792 | 16 | 0 | 174.1 s | 285.2 s | 4.17 GB | 5.6× |
+| Bank.Application, 368 tests | Stryker.NET 5.2.0, MTP runner, `--mutation-level Complete` | 1 | 2,411 | 1,526 | 885 | 0 | 42 | 974.4 s | 266.2 s | 1.31 GB |  |
+| Mutate.Core | **mutate.net 1.0.0-preview7** | 3 | 3,369 | 2,278 | 1,091 | 50 | 18 | **73.1 s** | 210.7 s | 2.96 GB | **3.9×** |
+| Mutate.Core | mutate.net 1.0.0-preview6 | 2 | 3,369 | 2,278 | 1,091 | 50 | 18 | 84.0 s | 227.3 s | 3.38 GB | 3.4× |
+| Mutate.Core | Stryker.NET 5.2.0, MTP runner | 1 | 2,442 | 1,482 | 960 | 20 | 440 | 281.7 s | 483.3 s | 6.38 GB |  |
+| Calculator, 7 tests | **mutate.net 1.0.0-preview7** | 5 | 28 | 22 | 6 | 2 | 2 | **5.4 s** | 8.5 s | 613 MB | **2.0×** |
+| Calculator, 7 tests | mutate.net 1.0.0-preview6 | 5 | 28 | 22 | 6 | 2 | 2 | 5.6 s | 8.8 s | 615 MB | 2.0× |
+| Calculator, 7 tests | Stryker.NET 5.2.0, MTP runner | 5 | 18 | 13 | 5 | 0 | 1 | 10.9 s | 12.9 s | 378 MB |  |
+| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | **mutate.net 1.0.0-preview7** | 5 | 22 | 21 | 1 | 2 | 0 | **5.6 s** | 8.2 s | 642 MB | **2.6×** |
+| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | Stryker.NET 5.2.0, VSTest runner | 5 | 18 | 17 | 1 | 0 | 0 | 14.5 s | 24.0 s | 600 MB |  |
+| TUnit/Orders, 14 tests | **mutate.net 1.0.0-preview7** | 5 | 39 | 35 | 4 | 2 | 0 | **7.1 s** | 16.5 s | 843 MB | **1.5×** |
+| TUnit/Orders, 14 tests | mutate.net 1.0.0-preview6 | 1 | fails |  |  |  |  |  |  |  |  |
+| TUnit/Orders, 14 tests | Stryker.NET 5.2.0, MTP runner | 5 | 31 | 26 | 5 | 0 | 0 | 10.7 s | 13.7 s | 390 MB |  |
+| Blazor/Shop.Components, 7 bUnit tests | **mutate.net 1.0.0-preview7** | 5 | 138 | 88 | 50 | 0 | 0 | **6.4 s** | 11.5 s | 932 MB | **1.9×** |
+| Blazor/Shop.Components, 7 bUnit tests | mutate.net 1.0.0-preview6 | 5 | 40 | 25 | 15 | 0 | 0 | 6.8 s | 10.9 s | 739 MB | 1.8× |
+| Blazor/Shop.Components, 7 bUnit tests | Stryker.NET 5.2.0, MTP runner | 5 | 30 | 19 | 11 | 0 | 0 | 12.3 s | 15.0 s | 507 MB |  |
+| PropertyBased, 10 CsCheck tests | **mutate.net 1.0.0-preview7** | 5 | 107 | 90 | 17 | 1 | 0 | **15.5 s** | 44.9 s | 1.03 GB | **0.9×** |
+| PropertyBased, 10 CsCheck tests | Stryker.NET 5.2.0, MTP runner | 5 | 39 | 33 | 6 | 0 | 1 | 14.0 s | 22.6 s | 440 MB |  |
+| PropertyBased, 6 FsCheck properties | **mutate.net 1.0.0-preview7** | 5 | 45 | 39 | 6 | 0 | 0 | **5.6 s** | 9.5 s | 722 MB | **1.8×** |
+| PropertyBased, 6 FsCheck properties | Stryker.NET 5.2.0, MTP runner | 5 | 19 | 17 | 2 | 0 | 1 | 10.0 s | 12.4 s | 406 MB |  |
+| Architecture/Shop, 11 tests | **mutate.net 1.0.0-preview7** | 5 | 28 | 18 | 10 | 0 | 0 | **9.9 s** | 23.0 s | 826 MB | **1.1×** |
+| Architecture/Shop, 11 tests | Stryker.NET 5.2.0, MTP runner, `--mutation-level Complete` | 5 | 10 | 8 | 2 | 0 | 1 | 10.8 s | 12.2 s | 396 MB |  |
+| fsharp-calculator (F#) | **mutate.net 1.0.0-preview7** | 5 | 77 | 54 | 23 | 0 | 0 | **7.4 s** | 8.1 s | 688 MB |  |
+| fsharp-calculator (F#) | mutate.net 1.0.0-preview6 | 5 | 57 | 39 | 18 | 0 | 1 | 7.6 s | 11.0 s | 848 MB |  |
 
 ### JavaScript/TypeScript
 
 The same TypeScript calculator with 7 tests for every runner.
 
-| Test runner | Tool | Runs | Mutants tested | Killed or timed out | Wall time | CPU time | Peak memory | vs StrykerJS |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Vitest 5 | **mutate.net 1.0.0-preview7** | 5 | 36 | 30 | **3.09 s** | 6.2 s | 513 MB | **1.0×** |
-| Vitest 5 | mutate.net 1.0.0-preview6 | 5 | 36 | 30 | 2.89 s | 5.8 s | 512 MB | 1.1× |
-| Vitest 5 | StrykerJS 10.2.0 | 5 | 37 | 29 | 3.12 s | 7.8 s | 759 MB |  |
-| Jest 30 | **mutate.net 1.0.0-preview7** | 5 | 36 | 30 | **2.87 s** | 6.4 s | 649 MB | **2.3×** |
-| Jest 30 | mutate.net 1.0.0-preview6 | 5 | 36 | 30 | 3.07 s | 7.1 s | 649 MB | 2.1× |
-| Jest 30 | StrykerJS 10.2.0 | 5 | 37 | 29 | 6.57 s | 19.0 s | 2.02 GB |  |
-| Mocha 12 | **mutate.net 1.0.0-preview7** | 5 | 36 | 30 | **1.48 s** | 3.1 s | 376 MB | **1.5×** |
-| Mocha 12 | StrykerJS 10.2.0 | 5 | 37 | 29 | 2.23 s | 5.2 s | 528 MB |  |
-| Jasmine 7 | **mutate.net 1.0.0-preview7** | 5 | 36 | 30 | **1.01 s** | 1.6 s | 351 MB | **1.9×** |
-| Jasmine 7 | StrykerJS 10.2.0 | 5 | 37 | 29 | 1.89 s | 4.2 s | 479 MB |  |
-| Karma, Chromium | **mutate.net 1.0.0-preview7** | 5 | 36 | 30 | **3.21 s** | 5.4 s | 2.34 GB | **3.6×** |
-| Karma, Chromium | StrykerJS 10.2.0 | 5 | 37 | 29 | 11.4 s | 11.0 s | 4.81 GB |  |
-| Cucumber 12 | **mutate.net 1.0.0-preview7** | 5 | 36 | 30 | **1.49 s** | 2.4 s | 407 MB | **1.5×** |
-| Cucumber 12 | StrykerJS 10.2.0 | 5 | 37 | 29 | 2.27 s | 5.1 s | 551 MB |  |
-| Tap (`node:test`) | **mutate.net 1.0.0-preview7** | 5 | 36 | 30 | **3.02 s** | 7.4 s | 350 MB | **1.0×** |
-| Tap (`node:test`) | StrykerJS 10.2.0 | 5 | 37 | 29 | 2.99 s | 8.7 s | 716 MB |  |
-| Command, `npm test` | **mutate.net 1.0.0-preview7** | 3 | 46 | 30 | **16.9 s** | 44.0 s | 796 MB | **0.8×** |
-| Command, `npm test` | StrykerJS 10.2.0 | 3 | 45 | 29 | 13.2 s | 33.7 s | 958 MB |  |
+| Test runner | Tool | Runs | Mutants tested | Killed | Survived | Timeouts | Compile errors | Wall time | CPU time | Peak memory | vs StrykerJS |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Vitest 5 | **mutate.net 1.0.0-preview7** | 5 | 34 | 28 | 6 | 2 | 0 | **3.09 s** | 6.2 s | 513 MB | **1.0×** |
+| Vitest 5 | mutate.net 1.0.0-preview6 | 5 | 34 | 28 | 6 | 2 | 0 | 2.89 s | 5.8 s | 512 MB | 1.1× |
+| Vitest 5 | StrykerJS 10.2.0 | 5 | 36 | 28 | 8 | 1 | 0 | 3.12 s | 7.8 s | 759 MB |  |
+| Jest 30 | **mutate.net 1.0.0-preview7** | 5 | 34 | 28 | 6 | 2 | 0 | **2.87 s** | 6.4 s | 649 MB | **2.3×** |
+| Jest 30 | mutate.net 1.0.0-preview6 | 5 | 34 | 28 | 6 | 2 | 0 | 3.07 s | 7.1 s | 649 MB | 2.1× |
+| Jest 30 | StrykerJS 10.2.0 | 5 | 36 | 28 | 8 | 1 | 0 | 6.57 s | 19.0 s | 2.02 GB |  |
+| Mocha 12 | **mutate.net 1.0.0-preview7** | 5 | 34 | 28 | 6 | 2 | 0 | **1.48 s** | 3.1 s | 376 MB | **1.5×** |
+| Mocha 12 | StrykerJS 10.2.0 | 5 | 36 | 28 | 8 | 1 | 0 | 2.23 s | 5.2 s | 528 MB |  |
+| Jasmine 7 | **mutate.net 1.0.0-preview7** | 5 | 34 | 28 | 6 | 2 | 0 | **1.01 s** | 1.6 s | 351 MB | **1.9×** |
+| Jasmine 7 | StrykerJS 10.2.0 | 5 | 36 | 28 | 8 | 1 | 0 | 1.89 s | 4.2 s | 479 MB |  |
+| Karma, Chromium | **mutate.net 1.0.0-preview7** | 5 | 34 | 28 | 6 | 2 | 0 | **3.21 s** | 5.4 s | 2.34 GB | **3.6×** |
+| Karma, Chromium | StrykerJS 10.2.0 | 5 | 36 | 28 | 8 | 1 | 0 | 11.4 s | 11.0 s | 4.81 GB |  |
+| Cucumber 12 | **mutate.net 1.0.0-preview7** | 5 | 34 | 28 | 6 | 2 | 0 | **1.49 s** | 2.4 s | 407 MB | **1.5×** |
+| Cucumber 12 | StrykerJS 10.2.0 | 5 | 36 | 28 | 8 | 1 | 0 | 2.27 s | 5.1 s | 551 MB |  |
+| Tap (`node:test`) | **mutate.net 1.0.0-preview7** | 5 | 34 | 28 | 6 | 2 | 0 | **3.02 s** | 7.4 s | 350 MB | **1.0×** |
+| Tap (`node:test`) | StrykerJS 10.2.0 | 5 | 36 | 28 | 8 | 1 | 0 | 2.99 s | 8.7 s | 716 MB |  |
+| Command, `npm test` | **mutate.net 1.0.0-preview7** | 3 | 44 | 28 | 16 | 2 | 0 | **16.9 s** | 44.0 s | 796 MB | **0.8×** |
+| Command, `npm test` | StrykerJS 10.2.0 | 3 | 44 | 28 | 16 | 1 | 0 | 13.2 s | 33.7 s | 958 MB |  |
 
 - **Mutate.Core ran without one of its test files,** `TestLibraryMutatorsTests.cs`, for every tool. It has FsCheck and
   CsCheck code inside strings, and mutate.net finds property tests by text, so the project would get `property.*` mutants
@@ -163,20 +174,21 @@ concurrency.
 
 | Test runner | Tool | Mutants tested | Wall time | CPU time (all processes) | Peak memory (all processes) | Processes (sampled) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Mocha 12 | mutate.net | 36 | 1,680 ms | 3.4 s | 374 MB | 12 |
-| Mocha 12 | StrykerJS 10.2.0 | 37 | 2,635 ms | 6.0 s | 534 MB | 12 |
-| Jasmine 7 | mutate.net | 36 | 1,068 ms | 1.6 s | 368 MB | 10 |
-| Jasmine 7 | StrykerJS 10.2.0 | 37 | 2,436 ms | 5.6 s | 496 MB | 11 |
-| Karma, Chromium | mutate.net | 36 | 3,293 ms | 5.7 s | 2.34 GB | 32 |
-| Karma, Chromium | StrykerJS 10.2.0 | 37 | 11.6 s | 11.5 s | 4.82 GB | 68 |
-| Cucumber 12 | mutate.net | 36 | 1,621 ms | 2.6 s | 395 MB | 10 |
-| Cucumber 12 | StrykerJS 10.2.0 | 37 | 2,764 ms | 6.2 s | 548 MB | 14 |
-| Tap (`node:test`) | mutate.net | 36 | 3,538 ms | 8.3 s | 347 MB | 58 |
-| Tap (`node:test`) | StrykerJS 10.2.0 | 37 | 3,498 ms | 9.7 s | 716 MB | 50 |
-| Command, `npm test` | mutate.net | 46 | 19.0 s | 49.8 s | 768 MB | 245 |
-| Command, `npm test` | StrykerJS 10.2.0 | 45 | 15.3 s | 41.6 s | 960 MB | 233 |
+| Mocha 12 | mutate.net | 34 | 1,680 ms | 3.4 s | 374 MB | 12 |
+| Mocha 12 | StrykerJS 10.2.0 | 36 | 2,635 ms | 6.0 s | 534 MB | 12 |
+| Jasmine 7 | mutate.net | 34 | 1,068 ms | 1.6 s | 368 MB | 10 |
+| Jasmine 7 | StrykerJS 10.2.0 | 36 | 2,436 ms | 5.6 s | 496 MB | 11 |
+| Karma, Chromium | mutate.net | 34 | 3,293 ms | 5.7 s | 2.34 GB | 32 |
+| Karma, Chromium | StrykerJS 10.2.0 | 36 | 11.6 s | 11.5 s | 4.82 GB | 68 |
+| Cucumber 12 | mutate.net | 34 | 1,621 ms | 2.6 s | 395 MB | 10 |
+| Cucumber 12 | StrykerJS 10.2.0 | 36 | 2,764 ms | 6.2 s | 548 MB | 14 |
+| Tap (`node:test`) | mutate.net | 34 | 3,538 ms | 8.3 s | 347 MB | 58 |
+| Tap (`node:test`) | StrykerJS 10.2.0 | 36 | 3,498 ms | 9.7 s | 716 MB | 50 |
+| Command, `npm test` | mutate.net | 44 | 19.0 s | 49.8 s | 768 MB | 245 |
+| Command, `npm test` | StrykerJS 10.2.0 | 44 | 15.3 s | 41.6 s | 960 MB | 233 |
 
-- **Both tools killed 28 mutants on every runner.** mutate.net makes 46 mutants and StrykerJS 45; mutants that no
+- **Both tools killed 28 mutants on every runner.** mutate.net also stopped 2 endless loops and StrykerJS 1, which are not in the
+  mutants tested. mutate.net makes 46 mutants and StrykerJS 45; mutants that no
   test reaches are not in the table's counts. The command runner has no coverage, so it tests all of them.
 - **Command:** mutate.net runs 2 commands at once here and StrykerJS 3. With `--concurrency 3` mutate.net took 14.9 s
   (median of 3 runs).
@@ -398,15 +410,16 @@ its FsCheck 3.6.0 project (6 properties), measured on 2026-12-22 on another mach
 container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101. Release build of the local preview7 work, `--no-cache
 --no-result-cache`; Stryker.NET with `--test-runner mtp`. Medians of 5 runs after a warm-up run.
 
-| Tests | Tool | Mutants tested | Killed or timeout | Wall time | CPU time | Peak memory |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| CsCheck | mutate.net | 108 | 91 | 19.3 s | 52.5 s | 1.04 GB |
-| CsCheck | mutate.net, `--exclude-mutator property.*` | 80 | 68 | 15.3 s | 37.5 s | 914 MB |
-| CsCheck | Stryker.NET 5.2.0 | 39 | 33 | 16.6 s | 26.9 s | 427 MB |
-| FsCheck | mutate.net | 45 (57 not covered) | 39 | 9.9 s | 16.9 s | 721 MB |
-| FsCheck | mutate.net, `--exclude-mutator property.*` | 32 (48 not covered) | 27 | 9.1 s | 15.2 s | 703 MB |
-| FsCheck | Stryker.NET 5.2.0 | 19 (20 not covered) | 17 | 13.5 s | 18.0 s | 394 MB |
+| Tests | Tool | Mutants tested | Killed | Survived | Timeouts | Wall time | CPU time | Peak memory |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| CsCheck | mutate.net | 107 | 90 | 17 | 1 | 19.3 s | 52.5 s | 1.04 GB |
+| CsCheck | mutate.net, `--exclude-mutator property.*` | 80, timeouts included | – | – | – | 15.3 s | 37.5 s | 914 MB |
+| CsCheck | Stryker.NET 5.2.0 | 39 | 33 | 6 | 0 | 16.6 s | 26.9 s | 427 MB |
+| FsCheck | mutate.net | 45 (57 not covered) | 39 | 6 | 0 | 9.9 s | 16.9 s | 721 MB |
+| FsCheck | mutate.net, `--exclude-mutator property.*` | 32, timeouts included (48 not covered) | – | – | – | 9.1 s | 15.2 s | 703 MB |
+| FsCheck | Stryker.NET 5.2.0 | 19 (20 not covered) | 17 | 2 | 0 | 13.5 s | 18.0 s | 394 MB |
 
+- The two rows without `property.*` were saved as a sum of kills and timeouts only, so their outcomes are left out.
 - With the `property.*` mutators the CsCheck run is slower than Stryker.NET's (19.3 s against 16.6 s), testing 2.8
   times as many mutants. Without them it is 1.1 times as fast. On the FsCheck project mutate.net is 1.4 times as fast
   with them and 1.5 times without.
@@ -594,14 +607,16 @@ run at a time through `bench/measure_run.py`, the tools taking turns, each run f
 `samples/TUnit`, TUnit 1.95.10. preview6 stops when a project has an `[Explicit]` test that fails, so the first three
 rows are a copy without the sample's three:
 
-| Project | Tool | Mutants tested | Killed or timed out | Wall time | CPU time | Peak memory | vs Stryker.NET |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| TUnit/Orders (14 tests) | **mutate.net, with the change** | 41 | 37 | **8.3 s** | 18.9 s | 835 MB | **1.4×** |
-| TUnit/Orders | mutate.net 1.0.0-preview6 | 41 | 37 | 8.9 s | 20.0 s | 886 MB | 1.3× |
-| TUnit/Orders | Stryker.NET 5.2.0, MTP runner | 29 | 25 | 11.5 s | 15.7 s | 389 MB | |
-| TUnit/Orders with its `[Explicit]` tests | **mutate.net, with the change** (1 run) | 41 | 37 | **8.4 s** | 18.5 s | 841 MB | **1.4×** |
-| TUnit/Orders with its `[Explicit]` tests | mutate.net 1.0.0-preview6 | stops: "Tests fail without any mutant active" | | failed | | | |
-| TUnit/Orders with its `[Explicit]` tests | Stryker.NET 5.2.0, MTP runner (1 run) | 31 | 26 | 11.5 s | 15.3 s | 394 MB | |
+| Project | Tool | Mutants tested | Killed | Survived | Timeouts | Wall time | CPU time | Peak memory | vs Stryker.NET |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| TUnit/Orders (14 tests) | **mutate.net, with the change** | 39 | 35 | 4 | 2 | **8.3 s** | 18.9 s | 835 MB | **1.4×** |
+| TUnit/Orders | mutate.net 1.0.0-preview6 | 39 | 35 | 4 | 2 | 8.9 s | 20.0 s | 886 MB | 1.3× |
+| TUnit/Orders | Stryker.NET 5.2.0, MTP runner | 29 | 25 | 4 | 0 | 11.5 s | 15.7 s | 389 MB | |
+| TUnit/Orders with its `[Explicit]` tests | **mutate.net, with the change** (1 run) | 39 | 35 | 4 | 2 | **8.4 s** | 18.5 s | 841 MB | **1.4×** |
+| TUnit/Orders with its `[Explicit]` tests | mutate.net 1.0.0-preview6 | stops: "Tests fail without any mutant active" | | | | failed | | | |
+| TUnit/Orders with its `[Explicit]` tests | Stryker.NET 5.2.0, MTP runner (1 run) | 31 | 26 | 5 | 0 | 11.5 s | 15.3 s | 394 MB | |
+
+Stryker.NET's run without the `[Explicit]` tests was saved as a sum of kills and timeouts (25); its run with them had no timeouts.
 
 What the [40 ms per test request](performance.md#delayed-acknowledgements-on-linux) saved, on xUnit v3 projects. The
 time per mutant is host time; a run has several hosts:

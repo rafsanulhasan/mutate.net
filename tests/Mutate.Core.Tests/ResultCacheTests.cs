@@ -154,10 +154,10 @@ public sealed class ResultCacheTests : IDisposable
     }
 
     [Fact]
-    public void Hit_limit_timeouts_are_kept_with_their_reason_but_clock_timeouts_are_not()
+    public void Hit_limits_are_kept_with_their_reason_but_timeouts_are_not()
     {
         ResultCache cache = ResultCache.Empty();
-        Mutant loop = M(1, 10, MutantStatus.Timeout);
+        Mutant loop = M(1, 10, MutantStatus.HitLimit);
         loop.StatusReason = MutantRunResult.HitLimitReason(1000);
         Mutant slow = M(2, 20, MutantStatus.Timeout);
         slow.StatusReason = "Did not finish within 5000 ms.";
@@ -168,8 +168,24 @@ public sealed class ResultCacheTests : IDisposable
 
         Assert.Equal(1, loaded.Count);
         Assert.True(loaded.TryReuse(M(5, 10), [T("A", "fa")], out MutantStatus status, out _, out string? reason));
-        Assert.Equal(MutantStatus.Timeout, status);
+        Assert.Equal(MutantStatus.HitLimit, status);
         Assert.Equal(loop.StatusReason, reason);
+    }
+
+    [Fact]
+    public void A_hit_limit_saved_as_a_timeout_by_an_older_version_is_read_as_a_hit_limit()
+    {
+        ResultCache cache = ResultCache.Empty();
+        Mutant loop = M(1, 10, MutantStatus.HitLimit);
+        loop.StatusReason = MutantRunResult.HitLimitReason(1000);
+        cache.Record(loop, [T("A", "fa")]);
+        string written = System.Text.Encoding.UTF8.GetString(cache.Write([loop]));
+        Assert.Contains("\"HitLimit\"", written, StringComparison.Ordinal);
+
+        ResultCache loaded = ResultCache.Parse(System.Text.Encoding.UTF8.GetBytes(written.Replace("\"HitLimit\"", "\"Timeout\"", StringComparison.Ordinal)));
+
+        Assert.True(loaded.TryReuse(M(5, 10), [T("A", "fa")], out MutantStatus status, out _, out _));
+        Assert.Equal(MutantStatus.HitLimit, status);
     }
 
     [Fact]

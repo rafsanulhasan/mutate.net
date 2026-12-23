@@ -171,17 +171,21 @@ internal sealed class RunRecord(TextWriter stdout)
                 json.WriteNumber("total", s.Total);
                 json.WriteNumber("killed", s.Killed);
                 json.WriteNumber("survived", s.Survived);
-                json.WriteNumber("timeout", s.Timeout);
                 json.WriteNumber("noCoverage", s.NoCoverage);
+                json.WriteNumber("pending", s.Pending);
+                json.WriteEndObject();
+                json.WriteStartObject("notCounted");
+                json.WriteNumber("timeout", s.Timeout);
+                json.WriteNumber("hitLimit", s.HitLimit);
                 json.WriteNumber("compileError", s.CompileError);
                 json.WriteNumber("runtimeError", s.RuntimeError);
                 json.WriteNumber("ignored", s.Ignored);
-                json.WriteNumber("pending", s.Pending);
                 json.WriteEndObject();
             }
             else
             {
                 json.WriteNull("counts");
+                json.WriteNull("notCounted");
             }
 
             if (Testing is { } testing)

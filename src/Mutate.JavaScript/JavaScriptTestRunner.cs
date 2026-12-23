@@ -161,8 +161,8 @@ public sealed class JavaScriptTestRunner : ITestRunner
     /// <remarks>
     /// <paramref name="freshHost"/> goes to the server, which starts a new worker for Mocha, Jasmine and Cucumber. The
     /// others load the test files and the code under test again for every run, so code that runs on import already
-    /// sees the mutant in a warm process. Past
-    /// <paramref name="hitLimit"/> the runtime switch throws out of the loop and the process stays warm.
+    /// sees the mutant in a warm process. Past <paramref name="hitLimit"/> the runtime switch throws out of the loop
+    /// and the process stays warm, unless a test command does not end soon after: then the process is replaced.
     /// </remarks>
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
@@ -217,7 +217,14 @@ public sealed class JavaScriptTestRunner : ITestRunner
             JsonElement root = answer.RootElement;
             if (root.TryGetProperty("hitLimit", out JsonElement limited) && limited.ValueKind == JsonValueKind.True)
             {
-                return new MutantRunResult(MutantStatus.Timeout, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
+                if (root.TryGetProperty("busy", out JsonElement busy) && busy.ValueKind == JsonValueKind.True)
+                {
+                    // The command is still running: only stopping the whole process tree ends it.
+                    process.Kill();
+                    keep = false;
+                }
+
+                return new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
             }
 
             if (root.TryGetProperty("killedBy", out JsonElement killer) && killer.ValueKind == JsonValueKind.String)

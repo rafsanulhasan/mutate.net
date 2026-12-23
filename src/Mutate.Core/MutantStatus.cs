@@ -15,6 +15,9 @@ public enum MutantStatus
     /// <summary>The covering tests did not finish within the time limit.</summary>
     Timeout,
 
+    /// <summary>The mutated code ran far more often than without the mutant (an endless loop), so the run was stopped.</summary>
+    HitLimit,
+
     /// <summary>No test reaches the mutated code.</summary>
     NoCoverage,
 
@@ -26,16 +29,4 @@ public enum MutantStatus
 
     /// <summary>Excluded by configuration or an inline suppression comment.</summary>
     Ignored,
-}
-
-/// <summary>Helpers over <see cref="MutantStatus"/>.</summary>
-public static class MutantStatusExtensions
-{
-    /// <summary>True for outcomes that count as detected in the mutation score.</summary>
-    public static bool IsDetected(this MutantStatus status) =>
-        status is MutantStatus.Killed or MutantStatus.Timeout;
-
-    /// <summary>True for outcomes that count in the mutation score denominator.</summary>
-    public static bool IsValid(this MutantStatus status) =>
-        status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.Timeout or MutantStatus.NoCoverage;
 }

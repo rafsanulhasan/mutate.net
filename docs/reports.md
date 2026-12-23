@@ -57,7 +57,7 @@ On mutate.net's own core (2,623 mutants) the TOON report is 0.64 MB and about 17
 The PDF (A4) has three parts, with bookmarks for each part and each file:
 
 - **Summary:** the mutation score and covered-code score against the thresholds, every outcome as a count, a share and
-  a stacked bar, and notes on an incomplete run, static mutants, flaky tests and projects that failed.
+  a stacked bar, the counts of what is not a mutant (timeouts, hit limits, compile and runtime errors, ignored), and notes on an incomplete run, static mutants, flaky tests and projects that failed.
 - **Files:** the score and the detected, survived and uncovered mutants of each file.
 - **Undetected mutants:** every survived or uncovered mutant with the whole source line before and after. A change longer
   than 12 lines is cut.

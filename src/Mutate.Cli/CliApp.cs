@@ -234,7 +234,7 @@ public static class CliApp
                                         finishing is slow, not stuck, and gets up to three times the limit.
                                         With FsCheck or CsCheck tests that use threads or time code: 30000.
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
-                                        often as in the coverage pass (at least 1000 times) is a Timeout at
+                                        often as in the coverage pass (at least 1000 times) is a HitLimit at
                                         once, without waiting for the time limit (default: 100; 0: off).
               --max-mutants <n>         Test at most n mutants, picked spread over files and mutator groups (the same
                                         ones every run over the same code); the rest are Ignored as untested, out
@@ -1924,7 +1924,7 @@ public static class CliApp
         text.AppendLine(CultureInfo.InvariantCulture, $"Project   {result.ProjectName}");
         if (testing is null)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total} ({score.Pending} placed, {score.CompileError} compile errors, {score.Ignored} ignored)");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total} placed (not counted: {score.CompileError} compile errors, {score.Ignored} ignored)");
         }
         else
         {
@@ -2017,11 +2017,12 @@ public static class CliApp
     internal static IEnumerable<string> EquivalentDetails(IEnumerable<EquivalentMutant> equivalent, string prefix = "") =>
         equivalent.Select(e => $"equivalent: {prefix}{e.FilePath}:{e.Line}  {e.OriginalText} -> {e.ReplacementText}  ({e.MutatorId}, {e.FilterId})");
 
-    /// <summary>The end-of-run score: every outcome as a share of all mutants, the score and its verdict, and the thresholds.</summary>
+    /// <summary>The end-of-run score: the outcomes as shares of the mutants, what is not counted, the score and its verdict, and the thresholds.</summary>
     internal static string ScoreLines(MutationScore score, MutationThresholds thresholds)
     {
         var text = new System.Text.StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total}: {ReportFormats.Breakdown(score)}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Not counted as mutants: {ReportFormats.NotCountedLine(score)}");
         text.AppendLine(CultureInfo.InvariantCulture, $"Score     {Percent(score.Score)} {ReportFormats.Verdict(score.Score, thresholds)} (covered code: {Percent(score.CoveredScore)})");
         text.AppendLine(CultureInfo.InvariantCulture, $"Threshold {ReportFormats.ThresholdsText(thresholds)}: {(thresholds.Breaks(score.Score) ? "failed" : "passed")}");
         return text.ToString();

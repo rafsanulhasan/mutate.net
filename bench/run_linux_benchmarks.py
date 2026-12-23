@@ -137,7 +137,7 @@ def main():
                 continue
             with open(args.results, "a") as f:
                 # The tool's summary sits above its list of survivors, which can be long: keep its lines whole.
-                summary = [line for line in output.splitlines() if line.startswith(("Mutants ", "Score ", "Python coverage"))]
+                summary = [line for line in output.splitlines() if line.startswith(("Mutants ", "Not counted ", "Score ", "Python coverage"))]
                 f.write(json.dumps({"name": scenario["name"], "run": i, **r, "summary": summary, "tail": output[-4000:]}) + "\n")
 
 

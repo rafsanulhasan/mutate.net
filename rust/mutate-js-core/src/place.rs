@@ -9,7 +9,7 @@ pub const RUNTIME_NAME: &str = "__mutate$";
 
 /// The runtime switch, the same as the Babel engine's: shared through globalThis so every module in a worker sees the
 /// same active mutant. It is put on the first line, without a line break, so line numbers stay the same.
-pub const RUNTIME_PRELUDE: &str = "var __mutate$ = (globalThis.__mutate$ ??= (() => { const s = { active: Number(globalThis.process?.env?.MUTATE_ACTIVE_MUTANT ?? 0) || 0, capture: false, hits: new Set(), is(id) { if (s.capture) s.hits.add(id); return id === s.active; } }; return s; })());";
+pub const RUNTIME_PRELUDE: &str = "var __mutate$ = (globalThis.__mutate$ ??= (() => { const p = globalThis.process, e = p?.env ?? {}, number = (v) => Number(v ?? 0) || 0, limit = number(e.MUTATE_HIT_LIMIT), folder = e.MUTATE_COUNTS, counts = new Map(); let fs = folder ? p.getBuiltinModule?.('fs') : undefined; const file = p?.pid + '-' + p?.hrtime?.().join('-'), write = (name, text) => { try { fs.appendFileSync(folder + '/' + name, text); return true; } catch { fs = undefined; return false; } }; const s = { active: number(e.MUTATE_ACTIVE_MUTANT), is(id) { if (fs && (limit === 0 || id === s.active)) { const n = (counts.get(id) ?? 0) + 1; counts.set(id, n); if (limit === 0) { if (n > 7 && (n & (n - 1)) === 0) write(file, id + ' ' + n + ' '); } else if (n > limit && write('limit', '')) throw new Error('mutate.net: the active mutant ran more often than its hit limit allows (likely an endless loop).'); } return id === s.active; } }; return s; })());";
 
 /// A place in the source with the mutants that replace it, and the places nested inside it.
 struct Site<'m> {

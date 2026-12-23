@@ -662,7 +662,7 @@ internal static class SolutionRun
 
         if (testing is null)
         {
-            text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total} ({score.Pending} placed, {score.CompileError} compile errors, {score.Ignored} ignored)");
+            text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total} placed (not counted: {score.CompileError} compile errors, {score.Ignored} ignored)");
         }
         else
         {

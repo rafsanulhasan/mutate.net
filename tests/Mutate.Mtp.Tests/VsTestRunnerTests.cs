@@ -126,7 +126,7 @@ public sealed class VsTestRunnerTests(VsTestRunnerTests.PricingFixture sample, S
         MutantRunResult loop = await runner.RunMutantAsync(endless.Id, Covering(coverage, endless), TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, Token);
         MutantRunResult next = await runner.RunMutantAsync(caught.Id, Covering(coverage, caught), TimeSpan.FromSeconds(30), Token);
 
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
         Assert.Equal(MutantStatus.Killed, next.Status);
         Assert.Equal(1, runner.HostsStarted);
@@ -193,7 +193,7 @@ public sealed class VsTestRunnerTests(VsTestRunnerTests.PricingFixture sample, S
 
         Mutant survivor = Assert.Single(covered.Where((_, i) => results[i].Status == MutantStatus.Survived));
         Assert.Equal("left >= 0", survivor.ReplacementText);
-        Assert.All(results, r => Assert.True(r.Status is MutantStatus.Killed or MutantStatus.Timeout or MutantStatus.Survived, r.Status.ToString()));
+        Assert.All(results, r => Assert.True(r.Status is MutantStatus.Killed or MutantStatus.HitLimit or MutantStatus.Survived, r.Status.ToString()));
     }
 
     [Fact]

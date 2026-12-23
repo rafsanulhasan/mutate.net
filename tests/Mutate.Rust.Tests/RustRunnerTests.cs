@@ -118,12 +118,47 @@ public sealed class RustRunnerTests : IDisposable
         MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
         MutantRunResult unlimited = await runner.RunMutantAsync(endless.Id, [power.TestId], TimeSpan.FromSeconds(3), freshHost: false, hitLimit: 0, token);
 
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
         Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
         // Without a limit it runs to the time limit.
         Assert.Equal(MutantStatus.Timeout, unlimited.Status);
         Assert.Null(unlimited.Reason);
+    }
+
+    [Fact]
+    public async Task A_mutant_that_waits_forever_ends_at_the_time_limit()
+    {
+        string crate = Path.Combine(_output, "gate");
+        Directory.CreateDirectory(Path.Combine(crate, "src"));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(Path.Combine(crate, "Cargo.toml"), "[package]\nname = \"gate\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", token);
+        await File.WriteAllTextAsync(Path.Combine(crate, "src", "lib.rs"), """
+            pub fn enter(free: i32) -> i32 {
+                let (sender, receiver) = std::sync::mpsc::channel();
+                if free > 0 {
+                    sender.send(free).unwrap();
+                }
+                receiver.recv().unwrap()
+            }
+
+            #[cfg(test)]
+            mod tests {
+                #[test]
+                fn enters() {
+                    assert_eq!(super::enter(1), 1);
+                }
+            }
+            """, token);
+        (RustLanguageModule module, MutationBuildResult result) = await BuildAsync(crate);
+        await using RustTestRunner runner = Runner(module);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        // The sender is still there, so the receiver waits for it.
+        Mutant closed = result.Mutants.First(m => m.OriginalText == "free > 0" && m.ReplacementText == "free < 0");
+
+        MutantRunResult waits = await runner.RunMutantAsync(closed.Id, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(3), freshHost: false, hitLimit: 1000, token);
+
+        Assert.Equal((MutantStatus.Timeout, null), (waits.Status, waits.Reason));
     }
 
     [Fact]

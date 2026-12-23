@@ -286,7 +286,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
         MutantRunResult loop = await runner.RunMutantAsync(endless.Id, [sums.TestId], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, token);
         MutantRunResult after = await runner.RunMutantAsync(MutantOn(result, "a + b", "a - b").Id, [TestId(coverage, "adds")], TimeSpan.FromSeconds(30), token);
 
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
         Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
         Assert.Equal(MutantStatus.Killed, after.Status);
