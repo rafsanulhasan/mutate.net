@@ -71,8 +71,8 @@ Test fingerprints per language:
 Text fingerprints normalize line endings, so a Windows checkout with CRLF and a Linux one with LF agree. A test
 without a fingerprint (its source was not found) makes its mutants run again.
 
-Kills, survivors and hit-limit timeouts (an endless loop caught by counting how often the mutant's code ran) are
-recorded. Timeouts by the clock and runtime errors depend on the machine and its load, so they are always tested
+Kills, survivors and hit limits (an endless loop caught by counting how often the mutant's code ran) are
+recorded. Timeouts and runtime errors depend on the machine and its load, so they are always tested
 again, as are mutants with no coverage, which take no test time anyway. The coverage pass itself runs every time:
 it is what tells mutate.net which tests cover each mutant now.
 
@@ -116,7 +116,8 @@ branch) to refresh every verdict.
 - `tests`: every covering test by full name, with its fingerprint. Listed once, so changing one test changes one
   line here plus the entries of the mutants that were tested again.
 - `mutants`: one entry per reusable verdict: the mutant key, its file and mutator (for people reading a diff),
-  the status (`Killed`, `Survived` or `Timeout`), the killing test, the reason of a hit-limit timeout, and the
+  the status (`Killed`, `Survived` or `HitLimit`; files from before preview7 have `Timeout` for the last, which is
+  still read), the killing test, the reason of a hit limit, and the
   names of the tests that covered it.
 
 The file is written to diff well: keys sorted (files and tests by name, mutants by file then key), two-space

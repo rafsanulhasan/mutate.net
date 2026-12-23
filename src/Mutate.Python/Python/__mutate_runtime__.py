@@ -12,6 +12,7 @@ mutant's hits; past the limit the mutant most likely made a loop endless. A work
 BaseException, so `except Exception` does not swallow it, and every later hit raises again) and reports the run; a
 fresh process writes a marker to standard error and exits with code 86 at once. With _counts set to a dict (while a
 worker times the instrumented code with no mutant active), the switch counts every mutant it reaches there.
+MUTATE_COUNT_IMPORT=1 starts a worker that way, with every function on its copy, to count what runs on import.
 """
 
 import os as _os
@@ -27,6 +28,9 @@ _exit_at_limit = _limit > 0
 _count = 0
 _limit_reached = False
 _counts = None
+if _os.environ.get("MUTATE_COUNT_IMPORT") == "1":
+    _active = -1
+    _counts = {}
 # The plugin sets a copy of standard error taken before pytest captures it, so the marker reaches mutate.net.
 _stderr = 2
 # mutant id -> [(function, its own code, the instrumented copy's code)]
@@ -80,7 +84,7 @@ def __mutate_hook__(copy, ids):
             raise RuntimeError(f"mutate.net: the copy of {function.__qualname__} does not match it")
         for mutant in ids:
             _functions.setdefault(mutant, []).append(entry)
-        if _coverage is not None or _active in ids:
+        if _coverage is not None or _active == -1 or _active in ids:
             function.__code__ = entry[2]
             if _coverage is None:
                 _swapped.append(entry)

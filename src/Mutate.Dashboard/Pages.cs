@@ -168,7 +168,7 @@ internal static class Pages
             svg.AppendLine(s_invariant, $"<polyline fill=\"none\" stroke=\"{color}\" stroke-width=\"2\" points=\"{coordinates}\"/>");
             foreach (ScorePoint p in line)
             {
-                svg.AppendLine(s_invariant, $"<circle cx=\"{X(p.UploadedAt):0.#}\" cy=\"{Y(p.Score!.Value):0.#}\" r=\"3.5\" fill=\"{color}\"><title>{E(Badge.Text(p.Score))} · {Time(p.UploadedAt)} · {p.Killed} killed, {p.Survived} survived, {p.NoCoverage} no coverage of {p.Total}{(p.Module.Length > 0 ? " · " + E(p.Module) : "")}</title></circle>");
+                svg.AppendLine(s_invariant, $"<circle cx=\"{X(p.UploadedAt):0.#}\" cy=\"{Y(p.Score!.Value):0.#}\" r=\"3.5\" fill=\"{color}\"><title>{E(Badge.Text(p.Score))} · {Time(p.UploadedAt)} · {p.Killed} killed, {p.Survived} survived, {p.NoCoverage} no coverage of {p.Total} · not counted: {p.Timeout} timeouts, {p.HitLimit} hit limits, {p.CompileError} compile errors{(p.Module.Length > 0 ? " · " + E(p.Module) : "")}</title></circle>");
             }
 
             if (series.Count > 1)

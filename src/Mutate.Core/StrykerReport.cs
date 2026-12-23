@@ -98,12 +98,12 @@ public sealed class StrykerReport
     /// <summary>The report as a JSON string.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, StrykerReportJsonContext.Default.StrykerReport);
 
-    /// <summary>The schema's name for a mutate.net outcome. The names match one for one.</summary>
+    /// <summary>The schema's name for a mutate.net outcome. It has none for a hit limit, which is a Timeout there; the status reason tells them apart.</summary>
     public static string Status(MutantStatus status) => status switch
     {
         MutantStatus.Killed => "Killed",
         MutantStatus.Survived => "Survived",
-        MutantStatus.Timeout => "Timeout",
+        MutantStatus.Timeout or MutantStatus.HitLimit => "Timeout",
         MutantStatus.NoCoverage => "NoCoverage",
         MutantStatus.CompileError => "CompileError",
         MutantStatus.RuntimeError => "RuntimeError",

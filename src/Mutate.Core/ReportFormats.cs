@@ -10,8 +10,8 @@ public static class ReportFormats
     private static readonly CultureInfo s_invariant = CultureInfo.InvariantCulture;
 
     /// <summary>
-    /// A Markdown summary: the score against the thresholds, each outcome as a count and a percentage of all
-    /// mutants, and every surviving mutant as a table row. Short enough to post as a pull request comment; the full
+    /// A Markdown summary: the score against the thresholds, each outcome as a count and a percentage of the
+    /// mutants, what is not counted as a mutant, and every surviving mutant as a table row. Short enough to post as a pull request comment; the full
     /// detail stays in the JSON and HTML reports. <paramref name="thresholds"/> defaults to the report's own.
     /// </summary>
     public static string Markdown(MutationReport report, int maxSurvivors = 50, MutationThresholds? thresholds = null)
@@ -32,19 +32,27 @@ public static class ReportFormats
             text.AppendLine();
         }
 
-        text.AppendLine("| Outcome | Mutants | % of all |");
+        text.AppendLine("| Outcome | Mutants | % of mutants |");
         text.AppendLine("| --- | ---: | ---: |");
-        foreach ((string label, int count, string _) in Outcomes(score, all: true))
+        foreach ((string label, int count, string _) in Outcomes(score))
         {
             text.AppendLine(s_invariant, $"| {label} | {count} | {Share(score, count)} |");
         }
 
         text.AppendLine(s_invariant, $"| **Total** | **{score.Total}** | {(score.Total == 0 ? "0%" : "100%")} |");
+        text.AppendLine();
+        text.AppendLine("| Not counted as mutants | |");
+        text.AppendLine("| --- | ---: |");
+        foreach ((string label, int count, string _) in NotCounted(score, all: true))
+        {
+            text.AppendLine(s_invariant, $"| {label} | {count} |");
+        }
+
         int reused = report.Projects.Sum(p => p.Files.Sum(f => f.Mutants.Count(m => m.Reused)));
         if (reused > 0)
         {
             text.AppendLine();
-            text.AppendLine(s_invariant, $"{reused} of {score.Total} verdicts were reused from an earlier run (result cache or incremental file).");
+            text.AppendLine(s_invariant, $"{reused} verdicts were reused from an earlier run (result cache or incremental file).");
         }
 
         if (StaticLine(report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))) is { } statics)
@@ -83,7 +91,7 @@ public static class ReportFormats
     /// its worst outcome, and the mutants on that line listed beneath it. <paramref name="readSource"/> returns a
     /// file's text by its path in the report (null when it cannot be read; the mutants are then listed alone).
     /// Scores are coloured by <paramref name="thresholds"/> (default: those the report recorded), which are drawn
-    /// on a score gauge at the top, and every outcome is shown as a stacked bar of its share of all mutants.
+    /// on a score gauge at the top, and the outcomes are shown as a stacked bar of their share of the mutants.
     /// </summary>
     public static string Html(MutationReport report, Func<ReportProject, string, string?> readSource, MutationThresholds? thresholds = null)
     {
@@ -106,16 +114,23 @@ public static class ReportFormats
         string? level = thresholds.Breaks(score.Score) ? "danger" : thresholds.Classify(score.Score);
         html.AppendLine("<div class=\"tiles\">");
         Tile(html, "Mutation score", Percent(score.Score), Level("score", level), Verdict(score.Score, thresholds));
-        Tile(html, "Covered code", Percent(score.CoveredScore), Level("score", thresholds.Classify(score.CoveredScore)), "detected of tested mutants");
-        Tile(html, "Mutants", score.Total, "total", $"{score.Killed + score.Timeout} detected · {score.Survived + score.NoCoverage} undetected");
+        Tile(html, "Covered code", Percent(score.CoveredScore), Level("score", thresholds.Classify(score.CoveredScore)), "killed of the mutants a test reaches");
+        Tile(html, "Mutants", score.Total, "total", $"{score.Killed} killed · {score.Survived} survived");
         html.AppendLine("</div>");
         Gauge(html, score.Score, thresholds);
-        html.AppendLine(s_invariant, $"<h2 class=\"breakdown\">Outcomes of all {score.Total} mutants</h2>");
+        html.AppendLine(s_invariant, $"<h2 class=\"breakdown\">Outcomes of {score.Total} mutants</h2>");
         Bar(html, score, "bar");
         html.AppendLine("<ul class=\"legend\">");
-        foreach ((string label, int count, string css) in Outcomes(score, all: false))
+        foreach ((string label, int count, string css) in Outcomes(score))
         {
             html.AppendLine(s_invariant, $"<li><i class=\"sw {css}\"></i>{E(label)} <b>{E(Share(score, count))}</b> <span class=\"n\">{count}</span></li>");
+        }
+
+        html.AppendLine("</ul>");
+        html.AppendLine("<h2 class=\"breakdown\">Not counted as mutants</h2><ul class=\"legend\">");
+        foreach ((string label, int count, string css) in NotCounted(score, all: false))
+        {
+            html.AppendLine(s_invariant, $"<li><i class=\"sw {css}\"></i>{E(label)} <b>{count}</b></li>");
         }
 
         html.AppendLine("</ul>");
@@ -198,11 +213,17 @@ public static class ReportFormats
     }
 
     /// <summary>
-    /// Every outcome as a share of all mutants, on one line: "Killed 48.3% (281) · Survived 37.6% (230) · ...".
-    /// Killed, survived, timeout and no coverage always appear; the rest only when there are any.
+    /// The outcomes as shares of the mutants, on one line: "Killed 48.3% (281) · Survived 37.6% (230) · ...".
     /// </summary>
     public static string Breakdown(MutationScore score) =>
-        string.Join(" · ", Outcomes(score, all: false).Select(o => o.Count == 0 ? $"{o.Label} 0%" : $"{o.Label} {Share(score, o.Count)} ({o.Count.ToString(s_invariant)})"));
+        string.Join(" · ", Outcomes(score).Select(o => o.Count == 0 ? $"{o.Label} 0%" : $"{o.Label} {Share(score, o.Count)} ({o.Count.ToString(s_invariant)})"));
+
+    /// <summary>
+    /// What is not counted as mutants, on one line: "Timeout 2 · Hit limit 1 · Compile error 0". Runtime errors and
+    /// ignored mutants appear only when there are any.
+    /// </summary>
+    public static string NotCountedLine(MutationScore score) =>
+        string.Join(" · ", NotCounted(score, all: false).Select(o => $"{o.Label} {o.Count.ToString(s_invariant)}"));
 
     /// <summary>
     /// One line on the static mutants (<see cref="Mutant.Static"/>): how many there are, how many were tested and in
@@ -251,43 +272,45 @@ public static class ReportFormats
         return string.Create(s_invariant, $"{total} static {(total == 1 ? "mutant" : "mutants")} (code that runs once per process){(parts.Count > 0 ? ": " + string.Join(", ", parts) : "")}");
     }
 
-    internal static IEnumerable<(string Label, int Count, string Css)> Outcomes(MutationScore score, bool all)
+    internal static IEnumerable<(string Label, int Count, string Css)> Outcomes(MutationScore score)
     {
         yield return ("Killed", score.Killed, "killed");
         yield return ("Survived", score.Survived, "survived");
-        yield return ("Timeout", score.Timeout, "timeout");
         yield return ("No coverage", score.NoCoverage, "nocoverage");
-        if (all || score.RuntimeError > 0)
-        {
-            yield return ("Runtime error", score.RuntimeError, "runtime");
-        }
-
-        if (all || score.CompileError > 0)
-        {
-            yield return ("Compile error", score.CompileError, "compile");
-        }
-
-        if (all || score.Ignored > 0)
-        {
-            yield return ("Ignored", score.Ignored, "ignored");
-        }
-
         if (score.Pending > 0)
         {
             yield return ("Pending", score.Pending, "pending");
         }
     }
 
-    private static string FileCounts(MutationScore score) =>
-        string.Join(" · ", Outcomes(score, all: false).Where(o => o.Count > 0 || o.Css is "killed" or "survived").Select(o => $"{o.Count} {o.Label.ToLowerInvariant()} ({Share(score, o.Count)})"))
-        + $" · {score.Total} total";
+    /// <summary>The outcomes outside the total and the score. <paramref name="all"/> includes rare ones that did not occur.</summary>
+    internal static IEnumerable<(string Label, int Count, string Css)> NotCounted(MutationScore score, bool all)
+    {
+        yield return ("Timeout", score.Timeout, "timeout");
+        yield return ("Hit limit", score.HitLimit, "hitlimit");
+        yield return ("Compile error", score.CompileError, "compile");
+        if (all || score.RuntimeError > 0)
+        {
+            yield return ("Runtime error", score.RuntimeError, "runtime");
+        }
 
-    /// <summary>A stacked bar of every outcome, each segment as wide as its share of all mutants.</summary>
+        if (all || score.Ignored > 0)
+        {
+            yield return ("Ignored", score.Ignored, "ignored");
+        }
+    }
+
+    private static string FileCounts(MutationScore score) =>
+        string.Join(" · ", Outcomes(score).Where(o => o.Count > 0 || o.Css is "killed" or "survived").Select(o => $"{o.Count} {o.Label.ToLowerInvariant()} ({Share(score, o.Count)})"))
+        + $" · {score.Total} total"
+        + string.Concat(NotCounted(score, all: false).Where(o => o.Count > 0).Select((o, i) => $"{(i == 0 ? " · not counted: " : ", ")}{o.Count} {o.Label.ToLowerInvariant()}"));
+
+    /// <summary>A stacked bar of the outcomes, each segment as wide as its share of the mutants.</summary>
     private static void Bar(StringBuilder html, MutationScore score, string css)
     {
-        var label = string.Join(", ", Outcomes(score, all: false).Where(o => o.Count > 0).Select(o => $"{o.Label} {Share(score, o.Count)} ({o.Count})"));
+        var label = string.Join(", ", Outcomes(score).Where(o => o.Count > 0).Select(o => $"{o.Label} {Share(score, o.Count)} ({o.Count})"));
         html.Append(s_invariant, $"<span class=\"{css}\" role=\"img\" aria-label=\"{E(label)}\">");
-        foreach ((string name, int count, string kind) in Outcomes(score, all: false))
+        foreach ((string name, int count, string kind) in Outcomes(score))
         {
             if (count > 0)
             {
@@ -403,8 +426,9 @@ public static class ReportFormats
         MutantStatus.NoCoverage => 1,
         MutantStatus.RuntimeError => 2,
         MutantStatus.Timeout => 3,
-        MutantStatus.Killed => 4,
-        _ => 5,
+        MutantStatus.HitLimit => 4,
+        MutantStatus.Killed => 5,
+        _ => 6,
     };
 
     private static string Css(MutantStatus status) => status switch
@@ -412,12 +436,14 @@ public static class ReportFormats
         MutantStatus.Killed => "killed",
         MutantStatus.Survived => "survived",
         MutantStatus.Timeout => "timeout",
+        MutantStatus.HitLimit => "hitlimit",
         MutantStatus.NoCoverage => "nocoverage",
         _ => "other",
     };
 
     internal static string Label(MutantStatus status) => status switch
     {
+        MutantStatus.HitLimit => "Hit limit",
         MutantStatus.NoCoverage => "No coverage",
         MutantStatus.CompileError => "Compile error",
         MutantStatus.RuntimeError => "Runtime error",
@@ -437,11 +463,11 @@ public static class ReportFormats
 
     private const string Stylesheet = """
         :root { color-scheme: light dark; --bg: #fbfbfa; --fg: #1f2328; --muted: #656d76; --line: #e4e4e0; --panel: #ffffff;
-          --killed: #1a7f37; --survived: #cf222e; --timeout: #9a6700; --nocoverage: #6e7781; --other: #8250df; --compile: #bc4c00; --pending: #afb8c1;
-          --killed-bg: #dafbe1; --survived-bg: #ffebe9; --timeout-bg: #fff8c5; --nocoverage-bg: #eaeef2; --other-bg: #fbefff; }
+          --killed: #1a7f37; --survived: #cf222e; --timeout: #9a6700; --hitlimit: #0e7490; --nocoverage: #6e7781; --other: #8250df; --compile: #bc4c00; --pending: #afb8c1;
+          --killed-bg: #dafbe1; --survived-bg: #ffebe9; --timeout-bg: #fff8c5; --hitlimit-bg: #dff6fb; --nocoverage-bg: #eaeef2; --other-bg: #fbefff; }
         @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --fg: #e6edf3; --muted: #8d96a0; --line: #30363d; --panel: #161b22;
-          --killed: #3fb950; --survived: #f85149; --timeout: #d29922; --nocoverage: #8b949e; --other: #bc8cff; --compile: #f0883e; --pending: #484f58;
-          --killed-bg: #12261a; --survived-bg: #2d1416; --timeout-bg: #2b2111; --nocoverage-bg: #21262d; --other-bg: #241a33; } }
+          --killed: #3fb950; --survived: #f85149; --timeout: #d29922; --hitlimit: #39c5cf; --nocoverage: #8b949e; --other: #bc8cff; --compile: #f0883e; --pending: #484f58;
+          --killed-bg: #12261a; --survived-bg: #2d1416; --timeout-bg: #2b2111; --hitlimit-bg: #0f2a30; --nocoverage-bg: #21262d; --other-bg: #241a33; } }
         * { box-sizing: border-box; }
         body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
         header, main { max-width: 1100px; margin: 0 auto; padding: 24px; }
@@ -472,16 +498,16 @@ public static class ReportFormats
         .bar.mini { width: 140px; height: 10px; align-self: center; border-radius: 3px; }
         .seg { flex-basis: 0; min-width: 2px; background: var(--nocoverage); }
         .seg.killed, .sw.killed { background: var(--killed); } .seg.survived, .sw.survived { background: var(--survived); }
-        .seg.timeout, .sw.timeout { background: var(--timeout); } .seg.nocoverage, .sw.nocoverage { background: var(--nocoverage); }
-        .seg.runtime, .sw.runtime { background: var(--other); } .seg.compile, .sw.compile { background: var(--compile); }
-        .seg.ignored, .sw.ignored { background: repeating-linear-gradient(135deg, var(--nocoverage) 0 3px, transparent 3px 6px); }
+        .sw.timeout { background: var(--timeout); } .sw.hitlimit { background: var(--hitlimit); } .seg.nocoverage, .sw.nocoverage { background: var(--nocoverage); }
+        .sw.runtime { background: var(--other); } .sw.compile { background: var(--compile); }
+        .sw.ignored { background: repeating-linear-gradient(135deg, var(--nocoverage) 0 3px, transparent 3px 6px); }
         .seg.pending, .sw.pending { background: var(--pending); }
         .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; padding: 0; font-size: 14px; }
         .legend li { display: flex; align-items: center; gap: 6px; } .legend b { font-variant-numeric: tabular-nums; }
         .legend .n { color: var(--muted); font-variant-numeric: tabular-nums; }
         .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
         .tile.killed .value { color: var(--killed); } .tile.survived .value { color: var(--survived); }
-        .tile.timeout .value { color: var(--timeout); } .tile.nocoverage .value { color: var(--nocoverage); }
+        .tile.nocoverage .value { color: var(--nocoverage); }
         .score.good .value, .fscore.good { color: var(--killed); } .score.warning .value, .fscore.warning { color: var(--timeout); }
         .score.danger .value, .fscore.danger { color: var(--survived); }
         .filter { display: inline-block; margin-top: 12px; color: var(--muted); font-size: 14px; }
@@ -493,17 +519,19 @@ public static class ReportFormats
         td.n { width: 1%; padding: 0 10px; text-align: right; color: var(--muted); user-select: none; vertical-align: top; }
         td.src { white-space: pre; padding-right: 12px; }
         tr.line.killed td.src { background: var(--killed-bg); } tr.line.survived td.src { background: var(--survived-bg); }
-        tr.line.timeout td.src { background: var(--timeout-bg); } tr.line.nocoverage td.src { background: var(--nocoverage-bg); }
+        tr.line.timeout td.src { background: var(--timeout-bg); } tr.line.hitlimit td.src { background: var(--hitlimit-bg); } tr.line.nocoverage td.src { background: var(--nocoverage-bg); }
         tr.line.other td.src { background: var(--other-bg); }
         td.b { width: 1%; padding: 0 6px 0 0; vertical-align: top; }
         td.src, code { font-variant-ligatures: none; }
         .badge { font: inherit; font-size: 11px; min-width: 20px; border: 0; border-radius: 10px; color: #fff; cursor: pointer; padding: 0 6px; }
         .badge.killed { background: var(--killed); } .badge.survived { background: var(--survived); } .badge.timeout { background: var(--timeout); }
+        .badge.hitlimit { background: var(--hitlimit); }
         .badge.nocoverage { background: var(--nocoverage); } .badge.other { background: var(--other); }
         tr.mutants ul { list-style: none; margin: 4px 0 8px; padding: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13px; }
         tr.mutants li { padding: 2px 0; }
         .status { display: inline-block; min-width: 92px; font-weight: 600; }
         .status.killed { color: var(--killed); } .status.survived { color: var(--survived); } .status.timeout { color: var(--timeout); }
+        .status.hitlimit { color: var(--hitlimit); }
         .status.nocoverage { color: var(--nocoverage); } .status.other { color: var(--other); }
         code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
         .mutator, .detail { color: var(--muted); }

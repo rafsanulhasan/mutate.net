@@ -9,7 +9,8 @@
 //
 // A test in the coverage answer is { id, name, file, line, state, duration, hits, hitCounts } (hitCounts: how often
 // each of hits was reached); staticHitCounts goes with staticHits. "hitLimit": true in a run answer means the mutant
-// went past its hit limit (an endless loop) and threw. A runner is
+// went past its hit limit (an endless loop) and threw; with "busy": true the tests have not ended, and the caller must
+// kill this process and its children. A runner is
 // { name, project, handle(request) } where handle answers "coverage", "run" and "exit".
 import { createInterface } from 'node:readline';
 

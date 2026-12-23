@@ -17,9 +17,10 @@ cancelled run, with the fields it could fill). The default, `text`, prints as be
 ```json
 {"tool":"mutate.net","version":"1.0.0-preview6","exitCode":5,"result":"survivors","complete":true,
  "incompleteReasons":[],"kind":"project","target":"/repo/samples/Calculator/Calculator.csproj",
- "score":61.54,"coveredScore":80,
- "thresholds":{"high":80,"low":60,"break":0,"level":"warning","passed":true},
- "counts":{"total":41,"killed":22,"survived":6,"timeout":2,"noCoverage":9,"compileError":2,"runtimeError":0,"ignored":0,"pending":0},
+ "score":59.46,"coveredScore":78.57,
+ "thresholds":{"high":80,"low":60,"break":0,"level":"danger","passed":true},
+ "counts":{"total":37,"killed":22,"survived":6,"noCoverage":9,"pending":0},
+ "notCounted":{"timeout":0,"hitLimit":2,"compileError":2,"runtimeError":0,"ignored":0},
  "tests":7,"tested":30,"reused":0,"durationMs":12838,
  "reports":["/repo/.mutate/mutate-report.json"],
  "survivors":[{"id":4,"project":"Calculator","file":"Calculator.cs","line":9,"column":13,
@@ -35,7 +36,8 @@ cancelled run, with the fields it could fill). The default, `text`, prints as be
 | `kind`, `target` | `project` or `solution`, and its file. |
 | `score`, `coveredScore` | Percentages rounded to two decimals; null when no mutant was tested (`--no-test`). |
 | `thresholds` | High, low and break, the score's level (`good`, `warning`, `danger`) and whether it passed break. |
-| `counts` | Mutants per outcome. |
+| `counts` | Mutants per outcome. `total` is their sum. |
+| `notCounted` | What does not count as a mutant, in the total or in the score: timeouts, hit limits, compile errors, runtime errors and ignored mutants. Up to preview6 these were in `counts`, and `total` included them. |
 | `tests`, `tested`, `reused` | Tests found, mutants tested, verdicts reused from the cache or incremental file (when tests ran). |
 | `durationMs` | Wall time of the run. |
 | `reports` | Every file the reporters wrote. |

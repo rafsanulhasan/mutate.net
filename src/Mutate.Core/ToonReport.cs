@@ -34,6 +34,7 @@ public static class ToonReport
             ["passed"] = !thresholds.Breaks(score.Score),
             ["thresholds"] = new JsonObject { ["high"] = thresholds.High, ["low"] = thresholds.Low, ["break"] = thresholds.Break },
             ["mutants"] = Counts(score),
+            ["notCounted"] = NotCounted(score),
         };
         if (report.Incomplete)
         {
@@ -80,7 +81,7 @@ public static class ToonReport
                         ["id"] = mutant.Id,
                         ["line"] = mutant.Location.StartLine,
                         ["column"] = mutant.Location.StartColumn,
-                        ["status"] = StrykerReport.Status(mutant.Status),
+                        ["status"] = mutant.Status.ToString(),
                         ["mutator"] = Text(mutant.MutatorId),
                         ["original"] = Text(mutant.OriginalText),
                         ["replacement"] = Text(mutant.ReplacementText),
@@ -126,12 +127,17 @@ public static class ToonReport
         ["total"] = score.Total,
         ["killed"] = score.Killed,
         ["survived"] = score.Survived,
-        ["timeout"] = score.Timeout,
         ["noCoverage"] = score.NoCoverage,
+        ["pending"] = score.Pending,
+    };
+
+    private static JsonObject NotCounted(MutationScore score) => new()
+    {
+        ["timeout"] = score.Timeout,
+        ["hitLimit"] = score.HitLimit,
         ["compileError"] = score.CompileError,
         ["runtimeError"] = score.RuntimeError,
         ["ignored"] = score.Ignored,
-        ["pending"] = score.Pending,
     };
 
     private static JsonArray Strings(IEnumerable<string> values) => new([.. values.Select(v => (JsonNode?)Text(v))]);

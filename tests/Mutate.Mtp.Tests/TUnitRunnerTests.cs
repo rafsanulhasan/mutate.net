@@ -123,7 +123,7 @@ public sealed class TUnitRunnerTests(TUnitRunnerTests.OrdersFixture sample) : IC
         Assert.Equal(MutantStatus.Killed, killed.Status);
         Assert.Contains(killed.KillingTestId, Covering(coverage, caught));
         Assert.Equal(MutantStatus.Survived, survived.Status);
-        Assert.Equal(MutantStatus.Timeout, loop.Status);
+        Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.Equal(MutantStatus.Survived, again.Status);
         Assert.Equal(1, runner.HostsStarted);
     }

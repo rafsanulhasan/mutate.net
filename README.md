@@ -63,13 +63,10 @@ Output:
 
 ```text
 Project   Calculator
-Mutants   15: 7 killed, 2 survived, 0 timeout, 6 no coverage, 0 runtime errors, 0 compile errors, 0 ignored
-Score     46.7% (covered code: 77.8%)
-Tests     6, 9 mutants tested
-
-Survived:
-  Calculator.cs:21  value < min -> value <= min  (rel.lt-to-le)
-  Calculator.cs:26  value > max -> value >= max  (rel.gt-to-ge)
+Mutants   37: Killed 59.5% (22) · Survived 16.2% (6) · No coverage 24.3% (9)
+Not counted as mutants: Timeout 0 · Hit limit 2 · Compile error 2
+Score     59.5% ❌ bad: below low 60% (covered code: 78.6%)
+Threshold high 80% · low 60% · break off: passed
 ...
 Report            samples/Calculator/.mutate/mutate-report.json
 ```
@@ -323,8 +320,10 @@ mutation score is good (✅ at or above high), a warning (⚠ between) or bad (�
 (`-b`; default 0, off) makes a run whose mutation score is below it exit with code 3. Set them on the command line
 (`dotnet mutate --threshold-high 85 --threshold-low 70 --break-at 60`) or as `"thresholds"` in `mutate.json`; the
 command line wins. The console summary, the HTML and Markdown reports and `mutate-report.json` all show the thresholds
-in effect, whether the score passed, and each outcome (killed, survived, timeout, no coverage, compile and runtime
-errors, ignored) as a count and a percentage of all mutants; the HTML report draws the score against the thresholds
+in effect, whether the score passed, and each outcome (killed, survived, no coverage) as a count and a percentage of all
+mutants. **Timeouts, hit limits and compile errors do not count as mutants:** they are in neither the total nor the
+score (killed ÷ (killed + survived + no coverage)), and every report shows their counts on their own, next to runtime
+errors and ignored mutants. The HTML report draws the score against the thresholds
 and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
 arguments or config, 3 score below `--break-at`, 4 the run is incomplete (cancelled, or a budget left mutants untested),
 5 a mutant survived and `--fail-on-survivors` is set.
@@ -518,10 +517,12 @@ int total = a + b;
    and its host is replaced. Most such mutants are endless loops, and those stop much sooner: the coverage
    pass counts how often each mutant's switch is reached, and once the active mutant's code runs more than
    that count × `hitLimitFactor` (default 100, at least 1000) times, the switch throws and the mutant is a
-   `Timeout` ("hit limit reached") at once, in a host that stays warm. This works for every language: C#, F#,
+   `HitLimit` at once, in a host that stays warm. This is the default in every language: C#, F#,
    JavaScript and Python stop the loop in the warm host, and Rust and Go, which run a process per mutant, end that
-   process at once (Python's `monitoring` coverage takes the counts from the workers' timing run);
-   `--hit-limit-factor 0` turns it off. Mutants in code that runs once per process (static constructors, static field
+   process at once (Python's `monitoring` coverage takes the counts from the workers' timing run). With a plain test
+   command (`--test-runner command`) the command's own processes count and stop. The time limit stays for what no
+   count can see: a deadlock, or an await that never completes.
+   `--hit-limit-factor 0` turns the hit limit off. Mutants in code that runs once per process (static constructors, static field
    and property initializers) run every test in a fresh host that has the mutant active from the start (`--ignore-static` skips the static ones). For C# the
    coverage pass runs each test twice in the same host to find more such code (caches, lazily loaded tables) and
    tests that pass only once per process; their mutants run in a fresh host too. The killing
@@ -805,7 +806,8 @@ the other tool on each project. Small projects are the median of 5 runs after a 
 when they are one run.
 
 Each cell shows wall time, CPU time of all processes, peak memory of all processes, and mutants (with killed or
-caught where measured). **Wall time** is how long the run takes on the clock. **CPU time** is processor time added
+caught, timeouts and compile errors where measured; a kill is never a timeout). These runs are from before preview7 stopped
+counting timeouts and compile errors as mutants, so the number of mutants includes them. **Wall time** is how long the run takes on the clock. **CPU time** is processor time added
 up over every core and every process the run starts, in core-seconds: 8 s wall at 30 s CPU means about 3.75 cores
 were busy on average. **Peak memory** is the largest sum of every live process's working set (Windows) or resident
 set (Linux). Process counts, per-phase CPU and allocations, and how each figure was measured are in
@@ -831,19 +833,19 @@ use their own defaults (cargo-mutants runs with `-j 8`).
 | Mutate.Core with its tests | Linux | 16.1 s wall<br>39.1 s CPU<br>3.23 GB peak<br>594 mutants, 280 killed | 30.7 s wall<br>80.1 s CPU<br>7.28 GB peak<br>580 mutants, 173 killed |
 
 preview7 (not published yet), with every feature together, on another machine (a 4 vCPU Linux container), so compare these
-rows only with each other:
+rows only with each other. Timeouts and compile errors are not mutants, so they are not in the mutants tested:
 
 | Project | mutate.net 1.0.0-preview7 | Stryker.NET 5.2.0 | mutate.net's speed |
 | --- | ---: | ---: | ---: |
-| Bank.Application, 368 tests | 183.4 s wall<br>3,235 mutants tested | 974.4 s wall<br>2,411 mutants tested | 5.3× |
-| Mutate.Core with its tests | 73.1 s wall<br>3,419 mutants tested | 281.7 s wall<br>2,462 mutants tested | 3.9× |
-| Calculator sample | 5.4 s wall<br>30 mutants tested | 10.9 s wall<br>18 mutants tested | 2.0× |
-| VSTest sample, xUnit v2 | 5.6 s wall<br>24 mutants tested | 14.5 s wall<br>18 mutants tested | 2.6× |
-| TUnit sample | 7.1 s wall<br>41 mutants tested | 10.7 s wall<br>31 mutants tested | 1.5× |
-| Blazor sample with bUnit | 6.4 s wall<br>138 mutants tested | 12.3 s wall<br>30 mutants tested | 1.9× |
-| Architecture tests sample | 9.9 s wall<br>28 mutants tested | 10.8 s wall<br>10 mutants tested | 1.1× |
-| CsCheck sample | 15.5 s wall<br>108 mutants tested | 14.0 s wall<br>39 mutants tested | 0.9× |
-| FsCheck sample | 5.6 s wall<br>45 mutants tested | 10.0 s wall<br>19 mutants tested | 1.8× |
+| Bank.Application, 368 tests | 183.4 s wall<br>3,219 mutants tested, 2,427 killed<br>16 timeouts, 0 compile errors | 974.4 s wall<br>2,411 mutants tested, 1,526 killed<br>0 timeouts, 42 compile errors | 5.3× |
+| Mutate.Core with its tests | 73.1 s wall<br>3,369 mutants tested, 2,278 killed<br>50 timeouts, 18 compile errors | 281.7 s wall<br>2,442 mutants tested, 1,482 killed<br>20 timeouts, 440 compile errors | 3.9× |
+| Calculator sample | 5.4 s wall<br>28 mutants tested, 22 killed<br>2 timeouts, 2 compile errors | 10.9 s wall<br>18 mutants tested, 13 killed<br>0 timeouts, 1 compile error | 2.0× |
+| VSTest sample, xUnit v2 | 5.6 s wall<br>22 mutants tested, 21 killed<br>2 timeouts, 0 compile errors | 14.5 s wall<br>18 mutants tested, 17 killed<br>0 timeouts, 0 compile errors | 2.6× |
+| TUnit sample | 7.1 s wall<br>39 mutants tested, 35 killed<br>2 timeouts, 0 compile errors | 10.7 s wall<br>31 mutants tested, 26 killed<br>0 timeouts, 0 compile errors | 1.5× |
+| Blazor sample with bUnit | 6.4 s wall<br>138 mutants tested, 88 killed<br>0 timeouts, 0 compile errors | 12.3 s wall<br>30 mutants tested, 19 killed<br>0 timeouts, 0 compile errors | 1.9× |
+| Architecture tests sample | 9.9 s wall<br>28 mutants tested, 18 killed<br>0 timeouts, 0 compile errors | 10.8 s wall<br>10 mutants tested, 8 killed<br>0 timeouts, 1 compile error | 1.1× |
+| CsCheck sample | 15.5 s wall<br>107 mutants tested, 90 killed<br>1 timeout, 0 compile errors | 14.0 s wall<br>39 mutants tested, 33 killed<br>0 timeouts, 1 compile error | 0.9× |
+| FsCheck sample | 5.6 s wall<br>45 mutants tested, 39 killed<br>0 timeouts, 0 compile errors | 10.0 s wall<br>19 mutants tested, 17 killed<br>0 timeouts, 1 compile error | 1.8× |
 
 Of the Blazor sample's mutants 100 are in `.razor` files, where Stryker.NET makes none. An `arch.*` mutant of an
 [architecture test](docs/architecture-tests.md) costs about 0.3 s, because each needs a test process of its own. CPU, memory
@@ -858,9 +860,9 @@ are in [docs/benchmarks.md](docs/benchmarks.md#whole-runs).
 | App | OS | mutate.net (Babel engine) | mutate.net (Rust engine) | StrykerJS 10.2.0 |
 | --- | --- | ---: | ---: | ---: |
 | TypeScript on Vitest | Windows | 8.0 s wall<br>30.1 s CPU<br>1.74 GB peak<br>46 mutants | 8.0 s wall<br>29.4 s CPU<br>1.73 GB peak<br>46 mutants | 8.9 s wall<br>25.2 s CPU<br>1.41 GB peak<br>45 mutants |
-| TypeScript on Vitest | Linux | 7.1 s wall<br>17.9 s CPU<br>1.06 GB peak<br>46 mutants, 28 killed | 7.0 s wall<br>17.8 s CPU<br>1.05 GB peak<br>46 mutants, 28 killed | 3.5 s wall<br>12.7 s CPU<br>1.42 GB peak<br>45 mutants, 28 killed |
+| TypeScript on Vitest | Linux | 7.1 s wall<br>17.9 s CPU<br>1.06 GB peak<br>46 mutants, 28 killed, 2 timeouts | 7.0 s wall<br>17.8 s CPU<br>1.05 GB peak<br>46 mutants, 28 killed, 2 timeouts | 3.5 s wall<br>12.7 s CPU<br>1.42 GB peak<br>45 mutants, 28 killed, 1 timeout |
 | TypeScript on Jest | Windows | 9.5 s wall<br>44.9 s CPU<br>3.09 GB peak<br>46 mutants | 9.6 s wall<br>44.7 s CPU<br>3.08 GB peak<br>46 mutants | 13.9 s wall<br>87.8 s CPU<br>5.91 GB peak<br>45 mutants |
-| TypeScript on Jest | Linux | 7.9 s wall<br>20.6 s CPU<br>1.97 GB peak<br>46 mutants, 28 killed | 7.7 s wall<br>20.5 s CPU<br>1.96 GB peak<br>46 mutants, 28 killed | 5.5 s wall<br>24.8 s CPU<br>3.17 GB peak<br>45 mutants, 28 killed |
+| TypeScript on Jest | Linux | 7.9 s wall<br>20.6 s CPU<br>1.97 GB peak<br>46 mutants, 28 killed, 2 timeouts | 7.7 s wall<br>20.5 s CPU<br>1.96 GB peak<br>46 mutants, 28 killed, 2 timeouts | 5.5 s wall<br>24.8 s CPU<br>3.17 GB peak<br>45 mutants, 28 killed, 1 timeout |
 
 StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.net does not type-check by default
 (`--ts-checker` turns it on).
@@ -870,7 +872,8 @@ shows.
 
 preview7 (not published yet) runs every test runner StrykerJS supports. These rows are from another machine, a 4 vCPU
 Linux container with the default 2 processes at once, so compare them only with each other. Same calculator and 7 tests,
-median of 5 runs (command: 3), 28 mutants killed by both tools on every runner:
+median of 5 runs (command: 3), 28 mutants killed by both tools on every runner (mutate.net also stopped 2 endless loops,
+StrykerJS 1):
 
 | Test runner | mutate.net 1.0.0-preview7 | StrykerJS 10.2.0 | mutate.net's speed |
 | --- | ---: | ---: | ---: |
@@ -902,8 +905,8 @@ That is about 30 times faster with a ninth of the allocations.
 | --- | --- | ---: | ---: | ---: |
 | rust-calculator sample | Windows | 2.2 s wall<br>3.75 s CPU<br>226 MB peak<br>59 mutants, 43 killed | 22.2 s wall<br>101.7 s CPU<br>1.45 GB peak<br>58 mutants, 43 caught | 70.7 s wall<br>87.5 s CPU<br>239 MB peak<br>58 mutants |
 | rust-calculator sample | Linux | 0.44 s wall<br>0.51 s CPU<br>419 MB peak<br>59 mutants, 43 killed | 3.8 s wall<br>16.5 s CPU<br>3.45 GB peak<br>58 mutants, 43 caught | 15.3 s wall<br>12.0 s CPU<br>476 MB peak<br>58 mutants, 43 caught |
-| strsim 0.11.1 | Windows | 16.4 s wall<br>99.2 s CPU<br>269 MB peak<br>369 mutants, 226 killed | 270.8 s wall<br>2,201 s CPU<br>5.83 GB peak<br>363 mutants, 276 caught | not measured: stopped after about 25 minutes with fewer than half its mutants tested |
-| strsim 0.11.1 | Linux | 6.3 s wall<br>32.6 s CPU<br>498 MB peak<br>369 mutants, 226 killed | 68.9 s wall (one run)<br>440 s CPU<br>9.05 GB peak<br>363 mutants, 276 caught | not measured |
+| strsim 0.11.1 | Windows | 16.4 s wall<br>99.2 s CPU<br>269 MB peak<br>369 mutants, 226 killed, 4 timeouts, 3 compile errors | 270.8 s wall<br>2,201 s CPU<br>5.83 GB peak<br>363 mutants, 276 caught, 4 timeouts, 3 unviable | not measured: stopped after about 25 minutes with fewer than half its mutants tested |
+| strsim 0.11.1 | Linux | 6.3 s wall<br>32.6 s CPU<br>498 MB peak<br>369 mutants, 226 killed, 4 timeouts, 3 compile errors | 68.9 s wall (one run)<br>440 s CPU<br>9.05 GB peak<br>363 mutants, 276 caught, 4 timeouts, 3 unviable | not measured |
 
 mutate.net builds each test binary once with every mutant in it; cargo-mutants rebuilds the crate for each
 mutant, which is why it gains most from Linux's cheaper processes and file system. On strsim, mutate.net left 92
@@ -943,8 +946,8 @@ Details in [docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
 | --- | --- | ---: | ---: |
 | go-calculator sample | Windows | 3.1 s wall<br>4.48 s CPU<br>303 MB peak<br>21 mutants, 16 killed | 7.8 s wall<br>26.2 s CPU<br>1.54 GB peak<br>20 mutants, 15 killed |
 | go-calculator sample | Linux | 0.39 s wall<br>0.58 s CPU<br>88 MB peak<br>21 mutants, 16 killed | 1.3 s wall<br>5.0 s CPU<br>737 MB peak<br>20 mutants, 15 killed |
-| go-udiff 0.4.2 | Windows | 88.2 s wall<br>514.8 s CPU<br>22.10 GB peak<br>870 mutants, 609 killed | 812.2 s wall (one run)<br>3,628 s CPU<br>54.02 GB peak<br>861 mutants, 601 killed |
-| go-udiff 0.4.2 | Linux | 87.3 s wall<br>375.2 s CPU<br>14.00 GB peak<br>870 mutants, 609 killed | 90.1 s wall (one run)<br>621.8 s CPU<br>10.71 GB peak<br>861 mutants, 601 killed |
+| go-udiff 0.4.2 | Windows | 88.2 s wall<br>514.8 s CPU<br>22.10 GB peak<br>870 mutants, 609 killed, 58 timeouts | 812.2 s wall (one run)<br>3,628 s CPU<br>54.02 GB peak<br>861 mutants, 601 killed, 56 timeouts |
+| go-udiff 0.4.2 | Linux | 87.3 s wall<br>375.2 s CPU<br>14.00 GB peak<br>870 mutants, 609 killed, 56 timeouts | 90.1 s wall (one run)<br>621.8 s CPU<br>10.71 GB peak<br>861 mutants, 601 killed, 56 timeouts |
 
 Gremlins ran as `gremlins unleash` with its defaults. On go-udiff both tools start many `go test` processes at
 once, so peak memory is high for both, and mutants that make the tests loop take each tool until its timeout.

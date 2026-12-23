@@ -187,8 +187,12 @@ These are dropped, each with a note:
   with a `mutate.json`.
 - Mutant counts are counted differently. Stryker's "N mutants created" includes mutants it then drops: those that
   do not compile (`CompileError`) and block removals that repeat a statement removal (`Ignored`, "Removed by block
-  already covered filter"). mutate.net does not create the duplicates and reports compile errors apart, so compare
-  Stryker's Killed + Survived + Timeout + NoCoverage with mutate.net's mutants minus compile errors.
+  already covered filter"). mutate.net does not create the duplicates, and compile errors, timeouts and hit limits
+  do not count as mutants, so compare Stryker's Killed + Survived + NoCoverage with mutate.net's mutants.
+- **The score leaves out timeouts.** Stryker counts a timeout as detected, so it raises the score. mutate.net's score is
+  killed ÷ (killed + survived + no coverage): timeouts and hit limits neither raise nor lower it, and have their own counts.
+  Check your `break` threshold when you move. The `stryker` reporter's format has no hit limit, so there it is written as a
+  `Timeout` with the reason, and a Stryker viewer of that file shows Stryker's score.
 - Mutator sets differ a little: mutate.net also turns every `if` and loop condition into `true` and `false`,
   removes assignments, and mutates the patterns of static `Regex` calls (`Regex.IsMatch(s, "...")`) as well as
   `new Regex("...")`. Conditions that declare a pattern variable (`x is Foo f && f.Ok`) get no condition mutants in

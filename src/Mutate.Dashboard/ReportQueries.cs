@@ -87,10 +87,10 @@ internal sealed class ReportQueries(IReportStore store)
         foreach (MutationScore s in scores)
         {
             total = new MutationScore(
-                total.Total + s.Total,
                 total.Killed + s.Killed,
                 total.Survived + s.Survived,
                 total.Timeout + s.Timeout,
+                total.HitLimit + s.HitLimit,
                 total.NoCoverage + s.NoCoverage,
                 total.CompileError + s.CompileError,
                 total.RuntimeError + s.RuntimeError,

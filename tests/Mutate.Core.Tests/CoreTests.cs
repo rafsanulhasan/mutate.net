@@ -16,16 +16,19 @@ public sealed class MutationScoreTests
     };
 
     [Fact]
-    public void Score_counts_killed_and_timeout_over_valid_mutants()
+    public void Timeouts_hit_limits_and_compile_errors_are_counted_apart_from_the_mutants_and_the_score()
     {
         MutationScore score = MutationScore.From(
         [
             M(1, MutantStatus.Killed), M(2, MutantStatus.Timeout), M(3, MutantStatus.Survived),
             M(4, MutantStatus.NoCoverage), M(5, MutantStatus.CompileError), M(6, MutantStatus.Ignored),
+            M(7, MutantStatus.HitLimit), M(8, MutantStatus.HitLimit), M(9, MutantStatus.Killed),
         ]);
 
-        Assert.Equal(6, score.Total);
+        Assert.Equal((4, 5), (score.Total, score.NotCounted));
+        Assert.Equal((1, 2, 1), (score.Timeout, score.HitLimit, score.CompileError));
         Assert.Equal(50.0, score.Score);
+        // Two killed, one survived, one without coverage.
         Assert.Equal(200.0 / 3, score.CoveredScore!.Value, 10);
     }
 

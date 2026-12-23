@@ -19,6 +19,7 @@ import __mutate_runtime__ as _runtime
 _MARK = "@@mutate "
 _WORKER = os.environ.get("MUTATE_WORKER") == "1"
 if _WORKER:
+    os.environ.pop("MUTATE_COUNT_IMPORT", None)
     # Copies taken before pytest captures the standard streams.
     _requests = os.fdopen(os.dup(0), "r", encoding="utf-8")
     _replies = os.fdopen(os.dup(1), "w", encoding="utf-8")
@@ -153,7 +154,7 @@ def pytest_sessionfinish(session):
         return
     tests = []
     if _monitor is not None:
-        # Lines, not switches: no counts (a worker counts the switches when it times the instrumented code).
+        # Lines, not switches: no counts (workers count the switches when they load and time the instrumented code).
         for nodeid, (passed, duration) in _outcomes.items():
             tests.append({"id": nodeid, "passed": passed, "duration": duration, "hits": sorted(_monitor.hits.get(nodeid, ()))})
         data = {"tests": tests, "static": sorted(_monitor.static)}
@@ -174,7 +175,13 @@ def pytest_runtestloop(session):
     from _pytest.runner import runtestprotocol
 
     items = {item.nodeid: item for item in session.items}
-    _reply({"ready": len(items)})
+    ready = {"ready": len(items)}
+    if _runtime._counts is not None:
+        # MUTATE_COUNT_IMPORT: what the switches counted while the tests were collected.
+        ready["counts"] = {str(k): v for k, v in _runtime._counts.items()}
+        _runtime._counts = None
+        _runtime._activate(0)
+    _reply(ready)
     for line in _requests:
         if not line.strip():
             continue

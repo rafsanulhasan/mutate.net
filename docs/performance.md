@@ -254,7 +254,7 @@ every format are in [benchmarks.md](benchmarks.md#report-formats).
   machine is shared.
 - **Shared CI runners** where the coverage pass is not representative: set `--concurrency`; automatic concurrency
   then stays off.
-- **Many timeouts**: lower `--timeout-ms` when the tests are fast (the default adds 5 s to each limit).
+- **Many timeouts** (endless loops are not among them, they stop at the hit limit): lower `--timeout-ms` when the tests are fast (the default adds 5 s to each limit).
 - **`--test-stages`**: 3 suits suites that mix unit and integration tests. 1 suits suites of uniform tests where
   every request costs the same, or frameworks with a high fixed cost per request (shown as the coverage pass's
   "fixed cost per request").
@@ -347,8 +347,8 @@ warm-up, 2026-12-22. Next to StrykerJS they are in
   each run.
 - **Tap** starts a Node.js process per test file and mutant, so start-up is most of the mutant phase. Coverage is per
   file: many small test files let a mutant run fewer tests, but each costs a process.
-- **Command** runs everything for every mutant and has no hit limit, so the two endless loops of this sample wait out
-  their time limit. Prefer any other runner that fits the project.
+- **Command** runs everything for every mutant and was measured before it had a hit limit, so the two endless loops of
+  this sample waited out their time limit. Now the command's own processes count and stop them. Prefer any other runner that fits the project.
 
 ### Tuning
 

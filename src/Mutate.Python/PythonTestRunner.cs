@@ -84,6 +84,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     private readonly HashSet<string> _counted = new(StringComparer.Ordinal);
     private bool _staticCounted;
     private readonly Dictionary<string, Dictionary<int, int>> _calibratedCounts = new(StringComparer.Ordinal);
+    private Dictionary<int, int>? _importCounts;
     private int _testCount;
     private int _processes;
 
@@ -209,6 +210,12 @@ public sealed partial class PythonTestRunner : ITestRunner
                     _counted.Add(tests[i].TestId);
                 }
             }
+
+            if (_importCounts is { } onImport)
+            {
+                staticCounts = [.. statics.Select(m => onImport.GetValueOrDefault(m))];
+                _staticCounted = true;
+            }
         }
 
         return new CoverageResult(tests, statics, staticCounts);
@@ -226,6 +233,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// passing test once on the instrumented copy, every function on its instrumented copy and no mutant active, and
     /// report each test's time (an upper bound: a mutant only switches its own function to the copy); a mutant's time
     /// limit then grows by what the switches add to its tests, so mutants are not stopped as timeouts for that cost.
+    /// The first worker also counts the switches reached while it loads, for the hit limit of import-time mutants.
     /// </summary>
     private async Task CalibrateAsync(List<TestCoverage> tests, CancellationToken cancellationToken)
     {
@@ -244,14 +252,14 @@ public sealed partial class PythonTestRunner : ITestRunner
         }
 
         double plainTotal = passing.Sum(t => t.Duration.TotalSeconds);
-        await Task.WhenAll(chunks.Select(chunk => TimeAsync(chunk))).ConfigureAwait(false);
+        await Task.WhenAll(chunks.Select((chunk, i) => TimeAsync(chunk, countImport: i == 0))).ConfigureAwait(false);
         double measuredPlain = passing.Where(t => _instrumented.ContainsKey(t.TestId)).Sum(t => t.Duration.TotalSeconds);
         double measuredInstrumented = _instrumented.Values.Sum(d => d.TotalSeconds);
         SwitchOverhead = measuredPlain > 0 ? Math.Max(1.0, measuredInstrumented / measuredPlain) : 1.0;
 
-        async Task TimeAsync(List<string> chunk)
+        async Task TimeAsync(List<string> chunk, bool countImport)
         {
-            Worker worker = await StartWorkerAsync(cancellationToken).ConfigureAwait(false);
+            Worker worker = await StartWorkerAsync(cancellationToken, countImport).ConfigureAwait(false);
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             limit.CancelAfter(TimeSpan.FromSeconds(Math.Max(120, plainTotal * 20)));
             try
@@ -271,9 +279,7 @@ public sealed partial class PythonTestRunner : ITestRunner
                     {
                         foreach (JsonProperty test in counts.EnumerateObject())
                         {
-                            _calibratedCounts[test.Name] = test.Value.EnumerateObject().ToDictionary(
-                                c => int.Parse(c.Name, NumberStyles.Integer, CultureInfo.InvariantCulture),
-                                c => c.Value.GetInt32());
+                            _calibratedCounts[test.Name] = Counts(test.Value);
                         }
                     }
                 }
@@ -297,6 +303,12 @@ public sealed partial class PythonTestRunner : ITestRunner
             }
         }
     }
+
+    /// <summary>The plugin's <c>{"mutant id": times reached}</c>.</summary>
+    private static Dictionary<int, int> Counts(JsonElement counts) =>
+        counts.EnumerateObject().ToDictionary(
+            c => int.Parse(c.Name, NumberStyles.Integer, CultureInfo.InvariantCulture),
+            c => c.Value.TryGetInt32(out int count) ? count : int.MaxValue);
 
     /// <summary>A limit for instrumented runs: the scheduler's limit plus what the switches add to these tests.</summary>
     private TimeSpan Scale(TimeSpan timeout, IReadOnlyList<string> testIds)
@@ -326,7 +338,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// <remarks>
     /// Past <paramref name="hitLimit"/> the switch raises in a worker, which stays warm, or ends a fresh process
     /// with exit code 86. The limit is dropped when a count it rests on is unknown: a test the coverage pass or the
-    /// calibration did not count, or import-time hits that monitoring coverage does not count.
+    /// calibration did not count (one that failed or hung without a mutant).
     /// </remarks>
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
@@ -368,7 +380,7 @@ public sealed partial class PythonTestRunner : ITestRunner
             _idle.Add(worker);
             if (message.TryGetProperty("hitLimit", out JsonElement limited) && limited.ValueKind == JsonValueKind.True)
             {
-                return new MutantRunResult(MutantStatus.Timeout, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
+                return new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
             }
 
             return message.GetProperty("killed").GetBoolean()
@@ -408,7 +420,7 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         if (hitLimit > 0 && run.ExitCode == HitLimitExitCode && run.Error.Contains("mutate.net: hit limit reached", StringComparison.Ordinal))
         {
-            return new MutantRunResult(MutantStatus.Timeout, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
+            return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
         }
 
         if (run.ExitCode is 0 or 5)
@@ -420,7 +432,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         return new MutantRunResult(MutantStatus.Killed, failed.Success ? failed.Groups["id"].Value : null, run.Elapsed);
     }
 
-    private async Task<Worker> StartWorkerAsync(CancellationToken cancellationToken)
+    private async Task<Worker> StartWorkerAsync(CancellationToken cancellationToken, bool countImport = false)
     {
         var info = new ProcessStartInfo(_options.Engine.PythonPath)
         {
@@ -451,6 +463,11 @@ public sealed partial class PythonTestRunner : ITestRunner
         }
 
         info.Environment["MUTATE_WORKER"] = "1";
+        if (countImport)
+        {
+            info.Environment["MUTATE_COUNT_IMPORT"] = "1";
+        }
+
         Interlocked.Increment(ref _processes);
         var worker = new Worker(Process.Start(info) ?? throw new PythonRunFailedException("Could not start Python."));
         _all.Add(worker);
@@ -470,6 +487,11 @@ public sealed partial class PythonTestRunner : ITestRunner
         {
             worker.Stop();
             throw new PythonRunFailedException($"A pytest worker did not start: {Tail(worker.Log)}");
+        }
+
+        if (countImport && ready.Value.TryGetProperty("counts", out JsonElement counts))
+        {
+            _importCounts = Counts(counts);
         }
 
         return worker;

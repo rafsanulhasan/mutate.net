@@ -151,7 +151,8 @@ internal sealed class TestServerProcess : IAsyncDisposable
         }
     }
 
-    private void Kill()
+    /// <summary>Kills the process and everything it started.</summary>
+    public void Kill()
     {
         try
         {
