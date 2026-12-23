@@ -229,6 +229,11 @@ public static class CliApp
               --test-stages <n>         Split a mutant's covering tests, fastest first, into up to n run requests;
                                         the slower ones run only when the faster ones killed nothing (default: 3;
                                         1: one request). See docs/performance.md.
+              --loop-detection <mode>   What stops a mutant that does not end (default: both).
+                                        both: the hit limit and the time limit, whichever comes first.
+                                        hit-limit: the hit limit; the time limit is 2 minutes, only so that a
+                                        deadlock cannot hang the run. Where hits cannot be counted, the normal
+                                        time limit applies. timeout: the time limit alone.
               --timeout-factor <x>      A mutant's time limit is its tests' baseline time times this (default: 1.5),
               --timeout-ms <ms>         plus this many milliseconds (default: 5000). C#: a run whose tests keep
                                         finishing is slow, not stuck, and gets up to three times the limit.
@@ -1017,6 +1022,7 @@ public static class CliApp
                 TimeoutFactor = schedulerOptions.TimeoutFactor,
                 TimeoutBase = runOptions.TimeoutBase(TestLibraryMutators.HasThreadedTests(filter)),
                 HitLimitFactor = schedulerOptions.HitLimitFactor,
+                LoopDetection = schedulerOptions.LoopDetection,
                 HitLimitFloor = schedulerOptions.HitLimitFloor,
                 MaxMutants = schedulerOptions.MaxMutants,
                 TimeBudget = schedulerOptions.TimeBudget,
@@ -1258,6 +1264,30 @@ public static class CliApp
     private static bool IsCSharp(string project) =>
         project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || project.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary><c>--loop-detection</c> or <c>loopDetection</c>; null, with the reason, when it is not one of the three.</summary>
+    private static LoopDetection? ParseLoopDetection(CommandLine commandLine, MutateConfig config, out string? error)
+    {
+        string? option = commandLine.Value("--loop-detection");
+        string value = option ?? config.LoopDetection ?? "both";
+        LoopDetection? parsed = value.ToLowerInvariant() switch
+        {
+            "both" => LoopDetection.Both,
+            "hit-limit" => LoopDetection.HitLimit,
+            "timeout" => LoopDetection.Timeout,
+            _ => null,
+        };
+        error = parsed is null ? $"--loop-detection (\"loopDetection\") must be both, hit-limit or timeout, got '{value}'." : null;
+
+        // Only on the command line: a config file may hold the settings of every choice.
+        if (option is not null && parsed == LoopDetection.Timeout && commandLine.Value("--hit-limit-factor") is not null)
+        {
+            error = "--hit-limit-factor has no effect with --loop-detection timeout; leave one of them out.";
+            return null;
+        }
+
+        return parsed;
+    }
+
     internal static RunOptions? ParseRunOptions(CommandLine commandLine, MutateConfig config, string baseDirectory, out string? error, int? defaultConcurrency = null, int? autoMaxConcurrency = null)
     {
         error = null;
@@ -1377,6 +1407,11 @@ public static class CliApp
             return null;
         }
 
+        if (ParseLoopDetection(commandLine, config, out error) is not { } loopDetection)
+        {
+            return null;
+        }
+
         TimeSpan? timeBudget = null;
         if ((commandLine.Value("--time-budget") ?? config.TimeBudget) is { } budgetText)
         {
@@ -1397,6 +1432,7 @@ public static class CliApp
             TimeoutFactor = ParseDouble(commandLine.Value("--timeout-factor")) ?? config.TimeoutFactor ?? 1.5,
             TimeoutBase = TimeSpan.FromMilliseconds(ParseInt(commandLine.Value("--timeout-ms")) ?? config.TimeoutMs ?? 5000),
             HitLimitFactor = ParseDouble(commandLine.Value("--hit-limit-factor")) ?? config.HitLimitFactor ?? 100,
+            LoopDetection = loopDetection,
             MaxMutants = ParseInt(commandLine.Value("--max-mutants")) ?? config.MaxMutants,
             TimeBudget = timeBudget,
             IgnoreStatic = commandLine.Has("--ignore-static") || config.IgnoreStatic == true,
@@ -1427,6 +1463,12 @@ public static class CliApp
         if (schedulerOptions.Concurrency < 1 || schedulerOptions.TimeoutFactor <= 0 || schedulerOptions.TimeoutBase < TimeSpan.Zero || schedulerOptions.HitLimitFactor < 0)
         {
             error = "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.";
+            return null;
+        }
+
+        if (loopDetection == LoopDetection.HitLimit && schedulerOptions.HitLimitFactor == 0)
+        {
+            error = "--loop-detection hit-limit needs a --hit-limit-factor (\"hitLimitFactor\") above 0.";
             return null;
         }
 

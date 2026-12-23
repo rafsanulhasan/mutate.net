@@ -116,6 +116,12 @@ public sealed class MutateConfig
     /// </summary>
     public double? HitLimitFactor { get; set; }
 
+    /// <summary>
+    /// What stops a mutant that does not end: <c>both</c> (the default), <c>hit-limit</c> (with a time limit of 2 minutes,
+    /// so a deadlock cannot hang the run) or <c>timeout</c>.
+    /// </summary>
+    public string? LoopDetection { get; set; }
+
     /// <summary>Test at most this many mutants, spread over files and mutator groups; the rest are left untested and the run is incomplete.</summary>
     public int? MaxMutants { get; set; }
 

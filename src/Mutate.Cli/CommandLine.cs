@@ -35,6 +35,7 @@ internal sealed class CommandLine
         ["--concurrency"] = "--concurrency",
         ["--timeout-factor"] = "--timeout-factor",
         ["--timeout-ms"] = "--timeout-ms",
+        ["--loop-detection"] = "--loop-detection",
         ["--hit-limit-factor"] = "--hit-limit-factor",
         ["--max-mutants"] = "--max-mutants",
         ["--confirm-runs"] = "--confirm-runs",
