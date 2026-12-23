@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MutateNet.Core;
 
 namespace MutateNet.Rust;
 
@@ -25,7 +26,7 @@ internal static class CargoOutput
     {
         var binaries = new List<TestBinary>();
         var errors = new List<CompilerError>();
-        foreach (string line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (string line in output.Split('\n', StringSplitOptions.TrimEntries))
         {
             if (!line.StartsWith('{'))
             {
@@ -44,7 +45,7 @@ internal static class CargoOutput
                         JsonElement target = root.GetProperty("target");
                         binaries.Add(new TestBinary(
                             target.GetProperty("name").GetString()!,
-                            target.GetProperty("kind").EnumerateArray().First().GetString()!,
+                            target.GetProperty("kind")[0].GetString()!,
                             executable.GetString()!));
                     }
 
@@ -69,17 +70,7 @@ internal static class CargoOutput
 
         // cargo lists artifacts as their builds finish, which varies between runs; test ids carry the binary's
         // index, so the library's own tests come first and the rest by kind and name.
-        binaries.Sort((a, b) =>
-        {
-            int byLib = (a.Kind == "lib" ? 0 : 1).CompareTo(b.Kind == "lib" ? 0 : 1);
-            if (byLib != 0)
-            {
-                return byLib;
-            }
-
-            int byKind = string.CompareOrdinal(a.Kind, b.Kind);
-            return byKind != 0 ? byKind : string.CompareOrdinal(a.Name, b.Name);
-        });
+        binaries = [.. binaries.OrderBy(b => b.Kind == "lib" ? 0 : 1).ThenBy(b => b.Kind, StringComparer.Ordinal).ThenBy(b => b.Name, StringComparer.Ordinal)];
         return (binaries, errors);
     }
 
@@ -116,5 +107,5 @@ internal static class CargoOutput
         a is not null && b is not null && string.Equals(
             Path.GetFullPath(a).TrimEnd(Path.DirectorySeparatorChar),
             Path.GetFullPath(b).TrimEnd(Path.DirectorySeparatorChar),
-            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            Platform.PathComparison(OperatingSystem.IsWindows()));
 }

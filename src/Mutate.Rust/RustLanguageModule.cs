@@ -37,11 +37,14 @@ public sealed class RustLanguageModule(RustEngine engine) : ILanguageModule
     public static bool IsProject(string projectPath) =>
         string.Equals(Path.GetFileName(projectPath), ProjectFileName, StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Reads the caller's environment.</summary>
+    internal Func<string, string?> Variable { get; init; } = Environment.GetEnvironmentVariable;
+
     /// <summary>The environment cargo and the test binaries run with: their own target folder, and no lint can fail the mutated build.</summary>
-    internal static Dictionary<string, string?> CargoEnvironment(string targetDirectory) => new()
+    internal static Dictionary<string, string?> CargoEnvironment(string targetDirectory, string? rustFlags) => new()
     {
         ["CARGO_TARGET_DIR"] = targetDirectory,
-        ["RUSTFLAGS"] = ((Environment.GetEnvironmentVariable("RUSTFLAGS") ?? "") + " --cap-lints=allow").Trim(),
+        ["RUSTFLAGS"] = $"{rustFlags} --cap-lints=allow".Trim(),
         ["CARGO_TERM_COLOR"] = "never",
         ["MUTATE_ACTIVE"] = null,
         ["MUTATE_COVERAGE"] = null,
@@ -57,7 +60,7 @@ public sealed class RustLanguageModule(RustEngine engine) : ILanguageModule
         string work = Path.Combine(Path.GetFullPath(request.OutputDirectory), "rust");
         string sandbox = Path.Combine(work, "src");
         string target = Path.Combine(work, "target");
-        Dictionary<string, string?> environment = CargoEnvironment(target);
+        Dictionary<string, string?> environment = CargoEnvironment(target, Variable("RUSTFLAGS"));
 
         // The package and its crate roots.
         string name;
@@ -95,7 +98,7 @@ public sealed class RustLanguageModule(RustEngine engine) : ILanguageModule
 
         string[] rootArguments = [.. crateRoots.SelectMany(r => new[] { "--crate-root", Path.GetRelativePath(root, r).Replace('\\', '/') })];
         var skipped = new Dictionary<int, string>();
-        List<Mutant> mutants = [];
+        List<Mutant> mutants;
         for (int build = 1; ; build++)
         {
             string json;

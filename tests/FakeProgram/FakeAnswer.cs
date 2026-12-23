@@ -30,8 +30,42 @@ public sealed class FakeAnswer
     /// <summary>The argument whose next argument names a file to write <see cref="FileText"/> to.</summary>
     public string? FileArgument { get; set; }
 
+    /// <summary>The environment variable that names a folder to write <see cref="FileText"/> to, as <c>fake.txt</c>.</summary>
+    public string? FolderVariable { get; set; }
+
     /// <summary>The text of the file.</summary>
     public string FileText { get; set; } = "";
+
+    /// <summary>
+    /// For a program that serves requests: after <see cref="Output"/> it reads standard input to its end and gives each
+    /// line the first reply that applies. Null for a program that does not read its input.
+    /// </summary>
+    public FakeReply[]? Replies { get; set; }
+
+    /// <summary>Starts another process that goes on for a minute, to tell whether the whole process tree is stopped.</summary>
+    public bool StartsChild { get; set; }
+}
+
+/// <summary>What a serving fake program does with a line of input.</summary>
+public sealed class FakeReply
+{
+    /// <summary>Applies only when the line contains this; null applies always.</summary>
+    public string? WhenInput { get; set; }
+
+    /// <summary>How many lines it answers, over all processes; 0 for every line.</summary>
+    public int Times { get; set; }
+
+    /// <summary>What it writes to standard output, with <c>$id</c> replaced by the request's <c>"id"</c>.</summary>
+    public string Output { get; set; } = "";
+
+    /// <summary>What it writes to standard error.</summary>
+    public string Error { get; set; } = "";
+
+    /// <summary>How long it waits before it answers.</summary>
+    public int DelayMilliseconds { get; set; }
+
+    /// <summary>The exit code to end with after the reply; null goes on.</summary>
+    public int? ExitCode { get; set; }
 }
 
 /// <summary>One start of a fake program.</summary>
@@ -42,6 +76,11 @@ public sealed class FakeCall
     public string Directory { get; set; } = "";
 
     public Dictionary<string, string> Variables { get; set; } = [];
+
+    public int ProcessId { get; set; }
+
+    /// <summary>The process it started with <see cref="FakeAnswer.StartsChild"/>.</summary>
+    public int? ChildId { get; set; }
 
     /// <summary>When it started and ended, to tell which calls ran at the same time.</summary>
     public DateTime Started { get; set; }

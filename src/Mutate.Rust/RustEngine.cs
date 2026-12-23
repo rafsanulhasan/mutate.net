@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using MutateNet.Core;
 
 namespace MutateNet.Rust;
@@ -12,16 +11,20 @@ public sealed record RustEngine(string CorePath, string CargoPath)
     public const string CoreVariable = "MUTATE_RUST_CORE";
 
     /// <summary>Finds the engine (the shipped copy, then a build in the repository) and cargo.</summary>
-    public static RustEngine Locate()
+    public static RustEngine Locate() =>
+        Locate(Environment.GetEnvironmentVariable, AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+
+    /// <summary><see cref="Locate()"/> with the given environment, tool folder and home folder.</summary>
+    internal static RustEngine Locate(Func<string, string?> variable, string toolDirectory, string home)
     {
-        string core = LocateCore(Environment.GetEnvironmentVariable(CoreVariable))
+        string core = LocateCore(variable(CoreVariable), toolDirectory)
             ?? throw new InvalidOperationException("The Rust engine (mutate-rust-core) was not found. Build rust/mutate-rust-core, or set MUTATE_RUST_CORE.");
-        string cargo = LocateCargo()
+        string cargo = LocateCargo(variable, home)
             ?? throw new InvalidOperationException("cargo was not found. Install Rust from https://rustup.rs, or set CARGO to cargo's path.");
         return new RustEngine(core, cargo);
     }
 
-    internal static string? LocateCore(string? configured)
+    private static string? LocateCore(string? configured, string toolDirectory)
     {
         if (configured is { Length: > 0 })
         {
@@ -30,14 +33,14 @@ public sealed record RustEngine(string CorePath, string CargoPath)
                 : throw new InvalidOperationException($"{CoreVariable} points to {configured}, which does not exist.");
         }
 
-        string name = OperatingSystem.IsWindows() ? "mutate-rust-core.exe" : "mutate-rust-core";
-        string? bundled = NativeBinaries.Bundled("rust", name);
+        string name = Platform.Executable("mutate-rust-core", OperatingSystem.IsWindows());
+        string? bundled = NativeBinaries.Bundled("rust", name, toolDirectory);
         if (bundled is not null)
         {
             return bundled;
         }
 
-        for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        for (DirectoryInfo? directory = new(toolDirectory); directory is not null; directory = directory.Parent)
         {
             string built = Path.Combine(directory.FullName, "rust", "mutate-rust-core", "target", "release", name);
             if (File.Exists(built))
@@ -49,28 +52,13 @@ public sealed record RustEngine(string CorePath, string CargoPath)
         return null;
     }
 
-    private static string? LocateCargo()
+    private static string? LocateCargo(Func<string, string?> variable, string home)
     {
-        string name = OperatingSystem.IsWindows() ? "cargo.exe" : "cargo";
-        if (Environment.GetEnvironmentVariable("CARGO") is { Length: > 0 } configured && File.Exists(configured))
-        {
-            return configured;
-        }
-
-        foreach (string directory in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-        {
-            string candidate = Path.Combine(directory.Trim('"'), name);
-            if (File.Exists(candidate))
-            {
-                return candidate;
-            }
-        }
-
-        string home = Environment.GetEnvironmentVariable("CARGO_HOME") is { Length: > 0 } cargoHome
-            ? cargoHome
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".cargo");
-        string installed = Path.Combine(home, "bin", name);
-        return File.Exists(installed) ? installed : null;
+        string name = Platform.Executable("cargo", OperatingSystem.IsWindows());
+        string[] folders = variable("PATH")?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries) ?? [];
+        IEnumerable<string> onPath = folders.Select(folder => Path.Combine(folder.Trim('"'), name));
+        string cargoHome = variable("CARGO_HOME") is { Length: > 0 } configured ? configured : Path.Combine(home, ".cargo");
+        return onPath.Prepend(variable("CARGO")).Append(Path.Combine(cargoHome, "bin", name)).FirstOrDefault(File.Exists);
     }
 
     /// <summary>The engine arguments that select files and mutators.</summary>

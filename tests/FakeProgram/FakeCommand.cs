@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace MutateNet.Testing;
@@ -25,16 +26,55 @@ public sealed class FakeCommand : IDisposable
     public string FilePath { get; }
 
     /// <summary>Its calls so far that ended by themselves, in the order they started.</summary>
-    public IReadOnlyList<FakeCall> Calls =>
-    [
-        .. Directory.GetFiles(_folder, "*.call")
-            .Select(f => JsonSerializer.Deserialize<FakeCall>(File.ReadAllText(f))!)
-            .OrderBy(c => c.Started),
-    ];
+    public IReadOnlyList<FakeCall> Calls => Read("*.call");
+
+    /// <summary>All its calls so far, those still running or killed as well, in the order they started.</summary>
+    public IReadOnlyList<FakeCall> Starts => Read("*.start");
+
+    /// <summary>The lines of input that calls with <see cref="FakeAnswer.Replies"/> got so far, in order.</summary>
+    public IReadOnlyList<string> Inputs => [.. Directory.GetFiles(_folder, "*.line").Order(StringComparer.Ordinal).Select(File.ReadAllText)];
 
     /// <summary>Replaces the answers.</summary>
     public void Answer(params FakeAnswer[] answers) =>
         File.WriteAllText(Path.Combine(_folder, "fake.json"), JsonSerializer.Serialize(answers));
+
+    /// <summary>Waits until a process has ended; false when it still runs after ten seconds.</summary>
+    public static async Task<bool> EndsAsync(int processId)
+    {
+        for (int i = 0; i < 500; i++)
+        {
+            if (HasEnded(processId))
+            {
+                return true;
+            }
+
+            await Task.Delay(20).ConfigureAwait(false);
+        }
+
+        return false;
+    }
+
+    private static bool HasEnded(int processId)
+    {
+        try
+        {
+            // An ended process whose parent has not asked for its exit code yet is still listed, as a zombie.
+            string status = $"/proc/{processId}/stat";
+            using Process process = Process.GetProcessById(processId);
+            return process.HasExited || (File.Exists(status) && File.ReadAllText(status).Contains(") Z ", StringComparison.Ordinal));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
+        {
+            return true;
+        }
+    }
+
+    private List<FakeCall> Read(string pattern) =>
+    [
+        .. Directory.GetFiles(_folder, pattern)
+            .Select(f => JsonSerializer.Deserialize<FakeCall>(File.ReadAllText(f))!)
+            .OrderBy(c => c.Started),
+    ];
 
     public void Dispose()
     {
