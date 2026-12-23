@@ -777,4 +777,40 @@ public sealed class RareMutantListTests
         constant.negate: 1 => -1
         return.default: a ?? null => default(T? )
         """);
+
+    [Fact]
+    public void Mutants_that_compile_alone_but_not_together() => MutantList.Check(
+        // "true" and the emptied block each leave v assigned at the end; both in one program do not. The later one goes.
+        """
+        public static class C
+        {
+            public static int M(string s)
+            {
+                int v;
+                if (!int.TryParse(s, out v)) { return 1; }
+                return v;
+            }
+
+            public static void P(string s)
+            {
+                int v;
+                if (!int.TryParse(s, out v)) { return; }
+                System.Console.WriteLine(v);
+            }
+        }
+        """,
+        ["conditional.", "block.", "logic.", "statement."], [],
+        """
+        block.remove: { int v; if (!int.TryParse(s, out v)) { return 1; } return v; } => { return default!; }
+        conditional.to-true: !int.TryParse(s, out v) => true
+        conditional.to-false: !int.TryParse(s, out v) => false [CS0165]
+        logic.remove-not: !int.TryParse(s, out v) => int.TryParse(s, out v)
+        block.remove: { return 1; } => { } [CS0165]
+        block.remove: { int v; if (!int.TryParse(s, out v)) { return; } System.Console.WriteLine(v); } => { }
+        conditional.to-true: !int.TryParse(s, out v) => true
+        conditional.to-false: !int.TryParse(s, out v) => false [CS0165]
+        logic.remove-not: !int.TryParse(s, out v) => int.TryParse(s, out v)
+        statement.remove-return: return; => { } [CS0165]
+        statement.remove-void-call: System.Console.WriteLine(v); => { }
+        """);
 }
