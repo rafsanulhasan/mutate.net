@@ -1,0 +1,49 @@
+%PDF-1.7
+%\xc3\xa2\xc3\xa3\xc3\x8f\xc3\x93
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Lang (en) /ViewerPreferences << /DisplayDocTitle true >> >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 2 /Kids [7 0 R 9 0 R] >>
+endobj
+3 0 obj
+<< /Title <FEFF0054002000E9> /Producer <FEFF0050> /CreationDate (D:20260304003015Z) >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F0 4 0 R /F1 5 0 R /F2 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length ... /Filter /FlateDecode >>
+stream
+0.2 0.4 0.6 rg 1 835.39 3 4 re f
+
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F0 4 0 R /F1 5 0 R /F2 6 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length ... /Filter /FlateDecode >>
+stream
+BT 1 0 0.502 rg /F2 9.5 Tf 10 821.63 Td (\(a\) \\ \351\200 ~) Tj ET
+
+endstream
+endobj
+10 offsets
+xref
+0 11
+0000000000 65535 f 
+trailer
+<< /Size 11 /Root 1 0 R /Info 3 0 R >>
+startxref
+...
+%%EOF

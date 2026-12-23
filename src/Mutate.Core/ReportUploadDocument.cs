@@ -24,10 +24,7 @@ public static class ReportUploadDocument
         writer.WriteStartObject();
         foreach (JsonProperty property in element.EnumerateObject())
         {
-            if (!property.NameEquals(SourcesProperty))
-            {
-                property.WriteTo(writer);
-            }
+            property.WriteTo(writer);
         }
 
         if (sources is { Count: > 0 })
@@ -71,8 +68,8 @@ public static class ReportUploadDocument
             throw new JsonException("A report must be a JSON object.");
         }
 
-        MutationReport report = root.Deserialize(ReportJsonContext.Default.MutationReport)
-            ?? throw new JsonException("A report must be a JSON object.");
+        // Only the JSON literal null gives null.
+        MutationReport report = root.Deserialize(ReportJsonContext.Default.MutationReport)!;
         if (report.Projects is null || report.Phases is null)
         {
             throw new JsonException("A report needs 'projects' and 'phases'.");

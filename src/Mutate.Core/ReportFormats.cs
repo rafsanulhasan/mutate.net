@@ -16,7 +16,6 @@ public static class ReportFormats
     /// </summary>
     public static string Markdown(MutationReport report, int maxSurvivors = 50, MutationThresholds? thresholds = null)
     {
-        ArgumentNullException.ThrowIfNull(report);
         thresholds = ThresholdsFor(report, thresholds);
         MutationScore score = report.Score;
         var text = new StringBuilder();
@@ -43,7 +42,7 @@ public static class ReportFormats
         text.AppendLine();
         text.AppendLine("| Not counted as mutants | |");
         text.AppendLine("| --- | ---: |");
-        foreach ((string label, int count, string _) in NotCounted(score, all: true))
+        foreach ((string label, int count, string _) in NotCounted(score))
         {
             text.AppendLine(s_invariant, $"| {label} | {count} |");
         }
@@ -73,7 +72,7 @@ public static class ReportFormats
             text.AppendLine("| --- | --- | --- | ---: |");
             foreach ((string file, Mutant mutant) in survivors.Take(maxSurvivors))
             {
-                text.AppendLine(s_invariant, $"| `{Cell(file)}:{mutant.Location.StartLine}` | `{Cell(mutant.OriginalText)}` → `{Cell(mutant.ReplacementText)}` | {mutant.MutatorId}{(mutant.Static ? " (static)" : "")} | {mutant.CoveringTests?.ToString(s_invariant) ?? ""} |");
+                text.AppendLine(s_invariant, $"| `{Cell(file)}:{mutant.Location.StartLine}` | `{Cell(mutant.OriginalText)}` → `{Cell(mutant.ReplacementText)}` | {mutant.MutatorId}{(mutant.Static ? " (static)" : "")} | {mutant.CoveringTests} |");
             }
 
             if (survivors.Count > maxSurvivors)
@@ -105,17 +104,17 @@ public static class ReportFormats
         html.AppendLine(s_invariant, $"<title>Mutation report · {E(Percent(score.Score))}</title>");
         html.AppendLine("<style>").AppendLine(Stylesheet).AppendLine("</style></head><body>");
         html.AppendLine("<header><h1>Mutation report</h1>");
-        html.AppendLine(s_invariant, $"<p class=\"meta\">mutate.net {E(report.ToolVersion)} · {report.StartedAt.ToString("yyyy-MM-dd HH:mm", s_invariant)} UTC · {(report.EndedAt - report.StartedAt).TotalSeconds:0.0} s</p>");
+        html.AppendLine(s_invariant, $"<p class=\"meta\">mutate.net {E(report.ToolVersion)} · {report.StartedAt.ToUniversalTime():yyyy-MM-dd HH:mm} UTC · {(report.EndedAt - report.StartedAt).TotalSeconds:0.0} s</p>");
         if (report.Incomplete)
         {
-            html.AppendLine(s_invariant, $"<p class=\"meta\"><b>Incomplete run:</b> {E(report.IncompleteReason ?? "")} The score covers only the mutants that were tested.</p>");
+            html.AppendLine(s_invariant, $"<p class=\"meta\"><b>Incomplete run:</b> {E(report.IncompleteReason)} The score covers only the mutants that were tested.</p>");
         }
 
         string? level = thresholds.Breaks(score.Score) ? "danger" : thresholds.Classify(score.Score);
         html.AppendLine("<div class=\"tiles\">");
         Tile(html, "Mutation score", Percent(score.Score), Level("score", level), Verdict(score.Score, thresholds));
         Tile(html, "Covered code", Percent(score.CoveredScore), Level("score", thresholds.Classify(score.CoveredScore)), "killed of the mutants a test reaches");
-        Tile(html, "Mutants", score.Total, "total", $"{score.Killed} killed · {score.Survived} survived");
+        Tile(html, "Mutants", score.Total.ToString(s_invariant), "total", $"{score.Killed} killed · {score.Survived} survived");
         html.AppendLine("</div>");
         Gauge(html, score.Score, thresholds);
         html.AppendLine(s_invariant, $"<h2 class=\"breakdown\">Outcomes of {score.Total} mutants</h2>");
@@ -128,7 +127,7 @@ public static class ReportFormats
 
         html.AppendLine("</ul>");
         html.AppendLine("<h2 class=\"breakdown\">Not counted as mutants</h2><ul class=\"legend\">");
-        foreach ((string label, int count, string css) in NotCounted(score, all: false))
+        foreach ((string label, int count, string css) in CommonNotCounted(score))
         {
             html.AppendLine(s_invariant, $"<li><i class=\"sw {css}\"></i>{E(label)} <b>{count}</b></li>");
         }
@@ -223,7 +222,7 @@ public static class ReportFormats
     /// ignored mutants appear only when there are any.
     /// </summary>
     public static string NotCountedLine(MutationScore score) =>
-        string.Join(" · ", NotCounted(score, all: false).Select(o => $"{o.Label} {o.Count.ToString(s_invariant)}"));
+        string.Join(" · ", CommonNotCounted(score).Select(o => $"{o.Label} {o.Count.ToString(s_invariant)}"));
 
     /// <summary>
     /// One line on the static mutants (<see cref="Mutant.Static"/>): how many there are, how many were tested and in
@@ -258,18 +257,12 @@ public static class ReportFormats
             return null;
         }
 
-        var parts = new List<string>();
-        if (tested > 0)
+        string detail = string.Join(", ", new[]
         {
-            parts.Add(string.Create(s_invariant, $"{tested} tested against every test, {milliseconds / 1000:0.0} s of test time"));
-        }
-
-        if (ignored > 0)
-        {
-            parts.Add(string.Create(s_invariant, $"{ignored} ignored (--ignore-static)"));
-        }
-
-        return string.Create(s_invariant, $"{total} static {(total == 1 ? "mutant" : "mutants")} (code that runs once per process){(parts.Count > 0 ? ": " + string.Join(", ", parts) : "")}");
+            tested > 0 ? string.Create(s_invariant, $"{tested} tested against every test, {milliseconds / 1000:0.0} s of test time") : null,
+            ignored > 0 ? string.Create(s_invariant, $"{ignored} ignored (--ignore-static)") : null,
+        }.OfType<string>());
+        return string.Create(s_invariant, $"{total} static {(total == 1 ? "mutant" : "mutants")} (code that runs once per process){(detail.Length > 0 ? ": " + detail : "")}");
     }
 
     internal static IEnumerable<(string Label, int Count, string Css)> Outcomes(MutationScore score)
@@ -283,27 +276,24 @@ public static class ReportFormats
         }
     }
 
-    /// <summary>The outcomes outside the total and the score. <paramref name="all"/> includes rare ones that did not occur.</summary>
-    internal static IEnumerable<(string Label, int Count, string Css)> NotCounted(MutationScore score, bool all)
+    /// <summary>The outcomes outside the total and the score.</summary>
+    private static IEnumerable<(string Label, int Count, string Css)> NotCounted(MutationScore score)
     {
         yield return ("Timeout", score.Timeout, "timeout");
         yield return ("Hit limit", score.HitLimit, "hitlimit");
         yield return ("Compile error", score.CompileError, "compile");
-        if (all || score.RuntimeError > 0)
-        {
-            yield return ("Runtime error", score.RuntimeError, "runtime");
-        }
-
-        if (all || score.Ignored > 0)
-        {
-            yield return ("Ignored", score.Ignored, "ignored");
-        }
+        yield return ("Runtime error", score.RuntimeError, "runtime");
+        yield return ("Ignored", score.Ignored, "ignored");
     }
+
+    /// <summary><see cref="NotCounted"/> without the rare ones that did not occur.</summary>
+    private static IEnumerable<(string Label, int Count, string Css)> CommonNotCounted(MutationScore score) =>
+        NotCounted(score).Where(o => o.Count > 0 || o.Css is "timeout" or "hitlimit" or "compile");
 
     private static string FileCounts(MutationScore score) =>
         string.Join(" · ", Outcomes(score).Where(o => o.Count > 0 || o.Css is "killed" or "survived").Select(o => $"{o.Count} {o.Label.ToLowerInvariant()} ({Share(score, o.Count)})"))
         + $" · {score.Total} total"
-        + string.Concat(NotCounted(score, all: false).Where(o => o.Count > 0).Select((o, i) => $"{(i == 0 ? " · not counted: " : ", ")}{o.Count} {o.Label.ToLowerInvariant()}"));
+        + string.Concat(NotCounted(score).Where(o => o.Count > 0).Select((o, i) => $"{(i == 0 ? " · not counted: " : ", ")}{o.Count} {o.Label.ToLowerInvariant()}"));
 
     /// <summary>A stacked bar of the outcomes, each segment as wide as its share of the mutants.</summary>
     private static void Bar(StringBuilder html, MutationScore score, string css)
@@ -324,7 +314,6 @@ public static class ReportFormats
     /// <summary>The mutation score on a 0 to 100 track, coloured by its level, with the thresholds marked on it.</summary>
     private static void Gauge(StringBuilder html, double? score, MutationThresholds thresholds)
     {
-        string level = thresholds.Breaks(score) ? "danger" : thresholds.Classify(score) ?? "none";
         bool passed = !thresholds.Breaks(score);
         html.AppendLine(s_invariant, $"<div class=\"gauge-row\"><div class=\"gauge\" role=\"img\" aria-label=\"{E($"Mutation score {Percent(score)} against thresholds {ThresholdsText(thresholds)}")}\">");
         html.AppendLine("<span class=\"band danger\" style=\"left:0;width:" + Number(thresholds.Low) + "%\"></span>"
@@ -332,7 +321,7 @@ public static class ReportFormats
             + "<span class=\"band good\" style=\"left:" + Number(thresholds.High) + "%;width:" + Number(100 - thresholds.High) + "%\"></span>");
         if (score is { } value)
         {
-            html.AppendLine(s_invariant, $"<span class=\"fill {level}\" style=\"width:{Number(value)}%\"></span>");
+            html.AppendLine(s_invariant, $"<span class=\"fill {(passed ? thresholds.Classify(value) : "danger")}\" style=\"width:{Number(value)}%\"></span>");
         }
 
         html.AppendLine(s_invariant, $"<span class=\"tick\" style=\"left:{Number(thresholds.Low)}%\"><span class=\"tl below\">low {Number(thresholds.Low)}%</span></span>");
@@ -418,7 +407,7 @@ public static class ReportFormats
     }
 
     private static MutantStatus Worst(List<Mutant> mutants) =>
-        mutants.Select(m => m.Status).OrderBy(Rank).First();
+        mutants.MinBy(m => Rank(m.Status))!.Status;
 
     private static int Rank(MutantStatus status) => status switch
     {
@@ -450,8 +439,8 @@ public static class ReportFormats
         _ => status.ToString(),
     };
 
-    private static void Tile(StringBuilder html, string label, object value, string kind, string note) =>
-        html.AppendLine(s_invariant, $"<div class=\"tile {kind}\"><span class=\"value\">{E(Convert.ToString(value, s_invariant) ?? "")}</span><span class=\"label\">{E(label)}</span><span class=\"note\">{E(note)}</span></div>");
+    private static void Tile(StringBuilder html, string label, string value, string kind, string note) =>
+        html.AppendLine(s_invariant, $"<div class=\"tile {kind}\"><span class=\"value\">{E(value)}</span><span class=\"label\">{E(label)}</span><span class=\"note\">{E(note)}</span></div>");
 
     private static string Level(string kind, string? level) => level is null ? kind : kind + " " + level;
 
@@ -459,7 +448,7 @@ public static class ReportFormats
 
     private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal).Replace("`", "'", StringComparison.Ordinal).ReplaceLineEndings(" ");
 
-    private static string E(string text) => WebUtility.HtmlEncode(text);
+    private static string? E(string? text) => WebUtility.HtmlEncode(text);
 
     private const string Stylesheet = """
         :root { color-scheme: light dark; --bg: #fbfbfa; --fg: #1f2328; --muted: #656d76; --line: #e4e4e0; --panel: #ffffff;

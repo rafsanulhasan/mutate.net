@@ -13,11 +13,7 @@ internal enum PdfFont
 }
 
 /// <summary>An RGB colour.</summary>
-internal readonly record struct PdfColor(byte R, byte G, byte B)
-{
-    /// <summary>The colour of a hex value such as <c>0x1a7f37</c>.</summary>
-    public static PdfColor Hex(int rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-}
+internal readonly record struct PdfColor(byte R, byte G, byte B);
 
 /// <summary>
 /// A small PDF 1.7 writer: pages of text, rectangles and lines, with bookmarks. It covers what the PDF report needs
@@ -140,18 +136,19 @@ internal sealed class PdfDocument
         int Number(int index) => root + 1 + index;
         List<int> top = [.. Enumerable.Range(0, _bookmarks.Count).Where(i => _bookmarks[i].Level == 0)];
         write($"<< /Type /Outlines /First {Number(top[0])} 0 R /Last {Number(top[^1])} 0 R /Count {top.Count} >>", null);
+        int owner = 0;
         for (int i = 0; i < _bookmarks.Count; i++)
         {
             Bookmark bookmark = _bookmarks[i];
-            int owner = top.FindLast(t => t <= i);
-            int next = top.Find(t => t > i) is var after and > 0 ? after : _bookmarks.Count;
+            int next = top.Find(t => t > i) is var later and > 0 ? later : _bookmarks.Count;
             var entry = new StringBuilder();
             entry.Append(CultureInfo.InvariantCulture, $"<< /Title {TextString(bookmark.Title)} /Dest [{pageObject(bookmark.Page)} 0 R /XYZ 0 {PdfPage.N(Height - bookmark.Y)} null]");
             if (bookmark.Level == 0)
             {
+                owner = i;
                 int position = top.IndexOf(i);
                 entry.Append(CultureInfo.InvariantCulture, $" /Parent {root} 0 R");
-                Siblings(entry, position > 0 ? top[position - 1] : -1, position + 1 < top.Count ? top[position + 1] : -1);
+                Siblings(entry, position > 0 ? top[position - 1] : null, position + 1 < top.Count ? top[position + 1] : null);
                 if (next > i + 1)
                 {
                     // A negative count: the children are folded until the reader opens them.
@@ -161,22 +158,22 @@ internal sealed class PdfDocument
             else
             {
                 entry.Append(CultureInfo.InvariantCulture, $" /Parent {Number(owner)} 0 R");
-                Siblings(entry, i - 1 > owner ? i - 1 : -1, i + 1 < next ? i + 1 : -1);
+                Siblings(entry, i - 1 > owner ? i - 1 : null, i + 1 < next ? i + 1 : null);
             }
 
             write(entry.Append(" >>").ToString(), null);
         }
 
-        void Siblings(StringBuilder entry, int previous, int following)
+        void Siblings(StringBuilder entry, int? previous, int? following)
         {
-            if (previous >= 0)
+            if (previous is { } before)
             {
-                entry.Append(CultureInfo.InvariantCulture, $" /Prev {Number(previous)} 0 R");
+                entry.Append(CultureInfo.InvariantCulture, $" /Prev {Number(before)} 0 R");
             }
 
-            if (following >= 0)
+            if (following is { } after)
             {
-                entry.Append(CultureInfo.InvariantCulture, $" /Next {Number(following)} 0 R");
+                entry.Append(CultureInfo.InvariantCulture, $" /Next {Number(after)} 0 R");
             }
         }
     }
@@ -310,7 +307,7 @@ internal sealed class PdfPage
         {
             int code = PdfDocument.Code(c);
             _ = c is '(' or ')' or '\\' ? _content.Append('\\').Append(c)
-                : code < 0x7f ? _content.Append(c)
+                : code < 0x80 ? _content.Append(c)
                 : _content.Append('\\').Append(Convert.ToString(code, 8));
         }
 
