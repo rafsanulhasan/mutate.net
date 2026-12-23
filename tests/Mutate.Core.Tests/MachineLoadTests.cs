@@ -123,12 +123,19 @@ public sealed class MachineLoadTests
     public void Linux_tells_its_busy_time() => Grows_with_work();
 
     [Theory]
-    [InlineData(701, 1000, true)]
-    [InlineData(700, 1000, false)]
+    [InlineData(751, 1000, true)]
+    [InlineData(750, 1000, false)]
     [InlineData(1, 1000, false)]
     [InlineData(1000, 0, false)]
-    public void Memory_is_short_over_seventy_percent_of_what_there_is(long used, long available, bool expected) =>
-        Assert.Equal(expected, MachineLoad.MemoryIsShort(used, available));
+    public void Memory_is_over_a_limit_when_more_than_that_share_is_used(long used, long available, bool expected) =>
+        Assert.Equal(expected, MachineLoad.IsOver(0.75, used, available));
+
+    [Fact]
+    public void The_machine_tells_how_much_of_its_memory_is_used()
+    {
+        Assert.True(MachineLoad.MemoryIsOver(0));
+        Assert.False(MachineLoad.MemoryIsOver(1));
+    }
 
     [Fact]
     public void Each_look_at_the_memory_is_a_new_one()

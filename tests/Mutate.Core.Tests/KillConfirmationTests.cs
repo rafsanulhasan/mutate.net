@@ -123,14 +123,15 @@ public sealed class KillConfirmationTests
     }
 
     [Theory]
-    [InlineData(LoopDetection.HitLimit, 1000, 60)]
-    [InlineData(LoopDetection.Both, 1000, 1)]
-    [InlineData(LoopDetection.Timeout, 0, 1)]
-    public async Task Only_runs_with_a_hit_limit_get_the_long_time_limit_behind_it(LoopDetection detection, int hitLimit, int seconds)
+    [InlineData(LoopDetection.HitLimit, true, 1000, 60)]
+    [InlineData(LoopDetection.HitLimit, false, 0, 1)] // hits that are not counted have no limit
+    [InlineData(LoopDetection.Both, true, 1000, 1)]
+    [InlineData(LoopDetection.Timeout, true, 0, 1)]
+    public async Task Only_runs_with_a_hit_limit_get_the_long_time_limit_behind_it(LoopDetection detection, bool counted, int hitLimit, int seconds)
     {
         Mutant[] mutants = [M(1)];
-        TestCoverage a = T("a", 1) with { HitCounts = [1], Duration = TimeSpan.Zero };
-        TestCoverage b = T("b", 1) with { HitCounts = [1], Duration = TimeSpan.Zero };
+        TestCoverage a = T("a", 1) with { HitCounts = counted ? [1] : null, Duration = TimeSpan.Zero };
+        TestCoverage b = T("b", 1) with { HitCounts = counted ? [1] : null, Duration = TimeSpan.Zero };
         var runner = new Runner(new CoverageResult([a, b], []), new() { [1] = ["a", "b"] });
         runner.Broken.Add("a");
 
@@ -146,6 +147,10 @@ public sealed class KillConfirmationTests
         // The original code, which has no hit limit, runs between the mutant's two runs.
         Assert.Equal([(1, limit, hitLimit), (0, TimeSpan.FromSeconds(1), 0), (1, limit, hitLimit)], runner.Limits);
     }
+
+    [Fact]
+    public void By_default_a_mutant_with_a_hit_limit_keeps_its_normal_time_limit() =>
+        Assert.Equal(TimeSpan.FromSeconds(8), new SchedulerOptions().TimeLimit(TimeSpan.FromSeconds(2), hitLimited: true));
 
     [Theory]
     [InlineData(5, 5)]

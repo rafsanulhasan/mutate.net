@@ -32,14 +32,17 @@ internal static partial class MachineLoad
     }
 
     /// <summary>True when more processes could run the machine out of memory.</summary>
-    public static bool MemoryIsShort()
+    public static bool MemoryIsShort() => MemoryIsOver(MemoryLimit);
+
+    /// <summary>True when more than <paramref name="limit"/> (0 to 1) of the machine's memory is in use.</summary>
+    internal static bool MemoryIsOver(double limit)
     {
         GCMemoryInfo memory = Memory();
-        return MemoryIsShort(memory.MemoryLoadBytes, memory.TotalAvailableMemoryBytes);
+        return IsOver(limit, memory.MemoryLoadBytes, memory.TotalAvailableMemoryBytes);
     }
 
-    /// <summary>True when <paramref name="used"/> is over the limit; false when the system does not tell what is <paramref name="available"/> (0).</summary>
-    internal static bool MemoryIsShort(long used, long available) => available > 0 && used > MemoryLimit * available;
+    /// <summary>False when the system does not tell what is <paramref name="available"/> (0).</summary>
+    internal static bool IsOver(double limit, long used, long available) => available > 0 && used > limit * available;
 
     /// <summary>The machine's memory as it is now.</summary>
     internal static GCMemoryInfo Memory()

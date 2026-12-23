@@ -20,21 +20,20 @@ public sealed class OutputTailTests
     }
 
     [Fact]
-    public void Lines_from_several_streams_at_once_all_arrive_in_the_order_of_their_stream()
+    public async Task Lines_from_several_streams_at_once_all_arrive_in_the_order_of_their_stream()
     {
         const int Lines = 20_000;
         var tail = new OutputTail();
         using var start = new Barrier(4);
-        Thread[] streams = [.. Enumerable.Range(0, 4).Select(stream => new Thread(() =>
+        Task[] streams = [.. Enumerable.Range(0, 4).Select(stream => Task.Factory.StartNew(() =>
         {
             start.SignalAndWait();
             for (int i = 0; i < Lines; i++)
             {
                 tail.Add($"{stream}:{i}");
             }
-        }))];
-        Array.ForEach(streams, t => t.Start());
-        Array.ForEach(streams, t => t.Join());
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default))];
+        await Task.WhenAll(streams);
 
         string[] kept = tail.ToString().Split('\n');
         Assert.Equal(200, kept.Length);

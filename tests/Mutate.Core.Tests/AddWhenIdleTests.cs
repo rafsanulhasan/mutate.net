@@ -121,8 +121,10 @@ public sealed class AddWhenIdleTests
         {
             int started = Interlocked.Increment(ref watch.Started);
             Interlocked.Increment(ref watch.Running);
+            long start = Environment.TickCount64;
             while (!release(started))
             {
+                Assert.True(Environment.TickCount64 - start < 10_000, "What the mutants wait for did not happen.");
                 await Task.Delay(1, cancellationToken);
             }
 
