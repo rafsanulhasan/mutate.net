@@ -133,13 +133,12 @@ public sealed class MachineLoadTests
     [Fact]
     public void Each_look_at_the_memory_is_a_new_one()
     {
-        long last = GC.GetGCMemoryInfo(GCKind.Any).Index;
+        // The runtime takes its figures when it collects.
         for (int i = 0; i < 20; i++)
         {
-            GCMemoryInfo memory = MachineLoad.Memory();
-            Assert.InRange(memory.Index, last + 1, long.MaxValue);
-            Assert.InRange(memory.TotalAvailableMemoryBytes, 1, long.MaxValue);
-            last = memory.Index;
+            int collections = GC.CollectionCount(0);
+            Assert.InRange(MachineLoad.Memory().TotalAvailableMemoryBytes, 1, long.MaxValue);
+            Assert.InRange(GC.CollectionCount(0), collections + 1, int.MaxValue);
         }
     }
 
