@@ -121,7 +121,7 @@ public static class TestProjects
             XDocument document = XDocument.Load(projectPath);
             return document.Descendants().Any(e =>
                 (e.Name.LocalName == "IsTestProject" && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase))
-                || (e.Name.LocalName == "PackageReference" && e.Attribute("Include")?.Value is { } package && s_testPackages.Any(t => package.StartsWith(t, StringComparison.OrdinalIgnoreCase))))
+                || (e.Name.LocalName == "PackageReference" && e.Attribute("Include")?.Value is { } package && IsTestPackage(package)))
                 || document.Root?.Attribute("Sdk")?.Value is { } sdk && sdk.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase);
         }
         catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
@@ -219,6 +219,13 @@ public static class TestProjects
     }
 
     private static readonly string[] s_testPackages = ["Microsoft.NET.Test.Sdk", "xunit", "MSTest", "NUnit", "TUnit", "Microsoft.Testing.Platform"];
+
+    /// <summary>The Microsoft.Testing.Platform client drives test hosts from outside, so a project that uses it holds no tests.</summary>
+    private const string TestingPlatformClient = "Microsoft.Testing.Platform.ServerMode.Client";
+
+    private static bool IsTestPackage(string package) =>
+        s_testPackages.Any(t => package.StartsWith(t, StringComparison.OrdinalIgnoreCase))
+        && !package.StartsWith(TestingPlatformClient, StringComparison.OrdinalIgnoreCase);
 
     private static bool References(string candidate, string project)
     {

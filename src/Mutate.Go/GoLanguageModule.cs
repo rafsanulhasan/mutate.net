@@ -137,12 +137,12 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
     }
 
     private static string BinaryPath(string binaries, int index) =>
-        Path.Combine(binaries, $"{index}.test{(OperatingSystem.IsWindows() ? ".exe" : "")}");
+        Path.Combine(binaries, Platform.Executable($"{index}.test", OperatingSystem.IsWindows()));
 
     /// <summary>Builds each tested package's test binary (in parallel); returns the output of the builds that failed.</summary>
     private async Task<List<string>> BuildTestsAsync(List<(string ImportPath, string Dir)> packages, string sandbox, string binaries, CancellationToken cancellationToken)
     {
-        using var gate = new SemaphoreSlim(Math.Max(1, Environment.ProcessorCount / 2));
+        using var gate = new SemaphoreSlim(Platform.HalfTheCores(Environment.ProcessorCount));
         Task<ProcessResult>[] builds = [.. packages.Select(async (p, i) =>
         {
             await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -186,28 +186,14 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
         string sandbox)
     {
         var blamed = new Dictionary<int, string>();
-        var offsets = new Dictionary<string, int[]>(StringComparer.Ordinal);
-        foreach (CompilerError error in errors)
+        StringComparison comparison = Platform.PathComparison(OperatingSystem.IsWindows());
+        foreach ((string relative, List<(int Id, int Start, int End)> ranges) in placed)
         {
-            string full = Path.GetFullPath(Path.Combine(sandbox, error.File));
-            foreach ((string relative, List<(int Id, int Start, int End)> ranges) in placed)
+            string file = Path.GetFullPath(Path.Combine(sandbox, relative));
+            int[] lineStarts = File.Exists(file) ? LineStarts(File.ReadAllBytes(file)) : [0];
+            foreach (CompilerError error in errors.Where(e =>
+                string.Equals(Path.GetFullPath(Path.Combine(sandbox, e.File)), file, comparison) && e.Line >= 1 && e.Line <= lineStarts.Length))
             {
-                string file = Path.GetFullPath(Path.Combine(sandbox, relative));
-                if (!string.Equals(full, file, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (!offsets.TryGetValue(file, out int[]? lineStarts))
-                {
-                    offsets[file] = lineStarts = LineStarts(File.Exists(file) ? File.ReadAllBytes(file) : []);
-                }
-
-                if (error.Line < 1 || error.Line > lineStarts.Length)
-                {
-                    continue;
-                }
-
                 // go counts columns in bytes, from 1.
                 int at = lineStarts[error.Line - 1] + error.Column - 1;
                 var inside = ranges.Where(r => r.Start <= at && at < r.End).ToList();

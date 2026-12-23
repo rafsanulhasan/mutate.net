@@ -11,9 +11,12 @@ public static class NativeBinaries
     /// Returns the bundled engine for the current platform, or null when the package has none for it.
     /// NuGet does not keep the execute bit when it extracts a tool package, so on Linux and macOS it is set here.
     /// </summary>
-    public static string? Bundled(string language, string name)
+    public static string? Bundled(string language, string name) => Bundled(language, name, AppContext.BaseDirectory);
+
+    /// <summary><see cref="Bundled(string, string)"/> for a tool in another folder.</summary>
+    public static string? Bundled(string language, string name, string toolDirectory)
     {
-        string path = Path.Combine(AppContext.BaseDirectory, language, "native", RuntimeInformation.RuntimeIdentifier, name);
+        string path = Path.Combine(toolDirectory, language, "native", RuntimeInformation.RuntimeIdentifier, name);
         if (!File.Exists(path))
         {
             return null;
