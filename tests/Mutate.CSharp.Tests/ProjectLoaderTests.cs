@@ -27,7 +27,7 @@ public sealed class ProjectLoaderTests : IDisposable
         Write("Library/L.cs", "public static class L { public static int Two => 2; }");
         Write("App/App.csproj", $"""
             <Project Sdk="Microsoft.NET.Sdk">
-              <PropertyGroup>{Properties}<AssemblyName>App.Built</AssemblyName><DefineConstants>$(DefineConstants);$(Extra)</DefineConstants></PropertyGroup>
+              <PropertyGroup>{Properties}<AssemblyName>App.Built</AssemblyName><DefineConstants>$(DefineConstants);$(Extra);DESIGN_$(DesignTimeBuild);ANALYZERS_$(RunAnalyzers)</DefineConstants></PropertyGroup>
               <ItemGroup><ProjectReference Include="..\Library\Library.csproj" /></ItemGroup>
             </Project>
             """);
@@ -70,8 +70,8 @@ public sealed class ProjectLoaderTests : IDisposable
     [Fact]
     public async Task Projects_load_with_their_properties_and_generated_code_and_a_session_shares_its_workspace()
     {
-        var properties = new Dictionary<string, string> { ["Extra"] = "FOO", ["runanalyzers"] = "false" };
-        using var session = new ProjectLoadSession();
+        var properties = new Dictionary<string, string> { ["Extra"] = "FOO", ["runanalyzers"] = "maybe" };
+        var session = new ProjectLoadSession();
         LoadedProject app = await ProjectLoader.LoadAsync(App, properties, useCache: true, session, Token);
         Microsoft.CodeAnalysis.MSBuild.MSBuildWorkspace workspace = session.Workspace(properties);
         LoadedProject library = await ProjectLoader.LoadAsync(Library, properties, useCache: true, session, Token);
@@ -83,10 +83,14 @@ public sealed class ProjectLoaderTests : IDisposable
         Assert.NotEmpty(app.Compilation.GetTypeByMetadataName("A")!.GetMembers("Foo"));
         Assert.EndsWith("RegexGenerator.g.cs", Assert.Single(app.GeneratorOutput), StringComparison.Ordinal);
         Assert.Contains(app.GeneratorOutput.Single(), app.Compilation.SyntaxTrees.Select(t => t.FilePath));
+        Assert.Superset(new HashSet<string> { "FOO", "DESIGN_true", "ANALYZERS_maybe" }, Symbols(app));
         // The library came with the app: it is not opened twice.
         Assert.Equal(("Library", false), (library.Name, library.FromCache));
         Assert.Same(workspace, session.Workspace(properties));
         Assert.Equal(["App", "Library"], workspace.CurrentSolution.Projects.Select(p => p.Name).Order());
+
+        session.Dispose();
+        Assert.Empty(workspace.CurrentSolution.Projects);
 
         LoadedProject again = await ProjectLoader.LoadAsync(App, properties, useCache: true, Token);
         Assert.True(again.FromCache);
@@ -95,6 +99,24 @@ public sealed class ProjectLoaderTests : IDisposable
         LoadedProject plain = await ProjectLoader.LoadAsync(App, properties: null, useCache: true, Token);
         Assert.False(plain.FromCache); // saved with other properties
         Assert.Empty(plain.Compilation.GetTypeByMetadataName("A")!.GetMembers("Foo"));
+        Assert.Superset(new HashSet<string> { "DESIGN_true", "ANALYZERS_false" }, Symbols(plain));
+    }
+
+    private static HashSet<string> Symbols(LoadedProject project) =>
+        [.. project.Compilation.SyntaxTrees[0].Options.PreprocessorSymbolNames];
+
+    [Fact]
+    public async Task What_MSBuild_complains_about_is_a_warning_and_a_library_for_several_frameworks_is_loaded_for_the_first()
+    {
+        Write("App/App.csproj", File.ReadAllText(App).Replace("</ItemGroup>", "<ProjectReference Include=\"..\\Gone\\Gone.csproj\" /></ItemGroup>", StringComparison.Ordinal));
+        Write("Library/Library.csproj", File.ReadAllText(Library).Replace("<TargetFramework>net11.0</TargetFramework>", "<TargetFrameworks>net11.0;net10.0</TargetFrameworks>", StringComparison.Ordinal));
+        using var session = new ProjectLoadSession();
+
+        LoadedProject app = await ProjectLoader.LoadAsync(App, null, useCache: false, session, Token);
+        LoadedProject library = await ProjectLoader.LoadAsync(Library, null, useCache: false, session, Token);
+
+        Assert.Contains(app.Warnings, w => w.StartsWith("Failure: ", StringComparison.Ordinal) && w.Contains("Gone.csproj", StringComparison.Ordinal));
+        Assert.Contains("NET11_0", Symbols(library));
     }
 
     [Fact]
@@ -115,8 +137,12 @@ public sealed class ProjectLoaderTests : IDisposable
     {
         var request = new MutationBuildRequest(App, Path.Combine(_root, "out"), MutationFilter.All);
         var module = new CSharpLanguageModule();
-        Assert.Empty((await module.BuildAsync(request, Token)).Errors);
-        Assert.True((await module.BuildAsync(request, Token)).LoadedFromCache);
+        MutationBuildResult first = await module.BuildAsync(request, Token);
+        Assert.Empty(first.Errors);
+        Assert.Equal("load (msbuild)", first.Timings!.Phases[0].Key);
+        MutationBuildResult second = await module.BuildAsync(request, Token);
+        Assert.True(second.LoadedFromCache);
+        Assert.Equal("load (cache)", second.Timings!.Phases[0].Key);
 
         File.AppendAllText(Path.Combine(_root, "App", "A.cs"), "class Broken { int X() => \"\"; }");
         MutationBuildResult result = await module.BuildAsync(request, Token);
@@ -130,7 +156,7 @@ public sealed class ProjectLoaderTests : IDisposable
     public async Task Only_csharp_projects_load()
     {
         Write("Basic/Basic.vbproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
-        Exception exception = await Assert.ThrowsAnyAsync<Exception>(() => ProjectLoader.LoadAsync(Path.Combine(_root, "Basic", "Basic.vbproj"), null, useCache: true, Token));
-        Assert.True(exception is NotSupportedException or InvalidOperationException, exception.ToString());
+        NotSupportedException exception = await Assert.ThrowsAsync<NotSupportedException>(() => ProjectLoader.LoadAsync(Path.Combine(_root, "Basic", "Basic.vbproj"), null, useCache: true, Token));
+        Assert.Equal("Basic is a Visual Basic project; only C# is supported.", exception.Message);
     }
 }

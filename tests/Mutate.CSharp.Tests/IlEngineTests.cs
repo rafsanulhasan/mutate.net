@@ -122,10 +122,12 @@ public sealed class IlEngineTests
     [Theory]
     [InlineData("/_/src/C.cs", "src/C.cs")] // a path map
     [InlineData("C:\\_\\src\\C.cs", "src/C.cs")]
+    [InlineData("src\\C.cs", "src/C.cs")]
     [InlineData("C.cs", "src/C.cs")]
     [InlineData("src/D.cs", null)]
     [InlineData("/_/NotC.cs", null)]
     [InlineData("tC.cs", null)]
+    [InlineData("/_/NotB.cs", null)]
     [InlineData("other/B.cs", "other/B.cs")]
     [InlineData("B.cs", "B.cs")] // the very path, though another ends with it
     [InlineData("/_/x/other/B.cs", "other/B.cs")] // the longest end

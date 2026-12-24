@@ -194,9 +194,10 @@ public sealed class InputsCacheTests : IDisposable
             public sealed class Describe : IIncrementalGenerator
             {
                 public void Initialize(IncrementalGeneratorInitializationContext context) =>
-                    context.RegisterSourceOutput(context.AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider).Collect(), (output, texts) =>
+                    context.RegisterSourceOutput(context.AdditionalTextsProvider.Combine(context.AnalyzerConfigOptionsProvider).Collect().Combine(context.ParseOptionsProvider), (output, input) =>
                     {
-                        string values = string.Join(";", texts.Select(t =>
+                        _ = (Microsoft.CodeAnalysis.CSharp.CSharpParseOptions)input.Right; // the tool's type, not that of the copy beside the generator
+                        string values = string.Join(";", input.Left.Select(t =>
                         {
                             t.Right.GetOptions(t.Left).TryGetValue("described_as", out string name);
                             t.Right.GlobalOptions.TryGetValue("build_property.shape", out string shape);
@@ -220,11 +221,12 @@ public sealed class InputsCacheTests : IDisposable
         string helper = Path.Combine(_root, "GenHelper.dll");
         Assert.True(TestCompiler.Compile("namespace GenHelper { public static class Slash { public static string Text => \"/\"; } }").WithAssemblyName("GenHelper").Emit(helper, cancellationToken: TestContext.Current.CancellationToken).Success);
         File.Copy(typeof(Compilation).Assembly.Location, Path.Combine(_root, "Microsoft.CodeAnalysis.dll"), overwrite: true);
+        File.Copy(typeof(CSharpCompilation).Assembly.Location, Path.Combine(_root, "Microsoft.CodeAnalysis.CSharp.dll"), overwrite: true);
         CSharpCompilation compilation = TestCompiler.Compile("public class Empty;")
             .WithAssemblyName("Gen")
             .AddReferences(MetadataReference.CreateFromFile(helper))
             .RemoveAllSyntaxTrees()
-            .AddReferences(MetadataReference.CreateFromFile(typeof(Compilation).Assembly.Location))
+            .AddReferences(MetadataReference.CreateFromFile(typeof(Compilation).Assembly.Location), MetadataReference.CreateFromFile(typeof(CSharpCompilation).Assembly.Location))
             .AddSyntaxTrees(CSharpSyntaxTree.ParseText(Generators, new CSharpParseOptions(LanguageVersion.Preview), cancellationToken: TestContext.Current.CancellationToken));
         string path = Path.Combine(_root, "Gen.dll");
         var emit = compilation.Emit(path, cancellationToken: TestContext.Current.CancellationToken);
