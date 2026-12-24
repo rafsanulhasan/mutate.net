@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace MutateNet.Assembly;
+namespace MutateNet.Asm;
 
 /// <summary>The changes of x64 instructions, in AT&amp;T syntax, Intel syntax and NASM's language.</summary>
 internal static partial class X64Mutators

@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
-using MutateNet.Assembly;
+using MutateNet.Asm;
 using MutateNet.Core;
 using MutateNet.Tree;
 
@@ -113,7 +113,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
                 ProjectPath = manifest,
                 Language = Language,
                 Mutants = mutants,
-                Warnings = [.. output.Warnings, .. unused.Select(f => $"{f} is not part of this build and is not mutated.")],
+                Warnings = [.. output.Warnings, .. Unused(unused)],
                 ArtifactPath = build,
                 Timings = timings,
             };
@@ -123,6 +123,11 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
             return TreeBuild.Failed(Language, manifest, timings, [ex.Message]);
         }
     }
+
+    // A project may hold the assembly of many processors, so all of it goes in one line.
+    private static string[] Unused(IReadOnlyList<string> files) => files.Count == 0
+        ? []
+        : [$"Not mutated, because the build does not use {(files.Count == 1 ? "it" : "them")}: {string.Join(", ", files)}"];
 
     private static bool IsCode(string path) => s_extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) || AssemblyInstrumenter.IsCode(path);
 
@@ -159,6 +164,15 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
 
     private async Task ConfigureAsync(string sandbox, string build, string cmake, CancellationToken cancellationToken)
     {
+        // CMake remembers the variables of an earlier run, also those that are no longer given.
+        string given = Path.Combine(build, "mutate-net-variables.txt");
+        string variables = string.Concat(Variables.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}\n"));
+        if (File.Exists(Path.Combine(build, "CMakeCache.txt"))
+            && (File.Exists(given) ? await File.ReadAllTextAsync(given, cancellationToken).ConfigureAwait(false) : "") != variables)
+        {
+            Directory.Delete(build, recursive: true);
+        }
+
         bool built = File.Exists(Path.Combine(build, "CMakeCache.txt"));
         ProcessResult result = await RunAsync().ConfigureAwait(false);
         if (result.ExitCode != 0 && built)
@@ -172,6 +186,8 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
         {
             throw new InvalidOperationException($"CMake could not configure the project:{Environment.NewLine}{TreeBuild.Tail(result.Output + result.Error)}");
         }
+
+        await File.WriteAllTextAsync(given, variables, cancellationToken).ConfigureAwait(false);
 
         Task<ProcessResult> RunAsync() => ProcessRunner.RunAsync(
             engine.CMakePath,

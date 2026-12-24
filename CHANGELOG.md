@@ -14,7 +14,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/c-and-cpp.md](docs/c-and-cpp.md) and [docs/php.md](docs/php.md). The standalone installers have them as the parts `java`, `cpp` and `php`.
 - `--test-filter` works for Java, C, C++ and PHP too. JUnit tags, CTest labels and PHPUnit groups are the `Category`.
 - `--property Name=Value` sets a CMake variable for C and C++ projects.
-- Samples: the Bank and the Calculator in Java, C, C++ and PHP.
+- **Assembly** (experimental): hand-written `.s`, `.S` and `.asm` files in CMake projects are mutated along with the C and C++: GNU assembler on
+  x64 and Arm64, NASM on x64. 26 `asm.*` mutators, with coverage, the hit limit and all reports. `list-mutators --language assembly` lists
+  them; the standalone installers have it in the part `cpp`. Tried on Linux only. See [docs/assembly.md](docs/assembly.md).
+- Samples: the Bank and the Calculator in Java, C, C++ and PHP, and part of both in assembly (`-DASSEMBLY=ON` in the C versions).
 - The dashboard shows projects you add by a folder or by a git address (GitHub, GitLab, Bitbucket or your own server): it finds their
   reports and keeps up with them. It can also run their mutation tests, which is off until `Runs:Enabled` is set, because a
   run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).

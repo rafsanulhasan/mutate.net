@@ -1,4 +1,4 @@
-namespace MutateNet.Assembly.Tests;
+namespace MutateNet.Asm.Tests;
 
 public sealed class AssemblyMutatorTests
 {

@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace MutateNet.Assembly;
+namespace MutateNet.Asm;
 
 /// <summary>The processor a build is for.</summary>
 public enum Processor

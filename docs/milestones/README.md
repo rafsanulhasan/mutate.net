@@ -19,7 +19,7 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 5](../release-plan.md#100-preview5) | Dashboard, IL mutation, incremental file, hit limit, solution-wide runs | done, released 2026-12-21 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
-| [Preview 8](#preview-8) | Java, C, C++ and PHP, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | in progress |
+| [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | in progress |
 | [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options and settings are frozen | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
@@ -46,6 +46,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | Item | What it adds | Status |
 | --- | --- | --- |
 | [Java](../java.md), [C, C++](../c-and-cpp.md) and [PHP](../php.md) | Four more languages on the same core and the same command. Experimental. | done |
+| [Assembly](../assembly.md) | Hand-written GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental; tried on Linux only. | done |
 | [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |

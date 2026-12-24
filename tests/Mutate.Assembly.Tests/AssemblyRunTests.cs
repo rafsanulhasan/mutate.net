@@ -3,7 +3,7 @@ using MutateNet.Cpp;
 using MutateNet.Testing;
 using MutateNet.Tree;
 
-namespace MutateNet.Assembly.Tests;
+namespace MutateNet.Asm.Tests;
 
 /// <summary>End to end on tests/fixtures/assembly-calculator. Skipped without CMake, the assemblers or an emulator.</summary>
 public sealed class AssemblyRunTests : IDisposable
@@ -103,6 +103,27 @@ public sealed class AssemblyRunTests : IDisposable
 
     private const string Add = ".globl add\nadd:\n leal (%rdi), %eax\n addl %esi, %eax\n ret\n";
     private const string Twice = "int twice(int a) { return a * 2; }\n";
+
+    [Fact]
+    public async Task Assembly_that_a_variable_leaves_out_is_named_in_one_line()
+    {
+        string project = await ProjectAsync(Add, Twice);
+        await File.WriteAllTextAsync(Path.Combine(project, "twice.s"), ".globl twice\ntwice:\n leal (%rdi,%rdi), %eax\n ret\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(project, "other.asm"), "add eax, 1\n", TestContext.Current.CancellationToken);
+        string lists = Path.Combine(project, "CMakeLists.txt");
+        string text = await File.ReadAllTextAsync(lists, TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(lists, text.Replace("twice.c", "${TWICE}", StringComparison.Ordinal).Replace("enable_testing()", "set(TWICE twice.c CACHE STRING \"\")\nenable_testing()", StringComparison.Ordinal), TestContext.Current.CancellationToken);
+
+        MutationBuildResult assembly = (await BuildAsync(project, new Dictionary<string, string> { ["TWICE"] = "twice.s" })).Result;
+        Assert.Contains(assembly.Mutants, m => m.FilePath == "twice.s");
+        Assert.Contains("Not mutated, because the build does not use it: other.asm", assembly.Warnings);
+
+        // The variable is gone, although CMake keeps the build folder of the run before.
+        MutationBuildResult c = (await BuildAsync(project)).Result;
+        Assert.Empty(c.Errors);
+        Assert.DoesNotContain(c.Mutants, m => m.FilePath == "twice.s");
+        Assert.Contains("Not mutated, because the build does not use them: other.asm, twice.s", c.Warnings);
+    }
 
     [Fact]
     public async Task C_and_assembly_are_mutated_in_one_run()

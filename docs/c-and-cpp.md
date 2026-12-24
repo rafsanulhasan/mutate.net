@@ -56,4 +56,5 @@ dotnet mutate --project . --test-filter "Category!=integration"
   although a `static_assert` would notice the change.
 - CTest fixtures (`FIXTURES_SETUP`) and `DEPENDS` are ignored: every test has to work on its own.
 - The errors of MSVC are read, but that was never tried. Not tried on Windows or macOS.
+- Assembly files in the project are mutated too: see [assembly.md](assembly.md).
 - To test compiled C or C++ for the web, see [wasm.md](wasm.md).

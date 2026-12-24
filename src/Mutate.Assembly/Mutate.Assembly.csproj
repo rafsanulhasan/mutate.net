@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
-    <RootNamespace>MutateNet.Assembly</RootNamespace>
+    <RootNamespace>MutateNet.Asm</RootNamespace>
     <Description>Assembly support of mutate.net: hand-written GNU assembler and NASM files.</Description>
   </PropertyGroup>
   <ItemGroup>

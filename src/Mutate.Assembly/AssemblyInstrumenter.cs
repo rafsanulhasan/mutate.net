@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 using MutateNet.Core;
 using MutateNet.Tree;
 
-namespace MutateNet.Assembly;
+namespace MutateNet.Asm;
 
 /// <summary>What to instrument.</summary>
 /// <param name="Root">The project's folder; file paths and globs are relative to it.</param>

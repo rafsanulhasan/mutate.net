@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using MutateNet.Core;
 
-namespace MutateNet.Assembly;
+namespace MutateNet.Asm;
 
 /// <summary>One change of an instruction.</summary>
 /// <param name="MutatorId">The mutator.</param>
@@ -69,7 +69,7 @@ public static partial class AssemblyMutators
         Describe(SignToZero, "extension", "Fill the upper bits with zeros instead of the sign (movsx to movzx)"),
         Describe(ZeroToSign, "extension", "Fill the upper bits with the sign instead of zeros (movzx to movsx)"),
         Describe(Number, "number", "Add 1 to a number that is loaded, multiplied by or added in an address calculation"),
-        Describe(StoreRemoval, "statement", "Remove a store to memory, except to the stack"),
+        Describe(StoreRemoval, "statement", "Remove a store in memory, except to the stack"),
         Describe(CallRemoval, "statement", "Remove a call"),
     ];
 

@@ -564,6 +564,7 @@ internal static class TestSuggestions
         "java" => "java",
         "c" => "c",
         "cpp" => "cpp",
+        "assembly" => "asm",
         "php" => "php",
         _ => "",
     };

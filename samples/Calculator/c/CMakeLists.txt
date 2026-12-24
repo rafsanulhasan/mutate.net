@@ -22,6 +22,19 @@ if(NOT MSVC)
   target_link_libraries(calculator PUBLIC m)
 endif()
 
+# Part of the calculator in assembly, in place of the same functions in C. The tests stay the same.
+option(ASSEMBLY "Use src/assembly (GNU assembler, for Linux on x64)" OFF)
+if(ASSEMBLY)
+  enable_language(ASM)
+  get_target_property(sources calculator SOURCES)
+  list(REMOVE_ITEM sources src/arithmetic.c src/number_bases.c src/statistics.c)
+  set_target_properties(calculator PROPERTIES SOURCES "${sources}")
+  target_sources(calculator PRIVATE
+    src/assembly/arithmetic.S
+    src/assembly/number_bases.S
+    src/assembly/statistics.S)
+endif()
+
 option(INTEGRATION_TESTS "Build the integration tests too" ON)
 enable_testing()
 add_subdirectory(tests)

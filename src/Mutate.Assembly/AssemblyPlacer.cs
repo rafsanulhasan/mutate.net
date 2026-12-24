@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using MutateNet.Tree;
 
-namespace MutateNet.Assembly;
+namespace MutateNet.Asm;
 
 /// <summary>A mutant of a file, before it has a place in a run.</summary>
 /// <param name="Statement">The index of its statement.</param>

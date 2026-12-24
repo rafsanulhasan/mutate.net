@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace MutateNet.Assembly;
+namespace MutateNet.Asm;
 
 /// <summary>The changes of Arm64 instructions.</summary>
 internal static partial class Arm64Mutators
