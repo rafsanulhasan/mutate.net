@@ -1090,7 +1090,8 @@ The test machine in full, how each number was measured, build times and how to r
 mutate.net has not been tested on a Mac or on real ARM64 hardware, and .NET projects from outside this repository are what it needs most before 1.0. If you
 try it, please send a [test report](https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml), also when it worked.
 There are forms for [bugs](https://github.com/rafsanulhasan/mutate.net/issues/new?template=bug_report.yml) and
-[feature requests](https://github.com/rafsanulhasan/mutate.net/issues/new?template=feature_request.yml) too. Issues are public, so leave out private code.
+[feature requests](https://github.com/rafsanulhasan/mutate.net/issues/new?template=feature_request.yml) too, and
+[Discussions](https://github.com/rafsanulhasan/mutate.net/discussions) for questions. All of it is public, so leave out private code.
 
 ## Roadmap
 
