@@ -7,7 +7,7 @@ It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times fast
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. New and **experimental** are [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md),
-which share one engine on tree-sitter. All of them sit behind the same language-neutral core and the same command.
+which share one engine on tree-sitter, and hand-written [assembly](docs/assembly.md). All of them sit behind the same language-neutral core and the same command.
 
 > **Status: 1.0.0-preview7.** mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
@@ -20,6 +20,7 @@ which share one engine on tree-sitter. All of them sit behind the same language-
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
 > Experimental: Java projects (Maven or Gradle, with JUnit or TestNG) run on warm JVMs, C and C++ projects (CMake) run the test programs CTest
 > lists, and PHP projects run on warm PHPUnit workers: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
+> Hand-written [assembly](docs/assembly.md) (GNU assembler and NASM) in CMake projects is mutated along with the C and C++.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
 > So are test programs in machine code (Rust, C, C++, Go; Linux x64, experimental), with [`--native`](docs/native.md),
 > and C, C++ and Rust in LLVM IR while their own build compiles them (Linux and macOS, experimental), with [`--llvm`](docs/llvm.md).
@@ -616,13 +617,14 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | Java | 57 | experimental |
 | C and C++ | 51 | experimental |
 | PHP | 65 | experimental |
+| Assembly | 26 | experimental |
 | WebAssembly | 26 | for compiled modules (`--wasm`) |
 | Machine code | 26 | for compiled programs (`--native`) |
 | LLVM IR | 26 | for clang and cargo builds (`--llvm`) |
 
 ### Common Mutators
 
-These 22 are in every source language, each in the language's own syntax, and are counted in the table above:
+These 22 are in every source language but assembly, each in the language's own syntax, and are counted in the table above:
 
 | Kind | Changes |
 | --- | --- |
@@ -736,14 +738,14 @@ check the signature.
 
 **[How to kill ConfigureAwait mutants](docs/configure-await.md)** has xUnit tests that do it, and the evidence that they work.
 
+They use `CountingContext` from the small package `MutateNet.Testing` (in this repository, not on NuGet yet).
+
 `ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that ordinary tests don't notice: resuming on the
 caller's context only matters when a SynchronizationContext is present, and only when the task is still running
-at the await. mutate.net's `async.configure-await-capture` mutant instead behaves as the code would for the caller
-`ConfigureAwait(false)` protects, one that blocks on a single-threaded context while the task runs: the await
-completes as the task does, with its result or its exception, then fails as that caller would deadlock. Any test
-that reaches the await kills it, with the same result on every run; the plain flag flip is not made. Because
-being reached is enough, such a kill does not show that a test checks for the change (the same change made by hand
-can pass every test). It is on by default; turn it off with `--exclude-mutator async.configure-await-capture` or
+at the await. mutate.net's `async.configure-await-capture` mutant settles that race: with a context captured, the task's
+result or exception and the code after the await go through the context every time. A test that checks that nothing is
+sent to its context kills it on every run; a test that only awaits the call does not (up to preview7 it did). It is on
+by default; turn it off with `--exclude-mutator async.configure-await-capture` or
 `"excludeMutators": ["async.configure-await-capture"]`.
 
 `ConfigureAwait(true)` → `false` has the same problem the other way round: it only shows when the await captures a
@@ -857,6 +859,11 @@ Experimental. The four share one engine and one core set (`dotnet mutate list-mu
 | Java | `>>>` → `<<`; `BigDecimal` and `BigInteger`: `a.add(b)` ↔ `a.subtract(b)`, `a.multiply(b)` ↔ `a.divide(b)` |
 | PHP | `===` ↔ `!==`, `a ?? b` → `a` or `b`, `a . b` → `a` or `b`, `(int) x` → `x`, `trim(x)` → `x`, `foreach` over nothing, `n` → `n + 1`, `**` → `*`, remove a `throw` |
 
+### Assembly
+
+Experimental. 26 mutators for x64 (GNU assembler and NASM) and Arm64 (GNU assembler), such as `add` ↔ `sub`, `jl` → `jge` and `jle`,
+`shl` ↔ `shr`, a number + 1, and a store or a call removed. See [docs/assembly.md](docs/assembly.md#mutators).
+
 ## Repository layout
 
 | Path | What it is |
@@ -868,6 +875,7 @@ Experimental. The four share one engine and one core set (`dotnet mutate list-mu
 | `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runners (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap, command); drives the `mutate-js` engine |
 | `js/` | `mutate-js`, the Node.js engine: warm drivers for the test runners, and the Babel mutators and schemata (the fallback) |
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
+| `src/Mutate.Testing` | The package `MutateNet.Testing` for test projects: `CountingContext`, to test `ConfigureAwait` |
 | `src/Mutate.Rust` | Rust language module and test runner: copies the package, builds the tests with cargo and runs the test binaries |
 | `rust/mutate-rust-core` | The Rust engine (syn): finds the mutants of a Cargo package and writes them into its sources; shipped as `rust/native/<rid>/` |
 | `src/Mutate.Go` | Go language module and test runner: copies the module, builds each package's test binary with `go test -c` and runs them |
@@ -877,6 +885,7 @@ Experimental. The four share one engine and one core set (`dotnet mutate list-mu
 | `src/Mutate.Tree` | What Java, C, C++ and PHP share: the client of their engine, mutant placement and compile errors |
 | `src/Mutate.Java` | Java language module and test runner: builds with Maven or Gradle, compiles the mutants with javac and runs the tests in warm JVMs on the JUnit Platform |
 | `src/Mutate.Cpp` | C and C++ language module and test runner: builds a mutated copy with CMake and runs the test programs CTest lists |
+| `src/Mutate.Assembly` | Finds the mutants of GNU assembler and NASM files and writes them into the copy; used by `src/Mutate.Cpp` |
 | `src/Mutate.Php` | PHP language module and test runner: mutates a copy and runs PHPUnit workers that fork for each mutant |
 | `rust/mutate-tree-core` | The engine for Java, C, C++ and PHP (tree-sitter); shipped as `tree/native/<rid>/` |
 | `src/Mutate.Compiled` | Module and test runner for compiled code, for `--wasm`, `--native` and `--llvm` |
@@ -1173,7 +1182,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and faster .NET runs; opt-in mutants in Java bytecode, [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
   (done). See

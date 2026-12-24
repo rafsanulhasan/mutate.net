@@ -261,6 +261,8 @@ public sealed class ReportFormatsTests
 
     [Theory]
     [InlineData("src/app.ts", "typescript")]
+    [InlineData("src/add.S", "asm")]
+    [InlineData("src/add.asm", "asm")]
     [InlineData("lib/calc.js", "javascript")]
     [InlineData("src/lib.rs", "rust")]
     [InlineData("calc.go", "go")]

@@ -119,7 +119,7 @@ public static class CliApp
 
     private static string Help(string commandName) => $"""
         mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go, Python,
-        and (experimental) Java, C, C++ and PHP
+        and (experimental) Java, C, C++, assembly and PHP
 
         Usage: {commandName} [command] [options]
 
@@ -339,8 +339,8 @@ public static class CliApp
                                         auto (default: WebSocket, else HTTP), websocket or http.
 
         Options for list-mutators:
-              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), php, rust, go, python,
-                                        wasm, native or llvm.
+              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), assembly, php, rust, go,
+                                        python, wasm, native or llvm.
               --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
               --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
@@ -367,7 +367,7 @@ public static class CliApp
         Python projects need pytest (in the project's .venv, or the python on the PATH; MUTATE_PYTHON overrides).
         Java projects need a JDK 11 or later and Maven or Gradle; JUnit 5 and 6, JUnit 4 and TestNG tests run.
         C and C++ projects need CMake 3.15 or later and a compiler; the tests CTest lists run. --property Name=Value
-        sets a CMake variable.
+        sets a CMake variable. Their assembly sources (.s, .S, .asm; GNU assembler and NASM) are mutated too.
         PHP projects need PHP 8.1 or later, Composer's vendor folder and PHPUnit 9 or later.
 
         """;
@@ -377,7 +377,7 @@ public static class CliApp
         string? language = commandLine.Value("--language");
         if (InstalledComponents.ForLanguage(language) is not { } component)
         {
-            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, php, rust, go, python, wasm, native or llvm.");
+            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, assembly, php, rust, go, python, wasm, native or llvm.");
             return UsageError;
         }
 
@@ -397,6 +397,13 @@ public static class CliApp
         {
             error.WriteLine(ex.Message);
             return Failure;
+        }
+
+        if (component == "cpp")
+        {
+            // One module mutates both, and each language has its own list.
+            bool assembly = language?.ToLowerInvariant() is "assembly" or "asm" or "nasm";
+            mutators = [.. mutators.Where(m => m.Id.StartsWith("asm.", StringComparison.Ordinal) == assembly)];
         }
 
         if (commandLine.Value("--mutator-profile") is { } profileText)

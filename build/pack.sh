@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the dotnet-mutate tool with the native engines for every supported platform.
+# Packs the dotnet-mutate tool with the native engines for every supported platform, and MutateNet.Testing.
 #
 #   build/pack.sh [output-folder]        (default: artifacts/package)
 #
@@ -61,3 +61,4 @@ done
 (cd "$root/js" && npm ci --silent)
 
 dotnet pack "$root/src/Mutate.Tool/Mutate.Tool.csproj" -c Release -o "$out" -p:MutateNativeRoot="$native"
+dotnet pack "$root/src/Mutate.Testing/Mutate.Testing.csproj" -c Release -o "$out"

@@ -66,8 +66,23 @@ add_library(bank STATIC
   src/support/sort.c
   src/support/text.c)
 target_include_directories(bank PUBLIC src)
-target_compile_options(bank PRIVATE -Wall -Wextra)
+target_compile_options(bank PRIVATE "$<$<COMPILE_LANGUAGE:C>:-Wall;-Wextra>")
 target_link_libraries(bank PUBLIC m)
+
+# The bank's arithmetic in assembly, in place of the same functions in C. The tests stay the same.
+option(ASSEMBLY "Use src/assembly (NASM, for Linux on x64)" OFF)
+if(ASSEMBLY)
+  enable_language(ASM_NASM)
+  get_target_property(sources bank SOURCES)
+  list(FILTER sources EXCLUDE REGEX "/calculator\\.c$|domain/(account|amount)\\.c$")
+  set_target_properties(bank PROPERTIES SOURCES "${sources}" LINKER_LANGUAGE C)
+  target_sources(bank PRIVATE
+    src/assembly/account.asm
+    src/assembly/amount.asm
+    src/assembly/deposits.asm
+    src/assembly/lending.asm
+    src/assembly/scoring.asm)
+endif()
 
 option(INTEGRATION_TESTS "Build the integration tests too" ON)
 enable_testing()

@@ -90,7 +90,7 @@ public sealed class MutatorListTests
             statement.remove-throw [statement, default] remove a raise, failwith, invalidArg, invalidOp or nullArg in statement position
             statement.remove-yield-return [statement, default] remove a yield or yield!
             checked.remove [checked, default] Checked.int x → int x (and the Checked operators)
-            async.configure-await-capture [async, default] ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock)
+            async.configure-await-capture [async, default] ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)
             async.configure-await-release [async, default] ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)
             linq.first-to-last [linq, default] List.head, First() → List.last, Last()
             linq.first-to-firstordefault [linq, default] List.head, First() → FirstOrDefault()

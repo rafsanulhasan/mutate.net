@@ -1,7 +1,7 @@
 # Mutators by language
 
 Every mutator mutate.net has, by language. The [Common Mutators](#common-mutators) are in every source
-language; each language's own section lists what it has on top. A change has the same id in C# and F# (but for `number.*` and `collection.*` in F#), and mostly in the other languages.
+language but assembly; each language's own section lists what it has on top. A change has the same id in C# and F# (but for `number.*` and `collection.*` in F#), and mostly in the other languages.
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
@@ -14,11 +14,12 @@ language; each language's own section lists what it has on top. A change has the
 | Java | 57 | 22 | [Java](#java) |
 | C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
 | PHP | 65 | 22 | [PHP](#php) |
+| Assembly | 26 | - | [Assembly](#assembly) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
 | Machine code | 26 | - | [Machine code](#machine-code), with `--native` |
 | LLVM IR | 26 | - | [LLVM IR](#llvm-ir), with `--llvm` |
 
-- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|php|wasm|native|llvm>` prints the same lists.
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
 - C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
@@ -95,7 +96,7 @@ The [Common Mutators](#common-mutators), and these.
 |  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= | default | Standard |
 |  | `assign.shl-to-ushr`, `assign.ushr-to-shl` | \<\<= ↔ \>\>\>= | default | Standard |
 |  | `assign.shr-to-ushr`, `assign.ushr-to-shr` | \>\>= ↔ \>\>\>= | default | Standard |
-| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock) | default | Standard |
+| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
 | `bit` | `bit.shl-to-ushr`, `bit.ushr-to-shl` | \<\< ↔ \>\>\> | default | Basic |
 |  | `bit.shr-to-ushr`, `bit.ushr-to-shr` | \>\> ↔ \>\>\> | default | Basic |
@@ -348,7 +349,7 @@ alone is in [fsharp.md](fsharp.md).
 | Kind | Id | Change | Profile | Level |
 | --- | --- | --- | --- | --- |
 | `argument` | `argument.remove-optional` | drop an argument to an optional parameter: M(a, b) → M(a) | strong | Advanced |
-| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock) | default | Standard |
+| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
 | `bit` | `bit.xor-to-not` | a ^^^ b → \~\~\~(a ^^^ b) | default | Basic |
 | `block` | `block.remove` | \{ body \} → () (or the default value) | default | Basic |
@@ -780,6 +781,42 @@ Support for PHP is experimental ([php.md](php.md)).
 |  | `statement.throw-removal` | remove a throw statement |
 | `unary` | `unary.bitwise-not-removal` | \~x → x |
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+<!-- /mutators -->
+
+## Assembly
+
+For hand-written assembly: GNU assembler on x64 and Arm64, and NASM on x64. `asm.*` ids run along with those of C and C++ in a CMake project.
+Support for assembly is experimental ([assembly.md](assembly.md)).
+
+<!-- mutators:assembly -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `asm` | `asm.add-to-sub` | Replace an addition with a subtraction (x64 add, Arm64 fadd, vectors too) |
+|  | `asm.and-to-or` | Replace a bitwise and with an or |
+|  | `asm.call-removal` | Remove a call |
+|  | `asm.condition-boundary` | Move the boundary of a comparison (jl → jle) |
+|  | `asm.condition-negate` | Turn the condition of a jump, a set or a conditional move around (jl → jge) |
+|  | `asm.dec-to-inc` | Replace dec with inc |
+|  | `asm.div-to-mul` | Replace a division with a multiplication |
+|  | `asm.inc-to-dec` | Replace inc with dec |
+|  | `asm.max-to-min` | Replace a maximum with a minimum |
+|  | `asm.min-to-max` | Replace a minimum with a maximum |
+|  | `asm.mul-to-add` | Replace an integer multiplication with an addition |
+|  | `asm.mul-to-div` | Replace a floating-point multiplication with a division |
+|  | `asm.neg-removal` | Remove a negation |
+|  | `asm.not-removal` | Remove a bitwise not |
+|  | `asm.number-increment` | Add 1 to a number that is loaded, multiplied by or added in an address calculation |
+|  | `asm.or-to-and` | Replace a bitwise or with an and |
+|  | `asm.rol-to-ror` | Replace a rotation to the left with one to the right |
+|  | `asm.ror-to-rol` | Replace a rotation to the right with one to the left |
+|  | `asm.sar-to-shr` | Replace an arithmetic shift to the right, which keeps the sign, with a logical one |
+|  | `asm.shl-to-shr` | Replace a shift to the left with a logical shift to the right |
+|  | `asm.shr-to-shl` | Replace a logical shift to the right with a shift to the left |
+|  | `asm.sign-to-zero-extend` | Fill the upper bits with zeros instead of the sign (movsx → movzx) |
+|  | `asm.store-removal` | Remove a store in memory, except to the stack |
+|  | `asm.sub-to-add` | Replace a subtraction with an addition |
+|  | `asm.xor-to-and` | Replace a bitwise exclusive or with an and |
+|  | `asm.zero-to-sign-extend` | Fill the upper bits with the sign instead of zeros (movzx → movsx) |
 <!-- /mutators -->
 
 ## WebAssembly

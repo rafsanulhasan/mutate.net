@@ -53,7 +53,7 @@ public sealed class MutatorCatalogListTests
         assign.ushr-to-shr (assignment, Default): >>>= → >>=
         assign.xor-to-and (assignment, Default): ^= → &=
         assign.xor-to-or (assignment, Default): ^= → |=
-        async.configure-await-capture (async, Default): ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock)
+        async.configure-await-capture (async, Default): ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)
         async.configure-await-release (async, Default): ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)
         bit.and-to-or (bitwise, Default): & → |
         bit.or-to-and (bitwise, Default): | → &

@@ -25,6 +25,8 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
 | `Mutate.Runtime` | 427 | 398 | 29 | 0 | 93.21% | 26 | 2 | 8 | 4 |
 | **All** | **24,279** | **24,109** | **170** | **0** | **99.30%** | 249 | 180 | 190 | 13 |
 
+- These runs were made with preview7. Since then, only a test that checks the caller's context kills a `ConfigureAwait(false)` mutant
+  ([why](configure-await.md#what-a-kill-tells-you)), so most of those mutants, about 480 calls in `src`, would now survive. Not measured again yet.
 - How long each project's run took is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code).
 - `Mutate.App` has no code of its own: it is `Mutate.Tool`'s `Program.cs` in another package.
 - The slowest end-to-end tests were left out of the runs of `Mutate.Mtp`, `Mutate.Cli`, `Mutate.CSharp`, `Mutate.FSharp` and
@@ -264,7 +266,7 @@ Mutants of the property.* mutators (on in this project because its tests use CsC
 | MutantControl.cs:275 | conditional.to-true, rel.ge-to-gt | `capacity >= ControlHeaderSize` => `true`, `>` | A file of 32 bytes or fewer is refused by the next condition either way (a mapped view is at least one memory page, so the read is safe). |
 | MutantControl.cs:276 | rel.lt-to-le | `capacity < ControlHeaderSize` => `<=` | A page of exactly 32 bytes has no counters: the last condition refuses it too. |
 | MutantControl.cs:278 | property.metamorphic.swap-statements | ReleasePointer and Dispose of the view swapped | The handle counts references: the view is unmapped at the second of the two, whichever it is. |
-| MutantControl.cs:350, 356 | async.configure-await-capture | `task.ConfigureAwait(false)` => ResumeOnCapturedContext (2) | That mutant waits for the task and then fails with the very exception the next line throws. |
+| MutantControl.cs:350, 356 | async.configure-await-capture | `task.ConfigureAwait(false)` => ResumeOnCapturedContext (2) | That mutant waits for the task and then fails with the very exception the next line throws. (That code is gone: the mutant is stricter now.) |
 | MutantControl.cs:387, 393 | async.configure-await-release | `task.ConfigureAwait(true)` => ResumeOffCapturedContext (2) | Reached only when nothing is captured, where that helper returns `task.ConfigureAwait(true)` itself. |
 | MutantControl.cs:434 | bool.true-to-false | `release.TrySetResult(true)` => `false` | The task is handed out as a plain Task: nobody sees its value. |
 | PropertyMutants.cs:51 | rel.lt-to-le | `Increment(ref s_inside) < 2` => `<=` | The second thread enters the wait loop, whose own condition ends it at once. |

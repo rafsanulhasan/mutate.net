@@ -62,7 +62,7 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 | **Languages** / Go | go test | `go` |
 | **Languages** / Rust | cargo test | `rust` |
 | **Languages** / Java | JUnit and TestNG (experimental) | `java` |
-| **Languages** / C and C++ | CTest and GoogleTest (experimental) | `cpp` |
+| **Languages** / C and C++ | CTest and GoogleTest, with [assembly](assembly.md) (experimental) | `cpp` |
 | **Languages** / PHP | PHPUnit (experimental) | `php` |
 | **Languages** / WebAssembly | Compiled modules (`--wasm`), with the runtime for their tests | `wasm` |
 | **Languages** / Machine code | Compiled programs (`--native`), Linux x64 only for now | `native` |

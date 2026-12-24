@@ -140,6 +140,7 @@ public sealed class StrykerReport
         ".java" => "java",
         ".c" => "c",
         ".cc" or ".cpp" or ".cxx" or ".c++" or ".hh" or ".hpp" or ".hxx" or ".h++" => "cpp",
+        ".s" or ".asm" or ".nasm" => "asm",
         ".php" => "php",
         _ => projectLanguage,
     };

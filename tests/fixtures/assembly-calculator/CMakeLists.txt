@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.20)
+project(assembly_calculator LANGUAGES C ASM)
+
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64|arm64|ARM64")
+  add_library(calculator STATIC src/arm64/calculator.S)
+else()
+  enable_language(ASM_NASM)
+  add_library(calculator STATIC src/x64/arithmetic.S src/x64/search.s src/x64/vectors.asm)
+  set_target_properties(calculator PROPERTIES LINKER_LANGUAGE C)
+endif()
+
+enable_testing()
+add_executable(calculator_tests tests/main.c)
+target_link_libraries(calculator_tests PRIVATE calculator)
+foreach(name add larger clamp factorial sum_to power_of_two find count_above fill dot scale apply half add_wide)
+  add_test(NAME ${name} COMMAND calculator_tests ${name})
+endforeach()

@@ -49,7 +49,7 @@ public sealed class EveryMutatorTests : IDisposable
             ("statement.remove-yield-return", "yield i * 10", "numbersTo: 0,2,1,2"),
             ("statement.remove-yield-return", "yield item", "page: <t>,end"),
             ("switch.remove-arm", "1 -> return! async { return \"one\" }", "compute: 1"),
-            ("async.configure-await-capture", "source.ConfigureAwait(false)", "load: InvalidOperationException"),
+            ("async.configure-await-capture", "Task.Delay(1).ConfigureAwait(false)", "threadAfterFreeAwait: same thread"),
             ("async.configure-await-release", "Task.Delay(1).ConfigureAwait(true)", "threadAfterAwait: another thread"),
             ("with.remove", "{ customer with Age = customer.Age + 1 }", "older: 3"),
         ];
