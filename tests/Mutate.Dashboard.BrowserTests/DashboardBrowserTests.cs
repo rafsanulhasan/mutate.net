@@ -50,16 +50,16 @@ public sealed class DashboardBrowserTests(BrowserFixture browser) : IAsyncLifeti
         return page;
     }
 
-    /// <summary>Opens a page, first often enough that Blazor runs where the test wants it.</summary>
+    /// <summary>Opens a page, a second time when that is what it takes until Blazor runs where the test wants it.</summary>
     private async Task OpenAsync(string address, string renderer)
     {
         ILocator main = _page.Locator("main");
         await _page.GotoAsync(address);
         await Expect(main).ToHaveAttributeAsync("data-renderer", new Regex($"{Server}|{WebAssembly}"));
-        for (int visit = 0; renderer == WebAssembly && visit < 40 && await main.GetAttributeAsync("data-renderer") != WebAssembly; visit++)
+        if (renderer == WebAssembly)
         {
-            // The first visit downloads it, behind the page; a later one runs in it.
-            await Task.Delay(500, TestContext.Current.CancellationToken);
+            // The first visit downloads it behind the page, and Blazor notes when it is all there; the next one runs in it.
+            await _page.WaitForFunctionAsync("() => Object.keys(localStorage).some(k => k.startsWith('blazor-resource-hash'))", null, new() { Timeout = 60_000 });
             await _page.GotoAsync(address);
             await Expect(main).ToHaveAttributeAsync("data-renderer", new Regex($"{Server}|{WebAssembly}"));
         }
