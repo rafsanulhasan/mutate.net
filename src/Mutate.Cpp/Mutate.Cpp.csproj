@@ -5,6 +5,7 @@
     <Description>C and C++ language module of mutate.net: CMake projects with CTest.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Mutate.Assembly\Mutate.Assembly.csproj" />
     <ProjectReference Include="..\Mutate.Tree\Mutate.Tree.csproj" />
   </ItemGroup>
   <ItemGroup>

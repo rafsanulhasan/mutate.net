@@ -96,9 +96,10 @@ public sealed partial class MutatorDocumentTests
     }
 
     [Theory]
+    [InlineData("assembly", "Assembly")]
     [InlineData("wasm", "WebAssembly")]
     [InlineData("native", "Machine code")]
-    public async Task The_document_lists_every_mutator_of_compiled_code(string language, string name)
+    public async Task The_document_lists_every_mutator_of_languages_without_the_common_ones(string language, string name)
     {
         IReadOnlyList<Listed> all = await ListAsync(language);
 

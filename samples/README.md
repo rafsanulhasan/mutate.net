@@ -42,6 +42,22 @@ dotnet mutate --project Calculator -t Calculator.UnitTests -t Calculator.Integra
 To mutate Java, C and C++ with the unit tests alone, add `--test-filter "Category!=integration"`; for PHP, `--test-filter Calculator.Tests.Unit` or
 `--test-filter Bank.Tests.Unit`.
 
+### Assembly
+
+The C versions have part of their code in assembly as well, for Linux on x64: the Calculator's arithmetic, statistics and number bases in
+GNU assembler, and the Bank's amounts, accounts and product calculators in NASM, in `src/assembly`. `-DASSEMBLY=ON` builds them in place of the same
+functions in C, and the same tests run on them:
+
+```sh
+cd Calculator/c
+cmake -S . -B build-assembly -G Ninja -DASSEMBLY=ON && cmake --build build-assembly && ctest --test-dir build-assembly
+dotnet mutate --property ASSEMBLY=ON --mutate "**/*.S"      # in Bank/c: "**/*.asm"
+```
+
+See [docs/assembly.md](../docs/assembly.md).
+
+## Other tests
+
 F# has property tests too: `Calculator.PropertyTests` and `Bank.PropertyTests`, with FsCheck.
 
 The C# versions also have tests in a real browser, with Playwright for .NET: `Calculator.PlaywrightTests` for `Calculator.Web` (a

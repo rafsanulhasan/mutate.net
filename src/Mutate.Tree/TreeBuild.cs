@@ -46,7 +46,7 @@ public static partial class TreeBuild
     /// <param name="compile">Compiles the instrumented files.</param>
     /// <param name="timings">Gets the time of each step.</param>
     /// <param name="cancellationToken">Stops the build.</param>
-    public static async Task<TreeOutput> RunAsync(
+    public static Task<TreeOutput> RunAsync(
         TreeEngine engine,
         TreeInstrumentation what,
         Func<TreeOutput, CancellationToken, Task<CompileOutcome>> compile,
@@ -55,6 +55,23 @@ public static partial class TreeBuild
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(what);
+        return RunAsync((skip, token) => engine.InstrumentAsync(what, skip, token), what.OutputDirectory, compile, timings, cancellationToken);
+    }
+
+    /// <summary>The same with any way to find and place mutants, for a project with more than one kind of source.</summary>
+    /// <param name="instrument">Writes the instrumented files, without the given mutants. The mutants keep their ids.</param>
+    /// <param name="directory">Where the instrumented files are.</param>
+    /// <param name="compile">Compiles the instrumented files.</param>
+    /// <param name="timings">Gets the time of each step.</param>
+    /// <param name="cancellationToken">Stops the build.</param>
+    public static async Task<TreeOutput> RunAsync(
+        Func<IReadOnlyCollection<int>, CancellationToken, Task<TreeOutput>> instrument,
+        string directory,
+        Func<TreeOutput, CancellationToken, Task<CompileOutcome>> compile,
+        PhaseTimings timings,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(instrument);
         ArgumentNullException.ThrowIfNull(compile);
         ArgumentNullException.ThrowIfNull(timings);
         var skipped = new Dictionary<int, string>();
@@ -62,7 +79,7 @@ public static partial class TreeBuild
         {
             long start = Stopwatch.GetTimestamp();
             ResourceUse before = ResourceUse.Now();
-            TreeOutput output = await engine.InstrumentAsync(what, skipped.Keys, cancellationToken).ConfigureAwait(false);
+            TreeOutput output = await instrument(skipped.Keys, cancellationToken).ConfigureAwait(false);
             timings.Add(build == 1 ? "analyze" : $"analyze {build}", Stopwatch.GetElapsedTime(start), ResourceUse.Now() - before);
             if (output.Errors.Count > 0)
             {
@@ -89,7 +106,7 @@ public static partial class TreeBuild
                 return output;
             }
 
-            Dictionary<int, string> blamed = Blame(outcome.Errors, output, what.OutputDirectory);
+            Dictionary<int, string> blamed = Blame(outcome.Errors, output, directory);
             if (blamed.Count == 0 || build == MaxBuilds)
             {
                 string[] details = outcome.Errors.Count > 0 ? [.. outcome.Errors.Take(10).Select(e => e.ToString())] : [Tail(outcome.Output)];

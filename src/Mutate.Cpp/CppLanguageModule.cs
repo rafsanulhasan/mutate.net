@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using MutateNet.Asm;
 using MutateNet.Core;
 using MutateNet.Tree;
 
@@ -10,7 +11,7 @@ namespace MutateNet.Cpp;
 /// The C and C++ language module: a CMake project whose tests run with CTest. It copies the project, writes every
 /// mutant behind <c>mutate_net_is(id)</c> into the copy, links the switch into every target and builds it once with the
 /// project's own compiler. Mutants that do not compile are left out and marked compile errors. The build folder is kept,
-/// so a later run builds only what changed. The artifact is that folder.
+/// so a later run builds only what changed. The artifact is that folder. Assembly files of the project are mutated too.
 /// </summary>
 public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModule
 {
@@ -21,7 +22,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
 
     private IReadOnlyList<MutatorDescriptor>? _mutators;
 
-    /// <summary><c>c</c> when the last built project has only C files, else <c>cpp</c>.</summary>
+    /// <summary><c>c</c> when the last built project has only C files, <c>assembly</c> when all its mutants are in assembly files, else <c>cpp</c>.</summary>
     public string Language { get; private set; } = "cpp";
 
     /// <summary>The engine and CMake this module runs.</summary>
@@ -34,7 +35,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
     public CppTestSetup? Tests { get; private set; }
 
     /// <inheritdoc />
-    public IReadOnlyList<MutatorDescriptor> Mutators => _mutators ??= engine.Core.Mutators("cpp");
+    public IReadOnlyList<MutatorDescriptor> Mutators => _mutators ??= [.. engine.Core.Mutators("cpp"), .. AssemblyMutators.All];
 
     /// <summary>True when <paramref name="projectPath"/> names a CMakeLists.txt.</summary>
     public static bool IsProject(string projectPath) =>
@@ -66,7 +67,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
             }
 
             string[] code = [.. Directory.EnumerateFiles(sandbox, "*", SearchOption.AllDirectories).Where(IsCode)];
-            Language = code.Any(f => Path.GetExtension(f) is not (".c" or ".h")) ? "cpp" : "c";
+            Language = code.Any(f => Path.GetExtension(f) is not (".c" or ".h") && !AssemblyInstrumenter.IsCode(f)) ? "cpp" : "c";
 
             using (timings.Measure("configure"))
             {
@@ -74,9 +75,16 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
             }
 
             string before = Path.Combine(work, "instrumented.txt");
+            var assembly = new AssemblyInstrumentation(root, sandbox, request.Filter, await ProcessorAsync(build, cancellationToken).ConfigureAwait(false), Format());
+            int firstAssembly = 1;
             TreeOutput output = await TreeBuild.RunAsync(
-                engine.Core,
-                new TreeInstrumentation(Language, root, sandbox, [], request.Filter),
+                async (skip, token) =>
+                {
+                    TreeOutput code = await engine.Core.InstrumentAsync(new TreeInstrumentation(Language, root, sandbox, [], request.Filter), skip, token).ConfigureAwait(false);
+                    firstAssembly = code.Mutants.Count + 1;
+                    return Join(code, AssemblyInstrumenter.Instrument(assembly, firstAssembly, skip.ToHashSet()));
+                },
+                sandbox,
                 async (placed, token) =>
                 {
                     await RenewAsync(before, sandbox, placed.Placed.Keys, token).ConfigureAwait(false);
@@ -89,15 +97,23 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
                 return TreeBuild.Failed(Language, manifest, timings, output.Errors);
             }
 
+            ILookup<bool, Mutant> all = output.Mutants.ToLookup(m => m.Id >= firstAssembly);
+            (IReadOnlyList<Mutant> assembled, IReadOnlyList<string> unused) = AssemblyInstrumenter.KeepAssembled([.. all[true]], build);
+            Mutant[] mutants = [.. all[false], .. assembled];
+            if (assembled.Count > 0 && assembled.Count == mutants.Length)
+            {
+                Language = "assembly";
+            }
+
             IReadOnlyList<CTest> tests = await ListTestsAsync(build, cancellationToken).ConfigureAwait(false);
-            Tests = new CppTestSetup(tests, output.Mutants.Count, await FingerprintAsync(sandbox, code, output.Placed.Keys, cancellationToken).ConfigureAwait(false));
+            Tests = new CppTestSetup(tests, mutants.Length == 0 ? 0 : mutants[^1].Id, await FingerprintAsync(sandbox, code, output.Placed.Keys, cancellationToken).ConfigureAwait(false));
             return new MutationBuildResult
             {
                 ProjectName = await NameAsync(build, cancellationToken).ConfigureAwait(false) ?? Path.GetFileName(root),
                 ProjectPath = manifest,
                 Language = Language,
-                Mutants = output.Mutants,
-                Warnings = output.Warnings,
+                Mutants = mutants,
+                Warnings = [.. output.Warnings, .. Unused(unused)],
                 ArtifactPath = build,
                 Timings = timings,
             };
@@ -108,7 +124,39 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
         }
     }
 
-    private static bool IsCode(string path) => s_extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
+    // A project may hold the assembly of many processors, so all of it goes in one line.
+    private static string[] Unused(IReadOnlyList<string> files) => files.Count == 0
+        ? []
+        : [$"Not mutated, because the build does not use {(files.Count == 1 ? "it" : "them")}: {string.Join(", ", files)}"];
+
+    private static bool IsCode(string path) => s_extensions.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) || AssemblyInstrumenter.IsCode(path);
+
+    private static TreeOutput Join(TreeOutput code, TreeOutput assembly) => new(
+        [.. code.Mutants, .. assembly.Mutants],
+        [.. code.Errors, .. assembly.Errors],
+        [.. code.Warnings, .. assembly.Warnings],
+        code.Placed.Concat(assembly.Placed).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal));
+
+    private static ObjectFormat Format() =>
+        OperatingSystem.IsWindows() ? ObjectFormat.Coff : OperatingSystem.IsMacOS() ? ObjectFormat.MachO : ObjectFormat.Elf;
+
+    /// <summary>The processor CMake builds for, which is another one than this machine's with a toolchain file.</summary>
+    private static async Task<string> ProcessorAsync(string build, CancellationToken cancellationToken)
+    {
+        string folder = Path.Combine(build, "CMakeFiles");
+        foreach (string file in Directory.EnumerateFiles(folder, "CMakeSystem.cmake", SearchOption.AllDirectories))
+        {
+            if (SystemProcessor().Match(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)) is { Success: true } found)
+            {
+                return found.Groups["name"].Value;
+            }
+        }
+
+        return System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString();
+    }
+
+    [GeneratedRegex("""set\(CMAKE_SYSTEM_PROCESSOR "(?<name>[^"]+)"\)""")]
+    private static partial Regex SystemProcessor();
 
     /// <summary>The folders the project was built in: they are not copied.</summary>
     private static HashSet<string> BuildFolders(string root) =>
@@ -116,6 +164,15 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
 
     private async Task ConfigureAsync(string sandbox, string build, string cmake, CancellationToken cancellationToken)
     {
+        // CMake remembers the variables of an earlier run, also those that are no longer given.
+        string given = Path.Combine(build, "mutate-net-variables.txt");
+        string variables = string.Concat(Variables.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value}\n"));
+        if (File.Exists(Path.Combine(build, "CMakeCache.txt"))
+            && (File.Exists(given) ? await File.ReadAllTextAsync(given, cancellationToken).ConfigureAwait(false) : "") != variables)
+        {
+            Directory.Delete(build, recursive: true);
+        }
+
         bool built = File.Exists(Path.Combine(build, "CMakeCache.txt"));
         ProcessResult result = await RunAsync().ConfigureAwait(false);
         if (result.ExitCode != 0 && built)
@@ -129,6 +186,8 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
         {
             throw new InvalidOperationException($"CMake could not configure the project:{Environment.NewLine}{TreeBuild.Tail(result.Output + result.Error)}");
         }
+
+        await File.WriteAllTextAsync(given, variables, cancellationToken).ConfigureAwait(false);
 
         Task<ProcessResult> RunAsync() => ProcessRunner.RunAsync(
             engine.CMakePath,
@@ -198,6 +257,14 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
 
             string text = match.Groups["text"].Value.Trim();
             int column = match.Groups["column"].Success ? int.Parse(match.Groups["column"].Value, CultureInfo.InvariantCulture) : 0;
+            if (text.StartsWith("Info:", StringComparison.Ordinal))
+            {
+                // The GNU assembler gives the error's place in the macro, and after it the line that uses the macro.
+                text = errors.Count > 0 ? errors[^1].Message : text;
+                errors.Add(new SourceError(file, int.Parse(match.Groups["line"].Value, CultureInfo.InvariantCulture), column, text));
+                continue;
+            }
+
             var error = new SourceError(file, int.Parse(match.Groups["line"].Value, CultureInfo.InvariantCulture), column, ErrorWord().Replace(text, ""));
             (ErrorWord().IsMatch(text) ? errors : uses).Add(error);
         }
@@ -242,10 +309,10 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
         return cache.FirstOrDefault(l => l.StartsWith(Entry, StringComparison.Ordinal))?[Entry.Length..] is { Length: > 0 } name ? name : null;
     }
 
-    // GCC and Clang: file:line:column: error: text. MSVC: file(line,column): error C2065: text.
-    [GeneratedRegex(@"^(?:In file included from )?\s*(?<file>(?:[A-Za-z]:)?[^:\r\n(]+)(?::(?<line>\d+)(?::(?<column>\d+))?|\((?<line>\d+)(?:,(?<column>\d+))?\))\s?:\s+(?<text>(?:(?:fatal )?error|note|required).*)$", RegexOptions.Multiline)]
+    // GCC and Clang: file:line:column: error: text. The GNU assembler: file:line: Error: text. MSVC: file(line,column): error C2065: text.
+    [GeneratedRegex(@"^(?:In file included from )?\s*(?<file>(?:[A-Za-z]:)?[^:\r\n(]+)(?::(?<line>\d+)(?::(?<column>\d+))?|\((?<line>\d+)(?:,(?<column>\d+))?\))\s?:\s+(?<text>(?:(?:fatal )?[Ee]rror|note|required|Info: macro invoked).*)$", RegexOptions.Multiline)]
     private static partial Regex Position();
 
-    [GeneratedRegex(@"^(?:fatal )?error(?: \w+)?:\s*")]
+    [GeneratedRegex(@"^(?:fatal )?[Ee]rror(?: \w+)?:\s*")]
     private static partial Regex ErrorWord();
 }

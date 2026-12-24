@@ -9,10 +9,12 @@
 extern "C" {
 extern int mutate_net_active;
 int mutate_net_on(int id);
+void *mutate_net_asm_pick(void **site);
 }
 #else
 extern int mutate_net_active;
 int mutate_net_on(int id);
+void *mutate_net_asm_pick(void **site);
 #endif
 
 /* Not 0 until the first call has read the environment: code can run before main does. */
@@ -84,4 +86,25 @@ int mutate_net_on(int id)
     }
 
     return 1;
+}
+
+/* Where assembly code goes at a site: the active mutant's code, or the original. The site holds the variable its jump
+   reads, the original code, the number of mutants, and then the id and the code of each. */
+void *mutate_net_asm_pick(void **site)
+{
+    void *target = site[1];
+    size_t count = (size_t)site[2];
+    size_t i;
+    for (i = 0; i < count; i++) {
+        if (mutate_net_on((int)(size_t)site[3 + 2 * i])) {
+            target = site[4 + 2 * i];
+        }
+    }
+
+    /* The answer stays the same, unless hits are to be counted. */
+    if (!mutate_net_coverage && (target == site[1] || mutate_net_limit <= 0)) {
+        *(void **)site[0] = target;
+    }
+
+    return target;
 }
