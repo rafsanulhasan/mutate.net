@@ -265,7 +265,6 @@ internal static class EquivalentMutantFilters
             ArrayCreationExpressionSyntax { Initializer.Expressions.Count: 1, Type.RankSpecifiers.Count: 1 } array =>
                 array.Type.RankSpecifiers[0].Rank == 1,
             ImplicitArrayCreationExpressionSyntax { Initializer.Expressions.Count: 1, Commas.Count: 0 } => true,
-            CollectionExpressionSyntax { Elements: [ExpressionElementSyntax] } => true,
             _ => false,
         };
     }

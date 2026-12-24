@@ -367,6 +367,7 @@ public sealed class InputsCacheTests : IDisposable
         LoadedProject loaded = await ProjectLoader.LoadAsync(_project, null, useCache: true, token);
 
         Assert.True(loaded.FromCache);
+        Assert.Empty(loaded.Warnings);
         Assert.Equal(("App", _project, "App.Assembly", Path.Combine(_root, "App.Assembly.dll")), (loaded.Name, loaded.ProjectPath, loaded.AssemblyName, loaded.OutputPath));
         Assert.Empty(loaded.Warnings);
         Assert.Equal("Described.g.cs", Path.GetFileName(Assert.Single(loaded.GeneratorOutput)));
