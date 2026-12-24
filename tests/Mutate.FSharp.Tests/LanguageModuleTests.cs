@@ -196,7 +196,7 @@ public sealed class LanguageModuleTests : IDisposable
     public async Task Without_types_only_the_mutants_that_need_none_are_made()
     {
         Project(("A.fs", "module A\nlet f (xs: int list) = List.head xs + 1\n"));
-        _project.Answer("--noframework", "--simpleresolution", "--target:library", "A.fs"); // not even FSharp.Core, nor the .NET Framework that Windows has
+        _project.Answer("--noframework", "--simpleresolution", "--targetprofile:netcore", "--target:library", "A.fs"); // not even FSharp.Core, nor the .NET Framework that Windows has
 
         MutationBuildResult result = await BuildAsync("*");
 
