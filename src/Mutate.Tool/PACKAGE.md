@@ -268,6 +268,16 @@ mutate.net is tested with itself: on its whole solution, 12 projects, its own te
 Results differ by machine and project. All numbers, the method and the Linux runs are in the
 [benchmarks](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/benchmarks.md).
 
+## Installers without .NET
+
+Besides this package there are installers that need no .NET to run mutate.net: `.exe` and `.msi` for Windows, `.deb` for Debian and Ubuntu,
+`.pkg` for macOS, and install scripts for every system. They let you choose languages, test runners and reporters, and can install the
+dashboard. The [installation guide](https://github.com/rafsanulhasan/mutate.net/blob/main/build/installers/installation_guide.md)
+says which one you need.
+
+**Known limitation:** the macOS `.pkg` files have not been tested on a Mac and are not signed by Apple, so macOS blocks them until you allow
+them under System Settings > Privacy & Security. This .NET tool is not affected.
+
 ## Links
 
 - Source, issues and full documentation: https://github.com/rafsanulhasan/mutate.net

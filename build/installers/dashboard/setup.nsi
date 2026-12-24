@@ -1,11 +1,11 @@
-; The mutate.net dashboard for Windows. Built by build/installers.sh.
+; The mutate.net dashboard for Windows. Built by build/installers/build.sh.
 ;
 ; It asks whom to install for:
 ;   Only me    %LocalAppData%\Programs, started at sign-in. Needs no administrator, and is the default.
 ;   Everyone   Program Files, as a Windows service (which must not run from a folder that users can write to). Windows
 ;              asks for an administrator, unless one runs the installer.
 ;
-;   mutate-dashboard-<version>-win-x64-setup.exe [/S] [/CURRENTUSER | /ALLUSERS] [/D=C:\folder]
+;   mutate-dashboard-<version>-win-x64-setup.exe [/S] [/CURRENTUSER | /ALLUSERS] [/NOPATH] [/D=C:\folder]
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -158,10 +158,15 @@ Section "mutate.net dashboard"
   SetOutPath "$INSTDIR"
   File /r "${FILES}\*.*"
   WriteUninstaller "$INSTDIR\uninstall.exe"
-  ${If} $Scope == machine
-    ${AddToPath} machine "$INSTDIR"
-  ${Else}
-    ${AddToPath} user "$INSTDIR"
+  ${GetParameters} $1
+  ClearErrors
+  ${GetOptions} $1 "/NOPATH" $0
+  ${If} ${Errors}
+    ${If} $Scope == machine
+      ${AddToPath} machine "$INSTDIR"
+    ${Else}
+      ${AddToPath} user "$INSTDIR"
+    ${EndIf}
   ${EndIf}
 
   WriteRegStr SHCTX "${UNINSTALL_KEY}" "DisplayName" "mutate.net dashboard"
@@ -216,6 +221,12 @@ Function .onInit
     Abort
   ${EndIf}
   SetRegView 64
+  ReadRegStr $0 HKCU "Software\mutate-dashboard" "Msi"
+  ${If} $0 != ""
+    MessageBox MB_ICONSTOP "The dashboard was installed with the .msi of $0. Remove it with that one first (Settings > Apps), or use it to upgrade the dashboard." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
 
   ; An upgrade is for whom the earlier version is, and a first install for this user.
   StrCpy $Scope user

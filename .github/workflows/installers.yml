@@ -1,6 +1,6 @@
 name: Installers
 
-# Builds the standalone packages (build/installers.sh): Windows installers, .deb packages, Homebrew formulas, npm
+# Builds the standalone packages (build/installers/build.sh): Windows installers, .deb packages, Homebrew formulas, npm
 # packages, winget manifests and archives. A manual run only builds them and keeps them as an artifact.
 #
 # Publishing is off until these repository variables are set to "true":
@@ -48,10 +48,10 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Set up NSIS and Rust cross-compilation (cargo-zigbuild and Zig)
+      - name: Set up NSIS, wixl and Rust cross-compilation (cargo-zigbuild and Zig)
         run: |
           sudo apt-get update
-          sudo apt-get install -y nsis zip
+          sudo apt-get install -y nsis wixl msitools zip
           rustup update stable
           rustup default stable
           pip install ziglang
@@ -61,7 +61,7 @@ jobs:
         run: build/pack.sh artifacts/package
 
       - name: Build the installers
-        run: build/installers.sh artifacts/installers
+        run: build/installers/build.sh artifacts/installers
 
       - uses: actions/upload-artifact@v4
         with:

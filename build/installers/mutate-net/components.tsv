@@ -1,4 +1,4 @@
-# The optional parts of the standalone CLI, in the order the installers show them. build/installers.sh makes the
+# The optional parts of the standalone CLI, in the order the installers show them. build/installers/build.sh makes the
 # Windows component tree, the .deb packages and the Homebrew options from this file; src/Mutate.Cli/InstalledComponents.cs
 # knows the same ids. "|" separates the columns. A part whose requirement is left out is left out too.
 #

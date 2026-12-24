@@ -15,7 +15,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--loop-detection both|hit-limit|timeout` (`"loopDetection"`) picks what stops a mutant that never ends, in every language.
   `both` is the default. `hit-limit` raises the timeout to 2 minutes, so that a deadlock still cannot hang the run. See
   [loop-detection.md](docs/loop-detection.md).
-- Standalone packages that need no .NET, built by `build/installers.sh` and not in the package managers yet: a per-user Windows installer
+- Standalone packages that need no .NET, built by `build/installers/build.sh` and not in the package managers yet: a per-user Windows installer
   with winget manifests, `.deb` packages with an apt repository, Homebrew formulas, npm packages (`mutate-net`, for
   JavaScript/TypeScript) and archives. The Windows installer, apt and Homebrew let you choose the parts, grouped by
   language (each with its test runners and test frameworks), reporters and other tools; a run that needs a part that was
@@ -24,6 +24,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Installs without an administrator on every system. `install.sh` installs on Linux and macOS in the home folder, with the
   same choice of parts as the Windows installer. The Windows installer of the dashboard installs for the current user unless
   you choose the Windows service for everyone.
+- Installers to download from the GitHub release: next to the Windows `.exe`, an `.msi` with the same choice of parts, one `.deb` with
+  everything (`mutate-net-standalone`), a macOS `.pkg`, and `install.ps1` for PowerShell on every system. Each can install the dashboard too
+  (off by default), and the dashboard has its own `.exe`, `.msi`, `.deb`, `.pkg` and `install-dashboard.ps1`. The `.pkg` files are not
+  tested on a Mac and not signed. See the [installation guide](build/installers/installation_guide.md) and the
+  [commands](build/installers/commands.md).
+- `mutate-dashboard service install --key-file <file>` writes the first upload key to a file instead of the screen.
 - F# mutators level with C#: 223 (30 before), every C# mutator whose syntax exists in F#, under the same ids but for
   numbers and list and array literals. New are
   statement and block removal, condition → `true`/`false`, the `List`/`Seq`/`Array`/`Set` functions and LINQ, string,

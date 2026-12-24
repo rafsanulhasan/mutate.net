@@ -60,6 +60,45 @@ public sealed class ServiceCommandTests : IDisposable
         Assert.Contains("port in use", error, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_key_goes_to_a_file_that_only_the_user_can_read()
+    {
+        var manager = new FakeManager(_root);
+        string file = Path.Combine(_root, "new", "first-install.txt");
+
+        (int exitCode, string output, _) = Run(manager, "install", "--key-file", file);
+
+        Assert.Equal(0, exitCode);
+        string key = File.ReadAllLines(file)[^1];
+        Assert.Equal(ApiKeyValidator.HashForConfig(key), (string?)Settings(manager)["Dashboard"]!["ApiKeys"]![0]);
+        Assert.DoesNotContain(key, output, StringComparison.Ordinal);
+        Assert.Contains($"Upload key: in {file}.", output, StringComparison.Ordinal);
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite, File.GetUnixFileMode(file));
+        }
+
+        // An upgrade makes no key, so it leaves the file as it is, also when the user has deleted it.
+        File.Delete(file);
+        Assert.Equal(0, Run(manager, "install", "--key-file", file).ExitCode);
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public void A_key_that_cannot_be_written_is_not_kept()
+    {
+        var manager = new FakeManager(_root);
+        string folder = Path.Combine(_root, "folder");
+        File.WriteAllText(folder, "");
+
+        (int exitCode, _, string error) = Run(manager, "install", "--key-file", Path.Combine(folder, "key.txt"));
+
+        Assert.Equal(1, exitCode);
+        Assert.NotEmpty(error);
+        Assert.Empty(manager.Calls);
+        Assert.False(File.Exists(manager.Paths.SettingsFile));
+    }
+
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -126,6 +165,7 @@ public sealed class ServiceCommandTests : IDisposable
     [InlineData("restart")]
     [InlineData("install", "--purge")]
     [InlineData("install", "--urls")]
+    [InlineData("install", "--key-file")]
     [InlineData("stop", "--no-start")]
     public void Wrong_arguments_show_the_usage(params string[] args)
     {

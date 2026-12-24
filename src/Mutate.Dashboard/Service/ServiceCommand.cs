@@ -26,6 +26,7 @@ internal static class ServiceCommand
 
           install [--urls <urls>] [--no-start]   Run the dashboard in the background and start it with the machine.
                                                  Run it again after an upgrade: settings and reports are kept.
+                  [--key-file <file>]            Write the first install's upload key to this file instead of showing it.
           uninstall [--purge]                    Remove the service; --purge deletes its settings and reports too.
           start | stop                           Start or stop the installed service.
           status                                 Exit code 0: running, 3: stopped, 4: not installed.
@@ -56,7 +57,7 @@ internal static class ServiceCommand
             };
         }
 
-        if (!TryParse(args, out string? command, out string? urls, out bool start, out bool purge))
+        if (!TryParse(args, out string? command, out string? urls, out string? keyFile, out bool start, out bool purge))
         {
             error.WriteLine(Usage);
             return 2;
@@ -91,7 +92,7 @@ internal static class ServiceCommand
                         return 1;
                     }
 
-                    Install(manager, program, urls, start, output);
+                    Install(manager, program, urls, keyFile, start, output);
                     return 0;
 
                 case "uninstall":
@@ -127,7 +128,7 @@ internal static class ServiceCommand
         }
     }
 
-    private static void Install(IServiceManager manager, string program, string? urls, bool start, TextWriter output)
+    private static void Install(IServiceManager manager, string program, string? urls, string? keyFile, bool start, TextWriter output)
     {
         if (manager.GetState() == ServiceState.Running)
         {
@@ -137,9 +138,14 @@ internal static class ServiceCommand
         string? newKey = ServiceSettings.Write(manager.Paths, urls);
         try
         {
+            if (newKey is not null && keyFile is not null)
+            {
+                WriteKey(keyFile, newKey);
+            }
+
             manager.Install(program);
         }
-        catch (ServiceException) when (newKey is not null)
+        catch (Exception ex) when (newKey is not null && ex is (ServiceException or IOException or UnauthorizedAccessException))
         {
             // Nobody has seen the key: the next try makes another.
             File.Delete(manager.Paths.SettingsFile);
@@ -152,7 +158,9 @@ internal static class ServiceCommand
         if (newKey is not null)
         {
             // Before the start, which can fail (a port in use): the key is not stored anywhere.
-            output.WriteLine($"  Upload key (shown only now; MUTATE_DASHBOARD_API_KEY for uploads): {newKey}");
+            output.WriteLine(keyFile is null
+                ? $"  Upload key (shown only now; MUTATE_DASHBOARD_API_KEY for uploads): {newKey}"
+                : $"  Upload key: in {keyFile}. Store it somewhere safe and delete the file.");
         }
 
         if (start)
@@ -165,6 +173,23 @@ internal static class ServiceCommand
         {
             output.WriteLine(manager.Note);
         }
+    }
+
+    // For installers without a console. Nobody but the user can read it, as with the settings of a user's own dashboard.
+    private static void WriteKey(string file, string key)
+    {
+        string path = Path.GetFullPath(file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.Delete(path);
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows())
+        {
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        using var writer = new StreamWriter(path, options);
+        writer.WriteLine("Upload key of the mutate.net dashboard (MUTATE_DASHBOARD_API_KEY for uploads). Store it somewhere safe and delete this file.");
+        writer.WriteLine(key);
     }
 
     private static void Uninstall(IServiceManager manager, bool purge, TextWriter output)
@@ -213,10 +238,11 @@ internal static class ServiceCommand
         }
     }
 
-    private static bool TryParse(string[] args, [NotNullWhen(true)] out string? command, out string? urls, out bool start, out bool purge)
+    private static bool TryParse(string[] args, [NotNullWhen(true)] out string? command, out string? urls, out string? keyFile, out bool start, out bool purge)
     {
         command = args.FirstOrDefault();
         urls = null;
+        keyFile = null;
         start = true;
         purge = false;
         if (command is not ("install" or "uninstall" or "start" or "stop" or "status"))
@@ -230,6 +256,9 @@ internal static class ServiceCommand
             {
                 case ("install", "--urls") when i + 1 < args.Length:
                     urls = args[++i];
+                    break;
+                case ("install", "--key-file") when i + 1 < args.Length:
+                    keyFile = args[++i];
                     break;
                 case ("install", "--no-start"):
                     start = false;

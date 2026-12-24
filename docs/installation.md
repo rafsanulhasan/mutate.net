@@ -6,26 +6,33 @@ the machine and in how much of it you can leave out.
 | Install | For | Needs an administrator | Needs .NET | Command | Parts |
 | --- | --- | --- | --- | --- | --- |
 | [.NET tool](#net-tool) | .NET developers, any OS | No | The .NET 10 or 11 SDK | `dotnet mutate` | All |
-| [Windows installer](#windows), winget | Windows x64, and Arm through emulation | No | No | `mutate` | Your choice |
+| [Windows installer](#windows) (.exe or .msi), winget | Windows x64, and Arm through emulation | No | No | `mutate` | Your choice |
 | [Install script](#linux-and-macos-without-root) | Linux with glibc, and macOS 15+; x64 and arm64 | No | No | `mutate` | Your choice |
+| [PowerShell script](#powershell) | Windows, Linux and macOS, as the two rows above | No | No | `mutate` | Your choice |
+| [One .deb](#one-deb-with-everything) | Debian and Ubuntu, x64 and arm64 | Yes (`sudo`) | No | `mutate` | All |
+| [macOS package](#macos-package) (.pkg) | macOS 15+; not tested, not signed | No | No | `mutate` | Your choice |
 | [apt](#debian-and-ubuntu) | Debian and Ubuntu, x64 and arm64 | Yes (`sudo`) | No | `mutate` | Your choice |
 | [Homebrew](#macos-and-homebrew) | macOS 15+ on Apple silicon and Intel, and Linux | Only to install Homebrew itself | No | `mutate` | Your choice |
 | [npm](#npm) | JavaScript and TypeScript projects | No | No | `npx mutate-net` | JavaScript/TypeScript |
 | [Archive](#archives) | Anything else, CI images | No | No | `mutate` | All |
 
-> **Status:** the .NET tool is on NuGet. The other packages are built and tested from this repository but not
-> in the package managers or on a GitHub release yet, so the winget, `install.sh`, apt, Homebrew and npm commands below do not
-> work until they are. To build them
+> **Status:** the .NET tool is on NuGet. The installers and scripts are files of the
+> [GitHub release](https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview7). The packages for winget, apt, Homebrew and
+> npm are built and tested but not published yet, so those commands do not work until they are. To build everything
 > yourself, see [Building the packages](#building-the-packages).
+
+In a hurry? The [installation guide](../build/installers/installation_guide.md) goes through it step by step, and
+[commands.md](../build/installers/commands.md) lists every command and argument of the installers.
 
 "Needs .NET: no" is about running mutate.net itself. Mutating a project needs that project's own tools: the .NET SDK for
 C# and F#, Node.js 20+ for JavaScript/TypeScript, cargo for Rust, Go 1.24+ for Go, Python 3.10+ with pytest for Python.
 
-The [dashboard](dashboard.md) is a separate package, `mutate-dashboard`: see [Dashboard](#dashboard).
+The [dashboard](dashboard.md) is a program of its own, `mutate-dashboard`. Every installer below can install it too, when you ask for
+it: see [Dashboard](#dashboard).
 
 ## Choosing the parts
 
-The Windows installer, the install script, apt and Homebrew let you choose what is installed. The parts are the same everywhere:
+The Windows installers, the install scripts, the macOS package, apt and Homebrew let you choose what is installed. The parts are the same everywhere:
 
 | Group | Part | Name |
 | --- | --- | --- |
@@ -103,6 +110,7 @@ terminal afterwards. Unattended:
 | --- | --- |
 | `/S` | Silent |
 | `/COMPONENTS=<names>` | Only these parts, by the names above; `/COMPONENTS=all` for everything. Without it an upgrade keeps the parts you have, and a first install takes them all |
+| `/DASHBOARD` | Install the [dashboard](#dashboard) too, for you only |
 | `/NOPATH` | Leave the PATH alone |
 | `/D=C:\Tools\mutate` | Another folder. Must come last, without quotes |
 
@@ -124,6 +132,11 @@ To add or remove parts later, run the installer again. Uninstall from Settings >
 
 The installer is not code-signed yet, so Windows SmartScreen can warn when you download and open it by hand.
 
+`mutate-net-<version>-win-x64.msi` is the same for Windows Installer, for an antivirus that blocks the .exe or for deployment tools. It has the
+same tree, installs for the current user in the same folder, and does not mix with the .exe: each refuses while the other's install is
+there. `msiexec /i <file> /qn` installs silently, and `ADDLOCAL` and `REMOVE` choose the parts, by the names above with `_` instead of `-`:
+see [commands.md](../build/installers/commands.md#windows-msi).
+
 ## Linux and macOS without root
 
 ```shell
@@ -144,11 +157,32 @@ only `curl` or `wget`, `tar` and `awk`. Each release has its own script, which i
 | `--prefix <folder>` | Another folder than `~/.local` |
 | `--no-path` | Leave the shell's start-up file alone |
 | `--from <folder or URL>` | Take the archives and `SHA256SUMS` from there, for a machine without internet access or a mirror |
-| `--dashboard` | Install the [dashboard](#dashboard) instead |
+| `--with-dashboard` | Install the [dashboard](#dashboard) too; with `--uninstall`, remove both |
+| `--dashboard` | Install only the dashboard |
 | `--uninstall` | Remove mutate.net, and the PATH line once the dashboard is gone too |
 
 Run it again to upgrade or to change the parts. Alpine and other Linuxes with musl need the [.NET tool](#net-tool). No Mac was
 available to run the macOS programs on.
+
+## macOS package
+
+`mutate-net-<version>-osx-arm64.pkg` (Apple silicon) and `-osx-x64.pkg` (Intel) install what `install.sh` does, in the same place and for you only,
+with the parts to tick under **Installation Type**.
+
+**Known limitation:** no Mac was available, so these packages are not tested, and they are not signed or notarized by Apple. macOS
+blocks them until you choose **Open Anyway** under System Settings > Privacy & Security. If one does not work, use
+[install.sh](#linux-and-macos-without-root).
+
+## PowerShell
+
+```powershell
+irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.ps1 | iex
+& ([scriptblock]::Create((irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.ps1))) -Components csharp,js -WithDashboard
+```
+
+One script for Windows (Windows PowerShell 5.1 or PowerShell 7), Linux and macOS. On Windows it downloads, checks and silently runs the .exe installer;
+elsewhere it does the same with `install.sh`. `-Components` follows the rules of `/COMPONENTS`; `-WithDashboard`, `-NoPath`, `-From` and
+`-Uninstall` are the options of `install.sh`. `install-dashboard.ps1` installs only the dashboard.
 
 ## Debian and Ubuntu
 
@@ -172,7 +206,19 @@ sudo apt install --no-install-recommends mutate-net-js mutate-net-js-runner-vite
 apt has no tree to tick, so every part is a package: `mutate-net-` followed by its [name](#choosing-the-parts), with
 `mutate-net-core` below them and `mutate-net` for all of them. A language recommends its runners and frameworks, and the core
 recommends the reporters and tools, which is why apt installs them without being asked and lets you remove any of them.
-They need glibc 2.27 or later. Without the repository, use an [archive](#archives).
+They need glibc 2.27 or later.
+
+### One .deb with everything
+
+Without the repository, `mutate-net-standalone_<version>_amd64.deb` (or `_arm64.deb`) has every part and the dashboard in one file:
+
+```shell
+sudo apt install ./mutate-net-standalone_1.0.0-preview7_amd64.deb
+sudo dpkg-reconfigure mutate-net-standalone        # changes your answer about the dashboard
+```
+
+It asks whether to run the [dashboard](#dashboard) as a systemd service; without an answer it does not. It takes the place of the packages above:
+apt removes them.
 
 ## macOS and Homebrew
 
@@ -210,14 +256,18 @@ notarized. Use Homebrew, or `curl` to download it.
 
 ## Dashboard
 
-The dashboard is a web app that runs in the background, for a team or on a build server. It is never installed with the CLI:
+The dashboard is a web app that runs in the background, for you, for a team or on a build server. The CLI's installers leave it out unless
+you tick **Dashboard** or ask for it (`/DASHBOARD`, `ADDLOCAL=ALL`, `--with-dashboard`, `-WithDashboard`, or yes to the .deb's question).
+To install it alone:
 
 | | |
 | --- | --- |
-| Windows | `winget install RafsanulHasan.MutateNet.Dashboard`, or `mutate-dashboard-<version>-win-x64-setup.exe`, which asks whom to install for |
+| Windows | `winget install RafsanulHasan.MutateNet.Dashboard`, or `mutate-dashboard-<version>-win-x64-setup.exe`, which asks whom to install for. The `.msi` installs it for you only |
 | Linux, macOS | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh -s -- --dashboard`. Installs in `~/.local/lib/mutate-dashboard`, runs in the background as you, and prints the upload key once |
-| Debian, Ubuntu | `sudo apt install mutate-dashboard`. Registers a systemd service and prints the upload key once |
-| macOS | `brew install rafsanulhasan/mutate/mutate-dashboard`, then `brew services start mutate-dashboard`. It runs as you and refuses uploads until you give it a key (see [Configuration](dashboard.md#configuration)). For one with a key of its own, run `mutate-dashboard service install --user` instead, or with `sudo` and without `--user` a daemon for the whole machine |
+| Debian, Ubuntu | `sudo apt install mutate-dashboard`. Registers a systemd service and prints the upload key once. Without the repository: `sudo apt install ./mutate-dashboard_1.0.0-preview7_amd64.deb` |
+| Any system | `install-dashboard.ps1`, with PowerShell |
+| macOS | `mutate-dashboard-<version>-osx-arm64.pkg` or `-osx-x64.pkg`, with the limitation [above](#macos-package) |
+| macOS, Homebrew | `brew install rafsanulhasan/mutate/mutate-dashboard`, then `brew services start mutate-dashboard`. It runs as you and refuses uploads until you give it a key (see [Configuration](dashboard.md#configuration)). For one with a key of its own, run `mutate-dashboard service install --user` instead, or with `sudo` and without `--user` a daemon for the whole machine |
 
 The Windows installer has two ways, and the first needs no administrator:
 
@@ -240,9 +290,10 @@ the service commands are in [dashboard.md](dashboard.md).
 
 ```shell
 build/pack.sh            # the .NET tool, and the native engines for every platform
-build/installers.sh      # everything else, in artifacts/installers
-build/installers.sh artifacts/installers linux-x64     # one platform
+build/installers/build.sh      # everything else, in artifacts/installers
+build/installers/build.sh artifacts/installers linux-x64     # one platform
 ```
 
-They run on Linux and cross-build for every platform; the scripts list what they need. How each package gets to its
+They run on Linux and cross-build for every platform; the scripts list what they need, and
+[build/installers](../build/installers) has everything that makes the installers. How each package gets to its
 registry is in [publishing-installers.md](publishing-installers.md).

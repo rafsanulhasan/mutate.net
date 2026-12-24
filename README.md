@@ -31,24 +31,38 @@ dotnet mutate run --project src/MyLib/MyLib.csproj
 
 Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
 
-Standalone packages need no .NET to run mutate.net and let you pick the languages, test
-runners, test frameworks, reporters and other tools you want. You can
-[build them from this repository](docs/installation.md#building-the-packages) today; these commands work once the files are on the GitHub
-release and each package is in its package manager:
+The standalone installers need no .NET to run mutate.net and let you pick the languages, test runners, test frameworks,
+reporters and other tools you want, and the [dashboard](docs/dashboard.md), which also has installers of its own. They are files of the
+[GitHub release](https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview7):
+
+| | mutate.net | Only the dashboard |
+| --- | --- | --- |
+| Windows | `mutate-net-<version>-win-x64-setup.exe`, or the `.msi` | `mutate-dashboard-<version>-win-x64-setup.exe` (for you, or as a Windows service), or the `.msi` |
+| Debian, Ubuntu | `mutate-net-standalone_<version>_amd64.deb` or `_arm64.deb` | `mutate-dashboard_<version>_amd64.deb` or `_arm64.deb` |
+| macOS 15+ | `mutate-net-<version>-osx-arm64.pkg` or `-osx-x64.pkg` | `mutate-dashboard-<version>-osx-arm64.pkg` or `-osx-x64.pkg` |
+| Linux, macOS, without root | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh` | The same with `\| sh -s -- --dashboard` |
+| Any system, PowerShell | `irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.ps1 \| iex` | `irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install-dashboard.ps1 \| iex` |
+
+- [Installation guide](build/installers/installation_guide.md): which file you need, and how to install, upgrade and remove it on each system.
+- [Installer commands](build/installers/commands.md): every argument, for silent installs, chosen parts, the dashboard, offline machines and more.
+
+**Known limitation:** the macOS `.pkg` files have not been tested on a Mac and are not signed by Apple, so macOS blocks them until you
+allow them under System Settings > Privacy & Security. The Windows installers are not code-signed either, and SmartScreen can warn.
+
+These commands work once each package is in its package manager, which none is yet:
 
 | | Command |
 | --- | --- |
 | Windows | `winget install RafsanulHasan.MutateNet` (some languages: `--custom "/COMPONENTS=csharp,js"`) |
-| Linux, macOS, without root | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh` (some languages: `\| sh -s -- --components csharp,js`) |
 | Debian, Ubuntu | `sudo apt install mutate-net`, after [adding the repository](docs/installation.md#debian-and-ubuntu) (some languages: `mutate-net-csharp mutate-net-js`) |
 | macOS, Linux | `brew install rafsanulhasan/mutate/mutate-net` (some languages: `--without-rust`) |
 | JavaScript/TypeScript projects | `npm install --save-dev mutate-net`, then `npx mutate-net` |
 
-Only apt needs an administrator. [docs/installation.md](docs/installation.md) has every way to install, the components and the unattended switches.
+Only apt and the `.deb` files need an administrator. [docs/installation.md](docs/installation.md) has every way to install, the components and the unattended switches.
 
 Releases are published by the [Release workflow](.github/workflows/release.yml) with nuget.org Trusted Publishing
 (no stored API key): push a `v*` tag or run it by hand. To build the package locally, run `build/pack.sh`
-(it cross-builds the engines for every platform; see the script for what it needs), then `build/installers.sh` for the
+(it cross-builds the engines for every platform; see the script for what it needs), then [`build/installers/build.sh`](build/installers) for the
 standalone packages. [docs/publishing-installers.md](docs/publishing-installers.md) covers publishing those.
 
 ## Quick start
@@ -789,7 +803,7 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
 | `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
-| `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, the Linux and macOS install script, .deb, Homebrew, npm and winget packages) |
+| `build/` | `pack.sh` (the .NET tool and the engines for every platform), `dashboard.sh` (the dashboard on its own) and [`installers/`](build/installers), everything that creates the installers: Windows .exe and .msi, .deb, macOS .pkg, install scripts, and the Homebrew, npm and winget packages |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends

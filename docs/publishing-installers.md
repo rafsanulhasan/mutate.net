@@ -1,6 +1,6 @@
 # Publishing the installers
 
-`build/installers.sh` builds every package and publishes none. This page is how each one gets to its users: once to set
+`build/installers/build.sh` builds every package and publishes none. This page is how each one gets to its users: once to set
 the channel up, then per release. The .NET tool has its own path, the [Release workflow](../.github/workflows/release.yml).
 
 Do them in this order. winget and Homebrew download from the GitHub release, so it has to exist first, with the files of
@@ -16,7 +16,7 @@ the same build: their manifests hold the checksums.
 
 ## Build
 
-Run `build/pack.sh` and `build/installers.sh`, or the [Installers workflow](../.github/workflows/installers.yml) by hand
+Run `build/pack.sh` and `build/installers/build.sh`, or the [Installers workflow](../.github/workflows/installers.yml) by hand
 and download its artifact. Keep the one output folder for all channels.
 
 ## GitHub release
@@ -31,9 +31,15 @@ With the repository variable `RELEASE_INSTALLERS` set to `true`, the Installers 
 release is published. Use one or the other: two builds have different checksums.
 
 `install.sh`, which installs on Linux and macOS without root, is one of these files: it downloads the archives of its own
-release, so it works once they are attached. `docs/installation.md` and the README name the version in its address.
+release, so it works once they are attached; so do `install.ps1` and `install-dashboard.ps1`. `docs/installation.md`, the README and the
+two guides in `build/installers` (`installation_guide.md` and `commands.md`, attach them too) name the version: change it at each release.
 
-The `.deb` packages of the CLI are not among them: there is one per part, and they are only useful in an apt repository.
+Of the `.deb` packages, the release has the two that work alone: `mutate-net-standalone` with everything, and `mutate-dashboard`. The
+packages of the parts, in `artifacts/installers/deb`, are only useful in an apt repository.
+
+The `.msi` and `.pkg` files are built on Linux by `msi.mjs` and `pkg.mjs` in `build/installers/shared`. None of the installers is
+signed: the Windows ones would need a code-signing certificate, the `.pkg` ones an Apple Developer ID and notarization. The `.pkg` files have
+not been tested on a Mac; keep that in the release description until someone has.
 
 ## winget
 
@@ -51,7 +57,7 @@ To sign, sign the two `-setup.exe` files before their checksums go into the mani
 Create the public repository `rafsanulhasan/homebrew-mutate` (the `homebrew-` prefix is what makes
 `rafsanulhasan/mutate/...` work) and push `artifacts/installers/homebrew/Formula` to it. Each release replaces the two
 files. No Apple account is needed: Homebrew does not quarantine what it installs, and the arm64 programs carry the ad-hoc
-signature that macOS asks for. A downloadable `.pkg` would need an Apple Developer ID and notarization.
+signature that macOS asks for.
 
 Homebrew's own repository, homebrew-core, is not an option for these formulas: it builds from source and allows no options.
 
@@ -67,7 +73,7 @@ gpg --quick-generate-key "mutate.net packages" ed25519 sign 2y
 Per release, with that repository cloned next to this one:
 
 ```shell
-build/installers/apt-repository.sh artifacts/installers ../mutate-apt <key id>
+build/installers/shared/apt-repository.sh artifacts/installers ../mutate-apt <key id>
 ```
 
 Commit and push it. GitHub refuses files over 100 MB (the largest package is 35 MB) and Pages sites should stay under

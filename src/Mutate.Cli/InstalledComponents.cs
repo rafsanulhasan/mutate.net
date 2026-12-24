@@ -11,7 +11,7 @@ namespace MutateNet.Cli;
 
 /// <summary>
 /// Which languages, test runners, test frameworks, reporters and tools a standalone install has. The installers
-/// (build/installers.sh, which reads build/installers/components.tsv) let the user leave parts out, and mark each
+/// (build/installers/build.sh, which reads build/installers/mutate-net/components.tsv) let the user leave parts out, and mark each
 /// installed part with a file in <c>components/</c> next to the tool: <c>components/core</c> holds one line that says
 /// how to add a part ({0} is its name), <c>components/&lt;name&gt;</c> marks an installed part. The dotnet tool and a
 /// source build have no such folder, and always have everything.

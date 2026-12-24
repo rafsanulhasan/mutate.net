@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks the installers' PATH editing (common.nsh) on Linux, under Wine: a PATH longer than NSIS strings must survive.
-# Needs makensis and wine with wine32. Run it after a change to common.nsh:  build/installers/windows/test-path.sh
+# Needs makensis and wine with wine32. Run it after a change to common.nsh:  build/installers/shared/test-path.sh
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

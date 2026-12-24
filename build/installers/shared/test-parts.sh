@@ -1,7 +1,7 @@
 #!/bin/sh
 # Checks which parts install.sh picks, against the rules in docs/installation.md.
 #
-#   build/installers/unix/test-parts.sh artifacts/installers/install.sh        (the script that build/installers.sh wrote)
+#   build/installers/shared/test-parts.sh artifacts/installers/install.sh        (the script that build/installers/build.sh wrote)
 #
 # Run it after changing "choose", also with the awk of macOS: AWK=original-awk (apt install original-awk).
 set -eu

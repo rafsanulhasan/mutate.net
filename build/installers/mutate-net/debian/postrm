@@ -1,0 +1,10 @@
+#!/bin/sh
+# 'apt purge' deletes the answer, and the dashboard's reports and settings unless its own package is there.
+set -e
+if [ "$1" = purge ]; then
+    if [ -e /usr/share/debconf/confmodule ]; then
+        . /usr/share/debconf/confmodule
+        db_purge
+    fi
+    [ -d /usr/lib/mutate-dashboard ] || rm -rf /var/lib/mutate-dashboard /etc/mutate-dashboard
+fi
