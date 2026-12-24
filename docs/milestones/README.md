@@ -50,7 +50,7 @@ Status: in progress. Nothing below is released yet.
 | Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
 | Mutation at WASM level | Mutants placed in compiled WebAssembly. | in progress |
 | Mutation of bytecode or assembly, in every language | Being assessed first: whether it is feasible, and whether it makes runs faster. | to be decided |
-| Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md). | in progress |
+| Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md#next-to-mutato-a-new-c-and-f-tool). | done |
 
 ## Preview 9
 
@@ -68,3 +68,4 @@ Status: proposed. The list comes from reviews of preview 7 and is not approved y
 | 8 | Mutation Server Protocol | Mutants in editors such as VS Code. |
 | 9 | MCP server | Lets coding agents run mutate.net and read its results. |
 | 10 | `.runsettings` | VSTest projects that depend on the file run as they do in `dotnet test`. |
+| 11 | Cheaper .NET test requests | Closes most of the gap with [Mutato](../performance.md#what-mutato-shows), which spends about 4 ms per mutant on unit tests where mutate.net spends 48 ms. Would come first. |

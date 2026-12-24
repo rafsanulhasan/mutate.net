@@ -350,6 +350,24 @@ where time is still lost:
 - **Time limits:** 67 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
   hit limit does not see them and each waits 5 s.
 
+## What Mutato shows
+
+[Mutato](https://mutato.dev/) 0.9.10 is faster than preview7 on five of six C# and F# runs
+([numbers](benchmarks.md#next-to-mutato)). One run each of `Bank.Application` with unit tests shows where the time goes:
+
+| Phase | mutate.net preview7 | Mutato 0.9.10 |
+| --- | ---: | ---: |
+| Load, generate and build | 7.3 s | 12.3 s |
+| Coverage pass | 8.8 s (252 requests, 38 ms fixed cost each) | 0.5 s |
+| Mutants | 14.3 s (48 ms per mutant in each of 5 hosts) | 2.3 s (about 4 ms per mutant in each of 3 processes) |
+
+mutate.net builds faster and loses the time on requests to the test host. Two leads, neither tried yet:
+
+- **The 38 ms per request.** It is close to the 40 ms of [delayed acknowledgements](#delayed-acknowledgements-on-linux), which
+  were fixed for the requests known then. The cause has not been looked for.
+- **No request per mutant.** Mutato calls xUnit inside its worker process. A test host that takes a list of mutants and tests at once
+  would save the round trips too.
+
 ## mutate.net on its own code
 
 The run over the whole solution (24,279 mutants, 99.3% killed) shows where time goes when a project has hundreds of real tests. The table with
