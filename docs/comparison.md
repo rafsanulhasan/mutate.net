@@ -6,14 +6,16 @@ mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0
 again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1.0.0-preview6 on a large
 banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local build of 1.0.0-preview7, which is
 **not published yet**, was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
-([preview7](#preview7)). On 2026-12-23 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
+([preview7](#preview7)). On 2026-12-24 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
 mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
 
 ## Summary
 
 - **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
-  2 min 20 s against 18 min 40 s with Stryker.NET (8.0×). It is faster than mutmut too (1.4× on the Bank), but slower than StrykerJS on
-  Vitest (0.6× and 0.7×).
+  2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (1.2× on the Bank), but slower than StrykerJS on
+  Vitest (0.8×).
+- **mutate.net's own tests kill 99.3% of its own mutants:** 24,098 of 24,268, with the reason for each of the 170 that are left
+  ([self-mutation.md](self-mutation.md)).
 - **Only Stryker.NET is a real competitor for C#.** mutate.net preview7 (not published yet) is 5.3× as fast as
   Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 3.9× on Mutate.Core
   (73 s against 282 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
@@ -78,22 +80,23 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 
 ### The Bank and the Calculator (current numbers)
 
-The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-23 with a Release build of the code
-after preview7 on a cloud container (4 vCPUs, 15 GB). Mutants is killed + survived + not covered, without timeouts, hit limits and
+The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-24 with a Release build of the code
+after preview7 on a cloud container (4 vCPUs, 15 GB). The container is slower than the one of the day before, for most tools 1.1 to
+1.4 times, so compare times only within this table. Mutants is killed + survived + not covered, without timeouts, hit limits and
 compile errors; the score is killed ÷ mutants.
 
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Calculator, C# | Stryker.NET 5.2.0 | 23.4 s | 4 min 20 s | **11.1×** | 562 | 357 | 98.0% | 97.5% |
-| Calculator, TypeScript | StrykerJS 10.2.0 | 62.1 s | 38.4 s | **0.6×** | 654 | 616 | 95.6% | 95.0% |
-| Calculator, Rust | cargo-mutants 27.1.0 | 6.1 s | 2 min 20 s | **22.9×** | 379 | 373 | 96.8% | 96.8% |
-| Calculator, Go | Gremlins 0.9.2 | 0.8 s | 36.0 s | **44.3×** | 223 | 218 | 96.0% | 95.9% |
-| Calculator, Python | mutmut 3.10.0 | 10.0 s | 52.8 s | **5.3×** | 794 | 745 | 95.0% | 94.9% |
-| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 20 s | 18 min 40 s | **8.0×** | 3,457 | 2,550 | 86.4% | 75.6% |
-| Bank, Rust | cargo-mutants 27.1.0 | 68.5 s | 17 min 24 s | **15.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
-| Bank, Go | Gremlins 0.9.2 | 57.1 s | did not finish |  | 1,678 |  | 80.0% |  |
-| Bank, Python | mutmut 3.10.0 | 4 min 16 s | 5 min 47 s | **1.4×** | 9,176 | 8,247 | 84.9% | 85.4% |
-| Bank, React module | StrykerJS 10.2.0 | 3 min 35 s | 2 min 34 s | **0.7×** | 448 | 368 | 86.2% | 88.6% |
+| Calculator, C# | Stryker.NET 5.2.0 | 33.6 s | 4 min 44 s | **8.4×** | 559 | 357 | 98.0% | 97.5% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 66.0 s | 53.8 s | **0.8×** | 654 | 615 | 95.6% | 95.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 6.6 s | 2 min 37 s | **23.9×** | 379 | 370 | 96.8% | 96.8% |
+| Calculator, Go | Gremlins 0.9.2 | 1.1 s | 29.2 s | **26.2×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Python | mutmut 3.10.0 | 9.9 s | 53.8 s | **5.4×** | 793 | 746 | 95.0% | 94.9% |
+| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 32 s | 17 min 38 s | **7.0×** | 3,457 | 2,550 | 86.3% | 75.6% |
+| Bank, Rust | cargo-mutants 27.1.0 | 77.1 s | 18 min 48 s | **14.6×** | 2,204 | 2,017 | 79.8% | 80.7% |
+| Bank, Go | Gremlins 0.9.2 | 65.1 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Python | mutmut 3.10.0 | 4 min 39 s | 5 min 39 s | **1.2×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, React module | StrykerJS 10.2.0 | 4 min 18 s | 3 min 16 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
 
 mutate.net is faster than each language's own tool here, except StrykerJS on Vitest. Killed and
 survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and every test framework are in
@@ -162,8 +165,8 @@ coverage and its default concurrency.
 | Command, `npm test` | StrykerJS 10.2.0 | 3 | 44 | 28 | 16 | 1 | 0 | 13.2 s | 33.7 s | 958 MB |  |
 
 - **Mutate.Core ran without one of its test files,** `TestLibraryMutatorsTests.cs`, for every tool. It has FsCheck and
-  CsCheck code inside strings, and mutate.net finds property tests by text, so the project would get `property.*` mutants
-  and a 30 s time limit it does not need (143 s for the whole run, one run).
+  CsCheck code inside strings, and mutate.net found property tests by text then, so the project would have got `property.*` mutants
+  and a 30 s time limit it does not need (143 s for the whole run, one run). Strings no longer count.
 - **preview6 and preview7 tested the same mutants on Mutate.Core and Bank,** so those two rows compare speed only. On Blazor
   and F#, preview7 tests more: 138 mutants against 40, and 77 against 57.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with

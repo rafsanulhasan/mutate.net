@@ -6,7 +6,7 @@ and appends one JSON line per measured run to the results file: time, CPU and me
     python3 bench/run_sample_benchmarks.py --results FILE [--runs 3] [--only 'csharp-*' ...] [--list]
 
 Scenario names are <language>-<sample>-<suite>-<tool>. The suites are `unit`, `all` (unit and integration tests) and,
-for F#, `property` (all plus the FsCheck tests). mutate.net runs the Calculator once to warm up and then
+for F#, `property` (all plus the FsCheck tests); `kind-*` are the C# Bank's other test projects. mutate.net runs the Calculator once to warm up and then
 --runs times. The Bank and the other tools take minutes to hours and run once.
 Every project is copied first; a unit suite is a copy without the integration tests.
 
@@ -58,6 +58,17 @@ def mutate_counts(report):
         names = dict(killed="killed", survived="survived", noCoverage="noCoverage", timeout="timeout", hitLimit="hitLimit",
                      compileError="compileError", runtimeError="runtimeError")
         return {name: score.get(key, 0) for name, key in names.items()}
+
+    return read
+
+
+def architecture_counts(report):
+    """Only the arch.* mutants: the other ones are not for architecture tests to kill."""
+    def read(_output, _directory):
+        projects = json.load(open(f"{report}/mutate-report.json", encoding="utf-8"))["projects"]
+        found = collections.Counter(m["status"][0].lower() + m["status"][1:] for p in projects for f in p["files"] for m in f["mutants"]
+                                    if m["mutatorId"].startswith("arch."))
+        return dict(found)
 
     return read
 
@@ -122,6 +133,19 @@ def scenarios(runs):
             dotnet("calculator", "Calculator", "Calculator", {"property": [*calculator, "Calculator.PropertyTests"]})
             dotnet("bank-application", "Bank", "src/Bank.Application", {"property": [unit, integration, properties]})
             dotnet("bank-domain", "Bank", "src/Bank.Domain", {"property": [domain, unit, integration, properties]})
+
+    # The C# Bank has a test project of every framework and platform, with the same tests for its domain.
+    for kind, project, options in (("xunit-v3-mtp", "Bank.Domain", ["-t", "tests/Bank.Domain.XunitV3.Tests"]),
+                                   ("tunit-mtp", "Bank.Domain", ["-t", "tests/Bank.Domain.TUnit.Tests"]),
+                                   ("xunit-v2-vstest", "Bank.Domain", ["-t", "tests/VSTest/Bank.Domain.XunitV2.Tests"]),
+                                   ("nunit-vstest", "Bank.Domain", ["-t", "tests/VSTest/Bank.Domain.NUnit.Tests"]),
+                                   ("xunit-v3-vstest", "Bank.Domain", ["-t", "tests/VSTest/Bank.Domain.XunitV3.VSTest.Tests"]),
+                                   ("bunit", "Bank.Operations", ["-t", "tests/Bank.Operations.Tests"]),
+                                   ("il", "Bank.Contracts", ["-t", "tests/Bank.Contracts.IL.Tests", "--il", "generated"]),
+                                   ("architecture", "Bank.Application", ["-t", "tests/Bank.Architecture.Tests"])):
+        mutate(f"csharp-bank-kind-{kind}-mutate", lambda: copy("Bank", "csharp", "all", "mutate"), f"src/{project}", *options)
+        if kind == "architecture":
+            found[-1] = found[-1]._replace(counts=architecture_counts(f"{WORK}/reports/csharp-bank-kind-{kind}-mutate"))
 
     for name, sample, project, folder, tests_folder in (("calculator", "Calculator", "Calculator", "Calculator", ".."),
                                                        ("bank-application", "Bank", "Bank.Application", "src/Bank.Application", "../../tests")):

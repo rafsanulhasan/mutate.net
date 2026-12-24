@@ -808,25 +808,25 @@ and are listed apart.
 
 | Sample | mutate.net | The language's own tool | mutate.net's speed |
 | --- | ---: | ---: | ---: |
-| Calculator, C# | 23.4 s<br>69 s CPU<br>2.75 GB peak<br>562 mutants: 551 killed, 11 survived, 0 not covered<br>apart: 1 timeout, 33 hit limits, 8 runtime errors | Stryker.NET 5.2.0: 4 min 20 s<br>723 s CPU<br>4.40 GB peak<br>357 mutants: 348 killed, 9 survived, 0 not covered<br>apart: 14 timeouts, 20 compile errors, 5 runtime errors | **11.1×** |
-| Calculator, F# | 26.3 s<br>69 s CPU<br>2.75 GB peak<br>481 mutants: 463 killed, 18 survived, 0 not covered<br>apart: 5 timeouts, 15 hit limits, 7 runtime errors |  |  |
-| Calculator, TypeScript | 62.1 s<br>221 s CPU<br>5.07 GB peak<br>654 mutants: 625 killed, 29 survived, 0 not covered<br>apart: 14 timeouts, 53 hit limits | StrykerJS 10.2.0: 38.4 s<br>138 s CPU<br>2.12 GB peak<br>616 mutants: 585 killed, 31 survived, 0 not covered<br>apart: 38 timeouts | **0.6×** |
-| Calculator, Rust | 6.1 s<br>13 s CPU<br>0.32 GB peak<br>379 mutants: 367 killed, 11 survived, 1 not covered<br>apart: 2 timeouts, 15 hit limits, 5 compile errors | cargo-mutants 27.1.0: 2 min 20 s<br>505 s CPU<br>13.43 GB peak<br>373 mutants: 361 killed, 12 survived, 0 not covered<br>apart: 13 timeouts, 4 compile errors | **22.9×** |
-| Calculator, Go | 0.8 s<br>1 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 36.0 s<br>134 s CPU<br>5.33 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered | **44.3×** |
-| Calculator, Python | 10.0 s<br>25 s CPU<br>0.25 GB peak<br>794 mutants: 754 killed, 30 survived, 10 not covered<br>apart: 1 timeout, 11 hit limits | mutmut 3.10.0: 52.8 s<br>195 s CPU<br>2.72 GB peak<br>745 mutants: 707 killed, 38 survived, 0 not covered<br>apart: 10 timeouts | **5.3×** |
-| Bank, C# `Bank.Application` | 2 min 20 s<br>243 s CPU<br>4.78 GB peak<br>3,457 mutants: 2,987 killed, 413 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 18 min 40 s<br>397 s CPU<br>2.83 GB peak<br>2,550 mutants: 1,928 killed, 571 survived, 51 not covered<br>apart: 42 compile errors | **8.0×** |
-| Bank, F# `Bank.Application` | 2 min 00 s<br>259 s CPU<br>4.58 GB peak<br>2,939 mutants: 2,406 killed, 483 survived, 50 not covered |  |  |
-| Bank, Rust | 68.5 s<br>47 s CPU<br>0.51 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 17 min 24 s<br>3,173 s CPU<br>1.67 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **15.2×** |
-| Bank, Go | 57.1 s<br>41 s CPU<br>0.37 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2: did not finish |  |
-| Bank, Python | 4 min 16 s<br>549 s CPU<br>0.83 GB peak<br>9,176 mutants: 7,786 killed, 1,197 survived, 193 not covered | mutmut 3.10.0: 5 min 47 s<br>638 s CPU<br>0.62 GB peak<br>8,247 mutants: 7,046 killed, 1,117 survived, 84 not covered | **1.4×** |
-| Bank, React module | 3 min 35 s<br>612 s CPU<br>1.36 GB peak<br>448 mutants: 386 killed, 57 survived, 5 not covered | StrykerJS 10.2.0: 2 min 34 s<br>419 s CPU<br>1.24 GB peak<br>368 mutants: 326 killed, 38 survived, 4 not covered<br>apart: 2 runtime errors | **0.7×** |
-| Bank, Angular module | 38.3 s<br>126 s CPU<br>6.19 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
+| Calculator, C# | 33.6 s<br>88 s CPU<br>2.70 GB peak<br>559 mutants: 548 killed, 11 survived, 0 not covered<br>apart: 1 timeout, 36 hit limits, 8 runtime errors | Stryker.NET 5.2.0: 4 min 44 s<br>788 s CPU<br>3.98 GB peak<br>357 mutants: 348 killed, 9 survived, 0 not covered<br>apart: 14 timeouts, 20 compile errors, 5 runtime errors | **8.4×** |
+| Calculator, F# | 36.7 s<br>106 s CPU<br>2.48 GB peak<br>482 mutants: 464 killed, 18 survived, 0 not covered<br>apart: 5 timeouts, 14 hit limits, 7 runtime errors |  |  |
+| Calculator, TypeScript | 66.0 s<br>234 s CPU<br>4.64 GB peak<br>654 mutants: 625 killed, 29 survived, 0 not covered<br>apart: 14 timeouts, 53 hit limits | StrykerJS 10.2.0: 53.8 s<br>191 s CPU<br>1.69 GB peak<br>615 mutants: 584 killed, 31 survived, 0 not covered<br>apart: 39 timeouts | **0.8×** |
+| Calculator, Rust | 6.6 s<br>14 s CPU<br>0.33 GB peak<br>379 mutants: 367 killed, 11 survived, 1 not covered<br>apart: 2 timeouts, 15 hit limits, 5 compile errors | cargo-mutants 27.1.0: 2 min 37 s<br>554 s CPU<br>10.58 GB peak<br>370 mutants: 358 killed, 12 survived, 0 not covered<br>apart: 16 timeouts, 4 compile errors | **23.9×** |
+| Calculator, Go | 1.1 s<br>2 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 29.2 s<br>102 s CPU<br>5.66 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered | **26.2×** |
+| Calculator, Python | 9.9 s<br>24 s CPU<br>0.26 GB peak<br>793 mutants: 753 killed, 30 survived, 10 not covered<br>apart: 1 timeout, 12 hit limits | mutmut 3.10.0: 53.8 s<br>184 s CPU<br>1.91 GB peak<br>746 mutants: 708 killed, 38 survived, 0 not covered<br>apart: 9 timeouts | **5.4×** |
+| Bank, C# `Bank.Application` | 2 min 32 s<br>325 s CPU<br>3.54 GB peak<br>3,457 mutants: 2,984 killed, 416 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 17 min 38 s<br>492 s CPU<br>2.26 GB peak<br>2,550 mutants: 1,928 killed, 571 survived, 51 not covered<br>apart: 42 compile errors | **7.0×** |
+| Bank, F# `Bank.Application` | 2 min 37 s<br>383 s CPU<br>3.34 GB peak<br>2,939 mutants: 2,406 killed, 483 survived, 50 not covered |  |  |
+| Bank, Rust | 77.1 s<br>75 s CPU<br>0.60 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 18 min 48 s<br>3,520 s CPU<br>1.57 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **14.6×** |
+| Bank, Go | 65.1 s<br>67 s CPU<br>0.42 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2: did not finish |  |
+| Bank, Python | 4 min 39 s<br>651 s CPU<br>0.86 GB peak<br>9,176 mutants: 7,786 killed, 1,197 survived, 193 not covered | mutmut 3.10.0: 5 min 39 s<br>604 s CPU<br>0.62 GB peak<br>8,247 mutants: 7,045 killed, 1,118 survived, 84 not covered | **1.2×** |
+| Bank, React module | 4 min 18 s<br>776 s CPU<br>1.43 GB peak<br>448 mutants: 386 killed, 57 survived, 5 not covered | StrykerJS 10.2.0: 3 min 16 s<br>580 s CPU<br>1.25 GB peak<br>368 mutants: 326 killed, 38 survived, 4 not covered<br>apart: 2 runtime errors | **0.8×** |
+| Bank, Angular module | 43.8 s<br>144 s CPU<br>6.18 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
 
 The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
 language. StrykerJS is still faster on Vitest.
 
-Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 150 of 334, and the score goes from
-32.8% to 86.4%. The same table for every language, how alike the mutant counts are, and the method are in
+Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 149 of 334, and the score goes from
+32.8% to 86.3%. The same table for every language, how alike the mutant counts are, and the method are in
 [docs/benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
 
 ### Earlier runs

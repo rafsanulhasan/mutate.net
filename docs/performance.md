@@ -340,8 +340,10 @@ where time is still lost:
   cores (at most 24), or one per core for JavaScript/TypeScript, whose processes take a core and up to a gigabyte each. Nothing is
   added when memory is over 70% full or when `--concurrency` is given. The run prints it: "23% of the cores were busy: running 4 at
   once from here on". The Bank takes 69 s instead of 261 s in Rust, 57 s instead of 209 s in Go, 256 s instead of 928 s in Python
-  and 215 s instead of 387 s for the React module.
-- **Vitest is still behind StrykerJS:** 215 s against 154 s on the React module, 62 s against 38 s on the Calculator.
+  and 215 s instead of 387 s for the React module (2026-12-23).
+- **Vitest is still behind StrykerJS:** 258 s against 196 s on the React module, 66 s against 54 s on the Calculator (2026-12-24).
+- **The fixes from [self-mutation](self-mutation.md) cost no time:** the code before and after them took the same time on one
+  machine, 25 to 28 s and 27 to 28 s on the C# Calculator with its unit tests, 6.5 s on the Rust and 10 s on the Python Calculator.
 - **Time limits:** 67 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
   hit limit does not see them and each waits 5 s.
 
