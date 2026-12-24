@@ -90,7 +90,7 @@ The [Common Mutators](#common-mutators), and these.
 |  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= | default | Standard |
 |  | `assign.shl-to-ushr`, `assign.ushr-to-shl` | \<\<= ↔ \>\>\>= | default | Standard |
 |  | `assign.shr-to-ushr`, `assign.ushr-to-shr` | \>\>= ↔ \>\>\>= | default | Standard |
-| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock) | default | Standard |
+| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
 | `bit` | `bit.shl-to-ushr`, `bit.ushr-to-shl` | \<\< ↔ \>\>\> | default | Basic |
 |  | `bit.shr-to-ushr`, `bit.ushr-to-shr` | \>\> ↔ \>\>\> | default | Basic |
@@ -343,7 +343,7 @@ alone is in [fsharp.md](fsharp.md).
 | Kind | Id | Change | Profile | Level |
 | --- | --- | --- | --- | --- |
 | `argument` | `argument.remove-optional` | drop an argument to an optional parameter: M(a, b) → M(a) | strong | Advanced |
-| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock) | default | Standard |
+| `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
 | `bit` | `bit.xor-to-not` | a ^^^ b → \~\~\~(a ^^^ b) | default | Basic |
 | `block` | `block.remove` | \{ body \} → () (or the default value) | default | Basic |

@@ -12,6 +12,7 @@
     <Project Path="src/Mutate.FSharp/Mutate.FSharp.csproj" />
     <Project Path="src/Mutate.Cli/Mutate.Cli.csproj" />
     <Project Path="src/Mutate.Tool/Mutate.Tool.csproj" />
+    <Project Path="src/Mutate.Testing/Mutate.Testing.csproj" />
     <Project Path="src/Mutate.App/Mutate.App.csproj" />
     <Project Path="src/Mutate.Dashboard/Mutate.Dashboard.csproj" />
     <Project Path="src/Mutate.Dashboard.Client/Mutate.Dashboard.Client.csproj" />
@@ -28,6 +29,7 @@
     <Project Path="tests/Mutate.Go.Tests/Mutate.Go.Tests.csproj" />
     <Project Path="tests/Mutate.Python.Tests/Mutate.Python.Tests.csproj" />
     <Project Path="tests/Mutate.Wasm.Tests/Mutate.Wasm.Tests.csproj" />
+    <Project Path="tests/Mutate.Testing.Tests/Mutate.Testing.Tests.csproj" />
     <Project Path="tests/Mutate.FSharp.Tests/Mutate.FSharp.Tests.csproj" />
     <Project Path="tests/Mutate.Dashboard.Tests/Mutate.Dashboard.Tests.csproj" />
     <Project Path="tests/Mutate.Dashboard.BrowserTests/Mutate.Dashboard.BrowserTests.csproj" />

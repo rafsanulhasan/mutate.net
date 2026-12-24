@@ -209,8 +209,8 @@ the tables above, so compare times only within this table.
 - **Where both make the same change, the verdicts agree.** On `Bank.Application` with all tests, both have 341 killed and 65 survived comparisons, 140
   killed arithmetic mutants, 100 killed and 3 survived equality mutants, and 79 killed and 7 survived compound assignments. The counts were compared, not
   each mutant.
-- **197 of mutate.net's 2,987 kills there are `ConfigureAwait` mutants,** which any test that reaches them kills. Without them the
-  score is 85.6% instead of 86.4%.
+- **197 of mutate.net's 2,987 kills there are `ConfigureAwait` mutants,** which any test that reached them killed in preview7. Without them the
+  score is 85.6% instead of 86.4%. The mutant is [stricter now](configure-await.md#what-a-kill-tells-you): 2 of the 197 are killed, and the score is 80.8%.
 - **How it was counted:** Mutato counts a mutant that hangs as killed. Here it is a timeout, as for every other tool. mutate.net ran with
   `--no-cache --no-result-cache`; Mutato without its history, and its build output and precompiled assemblies were
   deleted before every run. Mutato used 3 workers, its default on 4 cores.

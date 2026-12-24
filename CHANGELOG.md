@@ -28,11 +28,16 @@ its own notes in [docs/release-notes](docs/release-notes).
   them in a built-in runtime. The mutants (26 `wasm.*` mutators) are shown at their place in the source. The standalone installers have it
   as the part `wasm`. See [docs/wasm.md](docs/wasm.md).
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
-  too, and what a kill does not prove. The Bank sample has such a test.
+  too. The Bank sample has such a test.
+- `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
+  caller. No dependencies, for any test framework. Not published yet.
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
 
 ### Changed
 
+- `async.configure-await-capture` (C# and F#) is stricter: only a test that checks the caller's context kills it. Before, the await failed, so
+  any test that awaited the call killed it. Scores go down where no test checks this (`Bank.Application` from 86.4% to 80.8%), and verdicts
+  stored for this mutator are not reused. See [docs/configure-await.md](docs/configure-await.md#what-a-kill-tells-you).
 - The dashboard's pages are Blazor components in the auto render mode, with a dark theme, and update by themselves. The addresses are the same;
   the HTML report on its own is now at `/report-html/...`. The container image has `git`.
 

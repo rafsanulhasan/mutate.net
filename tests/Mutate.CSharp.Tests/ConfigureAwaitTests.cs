@@ -1,11 +1,13 @@
 using MutateNet.Core;
+using MutateNet.Testing;
 using System.Reflection;
 
 namespace MutateNet.CSharp.Tests;
 
 /// <summary>
-/// ConfigureAwait(false) gets a mutant whose outcome depends neither on the test host nor on timing: while it is
-/// active, every await it reaches fails once its task completes, and the task's own exception still comes first.
+/// ConfigureAwait(false) gets a mutant whose outcome does not depend on timing: with a context captured at the await,
+/// something is sent back to it every time, even when the task is already done; without one, the mutant awaits as the
+/// original does.
 /// </summary>
 public sealed class ConfigureAwaitTests
 {
@@ -88,30 +90,59 @@ public sealed class ConfigureAwaitTests
     }
 
     [Fact]
-    public void Every_await_the_mutant_reaches_fails_and_the_task_exception_comes_first()
+    public void With_a_context_every_run_goes_back_to_it_and_keeps_the_task_outcome()
     {
         CSharpMutationResult result = TestCompiler.Mutate(Source, s_capture, preprocessorSymbols: s_netCore);
         Assert.Empty(result.UnresolvedErrors);
         using MutatedAssembly assembly = TestCompiler.Load(result);
-        int Id(string method) => result.Mutants.Single(m => m.MutatorId == "async.configure-await-capture" && m.Location.StartLine == LineOf(method)).Id;
 
-        Assert.Equal(1, assembly.Call(0, "Sample.Io", "Suspends"));
-        Assert.Equal(2, assembly.Call(0, "Sample.Io", "AlreadyDone"));
-        Assert.Equal(3, assembly.Call(0, "Sample.Io", "Value"));
-        Assert.Equal(4, assembly.Call(0, "Sample.Io", "ValueTaskSuspends"));
-
-        // The same result on every run, whether the task is still running when awaited or not.
+        // The same on every run, whether the task is still running when awaited or not.
         for (int run = 0; run < 50; run++)
         {
-            AssertCaptured(() => assembly.Call(Id("SuspendsAsync"), "Sample.Io", "Suspends"));
-            AssertCaptured(() => assembly.Call(Id("AlreadyDoneAsync"), "Sample.Io", "AlreadyDone"));
-            AssertCaptured(() => assembly.Call(Id("ValueAsync"), "Sample.Io", "Value"));
-            AssertCaptured(() => assembly.Call(Id("ValueTaskAsync"), "Sample.Io", "ValueTaskSuspends"));
+            foreach ((string method, int value) in s_methods)
+            {
+                Assert.Equal((value, false), Call(assembly, 0, method));
+                Assert.Equal((value, true), Call(assembly, Id(result, method), method));
+            }
         }
 
-        var own = Assert.Throws<TargetInvocationException>(() => assembly.Call(Id("FaultsAsync"), "Sample.Io", "Faults"));
-        Assert.Equal("own", Assert.IsType<ArgumentException>(own.InnerException).Message);
+        foreach (int id in new[] { 0, Id(result, "Faults") })
+        {
+            var own = Assert.Throws<TargetInvocationException>(() => Call(assembly, id, "Faults"));
+            Assert.Equal("own", Assert.IsType<ArgumentException>(own.InnerException).Message);
+        }
+
+        static (object? Value, bool Back) Call(MutatedAssembly assembly, int id, string method)
+        {
+            var context = new CountingContext();
+            object? value = context.Call(() => assembly.Call(id, "Sample.Io", method));
+            return (value, context.Posts > 0);
+        }
     }
+
+    [Fact]
+    public async Task Without_a_context_the_mutant_awaits_as_the_original_does()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(Source, s_capture, preprocessorSymbols: s_netCore);
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+
+        await Task.Run(() =>
+        {
+            foreach ((string method, int value) in s_methods)
+            {
+                Assert.Equal(value, assembly.Call(Id(result, method), "Sample.Io", method));
+            }
+        }, TestContext.Current.CancellationToken);
+    }
+
+    private static readonly (string Method, int Value)[] s_methods = [("Suspends", 1), ("AlreadyDone", 2), ("Value", 3), ("ValueTaskSuspends", 4)];
+
+    private static int Id(CSharpMutationResult result, string method) =>
+        result.Mutants.Single(m => m.MutatorId == "async.configure-await-capture" && m.Location.StartLine == LineOf(method.Replace("Suspends", "", StringComparison.Ordinal) switch
+        {
+            "" => "SuspendsAsync",
+            string name => name + "Async",
+        })).Id;
 
     /// <summary>The line (1-based) of the await in the named method of <see cref="Source"/>.</summary>
     private static int LineOf(string method)
@@ -119,12 +150,5 @@ public sealed class ConfigureAwaitTests
         string[] lines = Source.Split('\n');
         int declaration = Array.FindIndex(lines, l => l.Contains($"async ", StringComparison.Ordinal) && l.Contains($" {method}()", StringComparison.Ordinal));
         return Array.FindIndex(lines, declaration, l => l.Contains("await", StringComparison.Ordinal)) + 1;
-    }
-
-    private static void AssertCaptured(Action call)
-    {
-        var error = Assert.Throws<TargetInvocationException>(call);
-        var inner = Assert.IsType<InvalidOperationException>(error.InnerException);
-        Assert.Contains("ConfigureAwait(false) removed", inner.Message, StringComparison.Ordinal);
     }
 }

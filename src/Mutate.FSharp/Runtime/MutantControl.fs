@@ -110,18 +110,14 @@ module internal MutantControl =
             id = active
 
 /// Helpers for the async.configure-await-* mutants; the F# twin of MutateNet.Runtime.MutantAwait (C#), which explains
-/// why flipping the flag is not enough. ResumeOnCapturedContext awaits the task, then fails as a caller that blocks on a
-/// single-threaded context would deadlock. ResumeOffCapturedContext continues on the thread pool every time a context
-/// was captured, and awaits as the original does when there is none.
+/// why flipping the flag is not enough. With a context captured, ResumeOnCapturedContext passes the task's outcome and the
+/// code after the await through it every time, and ResumeOffCapturedContext continues on the thread pool every time. Without
+/// one, both await as the original does.
 [<AbstractClass; Sealed>]
 [<System.Diagnostics.DebuggerNonUserCode>]
 [<System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage>]
 [<System.Runtime.CompilerServices.CompilerGenerated>]
 type internal MutantAwait =
-    /// The message of the failure an await gets while the capture mutant is active.
-    static member CapturedContextMessage =
-        "mutate.net: this await resumes on the caller's context (ConfigureAwait(false) removed). A caller that blocks on a single-threaded context while the task runs would deadlock here."
-
     static member private Pass<'T>(completed: Task, result: unit -> 'T, target: TaskCompletionSource<'T>) =
         if completed.IsFaulted then target.TrySetException(completed.Exception.InnerExceptions) |> ignore
         elif completed.IsCanceled then target.TrySetCanceled() |> ignore
@@ -130,15 +126,6 @@ type internal MutantAwait =
     static member private Continue(task: Task, action: Task -> unit) =
         task.ContinueWith(Action<Task>(action), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)
         |> ignore
-
-    static member private FailWhenResumed<'T>(task: Task) : Task<'T> =
-        let target = TaskCompletionSource<'T>(TaskCreationOptions.RunContinuationsAsynchronously)
-        MutantAwait.Continue(task, fun completed ->
-            if completed.IsFaulted || completed.IsCanceled then
-                MutantAwait.Pass(completed, (fun () -> Unchecked.defaultof<'T>), target)
-            else
-                target.TrySetException(InvalidOperationException MutantAwait.CapturedContextMessage) |> ignore)
-        target.Task
 
     /// What ConfigureAwait(true) would resume on, or null when it resumes anywhere.
     static member private CapturedContext() : obj =
@@ -157,39 +144,50 @@ type internal MutantAwait =
         | _ ->
             Task.Factory.StartNew(Action action, CancellationToken.None, TaskCreationOptions.None, (context :?> TaskScheduler)) |> ignore
 
-    static member private ReleaseThrough<'T>(task: Task, result: unit -> 'T, context: obj) : Task<'T> =
+    static member private PassThrough<'T>(task: Task, result: unit -> 'T, context: obj) : Task<'T> =
         let target = TaskCompletionSource<'T>(TaskCreationOptions.RunContinuationsAsynchronously)
         MutantAwait.Continue(task, fun completed ->
             MutantAwait.Through(context, fun () -> MutantAwait.Pass(completed, result, target)))
         target.Task
 
     static member ResumeOnCapturedContext(task: Task) : ConfiguredTaskAwaitable =
-        (MutantAwait.FailWhenResumed<bool>(task) :> Task).ConfigureAwait(true)
+        let context = MutantAwait.CapturedContext()
+        if isNull context then task.ConfigureAwait(true)
+        else (MutantAwait.PassThrough<bool>(task, (fun () -> true), context) :> Task).ConfigureAwait(true)
 
     static member ResumeOnCapturedContext<'T>(task: Task<'T>) : ConfiguredTaskAwaitable<'T> =
-        MutantAwait.FailWhenResumed<'T>(task).ConfigureAwait(true)
+        let context = MutantAwait.CapturedContext()
+        if isNull context then task.ConfigureAwait(true)
+        else MutantAwait.PassThrough<'T>(task, (fun () -> task.Result), context).ConfigureAwait(true)
 
     static member ResumeOffCapturedContext(task: Task) : ConfiguredTaskAwaitable =
         let context = MutantAwait.CapturedContext()
         if isNull context then task.ConfigureAwait(true)
-        else (MutantAwait.ReleaseThrough<bool>(task, (fun () -> true), context) :> Task).ConfigureAwait(false)
+        else (MutantAwait.PassThrough<bool>(task, (fun () -> true), context) :> Task).ConfigureAwait(false)
 
     static member ResumeOffCapturedContext<'T>(task: Task<'T>) : ConfiguredTaskAwaitable<'T> =
         let context = MutantAwait.CapturedContext()
         if isNull context then task.ConfigureAwait(true)
-        else MutantAwait.ReleaseThrough<'T>(task, (fun () -> task.Result), context).ConfigureAwait(false)
+        else MutantAwait.PassThrough<'T>(task, (fun () -> task.Result), context).ConfigureAwait(false)
 
 #if NETCOREAPP || NETSTANDARD2_1_OR_GREATER
     static member ResumeOnCapturedContext(task: ValueTask) : ConfiguredValueTaskAwaitable =
-        ValueTask(MutantAwait.FailWhenResumed<bool>(task.AsTask()) :> Task).ConfigureAwait(true)
+        let context = MutantAwait.CapturedContext()
+        if isNull context then task.ConfigureAwait(true)
+        else ValueTask(MutantAwait.PassThrough<bool>(task.AsTask(), (fun () -> true), context) :> Task).ConfigureAwait(true)
 
     static member ResumeOnCapturedContext<'T>(task: ValueTask<'T>) : ConfiguredValueTaskAwaitable<'T> =
-        ValueTask<'T>(MutantAwait.FailWhenResumed<'T>(task.AsTask())).ConfigureAwait(true)
+        let context = MutantAwait.CapturedContext()
+        if isNull context then
+            task.ConfigureAwait(true)
+        else
+            let running = task.AsTask()
+            ValueTask<'T>(MutantAwait.PassThrough<'T>(running, (fun () -> running.Result), context)).ConfigureAwait(true)
 
     static member ResumeOffCapturedContext(task: ValueTask) : ConfiguredValueTaskAwaitable =
         let context = MutantAwait.CapturedContext()
         if isNull context then task.ConfigureAwait(true)
-        else ValueTask(MutantAwait.ReleaseThrough<bool>(task.AsTask(), (fun () -> true), context) :> Task).ConfigureAwait(false)
+        else ValueTask(MutantAwait.PassThrough<bool>(task.AsTask(), (fun () -> true), context) :> Task).ConfigureAwait(false)
 
     static member ResumeOffCapturedContext<'T>(task: ValueTask<'T>) : ConfiguredValueTaskAwaitable<'T> =
         let context = MutantAwait.CapturedContext()
@@ -197,5 +195,5 @@ type internal MutantAwait =
             task.ConfigureAwait(true)
         else
             let running = task.AsTask()
-            ValueTask<'T>(MutantAwait.ReleaseThrough<'T>(running, (fun () -> running.Result), context)).ConfigureAwait(false)
+            ValueTask<'T>(MutantAwait.PassThrough<'T>(running, (fun () -> running.Result), context)).ConfigureAwait(false)
 #endif

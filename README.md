@@ -702,14 +702,14 @@ check the signature.
 
 **[How to kill ConfigureAwait mutants](docs/configure-await.md)** has xUnit tests that do it, and the evidence that they work.
 
+They use `CountingContext` from the small package `MutateNet.Testing` (in this repository, not on NuGet yet).
+
 `ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that ordinary tests don't notice: resuming on the
 caller's context only matters when a SynchronizationContext is present, and only when the task is still running
-at the await. mutate.net's `async.configure-await-capture` mutant instead behaves as the code would for the caller
-`ConfigureAwait(false)` protects, one that blocks on a single-threaded context while the task runs: the await
-completes as the task does, with its result or its exception, then fails as that caller would deadlock. Any test
-that reaches the await kills it, with the same result on every run; the plain flag flip is not made. Because
-being reached is enough, such a kill does not show that a test checks for the change (the same change made by hand
-can pass every test). It is on by default; turn it off with `--exclude-mutator async.configure-await-capture` or
+at the await. mutate.net's `async.configure-await-capture` mutant settles that race: with a context captured, the task's
+result or exception and the code after the await go through the context every time. A test that checks that nothing is
+sent to its context kills it on every run; a test that only awaits the call does not (up to preview7 it did). It is on
+by default; turn it off with `--exclude-mutator async.configure-await-capture` or
 `"excludeMutators": ["async.configure-await-capture"]`.
 
 `ConfigureAwait(true)` → `false` has the same problem the other way round: it only shows when the await captures a
@@ -820,6 +820,7 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.JavaScript` | JavaScript/TypeScript language module and test runners (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap, command); drives the `mutate-js` engine |
 | `js/` | `mutate-js`, the Node.js engine: warm drivers for the test runners, and the Babel mutators and schemata (the fallback) |
 | `rust/mutate-js-core` | The JavaScript/TypeScript engine in Rust (oxc), the default; built with the .NET solution when cargo is installed and shipped as `js/native/<rid>/` |
+| `src/Mutate.Testing` | The package `MutateNet.Testing` for test projects: `CountingContext`, to test `ConfigureAwait` |
 | `src/Mutate.Rust` | Rust language module and test runner: copies the package, builds the tests with cargo and runs the test binaries |
 | `rust/mutate-rust-core` | The Rust engine (syn): finds the mutants of a Cargo package and writes them into its sources; shipped as `rust/native/<rid>/` |
 | `src/Mutate.Go` | Go language module and test runner: copies the module, builds each package's test binary with `go test -c` and runs them |

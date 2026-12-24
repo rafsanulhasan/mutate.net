@@ -286,7 +286,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         return new Mutant
         {
             Id = id,
-            Key = MutantKeyBuilder.Create().Append("fsharp").Append(relative).Append(line).Append(original).Append(candidate.MutatorId).Append(occurrence).Build(),
+            Key = MutantKeyBuilder.Create().Append("fsharp").Append(relative).Append(line).Append(original).Append(MutatorVersions.KeyOf(candidate.MutatorId)).Append(occurrence).Build(),
             MutatorId = candidate.MutatorId,
             Description = candidate.Description,
             FilePath = relative,
