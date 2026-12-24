@@ -3,7 +3,7 @@
 What went into the previews 5 to 7 of dotnet-mutate. Most of the ideas come from
 [comparison.md](comparison.md), which ranks what mutate.net could take from other mutation tools; the first
 three preview5 items were asked for on their own. Each release is published to NuGet only once it is approved.
-This page is updated as features land.
+This page is updated as features land. Previews 8 and 9 are in [the milestones](milestones/README.md#preview-8).
 
 Status: **planned**, **in progress** or **done** (with its pull request).
 
