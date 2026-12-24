@@ -17,6 +17,9 @@ internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider
 
     public bool Verbose { get; } = verbose;
 
+    /// <summary>Sends the run to a dashboard while it goes on; null when that is off.</summary>
+    public LiveReporter? Live { get; set; }
+
     /// <summary>Time since the process started, so tool start-up (loading the runtime and assemblies) is counted.</summary>
     public static TimeSpan SinceProcessStart() => Since(() =>
     {
@@ -59,6 +62,7 @@ internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider
     public async Task<T> StepAsync<T>(string label, Func<Task<T>> work, CancellationToken cancellationToken)
     {
         Line(label);
+        Live?.Phase(AfterColon(label));
         long start = _time.GetTimestamp();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task heartbeat = HeartbeatAsync(label, start, stop.Token);
@@ -93,12 +97,16 @@ internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider
         }
     }
 
+    private static string AfterColon(string label)
+    {
+        int colon = label.IndexOf(": ", StringComparison.Ordinal);
+        return colon >= 0 ? label[(colon + 2)..] : label;
+    }
+
     // "mutate.net 1.0: building X.csproj" -> "building X.csproj"; "Searching ..." -> "searching ...".
     private static string Lower(string label)
     {
-        int colon = label.IndexOf(": ", StringComparison.Ordinal);
-        string text = colon >= 0 ? label[(colon + 2)..] : label;
+        string text = AfterColon(label);
         return text.Length > 0 ? char.ToLowerInvariant(text[0]) + text[1..] : text;
     }
-
 }

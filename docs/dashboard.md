@@ -9,6 +9,14 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 - **Upload:** `dotnet mutate run --reporter dashboard` (or `PUT /api/reports/...` with any HTTP client).
 - **Pages:** a project list, a page per project with its branches and a score history chart, and a report page
   that shows the same HTML report the tool writes (`mutate-report.html`), source included.
+- **Add projects:** [point it at a folder or a git repository](#add-projects), on GitHub, GitLab, Bitbucket or your own
+  server, and it shows the reports it finds there. It can also [run the mutation tests itself](#run-mutation-tests-from-the-dashboard),
+  which is off until you turn it on.
+- **Watch live:** `--dashboard-live` shows a run [while it goes on](#watch-a-run-live).
+
+> **Anyone who can open the dashboard can read everything on it.** Keys protect uploads and changes, not reading: every report with its source
+> code, folder paths, run arguments, the output of runs and live runs are open to whoever reaches its address. Keep it on a private
+> network or behind your own sign-in.
 
 ## Run it
 
@@ -146,7 +154,11 @@ The image listens on port 8080, keeps the database in the `/data` volume (`/data
 package manager, and works with a read-only file system and no capabilities. A folder mounted on `/data` instead of a
 volume must be writable by user 1654. Back up the volume to back up every report.
 
-To build it yourself, from the repository root (it needs `Directory.Build.props` and `src/Mutate.Core`):
+It has `git`, so projects can be added by their HTTPS address; for a folder, mount it (`-v /srv/shop:/projects/shop:ro`) and
+add `/projects/shop`. It has neither SSH nor a .NET SDK, so it cannot clone over SSH or run mutation tests: for those use the
+service, or build an image of your own with the SDK, your languages and `dotnet-mutate` in it.
+
+To build it yourself, from the repository root (it needs more than the dashboard's own folder):
 
 ```bash
 docker build -f src/Mutate.Dashboard/Dockerfile -t mutate-dashboard .
@@ -172,6 +184,10 @@ Reports go to `src/Mutate.Dashboard/data/dashboard.db` unless `Dashboard__Databa
 Behind a reverse proxy that terminates TLS, set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` so the links the
 dashboard writes (the upload answer, the badge snippet) use the public `https://` address.
 
+The pages are Blazor components in the "auto" render mode: a first visit works over a connection to the server, and once the
+browser has downloaded them they run in it, as WebAssembly. Let WebSockets through for `/_blazor` and `/hubs/live`; without them both
+fall back to plain HTTP requests, which need to reach the same instance and must not be buffered.
+
 ## Configuration
 
 Settings live in the `Dashboard` section of `appsettings.json`, in a file named with `--settings <file>` (which wins over
@@ -186,6 +202,14 @@ underscores for each level), which win over both.
 | `Thresholds:High` | `80` | A score at or above this is good: green badge and score. |
 | `Thresholds:Low` | `60` | A score below this is bad: red. Between the two: orange. |
 | `MaxReportBytes` | `52428800` | The largest upload accepted (50 MB). |
+| `AdminKeys` | none | Keys that may add, check, run and remove projects. Without any, the `ApiKeys` may; a project's key never may. |
+| `Projects:Folders` | none | The folders that added folders must be in. Without any, every folder the dashboard can read. |
+| `Projects:Data` | `projects` beside the database | Where it keeps the copies of repositories and the output of its runs. |
+| `Projects:CheckMinutes` | `15` | How often it looks at added projects again. `0`: only at the start and when you ask. |
+| `Projects:GitCredentials` | none | Tokens for private repositories: see [below](#private-repositories). |
+| `Runs:Enabled` | `false` | Whether it may [run mutation tests itself](#run-mutation-tests-from-the-dashboard). |
+| `Runs:Command` | `dotnet-mutate` or `mutate` | The mutate.net program it starts, if that is not on the `PATH`. |
+| `Runs:TimeoutMinutes` | `120` | When it stops a run. |
 
 ```json
 {
@@ -213,6 +237,88 @@ mutate-dashboard hash-key <key>      # or: printf %s '<key>' | sha256sum
 ```
 
 A global key works for every project; a project key only for its project (compared without regard to case).
+
+## Add projects
+
+**Add a project** on the dashboard takes a folder on its machine or the address of a git repository, and a key (an `AdminKeys` one,
+or one of the `ApiKeys` when there are none). The dashboard then looks for `mutate-report.json` files in it, now and every 15 minutes,
+and shows them like uploaded ones, with their source.
+
+| | Folder | Repository |
+| --- | --- | --- |
+| Give | A full path, such as `/home/me/projects/shop` | What `git clone` takes: `https://`, `http://`, `ssh://` or `git@host:owner/repo.git`, of any host |
+| Shown as | The folder's name, unless you give another | `host/owner/repo`, the name that uploads from CI use, so both end up on one page |
+| Version | The branch that is checked out, or `local` without git | The branch or tag you give, or the default branch |
+| Files | Read where they are | A copy with only the newest commit, in `Projects:Data` |
+
+A report in the project's folder belongs to the whole project; one in a folder below it (`services/Web/.mutate/`) becomes the
+module `services/Web`. `node_modules`, `bin`, `obj` and the like are skipped. Most repositories do not commit their reports: for those,
+upload from CI, or let the dashboard run the tests.
+
+The dashboard needs `git` on its `PATH` for repositories. Pages are readable without a key, so **anyone who can open the dashboard sees
+the source, the folder paths, the run arguments and the output of the last run** of every project on it.
+
+### Private repositories
+
+Do not put a token in the address: it is shown on the page, and refused. Give the dashboard the token in its settings:
+
+```json
+{
+  "Dashboard": {
+    "Projects": {
+      "GitCredentials": [
+        { "Url": "https://github.com/acme/", "Token": "<a token that can read>" },
+        { "Url": "https://bitbucket.org/acme/", "UserName": "x-token-auth", "Token": "<a repository access token>" }
+      ]
+    }
+  }
+}
+```
+
+A token goes only to addresses that begin with its `Url`. `UserName` is `x-token-auth` unless you give another, which GitHub accepts with any
+token; use what your server documents. Over SSH, git uses the keys of the account that the dashboard runs as, and the host must
+already be in its `known_hosts`.
+
+### Run mutation tests from the dashboard
+
+With `Runs:Enabled` set to `true`, an added project gets a **Run mutation tests** button. It runs `mutate run` in the project's folder,
+shows it live, and keeps the report. One project is handled at a time. Give arguments such as `--solution Shop.slnx` when you add it.
+
+**A run builds and executes the project's code with the dashboard's own rights.** That code can do whatever the
+dashboard's account can: read its settings and database, and use its network. Turn it on only for code you trust, keep `AdminKeys`
+apart from the keys that CI uses, and give the dashboard an account of its own. The settings in its environment and the keys are not
+handed to the run, which gets a key of its own that ends with it.
+
+The machine needs what the project's tests need (the .NET SDK, Node.js and so on) and
+[mutate.net](installation.md), on the `PATH` of the dashboard's account or named in `Runs:Command`. In a folder project the build
+writes to `bin` and `obj` there. The machine-wide Linux service may write only to its own folder, so there use repositories, or
+install the dashboard [for your own account](#for-your-own-account).
+
+## Watch a run live
+
+```bash
+export MUTATE_DASHBOARD_API_KEY=<key>
+dotnet mutate run --dashboard-live --dashboard-url https://mutate.example.com
+```
+
+The dashboard's **Live runs** page shows the run at once: what it is doing, how many mutants are tested, the score so far, and each
+verdict as it falls, with the survivors on a tab of their own. The report is uploaded at the end, so `--dashboard-live` includes
+`--reporter dashboard`. It is off by default:
+
+| Option | `mutate.json` | Environment | What it does |
+| --- | --- | --- | --- |
+| `--dashboard-live` | `"dashboard": { "live": true }` | `MUTATE_DASHBOARD_LIVE=1` | Turns it on |
+| `--no-dashboard-live` | `"dashboard": { "live": false }` | `MUTATE_DASHBOARD_LIVE=0` | Turns it off |
+| `--dashboard-live-transport <name>` | `"dashboard": { "liveTransport": "auto" }` | | `auto` (SignalR picks: WebSocket, else HTTP), `websocket` only, or `http` only |
+
+The command line wins over `mutate.json`, and that over the environment.
+
+The run never waits for the dashboard. When the dashboard cannot be reached, mutate.net prints one warning, tries again every 5 seconds and
+sends what is missing; the exit code does not change. At most four updates a second are sent. At the end of the run it waits up to 5 seconds
+for the last ones.
+
+Live runs are kept in memory, not in the database: after a restart of the dashboard only the uploaded reports are left. Like the other
+pages, they are readable without a key; sending needs the upload key of the project.
 
 ## Upload reports
 
@@ -304,6 +410,13 @@ it out: the first three segments are the project and the rest is the version
 | `GET /api/projects` | Every project with its number of versions and uploads and its latest upload's version and score. |
 | `GET /api/versions/{project}` | A project's versions and modules with their latest score. |
 | `GET /api/badges/{project}/{version}?module={module}` | The SVG badge. |
+| `GET /api/sources` | The added projects: where they are, when they were last checked, their problems. |
+| `POST /api/sources` | Adds a project. Admin key in `X-Api-Key`; body `{ "folder" or "repository", "name", "branch", "directory", "arguments" }`. Answers `201` with `{ status, project, error }`, `400`, `401`, or `409` when it is there already. |
+| `DELETE /api/sources/{project}?reports=true` | Removes an added project; its reports stay unless `reports=true`. |
+| `POST /api/checks/{project}` | Looks for new reports now (`202`). |
+| `POST /api/runs/{project}` | Runs its mutation tests (`202`), or `403` when runs are off. |
+| `GET /api/live`, `GET /api/live/{id}` | The live runs, and one with its latest results. |
+| `GET /report-html/{project}/{version}?module={module}` | The HTML report on its own. |
 | `GET /health` | `{ "status": "ok", "version": "..." }`. |
 
 Uploading with curl (the report page then lists the mutants without the source, which a plain

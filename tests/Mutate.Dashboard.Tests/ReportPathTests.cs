@@ -49,7 +49,7 @@ public sealed class ReportPathTests
     [InlineData("gitlab.com/group/sub/app", "main", "/api/badges/gitlab.com%2Fgroup%2Fsub%2Fapp/main")]
     public void Readable_badge_links_parse_back(string project, string version, string href)
     {
-        Assert.Equal(href, Pages.ReadableBadgeHref(project, version));
+        Assert.Equal(href, "/" + Links.ReadableBadge(project, version));
         Assert.True(ReportPath.TryParse(href["/api/badges/".Length..], out ReportPath path));
         Assert.Equal(new ReportPath(project, version), path);
     }

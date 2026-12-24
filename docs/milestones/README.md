@@ -45,12 +45,12 @@ Status: in progress. Nothing below is released yet.
 | --- | --- | --- |
 | Java, C, C++ and PHP | Four more languages on the same core and the same command. | in progress |
 | [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
-| Projects in the dashboard | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | in progress |
-| Live runs in the dashboard | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | in progress |
-| Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | in progress |
+| [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
+| [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
+| Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
 | [Mutation at WASM level](../wasm.md) | Mutants placed in compiled WebAssembly (Rust, C and C++), which runs its tests in a built-in runtime. | done |
 | Mutation of bytecode or assembly, in every language | Being assessed first: whether it is feasible, and whether it makes runs faster. | to be decided |
-| Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md). | in progress |
+| Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md#next-to-mutato-a-new-c-and-f-tool). | done |
 
 ## Preview 9
 
@@ -68,3 +68,4 @@ Status: proposed. The list comes from reviews of preview 7 and is not approved y
 | 8 | Mutation Server Protocol | Mutants in editors such as VS Code. |
 | 9 | MCP server | Lets coding agents run mutate.net and read its results. |
 | 10 | `.runsettings` | VSTest projects that depend on the file run as they do in `dotnet test`. |
+| 11 | Cheaper .NET test requests | Closes most of the gap with [Mutato](../performance.md#what-mutato-shows), which spends about 4 ms per mutant on unit tests where mutate.net spends 48 ms. Would come first. |

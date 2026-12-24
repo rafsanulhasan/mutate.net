@@ -2,7 +2,8 @@
 
 **A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.**
 
-It aims to finish a typical run several times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
+It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins, though not faster than
+[Mutato](docs/benchmarks.md#next-to-mutato), a new C# and F# tool. It places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
@@ -471,6 +472,9 @@ dotnet mutate run --reporter json,html,dashboard --dashboard-url https://mutate.
 [![Mutation score](https://mutate.example.com/api/badges/github.com/owner/repo/main)](https://mutate.example.com/reports/github.com%2Fowner%2Frepo/main)
 ```
 
+From preview 8 on you can also add a project by its folder or git address (GitHub, GitLab, Bitbucket or your own server), let the
+dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`.
+
 Hosting it, configuration, API keys and the API are in [docs/dashboard.md](docs/dashboard.md).
 
 ### Coming from Stryker.NET
@@ -826,6 +830,8 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
+| `src/Mutate.Dashboard.Client` | The dashboard's pages: Blazor components that run on the server or, once downloaded, in the browser |
+| `tests/Mutate.Dashboard.BrowserTests` | The dashboard in Chromium, with Playwright. The first run downloads the browser (about 150 MB), unless `MUTATE_BROWSER` names one |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
 | `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform), `dashboard.sh` (the dashboard on its own) and [`installers/`](build/installers), everything that creates the installers: Windows .exe and .msi, .deb, macOS .pkg, install scripts, and the Homebrew, npm and winget packages |
@@ -867,7 +873,8 @@ and are listed apart.
 | Bank, Angular module | 43.8 s<br>144 s CPU<br>6.18 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
 
 The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
-language. StrykerJS is still faster on Vitest.
+language. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on both C# samples
+with about 40% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
 
 Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 149 of 334, and the score goes from
 32.8% to 86.3%. The same table for every language, how alike the mutant counts are, and the method are in

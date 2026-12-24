@@ -32,12 +32,3 @@ internal sealed record ReportUpload(string Project, string Version, string Modul
 
 /// <summary>A stored report.</summary>
 internal sealed record StoredReport(long Id, string Project, string Version, string Module, DateTimeOffset UploadedAt, MutationScore Score, string ToolVersion, string Json);
-
-/// <summary>One upload's score, for the history chart.</summary>
-internal sealed record ScorePoint(DateTimeOffset UploadedAt, string Module, double? Score, double? CoveredScore, int Killed, int Survived, int Timeout, int HitLimit, int CompileError, int NoCoverage, int Total, string ToolVersion);
-
-/// <summary>A project in the list, with its most recent upload's version, module and score.</summary>
-internal sealed record ProjectSummary(string Project, int Versions, int Uploads, DateTimeOffset LastUpload, string LatestVersion, string LatestModule, double? LatestScore);
-
-/// <summary>A version (and module) of a project with its latest score.</summary>
-internal sealed record VersionSummary(string Version, string Module, double? Score, int Total, int Uploads, DateTimeOffset LastUpload);

@@ -1,0 +1,57 @@
+@page "/add"
+@inject IDashboardData Source
+@inject NavigationManager Navigation
+@inject AdminKey Key
+<PageTitle>Add a project</PageTitle>
+<nav class="crumbs"><a href="">Projects</a> / Add</nav>
+<h1 tabindex="-1">Add a project</h1>
+<p class="muted">The dashboard looks in it for reports (<code>mutate-report.json</code>), now and every few minutes, and shows them. It changes nothing in a folder; of a repository it keeps a copy.</p>
+<form class="add" @onsubmit="AddAsync" @onsubmit:preventDefault>
+    @* The page is there before it can do anything: what is typed until then would be lost. *@
+    <fieldset class="whole" disabled="@(_busy || !RendererInfo.IsInteractive)">
+    <fieldset>
+        <legend>Where is it?</legend>
+        <label class="choice"><input type="radio" name="kind" checked="@_repository" @onchange="() => _repository = true"> A git repository</label>
+        <label class="choice"><input type="radio" name="kind" checked="@(!_repository)" @onchange="() => _repository = false"> A folder on the dashboard's machine</label>
+    </fieldset>
+    @if (_repository)
+    {
+        <label>Address <input id="address" required @bind="_address" placeholder="https://github.com/owner/repo.git"><small>GitHub, GitLab, Bitbucket or your own server, over HTTPS or SSH. For a private repository, its token goes in the dashboard's settings.</small></label>
+        <label>Branch or tag <input id="branch" @bind="_branch" placeholder="the default branch"></label>
+    }
+    else
+    {
+        <label>Folder <input id="folder" required @bind="_folder" placeholder="/home/me/projects/shop or C:\Projects\Shop"></label>
+    }
+    <label>Name <input id="name" @bind="_name" placeholder="@(_repository ? "host/owner/repo, as uploads from CI name it" : "the folder's name")"></label>
+    <details>
+        <summary>More</summary>
+        <label>Only this folder inside it <input id="directory" @bind="_directory" placeholder="src/Shop"><small>Where to look for reports, and where to run.</small></label>
+        <label>Run arguments <input id="arguments" @bind="_arguments" placeholder="--solution Shop.slnx --mutation-level Standard"><small>For <code>mutate run</code>, when the dashboard runs it.</small></label>
+    </details>
+    <label>Key <input id="key" type="password" required autocomplete="current-password" @bind="Key.Value"><small>The dashboard's upload key, or its admin key if it has one.</small></label>
+    @if (_problem is not null)
+    {
+        <p class="problem" role="alert">@_problem</p>
+    }
+    <button type="submit">Add project</button>
+    </fieldset>
+</form>
+@code {
+    private bool _repository = true;
+    private bool _busy;
+    private string? _address, _branch, _folder, _name, _directory, _arguments, _problem;
+
+    private async Task AddAsync()
+    {
+        _busy = true;
+        _problem = null;
+        ActionResult result = await Source.AddAsync(Key.Value, new NewProject(_name, _repository ? null : _folder, _repository ? _address : null, _repository ? _branch : null, _directory, _arguments));
+        _busy = false;
+        _problem = result.Error;
+        if (result.Project is { } project)
+        {
+            Navigation.NavigateTo(Links.Project(project));
+        }
+    }
+}

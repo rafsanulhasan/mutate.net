@@ -113,7 +113,7 @@ public sealed class DashboardReporterTests
         string? href = await DashboardReporter.UploadAsync(dashboard.Client, target, TestDashboard.GlobalKey, report, (_, file) => file == "Calc.cs" ? "class Calc { int Add(int a, int b) => a + b; }" : null, Token);
         Assert.Equal("http://localhost/reports/github.com%2Facme%2Fapp/feature%2Flogin", href);
 
-        string page = await dashboard.Client.GetStringAsync("/reports/github.com%2Facme%2Fapp/feature%2Flogin", Token);
+        string page = await dashboard.Client.GetStringAsync("/report-html/github.com%2Facme%2Fapp/feature%2Flogin", Token);
         Assert.Contains("class Calc { int Add(int a, int b) =&gt; a + b; }", page, StringComparison.Ordinal);
         string badge = await dashboard.Client.GetStringAsync("/api/badges/github.com/acme/app/feature/login", Token);
         Assert.Contains("75.0%", badge, StringComparison.Ordinal);

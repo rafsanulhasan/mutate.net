@@ -306,6 +306,19 @@
         "module": {
           "description": "An optional module, for repositories that upload one report per project.",
           "type": "string"
+        },
+        "live": {
+          "description": "Send the results to the dashboard while the run goes on (turns the dashboard reporter on). Null or false: only the finished report.",
+          "type": "boolean"
+        },
+        "liveTransport": {
+          "description": "How live results travel: auto (default; the best there is), websocket, or http where a proxy lets nothing else through.",
+          "type": "string",
+          "enum": [
+            "auto",
+            "websocket",
+            "http"
+          ]
         }
       },
       "additionalProperties": false

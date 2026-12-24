@@ -17,10 +17,12 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Anthropic" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mutate.Cli.Tests" />
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
+    <InternalsVisibleTo Include="Mutate.Dashboard.BrowserTests" />
   </ItemGroup>
 </Project>

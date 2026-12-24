@@ -27,7 +27,7 @@ public sealed class CommandLineTests
             "--incremental-file", "--reporter", "--language", "--test-runner", "--test-runner-config", "--test-command", "--test-files",
             "--test-node-args", "--js-engine", "--checker", "--python-coverage", "--source", "--target", "--base-path",
             "--threshold-high", "--threshold-low", "--break-at", "--dashboard-url", "--dashboard-project", "--dashboard-version",
-            "--dashboard-module", "--format", "--report", "--file", "--mutant", "--max-suggestions", "--model",
+            "--dashboard-module", "--dashboard-live-transport", "--format", "--report", "--file", "--mutant", "--max-suggestions", "--model",
         ])
         {
             data.Add(option, option);
@@ -42,7 +42,7 @@ public sealed class CommandLineTests
         foreach (string flag in (string[])
         [
             "--help", "--version", "--force", "--no-cache", "--no-test", "--no-result-cache", "--ignore-static", "--confirm-kills",
-            "--keep-work", "--keep-equivalent", "--incremental", "--no-incremental", "--verbose", "--timings", "--fail-on-survivors",
+            "--dashboard-live", "--no-dashboard-live", "--keep-work", "--keep-equivalent", "--incremental", "--no-incremental", "--verbose", "--timings", "--fail-on-survivors",
             "--ts-checker", "--dry-run",
         ])
         {
