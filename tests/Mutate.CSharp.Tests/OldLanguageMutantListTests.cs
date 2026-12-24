@@ -137,4 +137,11 @@ public sealed class OldLanguageMutantListTests
         statement.remove-expression: Number(1); => { }
         """,
         LanguageVersion.CSharp7_3);
+
+    [Fact]
+    public void A_default_value_needs_no_type_since_csharp_8() =>
+        Assert.Contains(
+            "return default!;",
+            Assert.Single(TestCompiler.Mutate(TestCompiler.Compile("public static class C { public static object M(object o) { return o; } }", language: LanguageVersion.CSharp8), new CSharpMutationOptions()).Mutants).ReplacementText,
+            StringComparison.Ordinal);
 }

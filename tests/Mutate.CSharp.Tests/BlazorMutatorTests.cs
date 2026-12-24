@@ -272,10 +272,13 @@ public sealed class BlazorMutatorTests
     {
         CSharpMutationResult result = MutateComponent("""
             public void Group() => InvokeAsync(StateHasChanged);
+            public Task This() => InvokeAsync(this.StateHasChanged);
             public Task Lambda() => InvokeAsync(() => StateHasChanged());
+            public Task Another() => InvokeAsync(this.Work);
+            private void Work() { }
             public Task Other() => InvokeAsync(() => { });
             """);
-        Assert.Equal(["blazor.skip-state-has-changed", "blazor.skip-state-has-changed"], Ids(result));
+        Assert.Equal(["blazor.skip-state-has-changed", "blazor.skip-state-has-changed", "blazor.skip-state-has-changed"], Ids(result));
     }
 
     [Fact]
@@ -300,6 +303,8 @@ public sealed class BlazorMutatorTests
                 public Task Raise(EventCallback c) => c.InvokeAsync();
                 public virtual bool ShouldRender() => GetHashCode() > 0;
             }
+            public class ComponentBase { protected virtual bool ShouldRender() => true; }
+            public class D : ComponentBase { protected override bool ShouldRender() => GetHashCode() > 0; }
             """);
         Assert.Empty(Ids(result));
     }

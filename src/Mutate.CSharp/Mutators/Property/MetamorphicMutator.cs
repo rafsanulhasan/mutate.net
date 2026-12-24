@@ -18,8 +18,6 @@ internal sealed class MetamorphicMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.Block];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var block = (BlockSyntax)node;

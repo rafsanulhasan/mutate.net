@@ -50,8 +50,6 @@ internal sealed class PatternMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.IsPatternExpression, SyntaxKind.SwitchExpression, SyntaxKind.SwitchStatement];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)

@@ -433,11 +433,6 @@ public static class MutationEngine
             list.Add(new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape));
         }
 
-        if (sites.Count == 0)
-        {
-            return tree;
-        }
-
         SyntaxNode root = MutantPlacer.Place(tree.GetRoot(cancellationToken), sites);
         return tree.WithRootAndOptions(root, tree.Options);
     }

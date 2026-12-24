@@ -72,7 +72,7 @@ internal sealed class LinqMutator : IMutator
     /// </summary>
     private static bool IsLinqOperator(IMethodSymbol method)
     {
-        for (INamedTypeSymbol? type = (method.ReducedFrom ?? method).ContainingType; type is not null; type = type.ContainingType)
+        for (INamedTypeSymbol? type = method.ContainingType; type is not null; type = type.ContainingType)
         {
             if (type.Name is "Enumerable" or "Queryable" && type.ContainingNamespace?.ToDisplayString() == "System.Linq")
             {

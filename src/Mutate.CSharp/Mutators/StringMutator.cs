@@ -22,8 +22,6 @@ internal sealed class StringMutator : IMutator
     public IReadOnlyList<SyntaxKind> Kinds { get; } =
         [SyntaxKind.StringLiteralExpression, SyntaxKind.InterpolatedStringExpression, SyntaxKind.SimpleMemberAccessExpression];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)

@@ -33,8 +33,6 @@ internal sealed class ParallelMutator : IMutator
 
     // The replacements call the runtime, which the original compilation does not hold; each helper returns what the
     // method it stands in for returns.
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         if (node is LockStatementSyntax section)

@@ -22,8 +22,6 @@ internal sealed class ExceptionMutator : IMutator
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.ObjectCreationExpression];
 
     // The replacement is an Exception where the original is a subtype: a throw takes either.
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var creation = (ObjectCreationExpressionSyntax)node;

@@ -608,7 +608,8 @@ public sealed class StatementMutantListTests
                 var l = new int[9];
                 var m = new[] { 10 };
                 var m2 = new int[][] { new int[] { 1 } };
-                return [a, b, c, d, e, e2, e3, f, g, h, i, j, k, l, m, m2];
+                var m3 = new int[1][] { new int[] { 2 } };
+                return [a, b, c, d, e, e2, e3, f, g, h, i, j, k, l, m, m2, m3];
             }
 
             public static void N(int x)
@@ -643,7 +644,8 @@ public sealed class StatementMutantListTests
         initializer.array-to-empty: new int[,] { { 8 } } => new int[, ] { }
         initializer.array-to-empty: new int[][] { new int[] { 1 } } => new int[][] { }
         initializer.array-to-empty: new int[] { 1 } => new int[] { }
-        initializer.collection-expression-to-empty: [a, b, c, d, e, e2, e3, f, g, h, i, j, k, l, m, m2] => (object[])[]
+        initializer.array-to-empty: new int[] { 2 } => new int[] { }
+        initializer.collection-expression-to-empty: [a, b, c, d, e, e2, e3, f, g, h, i, j, k, l, m, m2, m3] => (object[])[]
         initializer.collection-expression-to-empty: [1, x] => (int[])[]
         initializer.empty-collection-expression-to-default: [] => (int[])[default ]
         initializer.collection-expression-to-empty: ["x"] => (global::System.Collections.Generic.List<string>)[]

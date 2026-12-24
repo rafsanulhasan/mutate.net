@@ -37,8 +37,6 @@ internal sealed class StatementMutator : IMutator
         SyntaxKind.GotoStatement,
     ];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)
