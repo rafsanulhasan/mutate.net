@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -11,20 +12,46 @@ internal sealed class ApiKeyValidator
 {
     private const string HashPrefix = "sha256:";
     private readonly List<byte[]> _global;
+    private readonly List<byte[]> _admin;
     private readonly ILookup<string, byte[]> _byProject;
+    private readonly ConcurrentDictionary<string, string> _lent = new(StringComparer.Ordinal);
 
     public ApiKeyValidator(DashboardOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _global = [.. options.ApiKeys.Select(Parse)];
+        _admin = options.AdminKeys.Count > 0 ? [.. options.AdminKeys.Select(Parse)] : _global;
         _byProject = options.ProjectApiKeys.ToLookup(key => key.Project, key => Parse(key.Key), StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>True when at least one key is configured; without one, no upload is accepted.</summary>
     public bool HasKeys => _global.Count > 0 || _byProject.Count > 0;
 
+    /// <summary>True when someone can add projects.</summary>
+    public bool HasAdminKeys => _admin.Count > 0;
+
+    /// <summary>
+    /// True when <paramref name="key"/> may add, run and remove projects: an admin key, or without any configured, a key
+    /// that may upload for every project.
+    /// </summary>
+    public bool IsAdmin(string? key) => Matches(key, _admin);
+
+    /// <summary>Makes a key that may upload for one project until it is taken back, for a run that the dashboard starts.</summary>
+    public string Lend(string project)
+    {
+        string key = RandomNumberGenerator.GetHexString(48, lowercase: true);
+        _lent[key] = project;
+        return key;
+    }
+
+    /// <summary>Ends a key from <see cref="Lend"/>.</summary>
+    public void TakeBack(string key) => _lent.TryRemove(key, out _);
+
     /// <summary>True when <paramref name="key"/> may upload reports for <paramref name="project"/>.</summary>
-    public bool IsValid(string project, string? key)
+    public bool IsValid(string project, string? key) =>
+        Matches(key, _global.Concat(_byProject[project]).Concat(_lent.Where(l => l.Value == project).Select(l => Hash(l.Key))));
+
+    private static bool Matches(string? key, IEnumerable<byte[]> candidates)
     {
         if (string.IsNullOrEmpty(key))
         {
@@ -33,7 +60,7 @@ internal sealed class ApiKeyValidator
 
         byte[] hash = Hash(key);
         bool valid = false;
-        foreach (byte[] candidate in _global.Concat(_byProject[project]))
+        foreach (byte[] candidate in candidates)
         {
             // No early exit: every candidate is compared, so the time does not tell which one matched.
             valid |= CryptographicOperations.FixedTimeEquals(hash, candidate);

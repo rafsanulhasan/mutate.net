@@ -19,4 +19,5 @@ internal sealed record HealthResult(string Status, string Version);
 [JsonSerializable(typeof(IReadOnlyList<ScorePoint>))]
 [JsonSerializable(typeof(IReadOnlyList<ProjectSummary>))]
 [JsonSerializable(typeof(IReadOnlyList<VersionSummary>))]
+[JsonSerializable(typeof(IReadOnlyList<AddedProject>))]
 internal sealed partial class DashboardJsonContext : JsonSerializerContext;

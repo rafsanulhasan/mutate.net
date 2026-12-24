@@ -67,6 +67,7 @@ internal sealed class CommandLine
         ["--dashboard-project"] = "--dashboard-project",
         ["--dashboard-version"] = "--dashboard-version",
         ["--dashboard-module"] = "--dashboard-module",
+        ["--dashboard-live-transport"] = "--dashboard-live-transport",
         ["--format"] = "--format",
         ["--report"] = "--report",
         ["--file"] = "--file",
@@ -94,6 +95,8 @@ internal sealed class CommandLine
         ["--fail-on-survivors"] = "--fail-on-survivors",
         ["--ts-checker"] = "--ts-checker",
         ["--dry-run"] = "--dry-run",
+        ["--dashboard-live"] = "--dashboard-live",
+        ["--no-dashboard-live"] = "--no-dashboard-live",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "report", "help" };

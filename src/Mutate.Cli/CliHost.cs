@@ -93,6 +93,9 @@ internal sealed record CliHost
     /// <summary>Makes the client that uploads reports.</summary>
     public Func<HttpClient> Http { get; init; } = () => new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
 
+    /// <summary>Makes the connection that shows a run live on a dashboard.</summary>
+    public Func<string, string, LiveTransport, ILiveConnection> LiveConnection { get; init; } = (dashboard, apiKey, transport) => new SignalRLiveConnection(dashboard, apiKey, transport);
+
     /// <summary>Makes the client that asks the given model for tests.</summary>
     public Func<string, ITestSuggester> Suggester { get; init; } = model => new ClaudeTestSuggester(model);
 

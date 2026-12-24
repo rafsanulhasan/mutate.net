@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
@@ -43,13 +44,32 @@ public sealed class DashboardAppTests
     }
 
     [Fact]
+    public async Task The_keys_of_open_pages_are_kept_beside_the_reports()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+        Assert.Equal(200, (int)(await dashboard.GetAsync("/")).Status);
+
+        string folder = Path.Combine(Path.GetDirectoryName(dashboard.Database)!, "keys");
+        Assert.EndsWith(".xml", Assert.Single(Directory.GetFiles(folder)), StringComparison.Ordinal);
+        Assert.Single(new KeyFolder(folder).GetAllElements());
+        Assert.Empty(new KeyFolder(Path.Combine(folder, "none")).GetAllElements());
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(folder));
+        }
+    }
+
+    [Fact]
     public async Task These_are_the_addresses()
     {
         await using TestDashboard dashboard = await TestDashboard.StartAsync();
 
         Assert.Equal(
-            ["/health", "/api/reports/{**path}", "/api/reports/{**path}", "/api/history/{**path}", "/api/projects", "/api/versions/{**path}", "/api/badges/{**path}", "/", "/projects/{**path}", "/reports/{**path}"],
-            dashboard.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.Cast<RouteEndpoint>().Select(e => e.RoutePattern.RawText));
+            ["/health", "/api/reports/{**path}", "/api/reports/{**path}", "/api/history/{**path}", "/api/projects", "/api/versions/{**path}", "/api/badges/{**path}", "/report-html/{**path}",
+                "/api/sources", "/api/sources", "/api/sources/{**path}", "/api/checks/{**path}", "/api/runs/{**path}", "/api/live", "/api/live/{id}",
+                "/api/pages/home", "/api/pages/project", "/api/pages/report"],
+            dashboard.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.Cast<RouteEndpoint>()
+                .Where(e => e.Metadata.GetMetadata<HubMetadata>() is null).Select(e => e.RoutePattern.RawText).Where(path => new[] { "/health", "/api/", "/report-html/" }.Any(p => path!.StartsWith(p, StringComparison.Ordinal))));
     }
 
     [Theory]
@@ -180,18 +200,20 @@ public sealed class DashboardAppTests
     }
 
     [Theory]
-    [InlineData("/projects/", "Give a project.")]
-    [InlineData("/projects/app", "No reports for app.")]
-    [InlineData("/reports/app", "Give a project and a version: /reports/&lt;project&gt;/&lt;version&gt;.")]
-    [InlineData("/reports/app/main", "No report for app main.")]
-    public async Task Pages_that_do_not_exist_say_so(string address, string message)
+    [InlineData("/projects/")]
+    [InlineData("/projects/app")]
+    [InlineData("/reports/app")]
+    [InlineData("/reports/app/main")]
+    [InlineData("/live/none")]
+    [InlineData("/nothing")]
+    public async Task Pages_that_do_not_exist_say_so(string address)
     {
         await using TestDashboard dashboard = await TestDashboard.StartAsync();
 
         (HttpStatusCode status, string text) = await dashboard.GetAsync(address);
 
         Assert.Equal(HttpStatusCode.NotFound, status);
-        Assert.Contains($"<h1>Not found</h1><p class=\"empty\">{message}</p>", text, StringComparison.Ordinal);
+        Assert.Contains(">Not found</h1>", text, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -226,17 +248,6 @@ public sealed class DashboardAppTests
 
         Assert.Equal(404, status);
         Assert.Equal($"No report for {project} {(project == "app" ? "api/reports/main" : "main")}.", Error(text));
-    }
-
-    [Fact]
-    public async Task An_address_with_its_own_name_encoded_is_not_understood()
-    {
-        await using TestDashboard dashboard = await TestDashboard.StartAsync();
-
-        (int status, string text) = await SendAsync(dashboard, "GET", "/projects/app", "/%70rojects/app");
-
-        Assert.Equal(404, status);
-        Assert.Contains("Give a project.", text, StringComparison.Ordinal);
     }
 
     [Fact]

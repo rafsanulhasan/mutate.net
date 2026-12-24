@@ -4,7 +4,7 @@ using System.Net;
 namespace MutateNet.Dashboard;
 
 /// <summary>A shields.io-style SVG badge with the mutation score.</summary>
-internal static class Badge
+public static class Badge
 {
     /// <summary>Green: the score is at or above the high threshold.</summary>
     public const string Good = "#4c1";
@@ -21,6 +21,10 @@ internal static class Badge
     /// <summary>The colour for a score.</summary>
     public static string Color(double? score, double high, double low) =>
         score is not { } s ? Unknown : s >= high ? Good : s >= low ? Warning : Bad;
+
+    /// <summary>The style of a score on the pages, whose colours are darker than a badge's to be readable as text.</summary>
+    public static string Level(double? score, double high, double low) =>
+        score is not { } s ? "unknown" : s >= high ? "good" : s >= low ? "fair" : "poor";
 
     /// <summary>The badge text for a score: one decimal, or "unknown".</summary>
     public static string Text(double? score) =>

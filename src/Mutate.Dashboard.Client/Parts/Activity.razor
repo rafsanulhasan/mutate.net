@@ -1,0 +1,11 @@
+@if (Of?.Activity is { } activity)
+{
+    <span class="tag busy">@activity</span>
+}
+else if (Of is { Error: not null } or { RunError: not null })
+{
+    <span class="tag bad">needs attention</span>
+}
+@code {
+    [Parameter, EditorRequired] public AddedProject? Of { get; set; }
+}

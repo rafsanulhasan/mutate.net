@@ -8,6 +8,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- The dashboard shows projects you add by a folder or by a git address (GitHub, GitLab, Bitbucket or your own server): it finds their
+  reports and keeps up with them. It can also run their mutation tests, which is off until `Runs:Enabled` is set, because a
+  run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).
+- `--dashboard-live` (`"dashboard": { "live": true }`, or `MUTATE_DASHBOARD_LIVE=1`) shows a run on the dashboard while it goes on, over
+  WebSocket or plain HTTP (`--dashboard-live-transport`). See [docs/dashboard.md](docs/dashboard.md#watch-a-run-live).
 - Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finishes first on five of six
   runs, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
@@ -17,6 +22,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
+
+### Changed
+
+- The dashboard's pages are Blazor components in the auto render mode, with a dark theme, and update by themselves. The addresses are the same;
+  the HTML report on its own is now at `/report-html/...`. The container image has `git`.
 
 ### Fixed
 

@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <!--
+    The dashboard's pages. They run on the server at first and in the browser once it has downloaded them (Blazor's auto
+    render mode), so nothing here may touch the database: IDashboardData and ILiveFeed stand between.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <RootNamespace>MutateNet.Dashboard</RootNamespace>
+    <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
+    <StaticWebAssetProjectMode>Default</StaticWebAssetProjectMode>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Components are public because Blazor makes them so; nobody else uses this assembly. -->
+    <NoWarn>$(NoWarn);CA1515;CA1716</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The records in the pages' data are made by reflection when the browser takes over from the server. -->
+    <TrimmerRootAssembly Include="Mutate.Core" />
+    <InternalsVisibleTo Include="mutate-dashboard" />
+    <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
+    <InternalsVisibleTo Include="Mutate.Dashboard.BrowserTests" />
+  </ItemGroup>
+</Project>

@@ -310,6 +310,11 @@ public static class CliApp
               --dashboard-version <v>   The branch, tag or commit (default: from CI variables or the git branch).
               --dashboard-module <m>    A module name, for one report per project in a repository.
                                         The upload key is read from {DashboardReporter.ApiKeyVariable}.
+              --dashboard-live          Show the run on the dashboard while it goes on, over SignalR, and upload the
+                                        report at the end (dashboard.live in mutate.json, or {DashboardReporter.LiveVariable}=1).
+                                        Off by default; --no-dashboard-live turns it off when the config turns it on.
+              --dashboard-live-transport <name>
+                                        auto (default: WebSocket, else HTTP), websocket or http.
 
         Options for list-mutators:
               --language <name>         csharp (default), fsharp, javascript, rust, go or python.
@@ -590,6 +595,16 @@ public static class CliApp
             run.Completion.MarkIncomplete("cancelled");
             code = Incomplete;
         }
+        catch when (run.Live is not null)
+        {
+            await run.Live.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        if (run.Live is not null)
+        {
+            await run.Live.EndAsync(code).ConfigureAwait(false);
+        }
 
         if (run.Format == OutputFormat.Json)
         {
@@ -698,6 +713,7 @@ public static class CliApp
                 return Failure;
             }
 
+            steps.Live = run.Live = await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(solution)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
             return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configFile, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -817,6 +833,8 @@ public static class CliApp
             steps.Line("note: --test-filter applies to C# and F# projects only; this project runs all its tests.");
         }
 
+        steps.Live = run.Live = await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
+
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
         var testApplications = new List<string>();
         if (runTests && dotnet)
@@ -931,6 +949,7 @@ public static class CliApp
             steps.Line(architectureLine);
         }
 
+        steps.Live?.Mutants(result.Mutants);
         SchedulerResult? testing = null;
         string cachePath = Path.Combine(outputDirectory, "mutate-cache.json");
         string? incrementalPath = ResolveIncrementalFile(commandLine, config, baseDirectory, host);
@@ -1150,6 +1169,9 @@ public static class CliApp
         long? PropertySeed = PropertyTestInputs.DefaultSeed,
         TestFilter? ArchitectureTests = null)
     {
+        /// <summary>How the run is shown live on the dashboard; null when it is not.</summary>
+        internal LiveTransport? Live { get; init; }
+
         /// <summary>
         /// <see cref="SchedulerOptions.TimeoutBase"/>, or 30 seconds when the tests start threads of their own
         /// (CsCheck's SampleParallel) or measure time (Faster) and the user set no limit: with a test host on every
@@ -1322,6 +1344,17 @@ public static class CliApp
             reporters = host.Components.DefaultReporters;
         }
 
+        if (!TryParseLive(commandLine, config, host, out LiveTransport? live, out error))
+        {
+            return null;
+        }
+
+        if (live is not null && !reporters.Contains("dashboard"))
+        {
+            // The live view ends with a link to the finished report.
+            reporters = [.. reporters, "dashboard"];
+        }
+
         if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "toon" or "pdf" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
         {
             error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, toon, pdf, github or dashboard.";
@@ -1449,7 +1482,63 @@ public static class CliApp
         {
             PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
+            Live = live,
         };
+    }
+
+    // The command line wins over mutate.json, and that over the environment variable.
+    private static bool TryParseLive(CommandLine commandLine, MutateConfig config, CliHost host, out LiveTransport? live, out string? error)
+    {
+        live = null;
+        error = null;
+        string name = (commandLine.Value("--dashboard-live-transport") ?? config.Dashboard?.LiveTransport ?? "auto").ToLowerInvariant();
+        LiveTransport? transport = name switch
+        {
+            "auto" or "signalr" => LiveTransport.Auto,
+            "websocket" => LiveTransport.WebSocket,
+            "http" => LiveTransport.Http,
+            _ => null,
+        };
+        if (transport is null)
+        {
+            error = $"Unknown live transport '{name}'. Use auto, websocket or http.";
+            return false;
+        }
+
+        bool on = !commandLine.Has("--no-dashboard-live")
+            && (commandLine.Has("--dashboard-live")
+                || (config.Dashboard?.Live ?? host.Variable(DashboardReporter.LiveVariable)?.Trim().ToLowerInvariant() is "1" or "true"));
+        live = on ? transport : null;
+        return true;
+    }
+
+    /// <summary>Starts to show the run on the dashboard, or returns null when that is off or something for it is missing.</summary>
+    private static async Task<LiveReporter?> StartLiveAsync(LiveTransport? transport, CommandLine commandLine, MutateConfig config, string directory, DateTimeOffset startedAt, TextWriter error, CliHost host, CancellationToken cancellationToken)
+    {
+        if (transport is not { } how)
+        {
+            return null;
+        }
+
+        DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+        (DashboardTarget? target, _) = await DashboardReporter.ResolveAsync(
+            commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
+            commandLine.Value("--dashboard-project") ?? dashboard.Project,
+            commandLine.Value("--dashboard-version") ?? dashboard.Version,
+            commandLine.Value("--dashboard-module") ?? dashboard.Module,
+            host.Variable, DashboardReporter.GitIn(directory), cancellationToken).ConfigureAwait(false);
+        string? apiKey = host.Variable(DashboardReporter.ApiKeyVariable);
+        if (target is null || string.IsNullOrWhiteSpace(apiKey))
+        {
+            // The upload at the end says what is missing.
+            return null;
+        }
+
+        return new LiveReporter(
+            new LiveRunStart(Guid.NewGuid().ToString("N"), target.Project, target.Version, target.Module, Version, startedAt),
+            host.LiveConnection(target.BaseUrl, apiKey.Trim(), how),
+            message => error.WriteLine($"warning: {message}"),
+            TimeSpan.FromMilliseconds(250));
     }
 
     /// <summary>
@@ -1808,7 +1897,12 @@ public static class CliApp
     {
         await using var runner = new CompositeTestRunner(runners);
         int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
-        var progress = new SyncProgress<SchedulerProgress>(MutantProgressPrinter(steps, options.Concurrency, time));
+        Action<SchedulerProgress> print = MutantProgressPrinter(steps, options.Concurrency, time);
+        var progress = new SyncProgress<SchedulerProgress>(p =>
+        {
+            print(p);
+            steps.Live?.Report(p);
+        });
 
         // The first heartbeat lines before any "tested" line are the baseline and coverage run.
         return await steps.StepAsync(

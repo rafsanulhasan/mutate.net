@@ -18,6 +18,12 @@ public sealed class DashboardConfig
 
     /// <summary>An optional module, for repositories that upload one report per project.</summary>
     public string? Module { get; set; }
+
+    /// <summary>Send the results to the dashboard while the run goes on (turns the dashboard reporter on). Null or false: only the finished report.</summary>
+    public bool? Live { get; set; }
+
+    /// <summary>How live results travel: auto (default; the best there is), websocket, or http where a proxy lets nothing else through.</summary>
+    public string? LiveTransport { get; set; }
 }
 
 /// <summary>Where a report goes on a dashboard.</summary>
@@ -36,6 +42,9 @@ internal static class DashboardReporter
 
     /// <summary>The environment variable that can hold the dashboard's address.</summary>
     public const string UrlVariable = "MUTATE_DASHBOARD_URL";
+
+    /// <summary>The environment variable that turns live results on: 1 or true.</summary>
+    public const string LiveVariable = "MUTATE_DASHBOARD_LIVE";
 
     /// <summary>Runs git with arguments and returns its trimmed output, or null when it fails.</summary>
     public delegate Task<string?> GitRunner(IReadOnlyList<string> arguments, CancellationToken cancellationToken);
@@ -146,36 +155,7 @@ internal static class DashboardReporter
     /// A git remote as host/path, without scheme, user, port or .git: git@github.com:owner/repo.git and
     /// https://user@github.com/owner/repo both become github.com/owner/repo.
     /// </summary>
-    public static string? NormalizeRemote(string remote)
-    {
-        string value = remote.Trim();
-        string? host;
-        string path;
-        if (!value.Contains("://", StringComparison.Ordinal) && value.IndexOf(':', StringComparison.Ordinal) is int colon and > 0)
-        {
-            // scp-like syntax: [user@]host:path
-            string authority = value[..colon];
-            host = authority[(authority.LastIndexOf('@') + 1)..];
-            path = value[(colon + 1)..];
-        }
-        else if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri) && uri.Host.Length > 0)
-        {
-            host = uri.Host;
-            path = Uri.UnescapeDataString(uri.AbsolutePath);
-        }
-        else
-        {
-            return null;
-        }
-
-        path = path.Trim('/');
-        if (path.EndsWith(".git", StringComparison.OrdinalIgnoreCase))
-        {
-            path = path[..^4];
-        }
-
-        return path.Length == 0 ? null : $"{host}/{path}";
-    }
+    public static string? NormalizeRemote(string remote) => GitRemote.Normalize(remote);
 
     /// <summary>
     /// Uploads the report, with the source of every mutated file so the dashboard can show it. Returns the report's

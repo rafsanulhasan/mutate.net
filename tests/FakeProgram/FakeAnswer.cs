@@ -33,6 +33,12 @@ public sealed class FakeAnswer
     /// <summary>The environment variable that names a folder to write <see cref="FileText"/> to, as <c>fake.txt</c>.</summary>
     public string? FolderVariable { get; set; }
 
+    /// <summary>The argument whose next argument names a folder to write <see cref="FileText"/> to, as <see cref="FileName"/>.</summary>
+    public string? FolderArgument { get; set; }
+
+    /// <summary>The name of the file in <see cref="FolderArgument"/>'s folder.</summary>
+    public string FileName { get; set; } = "fake.txt";
+
     /// <summary>The text of the file.</summary>
     public string FileText { get; set; } = "";
 

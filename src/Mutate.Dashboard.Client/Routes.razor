@@ -1,0 +1,7 @@
+@namespace MutateNet.Dashboard
+<Router AppAssembly="typeof(Routes).Assembly" NotFoundPage="typeof(Pages.NotFoundPage)">
+    <Found Context="found">
+        <RouteView RouteData="found" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="found" Selector="h1" />
+    </Found>
+</Router>

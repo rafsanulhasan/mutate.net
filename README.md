@@ -461,6 +461,9 @@ dotnet mutate run --reporter json,html,dashboard --dashboard-url https://mutate.
 [![Mutation score](https://mutate.example.com/api/badges/github.com/owner/repo/main)](https://mutate.example.com/reports/github.com%2Fowner%2Frepo/main)
 ```
 
+From preview 8 on you can also add a project by its folder or git address (GitHub, GitLab, Bitbucket or your own server), let the
+dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`.
+
 Hosting it, configuration, API keys and the API are in [docs/dashboard.md](docs/dashboard.md).
 
 ### Coming from Stryker.NET
@@ -813,6 +816,8 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
+| `src/Mutate.Dashboard.Client` | The dashboard's pages: Blazor components that run on the server or, once downloaded, in the browser |
+| `tests/Mutate.Dashboard.BrowserTests` | The dashboard in Chromium, with Playwright. The first run downloads the browser (about 150 MB), unless `MUTATE_BROWSER` names one |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
 | `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform), `dashboard.sh` (the dashboard on its own) and [`installers/`](build/installers), everything that creates the installers: Windows .exe and .msi, .deb, macOS .pkg, install scripts, and the Homebrew, npm and winget packages |

@@ -33,6 +33,7 @@ if (answer.StartsChild)
 Save("start", JsonSerializer.Serialize(call));
 string? file = answer.FileVariable is { } variable ? Environment.GetEnvironmentVariable(variable)
     : answer.FileArgument is { } option && Array.IndexOf(args, option) is >= 0 and int at && at + 1 < args.Length ? args[at + 1]
+    : answer.FolderArgument is { } folderOption && Array.IndexOf(args, folderOption) is >= 0 and int before && before + 1 < args.Length ? Path.Combine(args[before + 1], answer.FileName)
     : answer.FolderVariable is { } folderVariable && Environment.GetEnvironmentVariable(folderVariable) is { } target ? Path.Combine(target, "fake.txt")
     : null;
 if (file is not null)
