@@ -24,9 +24,12 @@ open Microsoft.FSharp.NativeInterop
 type internal HitLimitException() =
     inherit Exception("mutate.net: the active mutant's code ran more often than its hit limit allows (likely an endless loop). The run stops here.")
 
+    /// Empty: after endless recursion it has tens of thousands of lines, which take a test framework seconds to report.
+    override _.StackTrace = ""
+
 /// Switches mutants at runtime. The control page (MUTATE_CONTROL_FILE) holds 4-byte ints: magic, active id,
-/// capture flag, mutant count, hit limit, the active mutant's hits, the hit-limit-reached flag, reserved; then one
-/// hit counter per mutant id. Without a page, MUTATE_ACTIVE_MUTANT selects the active mutant.
+/// capture flag, mutant count, hit limit, the active mutant's hits, why the run stopped (1: hit limit, 2: stack almost
+/// full, 3: another counter; 0: it did not), the watch flag; then one hit counter per mutant id. Without a page, MUTATE_ACTIVE_MUTANT selects the active mutant.
 [<RequireQualifiedAccess>]
 [<System.Diagnostics.DebuggerNonUserCode>]
 [<System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage>]
@@ -77,17 +80,29 @@ module internal MutantControl =
 
     let private page : nativeint = map (Environment.GetEnvironmentVariable "MUTATE_CONTROL_FILE")
 
+    let private limitReached (p: nativeptr<int>) (reason: int) =
+        NativePtr.set p 5 (NativePtr.get p 4)
+        if NativePtr.get p 6 = 0 then
+            NativePtr.set p 6 reason
+        raise (HitLimitException())
+
     let private hit (p: nativeptr<int>) (id: int) =
         if uint32 id < uint32 pageHits then
             let index = HeaderInts + id
             let value = NativePtr.get p index
             if value <> Int32.MaxValue then
                 NativePtr.set p index (value + 1)
+            // Set, with every counter at minus its limit, once a run takes much longer than it should: a loop that is
+            // endless now need not hold the active mutant.
+            if value >= 0 && NativePtr.get p 7 <> 0 && NativePtr.get p 1 <> 0 then
+                limitReached p 3
 
-    let private limitReached (p: nativeptr<int>) (limit: int) =
-        NativePtr.set p 5 limit
-        NativePtr.set p 6 1
-        raise (HitLimitException())
+    /// Endless recursion would end the process. Mutated code that calls itself is stopped before the stack is full.
+    let private ensureStack (p: nativeptr<int>) =
+        try
+            RuntimeHelpers.EnsureSufficientExecutionStack()
+        with :? InsufficientExecutionStackException ->
+            limitReached p 2
 
     /// True when the given mutant is the active one; counts hits while the runner records coverage.
     let Is (id: int) : bool =
@@ -103,8 +118,10 @@ module internal MutantControl =
                 let hits = NativePtr.get p 5 + 1
                 NativePtr.set p 5 hits
                 let limit = NativePtr.get p 4
-                if limit <> 0 && hits > limit then
-                    limitReached p limit
+                if limit <> 0 then
+                    if hits > limit then
+                        limitReached p 1
+                    ensureStack p
                 true
         else
             id = active

@@ -123,6 +123,9 @@ public sealed class MtpTestRunner : ITestRunner
     private readonly ConcurrentDictionary<string, JsonElement> _vsTestCases = new(StringComparer.Ordinal);
     // xUnit v3 only: the classes of the tests, for every host.
     private XunitClassSelection? _classes;
+    // From the coverage pass: how long each test takes, and how often each mutant's code may run.
+    private Dictionary<string, TimeSpan> _baselines = [];
+    private int[]? _loopLimits;
     private int _nextPage;
     private int _starting;
     private int _coverageRequests;
@@ -285,13 +288,47 @@ public sealed class MtpTestRunner : ITestRunner
             _options.Timings?.Note("coverage request", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"hosts used {u * 100:F0}% of the machine's {Environment.ProcessorCount} cores"));
         }
 
-        return new CoverageResult([.. results.SelectMany(r => r.Tests)], staticHits, staticCounts)
+        TestCoverage[] covered = [.. results.SelectMany(r => r.Tests)];
+        _baselines = covered.ToDictionary(t => t.TestId, t => t.Duration, StringComparer.Ordinal);
+        _loopLimits = LoopLimits(covered, _options.MutantCount);
+        return new CoverageResult(covered, staticHits, staticCounts)
         {
             Discovered = discoveredCount,
             RunOverhead = overheads[overheads.Length / 2],
             ProcessStateMutantIds = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()],
             HostCpuUtilization = utilization,
         };
+    }
+
+    /// <summary>
+    /// How often the code of each mutant may run in another mutant's tests before the run is taken for an endless loop: 100 times
+    /// what all the tests together need. The floor is higher than that of a mutant's own hit limit, since the
+    /// mutant can send the tests through code they do not reach otherwise.
+    /// </summary>
+    internal static int[] LoopLimits(IEnumerable<TestCoverage> tests, int mutantCount)
+    {
+        var totals = new long[mutantCount + 1];
+        foreach (TestCoverage test in tests)
+        {
+            foreach ((int id, int count) in test.CoveredMutantIds.Zip(test.HitCounts ?? []))
+            {
+                totals[id] += count;
+            }
+        }
+
+        return [.. totals.Select(t => (int)Math.Clamp(t * 100, 10_000, int.MaxValue))];
+    }
+
+    /// <summary>When to start looking for an endless loop: well after the tests should have ended. Null when their times are not known.</summary>
+    private TestHost.LoopWatch? LoopWatchFor(IReadOnlyList<string> testIds)
+    {
+        if (_loopLimits is null)
+        {
+            return null;
+        }
+
+        var baseline = TimeSpan.FromTicks(testIds.Sum(id => _baselines.GetValueOrDefault(id).Ticks));
+        return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), _loopLimits);
     }
 
     private string? Fingerprint(DiscoveredTest test) =>
@@ -471,12 +508,13 @@ public sealed class MtpTestRunner : ITestRunner
                 host.Page.Activate(mutantId, hitLimit);
             }
 
-            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, cancellationToken).ConfigureAwait(false);
+            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds) : null, cancellationToken).ConfigureAwait(false);
             keep = freshHost || host.IsReusable;
             host.Page.ActiveMutant = 0;
+            host.Page.StopWatching();
             if (host.Page.HitLimitReached)
             {
-                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
+                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, StopReason(host.Page.StopReason, hitLimit));
             }
 
             // Tests run in parallel, so which of several failures came first is chance: name the first by name.
@@ -523,7 +561,7 @@ public sealed class MtpTestRunner : ITestRunner
             keep = freshHost;
             // The exception the hit limit threw can take the host down (on a thread of the code's own, say).
             return host.Page.HitLimitReached
-                ? new MutantRunResult(MutantStatus.HitLimit, null, TimeSpan.Zero, MutantRunResult.HitLimitReason(hitLimit))
+                ? new MutantRunResult(MutantStatus.HitLimit, null, TimeSpan.Zero, StopReason(host.Page.StopReason, hitLimit))
                 : new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
         }
         finally
@@ -546,6 +584,13 @@ public sealed class MtpTestRunner : ITestRunner
             }
         }
     }
+
+    private static string StopReason(HitLimitCause cause, int hitLimit) => cause switch
+    {
+        HitLimitCause.Stack => MutantRunResult.EndlessRecursionReason,
+        HitLimitCause.Watch => MutantRunResult.EndlessLoopReason,
+        _ => MutantRunResult.HitLimitReason(hitLimit),
+    };
 
     /// <summary>Starts hosts until <see cref="MtpTestRunnerOptions.Concurrency"/> are running, so the first mutants don't wait for start-up.</summary>
     public async Task WarmUpAsync(CancellationToken cancellationToken)

@@ -81,7 +81,11 @@ public abstract class TestHost : IAsyncDisposable
     /// one request at a time, and tests left over from this run would mix with the next one. When <paramref name="timeout"/> passes first, the host is killed and
     /// <see cref="HostTimeoutException"/> is thrown: a mutant that loops forever ignores cancellation.
     /// </summary>
-    public async Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, CancellationToken cancellationToken)
+    public Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, CancellationToken cancellationToken) =>
+        RunAsync(testIds, stopAtFirstFailure, timeout, loopWatch: null, cancellationToken);
+
+    /// <summary>As above; a run that is still going when <paramref name="loopWatch"/> says so is watched for an endless loop.</summary>
+    internal async Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, LoopWatch? loopWatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -94,7 +98,18 @@ public abstract class TestHost : IAsyncDisposable
             Task run = SendRunAsync(current, testIds, stopAtFirstFailure, cancellationToken);
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task limit = Task.Delay(timeout, timer.Token);
-            Task finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
+            Task finished;
+            if (loopWatch is { } loops && loops.After < timeout)
+            {
+                Task late = Task.Delay(loops.After, timer.Token);
+                finished = await Task.WhenAny(run, failed, late).ConfigureAwait(false);
+                if (finished == late && late.IsCompletedSuccessfully)
+                {
+                    Page.StartWatching(loops.HitLimits);
+                }
+            }
+
+            finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
             while (finished == limit && limit.IsCompletedSuccessfully && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
             {
                 limit = Task.Delay(extra, timer.Token);
@@ -131,6 +146,11 @@ public abstract class TestHost : IAsyncDisposable
             Gate.Release();
         }
     }
+
+    /// <summary>When to look for an endless loop that does not hold the active mutant, and how many hits make one.</summary>
+    /// <param name="After">How long the run may take before.</param>
+    /// <param name="HitLimits">How often each mutant's code may run after that, by mutant id.</param>
+    internal readonly record struct LoopWatch(TimeSpan After, IReadOnlyList<int> HitLimits);
 
     /// <summary>
     /// How much longer a run at its time limit may go on; zero or less when it is over. A run whose tests still finish is slow
