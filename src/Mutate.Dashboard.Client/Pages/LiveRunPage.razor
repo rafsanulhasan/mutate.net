@@ -18,8 +18,8 @@
         <p><a href="@Links.Report(view.Run.Project, view.Run.Version, view.Run.Module)">Open the report</a></p>
     }
     <p class="tabs">
-        <button type="button" class="@(_survivors ? null : "on")" @onclick="() => _survivors = false">Latest results</button>
-        <button type="button" class="@(_survivors ? "on" : null)" @onclick="() => _survivors = true">Survivors</button>
+        <button type="button" disabled="@(!RendererInfo.IsInteractive)" class="@(_survivors ? null : "on")" @onclick="() => _survivors = false">Latest results</button>
+        <button type="button" disabled="@(!RendererInfo.IsInteractive)" class="@(_survivors ? "on" : null)" @onclick="() => _survivors = true">Survivors</button>
         <span class="muted">mutate.net @view.Run.ToolVersion, started @Links.Time(view.Run.StartedAt)</span>
     </p>
     LiveResult[] shown = [.. Newest().Where(r => !_survivors || r.Status == nameof(MutantStatus.Survived)).Take(Shown)];

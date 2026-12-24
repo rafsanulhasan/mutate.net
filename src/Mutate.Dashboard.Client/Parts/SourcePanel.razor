@@ -63,22 +63,24 @@
     else
     {
         <form class="actions" @onsubmit="() => ActAsync(ProjectAction.Check)" @onsubmit:preventDefault>
+            <fieldset class="whole" disabled="@(_busy || !RendererInfo.IsInteractive)">
             <label>Key <input type="password" autocomplete="current-password" @bind="Key.Value" @bind:event="oninput"></label>
-            <button type="submit" disabled="@_busy">Check now</button>
+            <button type="submit">Check now</button>
             @if (Dashboard.CanRun)
             {
-                <button type="button" disabled="@_busy" @onclick="() => ActAsync(ProjectAction.Run)">Run mutation tests</button>
+                <button type="button" @onclick="() => ActAsync(ProjectAction.Run)">Run mutation tests</button>
             }
             @if (_removing)
             {
-                <button type="button" class="danger" disabled="@_busy" @onclick="() => ActAsync(ProjectAction.Remove)">Remove, keep its reports</button>
-                <button type="button" class="danger" disabled="@_busy" @onclick="() => ActAsync(ProjectAction.RemoveWithReports)">Remove with its reports</button>
+                <button type="button" class="danger" @onclick="() => ActAsync(ProjectAction.Remove)">Remove, keep its reports</button>
+                <button type="button" class="danger" @onclick="() => ActAsync(ProjectAction.RemoveWithReports)">Remove with its reports</button>
                 <button type="button" @onclick="() => _removing = false">Cancel</button>
             }
             else
             {
                 <button type="button" @onclick="() => _removing = true">Remove…</button>
             }
+            </fieldset>
         </form>
     }
     @if (_problem is not null)

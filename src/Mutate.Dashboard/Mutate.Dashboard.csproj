@@ -41,5 +41,6 @@
   </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
+    <InternalsVisibleTo Include="Mutate.Dashboard.BrowserTests" />
   </ItemGroup>
 </Project>

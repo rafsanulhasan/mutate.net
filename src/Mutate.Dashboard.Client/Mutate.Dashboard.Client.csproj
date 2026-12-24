@@ -24,5 +24,6 @@
     <TrimmerRootAssembly Include="Mutate.Core" />
     <InternalsVisibleTo Include="mutate-dashboard" />
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
+    <InternalsVisibleTo Include="Mutate.Dashboard.BrowserTests" />
   </ItemGroup>
 </Project>

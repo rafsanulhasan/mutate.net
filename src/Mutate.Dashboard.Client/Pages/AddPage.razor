@@ -7,6 +7,8 @@
 <h1 tabindex="-1">Add a project</h1>
 <p class="muted">The dashboard looks in it for reports (<code>mutate-report.json</code>), now and every few minutes, and shows them. It changes nothing in a folder; of a repository it keeps a copy.</p>
 <form class="add" @onsubmit="AddAsync" @onsubmit:preventDefault>
+    @* The page is there before it can do anything: what is typed until then would be lost. *@
+    <fieldset class="whole" disabled="@(_busy || !RendererInfo.IsInteractive)">
     <fieldset>
         <legend>Where is it?</legend>
         <label class="choice"><input type="radio" name="kind" checked="@_repository" @onchange="() => _repository = true"> A git repository</label>
@@ -32,7 +34,8 @@
     {
         <p class="problem" role="alert">@_problem</p>
     }
-    <button type="submit" disabled="@_busy">Add project</button>
+    <button type="submit">Add project</button>
+    </fieldset>
 </form>
 @code {
     private bool _repository = true;

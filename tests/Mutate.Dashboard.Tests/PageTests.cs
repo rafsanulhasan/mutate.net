@@ -21,6 +21,7 @@ public sealed class PageTests : BunitContext
         Services.AddSingleton<ILiveFeed>(_data);
         Services.AddScoped<AdminKey>();
         AddBunitPersistentComponentState();
+        SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
 
     private static LiveRunView Run(LiveState state = LiveState.Running, int done = 1, int? exitCode = null, string project = "app") =>

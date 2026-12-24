@@ -28,6 +28,7 @@
     <Project Path="tests/Mutate.Python.Tests/Mutate.Python.Tests.csproj" />
     <Project Path="tests/Mutate.FSharp.Tests/Mutate.FSharp.Tests.csproj" />
     <Project Path="tests/Mutate.Dashboard.Tests/Mutate.Dashboard.Tests.csproj" />
+    <Project Path="tests/Mutate.Dashboard.BrowserTests/Mutate.Dashboard.BrowserTests.csproj" />
   </Folder>
   <Folder Name="/solution/">
     <File Path="Directory.Build.props" />
