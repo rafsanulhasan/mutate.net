@@ -89,6 +89,9 @@ public sealed class MtpTestRunnerOptions
     /// </summary>
     public bool HitCountsVary { get; init; }
 
+    /// <summary>Compiles the sandbox's assemblies ahead of time, so that test processes start faster; null leaves them as they are.</summary>
+    public Precompiler? Precompiler { get; init; }
+
     /// <summary>Records the sandbox copy, host start-ups and stops, discovery and coverage requests; null records nothing.</summary>
     public RunTimings? Timings { get; init; }
 }
@@ -788,6 +791,17 @@ public sealed class MtpTestRunner : ITestRunner
             if (!_vsTest && XunitClassSelection.Enable(Path.GetDirectoryName(_sandboxApplication)!))
             {
                 _classes = new XunitClassSelection();
+            }
+
+            if (_options.Precompiler is { } precompiler)
+            {
+                int count;
+                using (_options.Timings?.Measure("precompile"))
+                {
+                    count = precompiler.Compile(_sandboxApplication);
+                }
+
+                _options.Timings?.Note("precompile", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} assemblies"));
             }
 
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));

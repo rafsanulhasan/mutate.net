@@ -467,6 +467,7 @@ internal static class SolutionRun
                 TestFilter = testFilter,
                 PropertySeed = context.Options.PropertySeed,
                 HitCountsVary = mutated.Any(t => t.ThreadedTests || t.BrowserTests),
+                Precompiler = context.Options.Precompiler,
                 PlaywrightTimeout = context.Options.PlaywrightTimeout,
                 PlaywrightTimeoutSet = CliApp.PlaywrightTimeoutPrinter(steps, application, context.Options.PlaywrightTimeout),
                 PropertyInputsFixed = CliApp.PropertyInputsPrinter(steps, application, context.Options.PropertySeed),

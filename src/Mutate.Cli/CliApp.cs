@@ -268,6 +268,10 @@ public static class CliApp
                                         C#, F#: how long Playwright waits by default for an element or a page
                                         (default: 5000; 0: its own 30000), so that a killed mutant does not take
                                         half a minute. A time the tests set themselves still applies.
+              --no-precompile           C#, F#: don't compile the tests ahead of time. By default their copy is compiled
+                                        to machine code once, so that each new test process starts faster; the first
+                                        run fetches the compiler, a NuGet package of 26 MB, and goes on without it
+                                        when that fails.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -1060,7 +1064,7 @@ public static class CliApp
                         ProjectDirectory = projectDirectory,
                         Concurrency = Math.Max(schedulerOptions.Concurrency, schedulerOptions.MaxConcurrency ?? 1),
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, runOptions.PlaywrightTimeout, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1272,6 +1276,9 @@ public static class CliApp
 
         /// <summary>How long Playwright waits by default in the tests; null leaves its own 30 seconds.</summary>
         internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
+
+        /// <summary>Compiles .NET tests ahead of time; null with <c>--no-precompile</c>.</summary>
+        internal Precompiler? Precompiler { get; init; }
 
         /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
         internal bool TimeoutGiven { get; init; }
@@ -1528,6 +1535,7 @@ public static class CliApp
         return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed, architectureTests)
         {
             PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
+            Precompiler = commandLine.Has("--no-precompile") || config.Precompile == false ? null : new Precompiler(),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
             Live = live,
         };
@@ -1874,7 +1882,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, TimeSpan? playwrightTimeout, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -1896,6 +1904,7 @@ public static class CliApp
                 TestFilter = testFilter,
                 PropertySeed = propertySeed,
                 HitCountsVary = hitCountsVary,
+                Precompiler = precompiler,
                 PlaywrightTimeout = playwrightTimeout,
                 PlaywrightTimeoutSet = PlaywrightTimeoutPrinter(steps, testApplications[i], playwrightTimeout),
                 PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),
