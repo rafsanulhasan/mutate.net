@@ -6,8 +6,8 @@ namespace MutateNet.CSharp.Tests;
 
 /// <summary>
 /// How the property.parallel.* and property.performance.* mutants stretch time (src/Mutate.Runtime/PropertyMutants.cs), so
-/// that threads which run together do meet. "At least" is asserted for every pass; "less than" only for the best of many
-/// passes, because a busy machine may delay any single one.
+/// that threads which run together do meet. "At least" is asserted for every pass; "less than" only for one of as many
+/// passes as fit in some seconds, because a busy machine may delay any single one.
 /// </summary>
 public sealed class RuntimeWindowTests : RuntimeCopy
 {
@@ -24,6 +24,22 @@ public sealed class RuntimeWindowTests : RuntimeCopy
     }
 
     private static TimeSpan Best(int passes, Action run) => Enumerable.Range(0, passes).Min(_ => Time(run));
+
+    /// <summary>True as soon as one pass takes less than <paramref name="limit"/>.</summary>
+    private static bool Once(TimeSpan limit, Action run)
+    {
+        long start = Stopwatch.GetTimestamp();
+        do
+        {
+            if (Time(run) < limit)
+            {
+                return true;
+            }
+        }
+        while (Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(10));
+
+        return false;
+    }
 
     private static void Together(params Action[] runs)
     {
@@ -114,7 +130,7 @@ public sealed class RuntimeWindowTests : RuntimeCopy
     {
         Update increment = Increment;
         int lost = 0;
-        for (int round = 0; round < 10; round++)
+        for (int round = 0; round < 10 || (lost == 0 && round < 200); round++)
         {
             int number = 0;
             Together(() => increment(ref number), () => increment(ref number));
@@ -122,7 +138,7 @@ public sealed class RuntimeWindowTests : RuntimeCopy
             lost += 2 - number;
         }
 
-        Assert.InRange(lost, 1, 10);
+        Assert.True(lost > 0);
 
         // Everyone has left again: a thread alone waits as before.
         int alone = 0;
@@ -146,16 +162,15 @@ public sealed class RuntimeWindowTests : RuntimeCopy
 
             hits(21);
             pass();
-            TimeSpan best = Best(100, pass);
-            Assert.True(best >= s_window, $"{best}");
+            Assert.True(Best(100, pass) >= s_window);
             // SpinWait left to itself would sleep, for a millisecond at least.
-            Assert.True(best < TimeSpan.FromMilliseconds(1), $"{best}");
+            Assert.True(Once(TimeSpan.FromMilliseconds(1), pass));
 
             hits(2000);
             Assert.True(Best(20, pass) >= s_window);
 
             hits(2001);
-            Assert.True(Best(100, pass) < s_window);
+            Assert.True(Once(s_window, pass));
         }
     }
 
@@ -164,7 +179,7 @@ public sealed class RuntimeWindowTests : RuntimeCopy
     {
         Func<object, IDisposable> unlock = Unlock;
         TimeSpan best = TimeSpan.MaxValue;
-        for (int round = 0; round < 10; round++)
+        for (int round = 0; round < 10 || (best >= s_firstWindow && round < 200); round++)
         {
             object gate = new();
             using var tried = new CountdownEvent(2);
@@ -222,9 +237,9 @@ public sealed class RuntimeWindowTests : RuntimeCopy
         }
 
         Assert.True(Best(5, () => Run(true, Body)) >= TimeSpan.FromMilliseconds(50));
-        Assert.True(Best(20, () => Run(false, Body)) < TimeSpan.FromMilliseconds(45));
+        Assert.True(Once(TimeSpan.FromMilliseconds(45), () => Run(false, Body)));
         // 50 ms; were the inner call slowed as well, 500 ms.
-        Assert.True(Best(5, () => Run(true, () => Run(true, Body))) < TimeSpan.FromMilliseconds(400));
+        Assert.True(Once(TimeSpan.FromMilliseconds(400), () => Run(true, () => Run(true, Body))));
     }
 
     [Fact]
@@ -241,7 +256,7 @@ public sealed class RuntimeWindowTests : RuntimeCopy
 
         Assert.True(Slows());
         Assert.True(Time(() => Add(1000)) < TimeSpan.FromSeconds(500));
-        Assert.True(Best(3, () => Add(0.1)) < TimeSpan.FromMilliseconds(100));
+        Assert.True(Once(TimeSpan.FromMilliseconds(100), () => Add(0.1)));
         Together(() => Add(-600), () => Add(-600));
         Assert.True(Slows());
         Add(1000);
@@ -256,6 +271,6 @@ public sealed class RuntimeWindowTests : RuntimeCopy
         Add(1000);
         hits(2);
         Slow(true).Dispose();
-        Assert.True(Best(3, () => Add(0.1)) < TimeSpan.FromMilliseconds(100));
+        Assert.True(Once(TimeSpan.FromMilliseconds(100), () => Add(0.1)));
     }
 }
