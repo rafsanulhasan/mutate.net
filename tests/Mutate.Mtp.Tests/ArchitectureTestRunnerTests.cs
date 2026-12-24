@@ -299,9 +299,19 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
     {
         using var together = new Barrier(3);
         bool wait = false;
-        var platforms = new FakePlatforms(new FakeTest("a", Runs: _ =>
+        var inUse = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+        using var stop = new CancellationTokenSource();
+        int shared = 0;
+        var platforms = new FakePlatforms(new FakeTest("a", Runs: host =>
         {
-            Assert.True(!wait || together.SignalAndWait(TimeSpan.FromSeconds(30)));
+            if (!inUse.TryAdd(host.TestApplication, true))
+            {
+                Interlocked.Increment(ref shared);
+                stop.Cancel();
+            }
+
+            Assert.True(!wait || together.SignalAndWait(TimeSpan.FromSeconds(30), stop.Token));
+            inUse.TryRemove(host.TestApplication, out _);
             return TestOutcome.Passed;
         }) { Discovered = new DiscoveredTest("a", "rule") });
         await using ArchitectureTestRunner runner = NewRunner(platforms, concurrency: 3);
@@ -315,7 +325,9 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
             start.SignalAndWait(Token);
             return runner.RunMutantAsync(0, ["a"], s_long, freshHost: false, Token);
         }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap())];
-        MutantRunResult[] results = await Task.WhenAll(runs).WaitAsync(TimeSpan.FromMinutes(1), Token);
+        await Task.WhenAny(Task.WhenAll(runs), Task.Delay(Timeout.Infinite, stop.Token)).WaitAsync(TimeSpan.FromMinutes(1), Token);
+        Assert.Equal(0, shared);
+        MutantRunResult[] results = await Task.WhenAll(runs);
 
         Assert.All(results, r => Assert.Equal(MutantStatus.Survived, r.Status));
         Assert.Equal(["1", "2", "3"], Directory.GetDirectories(_output.Work).Select(Path.GetFileName).Order(StringComparer.Ordinal));
