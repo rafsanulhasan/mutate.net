@@ -850,6 +850,9 @@ How mutate.net compares with the other .NET mutation tools on NuGet (stryker-net
 and more) and with StrykerJS, by features, mutators and speed, and what it could adopt from them, is in
 [docs/comparison.md](docs/comparison.md).
 
+mutate.net mutates itself too: the score of every project, and each mutant that no test can kill with the reason, are in
+[docs/self-mutation.md](docs/self-mutation.md).
+
 The features of each preview, and which are done, are in [docs/release-plan.md](docs/release-plan.md).
 
 In these runs mutate.net started one test host per two logical processors: 8 on Windows here, 4 under this WSL.
