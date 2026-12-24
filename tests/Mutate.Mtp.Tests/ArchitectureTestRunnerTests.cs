@@ -297,40 +297,51 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
     [Fact]
     public async Task Runs_at_the_same_time_have_a_sandbox_each_and_a_further_one_waits_for_it()
     {
-        using var together = new Barrier(3);
-        bool wait = false;
-        var inUse = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
-        using var stop = new CancellationTokenSource();
-        int shared = 0;
-        var platforms = new FakePlatforms(new FakeTest("a", Runs: host =>
+        // Two runs could only get the same sandbox when they ask in the same moment, so there are several rounds.
+        for (int round = 0; round < 10; round++)
         {
-            if (!inUse.TryAdd(host.TestApplication, true))
+            using var together = new Barrier(3);
+            using var stop = new CancellationTokenSource();
+            bool wait = false;
+            var inUse = new System.Collections.Concurrent.ConcurrentDictionary<string, bool>();
+            int shared = 0;
+            var platforms = new FakePlatforms(new FakeTest("a", Runs: host =>
             {
-                Interlocked.Increment(ref shared);
-                stop.Cancel();
+                if (!inUse.TryAdd(host.TestApplication, true))
+                {
+                    Interlocked.Increment(ref shared);
+                    stop.Cancel();
+                }
+
+                Assert.True(!wait || together.SignalAndWait(TimeSpan.FromSeconds(30), stop.Token));
+                inUse.TryRemove(host.TestApplication, out _);
+                return TestOutcome.Passed;
+            }) { Discovered = new DiscoveredTest("a", "rule") });
+            await using ArchitectureTestRunner runner = NewRunner(platforms, concurrency: 3);
+            await runner.RunCoveragePassAsync(Token);
+            wait = true;
+
+            // Threads of their own that spin to a common start: waking them one after another would keep them apart.
+            int ready = 0;
+            Task<MutantRunResult>[] runs = [.. Enumerable.Range(0, 6).Select(_ => Task.Factory.StartNew(() =>
+            {
+                Interlocked.Increment(ref ready);
+                SpinWait.SpinUntil(() => Volatile.Read(ref ready) == 6);
+                return runner.RunMutantAsync(0, ["a"], s_long, freshHost: false, Token);
+            }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap())];
+            foreach (Task run in runs)
+            {
+                // The others would wait for one that failed.
+                _ = run.ContinueWith(_ => stop.Cancel(), CancellationToken.None, TaskContinuationOptions.NotOnRanToCompletion, TaskScheduler.Default);
             }
 
-            Assert.True(!wait || together.SignalAndWait(TimeSpan.FromSeconds(30), stop.Token));
-            inUse.TryRemove(host.TestApplication, out _);
-            return TestOutcome.Passed;
-        }) { Discovered = new DiscoveredTest("a", "rule") });
-        await using ArchitectureTestRunner runner = NewRunner(platforms, concurrency: 3);
-        await runner.RunCoveragePassAsync(Token);
-        wait = true;
+            await Task.WhenAny(Task.WhenAll(runs), Task.Delay(Timeout.Infinite, stop.Token)).WaitAsync(TimeSpan.FromMinutes(1), Token);
+            Assert.Equal(0, shared);
+            MutantRunResult[] results = await Task.WhenAll(runs);
 
-        // Threads of their own that start together, so that they number their sandboxes at the same moment.
-        using var start = new Barrier(6);
-        Task<MutantRunResult>[] runs = [.. Enumerable.Range(0, 6).Select(_ => Task.Factory.StartNew(() =>
-        {
-            start.SignalAndWait(Token);
-            return runner.RunMutantAsync(0, ["a"], s_long, freshHost: false, Token);
-        }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap())];
-        await Task.WhenAny(Task.WhenAll(runs), Task.Delay(Timeout.Infinite, stop.Token)).WaitAsync(TimeSpan.FromMinutes(1), Token);
-        Assert.Equal(0, shared);
-        MutantRunResult[] results = await Task.WhenAll(runs);
-
-        Assert.All(results, r => Assert.Equal(MutantStatus.Survived, r.Status));
-        Assert.Equal(["1", "2", "3"], Directory.GetDirectories(_output.Work).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+            Assert.All(results, r => Assert.Equal(MutantStatus.Survived, r.Status));
+            Assert.Equal(["1", "2", "3"], Directory.GetDirectories(_output.Work).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        }
     }
 
     [Fact]
