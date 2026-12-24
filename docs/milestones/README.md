@@ -58,7 +58,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | Sign-in to read the dashboard | Reports and live runs hold source code. Today reading them needs no key. | planned |
 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | planned |
 | `ConfigureAwait` out of the score | These mutants are shown apart, like timeouts: any test that reaches one kills it. | planned |
-| A place for feedback | Issue templates and GitHub Discussions, with a call for testers on macOS, on ARM64 and with real projects. | planned |
+| A place for feedback | Issue forms and GitHub Discussions, with a [call for testers](../../README.md#help-test-it) on macOS, on ARM64 and with real projects. | done, but Discussions are not switched on yet |
 | Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md#next-to-mutato-a-new-c-and-f-tool). | done |
 
 ## Preview 9
