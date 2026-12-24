@@ -1261,8 +1261,9 @@ public static class CliApp
                 // wait: no more than one per core.
                 ? Math.Min(most, Environment.ProcessorCount)
                 : Scheduler.MaxConcurrency,
-            // .NET's coverage pass runs on every host and tells how busy they are; the others' runs in one process.
-            AddWhenIdle = component is not ("csharp" or "fsharp"),
+            // .NET's coverage pass tells how busy its hosts are, but they were still compiling then: the mutants that follow
+            // can leave more cores idle.
+            AddWhenIdle = true,
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",

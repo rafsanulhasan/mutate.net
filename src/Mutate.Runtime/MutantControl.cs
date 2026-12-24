@@ -86,6 +86,28 @@ namespace MutateNet.Runtime.Source
             return id == Volatile.Read(ref s_active);
         }
 
+        /// <summary>
+        /// Like <see cref="Is"/>, without recording coverage: for the initializer of a static field whose reads are recorded
+        /// instead (<see cref="Read"/>), since it runs for whichever test comes first.
+        /// </summary>
+        public static bool IsUnrecorded(int id)
+        {
+            return id == Active;
+        }
+
+        /// <summary>Returns <paramref name="value"/>, a static field's; the coverage pass counts it as a hit of the field's mutants, <paramref name="first"/> to <paramref name="last"/>.</summary>
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static T Read<T>(T value, int first, int last)
+        {
+            int* page = s_page;
+            if (page != null ? Volatile.Read(ref page[2]) != 0 : s_capture)
+            {
+                HitAll(page, first, last);
+            }
+
+            return value;
+        }
+
         /// <summary>Evaluates nothing more than its argument: lets a switched value stand where a statement is required (a for incrementor).</summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         public static void Discard<T>(T value)
@@ -211,6 +233,22 @@ namespace MutateNet.Runtime.Source
             }
 
             return result;
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void HitAll(int* page, int first, int last)
+        {
+            for (int id = first; id <= last; id++)
+            {
+                if (page != null)
+                {
+                    HitPage(page, id);
+                }
+                else
+                {
+                    Hit(id);
+                }
+            }
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

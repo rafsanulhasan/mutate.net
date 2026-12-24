@@ -23,6 +23,9 @@ public abstract class TestHost : IAsyncDisposable
     /// <summary>The test application this host runs.</summary>
     public string TestApplication { get; }
 
+    /// <summary>Limits each request to the classes of its tests; null when the test framework cannot do that.</summary>
+    internal XunitClassSelection? Classes { get; set; }
+
     /// <summary>The host's process id.</summary>
     public abstract int ProcessId { get; }
 

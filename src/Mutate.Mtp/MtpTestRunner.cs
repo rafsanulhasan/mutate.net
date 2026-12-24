@@ -118,6 +118,8 @@ public sealed class MtpTestRunner : ITestRunner
     private volatile bool _mtpStarted;
     // VSTest runs a test by its whole test case, not its id: what the first host discovered, for every host.
     private readonly ConcurrentDictionary<string, JsonElement> _vsTestCases = new(StringComparer.Ordinal);
+    // xUnit v3 only: the classes of the tests, for every host.
+    private XunitClassSelection? _classes;
     private int _nextPage;
     private int _starting;
     private int _coverageRequests;
@@ -209,6 +211,7 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         Tests = discovered.ToDictionary(t => t.Id, StringComparer.Ordinal);
+        _classes?.Learn(discovered);
         DiscoveredTest[] selected = _options.TestFilter is { } filter
             ? [.. discovered.Where(t => filter.Matches(t.ToTestInfo()))]
             : [.. discovered];
@@ -301,7 +304,16 @@ public sealed class MtpTestRunner : ITestRunner
         host.Page.StartCoverage();
         TimeSpan timeout = BatchTimeout(_options.CoverageTimeout, batch.Length);
         Interlocked.Increment(ref _coverageRequests);
-        HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+        string[] ids = [.. batch.Select(t => t.Id)];
+        HostRunResult run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+        if (_classes is { } classes && run.Tests.Count < ids.Length && classes.ClassesOf(ids).Length > 0)
+        {
+            // A test that is not found in the class it named: from now on it is looked for everywhere.
+            classes.Forget(ids.Except(run.Tests.Select(t => t.Id)));
+            host.Page.StartCoverage();
+            run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+        }
+
         _options.Timings?.Add("coverage request", run.Elapsed);
         int[] hits = host.Page.StopCoverage();
         int[] counts = Counts(host.Page, hits);
@@ -331,7 +343,7 @@ public sealed class MtpTestRunner : ITestRunner
         HostRunResult again;
         try
         {
-            again = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+            again = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
         {
@@ -431,9 +443,11 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>One try at a mutant; null when it was killed in a warm host that fails the same test without it.</summary>
     private async Task<MutantRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
-        // A fresh host still takes a pool slot, so at most Concurrency test processes run at once.
-        TestHost pooled = await RentAsync(cancellationToken).ConfigureAwait(false);
-        TestHost host = pooled;
+        // A fresh host still takes a pool slot, so at most Concurrency test processes run at once. Without an idle host in it the slot
+        // stays empty: a warm host that only waits is not worth its start.
+        TestHost? pooled = await RentAsync(startWhenNoneIdle: !freshHost, cancellationToken).ConfigureAwait(false);
+        TestHost? started = null;
+        TestHost host = pooled!;
         bool keep = true;
         try
         {
@@ -441,7 +455,7 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 try
                 {
-                    host = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken).ConfigureAwait(false);
+                    host = started = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken).ConfigureAwait(false);
                 }
                 catch (HostFailedException)
                 {
@@ -511,15 +525,22 @@ public sealed class MtpTestRunner : ITestRunner
         }
         finally
         {
-            if (!ReferenceEquals(host, pooled))
+            if (started is not null)
             {
                 using (_options.Timings?.Measure("host stop"))
                 {
-                    await host.DisposeAsync().ConfigureAwait(false);
+                    await started.DisposeAsync().ConfigureAwait(false);
                 }
             }
 
-            await ReturnAsync(pooled, keep).ConfigureAwait(false);
+            if (pooled is not null)
+            {
+                await ReturnAsync(pooled, keep).ConfigureAwait(false);
+            }
+            else
+            {
+                ReturnSlot();
+            }
         }
     }
 
@@ -560,7 +581,25 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
-    private async Task<TestHost> RentAsync(CancellationToken cancellationToken)
+    private async Task<TestHost> RentAsync(CancellationToken cancellationToken) =>
+        (await RentAsync(startWhenNoneIdle: true, cancellationToken).ConfigureAwait(false))!;
+
+    /// <summary>Gives up a slot that <see cref="RentAsync(bool, CancellationToken)"/> returned without a host.</summary>
+    private void ReturnSlot()
+    {
+        lock (_lock)
+        {
+            _starting--;
+        }
+
+        _idle.Writer.TryWrite(null);
+    }
+
+    /// <summary>
+    /// An idle host, or a new one while the pool may grow, or the next one returned. Without <paramref name="startWhenNoneIdle"/>,
+    /// null in place of the new one: the caller has the slot and gives it back with <see cref="ReturnSlot"/>.
+    /// </summary>
+    private async Task<TestHost?> RentAsync(bool startWhenNoneIdle, CancellationToken cancellationToken)
     {
         while (_idle.Reader.TryRead(out TestHost? idle))
         {
@@ -580,6 +619,11 @@ public sealed class MtpTestRunner : ITestRunner
                 {
                     _starting++;
                 }
+            }
+
+            if (start && !startWhenNoneIdle)
+            {
+                return null;
             }
 
             if (start)
@@ -655,6 +699,7 @@ public sealed class MtpTestRunner : ITestRunner
                 host = await StartPlatformHostAsync(application, page, cancellationToken).ConfigureAwait(false);
             }
 
+            host.Classes = _classes;
             if (track)
             {
                 lock (_lock)
@@ -740,6 +785,11 @@ public sealed class MtpTestRunner : ITestRunner
             }
 
             _vsTest = _platforms.IsVsTestProject(_sandboxApplication);
+            if (!_vsTest && XunitClassSelection.Enable(Path.GetDirectoryName(_sandboxApplication)!))
+            {
+                _classes = new XunitClassSelection();
+            }
+
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;
         }
