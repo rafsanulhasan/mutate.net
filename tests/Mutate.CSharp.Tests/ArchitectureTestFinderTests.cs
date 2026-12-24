@@ -14,7 +14,8 @@ public sealed class ArchitectureTestFinderTests : IDisposable
 
     private string Emit(string assembly, string source, params string[] references)
     {
-        CSharpCompilation compilation = TestCompiler.Compile("class Empty;").RemoveAllSyntaxTrees().WithAssemblyName(assembly)
+        // Optimized: a debug build keeps more in variables, and has async state machines that are classes.
+        CSharpCompilation compilation = TestCompiler.Compile("class Empty;", optimization: OptimizationLevel.Release).RemoveAllSyntaxTrees().WithAssemblyName(assembly)
             .AddReferences(references.Select(r => MetadataReference.CreateFromFile(r)))
             .AddSyntaxTrees(CSharpSyntaxTree.ParseText(source, cancellationToken: TestContext.Current.CancellationToken));
         string path = Path.Combine(_directory, assembly + ".dll");
@@ -50,11 +51,11 @@ public sealed class ArchitectureTestFinderTests : IDisposable
     [InlineData("class T { void Call() { Rules.Check(); } void Not() { } }", "T.Call")]
     [InlineData("class T { int Field() { return Rules.Count; } int Not() { return 1; } }", "T.Field")]
     [InlineData("class T { bool Load(object o) { return o is Rule; } bool Not(object o) { return o is string; } }", "T.Load")]
-    [InlineData("class T { void Local() { List<Rule[]> r = null; } void Not() { List<int[]> r = null; } }", "T.Local")]
+    [InlineData("class T { void Local() { List<Rule[]> r = null; Take(ref r); } void Not() { List<int[]> r = null; Take(ref r); } static void Take<A>(ref A a) { } }", "T.Local")]
     [InlineData("class T { void Pair(Dictionary<Rule, Rule> r) { } void Not(Dictionary<int, int> r) { } }", "T.Pair")]
     [InlineData("class T { void Generic(Rule<int> r) { } void Method<A>(A r) { } }", "T.Generic")]
     [InlineData("class T { void Result() { Own.Make(); } void Not() { Own.Other(); } } class Own { public static Rule Make() => null; public static int Other() { return 1; } }", "T.Result")]
-    [InlineData("class T { void Read() { var x = Own.Kept; } void Not() { var x = Own.Other; } } class Own { public static Rule Kept; public static int Other; }", "T.Read")]
+    [InlineData("class T { object Read() => Own.Kept; void Not() { var x = Own.Other; } } class Own { public static Rule Kept; public static int Other; }", "T.Read")]
     // Through other methods, however far away, but not through one that only has the same name or the same number of parameters.
     [InlineData("class T { void One() { Two(); } void Two() { Three(); } void Three() { Rules.Check(); } void Four() { Three(); } void Not() { } }", "T.Four T.One T.Three T.Two")]
     [InlineData("class T { void One() { H.Do(1); } void Two() { H.Do(); } void Three() { H.Be(); } } class H { public static void Do() { Rules.Check(); } public static void Do(int a) { } public static void Be() { } }", "H.Do T.Two")]
@@ -63,10 +64,10 @@ public sealed class ArchitectureTestFinderTests : IDisposable
     [InlineData("abstract class T { public abstract void Shape(); void Uses() { Rules.Check(); } }", "T.Uses")]
     // Constructors: every test of the class runs one, a caller only the one it calls.
     [InlineData("class T { T() { Rules.Check(); } void A() { } void B() { } } class Other { void C() { } }", "T.A T.B")]
-    [InlineData("class Base { public void Kept() { } } class T : Base { T() { Rules.Check(); } }", "T.Kept")]
+    [InlineData("class Base { public void Kept() { } } class T : Base { T() { Rules.Check(); } void Own() { } }", "T.Kept T.Own")]
     [InlineData("class Base { public Base() { Rules.Check(); } } class T : Base { void A() { } }", "T.A")]
     [InlineData("class T { void One() { new H(); } void Two() { new H(1); } } class H { public H() { Rules.Check(); } public H(int a) { } }", "T.One")]
-    [InlineData("class T { void One(H h) { h.Do(); } void Two(H h) { } void Three() { H h = null; } void Four() { var t = typeof(H); } void Five() { Get(); } static H Get() { return null; } void Six() { var h = s_h; } static H s_h; } class H { public H() { Rules.Check(); } public void Do() { } }", "H.Do T.One")]
+    [InlineData("class T { void One(H h) { h.Do(); } void Two(H h) { } void Three(object o) { var h = o as H; if (h != null) System.Console.Write(h); System.Console.Write(h); } void Four() { var t = typeof(H); } void Five() { Get(); } static H Get() { return null; } void Six() { var h = s_h; } static H s_h; } class H { public H() { Rules.Check(); } public void Do() { } }", "H.Do T.One")]
     [InlineData("class T { T(H h) { } void A() { } } class H { H() { Rules.Check(); } }", "T.A")]
     [InlineData("class T { T(H h) { } void A() { } } class H { void Do() { Rules.Check(); } }", "H.Do")]
     [InlineData("class T { void A() { new H(null); } } class H { public H(H other) { } H() { Rules.Check(); } }", "")]
@@ -77,6 +78,7 @@ public sealed class ArchitectureTestFinderTests : IDisposable
     // The closure and the iterator the compiler makes.
     [InlineData("class T { void Lambda() { int n = 1; System.Action a = () => { n++; Rules.Check(); }; } void Not() { int n = 1; System.Action a = () => n++; } }", "T.Lambda")]
     [InlineData("class T { IEnumerable<int> Many() { yield return 1; Rules.Check(); } IEnumerable<int> Not() { yield return 1; } }", "T.Many")]
+    [InlineData("class T { async System.Threading.Tasks.Task Later() { await System.Threading.Tasks.Task.Yield(); Rules.Check(); } async System.Threading.Tasks.Task Not() { await System.Threading.Tasks.Task.Yield(); } }", "T.Later")]
     public void Only_methods_that_run_library_code_are_found(string source, string expected) => Assert.Equal(expected, Found(source));
 
     [Theory]

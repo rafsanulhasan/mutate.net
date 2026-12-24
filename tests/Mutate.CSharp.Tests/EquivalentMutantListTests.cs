@@ -38,6 +38,7 @@ public sealed class EquivalentMutantListTests
                 sb < 128, sb < 127, sb > -129, sb > -128, b < 256, b <= 255, b > -1, b >= 0, s < 32768, s < 32767, s > -32769, s >= -32768, us < 65536, us < 65535, us > -1, us > 0,
                 c < 65536, c < 65535, c > -1, c > 0, i < 2147483648L, i < 2147483647L, i > -2147483649L, i > -2147483648L, u < 4294967296L, u < 4294967295L, u > -1, u > 0,
                 l < 9223372036854775807L, l > 1, ul < 18446744073709551615UL, ul > 0, f < 1e30, d < 300, m < 1M, 300 > b, 255 > b, -1 < b, b < 300.0, b < 300M, money < 300, i < i, 1 < 2, n < 9223372036854775807L, b < 300U, b < 'Ā', s < (ushort)40000,
+                300 > (byte)2, l > -9223372036854775808L, l >= long.MaxValue,
             ];
         }
         """,
@@ -100,6 +101,7 @@ public sealed class EquivalentMutantListTests
         32 unreachable-boundary rel.lt-to-le: b < 300U => b <= 300U
         32 unreachable-boundary rel.lt-to-le: b < 'Ā' => b <= 'Ā'
         32 unreachable-boundary rel.lt-to-le: s < (ushort)40000 => s <= (ushort)40000
+        33 constant-value rel.gt-to-ge: 300 > (byte)2 => 300 >= (byte)2
         """);
 
     [Fact]
@@ -128,6 +130,7 @@ public sealed class EquivalentMutantListTests
                 new[] { a }.OrderBy(x => x), new[] { a }.OrderByDescending(x => x), new[] { a }.Order(), new[] { a }.OrderDescending(), new int[] { a }.First(), new int[] { a, b }.First(), new int[1].First(), (new[] { a }).First(),
                 new[] { a, b }.First(), new[] { a }.Skip(1), new[] { a }.Any(x => x > 0), new List<int> { a }.First(), xs.First(), new[] { a }.First(x => x > 0), new int[][] { xs }.First(), Enumerable.First(new[] { a }), new[] { a }.Single(), new[] { a }.AsQueryable().First(),
                 ((IEnumerable<int>)[a]).First(),
+                Enumerable.OrderBy(xs, x => x).Count(),
             ];
 
             public static object[] Ordered(int[] xs, List<string> s, List<object> o, List<Color> colors, List<int?> maybe, List<object?> no, IQueryable<int> q, Item[] items) =>
@@ -178,29 +181,30 @@ public sealed class EquivalentMutantListTests
         21 single-element-linq linq.first-to-last: new int[] { a }.First() => new int[] { a }.Last()
         21 single-element-linq linq.first-to-last: (new[] { a }).First() => (new[] { a } ).Last()
         22 single-element-linq linq.first-to-last: new[] { a }.First(x => x > 0) => new[] { a }.Last(x => x > 0)
-        28 order-then-count linq.orderby-to-orderbydescending: xs.OrderBy(x => x) => xs.OrderByDescending(x => x)
-        28 order-then-count linq.orderby-to-orderbydescending: xs.OrderBy(x => x) => xs.OrderByDescending(x => x)
-        28 order-then-count linq.orderby-to-orderbydescending: xs.OrderBy(x => x) => xs.OrderByDescending(x => x)
-        28 order-then-count linq.orderbydescending-to-orderby: xs.OrderByDescending(x => x) => xs.OrderBy(x => x)
-        28 order-then-count linq.order-to-orderdescending: xs.Order() => xs.OrderDescending()
-        28 order-then-count linq.orderdescending-to-order: xs.OrderDescending() => xs.Order()
-        28 order-then-count linq.orderby-to-orderbydescending: s.OrderBy(x => x.Length) => s.OrderByDescending(x => x.Length)
-        28 order-then-count linq.orderby-to-orderbydescending: s.OrderBy(x => x) => s.OrderByDescending(x => x)
-        29 order-then-count linq.orderby-to-orderbydescending: colors.OrderBy(x => x) => colors.OrderByDescending(x => x)
-        29 order-then-count linq.orderby-to-orderbydescending: maybe.OrderBy(x => x) => maybe.OrderByDescending(x => x)
-        30 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Date) => items.OrderByDescending(x => x.Date)
-        30 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Flag) => items.OrderByDescending(x => x.Flag)
-        30 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Letter) => items.OrderByDescending(x => x.Letter)
-        30 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Price) => items.OrderByDescending(x => x.Price)
-        30 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Small) => items.OrderByDescending(x => x.Small)
-        30 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Real) => items.OrderByDescending(x => x.Real)
-        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S1) => items.OrderByDescending(x => x.S1)
-        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S2) => items.OrderByDescending(x => x.S2)
-        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S3) => items.OrderByDescending(x => x.S3)
-        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S4) => items.OrderByDescending(x => x.S4)
-        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S5) => items.OrderByDescending(x => x.S5)
-        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S6) => items.OrderByDescending(x => x.S6)
-        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S7) => items.OrderByDescending(x => x.S7)
+        24 order-then-count linq.orderby-to-orderbydescending: Enumerable.OrderBy(xs, x => x) => Enumerable.OrderByDescending(xs, x => x)
+        29 order-then-count linq.orderby-to-orderbydescending: xs.OrderBy(x => x) => xs.OrderByDescending(x => x)
+        29 order-then-count linq.orderby-to-orderbydescending: xs.OrderBy(x => x) => xs.OrderByDescending(x => x)
+        29 order-then-count linq.orderby-to-orderbydescending: xs.OrderBy(x => x) => xs.OrderByDescending(x => x)
+        29 order-then-count linq.orderbydescending-to-orderby: xs.OrderByDescending(x => x) => xs.OrderBy(x => x)
+        29 order-then-count linq.order-to-orderdescending: xs.Order() => xs.OrderDescending()
+        29 order-then-count linq.orderdescending-to-order: xs.OrderDescending() => xs.Order()
+        29 order-then-count linq.orderby-to-orderbydescending: s.OrderBy(x => x.Length) => s.OrderByDescending(x => x.Length)
+        29 order-then-count linq.orderby-to-orderbydescending: s.OrderBy(x => x) => s.OrderByDescending(x => x)
+        30 order-then-count linq.orderby-to-orderbydescending: colors.OrderBy(x => x) => colors.OrderByDescending(x => x)
+        30 order-then-count linq.orderby-to-orderbydescending: maybe.OrderBy(x => x) => maybe.OrderByDescending(x => x)
+        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Date) => items.OrderByDescending(x => x.Date)
+        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Flag) => items.OrderByDescending(x => x.Flag)
+        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Letter) => items.OrderByDescending(x => x.Letter)
+        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Price) => items.OrderByDescending(x => x.Price)
+        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Small) => items.OrderByDescending(x => x.Small)
+        31 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.Real) => items.OrderByDescending(x => x.Real)
+        32 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S1) => items.OrderByDescending(x => x.S1)
+        32 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S2) => items.OrderByDescending(x => x.S2)
+        32 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S3) => items.OrderByDescending(x => x.S3)
+        32 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S4) => items.OrderByDescending(x => x.S4)
+        32 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S5) => items.OrderByDescending(x => x.S5)
+        32 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S6) => items.OrderByDescending(x => x.S6)
+        32 order-then-count linq.orderby-to-orderbydescending: items.OrderBy(x => x.S7) => items.OrderByDescending(x => x.S7)
         """);
 
     [Fact]
@@ -279,6 +283,10 @@ public sealed class EquivalentMutantListTests
                 System.Console.Write(local);
                 System.Func<bool> f = () => 6 > 5;
                 f();
+                const int Seven = 7;
+                System.Console.Write(Seven > 6);
+                System.Func<int, bool> g = Eight => { const int Nine = 9; return Nine > Seven; };
+                System.Console.Write(int.MinValue == -2147483648);
             }
         }
         """,
@@ -312,5 +320,7 @@ public sealed class EquivalentMutantListTests
         16 constant-value rel.gt-to-ge: 1 > 2 => 1 >= 2
         17 constant-value rel.gt-to-ge: 5 > 4 => 5 >= 4
         19 constant-value rel.gt-to-ge: 6 > 5 => 6 >= 5
+        22 constant-value rel.gt-to-ge: Seven > 6 => Seven >= 6
+        23 constant-value rel.gt-to-ge: Nine > Seven => Nine >= Seven
         """);
 }
