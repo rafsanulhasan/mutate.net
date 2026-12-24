@@ -22,6 +22,10 @@ public static class Badge
     public static string Color(double? score, double high, double low) =>
         score is not { } s ? Unknown : s >= high ? Good : s >= low ? Warning : Bad;
 
+    /// <summary>The style of a score on the pages, whose colours are darker than a badge's to be readable as text.</summary>
+    public static string Level(double? score, double high, double low) =>
+        score is not { } s ? "unknown" : s >= high ? "good" : s >= low ? "fair" : "poor";
+
     /// <summary>The badge text for a score: one decimal, or "unknown".</summary>
     public static string Text(double? score) =>
         score is { } s ? s.ToString("0.0", CultureInfo.InvariantCulture) + "%" : "unknown";

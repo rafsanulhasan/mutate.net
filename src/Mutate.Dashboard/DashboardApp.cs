@@ -106,7 +106,7 @@ internal static partial class DashboardApp
         builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1024 * 1024);
         builder.Services.AddRazorComponents().AddInteractiveServerComponents().AddInteractiveWebAssemblyComponents();
         // Pages that are open stay connected over a restart, and a container's own file system may be read-only.
-        builder.Services.AddDataProtection().SetApplicationName("mutate-dashboard").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(data, "keys")));
+        builder.Services.AddDataProtection().SetApplicationName("mutate-dashboard").AddKeyManagementOptions(o => o.XmlRepository = new KeyFolder(Path.Combine(data, "keys")));
 
         WebApplication app = builder.Build();
         await app.Services.GetRequiredService<IReportStore>().InitializeAsync(CancellationToken.None).ConfigureAwait(false);

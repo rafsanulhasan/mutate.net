@@ -1,10 +1,10 @@
 @{ double? score = View.Counts.ToScore() with { Pending = 0 } is var s ? s.Score : null; }
-<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Percent"><span style="width:@Percent%"></span></span>
+<span class="progress" role="progressbar" aria-label="Mutants tested" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Percent"><span style="width:@Percent%"></span></span>
 <span class="muted">
     @Text(View)@(View.ToTest > 0 ? $" · {View.Done} of {View.ToTest} mutants tested" : "")
     @if (score is not null)
     {
-        <text>· <strong style="color:@Badge.Color(score, Dashboard.High, Dashboard.Low)">@Badge.Text(score)</strong>@(View.Active ? " so far" : "")</text>
+        <text>&#32;· <strong class="score @Badge.Level(score, Dashboard.High, Dashboard.Low)">@Badge.Text(score)</strong>@(View.Active ? " so far" : "")</text>
     }
 </span>
 @code {

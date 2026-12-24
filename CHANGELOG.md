@@ -6,6 +6,19 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+### Added
+
+- The dashboard shows projects you add by a folder or by a git address (GitHub, GitLab, Bitbucket or your own server): it finds their
+  reports and keeps up with them. It can also run their mutation tests, which is off until `Runs:Enabled` is set, because a
+  run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).
+- `--dashboard-live` (`"dashboard": { "live": true }`, or `MUTATE_DASHBOARD_LIVE=1`) shows a run on the dashboard while it goes on, over
+  WebSocket or plain HTTP (`--dashboard-live-transport`). See [docs/dashboard.md](docs/dashboard.md#watch-a-run-live).
+
+### Changed
+
+- The dashboard's pages are Blazor components in the auto render mode, with a dark theme, and update by themselves. The addresses are the same;
+  the HTML report on its own is now at `/report-html/...`. The container image has `git`.
+
 ## [1.0.0-preview7] - 2026-12-24
 
 ### Added

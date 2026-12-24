@@ -16,20 +16,20 @@
     </fieldset>
     @if (_repository)
     {
-        <label>Address <input required @bind="_address" placeholder="https://github.com/owner/repo.git"><small>GitHub, GitLab, Bitbucket or your own server, over HTTPS or SSH. For a private repository, its token goes in the dashboard's settings.</small></label>
-        <label>Branch or tag <input @bind="_branch" placeholder="the default branch"></label>
+        <label>Address <input id="address" required @bind="_address" placeholder="https://github.com/owner/repo.git"><small>GitHub, GitLab, Bitbucket or your own server, over HTTPS or SSH. For a private repository, its token goes in the dashboard's settings.</small></label>
+        <label>Branch or tag <input id="branch" @bind="_branch" placeholder="the default branch"></label>
     }
     else
     {
-        <label>Folder <input required @bind="_folder" placeholder="/home/me/projects/shop or C:\Projects\Shop"></label>
+        <label>Folder <input id="folder" required @bind="_folder" placeholder="/home/me/projects/shop or C:\Projects\Shop"></label>
     }
-    <label>Name <input @bind="_name" placeholder="@(_repository ? "host/owner/repo, as uploads from CI name it" : "the folder's name")"></label>
+    <label>Name <input id="name" @bind="_name" placeholder="@(_repository ? "host/owner/repo, as uploads from CI name it" : "the folder's name")"></label>
     <details>
         <summary>More</summary>
-        <label>Only this folder inside it <input @bind="_directory" placeholder="src/Shop"><small>Where to look for reports, and where to run.</small></label>
-        <label>Run arguments <input @bind="_arguments" placeholder="--solution Shop.slnx --mutation-level Standard"><small>For <code>mutate run</code>, when the dashboard runs it.</small></label>
+        <label>Only this folder inside it <input id="directory" @bind="_directory" placeholder="src/Shop"><small>Where to look for reports, and where to run.</small></label>
+        <label>Run arguments <input id="arguments" @bind="_arguments" placeholder="--solution Shop.slnx --mutation-level Standard"><small>For <code>mutate run</code>, when the dashboard runs it.</small></label>
     </details>
-    <label>Key <input type="password" required autocomplete="current-password" @bind="Key.Value"><small>The dashboard's upload key, or its admin key if it has one.</small></label>
+    <label>Key <input id="key" type="password" required autocomplete="current-password" @bind="Key.Value"><small>The dashboard's upload key, or its admin key if it has one.</small></label>
     @if (_problem is not null)
     {
         <p class="problem" role="alert">@_problem</p>

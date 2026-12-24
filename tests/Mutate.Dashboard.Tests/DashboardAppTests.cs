@@ -44,6 +44,22 @@ public sealed class DashboardAppTests
     }
 
     [Fact]
+    public async Task The_keys_of_open_pages_are_kept_beside_the_reports()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+        Assert.Equal(200, (int)(await dashboard.GetAsync("/")).Status);
+
+        string folder = Path.Combine(Path.GetDirectoryName(dashboard.Database)!, "keys");
+        Assert.EndsWith(".xml", Assert.Single(Directory.GetFiles(folder)), StringComparison.Ordinal);
+        Assert.Single(new KeyFolder(folder).GetAllElements());
+        Assert.Empty(new KeyFolder(Path.Combine(folder, "none")).GetAllElements());
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(folder));
+        }
+    }
+
+    [Fact]
     public async Task These_are_the_addresses()
     {
         await using TestDashboard dashboard = await TestDashboard.StartAsync();

@@ -14,14 +14,15 @@ table.grid { width: 100%; border-collapse: collapse; background: var(--panel); b
 table.grid th, table.grid td { padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; }
 table.grid th { font-size: 13px; color: var(--muted); font-weight: 600; }
 table.grid tr:last-child td { border-bottom: 0; } tr.selected td { background: color-mix(in srgb, var(--link) 8%, transparent); }
-.num { text-align: right !important; font-variant-numeric: tabular-nums; } .score { font-weight: 600; }
+.num { text-align: right !important; font-variant-numeric: tabular-nums; } .score { font-weight: 600; } .score.good { color: #1a7f37; } .score.fair { color: #9a6700; } .score.poor { color: #cf222e; } .score.unknown { color: var(--muted); }
+@media (prefers-color-scheme: dark) { .score.good { color: #3fb950; } .score.fair { color: #d29922; } .score.poor { color: #ff7b72; } }
 svg.chart { width: 100%; height: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 svg.chart .grid { stroke: var(--line); } svg.chart .axis { fill: var(--muted); font-size: 11px; }
 svg.chart .threshold { stroke-dasharray: 4 4; stroke-width: 1; } svg.chart .high { stroke: #4c1; } svg.chart .low { stroke: #e05d44; }
 .legend { color: var(--muted); font-size: 13px; } .key { margin-right: 14px; } .key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
 pre.snippet, code { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 13px; }
 pre.snippet { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow-x: auto; }
-.crumbs a.on { font-weight: 600; } h1:focus { outline: none; }
+.crumbs a, .muted a, .empty a { text-decoration: underline; } .crumbs a.on { font-weight: 600; } h1:focus { outline: none; }
 .bad { color: #cf222e; } .problem { color: #cf222e; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (prefers-color-scheme: dark) { .bad, .problem { color: #ff7b72; } }
 .tag { font-size: 12px; border: 1px solid currentColor; border-radius: 10px; padding: 0 8px; white-space: nowrap; } .tag.busy { color: var(--link); }
@@ -49,4 +50,4 @@ iframe.report { display: block; width: 100%; height: calc(100vh - 130px); min-he
 main:has(> iframe.report) { max-width: none; }
 table.grid { display: table; } @media (max-width: 700px) { main { padding: 16px; } table.grid { display: block; overflow-x: auto; } }
 #blazor-error-ui { display: none; position: fixed; bottom: 0; left: 0; right: 0; padding: 10px 24px; background: #fff8c5; color: #1f2328; border-top: 1px solid #d4a72c; }
-.results .where { min-width: 180px; }
+.results .where { min-width: 180px; } .results td:nth-child(3), .results td:nth-child(4) { min-width: 200px; }

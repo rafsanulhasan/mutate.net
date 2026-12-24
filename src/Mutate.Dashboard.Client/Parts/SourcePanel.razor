@@ -64,7 +64,7 @@
     {
         <form class="actions" @onsubmit="() => ActAsync(ProjectAction.Check)" @onsubmit:preventDefault>
             <fieldset class="whole" disabled="@(_busy || !RendererInfo.IsInteractive)">
-            <label>Key <input type="password" autocomplete="current-password" @bind="Key.Value" @bind:event="oninput"></label>
+            <label>Key <input id="key" type="password" autocomplete="current-password" @bind="Key.Value" @bind:event="oninput"></label>
             <button type="submit">Check now</button>
             @if (Dashboard.CanRun)
             {
