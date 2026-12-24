@@ -17,6 +17,9 @@ public sealed class CppTestRunnerOptions
     /// <summary>A folder for the coverage files.</summary>
     public required string CoverageDirectory { get; init; }
 
+    /// <summary>Which tests to run; null for all. A test's CTest labels are its categories.</summary>
+    public TestFilter? TestFilter { get; init; }
+
     /// <summary>How many test programs run at a time in the coverage pass.</summary>
     public int Concurrency { get; init; } = Environment.ProcessorCount;
 
@@ -64,6 +67,16 @@ public sealed partial class CppTestRunner : ITestRunner
         foreach (CTest test in _options.Setup.Tests)
         {
             tests.AddRange((await SplitAsync(test, cancellationToken).ConfigureAwait(false)).Select(p => (p.Filter is null || p.Test.Name.EndsWith(p.Filter, StringComparison.Ordinal) ? p.Test.Name : $"{p.Test.Name} > {p.Filter}", p)));
+        }
+
+        if (_options.TestFilter is { } selected)
+        {
+            int found = tests.Count;
+            tests.RemoveAll(t => !selected.Matches(new TestInfo(t.Program.Filter ?? t.Id, t.Id, [.. t.Program.Test.Labels.Select(l => new KeyValuePair<string, string>("Category", l))])));
+            if (tests.Count == 0)
+            {
+                throw new NoTestsSelectedException(found);
+            }
         }
 
         if (Directory.Exists(_options.CoverageDirectory))

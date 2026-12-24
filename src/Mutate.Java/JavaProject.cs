@@ -239,6 +239,8 @@ internal sealed class JavaBuildTool(JavaEngine engine)
 
         if (!versions.ContainsKey("junit-platform-launcher"))
         {
+            // Named too, since an engine can ask for an older one.
+            missing.Add($"org.junit.platform:junit-platform-engine:{platform}");
             missing.Add($"org.junit.platform:junit-platform-launcher:{platform}");
         }
 

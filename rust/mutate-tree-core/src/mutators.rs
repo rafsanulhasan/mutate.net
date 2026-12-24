@@ -75,6 +75,10 @@ pub const RETURN_NULL: &str = "return.to-null";
 pub const RETURN_EMPTY: &str = "return.to-empty";
 pub const MIN_TO_MAX: &str = "method.min-to-max";
 pub const MAX_TO_MIN: &str = "method.max-to-min";
+pub const ADD_TO_SUBTRACT: &str = "method.add-to-subtract";
+pub const SUBTRACT_TO_ADD: &str = "method.subtract-to-add";
+pub const MULTIPLY_TO_DIVIDE: &str = "method.multiply-to-divide";
+pub const DIVIDE_TO_MULTIPLY: &str = "method.divide-to-multiply";
 pub const CONCAT_LEFT: &str = "concat.remove-left";
 pub const CONCAT_RIGHT: &str = "concat.remove-right";
 pub const COALESCE_LEFT: &str = "coalesce.to-value";
@@ -117,6 +121,27 @@ pub const UNWRAPPED: &[(&str, usize)] = &[
     ("mb_substr", 0),
 ];
 
+/// True when returning `text` is the same as returning `code`, a value of the `return.*` mutators.
+pub fn is_same_value(code: &str, text: &str) -> bool {
+    let text = text.replace("std::", "");
+    match code {
+        "0" => matches!(text.as_str(), "0L" | "0.0" | "0f" | "0.0f" | "0d" | "0u" | "0U" | "0UL" | "false"),
+        "0L" | "0f" | "0d" | "0.0" => matches!(text.as_str(), "0" | "0.0" | "0.0f"),
+        "1" => text == "true",
+        "nullptr" | "((void *)0)" => matches!(text.as_str(), "NULL" | "nullptr" | "0"),
+        "{}" => matches!(text.as_str(), "nullopt" | "\"\"" | "string()" | "string{}" | "string_view{}" | "string_view()"),
+        "''" => text == "\"\"",
+        "[]" => text == "array()",
+        "false" | "true" | "null" => text.eq_ignore_ascii_case(code),
+        "java.util.Optional.empty()" => text == "Optional.empty()",
+        "java.util.stream.Stream.empty()" => matches!(text.as_str(), "Stream.empty()" | "Stream.of()"),
+        "java.util.Collections.emptyList()" => matches!(text.as_str(), "Collections.emptyList()" | "List.of()" | "new ArrayList<>()"),
+        "java.util.Collections.emptySet()" => matches!(text.as_str(), "Collections.emptySet()" | "Set.of()" | "new HashSet<>()"),
+        "java.util.Collections.emptyMap()" => matches!(text.as_str(), "Collections.emptyMap()" | "Map.of()" | "new HashMap<>()"),
+        _ => false,
+    }
+}
+
 /// The swaps of a binary operator.
 pub fn binary(language: Language, operator: &str) -> impl Iterator<Item = &'static Swap> {
     tables(BINARY, extra_binary(language), operator)
@@ -155,7 +180,7 @@ pub fn catalog(language: Language) -> Vec<(&'static str, String)> {
     }
 
     let (min, max) = match language {
-        Language::Java => ("Math.min()", "Math.max()"),
+        Language::Java => ("min()", "max()"),
         Language::C => ("fmin()", "fmax()"),
         Language::Cpp => ("std::min()", "std::max()"),
         Language::Php => ("min()", "max()"),
@@ -186,6 +211,13 @@ pub fn catalog(language: Language) -> Vec<(&'static str, String)> {
     add(RETURN_NULL, &format!("return x to return {null}"));
     add(MIN_TO_MAX, &format!("{min} to {max}"));
     add(MAX_TO_MIN, &format!("{max} to {min}"));
+    if language == Language::Java {
+        add(ADD_TO_SUBTRACT, "a.add(b) to a.subtract(b) (BigDecimal, BigInteger)");
+        add(SUBTRACT_TO_ADD, "a.subtract(b) to a.add(b) (BigDecimal, BigInteger)");
+        add(MULTIPLY_TO_DIVIDE, "a.multiply(b) to a.divide(b) (BigDecimal, BigInteger)");
+        add(DIVIDE_TO_MULTIPLY, "a.divide(b) to a.multiply(b) (BigDecimal, BigInteger)");
+    }
+
     match language {
         Language::Java => add(RETURN_EMPTY, "return x to return an empty string, list, set, map, stream or Optional"),
         Language::Cpp => add(RETURN_EMPTY, "return x to return {}, for strings, containers and std::optional"),

@@ -10,6 +10,12 @@ namespace MutateNet.Tree;
 /// <param name="Message">The message.</param>
 public sealed record SourceError(string File, int Line, int Column, string Message)
 {
+    /// <summary>
+    /// Why a mutant is left out. The position is in the instrumented file, which nobody sees; the mutant has its own.
+    /// </summary>
+    /// <param name="near">Whether the error is at the mutant itself.</param>
+    public string Reason(bool near) => near || File.Length == 0 ? Message : $"{File}: {Message}";
+
     /// <inheritdoc />
     public override string ToString() => $"{File}:{Line}:{Column}: {Message}";
 }
@@ -119,7 +125,7 @@ public static partial class TreeBuild
             int[] lines = LineStarts(text);
             foreach (SourceError error in inFile)
             {
-                string message = error.ToString();
+                string message = error.Reason(near: false);
                 foreach (PlacedMutant p in placed)
                 {
                     file.TryAdd(p.Id, message);
@@ -146,7 +152,7 @@ public static partial class TreeBuild
 
                 foreach (PlacedMutant p in near)
                 {
-                    close.TryAdd(p.Id, message);
+                    close.TryAdd(p.Id, error.Reason(near: true));
                 }
 
                 foreach (PlacedMutant p in placed.Where(p => p.Member.Start.Value < lineEnd && p.Member.End.Value > lineStart))
@@ -165,13 +171,13 @@ public static partial class TreeBuild
         Mutant[] once = [.. output.Mutants.Where(m => m.RunsOncePerProcess && left.Contains(m.Id))];
         if (errors.FirstOrDefault(e => e.Message.Contains("constant", StringComparison.OrdinalIgnoreCase)) is { } constant && Named(once, errors, output, directory) is { Length: > 0 } values)
         {
-            return values.ToDictionary(m => m.Id, _ => constant.ToString());
+            return values.ToDictionary(m => m.Id, _ => constant.Reason(near: false));
         }
 
         return member.Count > 0 ? member
             : file.Count > 0 ? file
             : errors.Count == 0 ? []
-            : once.ToDictionary(m => m.Id, _ => errors[0].ToString());
+            : once.ToDictionary(m => m.Id, _ => errors[0].Reason(near: false));
     }
 
     /// <summary>

@@ -65,6 +65,74 @@ pub fn find_files(root: &Path, language: Language, sources: &[String], patterns:
     Ok(found.into_iter().collect())
 }
 
+/// Names a C or C++ project declares, which the trees of its files alone do not explain.
+#[derive(Default)]
+pub struct Names {
+    /// Types that are numbers.
+    pub scalars: HashSet<String>,
+    /// Enum values that are 0.
+    pub zeros: HashSet<String>,
+}
+
+/// Finds the names a project gives to built-in integers, and in C to enums: `typedef int64_t Amount;`,
+/// `using Amount = std::int64_t;`, `typedef enum { ... } Color;`.
+fn find_names(root: &Path, language: Language) -> Names {
+    let walker = WalkDir::new(root)
+        .into_iter()
+        .filter_entry(|e| e.depth() == 0 || !e.file_type().is_dir() || !SKIPPED_FOLDERS.iter().any(|f| e.file_name() == *f));
+    let mut names = Names::default();
+    for entry in walker.filter_map(Result::ok).filter(|e| e.file_type().is_file()) {
+        let known = entry.path().extension().and_then(|e| e.to_str()).is_some_and(|e| language.extensions().contains(&e));
+        if known && let Ok(source) = std::fs::read_to_string(entry.path()) {
+            names_in(&source, language, &mut names);
+        }
+    }
+
+    names
+}
+
+fn names_in(source: &str, language: Language, names: &mut Names) {
+    let is_name = |name: &str| !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_');
+    for (at, _) in source.match_indices("typedef ") {
+        let rest = source[at + "typedef ".len()..].trim_start();
+        let body = if language == Language::C && rest.starts_with("enum") {
+            // The name comes after the values, or after the enum's own name.
+            let open = rest.find(['{', ';']).filter(|&i| rest.as_bytes()[i] == b'{');
+            open.and_then(|_| rest.find('}')).map_or(rest, |i| &rest[i + 1..])
+        } else {
+            rest
+        };
+        let Some((declared, _)) = body.split_once(';') else {
+            continue;
+        };
+        let (kind, name) = declared.trim().rsplit_once(char::is_whitespace).unwrap_or(("", declared.trim()));
+        let is_enum = language == Language::C && rest.starts_with("enum");
+        if is_name(name) && (is_enum || analyze::is_integer(kind.trim().trim_start_matches("std::"))) {
+            names.scalars.insert(name.to_string());
+        }
+    }
+
+    for (at, _) in source.match_indices("enum") {
+        let Some((head, values)) = source[at + "enum".len()..].split_once('{') else {
+            continue;
+        };
+        let first = values.split([',', '}']).next().unwrap_or("");
+        let (name, value) = first.split_once('=').unwrap_or((first, "0"));
+        if !head.contains([';', '(']) && is_name(name.trim()) && value.trim() == "0" {
+            names.zeros.insert(name.trim().to_string());
+        }
+    }
+
+    for (at, _) in source.match_indices("using ") {
+        if let Some((name, kind)) = source[at + "using ".len()..].split_once(';').and_then(|(declared, _)| declared.split_once('='))
+            && is_name(name.trim())
+            && analyze::is_integer(kind.trim().trim_start_matches("std::"))
+        {
+            names.scalars.insert(name.trim().to_string());
+        }
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Location {
@@ -110,6 +178,7 @@ pub struct Project {
 pub fn analyze_project(root: &Path, language: Language, files: &[String], exclude_mutators: &[String]) -> Project {
     let enabled = |id: &str| !exclude_mutators.iter().any(|p| mutators::matches(p, id));
     let descriptions: BTreeMap<&str, String> = mutators::catalog(language).into_iter().collect();
+    let names = if language.is_c_family() { find_names(root, language) } else { Names::default() };
     let mut project = Project { mutants: Vec::new(), files: Vec::new(), errors: Vec::new(), warnings: Vec::new() };
     for file in files {
         let source = match std::fs::read_to_string(root.join(file)) {
@@ -125,7 +194,7 @@ pub fn analyze_project(root: &Path, language: Language, files: &[String], exclud
         };
         let source = source.strip_prefix('\u{feff}').unwrap_or(&source);
 
-        let analysis = match analyze::analyze(language.of_file(file), source, file, &enabled) {
+        let analysis = match analyze::analyze(language.of_file(file), source, file, &enabled, &names) {
             Ok(analysis) => analysis,
             Err(error) => {
                 project.errors.push(format!("{file}:{error}"));
@@ -196,4 +265,25 @@ pub fn write(project: &Project, out: Option<&Path>, skip: &HashSet<u32>) -> Resu
     }
 
     Ok(placed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_names_of_numbers_and_of_zero() {
+        let source = "typedef int64_t Amount;\ntypedef struct { int a; } Pair;\ntypedef Pair Other;\n\
+            typedef enum { OK, BAD } Status;\ntypedef enum named { LOW = 1, HIGH } Level;\nenum other { ZERO = 0 };\nusing Id = std::uint32_t;";
+        let mut names = Names::default();
+        names_in(source, Language::C, &mut names);
+        let mut scalars: Vec<&str> = names.scalars.iter().map(String::as_str).collect();
+        scalars.sort_unstable();
+        assert_eq!(scalars, ["Amount", "Id", "Level", "Status"]);
+        assert_eq!(names.zeros, HashSet::from(["OK".to_string(), "ZERO".to_string()]));
+
+        let mut names = Names::default();
+        names_in(source, Language::Cpp, &mut names);
+        assert!(!names.scalars.contains("Status"), "C++ does not turn 0 into an enum");
+    }
 }

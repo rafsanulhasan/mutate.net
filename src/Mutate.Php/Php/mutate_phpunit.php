@@ -16,7 +16,7 @@ require getcwd() . '/' . (getenv('MUTATE_AUTOLOAD') ?: 'vendor/autoload.php');
 /** What happened in a PHPUnit run, for every version of PHPUnit. */
 final class MutateNetRun
 {
-    /** @var array<string, array{class: string, method: string, file: string, passed: bool, duration: float, hits: array<int, int>, needs: list<string>}> */
+    /** @var array<string, array{class: string, method: string, file: string, passed: bool, duration: float, hits: array<int, int>, needs: list<string>, groups: list<string>}> */
     public array $tests = [];
     /** @var array<int, int> reached outside any test class */
     public array $static = [];
@@ -36,14 +36,17 @@ final class MutateNetRun
         $this->class = $class;
     }
 
-    /** @param list<string> $needs */
-    public function start(string $class, string $method, string $file, array $needs): void
+    /**
+     * @param list<string> $needs
+     * @param list<string> $groups
+     */
+    public function start(string $class, string $method, string $file, array $needs, array $groups): void
     {
         $this->collect();
         $this->class = $class;
         $this->current = $class . '::' . $method;
         $this->tests[$this->current] ??= [
-            'class' => $class, 'method' => $method, 'file' => $file, 'passed' => true, 'duration' => 0.0, 'hits' => [], 'needs' => $needs,
+            'class' => $class, 'method' => $method, 'file' => $file, 'passed' => true, 'duration' => 0.0, 'hits' => [], 'needs' => $needs, 'groups' => $groups,
         ];
         $this->started = hrtime(true) / 1e9;
     }
@@ -122,13 +125,18 @@ if (class_exists(PHPUnit\TextUI\Application::class) && class_exists(PHPUnit\Even
                 $test = $event->test();
                 if ($test instanceof PHPUnit\Event\Code\TestMethod) {
                     $needs = [];
-                    foreach ($test->metadata() as $metadata) {
+                    $groups = [];
+                    foreach ([...$test->metadata(), ...PHPUnit\Metadata\Parser\Registry::parser()->forClass($test->className())] as $metadata) {
+                        if ($metadata->isGroup()) {
+                            $groups[] = $metadata->groupName();
+                        }
+
                         if ($metadata->isDependsOnMethod()) {
                             $needs[] = $metadata->className() . '::' . $metadata->methodName();
                         }
                     }
 
-                    $this->run->start($test->className(), $test->methodName(), $test->file(), $needs);
+                    $this->run->start($test->className(), $test->methodName(), $test->file(), $needs, array_values(array_unique($groups)));
                 }
             } elseif ($event instanceof PHPUnit\Event\Test\Finished) {
                 $this->run->finish();
@@ -208,7 +216,7 @@ if (class_exists(PHPUnit\TextUI\Application::class) && class_exists(PHPUnit\Even
                     }
                 }
 
-                $this->run->start(get_class($test), $test->getName(false), (string) (new ReflectionClass($test))->getFileName(), $needs);
+                $this->run->start(get_class($test), $test->getName(false), (string) (new ReflectionClass($test))->getFileName(), $needs, array_values(array_filter($test->getGroups(), static fn (string $group): bool => $group !== 'default')));
             }
         }
 

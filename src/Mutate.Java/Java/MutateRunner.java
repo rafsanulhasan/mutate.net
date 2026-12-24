@@ -119,7 +119,7 @@ public final class MutateRunner {
             }
 
             lines.add(String.join("\t", "test", unit.id, unit.name, unit.className, String.valueOf(!unit.failed),
-                String.valueOf(again == null || !again.failed), String.valueOf((again == null ? unit : again).nanos / 1e9), text(hits)));
+                String.valueOf(again == null || !again.failed), String.valueOf((again == null ? unit : again).nanos / 1e9), text(hits), String.join(" ", unit.tags)));
         }
 
         lines.add("static\t" + text(first.of(null)));
@@ -150,6 +150,7 @@ public final class MutateRunner {
         String name;
         String className = "";
         List<String> containers = new ArrayList<>();
+        Set<String> tags = new TreeSet<>();
         boolean failed;
         long started;
         long nanos;
@@ -181,6 +182,7 @@ public final class MutateRunner {
                 current.id = identifier.getUniqueId();
                 current.name = nameOf(identifier, current);
                 current.containers.addAll(containers);
+                identifier.getTags().forEach(tag -> current.tags.add(tag.getName()));
                 units.put(current.id, current);
                 current.started = System.nanoTime();
             }

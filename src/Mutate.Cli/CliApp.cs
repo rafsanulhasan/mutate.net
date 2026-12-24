@@ -195,7 +195,7 @@ public static class CliApp
               --il <mode>               C#: off (default), generated (also mutate source-generated and other
                                         generated code in IL, after the build) or all (mutate every method in IL
                                         instead of in source). IL mutators are the il.* ids.
-              --property <name=value>   MSBuild property used to load the project. Repeatable.
+              --property <name=value>   MSBuild property used to load the project; for C and C++, a CMake variable. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
                                         -f, --config-file). Default: {MutateConfig.FileName} if present, else
                                         {StrykerConfig.FileName}, converted on the fly. A Stryker config's paths are
@@ -203,7 +203,8 @@ public static class CliApp
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
                                         Projects in other languages than C# and F# run their own tests instead.
-              --test-filter <expr>      C#, F#: run only the tests this selects (alias --test-case-filter), with the syntax
+              --test-filter <expr>      C#, F#, Java, C, C++, PHP: run only the tests this selects (alias
+                                        --test-case-filter; tags, labels and groups are categories), with the syntax
                                         of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
@@ -818,9 +819,9 @@ public static class CliApp
         }
 
         TestFilter? testFilter = runOptions.TestFilter;
-        if (testFilter is not null && !dotnet)
+        if (testFilter is not null && !dotnet && component is not ("java" or "cpp" or "php"))
         {
-            steps.Line("note: --test-filter applies to C# and F# projects only; this project runs all its tests.");
+            steps.Line("note: --test-filter applies to C#, F#, Java, C, C++ and PHP projects only; this project runs all its tests.");
         }
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
@@ -991,11 +992,13 @@ public static class CliApp
                     {
                         Engine = jm.Engine,
                         Setup = jm.Tests!,
+                        TestFilter = testFilter,
                         WorkDirectory = Path.Combine(outputDirectory, "java", "run"),
                     })],
                     CppLanguageModule cm => [host.CppRunner(new CppTestRunnerOptions
                     {
                         Setup = cm.Tests!,
+                        TestFilter = testFilter,
                         CoverageDirectory = Path.Combine(outputDirectory, "cpp", "coverage"),
                         Concurrency = schedulerOptions.Concurrency,
                     })],
@@ -1005,6 +1008,7 @@ public static class CliApp
                         SandboxDirectory = ph.SandboxDirectory!,
                         RuntimeDirectory = ph.RuntimeDirectory!,
                         AutoloadFile = ph.AutoloadFile,
+                        TestFilter = testFilter,
                     })],
                     PythonLanguageModule pm => [host.PythonRunner(new PythonTestRunnerOptions
                     {
@@ -1971,6 +1975,11 @@ public static class CliApp
                 foreach (Mutant mutant in survivors.Take(20))
                 {
                     text.AppendLine(CultureInfo.InvariantCulture, $"  {mutant.FilePath}:{mutant.Location.StartLine}  {mutant.OriginalText} -> {mutant.ReplacementText}  ({mutant.MutatorId})");
+                }
+
+                if (survivors.Skip(20).Any())
+                {
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  and {survivors.Count() - 20} more, in the report");
                 }
 
                 text.AppendLine();

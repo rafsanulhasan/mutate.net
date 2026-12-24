@@ -12,6 +12,7 @@ use tree_sitter::{Node, Parser};
 
 use crate::language::Language;
 use crate::mutators::{self as m};
+use crate::project::Names;
 
 /// How a site holds its mutants in the instrumented code. `on(1)` stands for the language's switch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -61,7 +62,13 @@ pub struct Analysis {
     pub mutations: Vec<Mutation>,
 }
 
-pub fn analyze(language: Language, source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) -> Result<Analysis, String> {
+pub fn analyze(
+    language: Language,
+    source: &str,
+    file_path: &str,
+    enabled: &dyn Fn(&str) -> bool,
+    names: &Names,
+) -> Result<Analysis, String> {
     let mut parser = Parser::new();
     parser.set_language(&language.grammar()).map_err(|e| e.to_string())?;
     let tree = parser.parse(source, None).ok_or("the parser gave up")?;
@@ -81,6 +88,7 @@ pub fn analyze(language: Language, source: &str, file_path: &str, enabled: &dyn 
         member: (0, 0),
         in_function: false,
         is_static: false,
+        names,
     };
     walker.visit(tree.root_node());
     let Walker { mut sites, mut mutations, .. } = walker;
@@ -131,6 +139,7 @@ struct Walker<'a> {
     member: (usize, usize),
     in_function: bool,
     is_static: bool,
+    names: &'a Names,
 }
 
 impl<'a> Walker<'a> {
@@ -485,6 +494,11 @@ impl<'a> Walker<'a> {
             return;
         };
 
+        // An assertion, or `_Static_assert` outside a function, which looks like a call.
+        if self.is_skipped(expression) || (self.language.is_c_family() && !self.in_function) {
+            return;
+        }
+
         // `case X -> f();` of a Java switch can be a value.
         let removable = !node.parent().is_some_and(|p| p.kind() == "switch_rule");
         match expression.kind() {
@@ -494,7 +508,7 @@ impl<'a> Walker<'a> {
             | "member_call_expression"
             | "nullsafe_member_call_expression"
             | "scoped_call_expression"
-                if removable && !self.is_macro(expression) && !(self.language == Language::Cpp && !self.in_function) =>
+                if removable && !self.is_free(expression) && !self.is_macro(expression) =>
             {
                 self.add(m::CALL_REMOVAL, SiteKind::Stmt, node, node, String::new(), String::new());
                 self.visit_children(node);
@@ -517,6 +531,11 @@ impl<'a> Walker<'a> {
             "binary_expression" if self.language == Language::Cpp => self.stream(expression),
             _ => self.visit_children(node),
         }
+    }
+
+    /// C: without `free` a program does the same, only with more memory.
+    fn is_free(&self, call: Node<'a>) -> bool {
+        self.language.is_c_family() && call.child_by_field_name("function").is_some_and(|f| matches!(self.text(f), "free" | "std::free"))
     }
 
     /// A call of an all-capitals name is most likely a macro, whose use as a statement can be anything.
@@ -582,7 +601,7 @@ impl<'a> Walker<'a> {
         if let (Some(value), Some(returns)) = (value, self.functions.last().cloned()) {
             let text = self.text(value).trim();
             for (id, code) in returns {
-                if text != code && !(code == "0" && matches!(text, "0L" | "0.0" | "0f" | "0.0f")) {
+                if text != code && !m::is_same_value(code, text) && !(code == "0" && self.names.zeros.contains(text)) {
                     self.add(id, SiteKind::Return, node, value, format!("return {code};"), code.to_string());
                 }
             }
@@ -653,6 +672,11 @@ impl<'a> Walker<'a> {
         let Some(mut condition) = node.child_by_field_name("condition") else {
             return;
         };
+        // `$a ?: $b` has the condition for its value.
+        if self.language == Language::Php && node.kind() == "conditional_expression" && node.child_by_field_name("body").is_none() {
+            return;
+        }
+
         while matches!(condition.kind(), "parenthesized_expression" | "condition_clause") {
             let inner = match condition.child_by_field_name("value") {
                 Some(value) if condition.child_by_field_name("initializer").is_none() => value,
@@ -829,7 +853,7 @@ impl<'a> Walker<'a> {
             return;
         }
 
-        if let Ok(value) = self.text(node).parse::<i64>()
+        if let Some(value) = php_integer(self.text(node))
             && let Some(next) = value.checked_add(1)
         {
             self.expr(m::NUMBER, node, next.to_string());
@@ -849,10 +873,11 @@ impl<'a> Walker<'a> {
     fn call(&mut self, node: Node<'a>) {
         let function = match self.language {
             Language::Java => {
-                if node.child_by_field_name("object").is_none_or(|o| self.text(o) != "Math") {
+                if node.child_by_field_name("object").is_none() {
                     return;
                 }
 
+                self.decimal(node);
                 node.child_by_field_name("name")
             }
             _ => node.child_by_field_name("function"),
@@ -885,9 +910,46 @@ impl<'a> Walker<'a> {
                 .all(|a| a.kind() == "argument" && a.child_by_field_name("name").is_none() && !self.text(*a).starts_with("..."))
                 && let Some(argument) = arguments.get(*position)
             {
-                self.expr(m::UNWRAP, node, self.text(*argument).to_string());
+                let text = self.text(*argument);
+                // Out of the call, `$a ?: $b` would bind with what is around it.
+                let binds = argument.named_child(0).is_some_and(|value| {
+                    matches!(
+                        value.kind(),
+                        "binary_expression"
+                            | "conditional_expression"
+                            | "assignment_expression"
+                            | "augmented_assignment_expression"
+                            | "arrow_function"
+                            | "cast_expression"
+                            | "unary_op_expression"
+                    )
+                });
+                self.expr(m::UNWRAP, node, if binds { format!("({text})") } else { text.to_string() });
             }
         }
+    }
+
+    /// Java: the arithmetic of BigDecimal and BigInteger, which is in methods. Without types, `add` can also be that of a
+    /// collection, whose result is a boolean nobody reads or a condition.
+    fn decimal(&mut self, node: Node<'a>) {
+        let (Some(name), Some(arguments)) = (node.child_by_field_name("name"), node.child_by_field_name("arguments")) else {
+            return;
+        };
+        let count = self.children(arguments).len();
+        let unread = node.parent().is_some_and(|p| {
+            matches!(
+                p.kind(),
+                "expression_statement" | "parenthesized_expression" | "unary_expression" | "lambda_expression" | "switch_rule"
+            ) || (p.kind() == "binary_expression" && self.operator(p).is_some_and(|o| matches!(self.text(o), "&&" | "||")))
+        });
+        let swap = match (self.text(name), count) {
+            ("add", 1 | 2) if !unread => (m::ADD_TO_SUBTRACT, "subtract"),
+            ("subtract", 1 | 2) => (m::SUBTRACT_TO_ADD, "add"),
+            ("multiply", 1) => (m::MULTIPLY_TO_DIVIDE, "divide"),
+            ("divide", 1) => (m::DIVIDE_TO_MULTIPLY, "multiply"),
+            _ => return,
+        };
+        self.expr(swap.0, node, self.swap(node, name, swap.1));
     }
 
     /// What the returns of a function can be replaced by, from its declared type.
@@ -923,7 +985,11 @@ impl<'a> Walker<'a> {
                 let Some(declared) = trailing.or_else(|| node.child_by_field_name("type")) else {
                     return Vec::new();
                 };
-                c_returns(self.language, self.text(declared))
+                let declared = self.text(declared).trim();
+                match self.names.scalars.contains(declared.rsplit("::").next().unwrap_or(declared)) {
+                    true => vec![(m::RETURN_ZERO, "0")],
+                    false => c_returns(self.language, declared),
+                }
             }
         }
     }
@@ -932,7 +998,7 @@ impl<'a> Walker<'a> {
 const BOOLEANS: [(&str, &str); 2] = [(m::RETURN_TRUE, "true"), (m::RETURN_FALSE, "false")];
 
 fn java_returns(declared: &str) -> Returns {
-    let name = declared.split('<').next().unwrap_or(declared).trim();
+    let name = declared.split('<').next().unwrap_or(declared).trim().trim_start_matches("java.util.");
     if declared.ends_with(']') {
         return vec![(m::RETURN_NULL, "null")];
     }
@@ -971,6 +1037,28 @@ fn php_returns(declared: &str) -> Returns {
     returns
 }
 
+/// The value of a PHP integer: decimal, hexadecimal, octal or binary, with or without `_`.
+fn php_integer(text: &str) -> Option<i64> {
+    let digits = text.replace('_', "").to_ascii_lowercase();
+    let (digits, radix) = match digits.as_bytes() {
+        [b'0', b'x', ..] => (&digits[2..], 16),
+        [b'0', b'b', ..] => (&digits[2..], 2),
+        [b'0', b'o', ..] => (&digits[2..], 8),
+        [b'0', _, ..] => (&digits[1..], 8),
+        _ => (&digits[..], 10),
+    };
+    i64::from_str_radix(digits, radix).ok()
+}
+
+/// True for the built-in integer types of C and C++, such as `unsigned long` and `int64_t`.
+pub fn is_integer(name: &str) -> bool {
+    let is_word = |word: &str| {
+        matches!(word, "int" | "long" | "short" | "char" | "unsigned" | "signed")
+            || ((word.starts_with("int") || word.starts_with("uint")) && word.ends_with("_t"))
+    };
+    !name.is_empty() && name.split_whitespace().all(is_word)
+}
+
 fn c_returns(language: Language, declared: &str) -> Returns {
     let name = declared.trim().trim_start_matches("::").trim_start_matches("std::");
     match name {
@@ -980,11 +1068,7 @@ fn c_returns(language: Language, declared: &str) -> Returns {
         _ => {}
     }
 
-    let integer = |word: &str| {
-        matches!(word, "int" | "long" | "short" | "char" | "unsigned" | "signed")
-            || ((word.starts_with("int") || word.starts_with("uint")) && word.ends_with("_t"))
-    };
-    if name.split_whitespace().all(integer) {
+    if is_integer(name) {
         return vec![(m::RETURN_ZERO, "0")];
     }
 
@@ -1038,4 +1122,137 @@ fn has_kind(node: Node, kinds: &[&str], values: bool) -> bool {
     }
 
     node.named_children(&mut cursor).any(|c| kinds.contains(&c.kind()) || has_kind(c, kinds, false))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::place::place;
+
+    fn analyzed(language: Language, source: &str) -> Analysis {
+        let names = Names { scalars: ["Amount".to_string(), "Status".to_string()].into(), zeros: ["STATUS_OK".to_string()].into() };
+        analyze(language, source, "file", &|_| true, &names).unwrap()
+    }
+
+    /// The mutants as `id: original -> replacement`.
+    fn mutants(language: Language, source: &str) -> Vec<String> {
+        analyzed(language, source).mutations.iter().map(|m| format!("{}: {} -> {}", m.id, m.original_text, m.replacement_text)).collect()
+    }
+
+    fn java(body: &str) -> Vec<String> {
+        mutants(Language::Java, &format!("class A {{ {body} }}"))
+    }
+
+    fn php(body: &str) -> Vec<String> {
+        mutants(Language::Php, &format!("<?php function f($a, $b) {{ {body} }}"))
+    }
+
+    #[test]
+    fn without_mutants_the_source_stays_as_it_is() {
+        let source = "class A { int f(int a) { return a + 1; } }";
+        let analysis = analyzed(Language::Java, source);
+        let all: HashSet<u32> = (1..=analysis.mutations.len() as u32).collect();
+        assert_eq!(source, place(&analysis, &|i| i as u32 + 1, &all).code);
+    }
+
+    #[test]
+    fn mutants_of_one_place_share_a_site() {
+        let placed = place(&analyzed(Language::Java, "class A { void f(int a) { g(a < 1); } }"), &|i| i as u32 + 1, &HashSet::new());
+        assert_eq!(
+            "class A { void f(int a) { { if (mutatenet.Switch.on(1)) {  } else { g((mutatenet.Switch.on(2) ? (a <= 1) : (mutatenet.Switch.on(3) ? (a >= 1) : (a < 1)))); } } } }",
+            placed.code
+        );
+        for p in &placed.placed {
+            assert!(p.site.0 <= p.code.0 && p.code.1 <= p.site.1, "code lies in its site");
+        }
+    }
+
+    #[test]
+    fn text_is_not_subtracted() {
+        assert_eq!(java("void f(int a) { x = \"a\" + a + a; }"), Vec::<String>::new());
+        assert_eq!(java("int x = a + b;"), ["arith.plus-to-minus: a + b -> a - b"]);
+    }
+
+    #[test]
+    fn java_keeps_what_must_be_a_constant_or_in_scope() {
+        assert!(java("@Size(max = 1 + 2) int f;").is_empty());
+        assert!(java("void f(int a) { switch (a) { case 1 + 2: } }").is_empty());
+        assert!(java("void f(Object a) { if (a instanceof String s && s.isEmpty()) { } }").is_empty());
+        assert!(java("void f() { while (true) { if (x == null) { continue; } } }").iter().all(|m| !m.starts_with("loop.")));
+    }
+
+    #[test]
+    fn java_decimals_have_mutants_and_collections_do_not() {
+        assert_eq!(java("Object x = a.add(b);"), ["method.add-to-subtract: a.add(b) -> a.subtract(b)"]);
+        assert_eq!(java("void f() { list.add(b); }"), ["statement.call-removal: list.add(b); -> "]);
+        assert_eq!(java("Object x = a.divide(b, 2, UP);"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn returns_that_change_nothing_are_left_out() {
+        assert_eq!(java("java.util.Optional<A> f() { return Optional.empty(); }"), Vec::<String>::new());
+        assert_eq!(mutants(Language::C, "char *f(void) { return NULL; }"), Vec::<String>::new());
+        assert_eq!(mutants(Language::C, "bool f(void) { return false; }"), ["return.to-true: false -> 1"]);
+        assert_eq!(mutants(Language::Cpp, "std::optional<int> f() { return std::nullopt; }"), Vec::<String>::new());
+        assert_eq!(mutants(Language::C, "Status f(void) { return STATUS_OK; }"), Vec::<String>::new());
+        assert_eq!(mutants(Language::C, "Status f(void) { return BAD; }"), ["return.to-zero: BAD -> 0"]);
+        assert_eq!(mutants(Language::C, "Amount f(Amount a) { return a; }"), ["return.to-zero: a -> 0"]);
+    }
+
+    #[test]
+    fn c_keeps_what_the_compiler_needs() {
+        for source in [
+            "int limits[2 + 3];",
+            "static const int a = 1 + 2;",
+            "_Static_assert(sizeof(int) == 2 * 2, \"size\");",
+            "void f(int a) { switch (a) { case 1 + 2: break; } }",
+            "void f(int a) { assert(a > 0); }",
+            "void f(char *a) { free(a); }",
+            "void f(int a) { CHECK(a); }",
+        ] {
+            assert_eq!(mutants(Language::C, source), Vec::<String>::new(), "{source}");
+        }
+
+        assert_eq!(mutants(Language::Cpp, "void f() { out << a << 2; }"), Vec::<String>::new());
+        assert_eq!(mutants(Language::Cpp, "constexpr int a = 1 + 2;"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn c_files_start_with_the_switch() {
+        let placed = place(&analyzed(Language::C, "int f(int a) { return a; }"), &|i| i as u32 + 1, &HashSet::new());
+        assert!(placed.code.starts_with(crate::language::C_PRELUDE));
+        assert!(placed.code.ends_with("int f(int a) { { if (mutate_net_is(1)) { return 0; } return a; } }"));
+    }
+
+    #[test]
+    fn php_short_conditions_keep_their_value() {
+        assert_eq!(php("return $a ?: 'x';"), Vec::<String>::new());
+        assert_eq!(php("return $a ? 1 : $b;"), ["conditional.negate: $a -> !($a)", "number.increment: 1 -> 2"]);
+    }
+
+    #[test]
+    fn an_argument_out_of_its_call_keeps_its_parentheses() {
+        assert_eq!(php("return trim($a);"), ["call.unwrap: trim($a) -> $a"]);
+        assert_eq!(php("return trim($a ?: $b);"), ["call.unwrap: trim($a ?: $b) -> ($a ?: $b)"]);
+    }
+
+    #[test]
+    fn php_reads_every_kind_of_integer() {
+        let numbers = |text: &str| php(&format!("return {text};"));
+        for (text, next) in [("9", "10"), ("0755", "494"), ("0o17", "16"), ("1_000", "1001"), ("0x1F", "32"), ("0b11", "4"), ("0", "1")] {
+            assert_eq!(numbers(text), [format!("number.increment: {text} -> {next}")]);
+        }
+    }
+
+    #[test]
+    fn a_comment_switches_a_line_off() {
+        assert!(java("int x = a + b; // mutate.net ignore").is_empty());
+    }
+
+    #[test]
+    fn keys_do_not_depend_on_what_is_around_the_function() {
+        let key = |source: &str| analyzed(Language::C, source).mutations[0].key.clone();
+        assert_eq!(key("int f(int a) { return a; }"), key("int before;\nint f(int a)\n{ return a; }"));
+        assert_ne!(key("int f(int a) { return a; }"), key("int g(int a) { return a; }"));
+    }
 }

@@ -36,6 +36,9 @@ public sealed record CTest
     /// <summary>The exit code that means skipped (<c>SKIP_RETURN_CODE</c>).</summary>
     public int? SkipCode { get; init; }
 
+    /// <summary>Its labels (<c>LABELS</c>).</summary>
+    public IReadOnlyList<string> Labels { get; init; } = [];
+
     /// <summary>Whether only the exit code decides.</summary>
     public bool IsPlain => !WillFail && PassPatterns.Count == 0 && FailPatterns.Count == 0 && SkipCode is null;
 
@@ -82,6 +85,7 @@ public sealed record CTest
                 WillFail = Flag("WILL_FAIL"),
                 PassPatterns = Texts("PASS_REGULAR_EXPRESSION"),
                 FailPatterns = Texts("FAIL_REGULAR_EXPRESSION"),
+                Labels = Texts("LABELS"),
                 SkipCode = properties.TryGetValue("SKIP_RETURN_CODE", out JsonElement code) && code.TryGetInt32(out int skip) ? skip : null,
             });
 

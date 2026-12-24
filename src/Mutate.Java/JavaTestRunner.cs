@@ -18,6 +18,9 @@ public sealed class JavaTestRunnerOptions
     /// <summary>A folder for the runner's files.</summary>
     public required string WorkDirectory { get; init; }
 
+    /// <summary>Which tests to run; null for all. A test's tags are its categories.</summary>
+    public TestFilter? TestFilter { get; init; }
+
     /// <summary>The limit for the coverage pass and for the start of a JVM.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(30);
 }
@@ -103,6 +106,11 @@ public sealed class JavaTestRunner : ITestRunner
         var tests = new List<TestCoverage>();
         foreach (string[] test in lines["test"])
         {
+            if (_options.TestFilter is { } filter && !filter.Matches(InfoOf(test)))
+            {
+                continue;
+            }
+
             string? source = SourceOf(test[2]);
             Dictionary<int, int> hits = Hits(test[6]);
             tests.Add(new TestCoverage(
@@ -119,6 +127,11 @@ public sealed class JavaTestRunner : ITestRunner
             });
         }
 
+        if (_options.TestFilter is not null && tests.Count == 0)
+        {
+            throw new NoTestsSelectedException(lines["test"].Count());
+        }
+
         _tests = [.. tests.Select(t => t.TestId)];
         for (int i = 0; i < _tests.Length; i++)
         {
@@ -132,6 +145,12 @@ public sealed class JavaTestRunner : ITestRunner
             ProcessStateMutantIds = [.. lines["state"].First()[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(i => int.Parse(i, CultureInfo.InvariantCulture))],
         };
     }
+
+    private static TestInfo InfoOf(string[] test) => new(
+        test[1].Split('(')[0],
+        test[1],
+        [.. test[7].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => new KeyValuePair<string, string>("Category", t))],
+        test[2]);
 
     /// <summary>Reads <c>id:count id:count</c>.</summary>
     internal static Dictionary<int, int> Hits(string text) =>

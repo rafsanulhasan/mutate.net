@@ -25,6 +25,9 @@ public sealed class PhpTestRunnerOptions
     /// <summary>Run every mutant in a PHP process of its own, also where PHP can fork.</summary>
     public bool NoFork { get; init; }
 
+    /// <summary>Which tests to run; null for all. A test's groups are its categories, and names have dots for <c>\</c> and <c>::</c>.</summary>
+    public TestFilter? TestFilter { get; init; }
+
     /// <summary>The limit for the coverage pass and for the start of a worker.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(10);
 }
@@ -92,6 +95,12 @@ public sealed class PhpTestRunner : ITestRunner
         var tests = new List<TestCoverage>();
         foreach (JsonProperty test in Properties(root.GetProperty("tests")))
         {
+            _needs[test.Name] = [.. test.Value.GetProperty("needs").EnumerateArray().Select(n => n.GetString()!)];
+            if (_options.TestFilter is { } filter && !filter.Matches(InfoOf(test)))
+            {
+                continue;
+            }
+
             string file = test.Value.GetProperty("file").GetString()!;
             if (!fingerprints.TryGetValue(file, out string? fingerprint))
             {
@@ -105,7 +114,6 @@ public sealed class PhpTestRunner : ITestRunner
                 counts[mutant] = (int)Math.Min(int.MaxValue, (long)counts.GetValueOrDefault(mutant) + count);
             }
 
-            _needs[test.Name] = [.. test.Value.GetProperty("needs").EnumerateArray().Select(n => n.GetString()!)];
             tests.Add(new TestCoverage(
                 test.Name,
                 test.Name,
@@ -117,11 +125,26 @@ public sealed class PhpTestRunner : ITestRunner
                 [.. counts.Values]));
         }
 
-        _testCount = tests.Count;
+        if (_options.TestFilter is not null && tests.Count == 0)
+        {
+            throw new NoTestsSelectedException(_needs.Count);
+        }
+
+        _testCount = _needs.Count;
         Dictionary<int, int> statics = Counts(root.GetProperty("static"));
         _static.UnionWith(statics.Keys);
         TimeSpan overhead = await ChooseAsync(tests, cancellationToken).ConfigureAwait(false);
         return new CoverageResult(tests, [.. statics.Keys], [.. statics.Values]) { RunOverhead = overhead };
+    }
+
+    private static TestInfo InfoOf(JsonProperty test)
+    {
+        string name = test.Name.Replace('\\', '.').Replace("::", ".", StringComparison.Ordinal);
+        return new TestInfo(
+            name,
+            test.Name,
+            [.. test.Value.GetProperty("groups").EnumerateArray().Select(g => new KeyValuePair<string, string>("Category", g.GetString()!))],
+            name[..name.LastIndexOf('.')]);
     }
 
     /// <summary>
