@@ -41,14 +41,14 @@ dotnet mutate                                   # test project folder: mutates t
 dotnet mutate --project src/MyLib/MyLib.csproj  # or name the project; its test projects are found
 dotnet mutate --since main                      # only mutants in files changed since main
 dotnet mutate --incremental                     # reuse verdicts from mutate-incremental.json (commit or CI-cache it)
-dotnet mutate --solution app.slnx               # every project of a solution, one report
+dotnet mutate --solution app.slnx               # every C# project of a solution, one report
 dotnet mutate --test-filter "Category!=Slow"    # run only some tests (dotnet test --filter syntax)
 dotnet mutate --break-at 70                     # exit with code 3 when the score is below 70
 dotnet mutate --project web/package.json        # JavaScript/TypeScript, any StrykerJS test runner
 dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyproject.toml (Python)
 ```
 
-It writes `.mutate/mutate-report.html` (and JSON, optionally Markdown) and prints the score, the survivors and
+It writes `.mutate/mutate-report.html` (and JSON, optionally Markdown, PDF and more) and prints the score, the survivors and
 where the time went. Every report shows each outcome as a count and a percentage of all mutants, and the score
 against the thresholds: `--threshold-high` (default 80), `--threshold-low` (default 60) and `--break-at` (`-b`; a
 lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "break": 50 }` in `mutate.json`. Settings can live in a `mutate.json` (`dotnet mutate init` writes one); the command line wins.
@@ -95,10 +95,10 @@ pytest; Rust needs cargo.
 - **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
   limits a run to what a branch changed; `--incremental` keeps the verdicts in a portable
   `mutate-incremental.json` that CI and fresh clones reuse (`--force` retests everything).
-- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every project of a solution with
+- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every C# project of a solution with
   one build and one shared pool of test hosts, and writes one report.
 - **Choose the tests:** `--test-filter` takes `dotnet test --filter` syntax (`FullyQualifiedName~Orders`,
-  `Category=Fast`, ...) and means the same for xUnit v3, MSTest, NUnit and TUnit. Large suites run their coverage
+  `Category=Fast`, ...) and means the same for xUnit, MSTest, NUnit and TUnit. Large suites run their coverage
   pass in batches, with progress.
 - **Score thresholds:** `--threshold-high`, `--threshold-low` and `--break-at`, shown in every report with each
   outcome as a count and a percentage (killed % against survived %, and the rest). A score below `--break-at`
@@ -159,7 +159,7 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 | Go | 40 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue` |
 | Python | 79 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda` |
 
-Some C# examples: `a + b` → `a - b`, `x > 0` → `x >= 0` and `x < 0`, `if (ok)` → `if (true)` / `if (false)`,
+Some C# examples: `a + b` → `a - b`, `x > 0` → `x >= 0` and `x <= 0`, `if (ok)` → `if (true)` / `if (false)`,
 `a ?? b` → `a`, `xs.First()` → `xs.Last()` and `FirstOrDefault()`, `Math.Floor` → `Math.Ceiling`, `[1, 2]` → `[]`,
 `"text"` → `""`, `@"^\d+$"` → `@"\d+$"`, a removed call or `return;`, an emptied method body.
 
@@ -197,7 +197,7 @@ folder for many (default: beside each source); `--force` overwrites.
 | `test-projects` | `testProjects` |
 | `mutate` | `mutate` (same globs; `{10..20}` line spans are dropped) |
 | `ignore-mutations` | `excludeMutators` (`Arithmetic` → `arith.*`, `String` → string literals, `linq.FirstOrDefault` → that method, ...) |
-| `reporters` | `reporters` (`html`, `json`, `markdown`) |
+| `reporters` | `reporters` (`html`, `markdown`; `json` becomes `json` and `stryker`) |
 | `concurrency` | `concurrency` |
 | `additional-timeout` | `timeoutMs` |
 | `configuration`, `target-framework` | `msBuildProperties` |
@@ -207,9 +207,11 @@ folder for many (default: beside each source); `--force` overwrites.
 | `baseline` | `incremental` |
 | `mutation-level` | `mutationLevel` (same levels) |
 
-**4. Not carried over yet** (each is listed when it is dropped): `ignore-methods` (use
-`excludeMutators` or `// mutate-disable-next-line`) and Stryker's hosted dashboard (mutate.net has its own). `coverage-analysis` is not needed: per-test coverage is always on. Reports go to `.mutate` instead of
-`StrykerOutput`, and `// Stryker disable` comments are not read.
+**4. Not carried over** (each is listed when it is dropped): `ignore-methods`, which mutate.net does not have yet (use
+`excludeMutators` or `// mutate-disable-next-line`), and the settings of Stryker's dashboard. mutate.net uploads to its
+own [dashboard](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/dashboard.md), which you host yourself:
+use `--reporter dashboard` and `--dashboard-url`. `coverage-analysis` is not needed: per-test coverage is always on.
+Reports go to `.mutate` instead of `StrykerOutput`, and `// Stryker disable` comments are not read.
 
 The full guide, with every mutator name, is in
 [docs/migrating-from-stryker.md](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/migrating-from-stryker.md).
@@ -217,7 +219,9 @@ The full guide, with every mutator name, is in
 ## Why mutate.net instead of Stryker and the others?
 
 Stryker.NET and StrykerJS are mature and widely used, and they have features mutate.net does not have yet
-(ignore-methods, a hosted dashboard, a much longer track record). mutate.net is built for speed and for one tool across languages:
+(ignore-methods, line spans in `mutate`), and a much longer track record. Stryker's dashboard is a public service that its
+team runs; mutate.net has its own dashboard, with score history and badges, that you host yourself. mutate.net is built
+for speed and for one tool across languages:
 
 - **All mutants in one build.** Every mutant is compiled into the code at once (mutant schemata) and switched on at
   run time, so the project is built once, not once per mutant.

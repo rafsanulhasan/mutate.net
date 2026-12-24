@@ -18,7 +18,7 @@ mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current
   reason for each of the 170 that are left ([self-mutation.md](self-mutation.md)).
 - **Only Stryker.NET is a real competitor for C#.** mutate.net preview7 is 5.3× as fast as
   Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
-  2.0× on the Calculator sample (5.4 s against 10.9 s), with more mutants tested each time.
+  2.0× on the small calculator in `tests/fixtures` (5.4 s against 10.9 s), with more mutants tested each time.
 - **It is close to Stryker.NET, or behind it, where preview7 adds many mutants of a costly kind:** 1.1× on architecture
   tests, where each new mutant needs its own process, and 0.9× on CsCheck tests (15.5 s for 107 mutants against
   14.0 s for 39).
@@ -30,8 +30,8 @@ mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current
   around Stryker.NET, a report reader, an LLM test generator and an F#-only tool (mutate.net supports F# itself since preview6).
 - **preview7 runs every test runner StrykerJS supports.** On the same small sample it is 2.3× as fast as StrykerJS 10.2.0
   on Jest, 1.5× on Mocha, 1.5× on Cucumber, 1.9× on Jasmine and 3.6× on Karma. The two are level on Vitest
-  (3.09 s against 3.12 s) and Tap, and mutate.net is slower with a plain test command (16.9 s against
-  13.2 s), where it runs two commands at once and StrykerJS three.
+  (3.09 s against 3.12 s) and Tap, and mutate.net was slower with a plain test command (16.9 s against
+  13.2 s), where it ran two commands at once and StrykerJS three. Since then it adds processes when cores sit idle.
 - **On the large solution preview6 was measured at 5.1× Stryker.NET** (197 s against 995 s on a generated
   banking-style solution with 368 tests and slow end-to-end tests). preview5 was only 1.6× faster there, close to
   the 1.0 to 1.5× a user measured on a real enterprise solution: too few test hosts, and kills that waited for slow
@@ -81,10 +81,10 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 
 ### The Bank and the Calculator (current numbers)
 
-The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-24 with a Release build of the code
-after preview7 on a cloud container (4 vCPUs, 15 GB). The container is slower than the one of the day before, for most tools 1.1 to
-1.4 times, so compare times only within this table. Mutants is killed + survived + not covered, without timeouts, hit limits and
-compile errors; the score is killed ÷ mutants.
+The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-24 with a Release build of the
+preview7 code on a cloud container (4 vCPUs, 15 GB). The container is slower than the one of the day before: most of mutate.net's runs
+took 1.1 to 1.4 times as long, those of the other tools 0.8 to 1.4 times. So compare times only within this table.
+Mutants is killed + survived + not covered, without timeouts, hit limits and compile errors; the score is killed ÷ mutants.
 
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -102,6 +102,31 @@ compile errors; the score is killed ÷ mutants.
 mutate.net is faster than each language's own tool here, except StrykerJS on Vitest. Killed and
 survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and every test framework are in
 [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
+
+### mutate.net on its own code
+
+The whole solution, all 12 projects, mutated with mutate.net and tested by its own xUnit v3 tests on 2026-12-24 (4 vCPUs, 15 GB): **24,098 of
+24,268 mutants killed, 99.3%**, and **the 11 projects whose time was kept took 2 h 58 min**, one project after the other.
+
+| Project | Mutants | Killed | Survived | Score | Run time |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% | 6 min 29 s |
+| `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% | 19 min 37 s |
+| `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% | 1 h 22 min |
+| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% | not kept |
+| `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% | 22 min 43 s |
+| `Mutate.Rust` | 539 | 539 | 0 | 100.00% | 2 min 55 s |
+| `Mutate.Go` | 454 | 454 | 0 | 100.00% | 4 min 26 s |
+| `Mutate.Python` | 725 | 725 | 0 | 100.00% | 8 min 46 s |
+| `Mutate.Cli` | 4,745 | 4,739 | 6 | 99.87% | 17 min 10 s |
+| `Mutate.Tool` | 12 | 12 | 0 | 100.00% | 38 s |
+| `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% | 2 min 58 s |
+| `Mutate.Runtime` | 427 | 398 | 29 | 93.21% | 9 min 45 s |
+| **All** | **24,268** | **24,098** | **170** | **99.30%** | **2 h 58 min** without F# |
+
+Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors. These are single runs, and no other tool was
+run on the whole solution, so they say how well mutate.net is tested and how long it takes, not how it compares. How the times were taken is in
+[benchmarks.md](benchmarks.md#mutatenet-on-its-own-code), and each of the 170 mutants that are left in [self-mutation.md](self-mutation.md).
 
 ### preview7
 
@@ -173,8 +198,9 @@ coverage and its default concurrency.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
-- **The command runner is slower than StrykerJS** because preview7 runs half the cores' worth of commands at once (2
-  here) and StrykerJS one fewer than the cores (3). `--concurrency 3` makes them level.
+- **The command runner is slower than StrykerJS** because this build ran half the cores' worth of commands at once (2
+  here) and StrykerJS one fewer than the cores (3). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
+  but adds more when cores sit idle.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.
 - **Kill confirmation** (`--confirm-kills`, off by default) added about 2 s on Mutate.Core: 1,629 kills confirmed, no flaky
@@ -258,10 +284,10 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Jest | StrykerJS 10.2.0 | 45 | 28 | 1 | 8.1 s | 21.4 s | 1.85 GB | 10 |
 
 - **preview5 closes the gap.** With the hit limit, the two endless-loop mutants end at once: the
-  mutant phase on Vitest took 3.8 s instead of 8.2 s. mutate.net is now 1.2× slower than StrykerJS on Vitest
+  mutant phase on Vitest took 3.8 s instead of 8.2 s. preview5 was 1.2× slower than StrykerJS on Vitest
   (4.8 s against 4.1 s) and 1.8× faster on Jest (4.4 s against 8.1 s). The rows without a version are preview3.
 - **Why preview3 was slower here.** Two mutants make the loop on line 36 of `calc.ts` endless (its condition to
-  `true`, and `i++` to `i--`). mutate.net lets each run until the 5 s timeout: its `mutants` phase took 8.2 s while
+  `true`, and `i++` to `i--`). preview3 let each run until the 5 s timeout: its `mutants` phase took 8.2 s while
   the tool itself used 0.6 s of CPU. With `--timeout-ms 1000` the whole Vitest run took 5.7 s. StrykerJS injects a
   hit counter into the instrumented code (`hitLimit`) and stops a test as soon as a mutant runs far more often than
   in the dry run, so it reports the endless loop as a timeout almost at once.
@@ -282,7 +308,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | **FrameShift** (`NetEvolve.FrameShift.Execution`) | 0.29.168, Oct 2026 | Execution check for the FrameShift analyzer | Recompiles the given source files once per mutant against a built test output and reads the test host's exit code | Any (runs the test host) | Calculator ran with a workaround; Mutate.Core failed |
 | **Walker** (`Walker.Cli`) | 0.1.0-preview.3, Oct 2026 | Diff-aware mutation testing for CI and AI agents | One `dotnet build` per mutant of the changed lines; mutant and time budgets; isolated worktree; JSON for agents | VSTest only | Ran on both, with 6 operators |
 | **Faultify** | 0.2.0, Feb 2021 | IL-level mutation testing | Rewrites compiled IL with Mono.Cecil | VSTest | Crashes on Linux (named memory maps are Windows-only) |
-| **Sabota** | 0.5.2, Dec 2026 | Mutation testing for F# | FSharp.Compiler.Service AST, source-text mutation, a rebuild per category batch | dotnet test | Not run: the samples are C# |
+| **Sabota** | 0.5.2, Dec 2026 | Mutation testing for F# | FSharp.Compiler.Service AST, source-text mutation, a rebuild per category batch | dotnet test | Not run: no other F# tool was measured |
 
 `faultify.cli` 0.0.2 is an earlier package of the same Faultify CLI.
 
@@ -340,12 +366,12 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Walker 0.1.0-preview.3 | 6 | Conditional boundary, equality, null handling, boolean logic, return value, arithmetic, plus custom faults from a manifest |
 | Faultify 0.2.0 | 9 analyzers | Arithmetic, comparison, logical and bitwise opcodes, boolean branches, boolean, number and string constants, arrays, variables, all on IL |
 | mutate.net, Blazor | 13 more ids by default, 4 more with `strong` (preview7) | Event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, dynamic attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; opt-in: static markup and attributes, `@key`, `@rendermode` |
-| mutate.net, F# | 185 ids by default (preview7; 30 in preview6), 223 with `--mutator-profile all` | The C# set where F# has the syntax: arith, rel, eq, logic, bit, unary, conditional, bool, null (options), pattern, string (25), math (51), linq (43, the `List`, `Seq`, `Array` and `Set` functions included), regex (14), number, collection, statement, block, checked, async (ConfigureAwait) |
+| mutate.net, F# | 185 ids by default (preview7; 30 in preview6), 223 with `--mutator-profile all` | The C# set where F# has the syntax: arith, rel, eq, logic, bit, unary, conditional, bool, null (options), pattern, string (25), math (51), linq (43, the `List`, `Seq`, `Array` and `Set` functions included), regex (14), number, collection, initializer, statement, block, checked, async (ConfigureAwait) |
 | Sabota 0.5.2 (F#) | 9 categories | Arithmetic, boolean, conditional, control flow, equality, option, relational boundary and reversal, return list value, plus custom union-case swaps |
 | mutate.net, JS/TS | 72 ids in 19 groups (preview5; 58 before) | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14) |
 | StrykerJS 10.2.0 | 18 | Arithmetic, array declaration, arrow function, assignment, bitwise, block statement, boolean literal, conditional expression, empty expression, equality, logical, method expression, object literal, optional chaining, regex, string literal, unary, update |
 
-Mutants each tool made on the Calculator sample: stryker-netx with `--mutation-profile All` 177 (27 of them
+Mutants each tool made on `tests/fixtures/Calculator`: stryker-netx with `--mutation-profile All` 177 (27 of them
 compile errors, 14 timeouts, none of which count as mutants in mutate.net), FrameShift 45, mutate.net 29, Stryker.NET 26, stryker-netx by default 26, Walker 5.
 
 ## What failed, and why
@@ -356,7 +382,7 @@ compile errors, 14 timeouts, none of which count as mutants in mutate.net), Fram
 - **stryker-netx on Mutate.Core:** "Internal error due to compile error". Its workspace did not resolve the
   System.IO.Hashing package, so `XxHash128` was missing before any mutation was placed.
 - **stryker-netx and Walker on MTP projects:** neither can run Microsoft.Testing.Platform test projects, which is
-  what both samples and the xUnit v3 templates use. Walker passes `--logger trx`, which MTP rejects.
+  what both C# projects measured here and the xUnit v3 templates use. Walker passes `--logger trx`, which MTP rejects.
 - **Walker `--isolate` on Mutate.Core:** "Unevaluated build expressions cannot be isolated", because of the
   repository's `Directory.Build.props`. It ran without isolation.
 - **StrykerRunner on Linux:** found no source project until the test project's `ProjectReference` used `/`.
@@ -365,7 +391,8 @@ compile errors, 14 timeouts, none of which count as mutants in mutate.net), Fram
 ## What mutate.net could adopt
 
 Ranked by value for mutate.net's users against the work it takes. Effort is S (a day or less), M (a few days)
-or L (a week or more). The Status column says where each one went in [the release plan](release-plan.md).
+or L (a week or more). Each idea is described as it stood when it was proposed, so "today" is before it was adopted. The Status
+column says where each one went in [the release plan](release-plan.md).
 
 | Rank | Idea | From | Value | Effort | Status |
 | ---: | --- | --- | --- | --- | --- |

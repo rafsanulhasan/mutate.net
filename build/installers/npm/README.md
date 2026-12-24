@@ -1,7 +1,8 @@
 # mutate-net
 
 The **JavaScript and TypeScript** package of mutate.net, a fast, cross-platform, polyglot mutation testing
-tool. It runs your tests on Vitest 5+, Jest 30+, Mocha, Jasmine, Karma, Cucumber, `node:test`, node-tap and tape, or any other test command.
+tool. It runs your tests on Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+, Karma, Cucumber 9+, `node:test`,
+node-tap and tape, or any other test command.
 
 ```shell
 npm install --save-dev mutate-net
@@ -13,7 +14,7 @@ against each one. A bug that no test notices points at a gap in your tests. The 
 `.mutate/mutate-report.html`.
 
 ```shell
-npx mutate-net run --since main        # only files changed since main
+npx mutate-net run --since main        # only what changed since main
 npx mutate-net run --break-at 70       # exit code 3 below a score of 70
 npx mutate-net run --ts-checker        # leave out mutants that do not type-check
 npx mutate-net --help
@@ -21,9 +22,9 @@ npx mutate-net --help
 
 Settings can live in a `mutate.json` (`npx mutate-net init` writes one).
 
-Needs Node.js 20 or later, on Windows, macOS or Linux with glibc, x64 or arm64. No .NET is needed. The program comes in
-a package of its own per platform (`@mutate-net/linux-x64`, ...), which npm picks; do not install with
-`--omit=optional`.
+Needs Node.js 20 or later, on Windows, macOS 15+ (not tested on a Mac yet) or Linux with glibc, x64 or
+arm64. No .NET is needed. The program comes in a package of its own per platform (`@mutate-net/linux-x64`, ...),
+which npm picks; do not install with `--omit=optional`.
 
 This package covers JavaScript and TypeScript. For C#, F#, Rust, Go and Python, install mutate.net
 [another way](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md).

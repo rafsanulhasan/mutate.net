@@ -31,7 +31,7 @@ Only mutants that need a test run use a budget. These cost nothing and are alway
 - mutants whose verdict is reused from the result cache or the incremental file;
 - mutants no test reaches (`NoCoverage`), which the coverage pass finds for free;
 - mutants `--since` leaves out (unchanged files);
-- compile errors and mutants excluded by config or a suppression comment.
+- compile errors, static mutants that `--ignore-static` leaves out, and mutants a suppression comment turns off.
 
 The coverage pass always runs in full. `--time-budget` counts from its end: the budget covers only the mutant
 phase. That phase depends on the mutants and not on how long the build or the test discovery took, so the same budget
@@ -79,7 +79,8 @@ A run in which a budget left mutants untested is incomplete:
 - The exit code is **4**. Only a failed run (1) takes precedence; an incomplete run's score is not judged, so it
   never exits with 3 (below `--break-at`) or 5 (`--fail-on-survivors`).
 
-A budget that covers every mutant that needs a test run leaves the run complete, with exit code 0.
+A budget that covers every mutant that needs a test run leaves the run complete, and its exit code is that of any
+other run (0, or 3 or 5 when the score or a survivor fails it).
 
 Budgets sit in the scheduler that every language shares, so they work the same for C#, F#, JavaScript/TypeScript,
 Rust, Go and Python, and for solution runs, where the budget is for the whole solution.

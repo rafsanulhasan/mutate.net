@@ -22,7 +22,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Installs without an administrator on every system. `install.sh` installs on Linux and macOS in the home folder, with the
   same choice of parts as the Windows installer. The Windows installer of the dashboard installs for the current user unless
   you choose the Windows service for everyone.
-- F# mutators level with C#: 223 (30 before), every C# mutator whose syntax exists in F#, under the same ids. New are
+- F# mutators level with C#: 223 (30 before), every C# mutator whose syntax exists in F#, under the same ids but for
+  numbers and list and array literals. New are
   statement and block removal, condition → `true`/`false`, the `List`/`Seq`/`Array`/`Set` functions and LINQ, string,
   math and regex mutators, options, patterns, `Checked`, `ConfigureAwait`, and the `strong` and `all` profiles.
   `--mutator-profile`, `--mutation-level` and `--include-mutator` now apply to F#.
@@ -102,9 +103,6 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Tests on Microsoft.Testing.Platform whose display name leaves out the class (TUnit, custom display names) are
   reported with it, and tests that still share a name are numbered (`Adds #2`), so the result cache can tell them
   apart. Cached verdicts that such tests cover run once more.
-
-### Changed
-
 - F# projects are type-checked before they are mutated: changes that would not compile (`-` on strings) are no longer
   tried, which saves a second compile, and expressions over several lines and the holes of interpolated strings are
   mutated.
@@ -128,6 +126,7 @@ its own notes in [docs/release-notes](docs/release-notes).
   - A C# project's embedded resources were missing from the mutated assembly.
   - C# mutants of `FormattableString` targets, of `new(a, b)` without a type, and of `default(T)` and `is not` in projects on
     older C# versions no longer fail to compile, and a `lock` whose body declares a local is mutated.
+  - The opt-in culture and optional-argument mutators of C# now also take calls whose arguments hold a `?.`.
   - Places of some mutants in `.razor` files, and which generated C# files are left out.
   - F# projects could not be mutated when a path had a space, as with .NET in `C:\Program Files`, and on Windows a mutant that did not
     compile in a file of a subfolder ended the run.
@@ -273,5 +272,5 @@ its own notes in [docs/release-notes](docs/release-notes).
 [1.0.0-preview5]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview5
 [1.0.0-preview4]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview4
 [1.0.0-preview3]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview3
-[1.0.0-preview2]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview2
-[1.0.0-preview1]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview1
+[1.0.0-preview2]: https://github.com/rafsanulhasan/mutate.net/blob/main/docs/release-notes/1.0.0-preview2.md
+[1.0.0-preview1]: https://github.com/rafsanulhasan/mutate.net/blob/main/docs/release-notes/1.0.0-preview1.md

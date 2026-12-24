@@ -39,7 +39,7 @@ internal static class EquivalentMutantFilters
         "Trim() → \"\" and TrimStart() ↔ TrimEnd() on a constant string for which both give the same text");
 
     private static readonly MutatorDescriptor s_singleElement = new("equivalent.single-element-linq", Group,
-        "First ↔ Last, Min ↔ Max, MinBy ↔ MaxBy, OrderBy ↔ OrderByDescending, Order ↔ OrderDescending on a one-element array or collection expression");
+        "First ↔ Last, Min ↔ Max, MinBy ↔ MaxBy, OrderBy ↔ OrderByDescending, Order ↔ OrderDescending on an array written with one element");
 
     private static readonly MutatorDescriptor s_orderThenCount = new("equivalent.order-then-count", Group,
         "OrderBy ↔ OrderByDescending and Order ↔ OrderDescending by a built-in key, followed directly by Count(), LongCount() or Any()");
@@ -247,7 +247,7 @@ internal static class EquivalentMutantFilters
     /// <summary>
     /// On a sequence of exactly one element, First and Last (with or without a predicate) pick the same element,
     /// Min and Max (and MinBy and MaxBy) return it, and either ordering yields it alone: each runs the same
-    /// delegates on the same element. The receiver must be written as a one-element array or collection expression.
+    /// delegates on the same element. The receiver must be an array written with one element.
     /// </summary>
     private static bool IsSingleElementSwap(string mutatorId, ExpressionSyntax original, SemanticModel model, CancellationToken cancellationToken)
     {

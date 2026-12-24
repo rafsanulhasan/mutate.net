@@ -53,7 +53,7 @@ dotnet mutate -f build/stryker/stryker-config.json
 | `-f`, `--config-file` | From the current folder. |
 | `test-projects` | Each a `.csproj`, or a folder with exactly one, from the current folder. Without it, the one project in the current folder is the test project. |
 | `project` | A name, not a path: the project whose path contains it (`MyLib.csproj`, `MyLib`, `src/MyLib/MyLib.csproj`), among the projects the test projects reference. mutate.net also looks in the solution's projects and under the current folder, and the exact file name wins when several match. Without it, and with `test-projects` set, the project in the current folder is mutated. |
-| `solution` | From the current folder. Without it, the one `.sln`/`.slnx` in the current folder. mutate.net uses it only to find `project`. |
+| `solution` | From the current folder. Without it, the one `.sln`/`.slnx` in the current folder. mutate.net uses it only to find `project`. When there is no project to find and the current folder has one solution, a run mutates every C# project of it. |
 | `mutate` | Not a path from anywhere: each glob is matched against the file's path relative to the project (or its full path). A rooted glob is made relative to the project. |
 
 A `mutate.json` keeps its own rule: its paths are relative to the `mutate.json` file itself, wherever you run from.
@@ -107,7 +107,7 @@ dotnet mutate --config ../mutate/mutate.orders.json
 | `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` line spans are dropped (the whole file is mutated). |
 | `ignore-mutations` | `excludeMutators` | Stryker mutator names map to mutate.net ids; see below. |
 | `mutation-level` | `mutationLevel` | Kept as is (`Basic`, `Standard`, `Advanced`, `Complete`), with the same meaning. See [mutator-profiles.md](mutator-profiles.md#mutation-levels-strykernet-style). |
-| `reporters` | `reporters` | `html`, `markdown` kept; `json` becomes `json` and `stryker` (Stryker's `json` reporter writes the mutation-testing-report-schema file, which mutate.net's `stryker` reporter writes as `mutation-report.json`); `all` is all four; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary). |
+| `reporters` | `reporters` | `html`, `markdown` kept; `json` becomes `json` and `stryker` (Stryker's `json` reporter writes the mutation-testing-report-schema file, which mutate.net's `stryker` reporter writes as `mutation-report.json`); `all` is all four; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary); any other, such as `dashboard`, dropped with a note. |
 | `thresholds` (`high`, `low`, `break`) | `thresholds` | Same numbers and defaults (80, 60, 0). A score below `break` exits with code 3 (Stryker uses 1). `break` may be above `low`. |
 | `break-at` | `thresholds.break` | Also `--break-at`/`-b` on the command line. |
 | `concurrency` | `concurrency` | Test hosts at once. |
@@ -170,14 +170,15 @@ These are dropped, each with a note:
 - `disable-bail`, `disable-mix-mutants`, `break-on-initial-test-failure`: mutate.net always
   stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.
 - `coverage-analysis`: per-test coverage is always on.
-- The Stryker dashboard (`dashboard-url`, `project-info`). mutate.net has its own, self-hosted dashboard
-  (`dashboard.baseUrl`, `dashboard.project`, `dashboard.version`; see [dashboard.md](dashboard.md)).
+- The Stryker dashboard (`dashboard-url`, `project-info` and the `dashboard` reporter). mutate.net has its own, self-hosted
+  dashboard: add the `dashboard` reporter to `mutate.json` and set `dashboard.baseUrl`, `dashboard.project` and
+  `dashboard.version` (see [dashboard.md](dashboard.md)).
 - `baseline` is mapped to `"incremental": true`: one portable `mutate-incremental.json` replaces the per-branch
   baseline report; keep it per branch with a CI cache or commit it (see [incremental.md](incremental.md)). Its
   `provider` settings are dropped.
 - `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see each step
   with timings.
-- `solution`: not needed to mutate one project. To mutate every project of a solution, as Stryker.NET does with
+- `solution`: not needed to mutate one project. To mutate every C# project of a solution, as Stryker.NET does with
   `--solution` and no project, set `"solution"` in `mutate.json` or pass `--solution`.
 
 ## 6. Differences to expect

@@ -5,7 +5,7 @@ the machine and in how much of it you can leave out.
 
 | Install | For | Needs an administrator | Needs .NET | Command | Parts |
 | --- | --- | --- | --- | --- | --- |
-| [.NET tool](#net-tool) | .NET developers, any OS | No | The .NET 10 or 11 runtime | `dotnet mutate` | All |
+| [.NET tool](#net-tool) | .NET developers, any OS | No | The .NET 10 or 11 SDK | `dotnet mutate` | All |
 | [Windows installer](#windows), winget | Windows x64, and Arm through emulation | No | No | `mutate` | Your choice |
 | [Install script](#linux-and-macos-without-root) | Linux with glibc, and macOS 15+; x64 and arm64 | No | No | `mutate` | Your choice |
 | [apt](#debian-and-ubuntu) | Debian and Ubuntu, x64 and arm64 | Yes (`sudo`) | No | `mutate` | Your choice |
@@ -154,7 +154,6 @@ available to run the macOS programs on.
 
 apt installs for the whole machine, so it needs `sudo`; without it, use the [install script](#linux-and-macos-without-root).
 
-
 ```shell
 sudo install -d /etc/apt/keyrings
 curl -fsSL https://rafsanulhasan.github.io/mutate-apt/mutate-net.gpg | sudo tee /etc/apt/keyrings/mutate-net.gpg > /dev/null
@@ -196,7 +195,7 @@ npx mutate-net
 ```
 
 For JavaScript and TypeScript only, with every JavaScript runner and framework, reporter and tool of the
-[list](#choosing-the-parts): npm has no way to choose. It works on Windows, macOS and Linux with glibc (not Alpine). npm
+[list](#choosing-the-parts): npm has no way to choose. It works on Windows, macOS 15+ and Linux with glibc (not Alpine). npm
 downloads the program for your platform as a second package, such as `@mutate-net/linux-x64`, so do not install with
 `--omit=optional`. Tests run on the Node.js that started `mutate-net`.
 

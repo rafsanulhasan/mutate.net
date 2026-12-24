@@ -64,7 +64,8 @@ them most often. When none is found the model writes a test for the language's u
 a sentence on which input tells the original from the mutant, and the test in a code block. A mutant the model judges
 equivalent (no test can tell the two apart) is marked "Looks equivalent", with the reason; it is a hint to check, or
 to exclude the mutant, not a verdict. `--format json` prints the same as JSON (`verdict`: `test`, `equivalent`,
-`error` or `dry-run`, with `explanation` and `code`).
+`error` or `dry-run`, with `explanation` and `code`; a dry run has `prompt` instead of both).
 
 Treat every test as a draft: add it, check that it passes on the original code, and run mutate.net again to see the
-mutant killed. The command exits with 0, or 1 when every request failed.
+mutant killed. The command exits with 0, with 1 when every request failed or the report cannot be
+read, and with 2 on bad arguments.

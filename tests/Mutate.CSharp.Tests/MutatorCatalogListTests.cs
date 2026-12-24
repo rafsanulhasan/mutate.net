@@ -391,7 +391,7 @@ public sealed class MutatorCatalogListTests
         equivalent.coalesce-null (equivalent, Default): a ?? null → a, and a ?? null → null ?? a
         equivalent.case-swap-no-letters (equivalent, Default): ToUpper ↔ ToLower (and the Invariant pair) on a constant string of ASCII characters with no letters
         equivalent.trim-constant (equivalent, Default): Trim() → "" and TrimStart() ↔ TrimEnd() on a constant string for which both give the same text
-        equivalent.single-element-linq (equivalent, Default): First ↔ Last, Min ↔ Max, MinBy ↔ MaxBy, OrderBy ↔ OrderByDescending, Order ↔ OrderDescending on a one-element array or collection expression
+        equivalent.single-element-linq (equivalent, Default): First ↔ Last, Min ↔ Max, MinBy ↔ MaxBy, OrderBy ↔ OrderByDescending, Order ↔ OrderDescending on an array written with one element
         equivalent.order-then-count (equivalent, Default): OrderBy ↔ OrderByDescending and Order ↔ OrderDescending by a built-in key, followed directly by Count(), LongCount() or Any()
         equivalent.round-integer (equivalent, Default): Math.Floor ↔ Math.Ceiling (and MathF) of a value that is an integer (int, long, ... converted to double, float or decimal)
         equivalent.redundant-jump (equivalent, Default): removing a return;, yield break; or continue; that only skips to where control goes anyway (the last statement of an if branch that ends the body or loop body)

@@ -220,7 +220,7 @@ public sealed class LanguageRunTests : IDisposable
         (int exit, string output, string error) = await _cli.RunAsync("--project", "shop", "--output", "out", "--reporter", "json", "--test-filter", "Name=A");
 
         Assert.Equal((0, ""), (exit, error));
-        Assert.StartsWith("note: --test-filter applies to C# test projects only; this project runs all its tests.\nmutate.net V: loading Cargo.toml", output, StringComparison.Ordinal);
+        Assert.StartsWith("note: --test-filter applies to C# and F# projects only; this project runs all its tests.\nmutate.net V: loading Cargo.toml", output, StringComparison.Ordinal);
         RustTestRunnerOptions options = Assert.Single(runners);
         Assert.Equal([new TestBinary("shop", "lib", "/t/shop")], options.Binaries);
         Assert.Equal((package, _cli.PathOf("out", "rust", "coverage")), (options.PackageDirectory.TrimEnd(Path.DirectorySeparatorChar), options.CoverageDirectory));

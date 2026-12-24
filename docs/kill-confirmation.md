@@ -38,8 +38,9 @@ than the killed mutants. On the Calculator sample: 22 kills confirmed in 1.7 s.
 ## Notes
 
 - It works in every language: the check runs the tests with mutant id 0, which no mutant has.
-- A round that times out or crashes stops the check, since it cannot tell which test was at fault; the kills it did
-  not reach stay as they are, unconfirmed.
+- A round that times out or crashes ends early, since it cannot tell which test was at fault, and the next round runs
+  the killing tests again. A kill counts as confirmed when no round saw its test fail, also when a round ended before
+  it reached that test.
 - C# warm hosts already run killing tests again with no mutant active, in the same host, to catch a host an earlier
   mutant broke (see the README's notes on consistency). `--confirm-kills` adds a check in a fresh process, which also
   catches tests that fail on their own.

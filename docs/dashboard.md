@@ -14,14 +14,15 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 
 | | Best for | Starts with the machine |
 | --- | --- | --- |
-| [Background service](#as-a-background-service) | A Windows, Linux or macOS machine without Docker | Yes |
+| [Background service](#as-a-background-service) | A Windows, Linux or macOS machine without Docker | Yes; with `--user`, when you sign in |
 | [Container](#as-a-container) | A server or cluster that runs containers | With `--restart unless-stopped` |
 | [From source](#from-source) | Trying it out, working on it | No |
 
 ### As a background service
 
 `mutate-dashboard` is one program that needs no .NET on the machine, and it registers itself with the system's own
-service manager: a Windows service, a systemd unit or a launchd daemon, always named `mutate-dashboard`.
+service manager: a Windows service or a systemd unit named `mutate-dashboard`, or a launchd daemon named
+`net.mutate.dashboard`.
 
 `build/dashboard.sh` packs it for each platform (`artifacts/dashboard/mutate-dashboard-<version>-<rid>.zip` or
 `.tar.gz`). Unpack it in a folder that only administrators can write to, then install the service, from an elevated
@@ -86,7 +87,8 @@ Mac yet.
 ### For your own account
 
 `--user` after any `service` command does the same for you alone, without an administrator or sudo. The program can then be
-in your home folder. The [installers](installation.md#dashboard) use it unless you ask for the machine's service.
+in your home folder. The Windows installer (unless you choose the service for everyone) and `install.sh` use it; the apt
+package registers the machine's service. See [Installing the dashboard](installation.md#dashboard).
 
 ```bash
 mutate-dashboard service install --user
@@ -171,7 +173,7 @@ underscores for each level), which win over both.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `Database` | `data/dashboard.db` | The SQLite file. A relative path is relative to the content root: the current folder, or the project folder under `dotnet run`. |
+| `Database` | `data/dashboard.db` | The SQLite file. A relative path is relative to the content root: the current folder, the program's folder with `--settings`, or the project folder under `dotnet run`. |
 | `ApiKeys` | none | Keys that may upload for any project. An array, or one comma-separated value (`Dashboard__ApiKeys=key1,key2`). |
 | `ProjectApiKeys` | none | Keys that may upload for one project only: `[{ "Project": "github.com/owner/repo", "Key": "..." }]` (`Dashboard__ProjectApiKeys__0__Project`, `Dashboard__ProjectApiKeys__0__Key`). |
 | `Thresholds:High` | `80` | A score at or above this is good: green badge and score. |
@@ -245,7 +247,7 @@ The project and version are detected in this order: the command line, `mutate.js
 | GitHub Actions | `GITHUB_SERVER_URL` host + `GITHUB_REPOSITORY` | `GITHUB_HEAD_REF` (pull requests), else `GITHUB_REF_NAME` |
 | GitLab CI | `CI_SERVER_HOST` + `CI_PROJECT_PATH` | `CI_MERGE_REQUEST_SOURCE_BRANCH_NAME`, else `CI_COMMIT_REF_NAME` |
 | Bitbucket Pipelines | `bitbucket.org/` + `BITBUCKET_REPO_FULL_NAME` | `BITBUCKET_BRANCH`, else `BITBUCKET_TAG` |
-| Azure Pipelines | `BUILD_REPOSITORY_URI` | `SYSTEM_PULLREQUEST_SOURCEBRANCH`, else `BUILD_SOURCEBRANCH` (without `refs/heads/`) |
+| Azure Pipelines | `BUILD_REPOSITORY_URI` | `SYSTEM_PULLREQUEST_SOURCEBRANCH`, else `BUILD_SOURCEBRANCH` (without `refs/heads/` or `refs/tags/`) |
 
 A git remote such as `git@github.com:acme/payments.git` or `https://github.com/acme/payments.git` becomes
 `github.com/acme/payments`.
@@ -291,7 +293,7 @@ it out: the first three segments are the project and the rest is the version
 | --- | --- |
 | `PUT /api/reports/{project}/{version}?module={module}` | Stores a report. Header `X-Api-Key`; body a `mutate-report.json`, optionally with a top-level `sources` object (`{ "<project path>": { "<file>": "<text>" } }`). Answers `200` with `{ href, project, version, module, score }`, `401` for a missing or wrong key, `400` for a body that is not a report, `413` when too large. |
 | `GET /api/reports/{project}/{version}?module={module}` | The latest report, as uploaded (`404` when there is none). Without a module: the module-less report, else all modules' latest reports merged. |
-| `GET /api/history/{project}/{version}?module={module}&limit={n}` | Score history, oldest first: `uploadedAt`, `module`, `score`, `coveredScore`, `killed`, `survived`, `noCoverage`, `total` (the three together), `timeout`, `hitLimit`, `compileError` (not in `total` or the score), `toolVersion`. Default limit 200. |
+| `GET /api/history/{project}/{version}?module={module}&limit={n}` | Score history, oldest first: `uploadedAt`, `module`, `score`, `coveredScore`, `killed`, `survived`, `noCoverage`, `total` (the three together), `timeout`, `hitLimit`, `compileError` (not in `total` or the score), `toolVersion`. Default limit 200, at most 1,000. |
 | `GET /api/projects` | Every project with its number of versions and uploads and its latest upload's version and score. |
 | `GET /api/versions/{project}` | A project's versions and modules with their latest score. |
 | `GET /api/badges/{project}/{version}?module={module}` | The SVG badge. |

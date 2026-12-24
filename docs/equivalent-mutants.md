@@ -2,9 +2,9 @@
 
 An equivalent mutant changes the code without changing what it does: `x * 1` → `x / 1` gives `x` both ways, so no
 test can kill it. Left in, it costs a test run and shows up as a survivor that lowers the score and that nobody can
-fix. mutate.net's C# engine runs a set of filters over every mutant it generates, after the placement guards and the
-type check, and drops the ones a filter proves equivalent: they are not placed, not tested and not in the score, only
-counted.
+fix. mutate.net's C# engine runs a set of filters over every mutant it makes in source code (not the `il.*` and
+`arch.*` ones), after the placement guards and the type check, and drops the ones a filter proves
+equivalent: they are not placed, not tested and not in the score, only counted.
 
 ## The filters
 
@@ -18,7 +18,7 @@ counted.
 | `equivalent.coalesce-null` | `a ?? null` → `a`, and → `null ?? a` | All three are `a`. |
 | `equivalent.case-swap-no-letters` | `ToUpper` ↔ `ToLower` (and the `Invariant` pair) on a constant string of ASCII characters with no letters | No culture changes the case of ASCII digits, punctuation or spaces. Non-ASCII text is kept: some symbols (Ⓐ) have case. |
 | `equivalent.trim-constant` | `Trim()` → `""` and `TrimStart()` ↔ `TrimEnd()` on a constant string, when both give the same text | Computed at mutation time. |
-| `equivalent.single-element-linq` | `First` ↔ `Last`, `FirstOrDefault` ↔ `LastOrDefault`, `Min` ↔ `Max`, `MinBy` ↔ `MaxBy`, `OrderBy` ↔ `OrderByDescending`, `Order` ↔ `OrderDescending` on a one-element array or collection expression | One element: both pick it, and run the same delegates on it. |
+| `equivalent.single-element-linq` | `First` ↔ `Last`, `FirstOrDefault` ↔ `LastOrDefault`, `Min` ↔ `Max`, `MinBy` ↔ `MaxBy`, `OrderBy` ↔ `OrderByDescending`, `Order` ↔ `OrderDescending` on an array written with one element (`new[] { x }`) | One element: both pick it, and run the same delegates on it. |
 | `equivalent.order-then-count` | `OrderBy` ↔ `OrderByDescending` (`Order` ↔ `OrderDescending`) directly followed by `Count()`, `LongCount()` or `Any()`, with no comparer and a built-in key type | The count does not depend on order; the key selector runs on the same elements in source order; comparing numbers, strings, enums or `DateTime` with the default comparer has no side effects. |
 | `equivalent.round-integer` | `Math.Floor` ↔ `Math.Ceiling` (and `MathF`) of a value that holds an integer: an integer expression, cast or converted to `double`, `float` or `decimal` | Floor and ceiling of an integer are the integer. |
 | `equivalent.redundant-jump` | removing `return;` or `yield break;` when the body ends right after it, or `continue;` when the loop body does, through blocks and `if`/`else` branches only (`if (x) { a(); continue; }` as the loop body's last statement) | Control reaches the same point either way. A `try`, `using`, `lock` or `switch` on the way keeps the mutant. |

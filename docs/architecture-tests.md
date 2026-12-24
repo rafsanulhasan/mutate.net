@@ -50,7 +50,8 @@ The strong ones come with `--mutator-profile strong`, or one at a time with `--i
 
 **One mutant stands for a group.** A rule covers many types, so a mutant per type would ask the same question many times.
 For the changes to one type, types with the same namespace and the same name suffix form a group, and the first type
-that is not disabled stands for it ("stands for 16 similar types"). A dependency mutant is made once per pair of
+that is not disabled stands for it ("stands for 16 similar types"). For `arch.drop-interface-prefix` and
+`arch.remove-attribute` the namespace alone makes the group. A dependency mutant is made once per pair of
 namespaces, or once per other project or package.
 
 ## Choosing the tests and the mutants

@@ -51,7 +51,7 @@ F# has property tests too: `Calculator.PropertyTests` and `Bank.PropertyTests`, 
 | `web/lending` | **Angular** module: loan quotes and repayment schedules | Karma and Jasmine, in the same folder |
 | `web/payments` | **React** module: transfers | Vitest and Testing Library, in `test` |
 
-The domain's tests exist once per test framework, to show that each finds the same mutants:
+The domain's tests exist five times, on different test frameworks and platforms, to show that each finds the same mutants:
 
 | Test project | Framework | Platform |
 | --- | --- | --- |
