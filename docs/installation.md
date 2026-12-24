@@ -61,6 +61,7 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 | **Languages** / Go | go test | `go` |
 | **Languages** / Rust | cargo test | `rust` |
 | **Languages** / WebAssembly | Compiled modules (`--wasm`), with the runtime for their tests | `wasm` |
+| **Languages** / Machine code | Compiled programs (`--native`), Linux x64 only for now | `native` |
 | **Reporters** | HTML | `reporter-html` |
 | | Markdown | `reporter-markdown` |
 | | PDF | `reporter-pdf` |
@@ -73,7 +74,7 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 
 - Everything is on unless you leave it out.
 - Python, Go and Rust have one test tool each, which is runner and framework in one, so they are a single part.
-  [WebAssembly](wasm.md) is one too.
+  [WebAssembly](wasm.md) and [machine code](native.md) are one each too.
 - The JSON report is always there: other commands read it. Without the HTML reporter, a run writes JSON only by default.
 - The [dashboard](#dashboard) belongs to the other tools but is a package of its own.
 

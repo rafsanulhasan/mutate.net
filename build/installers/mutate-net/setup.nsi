@@ -248,6 +248,7 @@ Function ChooseComponents
   ${OrIf} ${ListHas} ",go,"
   ${OrIf} ${ListHas} ",rust,"
   ${OrIf} ${ListHas} ",wasm,"
+  ${OrIf} ${ListHas} ",native,"
     StrCpy $AnyLanguage 1
   ${EndIf}
   !define ACTION Choose

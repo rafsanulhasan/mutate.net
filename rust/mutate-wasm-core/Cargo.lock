@@ -849,15 +849,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 
 [[package]]
-name = "mutate-wasm-core"
+name = "mutate-debug-core"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "gimli 0.34.1",
  "globset",
  "serde",
- "serde_json",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "mutate-wasm-core"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "mutate-debug-core",
+ "serde",
+ "serde_json",
  "tokio",
  "wasm-encoder",
  "wasmparser",

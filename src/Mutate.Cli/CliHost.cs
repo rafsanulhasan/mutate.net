@@ -8,7 +8,7 @@ using MutateNet.JavaScript;
 using MutateNet.Mtp;
 using MutateNet.Python;
 using MutateNet.Rust;
-using MutateNet.Wasm;
+using MutateNet.Compiled;
 
 namespace MutateNet.Cli;
 
@@ -73,8 +73,8 @@ internal sealed record CliHost
     /// <summary>Finds the Python engine and the interpreter for a project's folder.</summary>
     public Func<string, PythonEngine> Python { get; init; } = PythonEngine.Locate;
 
-    /// <summary>Finds the WebAssembly engine.</summary>
-    public Func<WasmEngine> Wasm { get; init; } = WasmEngine.Locate;
+    /// <summary>Finds the engine for a kind of compiled code.</summary>
+    public Func<CompiledKind, CompiledEngine> Compiled { get; init; } = CompiledEngine.Locate;
 
     /// <summary>Makes the runner of a C# or F# test project.</summary>
     public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o => new MtpTestRunner(o);
@@ -95,7 +95,7 @@ internal sealed record CliHost
     public Func<PythonTestRunnerOptions, ITestRunner> PythonRunner { get; init; } = o => new PythonTestRunner(o);
 
     /// <summary>Makes the runner of WebAssembly modules.</summary>
-    public Func<WasmTestRunnerOptions, ITestRunner> WasmRunner { get; init; } = o => new WasmTestRunner(o);
+    public Func<CompiledTestRunnerOptions, ITestRunner> CompiledRunner { get; init; } = o => new CompiledTestRunner(o);
 
     /// <summary>Makes the client that uploads reports.</summary>
     public Func<HttpClient> Http { get; init; } = () => new HttpClient { Timeout = TimeSpan.FromSeconds(60) };

@@ -3,7 +3,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <IsPackable>false</IsPackable>
-    <RootNamespace>MutateNet.Wasm.Tests</RootNamespace>
+    <RootNamespace>MutateNet.Compiled.Tests</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
@@ -13,6 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
-    <ProjectReference Include="..\..\src\Mutate.Wasm\Mutate.Wasm.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Compiled\Mutate.Compiled.csproj" />
   </ItemGroup>
 </Project>

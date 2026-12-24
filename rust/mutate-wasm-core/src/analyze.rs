@@ -3,62 +3,18 @@
 //! can have been compiled from. The mutant is the operator: every instruction it was compiled to (a generic function's
 //! copies, an inlined function, the same code in a second test module) belongs to one mutant and changes together.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::collections::{BTreeMap, HashSet};
 
 use anyhow::{Context, Result};
-use globset::{GlobSet, GlobSetBuilder};
 use serde::Serialize;
-use sha2::{Digest, Sha256};
 use wasm_encoder::{Encode, Instruction as Emit, ValType};
 use wasmparser::Operator;
 
-use crate::debug::DebugInfo;
 use crate::module::{Instruction, Module};
-use crate::mutators;
-use crate::source::{self, Kind, Source, Token};
-
-const DEFAULT_EXCLUDE: &[&str] = &[
-    "**/target/**",
-    "**/.git/**",
-    "**/.mutate/**",
-    "**/node_modules/**",
-    "**/.cargo/**",
-    "**/vendor/**",
-    "**/tests/**",
-    "**/test/**",
-    "**/*_test.*",
-    "**/*.test.*",
-    "**/test_*",
-    "**/benches/**",
-];
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Location {
-    pub start_line: u32,
-    pub start_column: u32,
-    pub end_line: u32,
-    pub end_column: u32,
-    /// UTF-16 offset, as .NET counts.
-    pub span_start: u32,
-    pub span_length: u32,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Mutant {
-    pub id: u32,
-    pub key: String,
-    pub mutator_id: &'static str,
-    pub description: String,
-    pub file_path: String,
-    pub location: Location,
-    pub original_text: String,
-    pub replacement_text: String,
-    /// How many instructions change together, over all modules.
-    pub instructions: usize,
-}
+use mutate_debug_core::debug::DebugInfo;
+use mutate_debug_core::files::{Files, Sources};
+use mutate_debug_core::mutants::{Candidate, Mutant, matches, number};
+use mutate_debug_core::source::{self, Kind, Source, Token};
 
 /// What a mutant puts in the place of one instruction; it takes and leaves the same values on the stack.
 pub struct Change {
@@ -99,95 +55,28 @@ pub struct Analysis {
     pub statistics: Statistics,
 }
 
-pub struct Files {
-    root: PathBuf,
-    canonical: PathBuf,
-    include: GlobSet,
-    exclude: GlobSet,
-}
-
-impl Files {
-    pub fn new(root: &Path, patterns: &[String]) -> Result<Self> {
-        let mut include: Vec<&str> = patterns.iter().filter(|p| !p.starts_with('!')).map(String::as_str).collect();
-        if include.is_empty() {
-            include.push("**/*");
-        }
-
-        let exclude: Vec<&str> = DEFAULT_EXCLUDE.iter().copied().chain(patterns.iter().filter_map(|p| p.strip_prefix('!'))).collect();
-        let set = |globs: &[&str]| -> Result<GlobSet> {
-            let mut builder = GlobSetBuilder::new();
-            for glob in globs {
-                builder.add(globset::GlobBuilder::new(glob).literal_separator(true).build().with_context(|| glob.to_string())?);
-            }
-
-            Ok(builder.build()?)
-        };
-        Ok(Self {
-            root: root.to_path_buf(),
-            canonical: root.canonicalize().unwrap_or_else(|_| root.to_path_buf()),
-            include: set(&include)?,
-            exclude: set(&exclude)?,
-        })
-    }
-
-    /// The path of a file in the project, relative to its root, with forward slashes; None for one outside it or left out.
-    /// A relative path (a build with -ffile-prefix-map) starts from the root.
-    fn relative(&self, path: &Path) -> Option<String> {
-        let relative = path
-            .strip_prefix(&self.root)
-            .or_else(|_| path.strip_prefix(&self.canonical))
-            .ok()
-            .or_else(|| (!path.has_root() && !path.starts_with("..")).then_some(path))?;
-        let relative = relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
-        (self.include.is_match(&relative) && !self.exclude.is_match(&relative)).then_some(relative)
-    }
-}
-
-/// A replacement for one instruction, before it has an id.
-struct Candidate {
-    mutator: &'static str,
-    token_start: usize,
-    token_end: usize,
-    replacement_text: String,
-    description: String,
-    code: Vec<u8>,
-}
-
 /// Where a candidate goes: module, function, instruction start and end, and the types it takes and leaves.
 type Placement = (usize, usize, usize, usize, Vec<ValType>, Vec<ValType>, Vec<u8>);
 
 pub fn analyze(modules: &[Module], files: &Files, exclude_mutators: &[String]) -> Result<Analysis> {
     let mut analysis = Analysis::default();
-    let mut sources: BTreeMap<String, Source> = BTreeMap::new();
-    let mut unreadable = HashSet::new();
-    let mut found: BTreeMap<(String, usize, &'static str), (Candidate, Vec<Placement>)> = BTreeMap::new();
+    let mut sources = Sources::default();
+    let mut found: Vec<(String, Candidate, Placement)> = Vec::new();
     let mut overflow_checks = false;
     for (m, module) in modules.iter().enumerate() {
-        let debug = DebugInfo::read(module).context("its debug information cannot be read")?;
+        let debug = module.debug_info().context("its debug information cannot be read")?;
         let paths: Vec<Option<String>> = debug.files.iter().map(|f| files.relative(f)).collect();
-        for path in paths.iter().flatten() {
-            if !sources.contains_key(path) && !unreadable.contains(path) {
-                match std::fs::read_to_string(files.root.join(path)) {
-                    Ok(text) => {
-                        sources.insert(path.clone(), Source::new(text));
-                    }
-                    Err(_) => {
-                        unreadable.insert(path.clone());
-                    }
-                }
-            }
-        }
-
+        sources.load(files, &paths);
         overflow_checks |= module.names.values().any(|n| n.contains("panic_const_add_overflow"));
         let context = Context_ { module, debug: &debug, paths: &paths, sources: &sources };
         for f in 0..module.functions.len() {
-            for (path, instruction, (parameters, results), candidate) in context.function(f, &mut analysis.statistics)? {
-                if exclude_mutators.iter().any(|p| mutators::matches(p, candidate.mutator)) {
+            for (path, instruction, (parameters, results), candidate, code) in context.function(f, &mut analysis.statistics)? {
+                if exclude_mutators.iter().any(|p| matches(p, candidate.mutator)) {
                     continue;
                 }
 
-                let placement = (m, f, instruction.0, instruction.1, parameters, results, candidate.code.clone());
-                found.entry((path, candidate.token_start, candidate.mutator)).or_insert_with(|| (candidate, Vec::new())).1.push(placement);
+                let placement = (m, f, instruction.0, instruction.1, parameters, results, code);
+                found.push((path, candidate, placement));
             }
         }
     }
@@ -206,37 +95,9 @@ pub fn analyze(modules: &[Module], files: &Files, exclude_mutators: &[String]) -
     }
 
     let mut sites: Vec<BTreeMap<usize, BTreeMap<usize, Site>>> = modules.iter().map(|_| BTreeMap::new()).collect();
-    let mut occurrences: HashMap<String, u32> = HashMap::new();
-    for ((path, start, mutator), (candidate, placements)) in found {
-        let id = analysis.mutants.len() as u32 + 1;
-        let source = &sources[&path];
-        let (start_line, start_column) = source.position(start);
-        let (end_line, end_column) = source.position(candidate.token_end);
-        let span_start = source.utf16_offset(start);
-        let line = source.text.lines().nth(start_line as usize - 1).unwrap_or("").trim();
-        let identity = format!("{path}\0{mutator}\0{line}");
-        let occurrence = occurrences.entry(identity.clone()).or_default();
-        *occurrence += 1;
-        let key: String = Sha256::digest(format!("{identity}\0{occurrence}"))[..16].iter().map(|b| format!("{b:02x}")).collect();
-        let instructions = placements.len();
-        analysis.mutants.push(Mutant {
-            id,
-            key,
-            mutator_id: mutator,
-            description: candidate.description,
-            file_path: path.clone(),
-            location: Location {
-                start_line,
-                start_column,
-                end_line,
-                end_column,
-                span_start,
-                span_length: source.utf16_offset(candidate.token_end) - span_start,
-            },
-            original_text: source.text[start..candidate.token_end].to_string(),
-            replacement_text: candidate.replacement_text,
-            instructions,
-        });
+    for (mutant, placements) in number(found, &sources) {
+        let (id, instructions) = (mutant.id, mutant.instructions);
+        analysis.mutants.push(mutant);
         analysis.statistics.placed += instructions;
         for (m, f, start, end, parameters, results, code) in placements {
             sites[m]
@@ -251,17 +112,17 @@ pub fn analyze(modules: &[Module], files: &Files, exclude_mutators: &[String]) -
 
     analysis.sites =
         sites.into_iter().map(|functions| functions.into_iter().map(|(f, s)| (f, s.into_values().collect())).collect()).collect();
-    analysis.files = sources.into_keys().collect();
+    analysis.files = sources.names();
     Ok(analysis)
 }
 
-type Found = (String, (usize, usize), (Vec<ValType>, Vec<ValType>), Candidate);
+type Found = (String, (usize, usize), (Vec<ValType>, Vec<ValType>), Candidate, Vec<u8>);
 
 struct Context_<'a> {
     module: &'a Module,
     debug: &'a DebugInfo,
     paths: &'a [Option<String>],
-    sources: &'a BTreeMap<String, Source>,
+    sources: &'a Sources,
 }
 
 impl Context_<'_> {
@@ -330,8 +191,8 @@ impl Context_<'_> {
                 for (n, i) in members[checks..].iter().enumerate() {
                     let instruction = &instructions[*i];
                     let types = types(self.module, &instruction.operator);
-                    for candidate in self.candidates(&instruction.operator, source, &tokens[n % tokens.len()]) {
-                        found.push((path.clone(), (instruction.start, instruction.end), types.clone(), candidate));
+                    for (candidate, code) in self.candidates(&instruction.operator, source, &tokens[n % tokens.len()]) {
+                        found.push((path.clone(), (instruction.start, instruction.end), types.clone(), candidate, code));
                     }
                 }
             }
@@ -497,7 +358,7 @@ impl Context_<'_> {
         (results == 0 && !program.returns_value).then(|| program.name.split('<').next().unwrap_or("").to_string())
     }
 
-    fn candidates(&self, operator: &Operator, source: &Source, token: &Token) -> Vec<Candidate> {
+    fn candidates(&self, operator: &Operator, source: &Source, token: &Token) -> Vec<(Candidate, Vec<u8>)> {
         let text = source.text_of(token);
         let mut found = Vec::new();
         let mut add = |mutator, replacement: &str, description: String, code: &[Emit]| {
@@ -506,14 +367,16 @@ impl Context_<'_> {
                 instruction.encode(&mut bytes);
             }
 
-            found.push(Candidate {
-                mutator,
-                token_start: token.start,
-                token_end: token.end,
-                replacement_text: replacement.to_string(),
-                description,
-                code: bytes,
-            });
+            found.push((
+                Candidate {
+                    mutator,
+                    token_start: token.start,
+                    token_end: token.end,
+                    replacement_text: replacement.to_string(),
+                    description,
+                },
+                bytes,
+            ));
         };
         let to = |new: &str| format!("{} to {new}", name(operator));
         let instead = |code: &Emit| to(&emit_name(code));
@@ -637,14 +500,16 @@ impl Context_<'_> {
                 }
 
                 let name = self.module.names.get(function_index).map_or(text, String::as_str);
-                found.push(Candidate {
-                    mutator: "wasm.call.remove-void",
-                    token_start: token.start,
-                    token_end: end,
-                    replacement_text: String::new(),
-                    description: format!("call {name} removed"),
+                found.push((
+                    Candidate {
+                        mutator: "wasm.call.remove-void",
+                        token_start: token.start,
+                        token_end: end,
+                        replacement_text: String::new(),
+                        description: format!("call {name} removed"),
+                    },
                     code,
-                });
+                ));
             }
             other => {
                 let Some((boundary, negated)) = comparison(other) else { return found };
@@ -872,15 +737,5 @@ mod tests {
         assert_eq!(name(&Operator::F64Neg), "f64.neg");
         assert_eq!(name(&Operator::I64Const { value: 5 }), "i64.const");
         assert_eq!(emit_name(&Emit::I32DivS), "i32.div_s");
-    }
-
-    #[test]
-    fn files_outside_the_project_and_its_tests_are_left_out() {
-        let files = Files::new(Path::new("/p"), &["!src/gen/**".to_string()]).unwrap();
-        assert_eq!(files.relative(Path::new("/p/src/a.rs")).as_deref(), Some("src/a.rs"));
-        assert_eq!(files.relative(Path::new("src/a.rs")).as_deref(), Some("src/a.rs"));
-        for other in ["/q/src/a.rs", "../src/a.rs", "/p/tests/a.rs", "/p/a_test.go", "/p/src/gen/a.rs", "/p/target/a.rs"] {
-            assert_eq!(files.relative(Path::new(other)), None, "{other}");
-        }
     }
 }

@@ -53,7 +53,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Mutation at WASM level](../wasm.md) | Mutants placed in compiled WebAssembly (Rust, C and C++), which runs its tests in a built-in runtime. | done |
 | Java bytecode mutation | Opt-in mutants in compiled Java, for generated code such as Lombok's. Comes after Java source support. | planned |
 | LLVM IR mutation | Opt-in mutants for clang and Rust builds, which also reach C++ templates and macros. | planned |
-| Machine code mutation | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. Linux on x64 comes first. | in progress |
+| [Machine code mutation](../native.md) | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. | in progress: Linux on x64 is done |
 | .NET runs faster than Mutato | Cheaper test requests ([where the time goes](../performance.md#what-mutato-shows)), then the benchmarks and the comparison again. | in progress |
 | Sign-in to read the dashboard | Reports and live runs hold source code. Today reading them needs no key. | planned |
 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | planned |
