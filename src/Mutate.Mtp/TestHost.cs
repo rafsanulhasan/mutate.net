@@ -47,6 +47,9 @@ public abstract class TestHost : IAsyncDisposable
     /// </summary>
     internal static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(2);
 
+    /// <summary>When a stopped run should have ended, unless a test of it is stuck.</summary>
+    private static readonly TimeSpan s_stopsSoon = TimeSpan.FromMilliseconds(100);
+
     /// <summary>Held by the request being served. Never disposed: a run that killed the host still releases it on the way out.</summary>
     private protected SemaphoreSlim Gate { get; } = new(1, 1);
 
@@ -128,18 +131,26 @@ public abstract class TestHost : IAsyncDisposable
             // Every result of a run arrives before its end.
             bool stopped = failed.IsCompleted;
             TimeSpan elapsed = watch.Elapsed;
+            HitLimitCause stopReason = Page.StopReason;
             if (stopped)
             {
                 // Off first, so tests that are still running don't loop in the mutant or reach its hit limit.
                 Page.ActiveMutant = 0;
-                await StopRunAsync(run, cancellationToken).ConfigureAwait(false);
+                Task stop = StopRunAsync(run, cancellationToken);
+                if (loopWatch is { } left && await Task.WhenAny(stop, Task.Delay(s_stopsSoon, cancellationToken)).ConfigureAwait(false) != stop)
+                {
+                    // A test that ran beside the failed one can be in a loop that the mutant made endless and that goes on without it.
+                    Page.StartWatching(left.HitLimits);
+                }
+
+                await stop.ConfigureAwait(false);
             }
             else
             {
                 await run.ConfigureAwait(false);
             }
 
-            return new HostRunResult(current.Results, stopped, elapsed);
+            return new HostRunResult(current.Results, stopped, elapsed) { StopReason = stopReason };
         }
         finally
         {

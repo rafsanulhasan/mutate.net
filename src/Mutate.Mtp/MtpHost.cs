@@ -131,7 +131,11 @@ public enum TestOutcome
 /// <param name="Tests">The tests that reported a final state.</param>
 /// <param name="StoppedEarly">True when the run was stopped at the first failure.</param>
 /// <param name="Elapsed">Wall-clock time of the request.</param>
-public sealed record HostRunResult(IReadOnlyList<TestResult> Tests, bool StoppedEarly, TimeSpan Elapsed);
+public sealed record HostRunResult(IReadOnlyList<TestResult> Tests, bool StoppedEarly, TimeSpan Elapsed)
+{
+    /// <summary>What stopped the active mutant when the first test failed or the run ended; a test that ran beside the failed one says nothing more.</summary>
+    internal HitLimitCause StopReason { get; init; }
+}
 
 /// <summary>Thrown when a run exceeds its time limit. The host has been killed and must be replaced.</summary>
 public sealed class HostTimeoutException(TimeSpan timeout) : Exception($"The test run did not finish within {timeout.TotalMilliseconds:0} ms.")

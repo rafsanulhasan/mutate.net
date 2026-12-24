@@ -94,7 +94,7 @@ public sealed class ControlPage : IDisposable
 
     /// <summary>
     /// Counts the hits of every mutant's code from now on, and stops the run once one goes past its limit in
-    /// <paramref name="limits"/> (by mutant id) while a mutant is active. For a run that takes too long: a loop that is endless now need not hold the active mutant.
+    /// <paramref name="limits"/> (by mutant id). For a run that takes too long: a loop that is endless now need not hold the active mutant.
     /// </summary>
     internal void StartWatching(IReadOnlyList<int> limits)
     {

@@ -94,7 +94,7 @@ module internal MutantControl =
                 NativePtr.set p index (value + 1)
             // Set, with every counter at minus its limit, once a run takes much longer than it should: a loop that is
             // endless now need not hold the active mutant.
-            if value >= 0 && NativePtr.get p 7 <> 0 && NativePtr.get p 1 <> 0 then
+            if value >= 0 && NativePtr.get p 7 <> 0 then
                 limitReached p 3
 
     /// Endless recursion would end the process. Mutated code that calls itself is stopped before the stack is full.

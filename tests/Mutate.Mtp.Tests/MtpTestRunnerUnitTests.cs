@@ -417,6 +417,30 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task A_test_stuck_in_a_loop_beside_the_failed_one_is_stopped_and_the_mutant_is_killed()
+    {
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1))
+        {
+            Configure = h => h.StopsAfter = async host =>
+            {
+                while (!host.Captures)
+                {
+                    await Task.Delay(5, Token);
+                }
+
+                host.ReachHitLimit(HitLimitCause.Watch);
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit: 1000, Token).WaitAsync(s_long, Token);
+
+        Assert.Equal((MutantStatus.Killed, "a"), (result.Status, result.KillingTestId));
+        Assert.False(platforms.Hosts.Single().Captures);
+    }
+
+    [Fact]
     public async Task Without_a_hit_limit_or_a_coverage_pass_nothing_is_watched()
     {
         bool watched = false;

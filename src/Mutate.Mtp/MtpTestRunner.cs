@@ -512,9 +512,9 @@ public sealed class MtpTestRunner : ITestRunner
             keep = freshHost || host.IsReusable;
             host.Page.ActiveMutant = 0;
             host.Page.StopWatching();
-            if (host.Page.HitLimitReached)
+            if (run.StopReason != HitLimitCause.None)
             {
-                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, StopReason(host.Page.StopReason, hitLimit));
+                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, StopReason(run.StopReason, hitLimit));
             }
 
             // Tests run in parallel, so which of several failures came first is chance: name the first by name.

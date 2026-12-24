@@ -293,7 +293,7 @@ namespace MutateNet.Runtime.Source
                     *counter = value + 1;
                 }
 
-                if (value >= 0 && Volatile.Read(ref page[7]) != 0 && Volatile.Read(ref page[1]) != 0)
+                if (value >= 0 && Volatile.Read(ref page[7]) != 0)
                 {
                     HitLimitReached(page, StoppedByWatch);
                 }

@@ -217,8 +217,10 @@ public class RuntimeSwitchTests : RuntimeCopy
         Assert.ThrowsAny<Exception>(() => Is(1));
         Assert.Equal(HitLimitCause.Watch, page.StopReason);
 
-        // Tests that still run once the mutant is off are left alone.
+        // A test that is still in the loop once the mutant is off is stopped too, until the watch ends.
         page.ActiveMutant = 0;
+        Assert.ThrowsAny<Exception>(() => Is(2));
+        page.StopWatching();
         Assert.False(Is(2));
     }
 

@@ -231,7 +231,13 @@ def with_mutmut(directory, package):
     return directory
 
 
+# Where mutate.net keeps what it compiled ahead of time. It is emptied before every run, as Mutato's is; the compiler stays.
+PRECOMPILED = f"{os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')}/mutate.net/precompiled"
+
+
 def measure(scenario, directory):
+    for assembly in glob.glob(f"{PRECOMPILED}/*.dll"):
+        os.remove(assembly)
     command = [sys.executable, f"{REPO}/bench/measure_run.py", "--keep-output", "--cwd", directory, "--env", f"MUTATE_PYTHON={PYTHON}", "--"]
     result = subprocess.run(command + scenario.command, capture_output=True, text=True, check=True)
     return json.loads(result.stdout.strip().splitlines()[-1])
