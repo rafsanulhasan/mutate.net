@@ -16,7 +16,7 @@ internal static class ReportQuery
     public static string DefaultReportPath => Path.Combine(".mutate", "mutate-report.json");
 
     /// <summary>Runs a <c>report</c> subcommand.</summary>
-    public static async Task<int> RunAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    public static async Task<int> RunAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CliHost host, CancellationToken cancellationToken)
     {
         string? subcommand = commandLine.Positionals.Count > 0 ? commandLine.Positionals[0] : null;
         if (subcommand is not ("survivors" or "mutant" or "suggest-tests"))
@@ -27,7 +27,7 @@ internal static class ReportQuery
             return CliApp.UsageError;
         }
 
-        if (subcommand == "suggest-tests" && InstalledComponents.Current.MissingMessage(InstalledComponents.SuggestTests) is { } missing)
+        if (subcommand == "suggest-tests" && host.Components.MissingMessage(InstalledComponents.SuggestTests) is { } missing)
         {
             error.WriteLine(missing);
             return CliApp.Failure;
@@ -39,7 +39,7 @@ internal static class ReportQuery
             return CliApp.UsageError;
         }
 
-        string path = Path.GetFullPath(commandLine.Value("--report") ?? DefaultReportPath);
+        string path = host.FullPath(commandLine.Value("--report") ?? DefaultReportPath);
         if (!File.Exists(path))
         {
             error.WriteLine($"{path} not found. Run '{commandName}' first, or pass the report with --report <path>.");
@@ -66,7 +66,7 @@ internal static class ReportQuery
 
         if (subcommand == "suggest-tests")
         {
-            return await TestSuggestions.RunAsync(commandLine, path, report, output, error, format, cancellationToken).ConfigureAwait(false);
+            return await TestSuggestions.RunAsync(commandLine, path, report, output, error, format, host, cancellationToken).ConfigureAwait(false);
         }
 
         if (subcommand == "survivors")
@@ -219,6 +219,7 @@ internal static class ReportQuery
         return Encoding.UTF8.GetString(stream.ToArray()) + Environment.NewLine;
     }
 
-    private static string OneLine(string text) =>
+    /// <summary>Source text on one line, for lists: its lines trimmed and joined.</summary>
+    internal static string OneLine(string text) =>
         string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
 }

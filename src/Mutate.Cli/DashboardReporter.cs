@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using MutateNet.Core;
@@ -55,8 +54,6 @@ internal static class DashboardReporter
         GitRunner git,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(environment);
-        ArgumentNullException.ThrowIfNull(git);
         baseUrl = Blank(baseUrl) ?? Blank(environment(UrlVariable));
         if (baseUrl is null)
         {
@@ -97,7 +94,6 @@ internal static class DashboardReporter
     /// <summary>The project from CI variables, as host/owner/repo; null outside CI.</summary>
     public static string? ProjectFromEnvironment(Func<string, string?> environment)
     {
-        ArgumentNullException.ThrowIfNull(environment);
         if (Blank(environment("GITHUB_REPOSITORY")) is { } github)
         {
             string host = Uri.TryCreate(environment("GITHUB_SERVER_URL"), UriKind.Absolute, out Uri? server) ? server.Host : "github.com";
@@ -120,7 +116,6 @@ internal static class DashboardReporter
     /// <summary>The branch or tag from CI variables (the source branch for pull requests); null outside CI.</summary>
     public static string? VersionFromEnvironment(Func<string, string?> environment)
     {
-        ArgumentNullException.ThrowIfNull(environment);
         string[] variables =
         [
             "GITHUB_HEAD_REF", "GITHUB_REF_NAME",
@@ -153,7 +148,6 @@ internal static class DashboardReporter
     /// </summary>
     public static string? NormalizeRemote(string remote)
     {
-        ArgumentNullException.ThrowIfNull(remote);
         string value = remote.Trim();
         string? host;
         string path;
@@ -195,10 +189,6 @@ internal static class DashboardReporter
         Func<ReportProject, string, string?> readSource,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(client);
-        ArgumentNullException.ThrowIfNull(target);
-        ArgumentNullException.ThrowIfNull(report);
-        ArgumentNullException.ThrowIfNull(readSource);
         var sources = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
         foreach (ReportProject project in report.Projects)
         {
@@ -222,7 +212,7 @@ internal static class DashboardReporter
         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
         {
-            string reason = ErrorMessage(body) ?? (body.Length > 300 ? body[..300] : body);
+            string reason = ErrorMessage(body) ?? body[..Math.Min(body.Length, 300)];
             throw new DashboardUploadException($"the dashboard answered {(int)response.StatusCode} {response.ReasonPhrase}{(reason.Length > 0 ? ": " + reason : "")}");
         }
 
@@ -234,19 +224,9 @@ internal static class DashboardReporter
     {
         try
         {
-            var info = new ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, WorkingDirectory = directory };
-            foreach (string argument in arguments)
-            {
-                info.ArgumentList.Add(argument);
-            }
-
-            using Process process = Process.Start(info) ?? throw new InvalidOperationException("Could not start git.");
-            Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            _ = process.StandardError.ReadToEndAsync(cancellationToken);
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-            return process.ExitCode == 0 ? Blank(await stdout.ConfigureAwait(false)) : null;
+            return Blank(await GitChanges.GitAsync(directory, arguments, cancellationToken).ConfigureAwait(false));
         }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             return null;
         }

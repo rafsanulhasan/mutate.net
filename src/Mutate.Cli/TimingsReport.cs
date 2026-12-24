@@ -21,8 +21,6 @@ internal static class TimingsReport
     /// <param name="elapsed">The whole run's time so far.</param>
     public static string Format(IReadOnlyList<MutationBuildResult> results, SchedulerResult? testing, RunTimings timings, int concurrency, TimeSpan elapsed)
     {
-        ArgumentNullException.ThrowIfNull(results);
-        ArgumentNullException.ThrowIfNull(timings);
         var text = new StringBuilder();
         text.AppendLine("Phase timings (wall clock):");
         Line(text, "build tests", timings["build tests"]?.Total);
@@ -74,19 +72,16 @@ internal static class TimingsReport
             mutantTotal += entry.Total;
         }
 
-        if (mutantTotal > TimeSpan.Zero)
+        if (timings["mutant survived"] is { } survived && survived.Total > mutantTotal * 0.5)
         {
-            if (timings["mutant survived"] is { } survived && survived.Total > mutantTotal * 0.5)
-            {
-                yield return string.Create(CultureInfo.InvariantCulture,
-                    $"survivors took {Percent(survived.Total, mutantTotal)} of the mutant time ({survived.Mean.TotalMilliseconds:F0} ms each): a survivor runs every test that covers it, so slow tests that cover much of the code (integration, end-to-end) dominate. --test-filter or --mutate narrow the run; more --concurrency helps when the tests wait on I/O.");
-            }
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"survivors took {Percent(survived.Total, mutantTotal)} of the mutant time ({survived.Mean.TotalMilliseconds:F0} ms each): a survivor runs every test that covers it, so slow tests that cover much of the code (integration, end-to-end) dominate. --test-filter or --mutate narrow the run; more --concurrency helps when the tests wait on I/O.");
+        }
 
-            if (timings["mutant timeout"] is { } timeout && timeout.Total > mutantTotal * 0.2)
-            {
-                yield return string.Create(CultureInfo.InvariantCulture,
-                    $"timeouts took {Percent(timeout.Total, mutantTotal)} of the mutant time ({timeout.Count} mutants, {timeout.Mean.TotalMilliseconds:F0} ms each); with fast tests a lower --timeout-ms finds them sooner.");
-            }
+        if (timings["mutant timeout"] is { } timeout && timeout.Total > mutantTotal * 0.2)
+        {
+            yield return string.Create(CultureInfo.InvariantCulture,
+                $"timeouts took {Percent(timeout.Total, mutantTotal)} of the mutant time ({timeout.Count} mutants, {timeout.Mean.TotalMilliseconds:F0} ms each); with fast tests a lower --timeout-ms finds them sooner.");
         }
 
         if (timings["host start"] is { } starts && timings["host start (fresh)"] is { } fresh && fresh.Total > starts.Total)

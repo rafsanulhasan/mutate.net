@@ -21,7 +21,7 @@ internal static class SolutionRun
     internal sealed record Context(
         CommandLine CommandLine,
         MutateConfig Config,
-        string? ConfigPath,
+        string? ConfigFile,
         string BaseDirectory,
         string Solution,
         CliApp.RunOptions Options,
@@ -33,7 +33,10 @@ internal static class SolutionRun
         IlMutationMode IlMutation = IlMutationMode.Off)
     {
         /// <summary>The run's record, for the end-of-run summary and exit code.</summary>
-        public RunRecord Run { get; init; } = new(Output);
+        public required RunRecord Run { get; init; }
+
+        /// <summary>What the run reaches outside the tool.</summary>
+        public required CliHost Host { get; init; }
     }
 
     /// <summary>A project to mutate and what the run learned about it.</summary>
@@ -63,6 +66,7 @@ internal static class SolutionRun
         CommandLine commandLine = context.CommandLine;
         MutateConfig config = context.Config;
         CliApp.RunOptions options = context.Options;
+        CliHost host = context.Host;
         StepReporter steps = context.Steps;
         TextWriter error = context.Error;
         string solution = context.Solution;
@@ -126,7 +130,7 @@ internal static class SolutionRun
         // Each project's test projects: those that reference it, directly or through another project.
         bool runTests = !commandLine.Has("--no-test");
         IReadOnlyList<string> candidates = commandLine.Values("--test-project").Count > 0
-            ? [.. commandLine.Values("--test-project").Select(Path.GetFullPath)]
+            ? [.. commandLine.Values("--test-project").Select(host.FullPath)]
             : config.TestProjects.Count > 0
                 ? [.. config.TestProjects.Select(t => Path.GetFullPath(Path.Combine(context.BaseDirectory, t)))]
                 : testProjects;
@@ -136,7 +140,7 @@ internal static class SolutionRun
             target.TestProjects.AddRange(candidates.Where(t => closures[t].Contains(target.Path)));
         }
 
-        steps.Detail($"config: {(context.ConfigPath is null ? "none" : Path.GetFullPath(context.ConfigPath))}");
+        steps.Detail($"config: {context.ConfigFile ?? "none"}");
         steps.Detail($"solution: {solution}");
         if (runTests)
         {
@@ -174,12 +178,11 @@ internal static class SolutionRun
             {
                 await BuildTestsAsync(context, usedTests, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
             }
-
         }
 
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
         using var session = new MutateNet.CSharp.Loading.ProjectLoadSession();
-        var module = new CSharpLanguageModule { MSBuildProperties = options.Properties, UseInputsCache = !commandLine.Has("--no-cache"), Session = session, IlMutation = context.IlMutation };
+        ILanguageModule module = host.CSharp(new DotnetModuleOptions(options.Properties, UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session));
         var architecture = ArchitectureTestSelection.Find([.. testApplications.Values], options.ArchitectureTests);
         int nextId = 1;
         foreach (Target target in targets)
@@ -230,7 +233,7 @@ internal static class SolutionRun
             }
         }
 
-        if (ArchitectureTestSelection.Line(architecture, targets.SelectMany(t => t.Result?.Mutants ?? [])) is { } architectureLine)
+        if (ArchitectureTestSelection.Line(architecture, targets.Select(t => t.Result).OfType<MutationBuildResult>().SelectMany(r => r.Mutants)) is { } architectureLine)
         {
             steps.Line(architectureLine);
         }
@@ -259,8 +262,8 @@ internal static class SolutionRun
 
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.Select(Final)];
-        RunTimings timings = options.Scheduler.Timings ?? new RunTimings();
-        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, DateTimeOffset.UtcNow, results, options.Thresholds, testing, timings);
+        RunTimings timings = options.Scheduler.Timings!;
+        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, host.Time.GetUtcNow(), results, options.Thresholds, testing, timings);
         // Source-generator output is not on disk: the reports read it from the builds.
         var generated = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (MutationBuildResult built in targets.Select(t => t.Result).OfType<MutationBuildResult>())
@@ -275,7 +278,7 @@ internal static class SolutionRun
         List<string> reportPaths;
         using (timings.Measure("reports"))
         {
-            reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, cancellationToken, readSource).ConfigureAwait(false);
+            reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, readSource, host.Variable, cancellationToken).ConfigureAwait(false);
         }
 
         context.Run.Report = report;
@@ -284,12 +287,12 @@ internal static class SolutionRun
         WriteSummary(context, targets, report, reportPaths, testing);
         if (context.CommandLine.Has("--timings") || context.Config.Timings == true)
         {
-            context.Output.Write(TimingsReport.Format(results, testing, timings, options.Scheduler.Concurrency, Stopwatch.GetElapsedTime(context.Start)));
+            context.Output.Write(TimingsReport.Format(results, testing, timings, options.Scheduler.Concurrency, host.Time.GetElapsedTime(context.Start)));
         }
 
         if (options.Reporters.Contains(GitHubReporter.Name))
         {
-            GitHubReporter.WriteAnnotations(report, context.Output, Environment.GetEnvironmentVariable);
+            GitHubReporter.WriteAnnotations(report, context.Output, host.Variable, host.CurrentDirectory);
         }
         if (options.Reporters.Contains("dashboard"))
         {
@@ -303,13 +306,14 @@ internal static class SolutionRun
                 report,
                 context.Output,
                 error,
-                cancellationToken,
-                readSource).ConfigureAwait(false);
+                readSource,
+                host,
+                cancellationToken).ConfigureAwait(false);
         }
 
         if (targets.Any(t => t.Errors.Count > 0))
         {
-            foreach (Target failed in targets.Where(t => t.Errors.Count > 0))
+            foreach (Target failed in targets)
             {
                 foreach (string message in failed.Errors.Take(20))
                 {
@@ -321,9 +325,9 @@ internal static class SolutionRun
             return CliApp.Failure;
         }
 
-        if (testing is { Incomplete: true })
+        if (testing?.IncompleteReason is { } reason)
         {
-            context.Run.Completion.MarkIncomplete(testing.IncompleteReason ?? "a budget left mutants untested");
+            context.Run.Completion.MarkIncomplete(reason);
         }
 
         return context.Run.ScoreExitCode(report, options.Thresholds, error);
@@ -351,12 +355,12 @@ internal static class SolutionRun
         string label = $"mutate.net {CliApp.Version}";
         (int exitCode, string buildOutput) = await steps.StepAsync(
             $"{label}: building {Path.GetFileName(context.Solution)}",
-            () => TestProjects.BuildSolutionAsync(context.Solution, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
+            () => context.Host.BuildSolution(context.Solution, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
             cancellationToken).ConfigureAwait(false);
         var remaining = new List<string>(testProjects);
         if (exitCode == 0)
         {
-            string?[] paths = await Task.WhenAll(testProjects.Select(t => TestProjects.BuiltTargetPathAsync(t, properties, cancellationToken))).ConfigureAwait(false);
+            string?[] paths = await Task.WhenAll(testProjects.Select(t => context.Host.BuiltTargetPath(t, properties, cancellationToken))).ConfigureAwait(false);
             for (int i = 0; i < testProjects.Length; i++)
             {
                 if (paths[i] is { } path)
@@ -380,7 +384,7 @@ internal static class SolutionRun
             {
                 applications[testProject] = await steps.StepAsync(
                     $"{label}: building {Path.GetFileName(testProject)}",
-                    () => TestProjects.BuildAsync(testProject, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
+                    () => context.Host.BuildTests(testProject, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
                     cancellationToken).ConfigureAwait(false);
             }
             catch (InvalidOperationException ex)
@@ -392,7 +396,7 @@ internal static class SolutionRun
 
         foreach ((string testProject, string application) in applications.ToArray())
         {
-            if (InstalledComponents.Current.MissingForTests(application) is { } missing)
+            if (context.Host.Components.MissingForTests(application) is { } missing)
             {
                 applications.Remove(testProject);
                 failures[testProject] = missing;
@@ -415,22 +419,10 @@ internal static class SolutionRun
         SchedulerOptions baseOptions = context.Options.Scheduler;
         StepReporter steps = context.Steps;
         Mutant[] mutants = [.. mutated.SelectMany(t => t.Result!.Mutants)];
-        int mutantCount = mutants.Length == 0 ? 0 : mutants.Max(m => m.Id);
+        int mutantCount = mutants.Max(m => m.Id);
 
         // Which project each mutant id belongs to.
-        var ranges = mutated.Select((t, index) => (First: t.Result!.Mutants.Count == 0 ? int.MaxValue : t.Result.Mutants.Min(m => m.Id), Last: t.Result.Mutants.Count == 0 ? 0 : t.Result.Mutants.Max(m => m.Id), Index: index)).ToArray();
-        int ProjectOf(int id)
-        {
-            foreach ((int first, int last, int index) in ranges)
-            {
-                if (id >= first && id <= last)
-                {
-                    return index;
-                }
-            }
-
-            return -1;
-        }
+        Dictionary<int, int> projectOf = mutated.SelectMany((t, index) => t.Result!.Mutants.Select(m => (m.Id, index))).ToDictionary(p => p.Id, p => p.index);
 
         // One runner per test project, over a sandbox with every mutated assembly its output holds.
         TestSandbox.TryDeleteDirectory(Path.Combine(context.Options.OutputDirectory, "work"));
@@ -454,7 +446,7 @@ internal static class SolutionRun
 
             string[] assemblies = [.. reached.Select(i => mutated[i].Result!.ArtifactPath!)];
             steps.Detail($"test project: {testProject} ({string.Join(", ", reached.Select(i => mutated[i].Name))})");
-            runners.Add(new IsolatedRunner(testProject, new MtpTestRunner(new MtpTestRunnerOptions
+            runners.Add(new IsolatedRunner(testProject, context.Host.DotnetRunner(new MtpTestRunnerOptions
             {
                 TestApplicationPath = application,
                 MutatedAssemblyPaths = assemblies,
@@ -469,11 +461,11 @@ internal static class SolutionRun
                 HitCountsVary = mutated.Any(t => t.ThreadedTests),
                 PropertyInputsFixed = CliApp.PropertyInputsPrinter(steps, application, context.Options.PropertySeed),
                 LeaveOut = architecture.For(application),
-                CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter),
+                CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter, context.Host.Time),
                 Timings = baseOptions.Timings,
             })));
             reaches.Add(reached);
-            if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, fingerprints) is { } architectureRunner)
+            if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, fingerprints, context.Host) is { } architectureRunner)
             {
                 runners.Add(new IsolatedRunner(testProject, architectureRunner));
                 reaches.Add(reached);
@@ -502,13 +494,13 @@ internal static class SolutionRun
             }
 
             inScope = (mutant, tests) =>
-                (ProjectOf(mutant.Id) is int index and >= 0 && changed.Contains(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(mutated[index].Path)!, mutant.FilePath))))
+                changed.Contains(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(mutated[projectOf[mutant.Id]].Path)!, mutant.FilePath)))
                 || tests.Any(t => t.SourceFile is { } file && changed.Contains(Path.GetFullPath(file)));
         }
 
         // The result cache, or the portable incremental file. Its verdicts are keyed by each mutant's code and the
         // tests that cover it, so one file serves every project of the solution.
-        string? incrementalPath = CliApp.ResolveIncrementalFile(commandLine, context.Config, context.BaseDirectory);
+        string? incrementalPath = CliApp.ResolveIncrementalFile(commandLine, context.Config, context.BaseDirectory, context.Host);
         bool force = commandLine.Has("--force");
         ResultCache? cache = null;
         if (!commandLine.Has("--no-result-cache"))
@@ -521,38 +513,19 @@ internal static class SolutionRun
             else if (incrementalPath is not null && File.Exists(incrementalPath))
             {
                 cache = await ResultCache.LoadAsync(incrementalPath, cancellationToken).ConfigureAwait(false);
-                steps.Line($"Incremental file: {CliApp.RelativeToCurrent(incrementalPath)} has {cache.Count} verdicts");
+                steps.Line($"Incremental file: {context.Host.RelativeToCurrent(incrementalPath)} has {cache.Count} verdicts");
             }
             else
             {
                 cache = await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
                 if (incrementalPath is not null)
                 {
-                    steps.Line($"Incremental file: {CliApp.RelativeToCurrent(incrementalPath)} not found; it is written at the end");
+                    steps.Line($"Incremental file: {context.Host.RelativeToCurrent(incrementalPath)} not found; it is written at the end");
                 }
             }
         }
 
-        var options = new SchedulerOptions
-        {
-            Concurrency = baseOptions.Concurrency,
-            TimeoutFactor = baseOptions.TimeoutFactor,
-            TimeoutBase = context.Options.TimeoutBase(mutated.Any(t => t.ThreadedTests)),
-            HitLimitFactor = baseOptions.HitLimitFactor,
-            LoopDetection = baseOptions.LoopDetection,
-            HitLimitFloor = baseOptions.HitLimitFloor,
-            MaxMutants = baseOptions.MaxMutants,
-            TimeBudget = baseOptions.TimeBudget,
-            IgnoreStatic = baseOptions.IgnoreStatic,
-            ConfirmKills = baseOptions.ConfirmKills,
-            MaxTestStages = baseOptions.MaxTestStages,
-            Timings = baseOptions.Timings,
-            MaxConcurrency = baseOptions.MaxConcurrency,
-            Cache = cache,
-            InScope = inScope,
-            OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
-            Completion = context.Run.Completion,
-        };
+        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, "csharp");
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
         int lastShown = 0;
@@ -579,7 +552,8 @@ internal static class SolutionRun
         // The concurrency budget is the run's, not each project's: at most that many mutants run at once over every
         // test project, and no more coverage passes than that run side by side.
         SchedulerResult testing;
-        await using (var runner = new CompositeTestRunner(runners, (id, index) => reaches[index].Contains(ProjectOf(id)), baseOptions.Concurrency))
+        // Id 0 is the original code, which belongs to no project: the composite then runs every runner it asks for.
+        await using (var runner = new CompositeTestRunner(runners, (id, index) => projectOf.TryGetValue(id, out int project) && reaches[index].Contains(project), baseOptions.Concurrency))
         {
             try
             {
@@ -611,7 +585,7 @@ internal static class SolutionRun
             if (incrementalPath is not null)
             {
                 await cache.SaveAsync(incrementalPath, mutants, cancellationToken).ConfigureAwait(false);
-                context.Output.WriteLine($"Incremental file: wrote {CliApp.RelativeToCurrent(incrementalPath)}: {testing.Reused} verdicts reused, {testing.Tested} tested");
+                context.Output.WriteLine($"Incremental file: wrote {context.Host.RelativeToCurrent(incrementalPath)}: {testing.Reused} verdicts reused, {testing.Tested} tested");
             }
         }
 
@@ -715,7 +689,7 @@ internal static class SolutionRun
             text.AppendLine(CliApp.TimingLine("mutants", testing.MutantTime, testing.MutantUse));
         }
 
-        text.AppendLine(CliApp.TimingLine("total", Stopwatch.GetElapsedTime(context.Start), ResourceUse.Now()));
+        text.AppendLine(CliApp.TimingLine("total", context.Host.Time.GetElapsedTime(context.Start), ResourceUse.Now()));
         text.AppendLine();
         foreach (string reportPath in reportPaths)
         {

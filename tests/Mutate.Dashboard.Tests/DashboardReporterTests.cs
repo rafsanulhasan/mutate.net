@@ -133,38 +133,20 @@ public sealed class DashboardReporterTests
     [Fact]
     public async Task A_failed_upload_is_only_a_warning()
     {
-        string? saved = Environment.GetEnvironmentVariable(DashboardReporter.ApiKeyVariable);
-        Environment.SetEnvironmentVariable(DashboardReporter.ApiKeyVariable, "key");
-        try
-        {
-            using var output = new StringWriter();
-            using var error = new StringWriter();
-            // Port 1 on the loopback refuses connections.
-            await CliApp.UploadToDashboardAsync("http://127.0.0.1:1", "p", "v", null, Path.GetTempPath(), TestDashboard.Report(1, 0), output, error, Token);
-            Assert.StartsWith("warning: dashboard upload to http://127.0.0.1:1 for p v failed", error.ToString(), StringComparison.Ordinal);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(DashboardReporter.ApiKeyVariable, saved);
-        }
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        // Port 1 on the loopback refuses connections.
+        await CliApp.UploadToDashboardAsync("http://127.0.0.1:1", "p", "v", null, Path.GetTempPath(), TestDashboard.Report(1, 0), output, error, (_, _) => null, new CliHost { Variable = Env((DashboardReporter.ApiKeyVariable, "key")) }, Token);
+        Assert.StartsWith("warning: dashboard upload to http://127.0.0.1:1 for p v failed", error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task Missing_key_skips_the_upload_with_a_warning()
     {
-        string? saved = Environment.GetEnvironmentVariable(DashboardReporter.ApiKeyVariable);
-        Environment.SetEnvironmentVariable(DashboardReporter.ApiKeyVariable, null);
-        try
-        {
-            using var output = new StringWriter();
-            using var error = new StringWriter();
-            await CliApp.UploadToDashboardAsync("http://127.0.0.1:1", "p", "v", null, Path.GetTempPath(), TestDashboard.Report(1, 0), output, error, Token);
-            Assert.Contains(DashboardReporter.ApiKeyVariable, error.ToString(), StringComparison.Ordinal);
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable(DashboardReporter.ApiKeyVariable, saved);
-        }
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        await CliApp.UploadToDashboardAsync("http://127.0.0.1:1", "p", "v", null, Path.GetTempPath(), TestDashboard.Report(1, 0), output, error, (_, _) => null, new CliHost { Variable = Env() }, Token);
+        Assert.Contains(DashboardReporter.ApiKeyVariable, error.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,0 +1,108 @@
+using MutateNet.Core;
+using MutateNet.CSharp;
+using MutateNet.CSharp.Il;
+using MutateNet.CSharp.Loading;
+using MutateNet.FSharp;
+using MutateNet.Go;
+using MutateNet.JavaScript;
+using MutateNet.Mtp;
+using MutateNet.Python;
+using MutateNet.Rust;
+
+namespace MutateNet.Cli;
+
+/// <summary>What the C# and F# modules take from a run's options.</summary>
+/// <param name="Properties">MSBuild properties used to load the project.</param>
+/// <param name="UseInputsCache">Reuse cached compiler inputs while they are valid.</param>
+/// <param name="IlMutation">What is mutated in IL.</param>
+/// <param name="Session">The workspace that the projects of a solution share.</param>
+internal sealed record DotnetModuleOptions(
+    IReadOnlyDictionary<string, string> Properties,
+    bool UseInputsCache = true,
+    IlMutationMode IlMutation = IlMutationMode.Off,
+    ProjectLoadSession? Session = null);
+
+/// <summary>
+/// Everything the commands reach outside their own code: the current folder and environment variables, the clock, builds,
+/// language engines, test processes, the network and the model. By default it is the real thing; the tests put their own
+/// in its place.
+/// </summary>
+internal sealed record CliHost
+{
+    /// <summary>The folder that relative paths on the command line start from.</summary>
+    public string CurrentDirectory { get; init; } = Directory.GetCurrentDirectory();
+
+    /// <summary>Reads an environment variable.</summary>
+    public Func<string, string?> Variable { get; init; } = Environment.GetEnvironmentVariable;
+
+    /// <summary>The logical processors of the machine.</summary>
+    public int Processors { get; init; } = Environment.ProcessorCount;
+
+    /// <summary>The clock.</summary>
+    public TimeProvider Time { get; init; } = TimeProvider.System;
+
+    /// <summary>What this install has.</summary>
+    public InstalledComponents Components { get; init; } = InstalledComponents.Current;
+
+    /// <summary>Builds a test project and returns its assembly.</summary>
+    public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Action<string>?, Task<string>> BuildTests { get; init; } = TestProjects.BuildAsync;
+
+    /// <summary>Builds a solution.</summary>
+    public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Action<string>?, Task<(int ExitCode, string Output)>> BuildSolution { get; init; } = TestProjects.BuildSolutionAsync;
+
+    /// <summary>The assembly of a project that is built, or null.</summary>
+    public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<string?>> BuiltTargetPath { get; init; } = TestProjects.BuiltTargetPathAsync;
+
+    /// <summary>Makes the C# module.</summary>
+    public Func<DotnetModuleOptions, ILanguageModule> CSharp { get; init; } = o =>
+        new CSharpLanguageModule { MSBuildProperties = o.Properties, UseInputsCache = o.UseInputsCache, IlMutation = o.IlMutation, Session = o.Session };
+
+    /// <summary>Makes the F# module.</summary>
+    public Func<DotnetModuleOptions, ILanguageModule> FSharp { get; init; } = o => new FSharpLanguageModule { MSBuildProperties = o.Properties };
+
+    /// <summary>Finds Node.js and the JavaScript engine of the given name (null: the best there is).</summary>
+    public Func<string?, NodeEngine> Node { get; init; } = NodeEngine.Locate;
+
+    /// <summary>Finds cargo and the Rust engine.</summary>
+    public Func<RustEngine> Rust { get; init; } = RustEngine.Locate;
+
+    /// <summary>Finds go and the Go engine.</summary>
+    public Func<GoEngine> Go { get; init; } = GoEngine.Locate;
+
+    /// <summary>Finds the Python engine and the interpreter for a project's folder.</summary>
+    public Func<string, PythonEngine> Python { get; init; } = PythonEngine.Locate;
+
+    /// <summary>Makes the runner of a C# or F# test project.</summary>
+    public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o => new MtpTestRunner(o);
+
+    /// <summary>Makes the runner of a test project's architecture tests.</summary>
+    public Func<ArchitectureTestRunnerOptions, ITestRunner> ArchitectureRunner { get; init; } = o => new ArchitectureTestRunner(o);
+
+    /// <summary>Makes the runner of a JavaScript or TypeScript project's tests.</summary>
+    public Func<JavaScriptTestRunnerOptions, ITestRunner> JavaScriptRunner { get; init; } = o => new JavaScriptTestRunner(o);
+
+    /// <summary>Makes the runner of a Rust package's tests.</summary>
+    public Func<RustTestRunnerOptions, ITestRunner> RustRunner { get; init; } = o => new RustTestRunner(o);
+
+    /// <summary>Makes the runner of a Go module's tests.</summary>
+    public Func<GoTestRunnerOptions, ITestRunner> GoRunner { get; init; } = o => new GoTestRunner(o);
+
+    /// <summary>Makes the runner of a Python project's tests.</summary>
+    public Func<PythonTestRunnerOptions, ITestRunner> PythonRunner { get; init; } = o => new PythonTestRunner(o);
+
+    /// <summary>Makes the client that uploads reports.</summary>
+    public Func<HttpClient> Http { get; init; } = () => new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+
+    /// <summary>Makes the client that asks the given model for tests.</summary>
+    public Func<string, ITestSuggester> Suggester { get; init; } = model => new ClaudeTestSuggester(model);
+
+    /// <summary>A path from the command line as a full path.</summary>
+    public string FullPath(string path) => Path.GetFullPath(path, CurrentDirectory);
+
+    /// <summary>A path the way people read it: relative when it is under the current folder.</summary>
+    public string RelativeToCurrent(string path)
+    {
+        string relative = Path.GetRelativePath(CurrentDirectory, path);
+        return relative.StartsWith("..", StringComparison.Ordinal) ? path : relative;
+    }
+}
