@@ -147,6 +147,67 @@ public sealed class DashboardBrowserTests(BrowserFixture browser) : IAsyncLifeti
         Assert.Empty(_errors);
     }
 
+    private async Task SignInAsync(string key)
+    {
+        await _page.GetByLabel("Key").FillAsync(key);
+        await _page.GetByRole(AriaRole.Button, new() { Name = "Sign in" }).ClickAsync();
+    }
+
+    [Theory]
+    [InlineData(Server)]
+    [InlineData(WebAssembly)]
+    public async Task Reading_takes_a_sign_in_when_the_dashboard_has_a_read_key(string renderer)
+    {
+        _dashboard.Settings["Dashboard:ReadKeys"] = "read-secret";
+        await _dashboard.RestartAsync();
+        _dashboard.Services.GetRequiredService<LiveRuns>().Start(new LiveRunStart("run1", "shop", "main", null, "1.0.0", DateTimeOffset.UtcNow), "a");
+
+        await _page.GotoAsync("/live/run1");
+        await Expect(_page).ToHaveURLAsync(new Regex("/sign-in\\?return=%2Flive%2Frun1$"));
+        await SignInAsync("wrong");
+        await Expect(_page.GetByRole(AriaRole.Alert)).ToContainTextAsync("may not read");
+        await SignInAsync("read-secret");
+        await Expect(_page).ToHaveURLAsync(new Regex("/live/run1$"));
+
+        // Everything works as before, news included.
+        await OpenAsync("/live", renderer);
+        await Expect(_page.Locator("a.live")).ToContainTextAsync("shop");
+        _dashboard.Services.GetRequiredService<LiveRuns>().Start(new LiveRunStart("run2", "bank", "main", null, "1.0.0", DateTimeOffset.UtcNow), "b");
+        await Expect(_page.Locator("a.live")).ToHaveCountAsync(2);
+
+        await _page.GetByRole(AriaRole.Button, new() { Name = "Sign out" }).ClickAsync();
+        await Expect(_page.GetByRole(AriaRole.Heading, new() { Name = "Sign in" })).ToBeVisibleAsync();
+        await _page.GotoAsync("/live");
+        await Expect(_page).ToHaveURLAsync(new Regex("/sign-in"));
+        Assert.DoesNotContain(_errors, e => !e.Contains("401", StringComparison.Ordinal)); // the wrong key
+    }
+
+    [Theory]
+    [InlineData(Server)]
+    [InlineData(WebAssembly)]
+    public async Task An_open_page_asks_for_a_sign_in_when_its_key_is_gone(string renderer)
+    {
+        _dashboard.Settings["Dashboard:ReadKeys"] = "one";
+        await _dashboard.RestartAsync();
+        await _page.GotoAsync("/live");
+        await SignInAsync("one");
+        await OpenAsync("/live", renderer);
+        await Expect(_page.Locator(".empty")).ToBeVisibleAsync();
+
+        _dashboard.Settings["Dashboard:ReadKeys"] = "two";
+        await _dashboard.RestartAsync();
+        if (renderer == Server)
+        {
+            // The connection that the page lives on is refused; the page says so and stays until it is loaded again.
+            await Expect(_page.GetByText("Rejoin failed")).ToBeVisibleAsync();
+            await _page.ReloadAsync();
+        }
+
+        await Expect(_page).ToHaveURLAsync(new Regex("/sign-in\\?return=%2Flive$"));
+        await SignInAsync("two");
+        await Expect(_page.Locator(".empty")).ToBeVisibleAsync();
+    }
+
     [Fact]
     public async Task A_page_catches_up_after_the_dashboard_restarted()
     {

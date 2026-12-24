@@ -2,10 +2,10 @@ using System.Text.Json;
 using MutateNet.Core;
 using MutateNet.Testing;
 
-namespace MutateNet.Wasm.Tests;
+namespace MutateNet.Compiled.Tests;
 
-/// <summary><see cref="WasmLanguageModule"/> with a fake engine.</summary>
-public sealed class WasmBuildTests : IDisposable
+/// <summary><see cref="CompiledLanguageModule"/> with a fake engine.</summary>
+public sealed class CompiledBuildTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-wasm-build-").FullName;
     private readonly FakeCommand _core = new();
@@ -33,14 +33,14 @@ public sealed class WasmBuildTests : IDisposable
         warnings,
     });
 
-    private Task<MutationBuildResult> BuildAsync(WasmLanguageModule module, MutationFilter? filter = null) => module.BuildAsync(
+    private Task<MutationBuildResult> BuildAsync(CompiledLanguageModule module, MutationFilter? filter = null) => module.BuildAsync(
         new MutationBuildRequest(Path.Combine(_root, "shop", "a.wasm"), Path.Combine(_root, "out"), filter ?? MutationFilter.All), TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task The_mutants_are_placed_in_copies_of_the_modules()
     {
         _core.Answer(new FakeAnswer { Output = Answer(1, "b.wasm has no debug information.") });
-        var module = new WasmLanguageModule(new WasmEngine(_core.FilePath), ["a.wasm", "b.wasm"]);
+        var module = new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm", "b.wasm"]);
 
         MutationBuildResult result = await BuildAsync(module, new MutationFilter { IncludeFiles = ["src/**"], ExcludeFiles = ["src/gen/**"], ExcludeMutators = ["wasm.number.*"] });
 
@@ -61,14 +61,14 @@ public sealed class WasmBuildTests : IDisposable
     public async Task Without_a_mutant_the_warnings_are_why_the_run_fails()
     {
         _core.Answer(new FakeAnswer { Output = Answer(0, "No debug information.") });
-        MutationBuildResult result = await BuildAsync(new WasmLanguageModule(new WasmEngine(_core.FilePath), ["a.wasm"]));
+        MutationBuildResult result = await BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"]));
 
         Assert.Equal(["No debug information."], result.Errors);
         Assert.Empty(result.Warnings);
         Assert.Null(result.ArtifactPath);
 
         _core.Answer(new FakeAnswer { Output = Answer(0) });
-        Assert.Empty((await BuildAsync(new WasmLanguageModule(new WasmEngine(_core.FilePath), ["a.wasm"]))).Errors);
+        Assert.Empty((await BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"]))).Errors);
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class WasmBuildTests : IDisposable
     {
         _core.Answer(new FakeAnswer { Error = "a.wasm: not a module", ExitCode = 2 });
 
-        Assert.Equal(["mutate-wasm-core failed: a.wasm: not a module"], (await BuildAsync(new WasmLanguageModule(new WasmEngine(_core.FilePath), ["a.wasm"]))).Errors);
+        Assert.Equal(["mutate-wasm-core failed: a.wasm: not a module"], (await BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"]))).Errors);
     }
 
     [Fact]
@@ -84,6 +84,17 @@ public sealed class WasmBuildTests : IDisposable
     {
         _core.Answer(new FakeAnswer { WhenArgument = "list-mutators", Output = "wasm.arith.add-to-sub\ta + to -\n" });
 
-        Assert.Equal([new MutatorDescriptor("wasm.arith.add-to-sub", "wasm.arith", "a + to -")], new WasmLanguageModule(new WasmEngine(_core.FilePath), []).Mutators);
+        Assert.Equal([new MutatorDescriptor("wasm.arith.add-to-sub", "wasm.arith", "a + to -")], new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), []).Mutators);
+    }
+
+    [Fact]
+    public async Task Programs_have_an_engine_of_their_own()
+    {
+        _core.Answer(new FakeAnswer { Error = "shop: not for this system", ExitCode = 2 });
+        MutationBuildResult result = await BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Native, _core.FilePath), ["shop"]));
+
+        Assert.Equal("native", result.Language);
+        Assert.Equal(["mutate-native-core failed: shop: not for this system"], result.Errors);
+        Assert.Equal(Path.Combine(_root, "out", "native"), Assert.Single(_core.Calls).Arguments[4]);
     }
 }

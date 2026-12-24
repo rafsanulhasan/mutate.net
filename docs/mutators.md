@@ -15,8 +15,9 @@ language; each language's own section lists what it has on top. A change has the
 | C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
 | PHP | 65 | 22 | [PHP](#php) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
+| Machine code | 26 | - | [Machine code](#machine-code), with `--native` |
 
-- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|php|wasm>` prints the same lists.
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|php|wasm|native>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
 - C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
@@ -39,7 +40,7 @@ Common to C#, F#, JavaScript and TypeScript, Rust, Go, Python, Java, C, C++ and 
 |  | `-` → `+` | `arith.minus-to-plus` |
 |  | `*` → `/` | `arith.mul-to-div` |
 |  | `/` → `*` | `arith.div-to-mul` |
-|  | `%` → `*`, or `/` in Rust and Python | `arith.mod-to-mul` (C#, F#, JS/TS, Go); `arith.mod-to-div` (Rust, Python) |
+|  | `%` → `*`, or `/` in Rust and Python | `arith.mod-to-mul` (C#, F#, JS/TS, Go, Java, C and C++, PHP); `arith.mod-to-div` (Rust, Python) |
 | Relational | `<` → `<=` | `rel.lt-to-le` |
 |  | `<=` → `<` | `rel.le-to-lt` |
 |  | `<=` → `>` | `rel.le-to-gt` |
@@ -50,13 +51,13 @@ Common to C#, F#, JavaScript and TypeScript, Rust, Go, Python, Java, C, C++ and 
 |  | `!=` → `==` (`<>` → `=` in F#) | `eq.ne-to-eq` |
 | Logical | `&&` → `\|\|` (`and` → `or` in Python) | `logic.and-to-or` |
 |  | `\|\|` → `&&` (`or` → `and` in Python) | `logic.or-to-and` |
-|  | `!x` → `x` (`not x` in F# and Python) | `logic.remove-not` (C#, F#); `unary.not-removal` (JS/TS, Rust, Go, Python) |
+|  | `!x` → `x` (`not x` in F# and Python) | `logic.remove-not` (C#, F#); `unary.not-removal` (JS/TS, Rust, Go, Python, Java, C and C++, PHP) |
 | Bitwise | `&` → `\|` (`&&&` → `\|\|\|` in F#) | `bit.and-to-or` |
 |  | `\|` → `&` (`\|\|\|` → `&&&` in F#) | `bit.or-to-and` |
 |  | `^` → `&` (`^^^` → `&&&` in F#) | `bit.xor-to-and` |
 |  | `<<` → `>>` (`<<<` → `>>>` in F#) | `bit.shl-to-shr` |
 |  | `>>` → `<<` (`>>>` → `<<<` in F#) | `bit.shr-to-shl` |
-| Unary | `-x` → `x` (`+x` in Python) | `unary.remove-negate` (C#, F#); `unary.negate-removal` (JS/TS, Rust, Go); `unary.minus-to-plus` (Python) |
+| Unary | `-x` → `x` (`+x` in Python) | `unary.remove-negate` (C#, F#); `unary.negate-removal` (JS/TS, Rust, Go, Java, C and C++, PHP); `unary.minus-to-plus` (Python) |
 <!-- /mutators -->
 
 Nearly common: `true` ↔ `false` (`bool.true-to-false`, `bool.false-to-true`) is in every language but Go. Compound
@@ -805,6 +806,33 @@ compiled to.
 | `wasm.number` | `wasm.number.increment` | a number constant n → n + 1 |
 | `wasm.unary` | `wasm.unary.negate-removal` | -x → x, for floating-point numbers |
 |  | `wasm.unary.not-removal` | !x → x |
+<!-- /mutators -->
+
+## Machine code
+
+For linked programs, with [`--native`](native.md). As for WebAssembly, the change is shown as the operator in the source. Every change
+has to fit where the instruction was, so `*` on whole numbers becomes `+`, `%` has no mutant, and a number only grows where the
+instruction has room for it.
+
+<!-- mutators:native -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `native.arith` | `native.arith.add-to-sub`, `native.arith.sub-to-add` | + ↔ - |
+|  | `native.arith.div-to-mul`, `native.arith.mul-to-div` | / ↔ \* |
+|  | `native.arith.mul-to-add` | \* → +, for whole numbers |
+| `native.bitwise` | `native.bitwise.and-to-or`, `native.bitwise.or-to-and` | & ↔ \| |
+|  | `native.bitwise.shl-to-shr`, `native.bitwise.shr-to-shl` | \<\< ↔ \>\> |
+|  | `native.bitwise.xor-to-and` | ^ → & |
+| `native.boolean` | `native.boolean.false-to-true`, `native.boolean.true-to-false` | false ↔ true |
+| `native.call` | `native.call.remove-void` | remove a call of a function in the project that returns nothing |
+| `native.compare` | `native.compare.eq-to-ne`, `native.compare.ne-to-eq` | == ↔ != |
+|  | `native.compare.ge-to-gt`, `native.compare.gt-to-ge` | \>= ↔ \> (the comparison's boundary) |
+|  | `native.compare.ge-to-lt`, `native.compare.lt-to-ge` | \>= ↔ \< (the comparison negated) |
+|  | `native.compare.gt-to-le`, `native.compare.le-to-gt` | \> ↔ \<= (the comparison negated) |
+|  | `native.compare.le-to-lt`, `native.compare.lt-to-le` | \<= ↔ \< (the comparison's boundary) |
+| `native.number` | `native.number.increment` | a whole number constant n → n + 1 |
+| `native.unary` | `native.unary.negate-removal` | -x → x, for whole numbers |
+|  | `native.unary.not-removal` | !x → x |
 <!-- /mutators -->
 
 ## Keeping this page right

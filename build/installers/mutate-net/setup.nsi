@@ -251,6 +251,7 @@ Function ChooseComponents
   ${OrIf} ${ListHas} ",cpp,"
   ${OrIf} ${ListHas} ",php,"
   ${OrIf} ${ListHas} ",wasm,"
+  ${OrIf} ${ListHas} ",native,"
     StrCpy $AnyLanguage 1
   ${EndIf}
   !define ACTION Choose

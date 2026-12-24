@@ -1,0 +1,38 @@
+@namespace MutateNet.Dashboard.Components
+@inject IHttpContextAccessor Http
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in - mutate.net dashboard</title>
+    <base href="@($"{Http.HttpContext?.Request.PathBase}/")">
+    <link rel="stylesheet" href="app.css">
+    <link rel="icon" href="data:,">
+</head>
+<body>
+    <header class="top"><span class="brand">mutate.net dashboard</span></header>
+    <main>
+        <h1>Sign in</h1>
+        <form method="post" action="sign-in" class="add">
+            <input type="hidden" name="return" value="@Return">
+            <label>Key <input type="password" name="key" required autofocus autocomplete="current-password" aria-describedby="@(Wrong ? "problem" : null)"><small>The read key of this dashboard, its admin key, or an upload key for all projects. This browser stays signed in for up to 14 days between visits.</small></label>
+            @if (Wrong)
+            {
+                <p class="problem" role="alert" id="problem">That key may not read this dashboard. Upload keys for a single project never may.</p>
+            }
+            <button type="submit">Sign in</button>
+        </form>
+    </main>
+</body>
+</html>
+
+@code {
+    /// <summary>The page to go on to.</summary>
+    [Parameter]
+    public string? Return { get; set; }
+
+    /// <summary>Whether the last try was refused.</summary>
+    [Parameter]
+    public bool Wrong { get; set; }
+}

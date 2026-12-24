@@ -15,7 +15,7 @@
     <ProjectReference Include="..\Mutate.Java\Mutate.Java.csproj" />
     <ProjectReference Include="..\Mutate.Cpp\Mutate.Cpp.csproj" />
     <ProjectReference Include="..\Mutate.Php\Mutate.Php.csproj" />
-    <ProjectReference Include="..\Mutate.Wasm\Mutate.Wasm.csproj" />
+    <ProjectReference Include="..\Mutate.Compiled\Mutate.Compiled.csproj" />
     <ProjectReference Include="..\Mutate.FSharp\Mutate.FSharp.csproj" />
   </ItemGroup>
   <ItemGroup>

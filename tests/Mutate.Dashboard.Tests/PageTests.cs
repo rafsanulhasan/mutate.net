@@ -20,6 +20,7 @@ public sealed class PageTests : BunitContext
         Services.AddSingleton<IDashboardData>(_data);
         Services.AddSingleton<ILiveFeed>(_data);
         Services.AddScoped<AdminKey>();
+        Services.AddSingleton<Microsoft.AspNetCore.Http.IHttpContextAccessor>(new Microsoft.AspNetCore.Http.HttpContextAccessor());
         AddBunitPersistentComponentState();
         SetRendererInfo(new RendererInfo("Server", isInteractive: true));
     }
@@ -38,6 +39,30 @@ public sealed class PageTests : BunitContext
     {
         Services.GetRequiredService<NavigationManager>().NavigateTo(address);
         return Render<T>(p => parameters?.Invoke(p));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_layout_offers_to_sign_out_only_after_a_sign_in(bool signedIn)
+    {
+        IRenderedComponent<MainLayout> layout = Render<MainLayout>(p => p.AddCascadingValue("SignedIn", signedIn));
+
+        IElement? form = layout.FindAll("header form").SingleOrDefault();
+        Assert.Equal(signedIn ? "sign-out" : null, form?.GetAttribute("action"));
+        Assert.Equal(signedIn ? "post" : null, form?.GetAttribute("method"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_sign_in_page_says_when_a_key_was_wrong(bool wrong)
+    {
+        IRenderedComponent<Components.SignInPage> page = Render<Components.SignInPage>(p => p.Add(c => c.Return, "/live").Add(c => c.Wrong, wrong));
+
+        Assert.Equal("/live", page.Find("input[name=return]").GetAttribute("value"));
+        Assert.Equal(wrong ? "problem" : null, page.Find("input[name=key]").GetAttribute("aria-describedby"));
+        Assert.Equal(wrong ? 1 : 0, page.FindAll("#problem[role=alert]").Count);
     }
 
     [Fact]
@@ -145,6 +170,26 @@ public sealed class PageTests : BunitContext
         Assert.Contains("Finished below the break threshold", page.Markup, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void News_that_comes_while_a_page_reads_its_data_is_not_lost()
+    {
+        static LiveResult Result(int id) => new(id, "Calc.cs", id, "arith", "+ to -", "Killed", null);
+        var before = new LiveRunDetails(Run(), [Result(1)]);
+        _data.Live = before;
+        _data.LiveLater = new TaskCompletionSource<LiveRunDetails?>();
+        IRenderedComponent<LiveRunPage> page = At<LiveRunPage>("live/1", p => p.Add(x => x.Id, "1"));
+
+        _data.Tell(new LiveRunNews(Run(done: 2) with { ChangedAt = s_now.AddSeconds(1) }, [Result(2)]));
+        _data.LiveLater.SetResult(before);
+        page.WaitForAssertion(() => Assert.Equal(2, page.FindAll("tbody tr").Count));
+        Assert.Contains("2 of 4 mutants tested", page.Markup, StringComparison.Ordinal);
+
+        // News from before the data says nothing new.
+        _data.Tell(new LiveRunNews(Run(done: 1), []));
+        Assert.Contains("2 of 4 mutants tested", page.Markup, StringComparison.Ordinal);
+        Assert.Equal(2, LiveList.With([Run(done: 2) with { ChangedAt = s_now.AddSeconds(1) }], Run(done: 1)).Single().Done);
+    }
+
     [Theory]
     [InlineData(LiveState.Waiting, null, "Lost the connection, waiting for it to come back")]
     [InlineData(LiveState.Lost, null, "Stopped without a word")]
@@ -164,6 +209,9 @@ public sealed class PageTests : BunitContext
         public ProjectData Project { get; set; } = new(s_info, [], null, [], null, []);
 
         public LiveRunDetails? Live { get; set; }
+
+        /// <summary>The answer once the page gets news, for a test that delays it.</summary>
+        public TaskCompletionSource<LiveRunDetails?>? LiveLater { get; set; }
 
         public ActionResult Answer { get; set; } = new(200, "app", null);
 
@@ -189,7 +237,7 @@ public sealed class PageTests : BunitContext
 
         public Task<IReadOnlyList<LiveRunView>> LiveRunsAsync() => Task.FromResult(Home.Live);
 
-        public Task<LiveRunDetails?> LiveRunAsync(string id) => Task.FromResult(Live);
+        public Task<LiveRunDetails?> LiveRunAsync(string id) => _onNews is null ? Task.FromResult(Live) : LiveLater?.Task ?? Task.FromResult(Live);
 
         public Task<ActionResult> AddAsync(string key, NewProject project)
         {

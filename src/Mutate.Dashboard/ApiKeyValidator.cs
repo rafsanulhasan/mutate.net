@@ -5,7 +5,7 @@ using System.Text;
 namespace MutateNet.Dashboard;
 
 /// <summary>
-/// Checks upload keys. Keys are kept only as SHA-256 hashes (configured as plain text or as <c>sha256:&lt;hex&gt;</c>)
+/// Checks the keys for uploading, administering and reading. Keys are kept only as SHA-256 hashes (configured as plain text or as <c>sha256:&lt;hex&gt;</c>)
 /// and compared in constant time against every candidate.
 /// </summary>
 internal sealed class ApiKeyValidator
@@ -13,6 +13,7 @@ internal sealed class ApiKeyValidator
     private const string HashPrefix = "sha256:";
     private readonly List<byte[]> _global;
     private readonly List<byte[]> _admin;
+    private readonly List<byte[]> _readers;
     private readonly ILookup<string, byte[]> _byProject;
     private readonly ConcurrentDictionary<string, string> _lent = new(StringComparer.Ordinal);
 
@@ -21,6 +22,8 @@ internal sealed class ApiKeyValidator
         ArgumentNullException.ThrowIfNull(options);
         _global = [.. options.ApiKeys.Select(Parse)];
         _admin = options.AdminKeys.Count > 0 ? [.. options.AdminKeys.Select(Parse)] : _global;
+        // Whoever may change everything may also read it. A project's key sees only its own uploads' answers.
+        _readers = options.ReadKeys.Count > 0 ? [.. options.ReadKeys.Concat(options.AdminKeys).Concat(options.ApiKeys).Select(Parse)] : [];
         _byProject = options.ProjectApiKeys.ToLookup(key => key.Project, key => Parse(key.Key), StringComparer.OrdinalIgnoreCase);
     }
 
@@ -29,6 +32,18 @@ internal sealed class ApiKeyValidator
 
     /// <summary>True when someone can add projects.</summary>
     public bool HasAdminKeys => _admin.Count > 0;
+
+    /// <summary>True when reading needs a key.</summary>
+    public bool ReadingNeedsKey => _readers.Count > 0;
+
+    /// <summary>True when <paramref name="key"/> may read a dashboard whose reading needs a key.</summary>
+    public bool IsReader(string? key) => Matches(key, _readers);
+
+    /// <summary>What a sign-in remembers of a key, so that it ends when the key is taken out of the settings.</summary>
+    public static string Fingerprint(string key) => Convert.ToHexStringLower(Hash(key));
+
+    /// <summary>True when <paramref name="fingerprint"/> is of a key that may read.</summary>
+    public bool IsReaderFingerprint(string? fingerprint) => _readers.Any(r => Convert.ToHexStringLower(r) == fingerprint);
 
     /// <summary>
     /// True when <paramref name="key"/> may add, run and remove projects: an admin key, or without any configured, a key
