@@ -116,7 +116,7 @@ internal static class FSharpMutators
         Add("statement.remove-throw", "remove a raise, failwith, invalidArg, invalidOp or nullArg in statement position");
         Add("statement.remove-yield-return", "remove a yield or yield!");
         Add("checked.remove", "Checked.int x → int x (and the Checked operators)");
-        Add("async.configure-await-capture", "ConfigureAwait(false) → resume on the caller's context (the await fails, as a blocking caller would deadlock)");
+        Add("async.configure-await-capture", "ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)");
         Add("async.configure-await-release", "ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)");
 
         foreach (var swap in FSharpSwaps.Functions.Values.SelectMany(s => s).Select(s => (s.Id, s.Description))

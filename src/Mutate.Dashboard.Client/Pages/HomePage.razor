@@ -48,7 +48,7 @@
     {
         if (!news.View.Active)
         {
-            await LoadAsync();
+            await LoadLatestAsync();
         }
         else if (Data is not null)
         {

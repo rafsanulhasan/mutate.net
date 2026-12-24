@@ -1,0 +1,8 @@
+#ifndef CALCULATOR_CONSTANTS_H
+#define CALCULATOR_CONSTANTS_H
+
+// Standard C has no names for these.
+#define CALC_PI 3.14159265358979323846
+#define CALC_E 2.71828182845904523536
+
+#endif

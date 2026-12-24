@@ -223,42 +223,84 @@ public sealed class RuntimeHelperTests
     }
 
     [Theory]
-    [InlineData("done", "mutate.net: this await resumes on the caller's context (ConfigureAwait(false) removed). A caller that blocks on a single-threaded context while the task runs would deadlock here.")]
-    [InlineData("faulted", "bad")]
-    public void On_the_context_the_await_fails_once_the_task_is_done(string how, string message)
+    [InlineData("done", false)]
+    [InlineData("done", true)]
+    [InlineData("faulted", false)]
+    [InlineData("faulted", true)]
+    [InlineData("canceled", true)]
+    public void On_the_context_the_code_goes_on_there_with_the_same_outcome(string how, bool later)
     {
-        string plain = OneThread.Run(context => Plain(context, (Task)Ending(how, later: true)));
-        string typed = OneThread.Run(context => Typed(context, Ending(how, later: true)));
+        string plain = OneThread.Run(async context => await Plain(context, Ending(how, later)).ConfigureAwait(false));
+        string typed = OneThread.Run(async context => await Typed(context, Ending(how, later)).ConfigureAwait(false));
 
-        Assert.Equal(message + " on", plain);
-        Assert.Equal(message + " on", typed);
+        string expected = how switch { "faulted" => "bad on", "canceled" => "TaskCanceledException on", _ => "5 on" };
+        Assert.Equal((expected, expected), (plain, typed));
 
         // Each awaits by itself: a method around the await would be back on the context anyway.
         static async Task<string> Plain(OneThread context, Task task)
         {
+            string result = "5";
             try
             {
                 await MutantAwait.ResumeOnCapturedContext(task);
-                return "no failure";
             }
-            catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+            catch (Exception exception)
             {
-                return exception.Message + (SynchronizationContext.Current == context ? " on" : " off");
+                result = exception is FormatException ? exception.Message : exception.GetType().Name;
             }
+
+            return result + (SynchronizationContext.Current == context ? " on" : " off");
         }
 
         static async Task<string> Typed(OneThread context, Task<int> task)
         {
+            string result;
             try
             {
-                await MutantAwait.ResumeOnCapturedContext(task);
-                return "no failure";
+                result = (await MutantAwait.ResumeOnCapturedContext(task)).ToString(System.Globalization.CultureInfo.InvariantCulture);
             }
-            catch (Exception exception) when (exception is InvalidOperationException or FormatException)
+            catch (Exception exception)
             {
-                return exception.Message + (SynchronizationContext.Current == context ? " on" : " off");
+                result = exception is FormatException ? exception.Message : exception.GetType().Name;
             }
+
+            return result + (SynchronizationContext.Current == context ? " on" : " off");
         }
+    }
+
+    [Fact]
+    public void A_context_that_is_blocked_holds_the_await_up_even_after_a_task_that_is_done()
+    {
+        var blocked = new Blocked();
+        (bool plain, bool typed) = new MutateNet.Testing.CountingContext().Call(() =>
+        {
+            SynchronizationContext.SetSynchronizationContext(blocked);
+            return (MutantAwait.ResumeOnCapturedContext(Task.CompletedTask).GetAwaiter().IsCompleted,
+                MutantAwait.ResumeOnCapturedContext(Task.FromResult(1)).GetAwaiter().IsCompleted);
+        });
+
+        Assert.Equal((false, false, 2), (plain, typed, blocked.Held));
+    }
+
+    /// <summary>A context whose only thread is never free.</summary>
+    private sealed class Blocked : SynchronizationContext
+    {
+        public int Held { get; private set; }
+
+        public override void Post(SendOrPostCallback d, object? state) => Held++;
+    }
+
+    [Fact]
+    public async Task Without_a_context_the_capture_mutant_awaits_the_task_itself()
+    {
+        await Task.Run(async () =>
+        {
+            Assert.True(MutantAwait.ResumeOnCapturedContext(Task.CompletedTask).GetAwaiter().IsCompleted);
+            Assert.Equal(3, await MutantAwait.ResumeOnCapturedContext(Task.FromResult(3)));
+
+            SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+            Assert.True(MutantAwait.ResumeOnCapturedContext(Task.FromResult(3)).GetAwaiter().IsCompleted);
+        }, TestContext.Current.CancellationToken);
     }
 
     private static async Task<string> Outcome(OneThread context, Func<Task<int>> run)

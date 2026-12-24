@@ -121,6 +121,9 @@ memory, ranges and method are in [benchmarks.md](benchmarks.md#next-to-mutato).
 | `Bank.Application`, unit and integration | 138.5 s | 112.4 s | **0.81×** | 3,457 | 2,042 | 86.4% | 83.4% |
 | `Bank.Domain`, unit and integration | 123.1 s | 56.2 s | **0.46×** | 683 | 441 | 75.0% | 67.3% |
 
+After preview7, mutate.net's `ConfigureAwait(false)` mutant became [stricter](configure-await.md#what-a-kill-tells-you): only a test that checks the
+caller's context kills it. `Bank.Application` with all tests then scores 80.8% instead of 86.4%, with the same 3,457 mutants.
+
 **Mutato finishes first on five of the six, and mutate.net tests more mutants on all of them.** Mutato's test requests cost far less: about 4 ms per mutant
 on unit tests, against 48 ms.
 
@@ -360,7 +363,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Equivalent-mutant filters | 11 filters, compile check per mutant (preview6) | Compile check | Compile check; skips logging, debug code and disposal | Checker plugins | 5 filters | Build check | No |
 | Reports | JSON, HTML, Markdown, Stryker schema, own dashboard (preview5), GitHub job summary, JSON summary on stdout (preview6), TOON, PDF (preview7) | JSON, HTML, dashboard | HTML, Stryker schema, live terminal view, early desktop window | JSON, HTML, dashboard, and more | JSON, HTML, dashboard | Console, HTML, Markdown, GitHub summary | Text, JSON |
 | Report format | Own JSON schema, and mutation-testing-report-schema (preview5) | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | Own | Own |
-| Languages | C#, F# (preview6), JS/TS, Rust, Go, Python | C# | C#, F# (early) | JS/TS | C# | C# | C# |
+| Languages | C#, F# (preview6), JS/TS, Rust, Go, Python; experimental: Java, C, C++, PHP, assembly (preview8) | C# | C#, F# (early) | JS/TS | C# | C# | C# |
 | Test filter | `--test-filter`, `dotnet test --filter` syntax (preview5) | `--test-case-filter` | `--test-class`, `--exclude-test-class` | n/a | `--test-case-filter` | No | No |
 | Dashboard | Own, self-hosted, with badges and history (preview5); as a Windows, systemd or launchd service or a container (preview7) | Stryker dashboard service | No | Stryker dashboard service | Stryker dashboard service | No | No |
 | Source-generated code | IL mutation, `--il generated` (preview5) | No | Generated files, `--include-generated` | n/a | No | No | No |
@@ -435,9 +438,9 @@ column says where each one went in [the release plan](release-plan.md).
 | 12 | **Kill confirmation.** Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score. | Walker (`--confirm-kills`) | Low to medium | S | Done in preview7 |
 | 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L | Done in preview6; as many mutators as C# where F# has the syntax in preview7 |
 | 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L | Done in preview7 |
-| 15 | **Cheaper test requests.** Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process. | Mutato | High | L | Proposed for preview9 |
-| 16 | **Isolation audit.** Test a share of the mutants again under other conditions and report changed verdicts. | Mutato (`--audit-percent`) | Medium | M | Proposed for preview9 |
-| 17 | **MCP server**, so that coding agents start runs and read survivors. | Mutato (`mutato mcp`) | Medium | M | Proposed for preview9 |
+| 15 | **Cheaper test requests.** Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process. | Mutato | High | L | In progress for preview8 |
+| 16 | **Isolation audit.** Test a share of the mutants again under other conditions and report changed verdicts. | Mutato (`--audit-percent`) | Medium | M | Planned for preview9 |
+| 17 | **MCP server**, so that coding agents start runs and read survivors. | Mutato (`mutato mcp`) | Medium | M | Planned for preview10 |
 
 Not worth adopting: a recompile or `dotnet build` per mutant (FrameShift, Walker) is what makes them 10 to 50×
 slower per mutant than schemata; IL-level mutation (Faultify) cannot show the mutant as source and breaks on

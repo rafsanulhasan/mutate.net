@@ -1,6 +1,9 @@
 //! Reads a core WebAssembly module, keeping its sections as bytes so that what is not mutated is written back unchanged.
 
+use std::borrow::Cow;
+
 use anyhow::{Context, Result, bail};
+use mutate_debug_core::debug::DebugInfo;
 use wasmparser::{BinaryReader, CompositeInnerType, Operator, Parser, Payload, SubType, TypeRef};
 
 pub const TYPE: u8 = 1;
@@ -115,6 +118,11 @@ impl Module {
 
     pub fn section(&self, id: u8) -> &[u8] {
         self.sections.iter().find(|s| s.id == id).map_or(&[], |s| &s.content)
+    }
+
+    pub fn debug_info(&self) -> Result<DebugInfo> {
+        let code_length = self.section(CODE).len() as u64;
+        DebugInfo::read(|name| Cow::Borrowed(self.custom(name).unwrap_or(&[])), &|address| address > 0 && address < code_length)
     }
 
     pub fn custom(&self, name: &str) -> Option<&[u8]> {

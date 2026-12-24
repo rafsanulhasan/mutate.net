@@ -25,6 +25,9 @@ public sealed class MutateConfig
     /// </summary>
     public List<string> Wasm { get; set; } = [];
 
+    /// <summary>Programs in machine code to mutate instead of the project's sources; globs as in <see cref="Wasm"/>.</summary>
+    public List<string> Native { get; set; } = [];
+
     /// <summary>
     /// A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and
     /// write one report. Takes the place of <see cref="Project"/>.

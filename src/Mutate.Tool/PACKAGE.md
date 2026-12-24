@@ -46,6 +46,7 @@ dotnet mutate --test-filter "Category!=Slow"    # run only some tests (dotnet te
 dotnet mutate --break-at 70                     # exit with code 3 when the score is below 70
 dotnet mutate --project web/package.json        # JavaScript/TypeScript, any StrykerJS test runner
 dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyproject.toml (Python)
+dotnet mutate --project pom.xml                 # experimental: Java; also CMakeLists.txt (C, C++) and composer.json (PHP)
 ```
 
 It writes `.mutate/mutate-report.html` (and JSON, optionally Markdown, PDF and more) and prints the score, the survivors and
@@ -74,16 +75,17 @@ int total = a + b;
 **Requirements:** the .NET 10 or 11 SDK. C# and F# test projects run on Microsoft.Testing.Platform
 (xUnit v3, MSTest, NUnit, TUnit) or VSTest (xUnit v2, NUnit, MSTest; Microsoft.NET.Test.Sdk 17+). JavaScript needs Node.js 20+ with Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
 Karma, Cucumber 9+, Tap or any test command; Go 1.24+; Python 3.10+ with
-pytest; Rust needs cargo.
+pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CMake 3.15+ with CTest; PHP 8.1+ with PHPUnit 9+.
 
 ## Features
 
 - **Fast by design:** every mutant is compiled into one build (mutant schemata) and switched on at run time; each
   mutant runs only the tests that reach it, in warm Microsoft.Testing.Platform or VSTest hosts (or warm JavaScript
   and pytest workers).
-- **Six languages, one tool:** C#, F#, JavaScript/TypeScript (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap or
+- **One tool for many languages:** C#, F#, JavaScript/TypeScript (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap or
   any test command), Rust (cargo), Go (go test) and
-  Python (pytest), with the same options, config file and reports.
+  Python (pytest), with the same options, config file and reports. **Experimental:** Java (Maven or Gradle, JUnit or TestNG), C and C++
+  (CMake and CTest) and PHP (PHPUnit).
 - **Fast on large solutions too:** one test host per core, raised when hosts wait on I/O, and covering tests run
   fastest first in stages, so a kill doesn't wait for slow tests. `--timings` shows where a run spends its time.
   On a banking-style solution with slow end-to-end tests: 183 s against Stryker.NET's 974 s.
@@ -143,7 +145,7 @@ pytest; Rust needs cargo.
 ## Mutators
 
 `dotnet mutate list-mutators` lists them all, with each one's profile and mutation level (`--language fsharp`,
-`javascript`, `rust`, `go` or `python` for the others). 22 of them are common to all six languages: arithmetic,
+`javascript`, `rust`, `go`, `python`, `java`, `cpp` or `php` for the others). 22 of them are common to every source language: arithmetic,
 relational, equality, logical, bitwise and negation swaps. The full lists are in
 [mutators.md](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/mutators.md).
 
@@ -162,6 +164,9 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 | Rust | 58 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards |
 | Go | 40 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue` |
 | Python | 79 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda` |
+| Java (experimental) | 57 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue`, `BigDecimal` and `BigInteger` arithmetic |
+| C and C++ (experimental) | 51 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue` |
+| PHP (experimental) | 65 | as for Java, and `===`, `??`, `.`, casts, integers, `foreach`, `throw`, functions such as `trim(x)` → `x` |
 
 Some C# examples: `a + b` → `a - b`, `x > 0` → `x >= 0` and `x <= 0`, `if (ok)` → `if (true)` / `if (false)`,
 `a ?? b` → `a`, `xs.First()` → `xs.Last()` and `FirstOrDefault()`, `Math.Floor` → `Math.Ceiling`, `[1, 2]` → `[]`,

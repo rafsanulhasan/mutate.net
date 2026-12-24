@@ -22,6 +22,13 @@
         "type": "string"
       }
     },
+    "native": {
+      "description": "Programs in machine code (Linux x64) to mutate instead of the project's sources, relative to the config file. A glob (target/debug/**/shop-*) takes the newest build of each program.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "solution": {
       "description": "A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and write one report. Takes the place of \"project\".",
       "type": "string"

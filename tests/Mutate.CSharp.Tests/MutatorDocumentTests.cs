@@ -13,7 +13,7 @@ public sealed partial class MutatorDocumentTests
     private static readonly string s_document = Path.Combine(RepositoryRoot(), "docs", "mutators.md");
     private static readonly SemaphoreSlim s_file = new(1);
 
-    private static readonly string[] s_languages = ["csharp", "fsharp", "javascript", "rust", "go", "python"];
+    private static readonly string[] s_languages = ["csharp", "fsharp", "javascript", "rust", "go", "python", "java", "cpp", "php"];
 
     /// <summary>The changes every language has. The engines name some of them differently: one id for all, or one for each language in order.</summary>
     private static readonly (string Kind, string Change, string[] Ids)[] s_common =
@@ -22,7 +22,7 @@ public sealed partial class MutatorDocumentTests
         ("", "`-` → `+`", ["arith.minus-to-plus"]),
         ("", "`*` → `/`", ["arith.mul-to-div"]),
         ("", "`/` → `*`", ["arith.div-to-mul"]),
-        ("", "`%` → `*`, or `/` in Rust and Python", ["arith.mod-to-mul", "arith.mod-to-mul", "arith.mod-to-mul", "arith.mod-to-div", "arith.mod-to-mul", "arith.mod-to-div"]),
+        ("", "`%` → `*`, or `/` in Rust and Python", ["arith.mod-to-mul", "arith.mod-to-mul", "arith.mod-to-mul", "arith.mod-to-div", "arith.mod-to-mul", "arith.mod-to-div", "arith.mod-to-mul", "arith.mod-to-mul", "arith.mod-to-mul"]),
         ("Relational", "`<` → `<=`", ["rel.lt-to-le"]),
         ("", "`<=` → `<`", ["rel.le-to-lt"]),
         ("", "`<=` → `>`", ["rel.le-to-gt"]),
@@ -33,13 +33,13 @@ public sealed partial class MutatorDocumentTests
         ("", "`!=` → `==` (`<>` → `=` in F#)", ["eq.ne-to-eq"]),
         ("Logical", "`&&` → `||` (`and` → `or` in Python)", ["logic.and-to-or"]),
         ("", "`||` → `&&` (`or` → `and` in Python)", ["logic.or-to-and"]),
-        ("", "`!x` → `x` (`not x` in F# and Python)", ["logic.remove-not", "logic.remove-not", "unary.not-removal", "unary.not-removal", "unary.not-removal", "unary.not-removal"]),
+        ("", "`!x` → `x` (`not x` in F# and Python)", ["logic.remove-not", "logic.remove-not", "unary.not-removal", "unary.not-removal", "unary.not-removal", "unary.not-removal", "unary.not-removal", "unary.not-removal", "unary.not-removal"]),
         ("Bitwise", "`&` → `|` (`&&&` → `|||` in F#)", ["bit.and-to-or"]),
         ("", "`|` → `&` (`|||` → `&&&` in F#)", ["bit.or-to-and"]),
         ("", "`^` → `&` (`^^^` → `&&&` in F#)", ["bit.xor-to-and"]),
         ("", "`<<` → `>>` (`<<<` → `>>>` in F#)", ["bit.shl-to-shr"]),
         ("", "`>>` → `<<` (`>>>` → `<<<` in F#)", ["bit.shr-to-shl"]),
-        ("Unary", "`-x` → `x` (`+x` in Python)", ["unary.remove-negate", "unary.remove-negate", "unary.negate-removal", "unary.negate-removal", "unary.negate-removal", "unary.minus-to-plus"]),
+        ("Unary", "`-x` → `x` (`+x` in Python)", ["unary.remove-negate", "unary.remove-negate", "unary.negate-removal", "unary.negate-removal", "unary.negate-removal", "unary.minus-to-plus", "unary.negate-removal", "unary.negate-removal", "unary.negate-removal"]),
     ];
 
     [Fact]
@@ -74,6 +74,9 @@ public sealed partial class MutatorDocumentTests
     [InlineData("rust")]
     [InlineData("go")]
     [InlineData("python")]
+    [InlineData("java")]
+    [InlineData("cpp")]
+    [InlineData("php")]
     public async Task The_document_lists_every_mutator_of(string language)
     {
         int index = Array.IndexOf(s_languages, language);
@@ -92,13 +95,16 @@ public sealed partial class MutatorDocumentTests
         Assert.Contains($"| {name} | {all.Count} | {s_common.Length} |", await File.ReadAllTextAsync(s_document, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task The_document_lists_every_webassembly_mutator()
+    [Theory]
+    [InlineData("assembly", "Assembly")]
+    [InlineData("wasm", "WebAssembly")]
+    [InlineData("native", "Machine code")]
+    public async Task The_document_lists_every_mutator_of_languages_without_the_common_ones(string language, string name)
     {
-        IReadOnlyList<Listed> all = await ListAsync("wasm");
+        IReadOnlyList<Listed> all = await ListAsync(language);
 
-        await CheckAsync("wasm", Table(all, profiles: false));
-        Assert.Contains($"| WebAssembly | {all.Count} | - |", await File.ReadAllTextAsync(s_document, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        await CheckAsync(language, Table(all, profiles: false));
+        Assert.Contains($"| {name} | {all.Count} | - |", await File.ReadAllTextAsync(s_document, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -124,6 +130,9 @@ public sealed partial class MutatorDocumentTests
         "javascript" => "JS/TS",
         "rust" => "Rust",
         "go" => "Go",
+        "java" => "Java",
+        "cpp" => "C and C++",
+        "php" => "PHP",
         _ => "Python",
     };
 

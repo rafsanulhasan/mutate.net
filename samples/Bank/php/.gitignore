@@ -1,0 +1,4 @@
+# Dependencies, the test cache and mutation testing output
+vendor/
+.phpunit.cache/
+.mutate/

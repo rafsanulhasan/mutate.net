@@ -412,48 +412,36 @@ namespace MutateNet.Runtime.Source
     internal static class MutantAwait
     {
         // The async.configure-await-capture mutant: x.ConfigureAwait(false) becomes ResumeOnCapturedContext(x).
-        // Resuming on the caller's context changes nothing unless a SynchronizationContext is present, so flipping
-        // the flag gives a mutant that survives or dies with the test host. Instead the mutant behaves as the code
-        // would for the caller ConfigureAwait(false) protects: one that blocks on a single-threaded context while
-        // the task is still running, which deadlocks once the continuation needs that context. Whether a task is
-        // still running when it is awaited is a matter of timing, so the mutant takes that worst case every time:
-        // the await completes as the task does (its result or its exception), then fails.
-
-        /// <summary>The message of the failure an await gets while the mutant is active.</summary>
-        public const string CapturedContextMessage =
-            "mutate.net: this await resumes on the caller's context (ConfigureAwait(false) removed). A caller that blocks on a single-threaded context while the task runs would deadlock here.";
+        // Flipping the flag only shows when the await captures a context (see CapturedContext), and even then only when
+        // the task is still running at the await: after a task that is already done nothing resumes anywhere. So the
+        // mutant decides that race itself. With a context captured, x's outcome always comes through that context, as
+        // the code after the await does: something is posted to it every time, and a caller that blocks the context's
+        // only thread always deadlocks. Only a test that notices that kills the mutant; that a test reaches the await is
+        // not enough. Without a context the flip changes nothing, so the mutant awaits x as the original does.
 
         public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable ResumeOnCapturedContext(global::System.Threading.Tasks.Task task)
         {
-            return FailWhenResumed(task).ConfigureAwait(true);
+            object context = CapturedContext();
+            return (context == null ? task : PassThrough(task, context)).ConfigureAwait(true);
         }
 
         public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable<T> ResumeOnCapturedContext<T>(global::System.Threading.Tasks.Task<T> task)
         {
-            return FailWhenResumed(task).ConfigureAwait(true);
-        }
-
-        private static async global::System.Threading.Tasks.Task FailWhenResumed(global::System.Threading.Tasks.Task task)
-        {
-            await task.ConfigureAwait(false);
-            throw new InvalidOperationException(CapturedContextMessage);
-        }
-
-        private static async global::System.Threading.Tasks.Task<T> FailWhenResumed<T>(global::System.Threading.Tasks.Task<T> task)
-        {
-            await task.ConfigureAwait(false);
-            throw new InvalidOperationException(CapturedContextMessage);
+            object context = CapturedContext();
+            return (context == null ? task : PassThrough(task, context)).ConfigureAwait(true);
         }
 
 #if NETCOREAPP || NETSTANDARD2_1_OR_GREATER
         public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable ResumeOnCapturedContext(global::System.Threading.Tasks.ValueTask task)
         {
-            return new global::System.Threading.Tasks.ValueTask(FailWhenResumed(task.AsTask())).ConfigureAwait(true);
+            object context = CapturedContext();
+            return (context == null ? task : new global::System.Threading.Tasks.ValueTask(PassThrough(task.AsTask(), context))).ConfigureAwait(true);
         }
 
         public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable<T> ResumeOnCapturedContext<T>(global::System.Threading.Tasks.ValueTask<T> task)
         {
-            return new global::System.Threading.Tasks.ValueTask<T>(FailWhenResumed(task.AsTask())).ConfigureAwait(true);
+            object context = CapturedContext();
+            return (context == null ? task : new global::System.Threading.Tasks.ValueTask<T>(PassThrough(task.AsTask(), context))).ConfigureAwait(true);
         }
 #endif
 
@@ -472,26 +460,26 @@ namespace MutateNet.Runtime.Source
         public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable ResumeOffCapturedContext(global::System.Threading.Tasks.Task task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : ((global::System.Threading.Tasks.Task)ReleaseThrough(task, context)).ConfigureAwait(false);
+            return context == null ? task.ConfigureAwait(true) : ((global::System.Threading.Tasks.Task)PassThrough(task, context)).ConfigureAwait(false);
         }
 
         public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable<T> ResumeOffCapturedContext<T>(global::System.Threading.Tasks.Task<T> task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : ReleaseThrough(task, context).ConfigureAwait(false);
+            return context == null ? task.ConfigureAwait(true) : PassThrough(task, context).ConfigureAwait(false);
         }
 
 #if NETCOREAPP || NETSTANDARD2_1_OR_GREATER
         public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable ResumeOffCapturedContext(global::System.Threading.Tasks.ValueTask task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask(ReleaseThrough(task.AsTask(), context)).ConfigureAwait(false);
+            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask(PassThrough(task.AsTask(), context)).ConfigureAwait(false);
         }
 
         public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable<T> ResumeOffCapturedContext<T>(global::System.Threading.Tasks.ValueTask<T> task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask<T>(ReleaseThrough(task.AsTask(), context)).ConfigureAwait(false);
+            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask<T>(PassThrough(task.AsTask(), context)).ConfigureAwait(false);
         }
 #endif
 
@@ -508,44 +496,45 @@ namespace MutateNet.Runtime.Source
             return scheduler != global::System.Threading.Tasks.TaskScheduler.Default ? scheduler : null;
         }
 
-        private static global::System.Threading.Tasks.Task<bool> ReleaseThrough(global::System.Threading.Tasks.Task task, object context)
+        /// <summary>A task that ends as the given one does, but only once the context has run what is posted to it.</summary>
+        private static global::System.Threading.Tasks.Task<bool> PassThrough(global::System.Threading.Tasks.Task task, object context)
         {
-            global::System.Threading.Tasks.TaskCompletionSource<bool> release =
+            global::System.Threading.Tasks.TaskCompletionSource<bool> passed =
                 new global::System.Threading.Tasks.TaskCompletionSource<bool>(global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
             task.ContinueWith(
                 delegate(global::System.Threading.Tasks.Task done)
                 {
                     Through(context, delegate
                     {
-                        if (done.IsFaulted) release.TrySetException(done.Exception.InnerExceptions);
-                        else if (done.IsCanceled) release.TrySetCanceled();
-                        else release.TrySetResult(true);
+                        if (done.IsFaulted) passed.TrySetException(done.Exception.InnerExceptions);
+                        else if (done.IsCanceled) passed.TrySetCanceled();
+                        else passed.TrySetResult(true);
                     });
                 },
                 CancellationToken.None,
                 global::System.Threading.Tasks.TaskContinuationOptions.ExecuteSynchronously,
                 global::System.Threading.Tasks.TaskScheduler.Default);
-            return release.Task;
+            return passed.Task;
         }
 
-        private static global::System.Threading.Tasks.Task<T> ReleaseThrough<T>(global::System.Threading.Tasks.Task<T> task, object context)
+        private static global::System.Threading.Tasks.Task<T> PassThrough<T>(global::System.Threading.Tasks.Task<T> task, object context)
         {
-            global::System.Threading.Tasks.TaskCompletionSource<T> release =
+            global::System.Threading.Tasks.TaskCompletionSource<T> passed =
                 new global::System.Threading.Tasks.TaskCompletionSource<T>(global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
             task.ContinueWith(
                 delegate(global::System.Threading.Tasks.Task<T> done)
                 {
                     Through(context, delegate
                     {
-                        if (done.IsFaulted) release.TrySetException(done.Exception.InnerExceptions);
-                        else if (done.IsCanceled) release.TrySetCanceled();
-                        else release.TrySetResult(done.Result);
+                        if (done.IsFaulted) passed.TrySetException(done.Exception.InnerExceptions);
+                        else if (done.IsCanceled) passed.TrySetCanceled();
+                        else passed.TrySetResult(done.Result);
                     });
                 },
                 CancellationToken.None,
                 global::System.Threading.Tasks.TaskContinuationOptions.ExecuteSynchronously,
                 global::System.Threading.Tasks.TaskScheduler.Default);
-            return release.Task;
+            return passed.Task;
         }
 
         /// <summary>Runs the action on the context: after whatever holds it now, for a context that runs one thing at a time.</summary>

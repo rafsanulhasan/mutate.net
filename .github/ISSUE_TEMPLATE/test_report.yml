@@ -1,0 +1,44 @@
+name: Test report
+description: You tried mutate.net on your project or system. Tell us how it went, also when it worked.
+title: "Test report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Most useful now: macOS, ARM64, the Windows installers, and real projects of any size. Issues are public, so leave out anything private.
+  - type: dropdown
+    id: result
+    attributes:
+      label: Did it work?
+      options:
+        - It worked
+        - It worked with changes or workarounds
+        - It did not work
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and processor
+      placeholder: macOS 26 on Apple silicon
+    validations:
+      required: true
+  - type: input
+    id: install
+    attributes:
+      label: mutate.net version, and how you installed it
+      placeholder: 1.0.0-preview7, .NET tool
+    validations:
+      required: true
+  - type: input
+    id: project
+    attributes:
+      label: Language, test framework and size of the project
+      placeholder: C# on .NET 10, NUnit 4, about 800 tests
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What happened?
+      description: The summary at the end of the run helps, and `--timings` shows where the time went. If you compared with another tool, add its numbers.

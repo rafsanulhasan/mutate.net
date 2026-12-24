@@ -1,0 +1,4 @@
+# Build and mutation testing output
+target/
+vendor/
+.mutate/

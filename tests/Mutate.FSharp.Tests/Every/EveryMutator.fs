@@ -326,6 +326,19 @@ let threadAfterAwait () =
 
     if after.Result = before then "same thread" else "another thread"
 
+let threadAfterFreeAwait () =
+    let context = SingleThread()
+    let before = Environment.CurrentManagedThreadId
+
+    let after =
+        context.Run(fun () ->
+            task {
+                do! Task.Delay(1).ConfigureAwait(false)
+                return Environment.CurrentManagedThreadId
+            })
+
+    if after.Result = before then "same thread" else "another thread"
+
 let outcome (run: unit -> string) =
     try
         run ()
@@ -346,6 +359,7 @@ let main _ =
     show "load" (fun () -> string (load(Task.Delay(1).ContinueWith(fun (_: Task) -> 1)).Result))
     show "loadValue" (fun () -> (loadValue (ValueTask<string> "v") ValueTask.CompletedTask).Result)
     show "threadAfterAwait" threadAfterAwait
+    show "threadAfterFreeAwait" threadAfterFreeAwait
     show "older" (fun () -> string (older { Name = "Bo"; Age = 3; Active = true }).Age)
     show "culture" (fun () -> culture 1234)
     0

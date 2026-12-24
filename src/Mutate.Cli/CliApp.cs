@@ -2,14 +2,18 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using MutateNet.Core;
+using MutateNet.Cpp;
 using MutateNet.CSharp;
 using MutateNet.CSharp.Il;
 using MutateNet.FSharp;
 using MutateNet.Go;
+using MutateNet.Java;
 using MutateNet.JavaScript;
+using MutateNet.Php;
 using MutateNet.Python;
 using MutateNet.Rust;
-using MutateNet.Wasm;
+using MutateNet.Tree;
+using MutateNet.Compiled;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
@@ -114,7 +118,8 @@ public static class CliApp
     }
 
     private static string Help(string commandName) => $"""
-        mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go and Python
+        mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go, Python,
+        and (experimental) Java, C, C++, assembly and PHP
 
         Usage: {commandName} [command] [options]
 
@@ -160,15 +165,19 @@ public static class CliApp
               --force                   Overwrite existing files.
 
         Options for run:
-          -p, --project <path>          The .csproj, .fsproj, package.json, Cargo.toml, go.mod or pyproject.toml to
-                                        mutate, or a folder with one (default: the current folder's only .csproj,
-                                        else its .fsproj, package.json, Cargo.toml, go.mod or pyproject.toml; a .sln
-                                        or .slnx runs the whole solution).
+          -p, --project <path>          The project file to mutate, or a folder with one: .csproj, .fsproj, pom.xml,
+                                        build.gradle, build.gradle.kts, composer.json, package.json, Cargo.toml, go.mod,
+                                        pyproject.toml or CMakeLists.txt (default: the current folder's, in that order;
+                                        a .sln or .slnx runs the whole solution).
               --wasm <file>             Mutate this compiled WebAssembly module (.wasm, built with debug information)
                                         instead of sources, and run the tests in it: a WASI program of Rust tests, or
                                         any that exits with 0 when it passes. --project names the folder with the
                                         sources (default: the current one). A glob takes the newest build of
                                         each module: "target/wasm32-wasip1/**/*.wasm". Repeatable. See docs/wasm.md.
+              --native <file>           Mutate this program's machine code (Linux x64, built with debug information)
+                                        instead of sources: a test program from Rust, C, C++ or Go, or any program
+                                        that exits with 0 when it passes. Otherwise as --wasm:
+                                        "target/debug/**/shop-*". Repeatable. See docs/native.md.
               --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
                                         run each one's test projects and write one report (default: the current
                                         folder's only solution when it has no single project).
@@ -196,16 +205,18 @@ public static class CliApp
               --il <mode>               C#: off (default), generated (also mutate source-generated and other
                                         generated code in IL, after the build) or all (mutate every method in IL
                                         instead of in source). IL mutators are the il.* ids.
-              --property <name=value>   MSBuild property used to load the project. Repeatable.
+              --property <name=value>   MSBuild property used to load the project; for C and C++, a CMake variable. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
                                         -f, --config-file). Default: {MutateConfig.FileName} if present, else
                                         {StrykerConfig.FileName}, converted on the fly. A Stryker config's paths are
                                         read from the current folder, as Stryker.NET reads them.
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
-                                        JavaScript, Rust, Go and Python projects run their own tests instead.
-              --test-filter <expr>      C#, F#: run only the tests this selects (alias --test-case-filter), with the syntax
-                                        of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
+                                        Projects in other languages than C# and F# run their own tests instead.
+              --test-filter <expr>      C#, F#, Java, C, C++, PHP: run only the tests this selects,
+                                        with the syntax of dotnet test --filter (alias of this
+                                        option: --test-case-filter): FullyQualifiedName~Orders,
+                                        Name=Adds, Category=Fast (a tag, label or group too),
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
               --architecture-tests <expr>
@@ -327,7 +338,8 @@ public static class CliApp
                                         auto (default: WebSocket, else HTTP), websocket or http.
 
         Options for list-mutators:
-              --language <name>         csharp (default), fsharp, javascript, rust, go, python or wasm.
+              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), assembly, php, rust, go,
+                                        python, wasm or native.
               --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
               --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
@@ -352,6 +364,10 @@ public static class CliApp
         Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
         Go modules need Go 1.24 or later; each package's test binary is built once with go test -c.
         Python projects need pytest (in the project's .venv, or the python on the PATH; MUTATE_PYTHON overrides).
+        Java projects need a JDK 11 or later and Maven or Gradle; JUnit 5 and 6, JUnit 4 and TestNG tests run.
+        C and C++ projects need CMake 3.15 or later and a compiler; the tests CTest lists run. --property Name=Value
+        sets a CMake variable. Their assembly sources (.s, .S, .asm; GNU assembler and NASM) are mutated too.
+        PHP projects need PHP 8.1 or later, Composer's vendor folder and PHPUnit 9 or later.
 
         """;
 
@@ -360,7 +376,7 @@ public static class CliApp
         string? language = commandLine.Value("--language");
         if (InstalledComponents.ForLanguage(language) is not { } component)
         {
-            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, rust, go, python or wasm.");
+            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, assembly, php, rust, go, python, wasm or native.");
             return UsageError;
         }
 
@@ -380,6 +396,13 @@ public static class CliApp
         {
             error.WriteLine(ex.Message);
             return Failure;
+        }
+
+        if (component == "cpp")
+        {
+            // One module mutates both, and each language has its own list.
+            bool assembly = language?.ToLowerInvariant() is "assembly" or "asm" or "nasm";
+            mutators = [.. mutators.Where(m => m.Id.StartsWith("asm.", StringComparison.Ordinal) == assembly)];
         }
 
         if (commandLine.Value("--mutator-profile") is { } profileText)
@@ -428,13 +451,17 @@ public static class CliApp
     }
 
     /// <summary>The language module of a component; throws <see cref="InvalidOperationException"/> when its tools are missing.</summary>
-    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> wasmModules) => component switch
+    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> compiledFiles) => component switch
     {
         "js" => new JavaScriptLanguageModule(host.Node(jsEngine)) { Checker = checker },
         "rust" => new RustLanguageModule(host.Rust()),
         "go" => new GoLanguageModule(host.Go()),
+        "java" => new JavaLanguageModule(host.Java()),
+        "cpp" => new CppLanguageModule(host.Cpp()) { Variables = dotnet.Properties },
+        "php" => new PhpLanguageModule(host.Php()),
         "python" => new PythonLanguageModule(host.Python(projectDirectory)),
-        "wasm" => new WasmLanguageModule(host.Wasm(), wasmModules),
+        "wasm" => new CompiledLanguageModule(host.Compiled(CompiledKind.Wasm), compiledFiles),
+        "native" => new CompiledLanguageModule(host.Compiled(CompiledKind.Native), compiledFiles),
         "fsharp" => host.FSharp(dotnet),
         _ => host.CSharp(dotnet),
     };
@@ -456,7 +483,7 @@ public static class CliApp
             Schema = MutateConfig.SchemaAddress,
             Project = project is null ? null : Path.GetRelativePath(directory, project),
             Output = ".mutate",
-            Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? []
+            Mutate = project is not null && InstalledComponents.ForProject(project) is not ("csharp" or "fsharp") ? []
                 : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"]
                 : project is not null && HasRazorFiles(project) ? ["**/*.cs", "**/*.razor"] : ["**/*.cs"],
             Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
@@ -692,30 +719,40 @@ public static class CliApp
         string baseDirectory = strykerBase
             ?? (configFile is null ? here : Path.GetDirectoryName(configFile)!);
 
-        IReadOnlyList<string> wasmModules = [];
-        string[] wasmPaths = commandLine.Values("--wasm") is { Count: > 0 } wasmGiven
-            ? [.. wasmGiven.Select(host.FullPath)]
-            : commandLine.Value("--solution") is null ? [.. config.Wasm.Select(w => Path.GetFullPath(Path.Combine(baseDirectory, w)))] : [];
-        if (wasmPaths.Length > 0)
+        // Files the command line names replace every one the config names.
+        CompiledKind? compiled = null;
+        IReadOnlyList<string> compiledFiles = [];
+        bool compiledGiven = CompiledKind.All.Any(k => commandLine.Values(k.Option).Count > 0);
+        foreach (CompiledKind kind in CompiledKind.All)
         {
-            if (commandLine.Value("--solution") is not null)
+            List<string> configured = kind == CompiledKind.Wasm ? config.Wasm : config.Native;
+            string[] paths = compiledGiven ? [.. commandLine.Values(kind.Option).Select(host.FullPath)]
+                : commandLine.Value("--solution") is null ? [.. configured.Select(f => Path.GetFullPath(Path.Combine(baseDirectory, f)))]
+                : [];
+            if (paths.Length == 0)
             {
-                error.WriteLine("Give --wasm or --solution, not both.");
+                continue;
+            }
+
+            if (compiled is not null || commandLine.Value("--solution") is not null)
+            {
+                error.WriteLine($"Give {(compiled ?? kind).Option} or {(compiled is null ? "--solution" : kind.Option)}, not both.");
                 return UsageError;
             }
 
-            if (wasmPaths.FirstOrDefault(p => WasmModules.Find(p).Count == 0) is { } missingModule)
+            if (paths.FirstOrDefault(p => CompiledFiles.Find(kind, p).Count == 0) is { } missingFile)
             {
-                error.WriteLine($"WebAssembly module not found: {missingModule}");
+                error.WriteLine($"{kind.File} not found: {missingFile}");
                 return UsageError;
             }
 
-            wasmModules = [.. wasmPaths.SelectMany(WasmModules.Find).Distinct(StringComparer.Ordinal)];
+            compiled = kind;
+            compiledFiles = [.. paths.SelectMany(p => CompiledFiles.Find(kind, p)).Distinct(StringComparer.Ordinal)];
         }
 
         // A solution run: --solution, "solution" in the config, --project naming a solution, or nothing given and the
         // current folder holding one solution and no single project.
-        if (wasmModules.Count == 0 && FindSolution(commandLine, config, baseDirectory, here) is { } solution)
+        if (compiled is null && FindSolution(commandLine, config, baseDirectory, here) is { } solution)
         {
             if (!File.Exists(solution))
             {
@@ -751,12 +788,12 @@ public static class CliApp
 
         string? project = commandLine.Value("--project") is { } p ? host.FullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
-            : wasmModules.Count > 0 ? here
+            : compiled is not null ? here
             : FindProject(here);
         if (project is not null && Directory.Exists(project))
         {
-            // Modules need no project file, only the folder of their sources.
-            project = FindProject(project) ?? (wasmModules.Count > 0 ? Path.Combine(project, Path.GetFileName(wasmModules[0])) : null);
+            // Compiled files need no project file, only the folder of their sources.
+            project = FindProject(project) ?? (compiled is not null ? Path.Combine(project, Path.GetFileName(compiledFiles[0])) : null);
         }
         else if (project is not null && !File.Exists(project))
         {
@@ -772,7 +809,7 @@ public static class CliApp
 
         // Started from a test project's folder, as Stryker.NET expects: mutate the project it references and run it.
         string? impliedTestProject = null;
-        if (wasmModules.Count == 0 && IsDotnet(project) && TestProjects.IsTestProject(project))
+        if (compiled is null && IsDotnet(project) && TestProjects.IsTestProject(project))
         {
             IReadOnlyList<string> referenced = TestProjects.References(project);
             if (referenced.Count != 1)
@@ -786,13 +823,13 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || wasmModules.Count > 0, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
         }
 
-        string component = wasmModules.Count > 0 ? "wasm" : InstalledComponents.ForProject(project);
+        string component = compiled?.Component ?? InstalledComponents.ForProject(project);
         if (host.Components.MissingMessage(component) is { } missingComponent)
         {
             error.WriteLine(missingComponent);
@@ -867,9 +904,9 @@ public static class CliApp
         }
 
         TestFilter? testFilter = runOptions.TestFilter;
-        if (testFilter is not null && !dotnet)
+        if (testFilter is not null && !dotnet && component is not ("java" or "cpp" or "php"))
         {
-            steps.Line("note: --test-filter applies to C# and F# projects only; this project runs all its tests.");
+            steps.Line("note: --test-filter applies to C#, F#, Java, C, C++ and PHP projects only; this project runs all its tests.");
         }
 
         steps.Live = run.Live = await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
@@ -940,7 +977,7 @@ public static class CliApp
                 jsEngine,
                 checker == "none" ? null : checker,
                 Path.GetDirectoryName(project)!,
-                wasmModules);
+                compiledFiles);
         }
         catch (InvalidOperationException ex)
         {
@@ -1044,6 +1081,28 @@ public static class CliApp
                         CoverageDirectory = Path.Combine(outputDirectory, "go", "coverage"),
                         Concurrency = schedulerOptions.Concurrency,
                     })],
+                    JavaLanguageModule jm => [host.JavaRunner(new JavaTestRunnerOptions
+                    {
+                        Engine = jm.Engine,
+                        Setup = jm.Tests!,
+                        TestFilter = testFilter,
+                        WorkDirectory = Path.Combine(outputDirectory, "java", "run"),
+                    })],
+                    CppLanguageModule cm => [host.CppRunner(new CppTestRunnerOptions
+                    {
+                        Setup = cm.Tests!,
+                        TestFilter = testFilter,
+                        CoverageDirectory = Path.Combine(outputDirectory, "cpp", "coverage"),
+                        Concurrency = schedulerOptions.Concurrency,
+                    })],
+                    PhpLanguageModule ph => [host.PhpRunner(new PhpTestRunnerOptions
+                    {
+                        Engine = ph.Engine,
+                        SandboxDirectory = ph.SandboxDirectory!,
+                        RuntimeDirectory = ph.RuntimeDirectory!,
+                        AutoloadFile = ph.AutoloadFile,
+                        TestFilter = testFilter,
+                    })],
                     PythonLanguageModule pm => [host.PythonRunner(new PythonTestRunnerOptions
                     {
                         Engine = pm.Engine,
@@ -1056,7 +1115,7 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    WasmLanguageModule wm => [host.WasmRunner(new WasmTestRunnerOptions
+                    CompiledLanguageModule wm => [host.CompiledRunner(new CompiledTestRunnerOptions
                     {
                         Engine = wm.Engine,
                         Modules = wm.Modules,
@@ -1093,7 +1152,7 @@ public static class CliApp
                 error.WriteLine("Fix the failing tests first: a mutant can only be judged against a passing test suite.");
                 return Failure;
             }
-            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException or WasmRunFailedException)
+            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException or TreeRunFailedException or CompiledRunFailedException)
             {
                 error.WriteLine(ex.Message);
                 return Failure;
@@ -1257,12 +1316,12 @@ public static class CliApp
             TimeBudget = Scheduler.TimeBudget,
             IgnoreStatic = Scheduler.IgnoreStatic,
             ConfirmKills = Scheduler.ConfirmKills,
-            // The WebAssembly runner runs one test at a time and stops at the first that fails.
-            MaxTestStages = component == "wasm" ? 1 : Scheduler.MaxTestStages,
+            // The runner for compiled code runs one test at a time and stops at the first that fails.
+            MaxTestStages = component is "wasm" or "native" ? 1 : Scheduler.MaxTestStages,
             Timings = Scheduler.Timings,
-            MaxConcurrency = component is "js" or "wasm" && Scheduler.MaxConcurrency is { } most
-                // A warm Node.js process or browser takes a core and up to a gigabyte, and WebAssembly tests never
-                // wait: no more than one per core.
+            MaxConcurrency = component is "js" or "wasm" or "native" && Scheduler.MaxConcurrency is { } most
+                // A warm Node.js process or browser takes a core and up to a gigabyte, and tests of compiled code hardly
+                // ever wait: no more than one per core.
                 ? Math.Min(most, Environment.ProcessorCount)
                 : Scheduler.MaxConcurrency,
             // .NET's coverage pass tells how busy its hosts are, but they were still compiling then: the mutants that follow
@@ -2143,6 +2202,11 @@ public static class CliApp
                     text.AppendLine(CultureInfo.InvariantCulture, $"  {mutant.FilePath}:{mutant.Location.StartLine}  {mutant.OriginalText} -> {mutant.ReplacementText}  ({mutant.MutatorId})");
                 }
 
+                if (survivors.Skip(20).Any())
+                {
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  and {survivors.Count() - 20} more, in the report");
+                }
+
                 text.AppendLine();
             }
         }
@@ -2221,8 +2285,8 @@ public static class CliApp
     internal static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
 
     /// <summary>
-    /// The project in a folder: its only .csproj, else its only .fsproj, else a package.json, Cargo.toml, go.mod,
-    /// pyproject.toml or setup.py; null when there is none, or more than one .csproj or .fsproj.
+    /// The project in a folder: its only .csproj, else its only .fsproj, else a pom.xml, build.gradle, build.gradle.kts,
+    /// composer.json, package.json, Cargo.toml, go.mod, pyproject.toml, setup.py or CMakeLists.txt; null when there is none, or more than one .csproj or .fsproj.
     /// </summary>
     internal static string? FindProject(string directory)
     {
@@ -2236,8 +2300,10 @@ public static class CliApp
 
         string[] others =
         [
+            // Java and PHP projects often have a package.json for their frontend, and many projects a CMakeLists.txt.
+            .. JavaLanguageModule.ProjectFileNames, PhpLanguageModule.ProjectFileName,
             JavaScriptLanguageModule.ProjectFileName, RustLanguageModule.ProjectFileName, GoLanguageModule.ProjectFileName,
-            PythonLanguageModule.ProjectFileName, PythonLanguageModule.SetupFileName,
+            PythonLanguageModule.ProjectFileName, PythonLanguageModule.SetupFileName, CppLanguageModule.ProjectFileName,
         ];
         return others.Select(name => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
     }

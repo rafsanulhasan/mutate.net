@@ -17,6 +17,9 @@ The core marks a mutant static in two ways, so every language gets the same trea
    | F# | module-level values (`let limit = 10` in a module), `static let` and `static member val` |
    | Python | module-level (import-time) code, outside any function |
    | Go | package-level `var` initializers and `func init()`, outside function literals that run later (one called on the spot still counts) |
+   | Java | `static` field initializers and `static { }` blocks |
+   | C and C++ | (none: every run is a new process) |
+   | PHP | (none: found by coverage, below) |
    | JavaScript/TypeScript | (none: found by coverage, below) |
    | Rust | (none: `static` items are constant; `LazyLock`/`OnceLock` closures are not flagged) |
 
@@ -36,10 +39,12 @@ Without `--ignore-static`, a static mutant that something reaches runs every tes
 - **C# and F#**: a fresh test host (Microsoft.Testing.Platform or VSTest) started with the mutant already active, so the
   static initializer sees it.
 - **Python**: a fresh `pytest` process instead of a warm worker.
+- **Java**: a fresh JVM.
+- **PHP**: a fresh PHP process.
 - **JavaScript**: the warm Vitest or Jest process imports the test files and the code under test again for every run,
   so top-level code already sees the mutant. Mocha, Jasmine and Cucumber get a new worker process and Karma reloads
   its page. With Tap and the command runner every run is a new process; they cannot tell which mutants are static.
-- **Go and Rust**: every run is a fresh process of the test binary anyway; in Go the mutant runs every test of the
+- **Go, Rust, C and C++**: every run is a fresh process of the test program anyway; in Go the mutant runs every test of the
   module.
 
 A static mutant that nothing reaches is `NoCoverage`, as any other.
