@@ -42,6 +42,14 @@ public sealed class DiscoveredTestTests
         Assert.Empty(info.Traits);
     }
 
+    [Fact]
+    public void A_filter_sees_every_name_in_its_place()
+    {
+        TestInfo info = new DiscoveredTest("1", "adds two", ClassName: "Shop.Cart", MethodName: "Adds").ToTestInfo();
+
+        Assert.Equal(("Shop.Cart.Adds", "adds two", "Shop.Cart", "Adds"), (info.FullyQualifiedName, info.DisplayName, info.ClassName, info.MethodName));
+    }
+
     [Theory]
     [InlineData("Shop.Cart", null)]
     [InlineData(null, "Adds")]

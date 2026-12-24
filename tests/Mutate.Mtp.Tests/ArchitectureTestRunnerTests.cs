@@ -308,8 +308,14 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         await runner.RunCoveragePassAsync(Token);
         wait = true;
 
-        MutantRunResult[] results = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => Task.Run(() => runner.RunMutantAsync(0, ["a"], s_long, freshHost: false, Token), Token)))
-            .WaitAsync(TimeSpan.FromMinutes(1), Token);
+        // Threads of their own that start together, so that they number their sandboxes at the same moment.
+        using var start = new Barrier(6);
+        Task<MutantRunResult>[] runs = [.. Enumerable.Range(0, 6).Select(_ => Task.Factory.StartNew(() =>
+        {
+            start.SignalAndWait(Token);
+            return runner.RunMutantAsync(0, ["a"], s_long, freshHost: false, Token);
+        }, Token, TaskCreationOptions.LongRunning, TaskScheduler.Default).Unwrap())];
+        MutantRunResult[] results = await Task.WhenAll(runs).WaitAsync(TimeSpan.FromMinutes(1), Token);
 
         Assert.All(results, r => Assert.Equal(MutantStatus.Survived, r.Status));
         Assert.Equal(["1", "2", "3"], Directory.GetDirectories(_output.Work).Select(Path.GetFileName).Order(StringComparer.Ordinal));
