@@ -139,7 +139,7 @@ internal static class IlMutators
             Code code = instruction.OpCode.Code;
 
             // "x << n" is written "x << (n & 31)": the mask is the compiler's, not the code's.
-            if (code == Code.Ldc_I4 && instruction.Operand is 31 or 63 && instruction.Next?.OpCode.Code == Code.And
+            if (instruction.Operand is 31 or 63 && instruction.Next?.OpCode.Code == Code.And
                 && instruction.Next.Next?.OpCode.Code is Code.Shl or Code.Shr or Code.Shr_Un)
             {
                 consumed.Add(instruction.Next);
@@ -166,14 +166,15 @@ internal static class IlMutators
             else if (BranchRelation(code) is { } branch)
             {
                 var target = (Instruction)instruction.Operand;
-                foreach (Relation to in MutationsOf(branch.Relation))
+                bool unsigned = code is Code.Blt_Un or Code.Ble_Un or Code.Bgt_Un or Code.Bge_Un;
+                foreach (Relation to in MutationsOf(branch))
                 {
-                    string id = $"il.branch.{Name(branch.Relation)}-to-{Name(to)}";
+                    string id = $"il.branch.{Name(branch)}-to-{Name(to)}";
                     if (enabled(id))
                     {
-                        OpCode replacement = BranchOpCode(to, branch.Unsigned);
+                        OpCode replacement = BranchOpCode(to, unsigned);
                         candidates.Add(new(id, () => [Instruction.Create(replacement, target)], instruction.OpCode.Name, replacement.Name,
-                            $"branch if {Symbol(branch.Relation)} → branch if {Symbol(to)} (IL {instruction.OpCode.Name} → {replacement.Name})"));
+                            $"branch if {Symbol(branch)} → branch if {Symbol(to)} (IL {instruction.OpCode.Name} → {replacement.Name})"));
                     }
                 }
             }
@@ -189,7 +190,7 @@ internal static class IlMutators
                         $"the branch's condition negated (IL {instruction.OpCode.Name} → {replacement.Name})"));
                 }
             }
-            else if (s_arithmetic.FirstOrDefault(a => a.From == code) is { Id: not null } arithmetic)
+            else if (s_arithmetic.SingleOrDefault(a => a.From == code) is { Id: not null } arithmetic)
             {
                 // Arithmetic on pointers could read or write memory it must not: left alone in methods that use them.
                 if (!pointers && enabled(arithmetic.Id))
@@ -210,7 +211,7 @@ internal static class IlMutators
                         $"{Quote(value)} → {Quote(replacement)}"));
                 }
             }
-            else if (code is Code.Ldc_I4 or Code.Ldc_I8 or Code.Ldc_R4 or Code.Ldc_R8)
+            else
             {
                 AddConstant(candidates, method, instruction, pointers, enabled);
             }
@@ -246,8 +247,6 @@ internal static class IlMutators
                     Func<Instruction[]> build = to == Relation.Eq ? () => [Instruction.Create(OpCodes.Ceq)] : () => [Instruction.Create(OpCodes.Cgt_Un)];
                     candidates.Add(new(id, build, $"{Symbol(from)} null", $"{Symbol(to)} null", $"{Symbol(from)} null → {Symbol(to)} null (IL {original} → {(to == Relation.Eq ? "ceq" : "cgt.un")})"));
                 }
-
-                return;
             }
 
             if (code != Code.Ceq)
@@ -320,18 +319,13 @@ internal static class IlMutators
     /// <summary>True when the constant before <paramref name="next"/> is stored, passed or returned as a bool.</summary>
     private static bool IsBoolean(MethodDefinition method, Instruction? next)
     {
-        if (next is null)
-        {
-            return false;
-        }
-
-        TypeReference? type = next.OpCode.Code switch
+        TypeReference? type = next?.OpCode.Code switch
         {
             Code.Ret => method.ReturnType,
-            Code.Stloc => ((VariableDefinition)next.Operand).VariableType,
-            Code.Starg => ((ParameterDefinition)next.Operand).ParameterType,
-            Code.Stfld or Code.Stsfld => ((FieldReference)next.Operand).FieldType,
-            Code.Call or Code.Callvirt or Code.Newobj when ((MethodReference)next.Operand).Parameters is { Count: > 0 } parameters => parameters[^1].ParameterType,
+            Code.Stloc => ((VariableDefinition)next!.Operand).VariableType,
+            Code.Starg => ((ParameterDefinition)next!.Operand).ParameterType,
+            Code.Stfld or Code.Stsfld => ((FieldReference)next!.Operand).FieldType,
+            Code.Call or Code.Callvirt or Code.Newobj when ((MethodReference)next!.Operand).Parameters is { Count: > 0 } parameters => parameters[^1].ParameterType,
             _ => null,
         };
         return type?.MetadataType == MetadataType.Boolean;
@@ -359,13 +353,7 @@ internal static class IlMutators
 
         foreach (ExceptionHandler handler in body.ExceptionHandlers)
         {
-            foreach (Instruction? boundary in (Instruction?[])[handler.TryStart, handler.TryEnd, handler.HandlerStart, handler.HandlerEnd, handler.FilterStart])
-            {
-                if (boundary is not null)
-                {
-                    targets.Add(boundary);
-                }
-            }
+            targets.UnionWith(((Instruction?[])[handler.TryStart, handler.TryEnd, handler.HandlerStart, handler.HandlerEnd, handler.FilterStart]).OfType<Instruction>());
         }
 
         return targets;
@@ -416,18 +404,14 @@ internal static class IlMutators
         _ => [Instruction.Create(unsigned ? OpCodes.Clt_Un : OpCodes.Clt), Instruction.Create(OpCodes.Ldc_I4, 0), Instruction.Create(OpCodes.Ceq)],
     };
 
-    private static (Relation Relation, bool Unsigned)? BranchRelation(Code code) => code switch
+    private static Relation? BranchRelation(Code code) => code switch
     {
-        Code.Beq => (Relation.Eq, false),
-        Code.Bne_Un => (Relation.Ne, true),
-        Code.Blt => (Relation.Lt, false),
-        Code.Blt_Un => (Relation.Lt, true),
-        Code.Ble => (Relation.Le, false),
-        Code.Ble_Un => (Relation.Le, true),
-        Code.Bgt => (Relation.Gt, false),
-        Code.Bgt_Un => (Relation.Gt, true),
-        Code.Bge => (Relation.Ge, false),
-        Code.Bge_Un => (Relation.Ge, true),
+        Code.Beq => Relation.Eq,
+        Code.Bne_Un => Relation.Ne,
+        Code.Blt or Code.Blt_Un => Relation.Lt,
+        Code.Ble or Code.Ble_Un => Relation.Le,
+        Code.Bgt or Code.Bgt_Un => Relation.Gt,
+        Code.Bge or Code.Bge_Un => Relation.Ge,
         _ => null,
     };
 

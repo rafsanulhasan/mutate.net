@@ -38,8 +38,6 @@ internal sealed class RazorMarkupMutator : IMutator
     public IReadOnlyList<SyntaxKind> Kinds { get; } =
         [SyntaxKind.ExpressionStatement, SyntaxKind.SimpleAssignmentExpression, SyntaxKind.InvocationExpression];
 
-    public bool RequiresTypeCheck => false;
-
     /// <summary>Does nothing: without the <c>.razor</c> file there is no markup to mutate.</summary>
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {

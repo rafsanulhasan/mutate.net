@@ -26,11 +26,6 @@ internal sealed class FileFilter
 
     public string RelativePath(string path)
     {
-        if (string.IsNullOrEmpty(path))
-        {
-            return string.Empty;
-        }
-
         if (_projectDirectory is not null && Path.IsPathFullyQualified(path))
         {
             path = Path.GetRelativePath(_projectDirectory, path);
@@ -41,7 +36,7 @@ internal sealed class FileFilter
 
     public bool Includes(SyntaxTree tree, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(tree.FilePath) || IsGenerated(tree, cancellationToken))
+        if (tree.FilePath.Length == 0 || IsGenerated(tree, cancellationToken))
         {
             return false;
         }

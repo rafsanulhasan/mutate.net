@@ -22,20 +22,12 @@ internal sealed class StringMutator : IMutator
     public IReadOnlyList<SyntaxKind> Kinds { get; } =
         [SyntaxKind.StringLiteralExpression, SyntaxKind.InterpolatedStringExpression, SyntaxKind.SimpleMemberAccessExpression];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)
         {
             case LiteralExpressionSyntax literal:
-                if (!literal.Token.IsKind(SyntaxKind.StringLiteralToken)
-                    && !literal.Token.IsKind(SyntaxKind.SingleLineRawStringLiteralToken)
-                    && !literal.Token.IsKind(SyntaxKind.MultiLineRawStringLiteralToken))
-                {
-                    return; // UTF-8 literals ("..."u8) are spans of bytes, not strings.
-                }
-
+                // Never a UTF-8 literal ("..."u8), a span of bytes: that is a syntax kind of its own.
                 if (literal.Token.ValueText.Length == 0)
                 {
                     output.Add(new(node, Literal(FillText).AsExpression(), s_emptyToFilled.Id, s_emptyToFilled.Description));
@@ -63,9 +55,9 @@ internal sealed class StringMutator : IMutator
                     break;
                 }
 
-                ExpressionSyntax empty = target.SpecialType == SpecialType.System_String
+                ExpressionSyntax empty = target.SpecialType is SpecialType.System_String or SpecialType.System_Object
                     ? Literal(string.Empty).AsExpression()
-                    : InterpolatedStringExpression(Token(SyntaxKind.InterpolatedStringStartToken), Token(SyntaxKind.InterpolatedStringEndToken));
+                    : EmptyInterpolated(target);
                 output.Add(new(node, empty, s_interpolatedToEmpty.Id, s_interpolatedToEmpty.Description));
 
                 break;
@@ -79,6 +71,14 @@ internal sealed class StringMutator : IMutator
                 break;
         }
     }
+
+    /// <summary>
+    /// <c>$""</c> cast to the type the string converts to: a conditional of two interpolated strings is a string, which
+    /// is no FormattableString.
+    /// </summary>
+    private static CastExpressionSyntax EmptyInterpolated(ITypeSymbol target) => CastExpression(
+        ParseTypeName(target.WithNullableAnnotation(NullableAnnotation.NotAnnotated).ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+        InterpolatedStringExpression(Token(SyntaxKind.InterpolatedStringStartToken), Token(SyntaxKind.InterpolatedStringEndToken)));
 
     private static bool IsHandler(ITypeSymbol type) =>
         type.GetAttributes().Any(a => a.AttributeClass is { Name: "InterpolatedStringHandlerAttribute" });

@@ -21,7 +21,7 @@ internal interface IMutator
 
     /// <summary>
     /// True when the replacement must have exactly the original's type (checked by speculative binding).
-    /// Mutators whose replacements cannot change the type return false to skip that cost.
+    /// Mutators whose replacements cannot change the type leave it off to skip that cost.
     /// </summary>
-    bool RequiresTypeCheck { get; }
+    bool RequiresTypeCheck => false;
 }

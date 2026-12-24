@@ -67,13 +67,8 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
 
     public override SyntaxNode? Visit(SyntaxNode? node)
     {
-        if (node is null)
-        {
-            return null;
-        }
-
         SyntaxNode? visited = base.Visit(node);
-        if (visited is null || !_sites.TryGetValue(node, out List<PlacedMutation>? mutations) || mutations.Count == 0)
+        if (node is null || !_sites.TryGetValue(node, out List<PlacedMutation>? mutations))
         {
             return visited;
         }
@@ -197,8 +192,6 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     private static string Ids(List<PlacedMutation> mutations) => string.Join(',', mutations.Select(m => Id(m.Id)));
 
     /// <summary>Reads the ids stored in a site annotation.</summary>
-    public static IEnumerable<int> ParseIds(string? data) =>
-        string.IsNullOrEmpty(data)
-            ? []
-            : data.Split(',').Select(s => int.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
+    public static IEnumerable<int> ParseIds(string data) =>
+        data.Split(',').Select(s => int.Parse(s, System.Globalization.CultureInfo.InvariantCulture));
 }

@@ -43,12 +43,7 @@ internal sealed class BinaryExpressionMutator : IMutator
             return;
         }
 
-        if (!s_rules.TryGetValue(binary.Kind(), out Rule[]? rules))
-        {
-            return;
-        }
-
-        foreach (Rule rule in rules)
+        foreach (Rule rule in s_rules[binary.Kind()])
         {
             BinaryExpressionSyntax replacement = BinaryExpression(
                 rule.To,

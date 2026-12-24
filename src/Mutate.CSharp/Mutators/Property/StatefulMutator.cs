@@ -24,8 +24,6 @@ internal sealed class StatefulMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.ExpressionStatement, SyntaxKind.InvocationExpression];
 
-    public bool RequiresTypeCheck => true;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)

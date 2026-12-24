@@ -24,8 +24,6 @@ internal sealed class ConditionMutator : IMutator
         SyntaxKind.ConditionalExpression,
     ];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         ExpressionSyntax? condition = node switch

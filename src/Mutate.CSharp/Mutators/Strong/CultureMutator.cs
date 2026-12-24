@@ -49,7 +49,6 @@ internal sealed class CultureMutator : IMutator
 
         var invocation = (InvocationExpressionSyntax)node;
         if (invocation.ArgumentList.Arguments.Count == 0
-            || ArgumentMapping.HasConditionalBinding(invocation)
             || model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
         {
             return;
@@ -65,12 +64,9 @@ internal sealed class CultureMutator : IMutator
                 continue;
             }
 
-            // Keep only removals that still bind: the type check then requires the same result type.
+            // The type check keeps only removals that still bind and have the same result type.
             InvocationExpressionSyntax replacement = invocation.WithArgumentList(invocation.ArgumentList.WithArguments(arguments.RemoveAt(i))).WithoutTrivia();
-            if (model.GetSpeculativeSymbolInfo(invocation.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression).Symbol is IMethodSymbol)
-            {
-                output.Add(new(invocation, replacement, s_removeProvider.Id, s_removeProvider.Description));
-            }
+            output.Add(new(invocation, replacement, s_removeProvider.Id, s_removeProvider.Description));
         }
     }
 

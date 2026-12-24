@@ -14,8 +14,6 @@ internal sealed class WithExpressionMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.WithExpression];
 
-    public bool RequiresTypeCheck => true;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var with = (WithExpressionSyntax)node;

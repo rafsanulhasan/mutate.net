@@ -18,12 +18,10 @@ internal sealed class BlockMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.Block];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var body = (BlockSyntax)node;
-        if (body.Statements.Count == 0 || body.Parent is null)
+        if (body.Statements.Count == 0)
         {
             return;
         }
@@ -33,29 +31,15 @@ internal sealed class BlockMutator : IMutator
             or TryStatementSyntax or CatchClauseSyntax or FinallyClauseSyntax)
         {
             MutateInnerBlock(body, model, output);
-            return;
         }
-
-        IMethodSymbol? method = body.Parent switch
-        {
-            BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or LocalFunctionStatementSyntax =>
-                model.GetDeclaredSymbol(body.Parent, cancellationToken) as IMethodSymbol,
-            _ => null,
-        };
-
-        if (method is null
-            || method.MethodKind is MethodKind.StaticConstructor or MethodKind.Destructor
-            || method.ReturnsByRef || method.ReturnsByRefReadonly
-            || method.Parameters.Any(p => p.RefKind == RefKind.Out))
-        {
+        else if (body.Parent is BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or LocalFunctionStatementSyntax
+            && model.GetDeclaredSymbol(body.Parent, cancellationToken) is IMethodSymbol method
             // Static constructors run once per process; out parameters must be assigned; ref returns need a variable.
-            return;
-        }
-
-        BlockSyntax? replacement = Replacement(method, body);
-        if (replacement is not null)
+            && method.MethodKind is not (MethodKind.StaticConstructor or MethodKind.Destructor)
+            && !method.ReturnsByRef && !method.ReturnsByRefReadonly
+            && !method.Parameters.Any(p => p.RefKind == RefKind.Out))
         {
-            output.Add(new(body, replacement, s_remove.Id, s_remove.Description));
+            output.Add(new(body, Replacement(method, body), s_remove.Id, s_remove.Description));
         }
     }
 
@@ -81,9 +65,9 @@ internal sealed class BlockMutator : IMutator
         output.Add(new(body, Block(), s_remove.Id, s_remove.Description));
     }
 
-    private static BlockSyntax? Replacement(IMethodSymbol method, BlockSyntax body)
+    private static BlockSyntax Replacement(IMethodSymbol method, BlockSyntax body)
     {
-        if (method.IsIterator || ContainsYield(body))
+        if (ContainsYield(body))
         {
             return Block(YieldStatement(SyntaxKind.YieldBreakStatement));
         }
@@ -98,8 +82,12 @@ internal sealed class BlockMutator : IMutator
             return Block(); // async Task or ValueTask: nothing to return
         }
 
-        return Block(ReturnStatement(PostfixUnaryExpression(
-            SyntaxKind.SuppressNullableWarningExpression, LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
+        ITypeSymbol returned = method.IsAsync && method.ReturnType is INamedTypeSymbol { TypeArguments: [var result] } ? result : method.ReturnType;
+
+        // "default!" needs C# 8; older projects (.NET Framework) get "default(T)".
+        return Block(ReturnStatement(body.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: < LanguageVersion.CSharp8 }
+            ? DefaultExpression(ParseTypeName(returned.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
+            : PostfixUnaryExpression(SyntaxKind.SuppressNullableWarningExpression, LiteralExpression(SyntaxKind.DefaultLiteralExpression))));
     }
 
     private static bool ContainsYield(BlockSyntax body) =>

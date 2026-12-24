@@ -15,8 +15,6 @@ internal sealed class CheckedMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.CheckedExpression];
 
-    public bool RequiresTypeCheck => true;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var expression = (CheckedExpressionSyntax)node;

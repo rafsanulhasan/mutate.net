@@ -37,8 +37,6 @@ internal sealed class StatementMutator : IMutator
         SyntaxKind.GotoStatement,
     ];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)
@@ -85,7 +83,7 @@ internal sealed class StatementMutator : IMutator
                 output.Add(new(node, Block(), s_removeYieldBreak.Id, s_removeYieldBreak.Description));
                 break;
 
-            case GotoStatementSyntax when node.IsKind(SyntaxKind.GotoStatement) && KeepsFlowValid(node, model, cancellationToken):
+            case GotoStatementSyntax when KeepsFlowValid(node, model, cancellationToken):
                 output.Add(new(node, Block(), s_removeGoto.Id, s_removeGoto.Description));
                 break;
 
@@ -104,36 +102,15 @@ internal sealed class StatementMutator : IMutator
     /// Assignments, increments, awaits, conditional calls and object creations can go. An assignment that is the
     /// only one a local or out parameter gets before it is read cannot.
     /// </summary>
-    private static bool CanRemove(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken)
-    {
-        switch (expression)
+    private static bool CanRemove(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken) =>
+        !expression.IsKind(SyntaxKind.SimpleAssignmentExpression)
+        || model.GetSymbolInfo(((AssignmentExpressionSyntax)expression).Left, cancellationToken).Symbol switch
         {
-            case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression):
-                if (assignment.Left is TupleExpressionSyntax or DeclarationExpressionSyntax
-                    || (assignment.Left is IdentifierNameSyntax { Identifier.ValueText: "_" }))
-                {
-                    return assignment.Left is IdentifierNameSyntax; // "_ = x" discards: removing it drops the evaluation
-                }
-
-                return model.GetSymbolInfo(assignment.Left, cancellationToken).Symbol switch
-                {
-                    ILocalSymbol local => HasInitializer(local, cancellationToken),
-                    IParameterSymbol parameter => parameter.RefKind != RefKind.Out,
-                    null => false,
-                    _ => true,
-                };
-            case AssignmentExpressionSyntax:
-            case AwaitExpressionSyntax:
-            case ConditionalAccessExpressionSyntax:
-            case BaseObjectCreationExpressionSyntax:
-                return true;
-            case PostfixUnaryExpressionSyntax or PrefixUnaryExpressionSyntax:
-                return expression.Kind() is SyntaxKind.PostIncrementExpression or SyntaxKind.PostDecrementExpression
-                    or SyntaxKind.PreIncrementExpression or SyntaxKind.PreDecrementExpression;
-            default:
-                return false;
-        }
-    }
+            ILocalSymbol local => HasInitializer(local, cancellationToken),
+            IParameterSymbol parameter => parameter.RefKind != RefKind.Out,
+            null => false, // a deconstruction
+            _ => true, // "_ = x" too: removing it drops the evaluation
+        };
 
     private static bool HasInitializer(ILocalSymbol local, CancellationToken cancellationToken)
     {
@@ -155,8 +132,9 @@ internal sealed class StatementMutator : IMutator
     internal static bool KeepsFlowValid(SyntaxNode jump, SemanticModel model, CancellationToken cancellationToken)
     {
         SyntaxNode node = jump;
-        while (node.Parent is { } parent)
+        while (true)
         {
+            SyntaxNode? parent = node.Parent;
             switch (parent)
             {
                 case BlockSyntax block:
@@ -166,14 +144,14 @@ internal sealed class StatementMutator : IMutator
                     }
 
                     node = block;
-                    continue;
+                    break;
                 case IfStatementSyntax ifStatement:
                     // The end of the if was reachable already when the other branch can finish.
                     StatementSyntax? other = ifStatement.Statement == node ? ifStatement.Else?.Statement : ifStatement.Statement;
                     return other is null || model.AnalyzeControlFlow(other)?.EndPointIsReachable == true;
                 case ElseClauseSyntax:
                     node = parent;
-                    continue;
+                    break;
                 case ForEachStatementSyntax or ForEachVariableStatementSyntax:
                     return true;
                 case WhileStatementSyntax loop:
@@ -185,7 +163,7 @@ internal sealed class StatementMutator : IMutator
                 case TryStatementSyntax or CatchClauseSyntax or FinallyClauseSyntax or UsingStatementSyntax or LockStatementSyntax
                     or CheckedStatementSyntax or UnsafeStatementSyntax or FixedStatementSyntax or LabeledStatementSyntax:
                     node = parent;
-                    continue;
+                    break;
                 case BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or LocalFunctionStatementSyntax:
                     // An iterator may run off its end, whatever it returns.
                     return model.GetDeclaredSymbol(parent, cancellationToken) is IMethodSymbol method
@@ -195,8 +173,6 @@ internal sealed class StatementMutator : IMutator
                     return false; // switch sections, lambdas and anything else
             }
         }
-
-        return false;
     }
 
     private static bool IsVoidLike(IMethodSymbol method) =>
@@ -226,21 +202,7 @@ internal sealed class StatementMutator : IMutator
         return method.IsPartialDefinition && method.PartialImplementationPart is null;
     }
 
-    private static bool IsDirectlyInLoop(SyntaxNode node)
-    {
-        for (SyntaxNode? current = node.Parent; current is not null; current = current.Parent)
-        {
-            switch (current)
-            {
-                case SwitchStatementSyntax:
-                    return false;
-                case WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax or ForEachStatementSyntax or ForEachVariableStatementSyntax:
-                    return true;
-                case MemberDeclarationSyntax or AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax:
-                    return false;
-            }
-        }
-
-        return false;
-    }
+    private static bool IsDirectlyInLoop(SyntaxNode node) =>
+        node.Ancestors().First(n => n is SwitchStatementSyntax or WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax
+            or ForEachStatementSyntax or ForEachVariableStatementSyntax) is not SwitchStatementSyntax;
 }

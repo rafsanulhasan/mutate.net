@@ -68,6 +68,7 @@ internal sealed partial class RazorDocument
         _tree = tree;
         Path = path;
         Text = text;
+        Source = text.ToString();
         ReadRenderCalls(tree.GetRoot(cancellationToken), cancellationToken);
     }
 
@@ -76,6 +77,8 @@ internal sealed partial class RazorDocument
 
     /// <summary>The <c>.razor</c> file's text.</summary>
     public SourceText Text { get; }
+
+    private string Source { get; }
 
     /// <summary>True for a path the Razor source generator gives a component's code (<c>Pages_Index_razor.g.cs</c>, <c>..._razor.decl.g.cs</c>).</summary>
     public static bool IsRazorOutput(string path) =>
@@ -92,7 +95,6 @@ internal sealed partial class RazorDocument
             return null;
         }
 
-        string? path = null;
         for (DirectiveTriviaSyntax? directive = tree.GetRoot(cancellationToken).GetFirstDirective(); directive is not null; directive = directive.GetNextDirective())
         {
             string? file = directive switch
@@ -104,12 +106,11 @@ internal sealed partial class RazorDocument
             };
             if (file is not null && file.EndsWith(".razor", StringComparison.OrdinalIgnoreCase) && !IsImports(file))
             {
-                path = file;
-                break;
+                return file;
             }
         }
 
-        return path;
+        return null;
     }
 
     /// <summary>Reads the <c>.razor</c> file at <paramref name="path"/> (from <see cref="SourcePath"/>); null when it is gone.</summary>
@@ -135,7 +136,7 @@ internal sealed partial class RazorDocument
     /// statement counts when its first and last tokens are the person's, whatever markup lies between them.
     /// </summary>
     public TextSpan? Map(SyntaxNode node) =>
-        Map(node.GetFirstToken()) is { } first && Map(node.GetLastToken()) is { } last && last.End >= first.Start
+        Map(node.GetFirstToken()) is { } first && Map(node.GetLastToken()) is { } last && last.End > first.Start
             ? TextSpan.FromBounds(first.Start, last.End)
             : null;
 
@@ -161,13 +162,13 @@ internal sealed partial class RazorDocument
 
     private TextSpan? Map(SyntaxToken token)
     {
-        if (token.Span.IsEmpty || _tree.GetLineVisibility(token.SpanStart) != LineVisibility.Visible)
+        if (_tree.GetLineVisibility(token.SpanStart) != LineVisibility.Visible)
         {
             return null;
         }
 
         FileLinePositionSpan mapped = _tree.GetMappedLineSpan(token.Span);
-        if (!mapped.HasMappedPath || !string.Equals(mapped.Path, Path, StringComparison.OrdinalIgnoreCase) || mapped.StartLinePosition.Line >= Text.Lines.Count)
+        if (!string.Equals(mapped.Path, Path, StringComparison.OrdinalIgnoreCase) || mapped.StartLinePosition.Line >= Text.Lines.Count)
         {
             return null;
         }
@@ -184,7 +185,7 @@ internal sealed partial class RazorDocument
     private void ReadRenderCalls(SyntaxNode root, CancellationToken cancellationToken)
     {
         int cursor = 0;
-        var open = new Stack<(int Tag, int NameLength, bool IsComponent)>();
+        var open = new Stack<(int Tag, bool IsComponent)>();
         foreach (SyntaxNode node in root.DescendantNodes())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -200,7 +201,7 @@ internal sealed partial class RazorDocument
             }
 
             SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
-            (int Tag, int NameLength, bool IsComponent) element = open.Count > 0 ? open.Peek() : (-1, 0, false);
+            (int Tag, bool IsComponent) element = open.Count > 0 ? open.Peek() : (-1, false);
             switch (access.Name.Identifier.ValueText)
             {
                 case "OpenElement" or "OpenComponent":
@@ -214,12 +215,12 @@ internal sealed partial class RazorDocument
                         cursor = tag + 1;
                     }
 
-                    open.Push((tag, name?.Length ?? 0, component));
-                    continue;
+                    open.Push((tag, component));
+                    break;
 
                 case "CloseElement" or "CloseComponent":
                     open.TryPop(out _);
-                    continue;
+                    break;
 
                 case "AddMarkupContent":
                 case "AddContent" when Literal(arguments, 1) is not null:
@@ -230,39 +231,39 @@ internal sealed partial class RazorDocument
                         Add(RenderCallKind.StaticMarkup, found);
                     }
 
-                    continue;
+                    break;
 
                 case "AddContent" when arguments.Count > 1 && MappedPart(arguments[1]) is { } output:
                     Add(RenderCallKind.Output, WithAt(output));
-                    continue;
+                    break;
 
                 case "SetKey":
                     AddAttribute(RenderCallKind.Key, "@key", invocation);
-                    continue;
+                    break;
 
                 case "AddElementReferenceCapture" or "AddComponentReferenceCapture":
                     AddAttribute(RenderCallKind.Reference, "@ref", invocation);
-                    continue;
+                    break;
 
                 case "AddComponentRenderMode":
                     AddAttribute(RenderCallKind.RenderMode, "@rendermode", invocation);
-                    continue;
+                    break;
 
                 case "AddMultipleAttributes":
                     AddAttribute(RenderCallKind.DynamicAttribute, "@attributes", invocation);
-                    continue;
+                    break;
 
                 case "AddEventPreventDefaultAttribute" when Literal(arguments, 1) is { } prevented && MappedPart(arguments[^1]) is null:
                     AddAttribute(RenderCallKind.EventModifier, $"@{prevented}:preventDefault", invocation);
-                    continue;
+                    break;
 
                 case "AddEventStopPropagationAttribute" when Literal(arguments, 1) is { } stopped && MappedPart(arguments[^1]) is null:
                     AddAttribute(RenderCallKind.EventModifier, $"@{stopped}:stopPropagation", invocation);
-                    continue;
+                    break;
 
                 case "AddAttribute" or "AddComponentParameter" when arguments.Count > 1:
                     ReadAttribute(invocation, arguments, element, Add, AddAttribute);
-                    continue;
+                    break;
             }
 
             void Add(RenderCallKind kind, TextSpan span) => _calls[invocation] = new RenderCall(kind, span);
@@ -280,7 +281,7 @@ internal sealed partial class RazorDocument
     private void ReadAttribute(
         InvocationExpressionSyntax invocation,
         SeparatedSyntaxList<ArgumentSyntax> arguments,
-        (int Tag, int NameLength, bool IsComponent) element,
+        (int Tag, bool IsComponent) element,
         Action<RenderCallKind, TextSpan> add,
         Action<RenderCallKind, string, SyntaxNode> addAttribute)
     {
@@ -291,9 +292,11 @@ internal sealed partial class RazorDocument
             // <Row Context="r">...</Row> has a tag of its own; plain child content is shown at the component's tag.
             if (element.Tag >= 0)
             {
-                TextSpan span = Literal(arguments, 1) is { } fragment && Find($"<{Regex.Escape(fragment)}(?![\\w-])", element.Tag) is { } tag
+                string component = OpeningTag().Match(Source, element.Tag).Value;
+                int end = Find($"</{Regex.Escape(component[1..])}>", element.Tag)?.Start ?? Text.Length;
+                TextSpan span = Literal(arguments, 1) is { } fragment && Find($"<{Regex.Escape(fragment)}(?![\\w-])", element.Tag) is { } tag && tag.Start < end
                     ? tag
-                    : new TextSpan(element.Tag, element.NameLength + 1);
+                    : new TextSpan(element.Tag, component.Length);
                 add(RenderCallKind.ChildContent, span);
             }
 
@@ -386,7 +389,7 @@ internal sealed partial class RazorDocument
             {
                 quote = c;
             }
-            else if (c == '<' && i + 1 < position && (char.IsAsciiLetter(Text[i + 1]) || Text[i + 1] == '/'))
+            else if (c == '<' && (char.IsAsciiLetter(Text[i + 1]) || Text[i + 1] == '/'))
             {
                 return false;
             }
@@ -452,8 +455,6 @@ internal sealed partial class RazorDocument
         return match.Success ? new TextSpan(match.Index, match.Length) : null;
     }
 
-    private string Source => field ??= Text.ToString();
-
     private static string? Literal(SeparatedSyntaxList<ArgumentSyntax> arguments, int index) =>
         arguments.Count > index && arguments[index].Expression is LiteralExpressionSyntax { RawKind: (int)SyntaxKind.StringLiteralExpression } literal
             ? literal.Token.ValueText
@@ -466,6 +467,9 @@ internal sealed partial class RazorDocument
         AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
         _ => null,
     };
+
+    [GeneratedRegex(@"\G<[\w.]+", RegexOptions.CultureInvariant)]
+    private static partial Regex OpeningTag();
 
     [GeneratedRegex(@"^(?:<[\w-]+|[^\s<]+)", RegexOptions.CultureInvariant)]
     private static partial Regex FirstPiece();

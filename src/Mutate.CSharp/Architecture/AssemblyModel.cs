@@ -5,7 +5,7 @@ using Mono.Cecil.Cil;
 namespace MutateNet.CSharp.Architecture;
 
 /// <summary>What the architecture mutators need to know about the original assembly: its types, what each uses, and the assemblies around it.</summary>
-internal sealed class AssemblyModel : IDisposable
+internal sealed class AssemblyModel
 {
     private readonly Dictionary<TypeDefinition, HashSet<TypeDefinition>> _uses = [];
     private readonly HashSet<string> _usedElsewhere = new(StringComparer.Ordinal);
@@ -34,13 +34,13 @@ internal sealed class AssemblyModel : IDisposable
     {
         string directory = Path.GetDirectoryName(assemblyPath)!;
         var model = new AssemblyModel(ModuleDefinition.ReadModule(assemblyPath, new ReaderParameters { InMemory = true }));
-        model.Types = [.. model.Module.Types.Where(t => t.Name != "<Module>" && !t.Name.Contains('<', StringComparison.Ordinal))];
+        model.Types = [.. model.Module.Types.Where(t => !t.Name.Contains('<', StringComparison.Ordinal))];
         foreach (TypeDefinition type in model.Types)
         {
             var used = new HashSet<TypeDefinition>();
             foreach (TypeReference reference in References(type))
             {
-                if (Outermost(reference, model.Module) is { } target && target != type && !target.Name.Contains('<', StringComparison.Ordinal))
+                if (Outermost(reference) is { } target && target != type && !target.Name.Contains('<', StringComparison.Ordinal))
                 {
                     used.Add(target);
                 }
@@ -59,15 +59,6 @@ internal sealed class AssemblyModel : IDisposable
     /// <summary>True when another assembly of the test output refers to the type by name, so that renaming it would break that code.</summary>
     public bool IsUsedElsewhere(TypeDefinition type) => _usedElsewhere.Contains(type.FullName);
 
-    public void Dispose()
-    {
-        Module.Dispose();
-        foreach (ModuleDefinition module in (IEnumerable<ModuleDefinition>)[.. Siblings, .. Dependents, .. Packages])
-        {
-            module.Dispose();
-        }
-    }
-
     private void ReadNeighbours(string directory, HashSet<string> testAssemblies)
     {
         string self = Module.Assembly.Name.Name;
@@ -78,9 +69,9 @@ internal sealed class AssemblyModel : IDisposable
             try
             {
                 ModuleDefinition module = ModuleDefinition.ReadModule(file, new ReaderParameters { InMemory = true });
-                if (module.Assembly is null || !modules.TryAdd(module.Assembly.Name.Name, module))
+                if (module.Assembly is { } assembly)
                 {
-                    module.Dispose();
+                    modules.TryAdd(assembly.Name.Name, module);
                 }
             }
             catch (BadImageFormatException)
@@ -106,7 +97,6 @@ internal sealed class AssemblyModel : IDisposable
                 }
             }
 
-            seen.Remove(start);
             return seen;
         }
 
@@ -115,18 +105,12 @@ internal sealed class AssemblyModel : IDisposable
 
         // A test helper project uses the test framework; it is no part of the design.
         string[] production = [.. projects.Where(p => modules.ContainsKey(p) && !p.Equals(self, StringComparison.OrdinalIgnoreCase)
-            && !testAssemblies.Contains(p) && !testAssemblies.Any(t => modules.TryGetValue(p, out ModuleDefinition? m) && Uses(m, t))
+            && !testAssemblies.Contains(p) && !testAssemblies.Any(t => Uses(modules[p], t))
             && !modules[p].AssemblyReferences.Any(r => IsTestFramework(r.Name))).Order(StringComparer.Ordinal)];
         Siblings = [.. production.Where(p => !below.Contains(p) && !above.Contains(p)).Select(p => modules[p])];
         Dependents = [.. production.Where(above.Contains).Select(p => modules[p])];
         Packages = [.. production.SelectMany(p => modules[p].AssemblyReferences.Select(r => r.Name)).Distinct(StringComparer.OrdinalIgnoreCase)
             .Where(n => modules.ContainsKey(n) && !projects.Contains(n) && !below.Contains(n)).Order(StringComparer.Ordinal).Select(n => modules[n])];
-
-        HashSet<ModuleDefinition> kept = [.. Siblings, .. Dependents, .. Packages];
-        foreach (ModuleDefinition module in modules.Values.Where(m => !kept.Contains(m)))
-        {
-            module.Dispose();
-        }
     }
 
     private static bool Uses(ModuleDefinition module, string assembly) =>
@@ -167,14 +151,15 @@ internal sealed class AssemblyModel : IDisposable
         return projects;
     }
 
-    private static TypeDefinition? Outermost(TypeReference reference, ModuleDefinition module)
+    private static TypeDefinition? Outermost(TypeReference reference)
     {
         while (reference.DeclaringType is { } outer)
         {
             reference = outer;
         }
 
-        return reference as TypeDefinition ?? (reference.Scope == module ? module.GetType(reference.FullName) : null);
+        // A type of the module itself is read as its definition, not as a reference.
+        return reference as TypeDefinition;
     }
 
     private static IEnumerable<TypeReference> References(TypeDefinition type)
@@ -228,9 +213,12 @@ internal sealed class AssemblyModel : IDisposable
                 case MethodReference call:
                     yield return call.DeclaringType;
                     yield return call.ReturnType;
-                    foreach (TypeReference argument in call is GenericInstanceMethod generic ? generic.GenericArguments : [])
+                    if (call is GenericInstanceMethod generic)
                     {
-                        yield return argument;
+                        foreach (TypeReference argument in generic.GenericArguments)
+                        {
+                            yield return argument;
+                        }
                     }
 
                     break;

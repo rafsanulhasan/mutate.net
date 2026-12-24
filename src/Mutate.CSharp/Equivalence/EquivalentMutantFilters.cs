@@ -91,17 +91,14 @@ internal static class EquivalentMutantFilters
             return rule.Id;
         }
 
-        if (candidate.MutatorId.StartsWith("linq.", StringComparison.Ordinal))
+        if (isEnabled(s_singleElement.Id) && IsSingleElementSwap(candidate.MutatorId, original, model, cancellationToken))
         {
-            if (isEnabled(s_singleElement.Id) && IsSingleElementSwap(candidate.MutatorId, original, model, cancellationToken))
-            {
-                return s_singleElement.Id;
-            }
+            return s_singleElement.Id;
+        }
 
-            if (isEnabled(s_orderThenCount.Id) && IsOrderThenCount(candidate.MutatorId, original, model, cancellationToken))
-            {
-                return s_orderThenCount.Id;
-            }
+        if (isEnabled(s_orderThenCount.Id) && IsOrderThenCount(candidate.MutatorId, original, model, cancellationToken))
+        {
+            return s_orderThenCount.Id;
         }
 
         return isEnabled(s_constant.Id) && HasSameConstantValue(original, replacement, model, cancellationToken) ? s_constant.Id : null;
@@ -159,15 +156,10 @@ internal static class EquivalentMutantFilters
         }
 
         SpecialType type = model.GetTypeInfo(binary, cancellationToken).Type?.SpecialType ?? SpecialType.None;
-        Optional<object?> right = model.GetConstantValue(binary.Right, cancellationToken);
-        if (!right.HasValue)
-        {
-            return false;
-        }
-
+        object? right = model.GetConstantValue(binary.Right, cancellationToken).Value; // null for no constant
         return mutatorId is "arith.mul-to-div" or "arith.div-to-mul"
-            ? IsExactly(right.Value, 1) && (IsInteger(type) || type is SpecialType.System_Single or SpecialType.System_Double)
-            : IsExactly(right.Value, 0) && IsInteger(type);
+            ? IsExactly(right, 1) && (IsInteger(type) || type is SpecialType.System_Single or SpecialType.System_Double)
+            : IsExactly(right, 0) && IsInteger(type);
     }
 
     /// <summary>A shift whose count is a constant the operand's width masks to 0 (count &amp; 31 for 32-bit, &amp; 63 for 64-bit) is x itself, whichever way it shifts.</summary>
@@ -178,14 +170,13 @@ internal static class EquivalentMutantFilters
             return false;
         }
 
-        int mask = model.GetTypeInfo(binary, cancellationToken).Type?.SpecialType switch
+        int? mask = model.GetTypeInfo(binary, cancellationToken).Type?.SpecialType switch
         {
             SpecialType.System_Int32 or SpecialType.System_UInt32 => 31,
             SpecialType.System_Int64 or SpecialType.System_UInt64 => 63,
-            _ => -1, // nint's width depends on the platform
+            _ => null, // nint's width depends on the platform
         };
-        Optional<object?> count = model.GetConstantValue(binary.Right, cancellationToken);
-        return mask > 0 && count.HasValue && ToDecimal(count.Value) is { } value && ((long)value & mask) == 0;
+        return mask is { } bits && ToDecimal(model.GetConstantValue(binary.Right, cancellationToken).Value) is { } count && ((long)count & bits) == 0;
     }
 
     /// <summary>
@@ -233,12 +224,7 @@ internal static class EquivalentMutantFilters
     /// </summary>
     private static bool IsIntegerRounding(ExpressionSyntax original, SemanticModel model, CancellationToken cancellationToken)
     {
-        if (original is not InvocationExpressionSyntax { ArgumentList.Arguments: [{ Expression: var argument }] })
-        {
-            return false;
-        }
-
-        ExpressionSyntax value = argument;
+        ExpressionSyntax value = ((InvocationExpressionSyntax)original).ArgumentList.Arguments[0].Expression;
         while (true)
         {
             value = Unparenthesize(value);
@@ -279,7 +265,6 @@ internal static class EquivalentMutantFilters
             ArrayCreationExpressionSyntax { Initializer.Expressions.Count: 1, Type.RankSpecifiers.Count: 1 } array =>
                 array.Type.RankSpecifiers[0].Rank == 1,
             ImplicitArrayCreationExpressionSyntax { Initializer.Expressions.Count: 1, Commas.Count: 0 } => true,
-            CollectionExpressionSyntax { Elements: [ExpressionElementSyntax] } => true,
             _ => false,
         };
     }
@@ -328,7 +313,7 @@ internal static class EquivalentMutantFilters
         {
             switch (current.Parent)
             {
-                case BlockSyntax block when block.Statements.Count > 0 && block.Statements[^1] == current:
+                case BlockSyntax block when block.Statements[^1] == current:
                     current = block;
                     break;
                 case IfStatementSyntax ifStatement when ifStatement.Statement == current:
@@ -340,7 +325,7 @@ internal static class EquivalentMutantFilters
                 case WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax or CommonForEachStatementSyntax:
                     return isContinue;
                 case BaseMethodDeclarationSyntax or AccessorDeclarationSyntax or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax:
-                    return !isContinue && current is BlockSyntax;
+                    return true;
                 default:
                     return false;
             }
@@ -354,13 +339,9 @@ internal static class EquivalentMutantFilters
     private static bool HasSameConstantValue(ExpressionSyntax original, ExpressionSyntax replacement, SemanticModel model, CancellationToken cancellationToken)
     {
         Optional<object?> before = model.GetConstantValue(original, cancellationToken);
-        if (!before.HasValue || before.Value is null)
-        {
-            return false;
-        }
-
-        Optional<object?> after = SpeculativeConstantValue(original, replacement, model, cancellationToken);
-        return after.HasValue && after.Value is not null && SameConstant(before.Value, after.Value);
+        return before.Value is { } value
+            && SpeculativeConstantValue(original, replacement, model, cancellationToken).Value is { } after
+            && SameConstant(value, after);
     }
 
     private static Optional<object?> SpeculativeConstantValue(ExpressionSyntax original, ExpressionSyntax replacement, SemanticModel model, CancellationToken cancellationToken)
@@ -368,19 +349,8 @@ internal static class EquivalentMutantFilters
         int position = original.SpanStart;
         ExpressionSyntax value = ParenthesizedExpression(replacement.WithoutTrivia());
 
-        // A statement where statements can stand (method and accessor bodies, lambdas with blocks), else an
-        // initializer (fields, properties, parameters) or an expression body.
-        LocalDeclarationStatementSyntax statement = LocalDeclarationStatement(VariableDeclaration(
-            IdentifierName("var"),
-            [VariableDeclarator(Identifier("__mutateEquivalent")).WithInitializer(EqualsValueClause(value))]));
-        if (original.FirstAncestorOrSelf<BlockSyntax>() is not null
-            && model.TryGetSpeculativeSemanticModel(position, statement, out SemanticModel? speculative))
-        {
-            return speculative.GetConstantValue(statement.Declaration.Variables[0].Initializer!.Value, cancellationToken);
-        }
-
         EqualsValueClauseSyntax initializer = EqualsValueClause(value);
-        if (model.TryGetSpeculativeSemanticModel(position, initializer, out speculative))
+        if (model.TryGetSpeculativeSemanticModel(position, initializer, out SemanticModel? speculative))
         {
             return speculative.GetConstantValue(initializer.Value, cancellationToken);
         }
@@ -391,22 +361,13 @@ internal static class EquivalentMutantFilters
             : default;
     }
 
-    private static bool SameConstant(object before, object after)
+    private static bool SameConstant(object before, object after) => (before, after) switch
     {
-        if (before.GetType() != after.GetType())
-        {
-            return false;
-        }
-
-        return before switch
-        {
-            double d => BitConverter.DoubleToInt64Bits(d) == BitConverter.DoubleToInt64Bits((double)after),
-            float f => BitConverter.SingleToInt32Bits(f) == BitConverter.SingleToInt32Bits((float)after),
-            decimal m => decimal.GetBits(m).AsSpan().SequenceEqual(decimal.GetBits((decimal)after)), // 1.0m and 1.00m differ
-            string s => string.Equals(s, (string)after, StringComparison.Ordinal),
-            _ => before.Equals(after),
-        };
-    }
+        (double a, double b) => BitConverter.DoubleToInt64Bits(a) == BitConverter.DoubleToInt64Bits(b),
+        (float a, float b) => BitConverter.SingleToInt32Bits(a) == BitConverter.SingleToInt32Bits(b),
+        (decimal a, decimal b) => decimal.GetBits(a).AsSpan().SequenceEqual(decimal.GetBits(b)), // 1.0m and 1.00m differ
+        _ => before.Equals(after),
+    };
 
     /// <summary>The value of the string the call is made on, when it is a constant.</summary>
     private static string? ConstantReceiver(ExpressionSyntax original, SemanticModel model, CancellationToken cancellationToken) =>
@@ -422,12 +383,7 @@ internal static class EquivalentMutantFilters
     /// <summary>True for a method of System.Linq.Enumerable (not Queryable, whose provider may treat the calls differently).</summary>
     private static bool IsEnumerableMethod(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken)
     {
-        if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
-        {
-            return false;
-        }
-
-        for (INamedTypeSymbol? type = (method.ReducedFrom ?? method).ContainingType; type is not null; type = type.ContainingType)
+        for (INamedTypeSymbol? type = model.GetSymbolInfo(invocation, cancellationToken).Symbol?.ContainingType; type is not null; type = type.ContainingType)
         {
             if (type.Name == "Enumerable" && type.ContainingNamespace?.ToDisplayString() == "System.Linq")
             {

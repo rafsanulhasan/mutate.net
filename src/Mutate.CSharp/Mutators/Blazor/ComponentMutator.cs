@@ -23,8 +23,6 @@ internal sealed class ComponentMutator : IMutator
     public IReadOnlyList<SyntaxKind> Kinds { get; } =
         [SyntaxKind.InvocationExpression, SyntaxKind.ReturnStatement, SyntaxKind.ArrowExpressionClause];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)

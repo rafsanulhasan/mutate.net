@@ -23,8 +23,6 @@ internal sealed class PerformanceMutator : IMutator
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.Block];
 
     // The replacement calls the runtime, which the original compilation does not hold.
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var body = (BlockSyntax)node;

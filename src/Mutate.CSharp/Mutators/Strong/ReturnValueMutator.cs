@@ -48,6 +48,12 @@ internal sealed class ReturnValueMutator : IMutator
 
         if (type.SpecialType == SpecialType.System_String)
         {
+            if (value is InterpolatedStringExpressionSyntax
+                && model.GetTypeInfo(value, cancellationToken).ConvertedType is not { SpecialType: SpecialType.System_String or SpecialType.System_Object })
+            {
+                return; // a FormattableString: "" is none
+            }
+
             output.Add(new(value, LiteralExpression(SyntaxKind.StringLiteralExpression, Literal("")), s_emptyString.Id, s_emptyString.Description));
             return;
         }
@@ -129,11 +135,10 @@ internal sealed class ReturnValueMutator : IMutator
         }
 
         string? ns = named.ContainingNamespace?.ToDisplayString();
-        if (named.TypeKind == TypeKind.Class && !named.IsAbstract
-            && ns is "System.Collections.Generic" or "System.Collections.ObjectModel" or "System.Collections.Concurrent"
-            && named.AllInterfaces.Any(i => i.SpecialType == SpecialType.System_Collections_IEnumerable)
-            && named.InstanceConstructors.Any(c => c.Parameters.Length == 0 && c.DeclaredAccessibility == Accessibility.Public))
+        if (ns is "System.Collections.Generic" or "System.Collections.ObjectModel" or "System.Collections.Concurrent"
+            && named.AllInterfaces.Any(i => i.SpecialType == SpecialType.System_Collections_IEnumerable))
         {
+            // The type check drops it when there is no such constructor.
             // new T?() does not compile: the annotation stays on the declared type.
             return ObjectCreationExpression(TypeName(named.WithNullableAnnotation(NullableAnnotation.NotAnnotated))).WithArgumentList(ArgumentList());
         }
@@ -156,7 +161,7 @@ internal sealed class ReturnValueMutator : IMutator
         { IsAnonymousType: true } => true,
         IPointerTypeSymbol or IFunctionPointerTypeSymbol or IDynamicTypeSymbol => true,
         IArrayTypeSymbol array => ContainsUnnamable(array.ElementType),
-        INamedTypeSymbol named => named.TypeArguments.Any(ContainsUnnamable) || named.IsTupleType && named.TupleElements.Any(e => ContainsUnnamable(e.Type)),
+        INamedTypeSymbol named => named.TypeArguments.Any(ContainsUnnamable),
         _ => false,
     };
 }
