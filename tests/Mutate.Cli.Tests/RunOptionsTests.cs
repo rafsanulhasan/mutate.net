@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.Mtp;
 
 namespace MutateNet.Cli.Tests;
 
@@ -282,6 +283,7 @@ public sealed class RunOptionsTests : IDisposable
     [Theory]
     [InlineData("--reporter", "json,nope,never", "Unknown reporter 'nope'.")]
     [InlineData("--timeout-ms", "soon", "--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and")]
+    [InlineData("--playwright-timeout-ms", "-1", "--playwright-timeout-ms (\"playwrightTimeoutMs\") must be at least 0.")]
     public void The_first_wrong_value_is_named(string option, string value, string message)
     {
         Assert.Null(CliApp.ParseRunOptions(CommandLine.Parse([option, value]), new MutateConfig(), _box.Root, out string? error));
@@ -304,6 +306,55 @@ public sealed class RunOptionsTests : IDisposable
         CliApp.IncludeTestLibraryMutators(MutationFilter.All, [_box.PathOf("A.Tests", "A.Tests.csproj"), _box.PathOf("B.Tests", "B.Tests.csproj")], new StepReporter(output, verbose: false));
 
         Assert.StartsWith("CsCheck and FsCheck tests found: added the property.* mutators for ", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Playwright_tests_are_named_apart_from_property_tests()
+    {
+        _box.Write("A.Tests/A.Tests.csproj", """<Project><ItemGroup><PackageReference Include="CsCheck" /><PackageReference Include="Microsoft.Playwright" /></ItemGroup></Project>""");
+        using var output = new StringWriter();
+        var steps = new StepReporter(output, verbose: false);
+        string[] projects = [_box.PathOf("A.Tests", "A.Tests.csproj")];
+
+        (MutationFilter filter, bool browserTests) = CliApp.IncludeTestLibraryMutators(MutationFilter.All, projects, steps);
+
+        Assert.True(browserTests);
+        Assert.Equal(["property.algebra.*", "playwright.page.*", "playwright.server.*"], filter.IncludeMutators);
+        Assert.Contains("CsCheck tests found: added the property.* mutators for algebra (--exclude-mutator property.* turns them off).", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Playwright tests found: added the playwright.* mutators for page, server (--exclude-mutator playwright.* turns them off).", output.ToString(), StringComparison.Ordinal);
+
+        // The Basic level gets no extra mutators, but its tests still wait for a browser.
+        Assert.True(CliApp.IncludeTestLibraryMutators(MutationFilter.All with { Level = MutationLevel.Basic }, projects, steps).BrowserTests);
+    }
+
+    [Theory]
+    [InlineData(null, null, 5.0, 45)]
+    [InlineData("2000", null, 2.0, 45)]
+    [InlineData("60000", null, 60.0, 75)]
+    [InlineData("0", null, null, 45)]
+    [InlineData(null, 7000, 7.0, 45)]
+    [InlineData("1000", 7000, 1.0, 45)]
+    public void A_mutant_has_longer_than_Playwright_waits(string? option, int? config, double? wait, int limit)
+    {
+        CliApp.RunOptions options = CliApp.ParseRunOptions(CommandLine.Parse(option is null ? [] : ["--playwright-timeout-ms", option]), new MutateConfig { PlaywrightTimeoutMs = config }, _box.Root, out _)!;
+
+        Assert.Equal(wait, options.PlaywrightTimeout?.TotalSeconds);
+        Assert.Equal(TimeSpan.FromSeconds(limit), options.TimeoutBase(threadedTests: false, browserTests: true));
+        Assert.Equal(TimeSpan.FromSeconds(limit), options.ForRun(true, null, null, null, new RunCompletion(), "csharp", browserTests: true).TimeoutBase);
+    }
+
+    [Fact]
+    public void A_given_limit_also_holds_for_browser_tests() =>
+        Assert.Equal(TimeSpan.FromSeconds(3), CliApp.ParseRunOptions(CommandLine.Parse(["--timeout-ms", "3000"]), new MutateConfig(), _box.Root, out _)!.TimeoutBase(threadedTests: false, browserTests: true));
+
+    [Theory]
+    [InlineData(PlaywrightTimeoutsResult.Shortened, "A.Tests: Playwright waits 2.5 s by default (--playwright-timeout-ms)")]
+    [InlineData(PlaywrightTimeoutsResult.Unsupported, "note: this version of Playwright in A.Tests is not known, so it waits 30 s by default and killed mutants can take that long.")]
+    public void How_long_Playwright_waits_is_said(PlaywrightTimeoutsResult result, string line)
+    {
+        using var output = new StringWriter();
+        CliApp.PlaywrightTimeoutPrinter(new StepReporter(output, verbose: true), "/x/A.Tests.dll", TimeSpan.FromSeconds(2.5))(result);
+        Assert.Contains(line, output.ToString(), StringComparison.Ordinal);
     }
 
     [Theory]

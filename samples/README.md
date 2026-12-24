@@ -38,6 +38,11 @@ dotnet mutate --project Calculator -t Calculator.UnitTests -t Calculator.Integra
 
 F# has property tests too: `Calculator.PropertyTests` and `Bank.PropertyTests`, with FsCheck.
 
+The C# versions also have tests in a real browser, with Playwright for .NET: `Calculator.PlaywrightTests` for `Calculator.Web` (a
+Blazor page for the calculator) and `Bank.PlaywrightTests` for the Blazor module. They need a browser, installed once:
+`pwsh bin/Debug/net10.0/playwright.ps1 install chromium` in the folder of the built test project. See
+[docs/playwright.md](../docs/playwright.md).
+
 ## The C# Bank
 
 | Project | What it is | Tests |
@@ -47,7 +52,7 @@ F# has property tests too: `Calculator.PropertyTests` and `Bank.PropertyTests`, 
 | `src/Bank.Infrastructure` | In-memory stores, clock and exchange rates | the integration tests |
 | `src/Bank.Contracts` | The API's messages; most of its code is written by source generators | `Bank.Contracts.IL.Tests`, for `--il generated` |
 | `src/Bank.Api` | The HTTP API, which also serves the Blazor module | `Bank.Api.Tests` |
-| `src/Bank.Operations` | **Blazor** module: accounts, bookings and month end | `Bank.Operations.Tests` (bUnit) |
+| `src/Bank.Operations` | **Blazor** module: accounts, bookings and month end | `Bank.Operations.Tests` (bUnit), `Bank.PlaywrightTests` (a real browser) |
 | `web/lending` | **Angular** module: loan quotes and repayment schedules | Karma and Jasmine, in the same folder |
 | `web/payments` | **React** module: transfers | Vitest and Testing Library, in `test` |
 
@@ -70,7 +75,8 @@ cd Bank/csharp
 dotnet mutate --project src/Bank.Domain -t tests/VSTest/Bank.Domain.NUnit.Tests
 dotnet mutate --project src/Bank.Application -t tests/Bank.Architecture.Tests
 dotnet mutate --project src/Bank.Contracts -t tests/Bank.Contracts.IL.Tests --il generated
-dotnet mutate --project src/Bank.Operations
+dotnet mutate --project src/Bank.Operations -t tests/Bank.Operations.Tests
+dotnet mutate --project src/Bank.Operations -t tests/Bank.PlaywrightTests
 ```
 
 To use the bank, start the API with its demo customers, then the front end you want:

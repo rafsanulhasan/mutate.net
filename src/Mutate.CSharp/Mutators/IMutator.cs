@@ -1,6 +1,8 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Text;
 using MutateNet.Core;
+using MutateNet.CSharp.Razor;
 
 namespace MutateNet.CSharp.Mutators;
 
@@ -24,4 +26,11 @@ internal interface IMutator
     /// Mutators whose replacements cannot change the type leave it off to skip that cost.
     /// </summary>
     bool RequiresTypeCheck => false;
+}
+
+/// <summary>A mutator of the markup of <c>.razor</c> files, through the render tree calls Razor generates for it.</summary>
+internal interface IRazorMutator : IMutator
+{
+    /// <summary>Adds the mutations of <paramref name="node"/>, a node the Razor generator wrote, with their place in the <c>.razor</c> file.</summary>
+    void Mutate(SyntaxNode node, RazorDocument razor, List<(MutationCandidate Candidate, TextSpan Span)> output);
 }

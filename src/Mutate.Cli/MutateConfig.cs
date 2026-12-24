@@ -174,6 +174,12 @@ public sealed class MutateConfig
     public JsonElement? PropertySeed { get; set; }
 
     /// <summary>
+    /// How long Playwright for .NET waits by default for an element or a page, in milliseconds (default 5000); 0 leaves
+    /// its own 30 seconds (<c>--playwright-timeout-ms</c>).
+    /// </summary>
+    public int? PlaywrightTimeoutMs { get; set; }
+
+    /// <summary>
     /// C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain
     /// reflection, say), in the syntax of <see cref="TestFilter"/>.
     /// </summary>

@@ -271,6 +271,11 @@
       ],
       "pattern": "^(random|-?[0-9]+)$"
     },
+    "playwrightTimeoutMs": {
+      "description": "How long Playwright for .NET waits by default for an element or a page, in milliseconds (default 5000); 0 leaves its own 30 seconds. A time the tests set themselves still applies (--playwright-timeout-ms).",
+      "type": "integer",
+      "minimum": 0
+    },
     "architectureTests": {
       "description": "C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain reflection, say), in the syntax of \"testFilter\".",
       "type": "string"

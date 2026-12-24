@@ -43,6 +43,7 @@ internal sealed class CommandLine
         ["--test-stages"] = "--test-stages",
         ["--since"] = "--since",
         ["--property-seed"] = "--property-seed",
+        ["--playwright-timeout-ms"] = "--playwright-timeout-ms",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
         ["--architecture-tests"] = "--architecture-tests",
         ["--incremental-file"] = "--incremental-file",

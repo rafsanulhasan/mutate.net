@@ -13,11 +13,23 @@ its own notes in [docs/release-notes](docs/release-notes).
   run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).
 - `--dashboard-live` (`"dashboard": { "live": true }`, or `MUTATE_DASHBOARD_LIVE=1`) shows a run on the dashboard while it goes on, over
   WebSocket or plain HTTP (`--dashboard-live-transport`). See [docs/dashboard.md](docs/dashboard.md#watch-a-run-live).
+- Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
+  only a browser or an HTTP client notices (hidden elements, disabled controls, lost roles, labels, links, failed answers, hidden
+  errors, redirects, authorization); six change page objects and other code that uses Playwright. See
+  [docs/playwright.md](docs/playwright.md).
+- `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
+  its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
+- Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
 
 ### Changed
 
 - The dashboard's pages are Blazor components in the auto render mode, with a dark theme, and update by themselves. The addresses are the same;
   the HTML report on its own is now at `/report-html/...`. The container image has `git`.
+
+### Fixed
+
+- FsCheck and CsCheck tests are found when `-t` names the folder of a test project instead of its project file. The search looked
+  in the parent folder.
 
 ## [1.0.0-preview7] - 2026-12-24
 

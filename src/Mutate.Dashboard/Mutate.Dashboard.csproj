@@ -39,6 +39,12 @@
     <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(PublishDir)mutate-dashboardw.exe" AppBinaryName="$(AssemblyName).dll"
                    IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" WindowsGraphicalUserInterface="true" />
   </Target>
+  <!-- WebAssembly.Server brings a debugger for the browser, which only 'dotnet run' uses. -->
+  <Target Name="LeaveOutBrowserDebugger" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').StartsWith('BlazorDebugProxy'))" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
     <InternalsVisibleTo Include="Mutate.Dashboard.BrowserTests" />

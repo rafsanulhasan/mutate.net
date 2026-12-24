@@ -1,5 +1,7 @@
 <Solution>
   <Project Path="Calculator/Calculator.csproj" />
+  <Project Path="Calculator.Web/Calculator.Web.csproj" />
   <Project Path="Calculator.UnitTests/Calculator.UnitTests.csproj" />
   <Project Path="Calculator.IntegrationTests/Calculator.IntegrationTests.csproj" />
+  <Project Path="Calculator.PlaywrightTests/Calculator.PlaywrightTests.csproj" />
 </Solution>
