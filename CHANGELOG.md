@@ -27,6 +27,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux x64 for now: Rust, Go, C++ with GoogleTest, or any
   program that exits with 0 when it passes. The instructions change in memory, so nothing is compiled or copied (26 `native.*` mutators). In
   the standalone installers it is the part `native`. Experimental. See [docs/native.md](docs/native.md).
+- Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
+  too, and what a kill does not prove. The Bank sample has such a test.
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
 
 ### Changed
