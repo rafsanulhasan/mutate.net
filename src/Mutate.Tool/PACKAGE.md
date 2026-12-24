@@ -262,10 +262,18 @@ tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered)
 | Calculator, Rust | cargo-mutants 27.1.0 | 6.6 s | 2 min 37 s | **23.9×** | 379 | 370 | 96.8% | 96.8% |
 | Calculator, Go | Gremlins 0.9.2 | 1.1 s | 29.2 s | **26.2×** | 223 | 218 | 96.0% | 95.9% |
 | Calculator, Python | mutmut 3.10.0 | 9.9 s | 53.8 s | **5.4×** | 793 | 746 | 95.0% | 94.9% |
+| Calculator, Java | PIT 1.24.0 | 11.3 s | 20.5 s | **1.8×** | 302 | 264 | 97.0% | 97.0% |
+| Calculator, C | Mull 0.40.0 | 2.1 s | 1.1 s | **0.5×** | 445 | 210 | 91.9% | 91.4% |
+| Calculator, C++ | Mull 0.40.0 | 20.4 s | 14.6 s | **0.7×** | 374 | 157 | 93.0% | 87.9% |
+| Calculator, PHP | Infection 0.35.16 | 9.4 s | 18.0 s | **1.9×** | 388 | 503 | 95.9% | 95.0% |
 | Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 32 s | 17 min 38 s | **7.0×** | 3,457 | 2,550 | 86.3% | 75.6% |
 | Bank, Rust | cargo-mutants 27.1.0 | 77.1 s | 18 min 48 s | **14.6×** | 2,204 | 2,017 | 79.8% | 80.7% |
 | Bank, Go | Gremlins 0.9.2 | 65.1 s | did not finish |  | 1,678 |  | 80.0% |  |
 | Bank, Python | mutmut 3.10.0 | 4 min 39 s | 5 min 39 s | **1.2×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, Java | PIT 1.24.0 | 77.3 s | 2 min 42 s | **2.1×** | 2,338 | 1,975 | 82.8% | 84.6% |
+| Bank, C | Mull 0.40.0 | 54.4 s | 13 min 39 s | **15.1×** | 3,432 | 1,731 | 78.0% | 80.1% |
+| Bank, C++ | Mull 0.40.0 | 4 min 6 s | 8 min 21 s | **2.0×** | 2,491 | 673 | 79.8% | 81.9% |
+| Bank, PHP | Infection 0.35.16 | 1 min 54 s | 4 min 3 s | **2.1×** | 3,292 | 3,833 | 78.2% | 80.9% |
 | Bank, React module | StrykerJS 10.2.0 | 4 min 18 s | 3 min 16 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
 
 mutate.net starts more test processes by itself when the cores sit idle, for example because tests wait for a database.

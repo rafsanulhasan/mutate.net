@@ -26,6 +26,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - The dashboard can ask for a sign-in before it shows anything, live runs and the API included: set `Dashboard:ReadKeys`. Without a read key,
   reading stays open as before, and the log says so. `Dashboard:PublicBadges` keeps badges in READMEs working. See
   [docs/dashboard.md](docs/dashboard.md#ask-for-a-sign-in).
+- Documentation: benchmarks of Java, C, C++ and PHP next to PIT, Mull and Infection. mutate.net is about twice as fast as PIT and Infection on both
+  samples. Mull is faster on the small C and C++ sample and slower on the large one. See [benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
 - Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finishes first on five of six
   runs, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what

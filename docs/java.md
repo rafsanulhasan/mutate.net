@@ -82,6 +82,11 @@ Measured on 4 cores. Compiling is not what takes the time, so skipping it saves 
 are in values that are set once per process, and each of those needs a new JVM. Where both change the same thing, 1,142 of 1,143 verdicts are the
 same; the other one depends on which test runs first.
 
+## Speed
+
+On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the Calculator takes 11.3 s against 20.5 s with PIT 1.24.0, the Bank 77.3 s against
+2 min 42 s.
+
 ## Known limits
 
 - Surefire's own `includes`, `excludes`, `groups` and `excludedGroups` in the `pom.xml` are not read. Use `--test-filter`.

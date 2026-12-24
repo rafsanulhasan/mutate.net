@@ -48,6 +48,17 @@ dotnet mutate --project . --test-filter "Category!=integration"
 
 51, listed in [mutators.md](mutators.md#c-and-c-1) and by `dotnet mutate list-mutators --language cpp` (or `c`).
 
+## Speed
+
+On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs, next to Mull 0.40.0, which makes about half as many mutants or fewer:
+
+| Sample | mutate.net | Mull |
+| --- | ---: | ---: |
+| Calculator, C | 2.1 s | 1.1 s |
+| Calculator, C++ | 20.4 s | 14.6 s |
+| Bank, C | 54.4 s | 13 min 39 s |
+| Bank, C++ | 4 min 6 s | 8 min 21 s |
+
 ## Known limits
 
 - Only CMake with CTest. Make, Meson, Bazel and Visual Studio projects are not supported.

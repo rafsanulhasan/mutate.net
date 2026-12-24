@@ -7,7 +7,7 @@ again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1
 banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a build of 1.0.0-preview7
 was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
 ([preview7](#preview7)). On 2026-12-24 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
-mutmut too, and the C# and F# ones next to Mutato 0.9.10: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
+mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and F# ones next to Mutato 0.9.10: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
 
 ## Summary
 
@@ -17,6 +17,9 @@ mutmut too, and the C# and F# ones next to Mutato 0.9.10: [those are the current
 - **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
   2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (1.2× on the Bank), but slower than StrykerJS on
   Vitest (0.8×).
+- **Java, C, C++ and PHP are new after preview7, and experimental.** mutate.net is 1.8× and 2.1× as fast as PIT on the Calculator and the
+  Bank, and 1.9× and 2.1× as fast as Infection. Mull is faster on the Calculator in C and C++ (mutate.net has 0.5× and 0.7× its speed, with over
+  twice as many mutants). On the Bank mutate.net has 15.1× Mull's speed in C and 2.0× in C++.
 - **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects, with the
   reason for each of the 170 that are left ([self-mutation.md](self-mutation.md)).
 - **Stryker.NET and Mutato are the real competitors for C#.** mutate.net preview7 is 5.3× as fast as
@@ -97,13 +100,24 @@ Mutants is killed + survived + not covered, without timeouts, hit limits and com
 | Calculator, Rust | cargo-mutants 27.1.0 | 6.6 s | 2 min 37 s | **23.9×** | 379 | 370 | 96.8% | 96.8% |
 | Calculator, Go | Gremlins 0.9.2 | 1.1 s | 29.2 s | **26.2×** | 223 | 218 | 96.0% | 95.9% |
 | Calculator, Python | mutmut 3.10.0 | 9.9 s | 53.8 s | **5.4×** | 793 | 746 | 95.0% | 94.9% |
+| Calculator, Java | PIT 1.24.0 | 11.3 s | 20.5 s | **1.8×** | 302 | 264 | 97.0% | 97.0% |
+| Calculator, C | Mull 0.40.0 | 2.1 s | 1.1 s | **0.5×** | 445 | 210 | 91.9% | 91.4% |
+| Calculator, C++ | Mull 0.40.0 | 20.4 s | 14.6 s | **0.7×** | 374 | 157 | 93.0% | 87.9% |
+| Calculator, PHP | Infection 0.35.16 | 9.4 s | 18.0 s | **1.9×** | 388 | 503 | 95.9% | 95.0% |
 | Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 32 s | 17 min 38 s | **7.0×** | 3,457 | 2,550 | 86.3% | 75.6% |
 | Bank, Rust | cargo-mutants 27.1.0 | 77.1 s | 18 min 48 s | **14.6×** | 2,204 | 2,017 | 79.8% | 80.7% |
 | Bank, Go | Gremlins 0.9.2 | 65.1 s | did not finish |  | 1,678 |  | 80.0% |  |
 | Bank, Python | mutmut 3.10.0 | 4 min 39 s | 5 min 39 s | **1.2×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, Java | PIT 1.24.0 | 77.3 s | 2 min 42 s | **2.1×** | 2,338 | 1,975 | 82.8% | 84.6% |
+| Bank, C | Mull 0.40.0 | 54.4 s | 13 min 39 s | **15.1×** | 3,432 | 1,731 | 78.0% | 80.1% |
+| Bank, C++ | Mull 0.40.0 | 4 min 6 s | 8 min 21 s | **2.0×** | 2,491 | 673 | 79.8% | 81.9% |
+| Bank, PHP | Infection 0.35.16 | 1 min 54 s | 4 min 3 s | **2.1×** | 3,292 | 3,833 | 78.2% | 80.9% |
 | Bank, React module | StrykerJS 10.2.0 | 4 min 18 s | 3 min 16 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
 
-mutate.net is faster than the established tool of each language here, except StrykerJS on Vitest. Killed and
+The rows of Java, C, C++ and PHP come from another container of the same size, on the same day.
+
+mutate.net is faster than the established tool of each language here, except StrykerJS on Vitest and Mull on the
+C and C++ Calculator. Killed and
 survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and every test framework are in
 [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
@@ -329,6 +343,9 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | **Stryker.NET** (`dotnet-stryker`) | 5.2.0, Nov 2026 | The reference .NET tool | Mutant schemata, per-test coverage, mutation levels, since/baseline incremental | VSTest, MTP | Ran on both C# projects |
 | **StrykerJS** (`@stryker-mutator/core`) | 10.2.0 | The reference JS/TS tool | Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode | Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command | Ran on every JS sample (Cucumber 12, not 13) |
 | **Mutato** (`mutato`) | 0.9.10, Dec 2026, preview | A new C# tool with early F# support, MIT | Mutant schemata through a wrapper around the compiler, per-test coverage, warm processes that call the test framework directly; history of earlier runs, with opt-in reuse | xUnit, NUnit, MSTest, TUnit; MTP and VSTest | Ran on the Calculator (C#, F#) and the C# Bank |
+| **PIT** (`pitest-maven`) | 1.24.0 | The reference Java tool | Changes the bytecode, so nothing is compiled again; per-test coverage | JUnit 5, through its plugin, here | Ran on both Java samples |
+| **Mull** (`mull-runner`) | 0.40.0 | Mutation testing for C and C++ | A clang plugin puts every mutant into LLVM's intermediate code in one build; runs the whole test program for each mutant | Runs a test program as a whole | Ran on the C and C++ samples, with clang 18 |
+| **Infection** (`infection/infection`) | 0.35.16 | The reference PHP tool | Changes the source through its syntax tree; tests chosen by coverage; a PHPUnit process per mutant | PHPUnit here | Ran on both PHP samples |
 | **stryker-netx** (`dotnet-stryker-netx`) | 3.3.13, Jun 2026 | Community fork of Stryker.NET 4.14.1 for .NET 10 with `.slnx` support | Schemata; 26/43/50 mutators by `--mutation-profile`; 5 equivalent-mutant filters | VSTest only; test projects net8.0 to net10.0 | Calculator ran; Mutate.Core failed |
 | **FrameShift** (`NetEvolve.FrameShift.Execution`) | 0.29.168, Oct 2026 | Execution check for the FrameShift analyzer | Recompiles the given source files once per mutant against a built test output and reads the test host's exit code | Any (runs the test host) | Calculator ran with a workaround; Mutate.Core failed |
 | **Walker** (`Walker.Cli`) | 0.1.0-preview.3, Oct 2026 | Diff-aware mutation testing for CI and AI agents | One `dotnet build` per mutant of the changed lines; mutant and time budgets; isolated worktree; JSON for agents | VSTest only | Ran on both, with 6 operators |

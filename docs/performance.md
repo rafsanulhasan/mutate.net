@@ -345,6 +345,11 @@ where time is still lost:
   once from here on". The Bank takes 69 s instead of 261 s in Rust, 57 s instead of 209 s in Go, 256 s instead of 928 s in Python
   and 215 s instead of 387 s for the React module (2026-12-23).
 - **Vitest is still behind StrykerJS:** 258 s against 196 s on the React module, 66 s against 54 s on the Calculator (2026-12-24).
+- **C++ waits for the compiler.** The Calculator takes 20.4 s, of which 13 s is compiling; Mull needs
+  14.6 s in all. The Bank compiles twice, 53 s and 67 s of its 4 min 6 s, because the mutants that do not compile are only known after the first
+  build. C compiles in about a second.
+- **Choosing tests pays when they are slow.** The Bank in C takes 54.4 s; Mull, which runs the whole test program for each mutant, takes 13 min 39 s. On the
+  Calculator, whose tests take milliseconds, Mull is faster.
 - **The fixes from [self-mutation](self-mutation.md) cost no time:** the code before and after them took the same time on one
   machine, 25 to 28 s and 27 to 28 s on the C# Calculator with its unit tests, 6.5 s on the Rust and 10 s on the Python Calculator.
 - **Time limits:** 67 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
