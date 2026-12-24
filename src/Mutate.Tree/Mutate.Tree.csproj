@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Tree</RootNamespace>
+    <Description>The engine behind the Java, C, C++ and PHP modules of mutate.net: drives mutate-tree-core (tree-sitter schemata) and blames compiler errors on mutants.</Description>
+    <TreeCoreDirectory>$(MSBuildThisFileDirectory)..\..\rust\mutate-tree-core\</TreeCoreDirectory>
+    <TreeCoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">mutate-tree-core.exe</TreeCoreName>
+    <TreeCoreName Condition="'$(TreeCoreName)' == ''">mutate-tree-core</TreeCoreName>
+    <TreeCoreBinary>$(TreeCoreDirectory)target\release\$(TreeCoreName)</TreeCoreBinary>
+    <Cargo Condition="Exists('$(UserProfile)\.cargo\bin\cargo.exe')">$(UserProfile)\.cargo\bin\cargo.exe</Cargo>
+    <Cargo Condition="'$(Cargo)' == '' and Exists('$(HOME)/.cargo/bin/cargo')">$(HOME)/.cargo/bin/cargo</Cargo>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Tree.Tests" />
+  </ItemGroup>
+
+  <!--
+    The engine (rust/mutate-tree-core) ships as tree/native/<rid>/mutate-tree-core for the platform it was built
+    on. Without cargo the build goes on, and Java, C, C++ and PHP projects then need MUTATE_TREE_CORE.
+  -->
+  <ItemGroup>
+    <TreeCoreSource Include="$(TreeCoreDirectory)src\*.rs;$(TreeCoreDirectory)Cargo.toml;$(TreeCoreDirectory)Cargo.lock" />
+  </ItemGroup>
+  <Target Name="BuildTreeCore"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(Cargo)' != '' and Exists('$(TreeCoreDirectory)Cargo.toml')"
+          Inputs="@(TreeCoreSource)"
+          Outputs="$(TreeCoreBinary)">
+    <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(TreeCoreDirectory)" />
+    <Touch Files="$(TreeCoreBinary)" />
+  </Target>
+  <Target Name="IncludeTreeCore" BeforeTargets="AssignTargetPaths" Condition="'$(MutateNativeRoot)' == ''" AfterTargets="BuildTreeCore">
+    <ItemGroup>
+      <None Include="$(TreeCoreBinary)" Condition="Exists('$(TreeCoreBinary)')"
+            Link="tree\native\$(NETCoreSdkRuntimeIdentifier)\$(TreeCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>

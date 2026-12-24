@@ -2,13 +2,17 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using MutateNet.Core;
+using MutateNet.Cpp;
 using MutateNet.CSharp;
 using MutateNet.CSharp.Il;
 using MutateNet.FSharp;
 using MutateNet.Go;
+using MutateNet.Java;
 using MutateNet.JavaScript;
+using MutateNet.Php;
 using MutateNet.Python;
 using MutateNet.Rust;
+using MutateNet.Tree;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
@@ -113,7 +117,8 @@ public static class CliApp
     }
 
     private static string Help(string commandName) => $"""
-        mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go and Python
+        mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Java, C, C++, PHP, Rust,
+        Go and Python
 
         Usage: {commandName} [command] [options]
 
@@ -159,10 +164,10 @@ public static class CliApp
               --force                   Overwrite existing files.
 
         Options for run:
-          -p, --project <path>          The .csproj, .fsproj, package.json, Cargo.toml, go.mod or pyproject.toml to
-                                        mutate, or a folder with one (default: the current folder's only .csproj,
-                                        else its .fsproj, package.json, Cargo.toml, go.mod or pyproject.toml; a .sln
-                                        or .slnx runs the whole solution).
+          -p, --project <path>          The project file to mutate, or a folder with one: .csproj, .fsproj, pom.xml,
+                                        build.gradle, build.gradle.kts, composer.json, package.json, Cargo.toml, go.mod,
+                                        pyproject.toml or CMakeLists.txt (default: the current folder's, in that order;
+                                        a .sln or .slnx runs the whole solution).
               --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
                                         run each one's test projects and write one report (default: the current
                                         folder's only solution when it has no single project).
@@ -197,7 +202,7 @@ public static class CliApp
                                         read from the current folder, as Stryker.NET reads them.
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
-                                        JavaScript, Rust, Go and Python projects run their own tests instead.
+                                        Projects in other languages than C# and F# run their own tests instead.
               --test-filter <expr>      C#, F#: run only the tests this selects (alias --test-case-filter), with the syntax
                                         of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
@@ -307,7 +312,7 @@ public static class CliApp
                                         The upload key is read from {DashboardReporter.ApiKeyVariable}.
 
         Options for list-mutators:
-              --language <name>         csharp (default), fsharp, javascript, rust, go or python.
+              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), php, rust, go or python.
               --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
               --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
@@ -332,6 +337,10 @@ public static class CliApp
         Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
         Go modules need Go 1.24 or later; each package's test binary is built once with go test -c.
         Python projects need pytest (in the project's .venv, or the python on the PATH; MUTATE_PYTHON overrides).
+        Java projects need a JDK 11 or later and Maven or Gradle; JUnit 5 and 6, JUnit 4 and TestNG tests run.
+        C and C++ projects need CMake 3.15 or later and a compiler; the tests CTest lists run. --property Name=Value
+        sets a CMake variable.
+        PHP projects need PHP 8.1 or later, Composer's vendor folder and PHPUnit 9 or later.
 
         """;
 
@@ -340,7 +349,7 @@ public static class CliApp
         string? language = commandLine.Value("--language");
         if (InstalledComponents.ForLanguage(language) is not { } component)
         {
-            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, rust, go or python.");
+            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, php, rust, go or python.");
             return UsageError;
         }
 
@@ -413,6 +422,9 @@ public static class CliApp
         "js" => new JavaScriptLanguageModule(host.Node(jsEngine)) { Checker = checker },
         "rust" => new RustLanguageModule(host.Rust()),
         "go" => new GoLanguageModule(host.Go()),
+        "java" => new JavaLanguageModule(host.Java()),
+        "cpp" => new CppLanguageModule(host.Cpp()) { Variables = dotnet.Properties },
+        "php" => new PhpLanguageModule(host.Php()),
         "python" => new PythonLanguageModule(host.Python(projectDirectory)),
         "fsharp" => host.FSharp(dotnet),
         _ => host.CSharp(dotnet),
@@ -435,7 +447,7 @@ public static class CliApp
             Schema = MutateConfig.SchemaAddress,
             Project = project is null ? null : Path.GetRelativePath(directory, project),
             Output = ".mutate",
-            Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? []
+            Mutate = project is not null && InstalledComponents.ForProject(project) is not ("csharp" or "fsharp") ? []
                 : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"]
                 : project is not null && HasRazorFiles(project) ? ["**/*.cs", "**/*.razor"] : ["**/*.cs"],
             Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
@@ -975,6 +987,25 @@ public static class CliApp
                         CoverageDirectory = Path.Combine(outputDirectory, "go", "coverage"),
                         Concurrency = schedulerOptions.Concurrency,
                     })],
+                    JavaLanguageModule jm => [host.JavaRunner(new JavaTestRunnerOptions
+                    {
+                        Engine = jm.Engine,
+                        Setup = jm.Tests!,
+                        WorkDirectory = Path.Combine(outputDirectory, "java", "run"),
+                    })],
+                    CppLanguageModule cm => [host.CppRunner(new CppTestRunnerOptions
+                    {
+                        Setup = cm.Tests!,
+                        CoverageDirectory = Path.Combine(outputDirectory, "cpp", "coverage"),
+                        Concurrency = schedulerOptions.Concurrency,
+                    })],
+                    PhpLanguageModule ph => [host.PhpRunner(new PhpTestRunnerOptions
+                    {
+                        Engine = ph.Engine,
+                        SandboxDirectory = ph.SandboxDirectory!,
+                        RuntimeDirectory = ph.RuntimeDirectory!,
+                        AutoloadFile = ph.AutoloadFile,
+                    })],
                     PythonLanguageModule pm => [host.PythonRunner(new PythonTestRunnerOptions
                     {
                         Engine = pm.Engine,
@@ -1016,7 +1047,7 @@ public static class CliApp
                 error.WriteLine("Fix the failing tests first: a mutant can only be judged against a passing test suite.");
                 return Failure;
             }
-            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException)
+            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException or TreeRunFailedException)
             {
                 error.WriteLine(ex.Message);
                 return Failure;
@@ -2020,8 +2051,8 @@ public static class CliApp
     internal static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
 
     /// <summary>
-    /// The project in a folder: its only .csproj, else its only .fsproj, else a package.json, Cargo.toml, go.mod,
-    /// pyproject.toml or setup.py; null when there is none, or more than one .csproj or .fsproj.
+    /// The project in a folder: its only .csproj, else its only .fsproj, else a pom.xml, build.gradle, build.gradle.kts,
+    /// composer.json, package.json, Cargo.toml, go.mod, pyproject.toml, setup.py or CMakeLists.txt; null when there is none, or more than one .csproj or .fsproj.
     /// </summary>
     internal static string? FindProject(string directory)
     {
@@ -2035,8 +2066,10 @@ public static class CliApp
 
         string[] others =
         [
+            // Java and PHP projects often have a package.json for their frontend, and many projects a CMakeLists.txt.
+            .. JavaLanguageModule.ProjectFileNames, PhpLanguageModule.ProjectFileName,
             JavaScriptLanguageModule.ProjectFileName, RustLanguageModule.ProjectFileName, GoLanguageModule.ProjectFileName,
-            PythonLanguageModule.ProjectFileName, PythonLanguageModule.SetupFileName,
+            PythonLanguageModule.ProjectFileName, PythonLanguageModule.SetupFileName, CppLanguageModule.ProjectFileName,
         ];
         return others.Select(name => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
     }

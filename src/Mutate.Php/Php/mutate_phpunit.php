@@ -1,0 +1,387 @@
+<?php
+// Runs PHPUnit for mutate.net. Written by mutate.net for each run; do not edit.
+//
+//   coverage <result file>               runs every test once and writes, per test, the mutants it reached
+//   once <request file> <result file>    runs one request in this process
+//   serve <class list>                   loads the classes in the list, then answers requests: one JSON line each on
+//                                        standard input, run in a fork of this process, one line back
+//
+// A request is {"mutant": id, "tests": [ids] or null for all, "hitLimit": n, "timeout": seconds,
+// "strict": whether PHPUnit's exit code counts, since it was 0 without a mutant}, an answer
+// {"status": "killed|survived|hit-limit|timeout|crashed", "test": id or null}. A test's id is Class::method.
+
+error_reporting(E_ALL);
+require getcwd() . '/' . (getenv('MUTATE_AUTOLOAD') ?: 'vendor/autoload.php');
+
+/** What happened in a PHPUnit run, for every version of PHPUnit. */
+final class MutateNetRun
+{
+    /** @var array<string, array{class: string, method: string, file: string, passed: bool, duration: float, hits: array<int, int>, needs: list<string>}> */
+    public array $tests = [];
+    /** @var array<int, int> reached outside any test class */
+    public array $static = [];
+    /** @var array<string, array<int, int>> reached in setUpBeforeClass and tearDownAfterClass */
+    public array $classes = [];
+    public ?string $failed = null;
+    public bool $broken = false;
+    /** Called at the first failure. */
+    public ?Closure $onFailure = null;
+    private ?string $current = null;
+    private ?string $class = null;
+    private float $started = 0;
+
+    public function enterClass(?string $class): void
+    {
+        $this->collect();
+        $this->class = $class;
+    }
+
+    /** @param list<string> $needs */
+    public function start(string $class, string $method, string $file, array $needs): void
+    {
+        $this->collect();
+        $this->class = $class;
+        $this->current = $class . '::' . $method;
+        $this->tests[$this->current] ??= [
+            'class' => $class, 'method' => $method, 'file' => $file, 'passed' => true, 'duration' => 0.0, 'hits' => [], 'needs' => $needs,
+        ];
+        $this->started = hrtime(true) / 1e9;
+    }
+
+    public function finish(): void
+    {
+        if ($this->current !== null) {
+            $this->tests[$this->current]['duration'] += hrtime(true) / 1e9 - $this->started;
+        }
+
+        $this->collect();
+        $this->current = null;
+    }
+
+    public function fail(?string $test): void
+    {
+        $this->broken = true;
+        if ($test !== null && isset($this->tests[$test])) {
+            $this->tests[$test]['passed'] = false;
+        }
+
+        $this->failed ??= $test;
+        if ($this->onFailure !== null) {
+            ($this->onFailure)();
+        }
+    }
+
+    public function current(): ?string
+    {
+        return $this->current;
+    }
+
+    /** Gives what was reached since the last call to the test, the class or nobody. */
+    private function collect(): void
+    {
+        $directory = getenv('MUTATE_COVERAGE_DIR');
+        if ($directory === false || $directory === '') {
+            return;
+        }
+
+        $all = [MutateNet::$hits];
+        MutateNet::$hits = [];
+        foreach (glob($directory . '/*.json') ?: [] as $file) {
+            $all[] = json_decode((string) file_get_contents($file), true) ?: [];
+            unlink($file);
+        }
+
+        foreach ($all as $hits) {
+            foreach ($hits as $mutant => $count) {
+                if ($this->current !== null) {
+                    $into = &$this->tests[$this->current]['hits'];
+                } elseif ($this->class !== null) {
+                    $into = &$this->classes[$this->class];
+                } else {
+                    $into = &$this->static;
+                }
+
+                $into[$mutant] = ($into[$mutant] ?? 0) + $count;
+                unset($into);
+            }
+        }
+    }
+}
+
+if (class_exists(PHPUnit\TextUI\Application::class) && class_exists(PHPUnit\Event\Facade::class)) {
+    /** PHPUnit 10 and later. */
+    final class MutateNetTracer implements PHPUnit\Event\Tracer\Tracer
+    {
+        public function __construct(private MutateNetRun $run)
+        {
+        }
+
+        public function trace(PHPUnit\Event\Event $event): void
+        {
+            if ($event instanceof PHPUnit\Event\Test\PreparationStarted) {
+                $test = $event->test();
+                if ($test instanceof PHPUnit\Event\Code\TestMethod) {
+                    $needs = [];
+                    foreach ($test->metadata() as $metadata) {
+                        if ($metadata->isDependsOnMethod()) {
+                            $needs[] = $metadata->className() . '::' . $metadata->methodName();
+                        }
+                    }
+
+                    $this->run->start($test->className(), $test->methodName(), $test->file(), $needs);
+                }
+            } elseif ($event instanceof PHPUnit\Event\Test\Finished) {
+                $this->run->finish();
+            } elseif ($event instanceof PHPUnit\Event\Test\Failed || $event instanceof PHPUnit\Event\Test\Errored) {
+                $test = $event->test();
+                $this->run->fail($test instanceof PHPUnit\Event\Code\TestMethod ? $test->className() . '::' . $test->methodName() : $test->id());
+            } elseif ($event instanceof PHPUnit\Event\Test\BeforeFirstTestMethodErrored) {
+                $this->run->fail(null);
+            } elseif ($event instanceof PHPUnit\Event\TestSuite\Started && $event->testSuite() instanceof PHPUnit\Event\TestSuite\TestSuiteForTestClass) {
+                $this->run->enterClass($event->testSuite()->className());
+            } elseif ($event instanceof PHPUnit\Event\TestSuite\Finished && $event->testSuite() instanceof PHPUnit\Event\TestSuite\TestSuiteForTestClass) {
+                $this->run->enterClass(null);
+            }
+        }
+    }
+
+    function mutate_net_phpunit(MutateNetRun $run, array $arguments): int
+    {
+        PHPUnit\Event\Facade::instance()->registerTracer(new MutateNetTracer($run));
+        return (new PHPUnit\TextUI\Application())->run(['phpunit', '--do-not-cache-result', '--no-coverage', '--no-logging', '--no-output', ...$arguments]);
+    }
+} else {
+    /** PHPUnit 9. */
+    final class MutateNetListener implements PHPUnit\Framework\TestListener
+    {
+        public function __construct(private MutateNetRun $run)
+        {
+        }
+
+        public function addError(PHPUnit\Framework\Test $test, Throwable $t, float $time): void
+        {
+            $this->run->fail($this->run->current());
+        }
+
+        public function addFailure(PHPUnit\Framework\Test $test, PHPUnit\Framework\AssertionFailedError $e, float $time): void
+        {
+            $this->run->fail($this->run->current());
+        }
+
+        public function addWarning(PHPUnit\Framework\Test $test, PHPUnit\Framework\Warning $e, float $time): void
+        {
+        }
+
+        public function addIncompleteTest(PHPUnit\Framework\Test $test, Throwable $t, float $time): void
+        {
+        }
+
+        public function addRiskyTest(PHPUnit\Framework\Test $test, Throwable $t, float $time): void
+        {
+        }
+
+        public function addSkippedTest(PHPUnit\Framework\Test $test, Throwable $t, float $time): void
+        {
+        }
+
+        public function startTestSuite(PHPUnit\Framework\TestSuite $suite): void
+        {
+            if (class_exists($suite->getName(), false)) {
+                $this->run->enterClass($suite->getName());
+            }
+        }
+
+        public function endTestSuite(PHPUnit\Framework\TestSuite $suite): void
+        {
+            if (class_exists($suite->getName(), false)) {
+                $this->run->enterClass(null);
+            }
+        }
+
+        public function startTest(PHPUnit\Framework\Test $test): void
+        {
+            if ($test instanceof PHPUnit\Framework\TestCase) {
+                $needs = [];
+                foreach ($test->requires() as $needed) {
+                    if ($needed->isValid() && !$needed->targetIsClass()) {
+                        $needs[] = $needed->getTarget();
+                    }
+                }
+
+                $this->run->start(get_class($test), $test->getName(false), (string) (new ReflectionClass($test))->getFileName(), $needs);
+            }
+        }
+
+        public function endTest(PHPUnit\Framework\Test $test, float $time): void
+        {
+            $this->run->finish();
+        }
+    }
+
+    final class MutateNetPrinter extends PHPUnit\TextUI\DefaultResultPrinter
+    {
+        public function write(string $buffer): void
+        {
+        }
+    }
+
+    final class MutateNetCommand extends PHPUnit\TextUI\Command
+    {
+        public function __construct(private MutateNetListener $listener)
+        {
+        }
+
+        protected function createRunner(): PHPUnit\TextUI\TestRunner
+        {
+            $this->arguments['listeners'] = [$this->listener];
+            return parent::createRunner();
+        }
+    }
+
+    function mutate_net_phpunit(MutateNetRun $run, array $arguments): int
+    {
+        $command = new MutateNetCommand(new MutateNetListener($run));
+        return $command->run(['phpunit', '--do-not-cache-result', '--no-coverage', '--no-logging', '--printer', 'MutateNetPrinter', ...$arguments], false);
+    }
+}
+
+/**
+ * A --filter for some tests, or for their classes when there are too many to name; null for all.
+ *
+ * @param list<string>|null $tests
+ */
+function mutate_net_filter(?array $tests): ?string
+{
+    if ($tests === null) {
+        return null;
+    }
+
+    $classes = [];
+    foreach ($tests as $test) {
+        [$class, $method] = explode('::', $test, 2);
+        $classes[$class][] = preg_quote($method, '/');
+    }
+
+    $named = [];
+    foreach ($classes as $class => $methods) {
+        $named[] = preg_quote($class, '/') . '::(?:' . implode('|', $methods) . ')';
+    }
+
+    $pattern = '/^(?:' . implode('|', $named) . ')(?: with data set .*)?$/s';
+    if (strlen($pattern) > 30000) {
+        $pattern = '/^(?:' . implode('|', array_map(static fn (string $class): string => preg_quote($class, '/'), array_keys($classes))) . ')::/';
+    }
+
+    return strlen($pattern) > 30000 ? null : $pattern;
+}
+
+/** Runs a request in this process and gives each answer to $answer; the first one counts. */
+function mutate_net_request(array $request, Closure $answer): void
+{
+    $run = new MutateNetRun();
+    $run->onFailure = static fn () => $answer(['status' => 'killed', 'test' => $run->failed]);
+    MutateNet::$limit = $request['hitLimit'];
+    MutateNet::$count = 0;
+    MutateNet::$atLimit = static fn () => $answer(['status' => 'hit-limit', 'test' => null]);
+    MutateNet::$active = $request['mutant'];
+    putenv('MUTATE_ACTIVE=' . $request['mutant']);
+    putenv('MUTATE_HIT_LIMIT=' . $request['hitLimit']);
+    $arguments = ['--stop-on-error', '--stop-on-failure'];
+    if (($filter = mutate_net_filter($request['tests'])) !== null) {
+        array_push($arguments, '--filter', $filter);
+    }
+
+    $exit = mutate_net_phpunit($run, $arguments);
+    // PHPUnit also fails a run for its warnings and the like, as the project's configuration has it; a mutant that leaves
+    // no test to run broke a data provider.
+    $broken = $run->broken || ($request['strict'] && $exit !== 0) || $run->tests === [];
+    $answer(['status' => $broken ? 'killed' : 'survived', 'test' => $run->failed]);
+}
+
+/** Runs a request in a fork of this process. */
+function mutate_net_fork(array $request): array
+{
+    [$ours, $theirs] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
+    $child = pcntl_fork();
+    if ($child === -1) {
+        return ['status' => 'crashed', 'test' => null];
+    }
+
+    if ($child === 0) {
+        fclose($ours);
+        posix_setsid();
+        // What the tests print must not mix with the answers.
+        ob_start(static fn (): string => '', 1);
+        mutate_net_request($request, static function (array $answer) use ($theirs): void {
+            fwrite($theirs, json_encode($answer, JSON_INVALID_UTF8_SUBSTITUTE) . "\n");
+            // At once: no destructors, no shutdown functions.
+            posix_kill(getmypid(), SIGKILL);
+        });
+        exit(0);
+    }
+
+    fclose($theirs);
+    $seconds = (int) $request['timeout'];
+    $read = [$ours];
+    $none = null;
+    $ready = stream_select($read, $none, $none, $seconds, (int) (($request['timeout'] - $seconds) * 1e6));
+    $line = $ready ? fgets($ours) : false;
+    // It leads its own process group, with every process its tests started.
+    posix_kill(-$child, SIGKILL);
+    posix_kill($child, SIGKILL);
+    pcntl_waitpid($child, $status);
+    fclose($ours);
+    if ($ready === 0) {
+        return ['status' => 'timeout', 'test' => null];
+    }
+
+    return $line === false ? ['status' => 'crashed', 'test' => null] : json_decode($line, true);
+}
+
+[, $mode, $first] = $argv;
+$second = $argv[3] ?? null;
+$_SERVER['argv'] = $argv = ['phpunit'];
+$_SERVER['argc'] = $argc = 1;
+if ($mode === 'coverage') {
+    $run = new MutateNetRun();
+    // What the autoloader's files reached counts for no test.
+    $run->enterClass(null);
+    $before = hrtime(true);
+    $exit = mutate_net_phpunit($run, []);
+    $run->finish();
+    $run->enterClass(null);
+    $testClasses = array_flip(array_column($run->tests, 'class'));
+    $classes = array_filter(
+        [...get_declared_classes(), ...get_declared_interfaces(), ...get_declared_traits()],
+        static fn (string $class): bool => !isset($testClasses[$class]) && !str_contains($class, '@') && !str_starts_with($class, 'MutateNet') && !(new ReflectionClass($class))->isInternal(),
+    );
+    file_put_contents($first, json_encode([
+        'tests' => $run->tests,
+        'static' => (object) $run->static,
+        'classes' => $run->classes,
+        'exit' => $exit,
+        'broken' => $run->broken,
+        'loaded' => array_values($classes),
+    ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
+} elseif ($mode === 'once') {
+    $request = json_decode((string) file_get_contents($first), true);
+    mutate_net_request($request, static function (array $answer) use ($second): void {
+        if (!file_exists($second)) {
+            file_put_contents($second, json_encode($answer, JSON_INVALID_UTF8_SUBSTITUTE));
+        }
+    });
+} else {
+    foreach (json_decode((string) file_get_contents($first), true) as $class) {
+        try {
+            class_exists($class);
+        } catch (Throwable) {
+            // The tests load it another way.
+        }
+    }
+
+    gc_collect_cycles();
+    fwrite(STDOUT, "\n@@mutate {\"ready\":true}\n");
+    while (($line = fgets(STDIN)) !== false) {
+        fwrite(STDOUT, "\n@@mutate " . json_encode(mutate_net_fork(json_decode($line, true))) . "\n");
+    }
+}

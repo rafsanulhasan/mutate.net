@@ -561,6 +561,10 @@ internal static class TestSuggestions
         "rust" => "rust",
         "go" => "go",
         "python" => "python",
+        "java" => "java",
+        "c" => "c",
+        "cpp" => "cpp",
+        "php" => "php",
         _ => "",
     };
 
