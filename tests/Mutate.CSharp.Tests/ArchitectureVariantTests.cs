@@ -132,6 +132,25 @@ public sealed class ArchitectureVariantTests : IDisposable
     }
 
     [Fact]
+    public void A_generic_type_keeps_its_arity_when_it_gets_another_name()
+    {
+        CSharpCompilation compilation = Compile("Generic", "#nullable disable\npublic interface IStore<T, U> { } public class MoneyService<T> { } public class OtherService<T> { }");
+
+        Assert.Equal(
+            """
+            arch.drop-interface-prefix
+            - type IStore`2 public
+            + type Store`2 public
+            arch.drop-suffix
+            - type MoneyService`1 public
+            - MoneyService`1..ctor: ldarg.0 call nop ret
+            + type Money`1 public
+            + Money`1..ctor: ldarg.0 call nop ret
+            """.ReplaceLineEndings("\n"),
+            Differences(compilation, Generate(compilation, [ArchitectureMutators.DropSuffix, ArchitectureMutators.DropInterfacePrefix])));
+    }
+
+    [Fact]
     public void A_use_goes_into_a_method_of_the_type_and_the_copy_still_runs()
     {
         CSharpCompilation compilation = Compile("Uses", """
