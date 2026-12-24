@@ -176,6 +176,50 @@ JavaScript/TypeScript. The rows of Rust, Go, Python and TypeScript above are wit
 The verdicts are the same, except for 1 of 9,176 mutants in the Python Bank and a few endless mutants of the TypeScript and Python
 Calculators, which vary between runs anyway.
 
+### Next to Mutato
+
+[Mutato](https://mutato.dev/) 0.9.10 (MIT, a preview) is a new C# and F# tool with the same approach: every mutant in one build, coverage per
+test, warm test processes. Both tools from NuGet, `dotnet-mutate` 1.0.0-preview7, on 2026-12-24, on one cloud container (4 vCPUs, 15 GB, Xeon
+at 2.6 GHz, .NET SDK 11.0.101): the median of 3 runs after a warm-up run, one run at a time, each tool with its defaults. It is not the container of
+the tables above, so compare times only within this table.
+
+| Project and tests | Tool | Mutants | Killed | Survived | No coverage | Score | Timeouts and hit limits | Wall time (3 runs) | CPU time | Peak memory | mutate.net's speed |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C#, unit | **mutate.net preview7** | 550 | 476 | 22 | 52 | 86.5% | 50 | 27.6 s (27.1 to 28.3) | 91 s | 1.11 GB | **0.73×** |
+| Calculator, C#, unit | Mutato 0.9.10 | 344 | 295 | 13 | 36 | 85.8% | 4 | **20.1 s** (19.7 to 21.6) | 26 s | 0.67 GB |  |
+| Calculator, C#, unit and integration | **mutate.net preview7** | 560 | 549 | 11 | 0 | 98.0% | 36 | 27.6 s (24.5 to 30.8) | 82 s | 1.34 GB | **0.71×** |
+| Calculator, C#, unit and integration | Mutato 0.9.10 | 345 | 334 | 11 | 0 | 96.8% | 3 | **19.5 s** (18.9 to 21.0) | 24 s | 0.49 GB |  |
+| Calculator, F#, unit and integration | **mutate.net preview7** | 482 | 464 | 18 | 0 | 96.3% | 19 | **31.4 s** (30.4 to 32.7) | 99 s | 1.33 GB | **1.05×** |
+| Calculator, F#, unit and integration | Mutato 0.9.10 | 293 | 277 | 16 | 0 | 94.5% | 9 | 33.1 s (31.7 to 36.2) | 40 s | 0.55 GB |  |
+| `Bank.Application`, unit | **mutate.net preview7** | 3,449 | 1,130 | 334 | 1,985 | 32.8% | 24 | 28.8 s (28.8 to 30.3) | 90 s | 1.02 GB | **0.53×** |
+| `Bank.Application`, unit | Mutato 0.9.10 | 2,042 | 769 | 251 | 1,022 | 37.7% | 0 | **15.4 s** (15.4 to 16.3) | 16 s | 0.46 GB |  |
+| `Bank.Application`, unit and integration | **mutate.net preview7** | 3,457 | 2,987 | 413 | 57 | 86.4% | 16 | 138.5 s (137.3 to 138.7) | 272 s | 1.83 GB | **0.81×** |
+| `Bank.Application`, unit and integration | Mutato 0.9.10 | 2,042 | 1,704 | 304 | 34 | 83.4% | 0 | **112.4 s** (88.1 to 120.6) | 75 s | 0.61 GB |  |
+| `Bank.Domain`, unit and integration | **mutate.net preview7** | 683 | 512 | 141 | 30 | 75.0% | 2 | 123.1 s (113.0 to 123.4) | 362 s | 1.94 GB | **0.46×** |
+| `Bank.Domain`, unit and integration | Mutato 0.9.10 | 441 | 297 | 112 | 32 | 67.3% | 0 | **56.2 s** (52.0 to 58.5) | 116 s | 0.77 GB |  |
+
+- **Mutato is faster on five of the six,** and uses less CPU time and memory on all of them.
+- **It makes 35 to 41% fewer mutants** by default. In time per mutant that a test ran, mutate.net is ahead on `Bank.Application` with integration tests
+  (41 ms against 56 ms) and on both Calculators, and behind on `Bank.Domain` (189 ms against 137 ms) and on
+  `Bank.Application` with unit tests (20 ms against 15 ms). These times include loading and building, which more mutants share.
+- **Most of the difference is the cost of a test request.** In one more run each on `Bank.Application` with unit tests, Mutato took 0.5 s for its coverage
+  pass and about 4 ms per mutant in each of 3 processes. mutate.net took 8.8 s, with a fixed cost of 38 ms per request, and 48 ms per mutant in each of 5
+  hosts. Mutato calls xUnit inside its own worker process; mutate.net sends each request to the test program over
+  Microsoft.Testing.Platform. When the tests themselves are slow, as the integration tests are, this matters less.
+- **Where both make the same change, the verdicts agree.** On `Bank.Application` with all tests, both have 341 killed and 65 survived comparisons, 140
+  killed arithmetic mutants, 100 killed and 3 survived equality mutants, and 79 killed and 7 survived compound assignments. The counts were compared, not
+  each mutant.
+- **197 of mutate.net's 2,987 kills there are `ConfigureAwait` mutants,** which any test that reaches them kills. Without them the
+  score is 85.6% instead of 86.4%.
+- **How it was counted:** Mutato counts a mutant that hangs as killed. Here it is a timeout, as for every other tool. mutate.net ran with
+  `--no-cache --no-result-cache`; Mutato without its history, and its build output and precompiled assemblies were
+  deleted before every run. Mutato used 3 workers, its default on 4 cores.
+- Mutato's `Bank.Application` times vary a lot between runs, with the same verdicts every time.
+
+Every run is in [2026-12-24-mutato.jsonl](../bench/results/2026-12-24-mutato.jsonl). Reproduce with
+`MUTATE_TOOL=~/.dotnet/tools/dotnet-mutate MUTATE_BENCH_BANK_RUNS=3 python3 bench/run_sample_benchmarks.py --results results.jsonl --only '*-mutato'`,
+and the same scenario names ending in `-mutate`.
+
 ### What the integration tests kill
 
 The same code mutated with the unit tests alone, then with the integration tests too. "Survivors killed" are the mutants that
@@ -452,8 +496,9 @@ rustc 1.100.1 and cargo-mutants 27.1.0.
 
 ## Python next to mutmut
 
-This section is Windows, measured 2026-12-21 with the function-copy engine; mutmut cannot run on Windows, so it is
-compared under Linux in [Linux (WSL 2)](#linux-wsl-2). Whole runs through `bench/Measure-Run.ps1`, start to report, each tool on its own scratch copy. The CPU, core and
+This section is Windows, measured 2026-12-21 with the function-copy engine; mutmut is compared
+under Linux in [Linux (WSL 2)](#linux-wsl-2). It runs on Windows too since 3.9.0, with a new Python process for every mutant, but
+that was not measured. Whole runs through `bench/Measure-Run.ps1`, start to report, each tool on its own scratch copy. The CPU, core and
 clock figures are machine-wide (see the script): CPU time is the busy time of every core during the run, less what
 the machine used while idle in the second before it, so it counts Python test hosts started through the Store
 Python's app execution alias, which start outside the measured process tree. Average cores is CPU time divided

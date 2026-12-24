@@ -8,6 +8,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finishes first on five of six
+  runs, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
   only a browser or an HTTP client notices (hidden elements, disabled controls, lost roles, labels, links, failed answers, hidden
   errors, redirects, authorization); six change page objects and other code that uses Playwright. See

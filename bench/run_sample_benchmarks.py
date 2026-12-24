@@ -10,8 +10,8 @@ for F#, `property` (all plus the FsCheck tests); `kind-*` are the C# Bank's othe
 --runs times. The Bank and the other tools take minutes to hours and run once.
 Every project is copied first; a unit suite is a copy without the integration tests.
 
-Needs a Release build of src/Mutate.Tool after npm ci in js, npm ci in the TypeScript samples, and on PATH: dotnet with
-dotnet-stryker, cargo with cargo-mutants, go with gremlins, and python with pytest and mutmut (or MUTATE_PYTHON). The
+Needs a Release build of src/Mutate.Tool (or MUTATE_TOOL, the path of an installed dotnet-mutate) after npm ci in js, npm ci in the TypeScript samples, and on PATH: dotnet with
+dotnet-stryker and mutato, cargo with cargo-mutants, go with gremlins, and python with pytest and mutmut (or MUTATE_PYTHON). The
 @stryker-mutator packages are installed into the copies.
 """
 import argparse
@@ -27,10 +27,12 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLES = f"{REPO}/samples"
-TOOL = f"{REPO}/src/Mutate.Tool/bin/Release/net11.0/dotnet-mutate"
+TOOL = os.environ.get("MUTATE_TOOL", f"{REPO}/src/Mutate.Tool/bin/Release/net11.0/dotnet-mutate")
 WORK = os.environ.get("MUTATE_BENCH_WORK", os.path.expanduser("~/mutate-bench"))
 PYTHON = os.environ.get("MUTATE_PYTHON", sys.executable)
 BUILD_OUTPUT = shutil.ignore_patterns("bin", "obj", "target", "dist", ".mutate", ".angular", "mutants", "__pycache__", "*_cache", "StrykerOutput")
+
+BANK_RUNS = int(os.environ.get("MUTATE_BENCH_BANK_RUNS", "1"))
 
 Scenario = collections.namedtuple("Scenario", "name directory command counts runs")
 
@@ -85,6 +87,20 @@ def stryker_counts(pattern):
     return read
 
 
+def mutato_counts(report):
+    """Mutato writes a hang as Killed: without a test in killedBy, or with its own timeout exception as the reason. Here a hang
+    is a timeout, as for every other tool."""
+    def read(_output, _directory):
+        found = collections.Counter()
+        for file in json.load(open(report, encoding="utf-8"))["files"].values():
+            for mutant in file["mutants"]:
+                hang = mutant["status"] == "Killed" and (not mutant.get("killedBy") or "MutationTimeoutException" in (mutant.get("statusReason") or ""))
+                found["timeout" if hang else mutant["status"][0].lower() + mutant["status"][1:]] += 1
+        return dict(found)
+
+    return read
+
+
 def cargo_mutants_counts(_output, directory):
     outcomes = json.load(open(f"{directory}/mutants.out/outcomes.json", encoding="utf-8"))
     return dict(killed=outcomes["caught"], survived=outcomes["missed"], timeout=outcomes["timeout"], compileError=outcomes["unviable"])
@@ -105,7 +121,7 @@ def scenarios(runs):
     found = []
 
     def add(name, directory, command, counts):
-        found.append(Scenario(name, directory, command, counts, runs if "-calculator-" in name and name.endswith("-mutate") else 1))
+        found.append(Scenario(name, directory, command, counts, runs if "-calculator-" in name and name.endswith(("-mutate", "-mutato")) else BANK_RUNS))
 
     def mutate(name, directory, project, *options):
         report = f"{WORK}/reports/{name}"
@@ -133,6 +149,25 @@ def scenarios(runs):
             dotnet("calculator", "Calculator", "Calculator", {"property": [*calculator, "Calculator.PropertyTests"]})
             dotnet("bank-application", "Bank", "src/Bank.Application", {"property": [unit, integration, properties]})
             dotnet("bank-domain", "Bank", "src/Bank.Domain", {"property": [domain, unit, integration, properties]})
+
+    # Mutato, with what mutate.net's --no-cache and --no-result-cache leave out removed first: its own build output, its
+    # precompiled assemblies and its history. The crossgen2 that it downloads once stays.
+    clean = "find . -type d \\( -path '*/obj/mutato' -o -path '*/bin/mutato-*' \\) -prune -exec rm -rf {} +; rm -rf .mutato ~/.cache/mutato/precompile/images; "
+    for name, language, sample, project, suites in (
+            ("calculator", "csharp", "Calculator", "Calculator", {"unit": ["Calculator.UnitTests"], "all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]}),
+            ("calculator", "fsharp", "Calculator", "Calculator", {"all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]}),
+            ("bank-application", "csharp", "Bank", "src/Bank.Application",
+             {"unit": ["tests/Bank.Application.UnitTests"], "all": ["tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]}),
+            ("bank-domain", "csharp", "Bank", "src/Bank.Domain",
+             {"all": ["tests/Bank.Domain.XunitV3.Tests", "tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]})):
+        extension = "csproj" if language == "csharp" else "fsproj"
+        for suite, projects in suites.items():
+            scenario = f"{language}-{name}-{suite}-mutato"
+            report = f"{WORK}/reports/{scenario}.json"
+            options = " ".join(f"--test-project {p}/{p.split('/')[-1]}.{extension}" for p in projects)
+            add(scenario, lambda s=sample, l=language: copy(s, l, "all", "mutato"),
+                ["bash", "-c", f"{clean} mkdir -p {WORK}/reports; exec mutato --project {project}/{project.split('/')[-1]}.{extension} {options} "
+                               f"--plain --no-history --json {report}"], mutato_counts(report))
 
     # The C# Bank has a test project of every framework and platform, with the same tests for its domain.
     for kind, project, options in (("xunit-v3-mtp", "Bank.Domain", ["-t", "tests/Bank.Domain.XunitV3.Tests"]),
