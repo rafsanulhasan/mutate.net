@@ -35,6 +35,9 @@ public sealed class RuntimeWindowTests : RuntimeCopy
             {
                 return true;
             }
+
+            // Few enough tries that the windows of a mutant of the runtime itself stay open.
+            Thread.Sleep(20);
         }
         while (Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(10));
 
