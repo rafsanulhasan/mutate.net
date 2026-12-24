@@ -1,0 +1,29 @@
+{
+    "name": "example/bank",
+    "description": "Customers, accounts, transfers and twelve products over in-memory stores.",
+    "type": "project",
+    "require": {
+        "php": ">=8.2",
+        "ext-mbstring": "*",
+        "ramsey/uuid": "^4.7"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Bank\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Bank\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "platform": {
+            "php": "8.2.0"
+        },
+        "sort-packages": true
+    }
+}

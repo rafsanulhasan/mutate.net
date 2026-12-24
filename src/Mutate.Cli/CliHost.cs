@@ -1,14 +1,17 @@
 using MutateNet.Core;
+using MutateNet.Cpp;
 using MutateNet.CSharp;
 using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Loading;
 using MutateNet.FSharp;
 using MutateNet.Go;
+using MutateNet.Java;
 using MutateNet.JavaScript;
+using MutateNet.Php;
 using MutateNet.Mtp;
 using MutateNet.Python;
 using MutateNet.Rust;
-using MutateNet.Wasm;
+using MutateNet.Compiled;
 
 namespace MutateNet.Cli;
 
@@ -70,11 +73,20 @@ internal sealed record CliHost
     /// <summary>Finds go and the Go engine.</summary>
     public Func<GoEngine> Go { get; init; } = GoEngine.Locate;
 
+    /// <summary>Finds a JDK and the engine for Java.</summary>
+    public Func<JavaEngine> Java { get; init; } = JavaEngine.Locate;
+
+    /// <summary>Finds CMake and the engine for C and C++.</summary>
+    public Func<CppEngine> Cpp { get; init; } = CppEngine.Locate;
+
+    /// <summary>Finds PHP and its engine.</summary>
+    public Func<PhpEngine> Php { get; init; } = PhpEngine.Locate;
+
     /// <summary>Finds the Python engine and the interpreter for a project's folder.</summary>
     public Func<string, PythonEngine> Python { get; init; } = PythonEngine.Locate;
 
-    /// <summary>Finds the WebAssembly engine.</summary>
-    public Func<WasmEngine> Wasm { get; init; } = WasmEngine.Locate;
+    /// <summary>Finds the engine for a kind of compiled code.</summary>
+    public Func<CompiledKind, CompiledEngine> Compiled { get; init; } = CompiledEngine.Locate;
 
     /// <summary>Makes the runner of a C# or F# test project.</summary>
     public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o => new MtpTestRunner(o);
@@ -91,11 +103,20 @@ internal sealed record CliHost
     /// <summary>Makes the runner of a Go module's tests.</summary>
     public Func<GoTestRunnerOptions, ITestRunner> GoRunner { get; init; } = o => new GoTestRunner(o);
 
+    /// <summary>Makes the runner of a Java project's tests.</summary>
+    public Func<JavaTestRunnerOptions, ITestRunner> JavaRunner { get; init; } = o => new JavaTestRunner(o);
+
+    /// <summary>Makes the runner of a C or C++ project's tests.</summary>
+    public Func<CppTestRunnerOptions, ITestRunner> CppRunner { get; init; } = o => new CppTestRunner(o);
+
+    /// <summary>Makes the runner of a PHP project's tests.</summary>
+    public Func<PhpTestRunnerOptions, ITestRunner> PhpRunner { get; init; } = o => new PhpTestRunner(o);
+
     /// <summary>Makes the runner of a Python project's tests.</summary>
     public Func<PythonTestRunnerOptions, ITestRunner> PythonRunner { get; init; } = o => new PythonTestRunner(o);
 
     /// <summary>Makes the runner of WebAssembly modules.</summary>
-    public Func<WasmTestRunnerOptions, ITestRunner> WasmRunner { get; init; } = o => new WasmTestRunner(o);
+    public Func<CompiledTestRunnerOptions, ITestRunner> CompiledRunner { get; init; } = o => new CompiledTestRunner(o);
 
     /// <summary>Makes the client that uploads reports.</summary>
     public Func<HttpClient> Http { get; init; } = () => new HttpClient { Timeout = TimeSpan.FromSeconds(60) };

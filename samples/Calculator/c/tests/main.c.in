@@ -1,0 +1,10 @@
+#include "check.h"
+
+@declarations@
+static const CheckTest tests[] = {
+@entries@};
+
+int main(int argc, char **argv)
+{
+    return check_main(argc, argv, tests, sizeof tests / sizeof tests[0]);
+}

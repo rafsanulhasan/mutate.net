@@ -234,7 +234,7 @@ public sealed class RunSetupTests : IDisposable
     [Fact]
     public async Task Tools_that_are_not_found_end_the_run_with_their_message()
     {
-        foreach ((string file, string message) in ((string, string)[])[("package.json", "No Node.js here."), ("Cargo.toml", "No cargo here."), ("go.mod", "No go here."), ("setup.py", "No python here.")])
+        foreach ((string file, string message) in ((string, string)[])[("package.json", "No Node.js here."), ("Cargo.toml", "No cargo here."), ("go.mod", "No go here."), ("setup.py", "No python here."), ("pom.xml", "No Java here."), ("build.gradle.kts", "No Java here."), ("CMakeLists.txt", "No CMake here."), ("composer.json", "No PHP here.")])
         {
             string project = _cli.Write(file, "{}");
             Assert.Equal((CliApp.Failure, "", message + "\n"), await _cli.RunAsync("--project", project));

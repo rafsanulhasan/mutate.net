@@ -1,0 +1,5 @@
+# Build output, dependencies and mutation testing output
+build/
+build-*/
+vendor/
+.mutate/

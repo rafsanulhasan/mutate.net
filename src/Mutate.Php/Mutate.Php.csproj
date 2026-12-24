@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Php</RootNamespace>
+    <Description>PHP language module of mutate.net: Composer projects with PHPUnit.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Tree\Mutate.Tree.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Php\*.php" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Php.Tests" />
+  </ItemGroup>
+</Project>

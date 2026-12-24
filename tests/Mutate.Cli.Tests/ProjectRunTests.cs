@@ -146,6 +146,7 @@ public sealed class ProjectRunTests : IDisposable
             "Survived:",
             "  A.cs:9  x -> !x  (bool.negate)",
             .. Enumerable.Range(10, 19).Select(line => $"  B.cs:{line}  a < b -> a <= b  (rel.lt-to-le)"),
+            "  and 1 more, in the report",
             "",
             "",
             "By group:",
@@ -465,7 +466,7 @@ public sealed class ProjectRunTests : IDisposable
         new Rust.RustRunFailedException("cargo died"),
         new Go.GoRunFailedException("go died"),
         new Python.PythonRunFailedException("python died"),
-        new Wasm.WasmRunFailedException("wasm died"),
+        new Compiled.CompiledRunFailedException("wasm died"),
     ];
 
     [Theory]

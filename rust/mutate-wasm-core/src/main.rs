@@ -6,17 +6,17 @@
 //!   mutate-wasm-core list-mutators
 
 mod analyze;
-mod debug;
 mod module;
 mod mutators;
 mod place;
 mod serve;
-mod source;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
 use anyhow::{Context, Result, bail};
+use mutate_debug_core::debug::normalize;
+use mutate_debug_core::files::Files;
 
 #[derive(Default)]
 struct Options {
@@ -62,7 +62,7 @@ fn instrument(options: &Options) -> Result<serde_json::Value> {
         modules.push(module::Module::read(&bytes).with_context(|| path.display().to_string())?);
     }
 
-    let files = analyze::Files::new(&debug::normalize(&root), &options.mutate)?;
+    let files = Files::new(&normalize(&root), &options.mutate)?;
     let analysis = analyze::analyze(&modules, &files, &options.exclude_mutators)?;
     let mut written = Vec::new();
     if let Some(out) = &options.out {

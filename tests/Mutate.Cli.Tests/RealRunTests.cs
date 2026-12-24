@@ -1,9 +1,14 @@
 using System.Text.Json;
+using MutateNet.Core;
+using MutateNet.Cpp;
 using MutateNet.Go;
+using MutateNet.Java;
 using MutateNet.JavaScript;
 using MutateNet.Mtp;
+using MutateNet.Php;
 using MutateNet.Python;
 using MutateNet.Rust;
+using MutateNet.Tree;
 
 namespace MutateNet.Cli.Tests;
 
@@ -72,6 +77,49 @@ public sealed class RealRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_Java_project()
+    {
+        SkipWithout(() => JavaEngine.Locate());
+        Tool("mvn");
+        Copy("java-calculator");
+
+        (int exit, string output, string error) = await RunAsync("pom.xml");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("\nMutants   33: Killed 72.7% (24) · Survived 12.1% (4) · No coverage 15.2% (5)\n", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("c-calculator", "\nMutants   25: Killed 68.0% (17) · Survived 16.0% (4) · No coverage 16.0% (4)\n")]
+    [InlineData("cpp-calculator", "\nMutants   33: Killed 84.8% (28) · Survived 15.2% (5) · No coverage 0%\n")]
+    public async Task A_CMake_project(string fixture, string mutants)
+    {
+        SkipWithout(() => CppEngine.Locate());
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Another compiler may leave out other mutants.");
+        Copy(fixture);
+
+        (int exit, string output, string error) = await RunAsync("CMakeLists.txt");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains(mutants, output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_PHP_project()
+    {
+        SkipWithout(() => PhpEngine.Locate());
+        string composer = Tool("composer");
+        Copy("php-calculator");
+        ProcessResult install = await ProcessRunner.RunAsync(composer, ["install", "--quiet", "--no-interaction"], _root, null, null, TestContext.Current.CancellationToken);
+        Assert.SkipWhen(install.ExitCode != 0, $"composer install failed: {install.Error}");
+
+        (int exit, string output, string error) = await RunAsync("composer.json");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("\nMutants   38: Killed 73.7% (28) · Survived 18.4% (7) · No coverage 7.9% (3)\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_JavaScript_project_tested_with_node()
     {
         SkipWithout(() => NodeEngine.Locate(null));
@@ -116,6 +164,13 @@ public sealed class RealRunTests : IDisposable
         {
             Assert.Skip(ex.Message);
         }
+    }
+
+    private static string Tool(string name)
+    {
+        string? path = ToolPath.Find(name, null, Environment.GetEnvironmentVariable);
+        Assert.SkipWhen(path is null, $"{name} was not found.");
+        return path!;
     }
 
     private async Task<(int Exit, string Output, string Error)> RunAsync(string project, params string[] args)

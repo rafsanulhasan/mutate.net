@@ -11,9 +11,13 @@ language; each language's own section lists what it has on top. A change has the
 | Rust | 58 | 22 | [Rust](#rust) |
 | Go | 40 | 22 | [Go](#go) |
 | Python | 79 | 22 | [Python](#python) |
+| Java | 57 | 22 | [Java](#java) |
+| C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
+| PHP | 65 | 22 | [PHP](#php) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
+| Machine code | 26 | - | [Machine code](#machine-code), with `--native` |
 
-- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|wasm>` prints the same lists.
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|php|wasm|native>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
 - C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
@@ -27,7 +31,7 @@ language; each language's own section lists what it has on top. A change has the
 
 ## Common Mutators
 
-Common to C#, F#, JavaScript and TypeScript, Rust, Go and Python.
+Common to C#, F#, JavaScript and TypeScript, Rust, Go, Python, Java, C, C++ and PHP.
 
 <!-- mutators:common -->
 | Kind | Change | Id |
@@ -36,7 +40,7 @@ Common to C#, F#, JavaScript and TypeScript, Rust, Go and Python.
 |  | `-` → `+` | `arith.minus-to-plus` |
 |  | `*` → `/` | `arith.mul-to-div` |
 |  | `/` → `*` | `arith.div-to-mul` |
-|  | `%` → `*`, or `/` in Rust and Python | `arith.mod-to-mul` (C#, F#, JS/TS, Go); `arith.mod-to-div` (Rust, Python) |
+|  | `%` → `*`, or `/` in Rust and Python | `arith.mod-to-mul` (C#, F#, JS/TS, Go, Java, C and C++, PHP); `arith.mod-to-div` (Rust, Python) |
 | Relational | `<` → `<=` | `rel.lt-to-le` |
 |  | `<=` → `<` | `rel.le-to-lt` |
 |  | `<=` → `>` | `rel.le-to-gt` |
@@ -47,13 +51,13 @@ Common to C#, F#, JavaScript and TypeScript, Rust, Go and Python.
 |  | `!=` → `==` (`<>` → `=` in F#) | `eq.ne-to-eq` |
 | Logical | `&&` → `\|\|` (`and` → `or` in Python) | `logic.and-to-or` |
 |  | `\|\|` → `&&` (`or` → `and` in Python) | `logic.or-to-and` |
-|  | `!x` → `x` (`not x` in F# and Python) | `logic.remove-not` (C#, F#); `unary.not-removal` (JS/TS, Rust, Go, Python) |
+|  | `!x` → `x` (`not x` in F# and Python) | `logic.remove-not` (C#, F#); `unary.not-removal` (JS/TS, Rust, Go, Python, Java, C and C++, PHP) |
 | Bitwise | `&` → `\|` (`&&&` → `\|\|\|` in F#) | `bit.and-to-or` |
 |  | `\|` → `&` (`\|\|\|` → `&&&` in F#) | `bit.or-to-and` |
 |  | `^` → `&` (`^^^` → `&&&` in F#) | `bit.xor-to-and` |
 |  | `<<` → `>>` (`<<<` → `>>>` in F#) | `bit.shl-to-shr` |
 |  | `>>` → `<<` (`>>>` → `<<<` in F#) | `bit.shr-to-shl` |
-| Unary | `-x` → `x` (`+x` in Python) | `unary.remove-negate` (C#, F#); `unary.negate-removal` (JS/TS, Rust, Go); `unary.minus-to-plus` (Python) |
+| Unary | `-x` → `x` (`+x` in Python) | `unary.remove-negate` (C#, F#); `unary.negate-removal` (JS/TS, Rust, Go, Java, C and C++, PHP); `unary.minus-to-plus` (Python) |
 <!-- /mutators -->
 
 Nearly common: `true` ↔ `false` (`bool.true-to-false`, `bool.false-to-true`) is in every language but Go. Compound
@@ -668,6 +672,115 @@ The [Common Mutators](#common-mutators), and these.
 |  | `unary.plus-to-minus` | +x → -x |
 <!-- /mutators -->
 
+## Java
+
+Java has `>>>` too, and the arithmetic of `BigDecimal` and `BigInteger`, which is in methods. Support for Java is
+experimental ([java.md](java.md)).
+
+<!-- mutators:java -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
+|  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
+|  | `assign.mod-to-mul` | %= → \*= |
+|  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= |
+|  | `assign.to-plain` | x += y → x = y (any compound assignment) |
+|  | `assign.ushr-to-shl` | \>\>\>= → \<\<= |
+|  | `assign.xor-to-and` | ^= → &= |
+| `bit` | `bit.ushr-to-shl` | \>\>\> → \<\< |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
+| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own → swap |
+| `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue in a loop |
+| `method` | `method.add-to-subtract`, `method.subtract-to-add` | a.add(b) ↔ a.subtract(b) (BigDecimal, BigInteger) |
+|  | `method.divide-to-multiply`, `method.multiply-to-divide` | a.divide(b) ↔ a.multiply(b) (BigDecimal, BigInteger) |
+|  | `method.max-to-min`, `method.min-to-max` | max() ↔ min() |
+| `rel` | `rel.gt-to-le` | \> → \<= |
+|  | `rel.lt-to-ge` | \< → \>= |
+| `return` | `return.to-empty` | return x → return an empty string, list, set, map, stream or Optional |
+|  | `return.to-false` | return x → return false |
+|  | `return.to-null` | return x → return null |
+|  | `return.to-true` | return x → return true |
+|  | `return.to-zero` | return x → return 0 |
+| `statement` | `statement.call-removal` | remove a call statement |
+| `unary` | `unary.bitwise-not-removal` | \~x → x |
+| `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+<!-- /mutators -->
+
+## C and C++
+
+`--language c` and `--language cpp` list the same ids. In C, `return.to-empty` never applies. Support for C and C++ is
+experimental ([c-and-cpp.md](c-and-cpp.md)).
+
+<!-- mutators:cpp -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
+|  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
+|  | `assign.mod-to-mul` | %= → \*= |
+|  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= |
+|  | `assign.to-plain` | x += y → x = y (any compound assignment) |
+|  | `assign.xor-to-and` | ^= → &= |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
+| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own → swap |
+| `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue in a loop |
+| `method` | `method.max-to-min`, `method.min-to-max` | std::max() ↔ std::min() |
+| `rel` | `rel.gt-to-le` | \> → \<= |
+|  | `rel.lt-to-ge` | \< → \>= |
+| `return` | `return.to-empty` | return x → return \{\}, for strings, containers and std::optional |
+|  | `return.to-false` | return x → return false |
+|  | `return.to-null` | return x → return nullptr |
+|  | `return.to-true` | return x → return true |
+|  | `return.to-zero` | return x → return 0 |
+| `statement` | `statement.call-removal` | remove a call statement |
+| `unary` | `unary.bitwise-not-removal` | \~x → x |
+| `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+<!-- /mutators -->
+
+## PHP
+
+Support for PHP is experimental ([php.md](php.md)).
+
+<!-- mutators:php -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `arith` | `arith.pow-to-mul` | \*\* → \* |
+| `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
+|  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= |
+|  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
+|  | `assign.mod-to-mul` | %= → \*= |
+|  | `assign.pow-to-mul` | \*\*= → \*= |
+|  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= |
+|  | `assign.to-plain` | x += y → x = y (any compound assignment) |
+|  | `assign.xor-to-and` | ^= → &= |
+| `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
+| `call` | `call.unwrap` | trim(x) → x, for functions that change their argument and return it |
+| `cast` | `cast.removal` | (int) x → x (any cast) |
+| `coalesce` | `coalesce.to-default` | a ?? b → b |
+|  | `coalesce.to-value` | a ?? b to a |
+| `concat` | `concat.remove-left` | a . b → b |
+|  | `concat.remove-right` | a . b to a |
+| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own → swap |
+| `identity` | `identity.identical-to-not-identical`, `identity.not-identical-to-identical` | === ↔ !== |
+| `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue in a loop |
+|  | `loop.foreach-to-empty` | foreach over x → foreach over \[\] |
+| `method` | `method.max-to-min`, `method.min-to-max` | max() ↔ min() |
+| `number` | `number.increment` | an integer to that integer plus one |
+| `rel` | `rel.gt-to-le` | \> → \<= |
+|  | `rel.lt-to-ge` | \< → \>= |
+|  | `rel.spaceship-swap` | a \<=\> b → b \<=\> a |
+| `return` | `return.to-empty` | return x → return '' or \[\] |
+|  | `return.to-false` | return x → return false |
+|  | `return.to-null` | return x → return null |
+|  | `return.to-true` | return x → return true |
+|  | `return.to-zero` | return x → return 0 |
+| `statement` | `statement.call-removal` | remove a call statement |
+|  | `statement.throw-removal` | remove a throw statement |
+| `unary` | `unary.bitwise-not-removal` | \~x → x |
+| `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+<!-- /mutators -->
+
 ## WebAssembly
 
 For compiled modules, with [`--wasm`](wasm.md). The change is shown as the operator in the source; what changes is the instruction it was
@@ -693,6 +806,33 @@ compiled to.
 | `wasm.number` | `wasm.number.increment` | a number constant n → n + 1 |
 | `wasm.unary` | `wasm.unary.negate-removal` | -x → x, for floating-point numbers |
 |  | `wasm.unary.not-removal` | !x → x |
+<!-- /mutators -->
+
+## Machine code
+
+For linked programs, with [`--native`](native.md). As for WebAssembly, the change is shown as the operator in the source. Every change
+has to fit where the instruction was, so `*` on whole numbers becomes `+`, `%` has no mutant, and a number only grows where the
+instruction has room for it.
+
+<!-- mutators:native -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `native.arith` | `native.arith.add-to-sub`, `native.arith.sub-to-add` | + ↔ - |
+|  | `native.arith.div-to-mul`, `native.arith.mul-to-div` | / ↔ \* |
+|  | `native.arith.mul-to-add` | \* → +, for whole numbers |
+| `native.bitwise` | `native.bitwise.and-to-or`, `native.bitwise.or-to-and` | & ↔ \| |
+|  | `native.bitwise.shl-to-shr`, `native.bitwise.shr-to-shl` | \<\< ↔ \>\> |
+|  | `native.bitwise.xor-to-and` | ^ → & |
+| `native.boolean` | `native.boolean.false-to-true`, `native.boolean.true-to-false` | false ↔ true |
+| `native.call` | `native.call.remove-void` | remove a call of a function in the project that returns nothing |
+| `native.compare` | `native.compare.eq-to-ne`, `native.compare.ne-to-eq` | == ↔ != |
+|  | `native.compare.ge-to-gt`, `native.compare.gt-to-ge` | \>= ↔ \> (the comparison's boundary) |
+|  | `native.compare.ge-to-lt`, `native.compare.lt-to-ge` | \>= ↔ \< (the comparison negated) |
+|  | `native.compare.gt-to-le`, `native.compare.le-to-gt` | \> ↔ \<= (the comparison negated) |
+|  | `native.compare.le-to-lt`, `native.compare.lt-to-le` | \<= ↔ \< (the comparison's boundary) |
+| `native.number` | `native.number.increment` | a whole number constant n → n + 1 |
+| `native.unary` | `native.unary.negate-removal` | -x → x, for whole numbers |
+|  | `native.unary.not-removal` | !x → x |
 <!-- /mutators -->
 
 ## Keeping this page right

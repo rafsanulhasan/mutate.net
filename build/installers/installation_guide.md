@@ -10,7 +10,8 @@ every argument, are in [commands.md](commands.md).
   optional and has installers of its own.
 
 None of these files needs .NET to run mutate.net. Mutating a project needs that project's own tools: the .NET SDK for C# and F#,
-Node.js 20 or later for JavaScript and TypeScript, Python 3.10 or later with pytest, Go 1.24 or later, cargo for Rust.
+Node.js 20 or later for JavaScript and TypeScript, Python 3.10 or later with pytest, Go 1.24 or later, cargo for Rust,
+a JDK 11 or later with Maven or Gradle for Java, CMake 3.15 or later with a compiler for C and C++, PHP 8.1 or later with PHPUnit for PHP.
 .NET developers can also use the NuGet package: `dotnet tool install --global dotnet-mutate --prerelease`.
 
 ## Which file do I need?

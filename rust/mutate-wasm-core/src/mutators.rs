@@ -31,16 +31,10 @@ pub const CATALOG: &[(&str, &str)] = &[
     ("wasm.call.remove-void", "remove a call of a function in the project that returns nothing"),
 ];
 
-/// True when `pattern` (an id, or a `group.*` prefix such as `wasm.*` or `wasm.arith.*`) names mutator `id`.
-pub fn matches(pattern: &str, id: &str) -> bool {
-    match pattern.strip_suffix('*') {
-        Some(prefix) if prefix.ends_with('.') => id.starts_with(prefix),
-        _ => pattern == id,
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use mutate_debug_core::mutants::matches;
+
     use super::*;
 
     #[test]

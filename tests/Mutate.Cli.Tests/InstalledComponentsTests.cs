@@ -101,7 +101,11 @@ public sealed class InstalledComponentsTests : IDisposable
     [InlineData("python", "Python support")]
     [InlineData("go", "Go support")]
     [InlineData("rust", "Rust support")]
+    [InlineData("java", "Java support")]
+    [InlineData("cpp", "C and C++ support")]
+    [InlineData("php", "PHP support")]
     [InlineData("wasm", "WebAssembly support")]
+    [InlineData("native", "machine code support")]
     [InlineData("reporter-html", "HTML reporter")]
     [InlineData("reporter-markdown", "Markdown reporter")]
     [InlineData("reporter-pdf", "PDF reporter")]
@@ -177,6 +181,11 @@ public sealed class InstalledComponentsTests : IDisposable
     [InlineData("Cargo.toml", "rust")]
     [InlineData("go.mod", "go")]
     [InlineData("pyproject.toml", "python")]
+    [InlineData("pom.xml", "java")]
+    [InlineData("build.gradle", "java")]
+    [InlineData("build.gradle.kts", "java")]
+    [InlineData("CMakeLists.txt", "cpp")]
+    [InlineData("composer.json", "php")]
     public void A_project_file_decides_the_component(string file, string component)
     {
         Assert.Equal(component, InstalledComponents.ForProject(Path.Combine(_directory, file)));
@@ -200,8 +209,14 @@ public sealed class InstalledComponentsTests : IDisposable
     [InlineData("golang", "go")]
     [InlineData("python", "python")]
     [InlineData("py", "python")]
+    [InlineData("Java", "java")]
+    [InlineData("c", "cpp")]
+    [InlineData("C++", "cpp")]
+    [InlineData("cpp", "cpp")]
+    [InlineData("php", "php")]
     [InlineData("wasm", "wasm")]
     [InlineData("WebAssembly", "wasm")]
+    [InlineData("native", "native")]
     [InlineData("cobol", null)]
     public void A_language_name_decides_the_component(string? language, string? component)
     {

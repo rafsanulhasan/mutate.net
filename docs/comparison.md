@@ -363,7 +363,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Equivalent-mutant filters | 11 filters, compile check per mutant (preview6) | Compile check | Compile check; skips logging, debug code and disposal | Checker plugins | 5 filters | Build check | No |
 | Reports | JSON, HTML, Markdown, Stryker schema, own dashboard (preview5), GitHub job summary, JSON summary on stdout (preview6), TOON, PDF (preview7) | JSON, HTML, dashboard | HTML, Stryker schema, live terminal view, early desktop window | JSON, HTML, dashboard, and more | JSON, HTML, dashboard | Console, HTML, Markdown, GitHub summary | Text, JSON |
 | Report format | Own JSON schema, and mutation-testing-report-schema (preview5) | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | Own | Own |
-| Languages | C#, F# (preview6), JS/TS, Rust, Go, Python | C# | C#, F# (early) | JS/TS | C# | C# | C# |
+| Languages | C#, F# (preview6), JS/TS, Rust, Go, Python; experimental: Java, C, C++, PHP (preview8) | C# | C#, F# (early) | JS/TS | C# | C# | C# |
 | Test filter | `--test-filter`, `dotnet test --filter` syntax (preview5) | `--test-case-filter` | `--test-class`, `--exclude-test-class` | n/a | `--test-case-filter` | No | No |
 | Dashboard | Own, self-hosted, with badges and history (preview5); as a Windows, systemd or launchd service or a container (preview7) | Stryker dashboard service | No | Stryker dashboard service | Stryker dashboard service | No | No |
 | Source-generated code | IL mutation, `--il generated` (preview5) | No | Generated files, `--include-generated` | n/a | No | No | No |
