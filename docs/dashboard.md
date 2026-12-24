@@ -14,6 +14,10 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
   which is off until you turn it on.
 - **Watch live:** `--dashboard-live` shows a run [while it goes on](#watch-a-run-live).
 
+> **Anyone who can open the dashboard can read everything on it.** Keys protect uploads and changes, not reading: every report with its source
+> code, folder paths, run arguments, the output of runs and live runs are open to whoever reaches its address. Keep it on a private
+> network or behind your own sign-in.
+
 ## Run it
 
 | | Best for | Starts with the machine |
