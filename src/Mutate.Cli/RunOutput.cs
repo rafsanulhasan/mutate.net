@@ -57,6 +57,9 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
     /// <summary>What the scheduler did, when tests ran.</summary>
     public SchedulerResult? Testing { get; set; }
 
+    /// <summary>Shows the run on a dashboard while it goes on; null when that is off.</summary>
+    public LiveReporter? Live { get; set; }
+
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <summary>The run's start, as a timestamp of its clock.</summary>

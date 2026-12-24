@@ -1,0 +1,128 @@
+using System.Threading.Channels;
+using Microsoft.AspNetCore.SignalR;
+using MutateNet.Core;
+
+namespace MutateNet.Dashboard;
+
+/// <summary>Where runs send their results, with the upload key, and where pages in a browser get them, without one.</summary>
+internal sealed class LiveHub(LiveRuns runs, ApiKeyValidator keys) : Hub
+{
+    private const string AllRuns = "all";
+
+    /// <summary>A run begins; see <see cref="LiveRun.Start"/>.</summary>
+    [HubMethodName(LiveRun.Start)]
+    public void StartRun(LiveRunStart start)
+    {
+        if (!ReportPath.IsValidName(start.Project) || !ReportPath.IsValidName(start.Version) || start.Module?.Length > ReportPath.MaxLength || start.Id.Length is 0 or > 64)
+        {
+            throw new HubException("the project, the version or the module is missing or too long.");
+        }
+
+        if (!keys.IsValid(start.Project, Context.GetHttpContext()?.Request.Headers[DashboardApp.ApiKeyHeader]))
+        {
+            throw new HubException($"missing or invalid upload key for {start.Project}.");
+        }
+
+        if (!runs.Start(start, Context.ConnectionId))
+        {
+            throw new HubException("too many runs at once.");
+        }
+    }
+
+    /// <summary>News of a run that this connection began; see <see cref="LiveRun.Update"/>.</summary>
+    [HubMethodName(LiveRun.Update)]
+    public void UpdateRun(LiveRunUpdate update) => runs.Update(update, Context.ConnectionId);
+
+    /// <summary>The end of a run that this connection began; see <see cref="LiveRun.End"/>.</summary>
+    [HubMethodName(LiveRun.End)]
+    public void EndRun(LiveRunEnd end) => runs.End(end, Context.ConnectionId);
+
+    /// <summary>A page wants the news of one run, or of all.</summary>
+    [HubMethodName(LiveFeed.Watch)]
+    public Task WatchAsync(string? id) => Groups.AddToGroupAsync(Context.ConnectionId, Group(id));
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        _ = runs.DisconnectedAsync(Context.ConnectionId);
+        return base.OnDisconnectedAsync(exception);
+    }
+
+    /// <summary>The connections that watch a run, or all runs.</summary>
+    public static string Group(string? id) => id is null ? AllRuns : "run " + id;
+}
+
+/// <summary>Passes the news on to the pages in browsers, in order.</summary>
+internal sealed class LiveBroadcast(LiveRuns runs, IHubContext<LiveHub> hub) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var queue = Channel.CreateBounded<LiveRunNews>(new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+        void Enqueue(LiveRunNews news) => queue.Writer.TryWrite(news);
+        runs.Changed += Enqueue;
+        try
+        {
+            await foreach (LiveRunNews news in queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+            {
+                await hub.Clients.Group(LiveHub.Group(news.View.Run.Id)).SendAsync(LiveFeed.News, news, stoppingToken).ConfigureAwait(false);
+                await hub.Clients.Group(LiveHub.Group(null)).SendAsync(LiveFeed.News, news with { Results = [] }, stoppingToken).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            runs.Changed -= Enqueue;
+        }
+    }
+}
+
+/// <summary>The news for pages that run on the server: straight from memory.</summary>
+internal sealed class ServerLiveFeed(LiveRuns runs) : ILiveFeed
+{
+    public Task<IAsyncDisposable> WatchAsync(string? id, Func<LiveRunNews, Task> onNews, Func<Task> onGap) =>
+        Task.FromResult<IAsyncDisposable>(new Subscription(runs, id, onNews));
+
+    private sealed class Subscription : IAsyncDisposable
+    {
+        private readonly LiveRuns _runs;
+        private readonly string? _id;
+        private readonly Channel<LiveRunNews> _queue = Channel.CreateBounded<LiveRunNews>(new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+
+        public Subscription(LiveRuns runs, string? id, Func<LiveRunNews, Task> onNews)
+        {
+            _runs = runs;
+            _id = id;
+            runs.Changed += Enqueue;
+            _ = Task.Run(async () =>
+            {
+                await foreach (LiveRunNews news in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
+                {
+                    try
+                    {
+                        await onNews(news).ConfigureAwait(false);
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // The page closed in between.
+                    }
+                }
+            });
+        }
+
+        private void Enqueue(LiveRunNews news)
+        {
+            if (_id is null || news.View.Run.Id == _id)
+            {
+                _queue.Writer.TryWrite(_id is null ? news with { Results = [] } : news);
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            _runs.Changed -= Enqueue;
+            _queue.Writer.TryComplete();
+            return ValueTask.CompletedTask;
+        }
+    }
+}

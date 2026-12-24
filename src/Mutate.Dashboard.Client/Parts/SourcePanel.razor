@@ -1,0 +1,115 @@
+@inject IDashboardData Source
+@inject NavigationManager Navigation
+@inject AdminKey Key
+<section class="panel">
+    <dl>
+        <dt>@(Added.Repository ? "Repository" : "Folder")</dt>
+        <dd><code>@Added.Location</code>@(Added.Branch.Length > 0 ? $" · {Added.Branch}" : "")@(Added.Directory.Length > 0 ? $" · {Added.Directory}" : "")</dd>
+        <dt>Last checked</dt>
+        <dd>
+            @if (Added.CheckedAt is { } at)
+            {
+                @($"{Links.Time(at)}{(Added.Commit is { } c ? $" at {c[..Math.Min(8, c.Length)]}" : "")}, {Added.Reports} {(Added.Reports == 1 ? "report" : "reports")} there")
+            }
+            else
+            {
+                <text>not yet</text>
+            }
+        </dd>
+        @if (Added.RunAt is { } ran)
+        {
+            <dt>Last run</dt>
+            <dd>@Links.Time(ran), @(Added.RunError is null ? "with a report" : "without a report")</dd>
+        }
+    </dl>
+    @if (Added.Error is { } error)
+    {
+        <p class="problem">@error</p>
+    }
+    @if (Added.RunError is { } runError)
+    {
+        <p class="problem">@runError</p>
+    }
+    @if (Added.RunLog is { Length: > 0 } log)
+    {
+        <details><summary>Output of the last run</summary><pre class="snippet">@log</pre></details>
+    }
+    @if (Added.Activity is null && !HasReports)
+    {
+        <p class="muted">
+            No report yet.
+            @if (Dashboard.CanRun)
+            {
+                <text>Run its mutation tests here,</text>
+            }
+            else
+            {
+                <text>This dashboard does not run mutation tests itself (its Runs:Enabled setting is off):</text>
+            }
+            @if (Added.Repository)
+            {
+                <text> or upload one from CI with <code>dotnet mutate run --reporter dashboard --dashboard-project "@Added.Project"</code>.</text>
+            }
+            else
+            {
+                <text> or run <code>dotnet mutate run</code> in the folder and check again.</text>
+            }
+        </p>
+    }
+    @if (Added.Activity is { } activity)
+    {
+        <p><span class="tag busy">@activity</span></p>
+    }
+    else
+    {
+        <form class="actions" @onsubmit="() => ActAsync(ProjectAction.Check)" @onsubmit:preventDefault>
+            <label>Key <input type="password" autocomplete="current-password" @bind="Key.Value" @bind:event="oninput"></label>
+            <button type="submit" disabled="@_busy">Check now</button>
+            @if (Dashboard.CanRun)
+            {
+                <button type="button" disabled="@_busy" @onclick="() => ActAsync(ProjectAction.Run)">Run mutation tests</button>
+            }
+            @if (_removing)
+            {
+                <button type="button" class="danger" disabled="@_busy" @onclick="() => ActAsync(ProjectAction.Remove)">Remove, keep its reports</button>
+                <button type="button" class="danger" disabled="@_busy" @onclick="() => ActAsync(ProjectAction.RemoveWithReports)">Remove with its reports</button>
+                <button type="button" @onclick="() => _removing = false">Cancel</button>
+            }
+            else
+            {
+                <button type="button" @onclick="() => _removing = true">Remove…</button>
+            }
+        </form>
+    }
+    @if (_problem is not null)
+    {
+        <p class="problem" role="alert">@_problem</p>
+    }
+</section>
+@code {
+    private bool _busy;
+    private bool _removing;
+    private string? _problem;
+
+    [Parameter, EditorRequired] public AddedProject Added { get; set; } = null!;
+    [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
+    [Parameter, EditorRequired] public bool HasReports { get; set; }
+    [Parameter, EditorRequired] public Func<Task> Changed { get; set; } = null!;
+
+    private async Task ActAsync(ProjectAction action)
+    {
+        _busy = true;
+        _problem = null;
+        ActionResult result = await Source.ActAsync(Key.Value, Added.Project, action);
+        _busy = false;
+        _problem = result.Error;
+        if (result.Error is null && action is (ProjectAction.Remove or ProjectAction.RemoveWithReports))
+        {
+            Navigation.NavigateTo("");
+        }
+        else if (result.Error is null)
+        {
+            await Changed();
+        }
+    }
+}

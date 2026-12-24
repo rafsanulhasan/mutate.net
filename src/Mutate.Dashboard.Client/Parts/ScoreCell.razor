@@ -1,0 +1,5 @@
+<td class="num score" style="color:@Badge.Color(Score, Dashboard.High, Dashboard.Low)">@Badge.Text(Score)</td>
+@code {
+    [Parameter, EditorRequired] public double? Score { get; set; }
+    [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
+}

@@ -1,0 +1,31 @@
+@{ double? score = View.Counts.ToScore() with { Pending = 0 } is var s ? s.Score : null; }
+<span class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@Percent"><span style="width:@Percent%"></span></span>
+<span class="muted">
+    @Text(View)@(View.ToTest > 0 ? $" · {View.Done} of {View.ToTest} mutants tested" : "")
+    @if (score is not null)
+    {
+        <text>· <strong style="color:@Badge.Color(score, Dashboard.High, Dashboard.Low)">@Badge.Text(score)</strong>@(View.Active ? " so far" : "")</text>
+    }
+</span>
+@code {
+    [Parameter, EditorRequired] public LiveRunView View { get; set; } = null!;
+    [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
+
+    private int Percent => View.State == LiveState.Ended ? 100 : View.ToTest == 0 ? 0 : (int)(100L * View.Done / View.ToTest);
+
+    /// <summary>What the run is doing, or how it ended.</summary>
+    public static string Text(LiveRunView view) => view.State switch
+    {
+        LiveState.Waiting => "Lost the connection, waiting for it to come back",
+        LiveState.Lost => "Stopped without a word",
+        LiveState.Ended => view.ExitCode switch
+        {
+            0 => "Finished",
+            3 => "Finished below the break threshold",
+            4 => "Ended before every mutant was tested",
+            5 => "Finished with survivors",
+            _ => "Failed",
+        },
+        _ => view.Phase.Length > 0 ? char.ToUpperInvariant(view.Phase[0]) + view.Phase[1..] : "Running",
+    };
+}

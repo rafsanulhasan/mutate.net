@@ -1,8 +1,10 @@
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Configuration.Json;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MutateNet.Core;
 
 namespace MutateNet.Dashboard;
@@ -18,7 +20,8 @@ internal static partial class DashboardApp
 
     private const int HistoryLimit = 200;
 
-    private static readonly string s_version =
+    /// <summary>The dashboard's version.</summary>
+    public static string Version { get; } =
         PackageVersion(typeof(DashboardApp).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion);
 
     /// <summary>A builder with the dashboard's services; tests change it (test server, settings) before <see cref="BuildAsync"/>.</summary>
@@ -31,7 +34,11 @@ internal static partial class DashboardApp
             Args = args,
             // A service starts in a folder of the system's choosing, so appsettings.json is taken from beside the program.
             ContentRootPath = settings is null ? null : AppContext.BaseDirectory,
+            // The style sheet and Blazor's files are always there, wherever the dashboard is started from.
+            WebRootPath = Path.Combine(AppContext.BaseDirectory, "wwwroot") is { } files && Directory.Exists(files) ? files : null,
         });
+        // For 'dotnet run', where those files are still in the projects.
+        builder.WebHost.UseStaticWebAssets();
         if (settings is not null)
         {
             AddSettingsFile(builder.Configuration, settings);
@@ -72,13 +79,36 @@ internal static partial class DashboardApp
         DashboardOptions options = DashboardOptions.From(builder.Configuration);
         var keys = new ApiKeyValidator(options);
         string database = Path.Combine(builder.Environment.ContentRootPath, options.Database);
+        string data = Path.GetDirectoryName(Path.GetFullPath(database))!;
+        options = options with { ProjectData = Path.Combine(builder.Environment.ContentRootPath, options.ProjectData.Length > 0 ? options.ProjectData : Path.Combine(data, "projects")) };
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(keys);
         builder.Services.AddSingleton<IReportStore>(new SqliteReportStore(database));
+        builder.Services.AddSingleton(new ProjectStore(database));
         builder.Services.AddSingleton<ReportQueries>();
+        builder.Services.AddSingleton<ReportImporter>();
+        builder.Services.AddSingleton<MutationRunner>();
+        builder.Services.AddSingleton<LiveRuns>();
+        builder.Services.AddSingleton<ProjectWorker>();
+        builder.Services.AddHostedService(services => services.GetRequiredService<ProjectWorker>());
+        builder.Services.AddHostedService<LiveBroadcast>();
+        builder.Services.AddSingleton<ServerDashboardData>();
+        builder.Services.AddSingleton<IDashboardData>(services => services.GetRequiredService<ServerDashboardData>());
+        builder.Services.AddSingleton<ILiveFeed, ServerLiveFeed>();
+        builder.Services.AddScoped<AdminKey>();
+        // Tests bring their own.
+        builder.Services.TryAddSingleton(TimeProvider.System);
+        builder.Services.TryAddSingleton(new GitClient(options.GitCredentials));
+
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddSignalR(o => o.MaximumReceiveMessageSize = 1024 * 1024);
+        builder.Services.AddRazorComponents().AddInteractiveServerComponents().AddInteractiveWebAssemblyComponents();
+        // Pages that are open stay connected over a restart, and a container's own file system may be read-only.
+        builder.Services.AddDataProtection().SetApplicationName("mutate-dashboard").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(data, "keys")));
 
         WebApplication app = builder.Build();
         await app.Services.GetRequiredService<IReportStore>().InitializeAsync(CancellationToken.None).ConfigureAwait(false);
+        await app.Services.GetRequiredService<ProjectStore>().InitializeAsync(CancellationToken.None).ConfigureAwait(false);
         if (!keys.HasKeys)
         {
             LogNoKeys(app.Logger);
@@ -91,7 +121,7 @@ internal static partial class DashboardApp
 
     private static void Map(WebApplication app)
     {
-        app.MapGet("/health", () => Results.Json(new HealthResult("ok", s_version), DashboardJsonContext.Default.HealthResult));
+        app.MapGet("/health", () => Results.Json(new HealthResult("ok", Version), DashboardJsonContext.Default.HealthResult));
 
         app.MapPut("/api/reports/{**path}", UploadAsync);
         app.MapGet("/api/reports/{**path}", async (HttpContext context, ReportQueries queries, CancellationToken cancellationToken) =>
@@ -142,41 +172,90 @@ internal static partial class DashboardApp
             return Results.Text(Badge.Svg(score, options.HighThreshold, options.LowThreshold), "image/svg+xml", Encoding.UTF8);
         });
 
-        app.MapGet("/", async (IReportStore store, DashboardOptions options, CancellationToken cancellationToken) =>
-            Html(Pages.Home(await store.ListProjectsAsync(cancellationToken).ConfigureAwait(false), options)));
-
-        app.MapGet("/projects/{**path}", async (HttpContext context, IReportStore store, DashboardOptions options, CancellationToken cancellationToken) =>
+        // The report itself, as the tool writes it; its page shows it in a frame.
+        app.MapGet("/report-html/{**path}", async (HttpContext context, ReportQueries queries, CancellationToken cancellationToken) =>
         {
-            if (!ReportPath.TryParseProject(RawRest(context, "/projects/"), out string project))
+            if (!TryReportPath(context, "/report-html/", out ReportPath path, out string? module, out IResult? problem))
             {
-                return Html(Pages.NotFound("Give a project."), StatusCodes.Status404NotFound);
-            }
-
-            IReadOnlyList<VersionSummary> versions = await store.ListVersionsAsync(project, cancellationToken).ConfigureAwait(false);
-            if (versions.Count == 0)
-            {
-                return Html(Pages.NotFound($"No reports for {project}."), StatusCodes.Status404NotFound);
-            }
-
-            string? requested = NullIfEmpty(context.Request.Query["version"]);
-            string selected = requested is not null && versions.Any(v => v.Version == requested) ? requested : versions[0].Version;
-            IReadOnlyList<ScorePoint> history = await store.GetHistoryAsync(project, selected, null, HistoryLimit, cancellationToken).ConfigureAwait(false);
-            string origin = $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}";
-            return Html(Pages.Project(project, versions, selected, history, options, origin));
-        });
-
-        app.MapGet("/reports/{**path}", async (HttpContext context, ReportQueries queries, CancellationToken cancellationToken) =>
-        {
-            if (!TryReportPath(context, "/reports/", out ReportPath path, out string? module, out _))
-            {
-                return Html(Pages.NotFound("Give a project and a version: /reports/<project>/<version>."), StatusCodes.Status404NotFound);
+                return problem;
             }
 
             LatestReport? latest = await queries.LatestAsync(path.Project, path.Version, module, cancellationToken).ConfigureAwait(false);
             return latest is null
-                ? Html(Pages.NotFound($"No report for {path.Project} {path.Version}."), StatusCodes.Status404NotFound)
-                : Html(Pages.Report(path.Project, path.Version, module, latest));
+                ? Error(StatusCodes.Status404NotFound, $"No report for {path.Project} {path.Version}.")
+                : Results.Content(ReportHtml(latest), "text/html; charset=utf-8", Encoding.UTF8);
         });
+
+        MapProjects(app);
+        MapPages(app);
+    }
+
+    // Adding projects, and what the pages read when they run in the browser.
+    private static void MapProjects(WebApplication app)
+    {
+        app.MapGet("/api/sources", async (ServerDashboardData data) =>
+            Results.Json((await data.HomeAsync().ConfigureAwait(false)).Added, DashboardJsonContext.Default.IReadOnlyListAddedProject));
+
+        app.MapPost("/api/sources", async (HttpContext context, ServerDashboardData data) =>
+        {
+            NewProject? project;
+            try
+            {
+                project = await JsonSerializer.DeserializeAsync(context.Request.Body, PagesJsonContext.Default.NewProject, context.RequestAborted).ConfigureAwait(false);
+            }
+            catch (JsonException ex)
+            {
+                return Answer(new ActionResult(StatusCodes.Status400BadRequest, null, "The body is not a project: " + ex.Message));
+            }
+
+            return Answer(await data.AddAsync(Key(context), project ?? new NewProject(null, null, null, null, null, null)).ConfigureAwait(false));
+        });
+
+        app.MapDelete("/api/sources/{**path}", (HttpContext context, ServerDashboardData data) =>
+            ActAsync(context, data, "/api/sources/", context.Request.Query["reports"] == "true" ? ProjectAction.RemoveWithReports : ProjectAction.Remove));
+        app.MapPost("/api/checks/{**path}", (HttpContext context, ServerDashboardData data) => ActAsync(context, data, "/api/checks/", ProjectAction.Check));
+        app.MapPost("/api/runs/{**path}", (HttpContext context, ServerDashboardData data) => ActAsync(context, data, "/api/runs/", ProjectAction.Run));
+
+        app.MapGet("/api/live", async (ServerDashboardData data) =>
+            Results.Json(await data.LiveRunsAsync().ConfigureAwait(false), PagesJsonContext.Default.IReadOnlyListLiveRunView));
+        app.MapGet("/api/live/{id}", async (string id, ServerDashboardData data) =>
+            await data.LiveRunAsync(id).ConfigureAwait(false) is { } run ? Results.Json(run, PagesJsonContext.Default.LiveRunDetails) : Error(StatusCodes.Status404NotFound, $"No live run {id}."));
+
+        RouteGroupBuilder pages = app.MapGroup("/" + HttpDashboardData.Root);
+        pages.MapGet("/home", async (ServerDashboardData data) => Results.Json(await data.HomeAsync().ConfigureAwait(false), PagesJsonContext.Default.HomeData));
+        pages.MapGet("/project", async (string project, string? version, ServerDashboardData data) =>
+            Results.Json(await data.ProjectAsync(project, version).ConfigureAwait(false), PagesJsonContext.Default.ProjectData));
+        pages.MapGet("/report", async (string project, string version, string? module, ServerDashboardData data) =>
+            Results.Json(await data.ReportAsync(project, version, module).ConfigureAwait(false), PagesJsonContext.Default.ReportData!));
+        app.MapHub<LiveHub>("/" + LiveRun.HubPath);
+    }
+
+    private static void MapPages(WebApplication app)
+    {
+        app.UseStatusCodePagesWithReExecute("/not-found");
+        app.UseAntiforgery();
+        app.MapStaticAssets();
+        app.MapRazorComponents<Components.App>()
+            .AddInteractiveServerRenderMode()
+            .AddInteractiveWebAssemblyRenderMode()
+            .AddAdditionalAssemblies(typeof(Routes).Assembly);
+    }
+
+    private static async Task<IResult> ActAsync(HttpContext context, ServerDashboardData data, string prefix, ProjectAction action) =>
+        ReportPath.TryParseProject(RawRest(context, prefix), out string project)
+            ? Answer(await data.ActAsync(Key(context), project, action).ConfigureAwait(false))
+            : Answer(new ActionResult(StatusCodes.Status400BadRequest, null, $"Give a project: {prefix}<project>."));
+
+    private static string Key(HttpContext context) => context.Request.Headers[ApiKeyHeader].ToString();
+
+    private static IResult Answer(ActionResult result) => Results.Json(result, PagesJsonContext.Default.ActionResult, statusCode: result.Status);
+
+    /// <summary>The same HTML report the tool writes (mutate-report.html).</summary>
+    private static string ReportHtml(LatestReport latest)
+    {
+        (MutationReport report, Dictionary<string, Dictionary<string, string>> sources) = ReportUploadDocument.Read(Encoding.UTF8.GetBytes(latest.Json));
+        return ReportFormats.Html(report, (p, file) =>
+            sources.TryGetValue(p.Path, out Dictionary<string, string>? files) && files.TryGetValue(file, out string? text) ? text : null);
     }
 
     private static async Task<IResult> UploadAsync(HttpContext context, ApiKeyValidator keys, IReportStore store, DashboardOptions options, ILogger<ReportQueries> logger, CancellationToken cancellationToken)
@@ -235,7 +314,7 @@ internal static partial class DashboardApp
         await store.SaveAsync(new ReportUpload(path.Project, path.Version, module ?? "", DateTimeOffset.UtcNow, report.Score, report.ToolVersion, json), cancellationToken).ConfigureAwait(false);
         LogStored(logger, path.Project, path.Version, module ?? "", report.Score.Score);
 
-        string href = $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}{Pages.ReportHref(path.Project, path.Version, module)}";
+        string href = $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}/{Links.Report(path.Project, path.Version, module)}";
         return Results.Json(new UploadResult(href, path.Project, path.Version, module, report.Score.Score), DashboardJsonContext.Default.UploadResult);
     }
 
@@ -296,9 +375,6 @@ internal static partial class DashboardApp
 
     private static IResult Error(int status, string message) =>
         Results.Json(new ApiError(message), DashboardJsonContext.Default.ApiError, statusCode: status);
-
-    private static IResult Html(string html, int status = StatusCodes.Status200OK) =>
-        Results.Content(html, "text/html; charset=utf-8", Encoding.UTF8, status);
 
     private static string? NullIfEmpty(string? value) => value == "" ? null : value;
 

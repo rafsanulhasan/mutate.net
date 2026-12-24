@@ -1,0 +1,123 @@
+@page "/live/{Id}"
+@inherits PageBase
+<PageTitle>@(_view is null ? "Live run" : $"{_view.Run.Project} {_view.Run.Version}")</PageTitle>
+@if (_view is { } view && Dashboard is { } dashboard)
+{
+    <nav class="crumbs"><a href="live">Live runs</a> / <a href="@Links.Project(view.Run.Project)">@view.Run.Project</a> / @view.Run.Version</nav>
+    <h1 tabindex="-1"><span class="dot @view.State.ToString().ToLowerInvariant()"></span>@view.Run.Project <span class="muted">@view.Run.Version@(view.Run.Module is { Length: > 0 } m ? $" ({m})" : "")</span></h1>
+    <p class="live-line"><LiveProgress View="view" Dashboard="dashboard" /></p>
+    <dl class="counts">
+        <div><dt>Killed</dt><dd>@view.Counts.Killed</dd></div>
+        <div><dt>Survived</dt><dd class="@(view.Counts.Survived > 0 ? "bad" : null)">@view.Counts.Survived</dd></div>
+        <div><dt>No coverage</dt><dd>@view.Counts.NoCoverage</dd></div>
+        <div><dt>To test</dt><dd>@view.Counts.Pending</dd></div>
+        <div><dt>Not counted</dt><dd title="@($"{view.Counts.Timeout} timeouts, {view.Counts.HitLimit} hit limits, {view.Counts.CompileError} compile errors, {view.Counts.RuntimeError} runtime errors, {view.Counts.Ignored} ignored")">@view.Counts.ToScore().NotCounted</dd></div>
+    </dl>
+    @if (view.State == LiveState.Ended)
+    {
+        <p><a href="@Links.Report(view.Run.Project, view.Run.Version, view.Run.Module)">Open the report</a></p>
+    }
+    <p class="tabs">
+        <button type="button" class="@(_survivors ? null : "on")" @onclick="() => _survivors = false">Latest results</button>
+        <button type="button" class="@(_survivors ? "on" : null)" @onclick="() => _survivors = true">Survivors</button>
+        <span class="muted">mutate.net @view.Run.ToolVersion, started @Links.Time(view.Run.StartedAt)</span>
+    </p>
+    LiveResult[] shown = [.. Newest().Where(r => !_survivors || r.Status == nameof(MutantStatus.Survived)).Take(Shown)];
+    <table class="grid results">
+        <thead><tr><th>Verdict</th><th>Where</th><th>Change</th><th>Killed by</th></tr></thead>
+        <tbody>
+            @foreach (LiveResult r in shown)
+            {
+                <tr @key="r.Id"><td><span class="verdict @r.Status.ToLowerInvariant()">@Verdict(r.Status)</span></td><td class="where"><code>@r.File:@r.Line</code></td><td>@r.Description <span class="muted">@r.Mutator</span></td><td class="muted">@r.KillingTest</td></tr>
+            }
+        </tbody>
+    </table>
+    @if (shown.Length == 0)
+    {
+        <p class="empty">@(_survivors ? "None so far." : "No mutant tested yet.")</p>
+    }
+}
+@code {
+    private const int Shown = 200;
+    private readonly Dictionary<int, LiveResult> _results = [];
+    private readonly List<int> _order = [];
+    private LiveRunView? _view;
+    private bool _survivors;
+
+    /// <summary>The run.</summary>
+    [Parameter] public string Id { get; set; } = "";
+
+    /// <summary>The dashboard's settings.</summary>
+    public DashboardInfo? Dashboard { get; set; }
+
+    protected override string? WatchedRun => Id;
+
+    protected override async Task LoadAsync()
+    {
+        Dashboard ??= (await Source.HomeAsync()).Dashboard;
+        if (await Source.LiveRunAsync(Id) is not { } details)
+        {
+            if (_view is null)
+            {
+                Navigation.NotFound();
+            }
+
+            return;
+        }
+
+        _results.Clear();
+        _order.Clear();
+        _view = details.View;
+        Add(details.Results);
+    }
+
+    // The page has no state of the server's rendering to take over: a run changes too fast for that.
+    protected override Task OnParametersSetAsync()
+    {
+        if (_view is null)
+        {
+            LoadedFor = null;
+        }
+
+        return base.OnParametersSetAsync();
+    }
+
+    protected override Task OnNewsAsync(LiveRunNews news)
+    {
+        _view = news.View;
+        Add(news.Results);
+        return Task.CompletedTask;
+    }
+
+    // A mutant can be tested again (a flaky kill): the last verdict counts.
+    private void Add(IReadOnlyList<LiveResult> results)
+    {
+        foreach (LiveResult result in results)
+        {
+            if (!_results.TryAdd(result.Id, result))
+            {
+                _results[result.Id] = result;
+                _order.Remove(result.Id);
+            }
+
+            _order.Add(result.Id);
+        }
+    }
+
+    private IEnumerable<LiveResult> Newest()
+    {
+        for (int i = _order.Count - 1; i >= 0; i--)
+        {
+            yield return _results[_order[i]];
+        }
+    }
+
+    private static string Verdict(string status) => status switch
+    {
+        nameof(MutantStatus.HitLimit) => "Hit limit",
+        nameof(MutantStatus.NoCoverage) => "No coverage",
+        nameof(MutantStatus.CompileError) => "Compile error",
+        nameof(MutantStatus.RuntimeError) => "Runtime error",
+        _ => status,
+    };
+}

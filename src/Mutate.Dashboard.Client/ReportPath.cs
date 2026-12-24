@@ -9,7 +9,7 @@ namespace MutateNet.Dashboard;
 /// <item>otherwise the first segment is the project and the rest is the version.</item>
 /// </list>
 /// </summary>
-internal readonly record struct ReportPath(string Project, string Version)
+public readonly record struct ReportPath(string Project, string Version)
 {
     /// <summary>The longest project name or version accepted.</summary>
     public const int MaxLength = 512;

@@ -1,0 +1,16 @@
+@* Runs as cards that link to their page. *@
+@foreach (LiveRunView view in Runs)
+{
+    <a class="live" href="@Links.Live(view.Run.Id)" @key="view.Run.Id">
+        <span class="title"><span class="dot @view.State.ToString().ToLowerInvariant()"></span>@view.Run.Project <span class="muted">@view.Run.Version@(view.Run.Module is { Length: > 0 } m ? $" ({m})" : "")</span></span>
+        <LiveProgress View="view" Dashboard="Dashboard" />
+    </a>
+}
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<LiveRunView> Runs { get; set; } = [];
+    [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
+
+    /// <summary>The runs with one of them replaced or put in front.</summary>
+    public static IReadOnlyList<LiveRunView> With(IReadOnlyList<LiveRunView> runs, LiveRunView news) =>
+        runs.Any(r => r.Run.Id == news.Run.Id) ? [.. runs.Select(r => r.Run.Id == news.Run.Id ? news : r)] : [news, .. runs];
+}

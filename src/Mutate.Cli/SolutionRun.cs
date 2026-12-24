@@ -529,8 +529,10 @@ internal static class SolutionRun
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
         int lastShown = 0;
+        steps.Live?.Mutants(mutants);
         var progress = new CliApp.SyncProgress<SchedulerProgress>(p =>
         {
+            steps.Live?.Report(p);
             if (p.Last is null && CliApp.AutoConcurrencyLine(p, options.Concurrency) is { } line)
             {
                 steps.Line(line);

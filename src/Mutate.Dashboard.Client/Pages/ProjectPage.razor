@@ -1,0 +1,93 @@
+@page "/projects/{*Path}"
+@inherits PageBase
+<PageTitle>@_project</PageTitle>
+@if (Data is { } data)
+{
+    <nav class="crumbs"><a href="">Projects</a> / @_project</nav>
+    <h1 tabindex="-1">@_project</h1>
+    <LiveList Runs="data.Live.Where(r => r.Active).ToList()" Dashboard="data.Dashboard" />
+    @if (data.Added is { } added)
+    {
+        <SourcePanel Added="added" Dashboard="data.Dashboard" HasReports="data.Versions.Count > 0" Changed="ReloadAsync" />
+    }
+    @if (data.Selected is { } selected)
+    {
+        <h2>Versions</h2>
+        <table class="grid">
+            <thead><tr><th>Version</th><th>Module</th><th class="num">Score</th><th class="num">Mutants</th><th class="num">Reports</th><th>Last report</th><th></th></tr></thead>
+            <tbody>
+                @foreach (VersionSummary v in data.Versions)
+                {
+                    <tr class="@(v.Version == selected ? "selected" : null)">
+                        <td><a href="@Links.Report(_project, v.Version, v.Module)">@v.Version</a></td>
+                        <td>@if (v.Module.Length > 0) { @v.Module } else { <span class="muted">—</span> }</td>
+                        <ScoreCell Score="v.Score" Dashboard="data.Dashboard" />
+                        <td class="num">@v.Total</td><td class="num">@v.Uploads</td><td>@Links.Time(v.LastUpload)</td>
+                        <td><a href="@Links.History(_project, v.Version)">history</a></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        <h2>Score history · @selected</h2>
+        <ScoreChart History="data.History" Dashboard="data.Dashboard" />
+        <h2>Badge</h2>
+        <p><img src="@Links.Badge(_project, selected)" alt="mutation score"></p>
+        <pre class="snippet">[![Mutation score](@(Navigation.BaseUri + Links.ReadableBadge(_project, selected)))](@(Navigation.BaseUri + Links.Report(_project, selected)))</pre>
+    }
+}
+@code {
+    private string _project = "";
+
+    /// <summary>The project, decoded; the page reads the address itself.</summary>
+    [Parameter] public string? Path { get; set; }
+
+    /// <summary>The version whose history is shown.</summary>
+    [SupplyParameterFromQuery] public string? Version { get; set; }
+
+    /// <summary>The page's data.</summary>
+    [PersistentState]
+    public ProjectData? Data { get; set; }
+
+    protected override bool Busy => Data?.Added?.Activity is not null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!ReportPath.TryParseProject(Links.Rest(Address, "projects/"), out _project))
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        await base.OnParametersSetAsync();
+    }
+
+    protected override async Task LoadAsync()
+    {
+        ProjectData data = await Source.ProjectAsync(_project, Version);
+        if (data.Selected is null && data.Added is null)
+        {
+            Data = null;
+            Navigation.NotFound();
+            return;
+        }
+
+        Data = data;
+    }
+
+    protected override async Task OnNewsAsync(LiveRunNews news)
+    {
+        if (news.View.Run.Project != _project || Data is null)
+        {
+            return;
+        }
+
+        if (news.View.Active)
+        {
+            Data = Data with { Live = LiveList.With(Data.Live, news.View) };
+        }
+        else
+        {
+            await LoadAsync();
+        }
+    }
+}
