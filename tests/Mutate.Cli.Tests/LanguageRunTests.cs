@@ -4,6 +4,7 @@ using MutateNet.Go;
 using MutateNet.JavaScript;
 using MutateNet.Python;
 using MutateNet.Rust;
+using MutateNet.Wasm;
 using MutateNet.Testing;
 using static MutateNet.Cli.Tests.Fakes;
 
@@ -224,6 +225,57 @@ public sealed class LanguageRunTests : IDisposable
         RustTestRunnerOptions options = Assert.Single(runners);
         Assert.Equal([new TestBinary("shop", "lib", "/t/shop")], options.Binaries);
         Assert.Equal((package, _cli.PathOf("out", "rust", "coverage")), (options.PackageDirectory.TrimEnd(Path.DirectorySeparatorChar), options.CoverageDirectory));
+    }
+
+    [Fact]
+    public async Task Modules_run_with_the_folder_of_the_project_as_their_sources()
+    {
+        _cli.Write("shop/Cargo.toml", "[package]\n");
+        string unit = _cli.Write("shop/target/unit-0123456789abcdef.wasm");
+        string other = _cli.Write("other.wasm");
+        _core.Answer(new FakeAnswer { Output = Engine("src/lib.rs", ("modules", new[] { "/out/0.wasm", "/out/1.wasm" }), ("warnings", Array.Empty<string>())) });
+        var runners = new List<WasmTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Wasm = () => new WasmEngine(_core.FilePath), WasmRunner = Capture(runners) };
+
+        (int exit, string output, string error) = await _cli.RunAsync("--project", "shop", "--wasm", "shop/target/**/*.wasm", "--wasm", "other.wasm", "--wasm", unit, "--output", "out", "--reporter", "json");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("loading Cargo.toml", output, StringComparison.Ordinal);
+        WasmTestRunnerOptions options = Assert.Single(runners);
+        Assert.Equal([unit, other], options.Modules);
+        Assert.Equal(["/out/0.wasm", "/out/1.wasm"], options.MutatedModules);
+        // One test per core: they never wait.
+        Assert.Equal((_cli.PathOf("shop"), Math.Max(8, Math.Min(16, Environment.ProcessorCount))), (options.ProjectDirectory, options.Concurrency));
+    }
+
+    [Fact]
+    public async Task Modules_in_the_config_need_no_project_file()
+    {
+        _cli.Write("app/mutate.json", """{ "wasm": ["build/app.wasm"], "project": "." }""");
+        string module = _cli.Write("app/build/app.wasm");
+        _cli.Write("App.slnx", "<Solution />");
+        _core.Answer(new FakeAnswer { Output = Engine("src/lib.rs", ("modules", new[] { "/out/0.wasm" }), ("warnings", Array.Empty<string>())) });
+        var runners = new List<WasmTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Wasm = () => new WasmEngine(_core.FilePath), WasmRunner = Capture(runners) };
+
+        (int exit, string output, string error) = await _cli.RunAsync("--config", "app/mutate.json", "--reporter", "json");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("loading app.wasm", output, StringComparison.Ordinal);
+        WasmTestRunnerOptions options = Assert.Single(runners);
+        Assert.Equal([module], options.Modules);
+        Assert.Equal(_cli.PathOf("app"), options.ProjectDirectory);
+    }
+
+    [Fact]
+    public async Task Modules_that_are_missing_or_come_with_a_solution_are_usage_errors()
+    {
+        string module = _cli.Write("a.wasm");
+        Assert.Equal((2, "", "WebAssembly module not found: ~/b/*.wasm\n"), await _cli.RunAsync("--wasm", module, "--wasm", "b/*.wasm"));
+        Assert.Equal((2, "", "Give --wasm or --solution, not both.\n"), await _cli.RunAsync("--wasm", module, "--solution", "App.slnx"));
+        Assert.Equal((2, "", "Project not found: ~/missing\n"), await _cli.RunAsync("--wasm", module, "--project", "missing"));
+        _cli.Write("components/core", "Add {0}.");
+        Assert.Equal((1, "", "This install of mutate.net has no WebAssembly support (component 'wasm'). Add wasm.\n"), await _cli.RunAsync("--wasm", module));
     }
 
     [Fact]

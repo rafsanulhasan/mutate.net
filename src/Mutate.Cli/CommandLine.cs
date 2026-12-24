@@ -19,6 +19,7 @@ internal sealed class CommandLine
     private static readonly Dictionary<string, string> s_valueOptions = new(StringComparer.Ordinal)
     {
         ["--project"] = "--project", ["-p"] = "--project",
+        ["--wasm"] = "--wasm",
         ["--solution"] = "--solution",
         ["--project-filter"] = "--project-filter",
         ["--output"] = "--output", ["-o"] = "--output",

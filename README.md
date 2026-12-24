@@ -17,6 +17,7 @@ Python on tree-sitter and pytest. All of them sit behind the same language-neutr
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
+> Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
@@ -130,6 +131,14 @@ For Rust (cargo on the PATH or in `~/.cargo/bin`):
 ```powershell
 cd samples/Calculator/rust
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
+```
+
+For Rust, C or C++ compiled to WebAssembly (nothing but the module, with debug information; see [docs/wasm.md](docs/wasm.md)):
+
+```powershell
+cd samples/Calculator/rust
+cargo test --no-run --target wasm32-wasip1
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --wasm "target/wasm32-wasip1/**/*.wasm"
 ```
 
 For Go (Go 1.24 or later):
@@ -399,6 +408,8 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
 }
 ```
 
+`"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources.
+
 For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
 
@@ -572,10 +583,11 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | Rust | 58 | |
 | Go | 40 | |
 | Python | 79 | |
+| WebAssembly | 26 | for compiled modules (`--wasm`) |
 
 ### Common Mutators
 
-These 22 are in all six languages, each in the language's own syntax, and are counted in the table above:
+These 22 are in all six source languages, each in the language's own syntax, and are counted in the table above:
 
 | Kind | Changes |
 | --- | --- |
@@ -811,6 +823,8 @@ boundary negations and `break` → `continue`:
 | `go/mutate-go-core` | The Go engine (go/types, standard library only): finds the mutants of a Go module and writes them into its sources; shipped as `go/native/<rid>/` |
 | `src/Mutate.Python` | Python language module and test runner: copies the project, compiles the instrumented files and runs pytest workers with mutate.net's plugin |
 | `rust/mutate-py-core` | The Python engine (tree-sitter): finds the mutants of a Python project and writes them into its sources; shipped as `python/native/<rid>/` |
+| `src/Mutate.Wasm` | WebAssembly module and test runner, for `--wasm` |
+| `rust/mutate-wasm-core` | The WebAssembly engine: finds mutants through the debug information, writes them into the module and runs its tests in wasmtime; shipped as `wasm/native/<rid>/` |
 | `src/Mutate.FSharp` | F# language module: reads the project's fsc command line from MSBuild, finds mutants with FSharp.Compiler.Service, places schemata and compiles them with fsc; tests run on `Mutate.Mtp` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
@@ -1093,7 +1107,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
-  projects from a folder or any git repository and shows runs live; mutation at WASM level; a comparison with Mutato.
+  projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato.
   Mutating bytecode or assembly in every language is being assessed first. See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (proposed, not approved yet): no stale verdicts, `--audit` and hand-edit tests for every language, a

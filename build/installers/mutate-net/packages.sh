@@ -24,7 +24,7 @@ files_of() {
     csharp) echo "${csharp_files[*]}" ;;
     fsharp) echo "${fsharp_files[*]}" ;;
     tool-suggest-tests) echo "${suggest_files[*]}" ;;
-    js | rust | go | python) echo "$1" ;;
+    js | rust | go | python | wasm) echo "$1" ;;
   esac
 }
 
@@ -54,7 +54,7 @@ stage_cli() {
   move_files "$app" "$parts/fsharp" "${fsharp_files[@]}"
   move_files "$app" "$parts/tool-suggest-tests" "${suggest_files[@]}"
   mv "$app/js" "$parts/js/js"
-  for part in js rust go python; do
+  for part in js rust go python wasm; do
     mkdir -p "$parts/$part/$part/native"
     cp -r "$native/$part/native/$rid" "$parts/$part/$part/native/"
   done

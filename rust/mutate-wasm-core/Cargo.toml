@@ -1,0 +1,21 @@
+[package]
+name = "mutate-wasm-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+gimli = { version = "0.34.1", default-features = false, features = ["read", "std"] }
+globset = "0.4.22"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+wasm-encoder = { version = "0.264.0", default-features = false }
+wasmparser = { version = "0.264.0", default-features = false, features = ["std", "simd", "features"] }
+wasmtime = { version = "52.0.1", default-features = false, features = ["cranelift", "runtime", "parallel-compilation", "std", "anyhow", "async", "gc", "gc-drc"] }
+tokio = { version = "1", features = ["rt", "time"] }
+wasmtime-wasi = { version = "52.0.1", default-features = false, features = ["p1"] }
+
+[profile.release]
+strip = true
+lto = "thin"

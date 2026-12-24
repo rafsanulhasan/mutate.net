@@ -99,11 +99,12 @@ public sealed class CommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("cobol", 2, "Unknown language 'cobol'. Use csharp, fsharp, javascript, rust, go or python.")]
+    [InlineData("cobol", 2, "Unknown language 'cobol'. Use csharp, fsharp, javascript, rust, go, python or wasm.")]
     [InlineData("python", 1, "No python here.")]
     [InlineData("js", 1, "No Node.js here.")]
     [InlineData("rust", 1, "No cargo here.")]
     [InlineData("go", 1, "No go here.")]
+    [InlineData("wasm", 1, "No WebAssembly engine here.")]
     public async Task List_mutators_says_why_a_language_has_none(string language, int exit, string message) =>
         Assert.Equal((exit, "", message + "\n"), await _box.RunAsync("list-mutators", "--language", language));
 
@@ -159,7 +160,7 @@ public sealed class CommandTests : IDisposable
             {
               "$schema": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
               "project": "{{project}}",
-              "projectFilter": [], "output": ".mutate", "mutate": {{mutate}},
+              "wasm": [], "projectFilter": [], "output": ".mutate", "mutate": {{mutate}},
               "excludeMutators": [], "includeMutators": [], "disableEquivalentFilters": [], "testProjects": [], "testFiles": [], "testNodeArgs": [],
               "thresholds": { "high": 80, "low": 60, "break": 0 },
               "reporters": [], "msBuildProperties": {}

@@ -64,6 +64,7 @@ internal sealed class InstalledComponents(string directory)
         ["python"] = "Python support",
         ["go"] = "Go support",
         ["rust"] = "Rust support",
+        ["wasm"] = "WebAssembly support",
         ["reporter-html"] = "HTML reporter",
         ["reporter-markdown"] = "Markdown reporter",
         ["reporter-pdf"] = "PDF reporter",
@@ -101,6 +102,7 @@ internal sealed class InstalledComponents(string directory)
         "rust" or "rs" => "rust",
         "go" or "golang" => "go",
         "python" or "py" => "python",
+        "wasm" or "webassembly" => "wasm",
         _ => null,
     };
 

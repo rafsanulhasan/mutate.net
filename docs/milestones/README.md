@@ -48,7 +48,7 @@ Status: in progress. Nothing below is released yet.
 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
 | Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
-| Mutation at WASM level | Mutants placed in compiled WebAssembly. | in progress |
+| [Mutation at WASM level](../wasm.md) | Mutants placed in compiled WebAssembly (Rust, C and C++), which runs its tests in a built-in runtime. | done |
 | Mutation of bytecode or assembly, in every language | Being assessed first: whether it is feasible, and whether it makes runs faster. | to be decided |
 | Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md#next-to-mutato-a-new-c-and-f-tool). | done |
 

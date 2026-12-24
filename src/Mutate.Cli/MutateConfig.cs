@@ -20,6 +20,12 @@ public sealed class MutateConfig
     public string? Project { get; set; }
 
     /// <summary>
+    /// Compiled WebAssembly modules to mutate instead of the project's sources, relative to the config file. A glob
+    /// (<c>target/wasm32-wasip1/**/*.wasm</c>) takes the newest build of each module.
+    /// </summary>
+    public List<string> Wasm { get; set; } = [];
+
+    /// <summary>
     /// A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and
     /// write one report. Takes the place of <see cref="Project"/>.
     /// </summary>

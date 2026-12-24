@@ -101,6 +101,7 @@ public sealed class InstalledComponentsTests : IDisposable
     [InlineData("python", "Python support")]
     [InlineData("go", "Go support")]
     [InlineData("rust", "Rust support")]
+    [InlineData("wasm", "WebAssembly support")]
     [InlineData("reporter-html", "HTML reporter")]
     [InlineData("reporter-markdown", "Markdown reporter")]
     [InlineData("reporter-pdf", "PDF reporter")]
@@ -199,6 +200,8 @@ public sealed class InstalledComponentsTests : IDisposable
     [InlineData("golang", "go")]
     [InlineData("python", "python")]
     [InlineData("py", "python")]
+    [InlineData("wasm", "wasm")]
+    [InlineData("WebAssembly", "wasm")]
     [InlineData("cobol", null)]
     public void A_language_name_decides_the_component(string? language, string? component)
     {
