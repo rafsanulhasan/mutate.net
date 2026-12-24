@@ -9,16 +9,19 @@ namespace MutateNet.Core;
 public sealed record TestLibraryMatch(string Library, IReadOnlyList<string> Patterns);
 
 /// <summary>
-/// Finds the FsCheck and CsCheck tests in test projects and the mutators written for the kinds of tests they hold
-/// (model-based, parallel, equality, ...), by looking for the libraries' API names in the test sources. Text is
+/// Finds the FsCheck, CsCheck and Playwright tests in test projects and the mutators written for the kinds of tests they
+/// hold (model-based, parallel, equality, in a browser, ...), by looking for the libraries' API names in the test sources. Text is
 /// enough, so nothing has to be compiled first; names in strings and comments don't count.
 /// </summary>
 public static partial class TestLibraryMutators
 {
     private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate"];
 
+    /// <summary>The name <see cref="Detect"/> gives Playwright for .NET.</summary>
+    public const string Playwright = "Playwright";
+
     // What turns each group on, besides the library itself. A null pattern: any test that uses the library.
-    private static readonly (string Pattern, Regex? Marker)[] s_groups =
+    private static readonly (string Pattern, Regex? Marker)[] s_propertyGroups =
     [
         ("property.algebra.*", null),
         ("property.stateful.*", Stateful()),
@@ -30,6 +33,13 @@ public static partial class TestLibraryMutators
         ("property.performance.*", Performance()),
     ];
 
+    private static readonly (string Library, string Text, (string Pattern, Regex? Marker)[] Groups)[] s_libraries =
+    [
+        ("CsCheck", "CsCheck", s_propertyGroups),
+        ("FsCheck", "FsCheck", s_propertyGroups),
+        (Playwright, "Microsoft.Playwright", [("playwright.page.*", null), ("playwright.server.*", null)]),
+    ];
+
     /// <summary>The libraries the test projects use, each with the mutator patterns its tests turn on.</summary>
     public static IReadOnlyList<TestLibraryMatch> Detect(IEnumerable<string> testProjects)
     {
@@ -39,12 +49,12 @@ public static partial class TestLibraryMutators
         {
             string[] texts = 
             [
-                .. new[] { ReadText(project) }.OfType<string>(),
+                .. ProjectFiles(project).Select(ReadText).OfType<string>(),
                 .. Sources(project).Select(ReadText).OfType<string>().Select(t => StringsAndComments().Replace(t, " ")),
             ];
-            foreach (string library in (string[])["CsCheck", "FsCheck"])
+            foreach ((string library, string name, (string Pattern, Regex? Marker)[] groups) in s_libraries)
             {
-                if (texts.Any(t => t.Contains(library, StringComparison.Ordinal)))
+                if (texts.Any(t => t.Contains(name, StringComparison.Ordinal)))
                 {
                     if (!found.TryGetValue(library, out HashSet<string>? patterns))
                     {
@@ -52,7 +62,7 @@ public static partial class TestLibraryMutators
                         found.Add(library, patterns);
                     }
 
-                    patterns.UnionWith(s_groups.Where(g => g.Marker is null || texts.Any(g.Marker.IsMatch)).Select(g => g.Pattern));
+                    patterns.UnionWith(groups.Where(g => g.Marker is null || texts.Any(g.Marker.IsMatch)).Select(g => g.Pattern));
                 }
             }
         }
@@ -78,6 +88,13 @@ public static partial class TestLibraryMutators
     {
         ArgumentNullException.ThrowIfNull(filter);
         return filter.IncludeMutators.Any(p => p is "property.parallel.*" or "property.performance.*");
+    }
+
+    /// <summary>Whether some of the tests drive a browser: such a test waits for seconds before it fails.</summary>
+    public static bool HasBrowserTests(IReadOnlyList<TestLibraryMatch> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+        return matches.Any(m => m.Library == Playwright);
     }
 
     // CsCheck's SampleModelBased and SampleParallel; FsCheck's state machines (Machine, Operation in 3.x, ICommandGenerator in 2.x).
@@ -109,10 +126,13 @@ public static partial class TestLibraryMutators
         """)]
     private static partial Regex StringsAndComments();
 
+    /// <summary>The project file, or the ones in it when <paramref name="project"/> is a folder (<c>-t Bank.Tests</c>).</summary>
+    private static string[] ProjectFiles(string project) => Directory.Exists(project) ? Directory.GetFiles(project, "*.*proj") : [project];
+
     /// <summary>The C# and F# files below the project's folder; none when the folder does not exist.</summary>
     private static IEnumerable<string> Sources(string project)
     {
-        string root = Path.GetDirectoryName(Path.GetFullPath(project))!;
+        string root = Directory.Exists(project) ? project : Path.GetDirectoryName(Path.GetFullPath(project))!;
         if (!Directory.Exists(root))
         {
             return [];

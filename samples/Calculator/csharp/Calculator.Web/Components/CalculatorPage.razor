@@ -1,0 +1,74 @@
+@page "/"
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@inject CalculatorSession Session
+
+<PageTitle>Calculator</PageTitle>
+<h1>Calculator</h1>
+
+<form @onsubmit="Evaluate" @onsubmit:preventDefault>
+    <label for="expression">Expression</label>
+    <input id="expression" placeholder="2 * sqrt(9)" autocomplete="off" @bind="_expression" />
+    <button type="submit" aria-label="Work out">=</button>
+</form>
+
+@if (_error is null)
+{
+    <p role="status">@Format(Session.Answer)</p>
+}
+else
+{
+    <p role="alert">@_error</p>
+}
+
+<section>
+    <button aria-label="Add to memory" @onclick="Session.MemoryAdd">M+</button>
+    <button aria-label="Subtract from memory" @onclick="Session.MemorySubtract">M-</button>
+    <button aria-label="Recall memory" disabled="@(Session.Memory == 0)" @onclick="Recall">MR</button>
+    <button aria-label="Clear memory" @onclick="Session.MemoryClear">MC</button>
+    <span data-testid="memory">@Format(Session.Memory)</span>
+</section>
+
+<h2>History</h2>
+@if (Session.History.Count == 0)
+{
+    <p>Nothing yet.</p>
+}
+else
+{
+    <ol>
+        @foreach (HistoryEntry entry in Session.History)
+        {
+            <li>@entry.Expression = @Format(entry.Result)</li>
+        }
+    </ol>
+    <button @onclick="Session.ClearHistory">Clear history</button>
+}
+
+<footer><a href="/functions">Functions</a></footer>
+
+@code {
+    private string _expression = "";
+    private string? _error;
+
+    private void Evaluate()
+    {
+        _error = null;
+        try
+        {
+            Session.Evaluate(_expression);
+            _expression = "";
+        }
+        catch (CalculatorException exception)
+        {
+            _error = exception.Message;
+        }
+    }
+
+    private void Recall()
+    {
+        Session.MemoryRecall();
+        _error = null;
+    }
+
+    private static string Format(double value) => value.ToString("G10", CultureInfo.InvariantCulture);
+}

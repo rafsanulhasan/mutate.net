@@ -1,0 +1,25 @@
+@page "/live"
+@inherits PageBase
+<PageTitle>Live runs</PageTitle>
+<h1 tabindex="-1">Live runs</h1>
+@if (Data is { } data)
+{
+    if (data.Live.Count == 0)
+    {
+        <p class="empty">Nothing runs right now. <code>dotnet mutate run --dashboard-live --dashboard-url @Navigation.BaseUri.TrimEnd('/')</code> shows a run here while it goes on.</p>
+    }
+    <LiveList Runs="data.Live" Dashboard="data.Dashboard" />
+}
+@code {
+    /// <summary>The page's data.</summary>
+    [PersistentState]
+    public HomeData? Data { get; set; }
+
+    protected override async Task LoadAsync() => Data = await Source.HomeAsync();
+
+    protected override Task OnNewsAsync(LiveRunNews news)
+    {
+        Data = Data is null ? null : Data with { Live = LiveList.With(Data.Live, news.View) };
+        return Task.CompletedTask;
+    }
+}

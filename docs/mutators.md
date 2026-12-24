@@ -1,11 +1,11 @@
 # Mutators by language
 
-Every mutator mutate.net has, by language. The [Common Mutators](#common-mutators) are in all of them; each language's
-own section lists what it has on top. A change has the same id in C# and F# (but for `number.*` and `collection.*` in F#), and mostly in the other languages.
+Every mutator mutate.net has, by language. The [Common Mutators](#common-mutators) are in every source
+language; each language's own section lists what it has on top. A change has the same id in C# and F# (but for `number.*` and `collection.*` in F#), and mostly in the other languages.
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
-| C# | 352 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
+| C# | 367 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
 | F# | 223 | 22 | [F#](#f) |
 | JavaScript and TypeScript | 72 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
 | Rust | 58 | 22 | [Rust](#rust) |
@@ -14,13 +14,15 @@ own section lists what it has on top. A change has the same id in C# and F# (but
 | Java | 57 | 22 | [Java](#java) |
 | C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
 | PHP | 65 | 22 | [PHP](#php) |
+| WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
 
-- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|php>` prints the same lists.
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|php|wasm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
-- C#'s 352 are 268 for any project, 37 for compiled code (`il.*`), and three sets that wait for what they are made for:
+- C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
-  [property-testing.md](property-testing.md)) and 13 for architecture tests (`arch.*`,
-  [architecture-tests.md](architecture-tests.md)).
+  [property-testing.md](property-testing.md)), 13 for architecture tests (`arch.*`,
+  [architecture-tests.md](architecture-tests.md)) and 9 for Playwright tests (`playwright.page.*` and `playwright.server.*`,
+  [playwright.md](playwright.md)).
 - **Profile** and **Level** say when a C# or F# mutator runs: `default` ones always, `strong` and `all` ones with
   `--mutator-profile` or `--include-mutator`; levels are for `--mutation-level`. See
   [mutator-profiles.md](mutator-profiles.md). The other languages run all of theirs.
@@ -203,6 +205,21 @@ The [Common Mutators](#common-mutators), and these.
 |  | `pattern.le-to-lt`, `pattern.lt-to-le` | is \<= x ↔ is \< x | default | Basic |
 |  | `pattern.negate` | x is P → x is not P | default | Basic |
 |  | `pattern.remove-not` | x is not P → x is P | default | Basic |
+| `playwright.api` | `playwright.api.drop-filter` | locator.Filter(...), locator.And(x) and locator.Or(x) → locator | default | Standard |
+|  | `playwright.api.negate-assertion` | Expect(x).ToBeVisibleAsync() ↔ Expect(x).Not.ToBeVisibleAsync() | default | Standard |
+|  | `playwright.api.opposite-action` | CheckAsync() ↔ UncheckAsync() | default | Standard |
+|  | `playwright.api.opposite-state` | IsVisibleAsync() ↔ IsHiddenAsync(), IsEnabledAsync() ↔ IsDisabledAsync() | default | Standard |
+|  | `playwright.api.other-element` | locator.First ↔ locator.Last | default | Standard |
+|  | `playwright.api.skip-action` | do not do an action that is returned or passed on: button.ClickAsync() → Task.CompletedTask | default | Standard |
+| `playwright.page` | `playwright.page.break-link` | a link leads nowhere: href="/orders" | tests | tests |
+|  | `playwright.page.change-label` | change an attribute that names an element: aria-label, role, data-testid, placeholder, alt, title, for | tests | tests |
+|  | `playwright.page.disable-control` | a button or input is disabled | tests | tests |
+|  | `playwright.page.hide-element` | an element is in the page but not visible | tests | tests |
+|  | `playwright.page.lose-role` | a button or heading only looks like one: \<button\> → \<span\>, \<h1\> → \<div\> | tests | tests |
+| `playwright.server` | `playwright.server.allow-anonymous` | endpoint.RequireAuthorization() → endpoint | tests | tests |
+|  | `playwright.server.fail-response` | a successful answer becomes status 500: Results.Ok(x), View(), Page() | tests | tests |
+|  | `playwright.server.hide-error` | an error answer becomes an empty 200: Results.NotFound(), BadRequest(), Forbid() | tests | tests |
+|  | `playwright.server.redirect-home` | NavigateTo(target) → NavigateTo("/"), Redirect(target) → Redirect("/") | tests | tests |
 | `property.algebra` | `property.algebra.reverse-compare` | a.CompareTo(b) → b.CompareTo(a) | tests | tests |
 |  | `property.algebra.swap-arguments` | f(a, b) → f(b, a), for two arguments of one type | tests | tests |
 |  | `property.algebra.swap-operands` | a - b → b - a (also /, % and string +) | tests | tests |
@@ -492,6 +509,7 @@ alone is in [fsharp.md](fsharp.md).
 | `il.*` | `--il` reads C# projects only. |
 | `blazor.*` | Razor components (`.razor` files) are C#. |
 | `arch.*` | Finding the source of a type uses Roslyn, which reads C# only. In a run over an F# project architecture tests are left out. |
+| `playwright.*` | Razor components, ASP.NET Core endpoints and Playwright calls are read from C# syntax. The shorter wait of `--playwright-timeout-ms` works for Playwright tests of an F# project too. |
 | `property.*` | Written for C# syntax. FsCheck tests of an F# project run, with the ordinary F# mutators. |
 
 ## JavaScript and TypeScript
@@ -760,6 +778,33 @@ Support for PHP is experimental ([php.md](php.md)).
 |  | `statement.throw-removal` | remove a throw statement |
 | `unary` | `unary.bitwise-not-removal` | \~x → x |
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+<!-- /mutators -->
+
+## WebAssembly
+
+For compiled modules, with [`--wasm`](wasm.md). The change is shown as the operator in the source; what changes is the instruction it was
+compiled to.
+
+<!-- mutators:wasm -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `wasm.arith` | `wasm.arith.add-to-sub` | a + compiled to an add or sub instruction: the other one |
+|  | `wasm.arith.div-to-mul`, `wasm.arith.mul-to-div` | div ↔ mul |
+|  | `wasm.arith.rem-to-mul` | rem → mul |
+|  | `wasm.arith.sub-to-add` | a - compiled to an add or sub instruction: the other one |
+| `wasm.bitwise` | `wasm.bitwise.and-to-or`, `wasm.bitwise.or-to-and` | and ↔ or |
+|  | `wasm.bitwise.shl-to-shr`, `wasm.bitwise.shr-to-shl` | shl ↔ shr |
+|  | `wasm.bitwise.xor-to-and` | xor → and |
+| `wasm.boolean` | `wasm.boolean.false-to-true`, `wasm.boolean.true-to-false` | false ↔ true |
+| `wasm.call` | `wasm.call.remove-void` | remove a call of a function in the project that returns nothing |
+| `wasm.compare` | `wasm.compare.eq-to-ne`, `wasm.compare.ne-to-eq` | == ↔ != |
+|  | `wasm.compare.ge-to-gt`, `wasm.compare.gt-to-ge` | \>= ↔ \> (the comparison's boundary) |
+|  | `wasm.compare.ge-to-lt`, `wasm.compare.lt-to-ge` | \>= ↔ \< (the comparison negated) |
+|  | `wasm.compare.gt-to-le`, `wasm.compare.le-to-gt` | \> ↔ \<= (the comparison negated) |
+|  | `wasm.compare.le-to-lt`, `wasm.compare.lt-to-le` | \<= ↔ \< (the comparison's boundary) |
+| `wasm.number` | `wasm.number.increment` | a number constant n → n + 1 |
+| `wasm.unary` | `wasm.unary.negate-removal` | -x → x, for floating-point numbers |
+|  | `wasm.unary.not-removal` | !x → x |
 <!-- /mutators -->
 
 ## Keeping this page right

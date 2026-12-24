@@ -47,47 +47,11 @@ public static class PropertyTestInputs
                 continue;
             }
 
-            bool done;
-            try
-            {
-                done = Rewrite(path, directory, module => rewrite(module, seed));
-            }
-            catch (Exception ex) when (ex is BadImageFormatException or AssemblyResolutionException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
-            {
-                done = false;
-            }
-
+            bool done = SandboxAssembly.TryRewrite(path, module => rewrite(module, seed));
             (done ? fixedLibraries : unsupported).Add(library);
         }
 
         return new(fixedLibraries, unsupported);
-    }
-
-    private static bool Rewrite(string path, string directory, Func<ModuleDefinition, bool> rewrite)
-    {
-        using var resolver = new DefaultAssemblyResolver();
-        resolver.AddSearchDirectory(directory);
-        using var output = new MemoryStream();
-        // From memory, so that the file can be replaced.
-        using (var input = new MemoryStream(File.ReadAllBytes(path)))
-        using (ModuleDefinition module = ModuleDefinition.ReadModule(input, new ReaderParameters { AssemblyResolver = resolver }))
-        {
-            if (!rewrite(module))
-            {
-                return false;
-            }
-
-            // The strong name no longer matches the content. .NET does not check it, but the flag would be a lie.
-            module.Attributes &= ~ModuleAttributes.StrongNameSigned;
-            module.Write(output);
-        }
-
-        // The file may be a hard link to the user's build output or NuGet cache: writing into it would change that too,
-        // so the link goes and a new file takes its place.
-        string replacement = path + ".mutate";
-        File.WriteAllBytes(replacement, output.ToArray());
-        File.Move(replacement, path, overwrite: true);
-        return true;
     }
 
     /// <summary>

@@ -2,7 +2,8 @@
 
 **A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.**
 
-It aims to finish a typical run several times faster than existing tools: it places every mutant in the code at once, runs only the tests that cover
+It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins, though not faster than
+[Mutato](docs/benchmarks.md#next-to-mutato), a new C# and F# tool. It places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
@@ -16,6 +17,7 @@ Python on tree-sitter and pytest. All of them sit behind the same language-neutr
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
+> Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
@@ -129,6 +131,14 @@ For Rust (cargo on the PATH or in `~/.cargo/bin`):
 ```powershell
 cd samples/Calculator/rust
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
+```
+
+For Rust, C or C++ compiled to WebAssembly (nothing but the module, with debug information; see [docs/wasm.md](docs/wasm.md)):
+
+```powershell
+cd samples/Calculator/rust
+cargo test --no-run --target wasm32-wasip1
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --wasm "target/wasm32-wasip1/**/*.wasm"
 ```
 
 For Go (Go 1.24 or later):
@@ -386,6 +396,7 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
   "testFilter": "Category!=Integration",
   "architectureTests": "FullyQualifiedName~DesignRules",
   "propertySeed": 0,
+  "playwrightTimeoutMs": 5000,
   "incremental": true,
   "incrementalFile": "mutate-incremental.json",
   "testRunner": "mocha",
@@ -396,6 +407,8 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
   "pythonCoverage": "monitoring"
 }
 ```
+
+`"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources.
 
 For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
@@ -458,6 +471,9 @@ dotnet mutate run --reporter json,html,dashboard --dashboard-url https://mutate.
 ```markdown
 [![Mutation score](https://mutate.example.com/api/badges/github.com/owner/repo/main)](https://mutate.example.com/reports/github.com%2Fowner%2Frepo/main)
 ```
+
+From preview 8 on you can also add a project by its folder or git address (GitHub, GitLab, Bitbucket or your own server), let the
+dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`.
 
 Hosting it, configuration, API keys and the API are in [docs/dashboard.md](docs/dashboard.md).
 
@@ -561,16 +577,17 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 
 | Language | Mutators | Of them |
 | --- | ---: | --- |
-| C# | 352 | 227 by default, 41 opt-in, 37 for IL (`--il`), 17 for Blazor, 17 for FsCheck and CsCheck tests, 13 for architecture tests |
+| C# | 367 | 233 by default, 41 opt-in, 37 for IL (`--il`), 17 for Blazor, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
 | F# | 223 | 185 by default, 38 opt-in |
 | JavaScript and TypeScript | 72 | |
 | Rust | 58 | |
 | Go | 40 | |
 | Python | 79 | |
+| WebAssembly | 26 | for compiled modules (`--wasm`) |
 
 ### Common Mutators
 
-These 22 are in all six languages, each in the language's own syntax, and are counted in the table above:
+These 22 are in all six source languages, each in the language's own syntax, and are counted in the table above:
 
 | Kind | Changes |
 | --- | --- |
@@ -606,6 +623,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
+| Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
@@ -642,6 +660,15 @@ survive the next. mutate.net gives FsCheck and CsCheck tests the same inputs in 
 | Performance (`Faster`) | a method with a loop takes ten times as long |
 
 `--exclude-mutator property.*` turns them off. See [docs/property-testing.md](docs/property-testing.md).
+
+#### Playwright tests (C#)
+
+When a test project uses Playwright for .NET, nine mutators turn on that only a browser or an HTTP client notices: an
+element that is there but not visible, a disabled button, a heading that is no heading to a screen reader, a link that
+leads nowhere, an error page that answers 200. Playwright waits 30 s for a button that a mutant took away; mutate.net makes that 5 s in its
+sandbox (`--playwright-timeout-ms`, `"playwrightTimeoutMs"`). The app has to run in the test process, which
+`WebApplicationFactory.UseKestrel` does. `--exclude-mutator playwright.*` turns the mutators off. See
+[docs/playwright.md](docs/playwright.md).
 
 #### IL mutation: generated code
 
@@ -796,11 +823,15 @@ boundary negations and `break` → `continue`:
 | `go/mutate-go-core` | The Go engine (go/types, standard library only): finds the mutants of a Go module and writes them into its sources; shipped as `go/native/<rid>/` |
 | `src/Mutate.Python` | Python language module and test runner: copies the project, compiles the instrumented files and runs pytest workers with mutate.net's plugin |
 | `rust/mutate-py-core` | The Python engine (tree-sitter): finds the mutants of a Python project and writes them into its sources; shipped as `python/native/<rid>/` |
+| `src/Mutate.Wasm` | WebAssembly module and test runner, for `--wasm` |
+| `rust/mutate-wasm-core` | The WebAssembly engine: finds mutants through the debug information, writes them into the module and runs its tests in wasmtime; shipped as `wasm/native/<rid>/` |
 | `src/Mutate.FSharp` | F# language module: reads the project's fsc command line from MSBuild, finds mutants with FSharp.Compiler.Service, places schemata and compiles them with fsc; tests run on `Mutate.Mtp` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
 | `src/Mutate.App` | `mutate`, a self-contained single-file ReadyToRun binary |
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
+| `src/Mutate.Dashboard.Client` | The dashboard's pages: Blazor components that run on the server or, once downloaded, in the browser |
+| `tests/Mutate.Dashboard.BrowserTests` | The dashboard in Chromium, with Playwright. The first run downloads the browser (about 150 MB), unless `MUTATE_BROWSER` names one |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
 | `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform), `dashboard.sh` (the dashboard on its own) and [`installers/`](build/installers), everything that creates the installers: Windows .exe and .msi, .deb, macOS .pkg, install scripts, and the Homebrew, npm and winget packages |
@@ -842,7 +873,8 @@ and are listed apart.
 | Bank, Angular module | 43.8 s<br>144 s CPU<br>6.18 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
 
 The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
-language. StrykerJS is still faster on Vitest.
+language. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on both C# samples
+with about 40% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
 
 Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 149 of 334, and the score goes from
 32.8% to 86.3%. The same table for every language, how alike the mutant counts are, and the method are in
@@ -1037,6 +1069,13 @@ available.
 The test machine in full, how each number was measured, build times and how to reproduce:
 [docs/benchmarks.md](docs/benchmarks.md).
 
+## Help test it
+
+mutate.net has not been tested on a Mac or on real ARM64 hardware, and .NET projects from outside this repository are what it needs most before 1.0. If you
+try it, please send a [test report](https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml), also when it worked.
+There are forms for [bugs](https://github.com/rafsanulhasan/mutate.net/issues/new?template=bug_report.yml) and
+[feature requests](https://github.com/rafsanulhasan/mutate.net/issues/new?template=feature_request.yml) too. Issues are public, so leave out private code.
+
 ## Roadmap
 
 Every milestone and its status is in [docs/milestones](docs/milestones/README.md).
@@ -1074,13 +1113,15 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): Java, C, C++ and PHP; Playwright.NET mutators for C#; a dashboard on Blazor that adds
-  projects from a folder or any git repository and shows runs live; mutation at WASM level; a comparison with Mutato.
-  Mutating bytecode or assembly in every language is being assessed first. See
+- **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
+  projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
+  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and machine code; a sign-in to read the dashboard. See
   [the milestone](docs/milestones/README.md#preview-8).
-- **1.0.0-preview9** (proposed, not approved yet): no stale verdicts, `--audit` and hand-edit tests for every language, a
-  list of real .NET projects that work, faster Vitest runs, SARIF and GitLab reports, editor support through the
-  Mutation Server Protocol, an MCP server and `.runsettings`. See [the milestone](docs/milestones/README.md#preview-9).
+- **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of
+  real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.
+  See [the milestone](docs/milestones/README.md#preview-9).
+- **1.0.0-preview10** (planned): a public beta for feedback, with SARIF and GitLab reports and an MCP server. Then a release candidate and
+  1.0.0. See [the milestone](docs/milestones/README.md#preview-10).
 - **Also open:** publish the standalone packages; test on macOS.
 
 ## Releases

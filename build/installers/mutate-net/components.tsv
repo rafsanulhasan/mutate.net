@@ -29,6 +29,7 @@ rust|-|Languages/Rust|cargo test (runner and framework)|Rust packages, tested wi
 java|-|Languages/Java|JUnit and TestNG (experimental)|Maven and Gradle projects, tested with JUnit 4, 5 and 6 or TestNG. Needs a JDK 11 or later.
 cpp|-|Languages/C and C++|CTest and GoogleTest (experimental)|CMake projects, tested with CTest. Needs CMake 3.15 or later and a compiler.
 php|-|Languages/PHP|PHPUnit (experimental)|Composer projects, tested with PHPUnit 9 or later. Needs PHP 8.1 or later.
+wasm|-|Languages/WebAssembly|Compiled modules (.wasm)|Mutates WebAssembly built from Rust, C or C++, and runs its tests. Needs nothing else.
 reporter-html|-|Reporters|HTML|The report to open in a browser.
 reporter-markdown|-|Reporters|Markdown|A summary for a pull request or a wiki.
 reporter-pdf|-|Reporters|PDF|A report to send or print.

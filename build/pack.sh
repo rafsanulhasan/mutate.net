@@ -34,7 +34,7 @@ declare -A go_targets=(
 
 rustup target add $(for t in "${rust_targets[@]}"; do echo "${t%.2.17}"; done) >/dev/null
 
-for crate in js:mutate-js-core rust:mutate-rust-core python:mutate-py-core tree:mutate-tree-core; do
+for crate in js:mutate-js-core rust:mutate-rust-core python:mutate-py-core tree:mutate-tree-core wasm:mutate-wasm-core; do
   language="${crate%%:*}"
   name="${crate#*:}"
   for rid in "${!rust_targets[@]}"; do

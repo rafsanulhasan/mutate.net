@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The dashboard in a real browser, with Playwright. The tests install Playwright's Chromium on their first run (about
+    150 MB); set MUTATE_BROWSER to the path of a Chromium or Chrome to use that one instead.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>MutateNet.Dashboard.Tests</RootNamespace>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Test names read better with underscores. -->
+    <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="xunit.v3.mtp-v2" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Mutate.Dashboard.Tests\TestDashboard.cs" />
+    <Compile Include="..\Mutate.Dashboard.Tests\ListeningDashboard.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Dashboard\Mutate.Dashboard.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Cli\Mutate.Cli.csproj" />
+  </ItemGroup>
+</Project>

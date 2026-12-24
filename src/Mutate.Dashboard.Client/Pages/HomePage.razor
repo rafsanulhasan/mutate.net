@@ -1,0 +1,58 @@
+@page "/"
+@inherits PageBase
+<PageTitle>mutate.net dashboard</PageTitle>
+<h1 tabindex="-1">Projects</h1>
+@if (Data is { } data)
+{
+    <LiveList Runs="data.Live.Where(r => r.Active).ToList()" Dashboard="data.Dashboard" />
+    AddedProject[] waiting = [.. data.Added.Where(a => data.Projects.All(p => p.Project != a.Project))];
+    if (data.Projects.Count == 0 && waiting.Length == 0)
+    {
+        <p class="empty">No reports yet. <a href="add">Add a project</a> from a folder or a git repository, or run <code>dotnet mutate run --reporter dashboard --dashboard-url @Navigation.BaseUri.TrimEnd('/')</code> with <code>MUTATE_DASHBOARD_API_KEY</code> set to upload a report.</p>
+    }
+    else
+    {
+        <table class="grid">
+            <thead><tr><th>Project</th><th>Latest version</th><th class="num">Score</th><th class="num">Versions</th><th class="num">Reports</th><th>Last report</th></tr></thead>
+            <tbody>
+                @foreach (ProjectSummary p in data.Projects)
+                {
+                    <tr @key="p.Project">
+                        <td><a href="@Links.Project(p.Project)">@p.Project</a> <Activity Of="data.Added.FirstOrDefault(a => a.Project == p.Project)" /></td>
+                        <td><a href="@Links.Report(p.Project, p.LatestVersion, p.LatestModule)">@p.LatestVersion</a>@if (p.LatestModule.Length > 0) { <span class="muted"> (@p.LatestModule)</span> }</td>
+                        <ScoreCell Score="p.LatestScore" Dashboard="data.Dashboard" />
+                        <td class="num">@p.Versions</td><td class="num">@p.Uploads</td><td>@Links.Time(p.LastUpload)</td>
+                    </tr>
+                }
+                @foreach (AddedProject a in waiting)
+                {
+                    <tr @key="a.Project">
+                        <td><a href="@Links.Project(a.Project)">@a.Project</a> <Activity Of="a" /></td>
+                        <td colspan="5" class="muted">no report yet</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+@code {
+    /// <summary>The page's data.</summary>
+    [PersistentState]
+    public HomeData? Data { get; set; }
+
+    protected override bool Busy => Data?.Added.Any(a => a.Activity is not null) == true;
+
+    protected override async Task LoadAsync() => Data = await Source.HomeAsync();
+
+    protected override async Task OnNewsAsync(LiveRunNews news)
+    {
+        if (!news.View.Active)
+        {
+            await LoadAsync();
+        }
+        else if (Data is not null)
+        {
+            Data = Data with { Live = LiveList.With(Data.Live, news.View) };
+        }
+    }
+}

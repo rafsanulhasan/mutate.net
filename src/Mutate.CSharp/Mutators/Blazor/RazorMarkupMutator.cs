@@ -13,7 +13,7 @@ namespace MutateNet.CSharp.Mutators.Blazor;
 /// bindings, component parameters, child content, output and attributes. It runs only on Razor's output; a component
 /// that builds its render tree by hand is ordinary C# to the other mutators.
 /// </summary>
-internal sealed class RazorMarkupMutator : IMutator
+internal sealed class RazorMarkupMutator : IRazorMutator
 {
     private static readonly MutatorDescriptor s_handler = new("blazor.remove-event-handler", "blazor", "remove an event handler: @onclick=\"Save\"");
     private static readonly MutatorDescriptor s_modifier = new("blazor.remove-event-modifier", "blazor", "remove @onclick:preventDefault or @onclick:stopPropagation");
@@ -43,8 +43,7 @@ internal sealed class RazorMarkupMutator : IMutator
     {
     }
 
-    /// <summary>Adds the mutations of <paramref name="node"/>, a node the Razor generator wrote, with their place in the <c>.razor</c> file.</summary>
-    public static void Mutate(SyntaxNode node, RazorDocument razor, List<(MutationCandidate Candidate, TextSpan Span)> output)
+    public void Mutate(SyntaxNode node, RazorDocument razor, List<(MutationCandidate Candidate, TextSpan Span)> output)
     {
         switch (node)
         {
@@ -84,6 +83,6 @@ internal sealed class RazorMarkupMutator : IMutator
         RenderCallKind.Key => s_key,
         RenderCallKind.Reference => s_reference,
         RenderCallKind.RenderMode => s_renderMode,
-        _ => null, // a bind handler is not removed (bind-one-way changes it), and the rest is plumbing
+        _ => null, // a bind handler is not removed (bind-one-way changes it), and the rest is plumbing or a tag
     };
 }

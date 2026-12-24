@@ -212,12 +212,13 @@ public sealed class DashboardApiTests
 
         string project = await dashboard.Client.GetStringAsync("/projects/github.com%2Facme%2Fapp", Token);
         Assert.Contains("<svg class=\"chart\"", project, StringComparison.Ordinal);
-        Assert.Contains("/api/badges/github.com%2Facme%2Fapp/main", project, StringComparison.Ordinal);
+        Assert.Contains("api/badges/github.com%2Facme%2Fapp/main", project, StringComparison.Ordinal);
 
-        string report = await dashboard.Client.GetStringAsync("/reports/github.com%2Facme%2Fapp/main", Token);
+        string page = await dashboard.Client.GetStringAsync("/reports/github.com%2Facme%2Fapp/main", Token);
+        Assert.Contains("src=\"report-html/github.com%2Facme%2Fapp/main\"", page, StringComparison.Ordinal);
+        string report = await dashboard.Client.GetStringAsync("/report-html/github.com%2Facme%2Fapp/main", Token);
         Assert.Contains("Mutation report", report, StringComparison.Ordinal);
         Assert.Contains("int Add(int a, int b) =&gt; a + b;", report, StringComparison.Ordinal);
-        Assert.Contains("nav class=\"mdash\"", report, StringComparison.Ordinal);
 
         using HttpResponseMessage missing = await dashboard.Client.GetAsync("/reports/github.com%2Facme%2Fapp/nope", Token);
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);

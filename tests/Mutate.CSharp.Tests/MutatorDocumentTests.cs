@@ -96,6 +96,15 @@ public sealed partial class MutatorDocumentTests
     }
 
     [Fact]
+    public async Task The_document_lists_every_webassembly_mutator()
+    {
+        IReadOnlyList<Listed> all = await ListAsync("wasm");
+
+        await CheckAsync("wasm", Table(all, profiles: false));
+        Assert.Contains($"| WebAssembly | {all.Count} | - |", await File.ReadAllTextAsync(s_document, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_document_names_every_csharp_mutator_fsharp_does_not_have()
     {
         HashSet<string> fsharp = [.. (await ListAsync("fsharp")).Select(m => m.Id)];

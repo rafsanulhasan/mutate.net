@@ -250,6 +250,7 @@ Function ChooseComponents
   ${OrIf} ${ListHas} ",java,"
   ${OrIf} ${ListHas} ",cpp,"
   ${OrIf} ${ListHas} ",php,"
+  ${OrIf} ${ListHas} ",wasm,"
     StrCpy $AnyLanguage 1
   ${EndIf}
   !define ACTION Choose

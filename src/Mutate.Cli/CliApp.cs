@@ -13,6 +13,7 @@ using MutateNet.Php;
 using MutateNet.Python;
 using MutateNet.Rust;
 using MutateNet.Tree;
+using MutateNet.Wasm;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
@@ -168,6 +169,11 @@ public static class CliApp
                                         build.gradle, build.gradle.kts, composer.json, package.json, Cargo.toml, go.mod,
                                         pyproject.toml or CMakeLists.txt (default: the current folder's, in that order;
                                         a .sln or .slnx runs the whole solution).
+              --wasm <file>             Mutate this compiled WebAssembly module (.wasm, built with debug information)
+                                        instead of sources, and run the tests in it: a WASI program of Rust tests, or
+                                        any that exits with 0 when it passes. --project names the folder with the
+                                        sources (default: the current one). A glob takes the newest build of
+                                        each module: "target/wasm32-wasip1/**/*.wasm". Repeatable. See docs/wasm.md.
               --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
                                         run each one's test projects and write one report (default: the current
                                         folder's only solution when it has no single project).
@@ -246,6 +252,7 @@ public static class CliApp
               --timeout-ms <ms>         plus this many milliseconds (default: 5000). C#: a run whose tests keep
                                         finishing is slow, not stuck, and gets up to three times the limit.
                                         With FsCheck or CsCheck tests that use threads or time code: 30000.
+                                        With Playwright tests: 45000.
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
                                         often as in the coverage pass (at least 1000 times) is a HitLimit at
                                         once, without waiting for the time limit (default: 100; 0: off).
@@ -263,6 +270,10 @@ public static class CliApp
               --property-seed <n>       C#: the seed FsCheck and CsCheck tests generate their inputs from, the same
                                         in every run (default: 0), so that verdicts repeat. random leaves them
                                         random. A test that sets its own seed keeps it.
+              --playwright-timeout-ms <ms>
+                                        C#, F#: how long Playwright waits by default for an element or a page
+                                        (default: 5000; 0: its own 30000), so that a killed mutant does not take
+                                        half a minute. A time the tests set themselves still applies.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -311,9 +322,15 @@ public static class CliApp
               --dashboard-version <v>   The branch, tag or commit (default: from CI variables or the git branch).
               --dashboard-module <m>    A module name, for one report per project in a repository.
                                         The upload key is read from {DashboardReporter.ApiKeyVariable}.
+              --dashboard-live          Show the run on the dashboard while it goes on, over SignalR, and upload the
+                                        report at the end (dashboard.live in mutate.json, or {DashboardReporter.LiveVariable}=1).
+                                        Off by default; --no-dashboard-live turns it off when the config turns it on.
+              --dashboard-live-transport <name>
+                                        auto (default: WebSocket, else HTTP), websocket or http.
 
         Options for list-mutators:
-              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), php, rust, go or python.
+              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), php, rust, go, python or
+                                        wasm.
               --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
               --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
@@ -350,7 +367,7 @@ public static class CliApp
         string? language = commandLine.Value("--language");
         if (InstalledComponents.ForLanguage(language) is not { } component)
         {
-            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, php, rust, go or python.");
+            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, php, rust, go, python or wasm.");
             return UsageError;
         }
 
@@ -364,7 +381,7 @@ public static class CliApp
         try
         {
             string? jsEngine = commandLine.Value("--js-engine")?.ToLowerInvariant();
-            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory).Mutators;
+            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, []).Mutators;
         }
         catch (InvalidOperationException ex)
         {
@@ -418,7 +435,7 @@ public static class CliApp
     }
 
     /// <summary>The language module of a component; throws <see cref="InvalidOperationException"/> when its tools are missing.</summary>
-    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory) => component switch
+    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> wasmModules) => component switch
     {
         "js" => new JavaScriptLanguageModule(host.Node(jsEngine)) { Checker = checker },
         "rust" => new RustLanguageModule(host.Rust()),
@@ -427,6 +444,7 @@ public static class CliApp
         "cpp" => new CppLanguageModule(host.Cpp()) { Variables = dotnet.Properties },
         "php" => new PhpLanguageModule(host.Php()),
         "python" => new PythonLanguageModule(host.Python(projectDirectory)),
+        "wasm" => new WasmLanguageModule(host.Wasm(), wasmModules),
         "fsharp" => host.FSharp(dotnet),
         _ => host.CSharp(dotnet),
     };
@@ -598,6 +616,16 @@ public static class CliApp
             run.Completion.MarkIncomplete("cancelled");
             code = Incomplete;
         }
+        catch when (run.Live is not null)
+        {
+            await run.Live.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        if (run.Live is not null)
+        {
+            await run.Live.EndAsync(code).ConfigureAwait(false);
+        }
 
         if (run.Format == OutputFormat.Json)
         {
@@ -674,9 +702,30 @@ public static class CliApp
         string baseDirectory = strykerBase
             ?? (configFile is null ? here : Path.GetDirectoryName(configFile)!);
 
+        IReadOnlyList<string> wasmModules = [];
+        string[] wasmPaths = commandLine.Values("--wasm") is { Count: > 0 } wasmGiven
+            ? [.. wasmGiven.Select(host.FullPath)]
+            : commandLine.Value("--solution") is null ? [.. config.Wasm.Select(w => Path.GetFullPath(Path.Combine(baseDirectory, w)))] : [];
+        if (wasmPaths.Length > 0)
+        {
+            if (commandLine.Value("--solution") is not null)
+            {
+                error.WriteLine("Give --wasm or --solution, not both.");
+                return UsageError;
+            }
+
+            if (wasmPaths.FirstOrDefault(p => WasmModules.Find(p).Count == 0) is { } missingModule)
+            {
+                error.WriteLine($"WebAssembly module not found: {missingModule}");
+                return UsageError;
+            }
+
+            wasmModules = [.. wasmPaths.SelectMany(WasmModules.Find).Distinct(StringComparer.Ordinal)];
+        }
+
         // A solution run: --solution, "solution" in the config, --project naming a solution, or nothing given and the
         // current folder holding one solution and no single project.
-        if (FindSolution(commandLine, config, baseDirectory, here) is { } solution)
+        if (wasmModules.Count == 0 && FindSolution(commandLine, config, baseDirectory, here) is { } solution)
         {
             if (!File.Exists(solution))
             {
@@ -706,26 +755,34 @@ public static class CliApp
                 return Failure;
             }
 
+            steps.Live = run.Live = await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(solution)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
             return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configFile, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host }, cancellationToken).ConfigureAwait(false);
         }
 
         string? project = commandLine.Value("--project") is { } p ? host.FullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
+            : wasmModules.Count > 0 ? here
             : FindProject(here);
         if (project is not null && Directory.Exists(project))
         {
-            project = FindProject(project);
+            // Modules need no project file, only the folder of their sources.
+            project = FindProject(project) ?? (wasmModules.Count > 0 ? Path.Combine(project, Path.GetFileName(wasmModules[0])) : null);
+        }
+        else if (project is not null && !File.Exists(project))
+        {
+            error.WriteLine($"Project not found: {project}");
+            return UsageError;
         }
 
-        if (project is null || !File.Exists(project))
+        if (project is null)
         {
-            error.WriteLine(project is null ? "No project given and none found. Use --project <path> or --solution <path>." : $"Project not found: {project}");
+            error.WriteLine("No project given and none found. Use --project <path> or --solution <path>.");
             return UsageError;
         }
 
         // Started from a test project's folder, as Stryker.NET expects: mutate the project it references and run it.
         string? impliedTestProject = null;
-        if (IsDotnet(project) && TestProjects.IsTestProject(project))
+        if (wasmModules.Count == 0 && IsDotnet(project) && TestProjects.IsTestProject(project))
         {
             IReadOnlyList<string> referenced = TestProjects.References(project);
             if (referenced.Count != 1)
@@ -739,13 +796,13 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project), host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || wasmModules.Count > 0, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
         }
 
-        string component = InstalledComponents.ForProject(project);
+        string component = wasmModules.Count > 0 ? "wasm" : InstalledComponents.ForProject(project);
         if (host.Components.MissingMessage(component) is { } missingComponent)
         {
             error.WriteLine(missingComponent);
@@ -756,6 +813,7 @@ public static class CliApp
         run.Thresholds = runOptions.Thresholds;
         string outputDirectory = runOptions.OutputDirectory;
         MutationFilter filter = runOptions.Filter;
+        bool browserTests = false;
         Dictionary<string, string> properties = runOptions.Properties;
         string[] reporters = runOptions.Reporters;
         MutationThresholds thresholds = runOptions.Thresholds;
@@ -824,6 +882,8 @@ public static class CliApp
             steps.Line("note: --test-filter applies to C#, F#, Java, C, C++ and PHP projects only; this project runs all its tests.");
         }
 
+        steps.Live = run.Live = await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
+
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
         var testApplications = new List<string>();
         if (runTests && dotnet)
@@ -849,7 +909,11 @@ public static class CliApp
 
             if (component == "csharp")
             {
-                filter = IncludeTestLibraryMutators(filter, testProjects, steps);
+                (filter, browserTests) = IncludeTestLibraryMutators(filter, testProjects, steps);
+            }
+            else if (component == "fsharp")
+            {
+                browserTests = TestLibraryMutators.HasBrowserTests(TestLibraryMutators.Detect(testProjects)); // F# has no mutators for them
             }
 
             foreach (string testProject in testProjects)
@@ -885,7 +949,8 @@ public static class CliApp
                 new DotnetModuleOptions(properties, UseInputsCache: !commandLine.Has("--no-cache"), ilMode),
                 jsEngine,
                 checker == "none" ? null : checker,
-                Path.GetDirectoryName(project)!);
+                Path.GetDirectoryName(project)!,
+                wasmModules);
         }
         catch (InvalidOperationException ex)
         {
@@ -934,6 +999,7 @@ public static class CliApp
             steps.Line(architectureLine);
         }
 
+        steps.Live?.Mutants(result.Mutants);
         SchedulerResult? testing = null;
         string cachePath = Path.Combine(outputDirectory, "mutate-cache.json");
         string? incrementalPath = ResolveIncrementalFile(commandLine, config, baseDirectory, host);
@@ -968,7 +1034,7 @@ public static class CliApp
             }
 
             ResultCache? cache = await LoadResultCacheAsync(commandLine, cachePath, incrementalPath, force, result.Mutants, projectDirectory, steps, host, cancellationToken).ConfigureAwait(false);
-            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component);
+            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests);
 
             try
             {
@@ -1022,7 +1088,15 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, TestLibraryMutators.HasThreadedTests(filter), architecture, steps, host),
+                    WasmLanguageModule wm => [host.WasmRunner(new WasmTestRunnerOptions
+                    {
+                        Engine = wm.Engine,
+                        Modules = wm.Modules,
+                        MutatedModules = wm.MutatedModules,
+                        ProjectDirectory = projectDirectory,
+                        Concurrency = Math.Max(schedulerOptions.Concurrency, schedulerOptions.MaxConcurrency ?? 1),
+                    })],
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, runOptions.PlaywrightTimeout, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1051,7 +1125,7 @@ public static class CliApp
                 error.WriteLine("Fix the failing tests first: a mutant can only be judged against a passing test suite.");
                 return Failure;
             }
-            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException or TreeRunFailedException)
+            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException or TreeRunFailedException or WasmRunFailedException)
             {
                 error.WriteLine(ex.Message);
                 return Failure;
@@ -1175,13 +1249,26 @@ public static class CliApp
         long? PropertySeed = PropertyTestInputs.DefaultSeed,
         TestFilter? ArchitectureTests = null)
     {
+        /// <summary>How the run is shown live on the dashboard; null when it is not.</summary>
+        internal LiveTransport? Live { get; init; }
+
         /// <summary>
         /// <see cref="SchedulerOptions.TimeoutBase"/>, or 30 seconds when the tests start threads of their own
         /// (CsCheck's SampleParallel) or measure time (Faster) and the user set no limit: with a test host on every
-        /// core, such a test takes several times as long as in the coverage pass.
+        /// core, such a test takes several times as long as in the coverage pass. A test that drives a browser fails
+        /// only once Playwright has waited, so it gets longer than that.
         /// </summary>
-        internal TimeSpan TimeoutBase(bool threadedTests) =>
-            threadedTests && !TimeoutGiven ? s_threadedTimeoutBase : Scheduler.TimeoutBase;
+        internal TimeSpan TimeoutBase(bool threadedTests, bool browserTests = false)
+        {
+            if (TimeoutGiven || (!threadedTests && !browserTests))
+            {
+                return Scheduler.TimeoutBase;
+            }
+
+            // At least 45 s, because a version of Playwright that is not known keeps its own 30.
+            return !browserTests ? s_threadedTimeoutBase
+                : TimeSpan.FromSeconds(Math.Max(45, (PlaywrightTimeout?.TotalSeconds ?? 30) + 15));
+        }
 
         /// <summary>The scheduler's options, with what a run learned since they were read.</summary>
         /// <param name="threadedTests">See <see cref="TimeoutBase"/>.</param>
@@ -1190,21 +1277,24 @@ public static class CliApp
         /// <param name="since">The git ref of <c>--since</c>.</param>
         /// <param name="completion">Where a run cut short is marked.</param>
         /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it.</param>
-        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string component) => new()
+        /// <param name="browserTests">See <see cref="TimeoutBase"/>.</param>
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string component, bool browserTests = false) => new()
         {
             Concurrency = Scheduler.Concurrency,
             TimeoutFactor = Scheduler.TimeoutFactor,
-            TimeoutBase = TimeoutBase(threadedTests),
+            TimeoutBase = TimeoutBase(threadedTests, browserTests),
             HitLimitFactor = Scheduler.HitLimitFactor,
             LoopDetection = Scheduler.LoopDetection,
             MaxMutants = Scheduler.MaxMutants,
             TimeBudget = Scheduler.TimeBudget,
             IgnoreStatic = Scheduler.IgnoreStatic,
             ConfirmKills = Scheduler.ConfirmKills,
-            MaxTestStages = Scheduler.MaxTestStages,
+            // The WebAssembly runner runs one test at a time and stops at the first that fails.
+            MaxTestStages = component == "wasm" ? 1 : Scheduler.MaxTestStages,
             Timings = Scheduler.Timings,
-            MaxConcurrency = component == "js" && Scheduler.MaxConcurrency is { } most
-                // A warm Node.js process or browser takes a core and up to a gigabyte: no more than one per core.
+            MaxConcurrency = component is "js" or "wasm" && Scheduler.MaxConcurrency is { } most
+                // A warm Node.js process or browser takes a core and up to a gigabyte, and WebAssembly tests never
+                // wait: no more than one per core.
                 ? Math.Min(most, Environment.ProcessorCount)
                 : Scheduler.MaxConcurrency,
             // .NET's coverage pass runs on every host and tells how busy they are; the others' runs in one process.
@@ -1214,6 +1304,9 @@ public static class CliApp
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
             Completion = completion,
         };
+
+        /// <summary>How long Playwright waits by default in the tests; null leaves its own 30 seconds.</summary>
+        internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
 
         /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
         internal bool TimeoutGiven { get; init; }
@@ -1333,6 +1426,17 @@ public static class CliApp
             reporters = host.Components.DefaultReporters;
         }
 
+        if (!TryParseLive(commandLine, config, host, out LiveTransport? live, out error))
+        {
+            return null;
+        }
+
+        if (live is not null && !reporters.Contains("dashboard"))
+        {
+            // The live view ends with a link to the finished report.
+            reporters = [.. reporters, "dashboard"];
+        }
+
         if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "toon" or "pdf" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
         {
             error = $"Unknown reporter '{unknownReporter}'. Use json, html, markdown, stryker, toon, pdf, github or dashboard.";
@@ -1369,6 +1473,13 @@ public static class CliApp
                 error = $"--property-seed (\"propertySeed\") must be a whole number or random, got '{seedText}'.";
                 return null;
             }
+        }
+
+        int playwrightTimeout = ParseInt(commandLine.Value("--playwright-timeout-ms")) ?? config.PlaywrightTimeoutMs ?? (int)PlaywrightTimeouts.DefaultTimeout.TotalMilliseconds;
+        if (playwrightTimeout < 0)
+        {
+            error = "--playwright-timeout-ms (\"playwrightTimeoutMs\") must be at least 0.";
+            return null;
         }
 
         TestFilter? architectureTests = null;
@@ -1451,26 +1562,100 @@ public static class CliApp
 
         return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed, architectureTests)
         {
+            PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
+            Live = live,
         };
     }
 
+    // The command line wins over mutate.json, and that over the environment variable.
+    private static bool TryParseLive(CommandLine commandLine, MutateConfig config, CliHost host, out LiveTransport? live, out string? error)
+    {
+        live = null;
+        error = null;
+        string name = (commandLine.Value("--dashboard-live-transport") ?? config.Dashboard?.LiveTransport ?? "auto").ToLowerInvariant();
+        LiveTransport? transport = name switch
+        {
+            "auto" or "signalr" => LiveTransport.Auto,
+            "websocket" => LiveTransport.WebSocket,
+            "http" => LiveTransport.Http,
+            _ => null,
+        };
+        if (transport is null)
+        {
+            error = $"Unknown live transport '{name}'. Use auto, websocket or http.";
+            return false;
+        }
+
+        bool on = !commandLine.Has("--no-dashboard-live")
+            && (commandLine.Has("--dashboard-live")
+                || (config.Dashboard?.Live ?? host.Variable(DashboardReporter.LiveVariable)?.Trim().ToLowerInvariant() is "1" or "true"));
+        live = on ? transport : null;
+        return true;
+    }
+
+    /// <summary>Starts to show the run on the dashboard, or returns null when that is off or something for it is missing.</summary>
+    private static async Task<LiveReporter?> StartLiveAsync(LiveTransport? transport, CommandLine commandLine, MutateConfig config, string directory, DateTimeOffset startedAt, TextWriter error, CliHost host, CancellationToken cancellationToken)
+    {
+        if (transport is not { } how)
+        {
+            return null;
+        }
+
+        DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+        (DashboardTarget? target, _) = await DashboardReporter.ResolveAsync(
+            commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
+            commandLine.Value("--dashboard-project") ?? dashboard.Project,
+            commandLine.Value("--dashboard-version") ?? dashboard.Version,
+            commandLine.Value("--dashboard-module") ?? dashboard.Module,
+            host.Variable, DashboardReporter.GitIn(directory), cancellationToken).ConfigureAwait(false);
+        string? apiKey = host.Variable(DashboardReporter.ApiKeyVariable);
+        if (target is null || string.IsNullOrWhiteSpace(apiKey))
+        {
+            // The upload at the end says what is missing.
+            return null;
+        }
+
+        return new LiveReporter(
+            new LiveRunStart(Guid.NewGuid().ToString("N"), target.Project, target.Version, target.Module, Version, startedAt),
+            host.LiveConnection(target.BaseUrl, apiKey.Trim(), how),
+            message => error.WriteLine($"warning: {message}"),
+            TimeSpan.FromMilliseconds(250));
+    }
+
     /// <summary>
-    /// <paramref name="filter"/> with the mutators written for the FsCheck and CsCheck tests in
-    /// <paramref name="testProjects"/>, and a line that says so.
+    /// <paramref name="filter"/> with the mutators written for the FsCheck, CsCheck and Playwright tests in
+    /// <paramref name="testProjects"/>, a line that says so for each group, and whether some of the tests drive a browser.
     /// </summary>
-    internal static MutationFilter IncludeTestLibraryMutators(MutationFilter filter, IEnumerable<string> testProjects, StepReporter steps)
+    internal static (MutationFilter Filter, bool BrowserTests) IncludeTestLibraryMutators(MutationFilter filter, IEnumerable<string> testProjects, StepReporter steps)
     {
         IReadOnlyList<TestLibraryMatch> matches = TestLibraryMutators.Detect(testProjects);
         MutationFilter extended = TestLibraryMutators.Include(filter, matches);
         if (!ReferenceEquals(extended, filter))
         {
-            string[] kinds = [.. matches.SelectMany(m => m.Patterns).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(p => p.Split('.')[1])];
-            steps.Line($"{string.Join(" and ", matches.Select(m => m.Library))} tests found: added the property.* mutators for {string.Join(", ", kinds)} (--exclude-mutator property.* turns them off).");
+            foreach (IGrouping<string, (string Library, string Pattern)> group in matches.SelectMany(m => m.Patterns.Select(p => (m.Library, Pattern: p))).GroupBy(m => m.Pattern.Split('.')[0]))
+            {
+                string[] kinds = [.. group.Select(m => m.Pattern.Split('.')[1]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+                steps.Line($"{string.Join(" and ", group.Select(m => m.Library).Distinct())} tests found: added the {group.Key}.* mutators for {string.Join(", ", kinds)} (--exclude-mutator {group.Key}.* turns them off).");
+            }
         }
 
-        return extended;
+        return (extended, TestLibraryMutators.HasBrowserTests(matches));
     }
+
+    /// <summary>Says how long a test project's Playwright tests wait.</summary>
+    internal static Action<PlaywrightTimeoutsResult> PlaywrightTimeoutPrinter(StepReporter steps, string testApplication, TimeSpan? timeout) => result =>
+    {
+        string name = Path.GetFileNameWithoutExtension(testApplication);
+        if (result == PlaywrightTimeoutsResult.Shortened)
+        {
+            steps.Detail(string.Create(CultureInfo.InvariantCulture, $"{name}: Playwright waits {timeout!.Value.TotalSeconds} s by default (--playwright-timeout-ms)"));
+        }
+        else
+        {
+            steps.Line($"note: this version of Playwright in {name} is not known, so it waits 30 s by default and killed mutants can take that long.");
+        }
+    };
 
     /// <summary>Says what became of the random inputs of a test project's FsCheck and CsCheck tests.</summary>
     internal static Action<PropertyTestInputsResult> PropertyInputsPrinter(StepReporter steps, string testApplication, long? seed) => result =>
@@ -1724,7 +1909,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, bool threadedTests, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, TimeSpan? playwrightTimeout, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -1745,7 +1930,9 @@ public static class CliApp
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
                 PropertySeed = propertySeed,
-                HitCountsVary = threadedTests,
+                HitCountsVary = hitCountsVary,
+                PlaywrightTimeout = playwrightTimeout,
+                PlaywrightTimeoutSet = PlaywrightTimeoutPrinter(steps, testApplications[i], playwrightTimeout),
                 PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),
                 LeaveOut = architecture.For(testApplications[i]),
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter, host.Time),
@@ -1792,7 +1979,12 @@ public static class CliApp
     {
         await using var runner = new CompositeTestRunner(runners);
         int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
-        var progress = new SyncProgress<SchedulerProgress>(MutantProgressPrinter(steps, options.Concurrency, time));
+        Action<SchedulerProgress> print = MutantProgressPrinter(steps, options.Concurrency, time);
+        var progress = new SyncProgress<SchedulerProgress>(p =>
+        {
+            print(p);
+            steps.Live?.Report(p);
+        });
 
         // The first heartbeat lines before any "tested" line are the baseline and coverage run.
         return await steps.StepAsync(

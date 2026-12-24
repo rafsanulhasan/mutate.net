@@ -38,7 +38,8 @@ dotnet mutate --mutator-profile all --exclude-mutator constant.*
 - A Stryker.NET config's `mutation-level` becomes `"mutationLevel"` (below).
 
 The `property.*` mutators belong to no profile or level: FsCheck and CsCheck tests turn them on, or
-`--include-mutator`. See [property-testing.md](property-testing.md).
+`--include-mutator`. See [property-testing.md](property-testing.md). The same goes for `playwright.page.*` and
+`playwright.server.*` and Playwright tests ([playwright.md](playwright.md)); `playwright.api.*` is in the default profile.
 
 Profiles and levels apply to C# and F#. The JavaScript, Rust, Go and Python engines ignore them
 (`list-mutators --language <name>` still prints a profile and a level for each of their ids).
@@ -97,7 +98,7 @@ string-method and collection-expression mutators. Note that Stryker.NET's own de
 | `blazor.remove-markup`, `blazor.remove-static-attribute`, `blazor.remove-key`, `blazor.remove-render-mode` | strong | Removes static text or elements, a plain HTML attribute, `@key` or `@rendermode` from a `.razor` file. See [blazor.md](blazor.md). |
 
 F# has these mutators too, in its own syntax (`<>` for `!=`, a `match` arm, `{ x with A = 1 }`, `raise (XException m)`
-and `invalidArg`). It lacks the `arch.*` and `blazor.*` ones, `switch.remove-section` (F# has one `match`), and
+and `invalidArg`). It lacks the `arch.*`, `blazor.*` and `playwright.*` ones, `switch.remove-section` (F# has one `match`), and
 `constant.zero-to-one` and `constant.to-zero`, which it has as `number.zero-to-one` and `number.to-zero` in the default
 profile.
 [mutators.md](mutators.md) lists both languages' mutators in full.

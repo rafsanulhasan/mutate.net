@@ -70,6 +70,7 @@ internal sealed class InstalledComponents(string directory)
         ["java"] = "Java support",
         ["cpp"] = "C and C++ support",
         ["php"] = "PHP support",
+        ["wasm"] = "WebAssembly support",
         ["reporter-html"] = "HTML reporter",
         ["reporter-markdown"] = "Markdown reporter",
         ["reporter-pdf"] = "PDF reporter",
@@ -113,6 +114,7 @@ internal sealed class InstalledComponents(string directory)
         "java" => "java",
         "cpp" or "c++" or "cxx" or "c" => "cpp",
         "php" => "php",
+        "wasm" or "webassembly" => "wasm",
         _ => null,
     };
 

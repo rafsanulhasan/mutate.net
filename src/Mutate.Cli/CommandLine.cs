@@ -19,6 +19,7 @@ internal sealed class CommandLine
     private static readonly Dictionary<string, string> s_valueOptions = new(StringComparer.Ordinal)
     {
         ["--project"] = "--project", ["-p"] = "--project",
+        ["--wasm"] = "--wasm",
         ["--solution"] = "--solution",
         ["--project-filter"] = "--project-filter",
         ["--output"] = "--output", ["-o"] = "--output",
@@ -43,6 +44,7 @@ internal sealed class CommandLine
         ["--test-stages"] = "--test-stages",
         ["--since"] = "--since",
         ["--property-seed"] = "--property-seed",
+        ["--playwright-timeout-ms"] = "--playwright-timeout-ms",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
         ["--architecture-tests"] = "--architecture-tests",
         ["--incremental-file"] = "--incremental-file",
@@ -66,6 +68,7 @@ internal sealed class CommandLine
         ["--dashboard-project"] = "--dashboard-project",
         ["--dashboard-version"] = "--dashboard-version",
         ["--dashboard-module"] = "--dashboard-module",
+        ["--dashboard-live-transport"] = "--dashboard-live-transport",
         ["--format"] = "--format",
         ["--report"] = "--report",
         ["--file"] = "--file",
@@ -93,6 +96,8 @@ internal sealed class CommandLine
         ["--fail-on-survivors"] = "--fail-on-survivors",
         ["--ts-checker"] = "--ts-checker",
         ["--dry-run"] = "--dry-run",
+        ["--dashboard-live"] = "--dashboard-live",
+        ["--no-dashboard-live"] = "--no-dashboard-live",
     };
 
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "report", "help" };

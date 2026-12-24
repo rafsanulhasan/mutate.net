@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
 using MutateNet.CSharp.Mutators.Blazor;
+using MutateNet.CSharp.Mutators.Playwright;
 using MutateNet.CSharp.Mutators.Property;
 using MutateNet.CSharp.Mutators.Strong;
 
@@ -89,6 +90,11 @@ internal sealed class MutatorCatalog
         // Blazor components: C# in any file, then the markup of .razor files.
         new ComponentMutator(),
         new RazorMarkupMutator(),
+
+        // Code that uses Playwright, then what its tests see of an app: on when the test projects use it (TestLibraryMutators).
+        new PlaywrightApiMutator(),
+        new ServerMutator(),
+        new PageMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

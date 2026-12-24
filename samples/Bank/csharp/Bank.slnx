@@ -16,6 +16,7 @@
     <Project Path="tests/Bank.Domain.TUnit.Tests/Bank.Domain.TUnit.Tests.csproj" />
     <Project Path="tests/Bank.Domain.XunitV3.Tests/Bank.Domain.XunitV3.Tests.csproj" />
     <Project Path="tests/Bank.Operations.Tests/Bank.Operations.Tests.csproj" />
+    <Project Path="tests/Bank.PlaywrightTests/Bank.PlaywrightTests.csproj" />
   </Folder>
   <Folder Name="/tests/VSTest/">
     <Project Path="tests/VSTest/Bank.Domain.NUnit.Tests/Bank.Domain.NUnit.Tests.csproj" />

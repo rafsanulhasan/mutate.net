@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Wasm</RootNamespace>
+    <Description>WebAssembly module of mutate.net: drives the mutate-wasm-core engine, which places the mutants in compiled modules and runs their tests in an embedded runtime.</Description>
+    <WasmCoreDirectory>$(MSBuildThisFileDirectory)..\..\rust\mutate-wasm-core\</WasmCoreDirectory>
+    <WasmCoreName Condition="$([MSBuild]::IsOSPlatform('Windows'))">mutate-wasm-core.exe</WasmCoreName>
+    <WasmCoreName Condition="'$(WasmCoreName)' == ''">mutate-wasm-core</WasmCoreName>
+    <WasmCoreBinary>$(WasmCoreDirectory)target\release\$(WasmCoreName)</WasmCoreBinary>
+    <Cargo Condition="Exists('$(UserProfile)\.cargo\bin\cargo.exe')">$(UserProfile)\.cargo\bin\cargo.exe</Cargo>
+    <Cargo Condition="'$(Cargo)' == '' and Exists('$(HOME)/.cargo/bin/cargo')">$(HOME)/.cargo/bin/cargo</Cargo>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Wasm.Tests" />
+  </ItemGroup>
+
+  <!--
+    The engine (rust/mutate-wasm-core) ships as wasm/native/<rid>/mutate-wasm-core for the platform it was built
+    on. Without cargo the build goes on, and only WebAssembly runs miss it.
+  -->
+  <ItemGroup>
+    <WasmCoreSource Include="$(WasmCoreDirectory)src\*.rs;$(WasmCoreDirectory)Cargo.toml;$(WasmCoreDirectory)Cargo.lock" />
+  </ItemGroup>
+  <Target Name="BuildWasmCore"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(Cargo)' != '' and Exists('$(WasmCoreDirectory)Cargo.toml')"
+          Inputs="@(WasmCoreSource)"
+          Outputs="$(WasmCoreBinary)">
+    <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="$(WasmCoreDirectory)" />
+    <Touch Files="$(WasmCoreBinary)" />
+  </Target>
+  <Target Name="IncludeWasmCore" BeforeTargets="AssignTargetPaths" Condition="'$(MutateNativeRoot)' == ''" AfterTargets="BuildWasmCore">
+    <ItemGroup>
+      <None Include="$(WasmCoreBinary)" Condition="Exists('$(WasmCoreBinary)')"
+            Link="wasm\native\$(NETCoreSdkRuntimeIdentifier)\$(WasmCoreName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>

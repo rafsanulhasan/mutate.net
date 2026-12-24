@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MutateNet.Core;
 
@@ -37,7 +38,10 @@ internal sealed class TestDashboard : IAsyncDisposable
     /// <summary>The database file, to look into or fill directly.</summary>
     public string Database => Path.Combine(_directory, "dashboard.db");
 
-    public static async Task<TestDashboard> StartAsync(bool withKeys = true, params (string Name, string Value)[] options)
+    public static Task<TestDashboard> StartAsync(bool withKeys = true, params (string Name, string Value)[] options) => StartAsync(withKeys, null, options);
+
+    /// <summary>Starts it with other services than its own.</summary>
+    public static async Task<TestDashboard> StartAsync(bool withKeys, Action<WebApplicationBuilder>? configure, params (string Name, string Value)[] options)
     {
         string directory = Path.Combine(Path.GetTempPath(), "mutate-dashboard-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -62,6 +66,7 @@ internal sealed class TestDashboard : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(settings);
         var logged = new ConcurrentQueue<string>();
         builder.Logging.ClearProviders().AddProvider(new Recorder(logged));
+        configure?.Invoke(builder);
         WebApplication app = await DashboardApp.BuildAsync(builder);
         await app.StartAsync();
         return new TestDashboard(app, directory, logged);
@@ -76,6 +81,34 @@ internal sealed class TestDashboard : IAsyncDisposable
         using HttpResponseMessage response = await Client.SendAsync(request);
         response.EnsureSuccessStatusCode();
         return Encoding.UTF8.GetString(body);
+    }
+
+    /// <summary>Sends a request with a key and reads the answer to an action.</summary>
+    public async Task<ActionResult> ActAsync(HttpMethod method, string path, string? body = null, string key = GlobalKey)
+    {
+        using var request = new HttpRequestMessage(method, path) { Content = body is null ? null : new StringContent(body) };
+        request.Headers.Add(DashboardApp.ApiKeyHeader, key);
+        using HttpResponseMessage response = await Client.SendAsync(request);
+        ActionResult result = System.Text.Json.JsonSerializer.Deserialize(await response.Content.ReadAsStringAsync(), PagesJsonContext.Default.ActionResult)!;
+        Xunit.Assert.Equal((int)response.StatusCode, result.Status);
+        return result;
+    }
+
+    /// <summary>Waits until nothing goes on with an added project, and returns it.</summary>
+    public async Task<AddedProject> SettledAsync(string project)
+    {
+        IDashboardData data = App.Services.GetRequiredService<IDashboardData>();
+        for (int i = 0; i < 600; i++)
+        {
+            if ((await data.ProjectAsync(project, null)).Added is { Activity: null } added && (added.CheckedAt ?? added.RunAt) is not null)
+            {
+                return added;
+            }
+
+            await Task.Delay(50);
+        }
+
+        throw new TimeoutException($"{project} is still busy.");
     }
 
     /// <summary>The status and the text of an answer.</summary>

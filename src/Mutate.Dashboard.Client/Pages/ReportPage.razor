@@ -1,0 +1,53 @@
+@page "/reports/{*Path}"
+@inherits PageBase
+<PageTitle>@_path.Project @_path.Version</PageTitle>
+@if (Data is { } data)
+{
+    <nav class="crumbs">
+        <a href="">Projects</a> / <a href="@Links.Project(_path.Project)">@_path.Project</a> / <strong>@_path.Version</strong>
+        @if (data.Modules.Any(m => m.Length > 0))
+        {
+            <text> · modules: <a href="@Links.Report(_path.Project, _path.Version)" class="@(Module is null ? "on" : null)">all</a></text>
+            @foreach (string m in data.Modules.Where(m => m.Length > 0))
+            {
+                <text> <a href="@Links.Report(_path.Project, _path.Version, m)" class="@(m == Module ? "on" : null)">@m</a></text>
+            }
+        }
+        · uploaded @Links.Time(data.UploadedAt) · <a href="@Links.Json(_path.Project, _path.Version, Module)" target="_blank">JSON</a>
+        · <a href="@Links.ReportDocument(_path.Project, _path.Version, Module)" target="_blank">open on its own</a>
+    </nav>
+    <iframe class="report" title="Mutation report" src="@Links.ReportDocument(_path.Project, _path.Version, Module)"></iframe>
+}
+@code {
+    private ReportPath _path;
+
+    /// <summary>The project and version, decoded; the page reads the address itself.</summary>
+    [Parameter] public string? Path { get; set; }
+
+    /// <summary>The module, or null for all.</summary>
+    [SupplyParameterFromQuery] public string? Module { get; set; }
+
+    /// <summary>The page's data.</summary>
+    [PersistentState]
+    public ReportData? Data { get; set; }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!ReportPath.TryParse(Links.Rest(Address, "reports/"), out _path))
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        await base.OnParametersSetAsync();
+    }
+
+    protected override async Task LoadAsync()
+    {
+        Data = await Source.ReportAsync(_path.Project, _path.Version, Module);
+        if (Data is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+}

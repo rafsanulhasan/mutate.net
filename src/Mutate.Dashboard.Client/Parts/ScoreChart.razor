@@ -1,0 +1,74 @@
+@* An SVG line chart of the score over time, one line per module. *@
+@if (_points.Count == 0)
+{
+    <p class="empty">No scores to chart yet.</p>
+}
+else
+{
+    <svg class="chart" viewBox="0 0 @Width @Height" role="img" aria-label="Mutation score over time">
+        @foreach (int tick in (int[])[0, 25, 50, 75, 100])
+        {
+            <line class="grid" x1="@Left" x2="@(Width - Right)" y1="@N(Y(tick))" y2="@N(Y(tick))" />
+            @Label(Left - 6, Y(tick) + 4, "end", tick.ToString(CultureInfo.InvariantCulture))
+        }
+        <line class="threshold high" x1="@Left" x2="@(Width - Right)" y1="@N(Y(Dashboard.High))" y2="@N(Y(Dashboard.High))"><title>high threshold @N(Dashboard.High)</title></line>
+        <line class="threshold low" x1="@Left" x2="@(Width - Right)" y1="@N(Y(Dashboard.Low))" y2="@N(Y(Dashboard.Low))"><title>low threshold @N(Dashboard.Low)</title></line>
+        @Label(Left, Height - 8, "start", Links.Time(_points[0].UploadedAt))
+        @if (_last != _first)
+        {
+            @Label(Width - Right, Height - 8, "end", Links.Time(_points[^1].UploadedAt))
+        }
+        @foreach (var (module, color, line) in _series)
+        {
+            <polyline fill="none" stroke="@color" stroke-width="2" points="@string.Join(' ', line.Select(p => $"{N(X(p.UploadedAt))},{N(Y(p.Score!.Value))}"))" />
+            @foreach (ScorePoint p in line)
+            {
+                <circle cx="@N(X(p.UploadedAt))" cy="@N(Y(p.Score!.Value))" r="3.5" fill="@color"><title>@($"{Badge.Text(p.Score)} · {Links.Time(p.UploadedAt)} · {p.Killed} killed, {p.Survived} survived, {p.NoCoverage} no coverage of {p.Total} · not counted: {p.Timeout} timeouts, {p.HitLimit} hit limits, {p.CompileError} compile errors{(module.Length > 0 ? " · " + module : "")}")</title></circle>
+            }
+        }
+    </svg>
+    @if (_series.Count > 1)
+    {
+        <p class="legend">@foreach (var (module, color, _) in _series) { <span class="key"><i style="background:@color"></i>@(module.Length > 0 ? module : "(no module)")</span> }</p>
+    }
+}
+@code {
+    private const int Width = 760, Height = 240, Left = 40, Right = 16, Top = 12, Bottom = 28;
+    private static readonly string[] s_colors = ["#0969da", "#8250df", "#bf3989", "#1a7f37", "#9a6700", "#cf222e"];
+    private List<ScorePoint> _points = [];
+    private List<(string Module, string Color, List<ScorePoint> Line)> _series = [];
+    private long _first, _last;
+
+    [Parameter, EditorRequired] public IReadOnlyList<ScorePoint> History { get; set; } = [];
+    [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
+
+    protected override void OnParametersSet()
+    {
+        _points = [.. History.Where(p => p.Score is not null)];
+        _first = _points.Count == 0 ? 0 : _points.Min(p => p.UploadedAt.ToUnixTimeMilliseconds());
+        _last = _points.Count == 0 ? 0 : _points.Max(p => p.UploadedAt.ToUnixTimeMilliseconds());
+        _series = [.. _points.GroupBy(p => p.Module, StringComparer.Ordinal).Select((g, i) => (g.Key, s_colors[i % s_colors.Length], g.ToList()))];
+    }
+
+    private double X(DateTimeOffset time)
+    {
+        const double width = Width - Left - Right;
+        return _last == _first ? Left + (width / 2) : Left + (width * (time.ToUnixTimeMilliseconds() - _first) / (_last - _first));
+    }
+
+    private static double Y(double score) => Top + ((Height - Top - Bottom) * (100 - score) / 100);
+
+    private static string N(double number) => number.ToString("0.#", CultureInfo.InvariantCulture);
+
+    // Razor has a <text> of its own, so the SVG one is written by hand.
+    private static RenderFragment Label(double x, double y, string anchor, string text) => builder =>
+    {
+        builder.OpenElement(0, "text");
+        builder.AddAttribute(1, "class", "axis");
+        builder.AddAttribute(2, "x", N(x));
+        builder.AddAttribute(3, "y", N(y));
+        builder.AddAttribute(4, "text-anchor", anchor);
+        builder.AddContent(5, text);
+        builder.CloseElement();
+    };
+}

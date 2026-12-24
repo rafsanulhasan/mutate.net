@@ -19,8 +19,10 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 5](../release-plan.md#100-preview5) | Dashboard, IL mutation, incremental file, hit limit, solution-wide runs | done, released 2026-12-21 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
-| [Preview 8](#preview-8) | Java, C, C++ and PHP, Playwright.NET, projects and live runs in the dashboard, WASM | in progress |
-| [Preview 9](#preview-9) | Verdicts you can trust, and fitting into the tools people already use | proposed |
+| [Preview 8](#preview-8) | Java, C, C++ and PHP, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | in progress |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options and settings are frozen | planned |
+| [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
+| [1.0](#10) | The stable release | planned |
 
 ## Preview 7
 
@@ -39,32 +41,64 @@ Status: done. Released on 2026-12-24 as `1.0.0-preview7`. See [the release notes
 
 ## Preview 8
 
-Status: in progress. Nothing below is released yet.
+Status: in progress. Nothing below is released yet. The new languages and everything below source level are experimental.
 
 | Item | What it adds | Status |
 | --- | --- | --- |
 | Java, C, C++ and PHP | Four more languages on the same core and the same command. | in progress |
-| Playwright.NET mutators (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | in progress |
-| Projects in the dashboard | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | in progress |
-| Live runs in the dashboard | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | in progress |
-| Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | in progress |
-| Mutation at WASM level | Mutants placed in compiled WebAssembly. | in progress |
-| Mutation of bytecode or assembly, in every language | Being assessed first: whether it is feasible, and whether it makes runs faster. | to be decided |
-| Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md). | in progress |
+| [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
+| [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
+| [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
+| Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
+| [Mutation at WASM level](../wasm.md) | Mutants placed in compiled WebAssembly (Rust, C and C++), which runs its tests in a built-in runtime. | done |
+| Java bytecode mutation | Opt-in mutants in compiled Java, for generated code such as Lombok's. Comes after Java source support. | planned |
+| LLVM IR mutation | Opt-in mutants for clang and Rust builds, which also reach C++ templates and macros. | planned |
+| Machine code mutation | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. Linux on x64 comes first. | in progress |
+| .NET runs faster than Mutato | Cheaper test requests ([where the time goes](../performance.md#what-mutato-shows)), then the benchmarks and the comparison again. | in progress |
+| Sign-in to read the dashboard | Reports and live runs hold source code. Today reading them needs no key. | planned |
+| Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | planned |
+| `ConfigureAwait` out of the score | These mutants are shown apart, like timeouts: any test that reaches one kills it. | planned |
+| A place for feedback | Issue forms and GitHub Discussions, with a [call for testers](../../README.md#help-test-it) on macOS, on ARM64 and with real projects. | done, but Discussions are not switched on yet |
+| Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md#next-to-mutato-a-new-c-and-f-tool). | done |
 
 ## Preview 9
 
-Status: proposed. The list comes from reviews of preview 7 and is not approved yet, so items can still change, move or drop out.
+Status: planned. It proves what is there: no new features, only trust and speed.
 
-| # | Item | What it would add |
+| # | Item | What it adds |
 | ---: | --- | --- |
-| 1 | Bank score against Stryker.NET | An explanation, mutant by mutant, of why the two tools score the Bank sample differently. |
-| 2 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([today's limit](../incremental.md)). Rust verdicts are reused too. |
-| 3 | Hand-edit tests for every language | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. |
-| 4 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. |
+| 1 | Same verdicts after the .NET speed work | Proof that the faster runs of preview 8 judge every mutant as before. |
+| 2 | Bank score against Stryker.NET | An explanation, mutant by mutant, of why the two tools score the Bank sample differently. |
+| 3 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([today's limit](../incremental.md)). Rust verdicts are reused too. |
+| 4 | `.runsettings` | VSTest projects that depend on the file run as they do in `dotnet test`. |
 | 5 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. |
-| 6 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. |
-| 7 | SARIF and GitLab reports | Survivors in GitHub code scanning and GitLab Code Quality. |
-| 8 | Mutation Server Protocol | Mutants in editors such as VS Code. |
-| 9 | MCP server | Lets coding agents run mutate.net and read its results. |
-| 10 | `.runsettings` | VSTest projects that depend on the file run as they do in `dotnet test`. |
+| 6 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. |
+| 7 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. |
+| 8 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. |
+| 9 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. |
+
+Done when no known wrong verdict is left, and the score formula, the command line and `mutate.json` are frozen.
+
+## Preview 10
+
+Status: planned. A public beta: other people use mutate.net on their own projects.
+
+- Bugs are fixed for 1.0. New wishes go to 1.1.
+- SARIF and GitLab reports (survivors in GitHub code scanning and GitLab Code Quality) and an MCP server for coding agents, marked beta.
+- An experimental part that passes the same tests as the others loses the label. One that does not keeps it in 1.0.
+
+Done when no serious bug is open, and people outside the project have run it on macOS, on ARM64 and on real solutions.
+
+## 1.0
+
+Status: planned. First a release candidate, with fixes only.
+
+- Signed installers, or a clear statement that they are not signed.
+- Packages in winget, apt, Homebrew and npm.
+- CI passes on Windows, Linux and macOS.
+- From then on, a change to the score, the options or the settings needs a new major version.
+
+## After 1.0
+
+- 1.1: editor support through the Mutation Server Protocol, and the best wishes from preview 10.
+- Later: a separate worker for test runs started from the dashboard, if people use them.

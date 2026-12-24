@@ -20,6 +20,12 @@ public sealed class MutateConfig
     public string? Project { get; set; }
 
     /// <summary>
+    /// Compiled WebAssembly modules to mutate instead of the project's sources, relative to the config file. A glob
+    /// (<c>target/wasm32-wasip1/**/*.wasm</c>) takes the newest build of each module.
+    /// </summary>
+    public List<string> Wasm { get; set; } = [];
+
+    /// <summary>
     /// A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and
     /// write one report. Takes the place of <see cref="Project"/>.
     /// </summary>
@@ -172,6 +178,12 @@ public sealed class MutateConfig
     /// leave them random (<c>--property-seed</c>).
     /// </summary>
     public JsonElement? PropertySeed { get; set; }
+
+    /// <summary>
+    /// How long Playwright for .NET waits by default for an element or a page, in milliseconds (default 5000); 0 leaves
+    /// its own 30 seconds (<c>--playwright-timeout-ms</c>).
+    /// </summary>
+    public int? PlaywrightTimeoutMs { get; set; }
 
     /// <summary>
     /// C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain

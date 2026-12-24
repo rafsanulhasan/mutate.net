@@ -1,0 +1,20 @@
+@namespace MutateNet.Dashboard.Components
+@inject IHttpContextAccessor Http
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Mutation testing reports: scores, history and live runs of mutate.net">
+    <base href="@($"{Http.HttpContext?.Request.PathBase}/")">
+    <link rel="stylesheet" href="@Assets["app.css"]">
+    <link rel="icon" href="data:,">
+    <ImportMap />
+    <HeadOutlet @rendermode="InteractiveAuto" />
+</head>
+<body>
+    <Routes @rendermode="InteractiveAuto" />
+    <div id="blazor-error-ui">Something went wrong. <a href="" class="reload">Reload</a></div>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>
