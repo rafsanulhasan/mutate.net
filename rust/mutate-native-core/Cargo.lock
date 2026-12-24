@@ -191,6 +191,7 @@ dependencies = [
  "gimli",
  "globset",
  "serde",
+ "serde_json",
  "sha2",
 ]
 

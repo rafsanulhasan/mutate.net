@@ -1,0 +1,31 @@
+//! The mutators for LLVM IR.
+
+/// Every mutator id with a one-line description.
+pub const CATALOG: &[(&str, &str)] = &[
+    ("llvm.arith.add-to-sub", "+ to -"),
+    ("llvm.arith.sub-to-add", "- to +"),
+    ("llvm.arith.mul-to-div", "* to /"),
+    ("llvm.arith.div-to-mul", "/ to *"),
+    ("llvm.arith.rem-to-mul", "% to *"),
+    ("llvm.bitwise.and-to-or", "& to |"),
+    ("llvm.bitwise.or-to-and", "| to &"),
+    ("llvm.bitwise.xor-to-and", "^ to &"),
+    ("llvm.bitwise.shl-to-shr", "<< to >>"),
+    ("llvm.bitwise.shr-to-shl", ">> to <<"),
+    ("llvm.compare.eq-to-ne", "== to !="),
+    ("llvm.compare.ne-to-eq", "!= to =="),
+    ("llvm.compare.lt-to-le", "< to <= (the comparison's boundary)"),
+    ("llvm.compare.lt-to-ge", "< to >= (the comparison negated)"),
+    ("llvm.compare.le-to-lt", "<= to < (the comparison's boundary)"),
+    ("llvm.compare.le-to-gt", "<= to > (the comparison negated)"),
+    ("llvm.compare.gt-to-ge", "> to >= (the comparison's boundary)"),
+    ("llvm.compare.gt-to-le", "> to <= (the comparison negated)"),
+    ("llvm.compare.ge-to-gt", ">= to > (the comparison's boundary)"),
+    ("llvm.compare.ge-to-lt", ">= to < (the comparison negated)"),
+    ("llvm.unary.negate-removal", "-x to x"),
+    ("llvm.unary.not-removal", "!x to x"),
+    ("llvm.boolean.true-to-false", "true to false"),
+    ("llvm.boolean.false-to-true", "false to true"),
+    ("llvm.number.increment", "a number constant n to n + 1"),
+    ("llvm.call.remove-void", "remove a call of a function in the project that returns nothing"),
+];

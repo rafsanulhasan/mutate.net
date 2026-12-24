@@ -2,7 +2,7 @@
 //! changed in memory. Nothing is compiled or written.
 //!   mutate-native-core instrument --root <dir> --module <program>... [--out <dir>] [--mutate <glob>]... [--exclude-mutator <id>]...
 //!       JSON on stdout: { files, mutants, modules, warnings, statistics }. With --out, what serve needs is written there.
-//!   mutate-native-core serve --root <dir> --module <file written by instrument>... [--threads <n>]       see serve.rs
+//!   mutate-native-core serve --root <dir> --module <file written by instrument>... [--threads <n>]       see serve.rs of mutate-debug-core
 //!   mutate-native-core list-mutators
 
 mod analyze;
@@ -94,7 +94,7 @@ fn run(args: &[String]) -> Result<()> {
             let read = |path: &PathBuf| -> Result<serve::Plan> { Ok(serde_json::from_slice(&std::fs::read(path)?)?) };
             let plans = options.modules.iter().map(|m| read(m).with_context(|| m.display().to_string())).collect::<Result<_>>()?;
             let threads = options.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()));
-            serve::serve(serve::Runtime { plans, directory }, threads)?;
+            mutate_debug_core::serve::serve(serve::Runtime { plans, directory }, threads)?;
         }
         "list-mutators" => mutators::CATALOG.iter().for_each(|(id, description)| println!("{id}\t{description}")),
         other => bail!("Unknown command {other}. Use instrument, serve or list-mutators."),
