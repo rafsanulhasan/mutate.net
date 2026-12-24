@@ -546,6 +546,10 @@ public sealed class StrykerImportTests : IDisposable
         try
         {
             Assert.Equal("b/Shop.csproj", Import("\"project\": \"Shop\"").Config.Project);
+            Assert.False(CliApp.HasRazorFiles(_box.PathOf("b", "Shop.csproj")));
+            Assert.False(CliApp.HasRazorFiles(_box.PathOf("Shop.csproj")));
+            _box.Write("b/Cart.razor", "<p />");
+            Assert.True(CliApp.HasRazorFiles(_box.PathOf("b", "Shop.csproj")));
         }
         finally
         {
