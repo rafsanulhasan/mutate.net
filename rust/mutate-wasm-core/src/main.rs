@@ -2,7 +2,7 @@
 //! switch, and runs the modules' tests against them in an embedded runtime.
 //!   mutate-wasm-core instrument --root <dir> --module <file.wasm>... [--out <dir>] [--mutate <glob>]... [--exclude-mutator <id>]...
 //!       JSON on stdout: { files, mutants, modules, warnings, statistics }. With --out, the mutated modules are written there.
-//!   mutate-wasm-core serve --root <dir> --module <mutated.wasm>... [--threads <n>]       see serve.rs
+//!   mutate-wasm-core serve --root <dir> --module <mutated.wasm>... [--threads <n>]       see serve.rs of mutate-debug-core
 //!   mutate-wasm-core list-mutators
 
 mod analyze;
@@ -89,7 +89,10 @@ fn run(args: &[String]) -> Result<()> {
             let options = parse_args(rest)?;
             let root = options.root.clone().context("--root is required")?;
             let runtime = serve::Runtime::load(&read(&options)?, &root)?;
-            serve::serve(runtime, options.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get())))?;
+            mutate_debug_core::serve::serve(
+                runtime,
+                options.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get())),
+            )?;
         }
         "list-mutators" => mutators::CATALOG.iter().for_each(|(id, description)| println!("{id}\t{description}")),
         other => bail!("Unknown command {other}. Use instrument, serve or list-mutators."),

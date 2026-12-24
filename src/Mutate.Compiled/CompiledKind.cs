@@ -2,7 +2,7 @@ using MutateNet.Core;
 
 namespace MutateNet.Compiled;
 
-/// <summary>A kind of compiled code, with the engine that mutates it. Both engines take the same requests.</summary>
+/// <summary>A kind of compiled code, with the engine that mutates it. All engines take the same requests.</summary>
 public sealed class CompiledKind
 {
     private CompiledKind(string component, string title, string file, Func<string, bool> isProgram)
@@ -21,13 +21,19 @@ public sealed class CompiledKind
     /// <summary>Programs in machine code. The engine changes them in memory while it starts them.</summary>
     public static CompiledKind Native { get; } = new("native", "machine code", "Program", IsNativeProgram);
 
-    /// <summary>Every kind.</summary>
-    public static IReadOnlyList<CompiledKind> All { get; } = [Wasm, Native];
+    /// <summary>
+    /// The LLVM IR that clang and rustc make on the way to machine code. It exists only while they run, so the engine
+    /// is given the project's build command instead of files.
+    /// </summary>
+    public static CompiledKind Llvm { get; } = new("llvm", "LLVM IR", "Program", IsNativeProgram);
 
-    /// <summary>The component and language, and the first part of its mutators' ids: <c>wasm</c> or <c>native</c>.</summary>
+    /// <summary>Every kind.</summary>
+    public static IReadOnlyList<CompiledKind> All { get; } = [Wasm, Native, Llvm];
+
+    /// <summary>The component and language, and the first part of its mutators' ids: <c>wasm</c>, <c>native</c> or <c>llvm</c>.</summary>
     public string Component { get; }
 
-    /// <summary>The command-line option that names the files.</summary>
+    /// <summary>The command-line option that names the files, or the build command.</summary>
     public string Option => "--" + Component;
 
     /// <summary>What it is called in a sentence.</summary>

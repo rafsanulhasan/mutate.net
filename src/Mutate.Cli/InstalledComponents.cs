@@ -72,6 +72,7 @@ internal sealed class InstalledComponents(string directory)
         ["php"] = "PHP support",
         ["wasm"] = "WebAssembly support",
         ["native"] = "machine code support",
+        ["llvm"] = "LLVM IR support",
         ["reporter-html"] = "HTML reporter",
         ["reporter-markdown"] = "Markdown reporter",
         ["reporter-pdf"] = "PDF reporter",
@@ -118,6 +119,7 @@ internal sealed class InstalledComponents(string directory)
         "php" => "php",
         "wasm" or "webassembly" => "wasm",
         "native" => "native",
+        "llvm" => "llvm",
         _ => null,
     };
 

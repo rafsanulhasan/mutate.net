@@ -17,8 +17,9 @@ language but assembly; each language's own section lists what it has on top. A c
 | Assembly | 26 | - | [Assembly](#assembly) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
 | Machine code | 26 | - | [Machine code](#machine-code), with `--native` |
+| LLVM IR | 26 | - | [LLVM IR](#llvm-ir), with `--llvm` |
 
-- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native>` prints the same lists.
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
 - C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
@@ -870,6 +871,32 @@ instruction has room for it.
 | `native.number` | `native.number.increment` | a whole number constant n → n + 1 |
 | `native.unary` | `native.unary.negate-removal` | -x → x, for whole numbers |
 |  | `native.unary.not-removal` | !x → x |
+<!-- /mutators -->
+
+## LLVM IR
+
+For C, C++ and Rust, with [`--llvm`](llvm.md): the mutants are placed while the project's own build compiles it. As for WebAssembly, the
+change is shown as the operator in the source.
+
+<!-- mutators:llvm -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `llvm.arith` | `llvm.arith.add-to-sub`, `llvm.arith.sub-to-add` | + ↔ - |
+|  | `llvm.arith.div-to-mul`, `llvm.arith.mul-to-div` | / ↔ \* |
+|  | `llvm.arith.rem-to-mul` | % → \* |
+| `llvm.bitwise` | `llvm.bitwise.and-to-or`, `llvm.bitwise.or-to-and` | & ↔ \| |
+|  | `llvm.bitwise.shl-to-shr`, `llvm.bitwise.shr-to-shl` | \<\< ↔ \>\> |
+|  | `llvm.bitwise.xor-to-and` | ^ → & |
+| `llvm.boolean` | `llvm.boolean.false-to-true`, `llvm.boolean.true-to-false` | false ↔ true |
+| `llvm.call` | `llvm.call.remove-void` | remove a call of a function in the project that returns nothing |
+| `llvm.compare` | `llvm.compare.eq-to-ne`, `llvm.compare.ne-to-eq` | == ↔ != |
+|  | `llvm.compare.ge-to-gt`, `llvm.compare.gt-to-ge` | \>= ↔ \> (the comparison's boundary) |
+|  | `llvm.compare.ge-to-lt`, `llvm.compare.lt-to-ge` | \>= ↔ \< (the comparison negated) |
+|  | `llvm.compare.gt-to-le`, `llvm.compare.le-to-gt` | \> ↔ \<= (the comparison negated) |
+|  | `llvm.compare.le-to-lt`, `llvm.compare.lt-to-le` | \<= ↔ \< (the comparison's boundary) |
+| `llvm.number` | `llvm.number.increment` | a number constant n → n + 1 |
+| `llvm.unary` | `llvm.unary.negate-removal` | -x → x |
+|  | `llvm.unary.not-removal` | !x → x |
 <!-- /mutators -->
 
 ## Keeping this page right

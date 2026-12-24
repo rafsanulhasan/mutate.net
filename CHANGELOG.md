@@ -40,6 +40,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux x64 for now: Rust, Go, C++ with GoogleTest, or any
   program that exits with 0 when it passes. The instructions change in memory, so nothing is compiled or copied (26 `native.*` mutators). In
   the standalone installers it is the part `native`. Experimental. See [docs/native.md](docs/native.md).
+- `--llvm "<build command>"` (`"llvm"`) runs a C, C++ or Rust project's own build once and mutates the LLVM IR that clang or rustc makes, so
+  it reaches C++ templates and headers as the program uses them (26 `llvm.*` mutators). `--llvm-program <glob>` (`"llvmProgram"`) names the programs with the
+  tests. Linux and macOS. In the standalone installers it is the part `llvm`. Experimental. See [docs/llvm.md](docs/llvm.md).
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
