@@ -21,8 +21,8 @@ const OUTPUT_SHOWN: usize = 4000;
 
 pub struct Settings<'a> {
     pub root: &'a Path,
-    /// The folder for the records and the project's cargo output, which stays between runs.
-    pub out: &'a Path,
+    /// The folder for the records and the project's cargo output, which stays between runs with the same command.
+    pub out: PathBuf,
     pub command: &'a str,
     /// Which of the linked programs to run, as globs.
     pub programs: &'a [String],
@@ -162,7 +162,7 @@ fn run(settings: &Settings, records: &Records) -> Result<()> {
     // Crates compiled by another version of the engine are not used again.
     let version = Sha256::digest(std::fs::read(&engine)?)[..6].iter().map(|b| format!("{b:02x}")).collect::<String>();
     let target = settings.out.join(format!("cargo-{version}"));
-    for entry in std::fs::read_dir(settings.out).into_iter().flatten().flatten() {
+    for entry in std::fs::read_dir(&settings.out).into_iter().flatten().flatten() {
         if entry.file_name().to_string_lossy().starts_with("cargo-") && entry.path() != target {
             std::fs::remove_dir_all(entry.path())?;
         }

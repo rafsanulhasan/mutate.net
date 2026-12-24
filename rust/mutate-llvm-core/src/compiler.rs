@@ -252,8 +252,8 @@ pub fn clang(real: &str, arguments: Vec<String>) -> Result<ExitCode> {
     let clang = Clang::read(expand(arguments)?);
     let absolute = |path: &str| normalize(&here.join(path));
     let project = root.canonicalize().unwrap_or_else(|_| root.clone());
-    let own =
-        clang.sources.iter().copied().filter(|i| absolute(&clang.arguments[*i]).canonicalize().is_ok_and(|p| p.starts_with(&project)));
+    let is_own = |path: PathBuf| path.starts_with(&project) && !path.iter().any(|part| part == "_deps" || part == "CMakeFiles");
+    let own = clang.sources.iter().copied().filter(|i| absolute(&clang.arguments[*i]).canonicalize().is_ok_and(is_own));
     let own: Vec<usize> = if clang.other { Vec::new() } else { own.collect() };
     // One object of several sources is an error, which the compiler reports itself.
     let is_error = clang.compile_only && clang.output.is_some() && clang.sources.len() > 1;
@@ -299,8 +299,9 @@ pub fn clang(real: &str, arguments: Vec<String>) -> Result<ExitCode> {
     }
 
     irs.iter().for_each(|(_, ir)| remove(ir));
-    if status.success() && links {
-        let path = absolute(clang.output.as_deref().unwrap_or("a.out"));
+    let path = absolute(clang.output.as_deref().unwrap_or("a.out"));
+    // CMake tries the compiler with small programs.
+    if status.success() && links && !path.iter().any(|part| part == "CMakeFiles") {
         records()?.program(&path.display().to_string(), &Program { path, directory: None, is_test: false })?;
     }
 

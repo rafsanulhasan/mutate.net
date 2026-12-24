@@ -7,6 +7,8 @@
 //!   mutate-llvm-core list-mutators
 //!   mutate-llvm-core cc|c++|rustc|link <arguments>       takes the place of a compiler during the build
 
+#![cfg_attr(not(unix), allow(dead_code))]
+
 #[cfg(unix)]
 mod build;
 #[cfg(unix)]
@@ -73,10 +75,11 @@ mod commands {
         let root = options.root.context("--root is required")?;
         let out = options.out.context("--out is required")?;
         std::fs::create_dir_all(&out)?;
+        let command = options.build.context("--build is required")?;
         let settings = build::Settings {
             root: &root,
-            out: &out,
-            command: &options.build.context("--build is required")?,
+            out: out.join(crate::units::hash(&command)),
+            command: &command,
             programs: &options.programs,
             exclude_mutators: &options.exclude_mutators,
         };

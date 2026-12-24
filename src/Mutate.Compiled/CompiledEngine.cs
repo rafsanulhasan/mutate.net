@@ -2,7 +2,7 @@ using MutateNet.Core;
 
 namespace MutateNet.Compiled;
 
-/// <summary>An engine for compiled code: mutate-wasm-core or mutate-native-core.</summary>
+/// <summary>An engine for compiled code: mutate-wasm-core, mutate-native-core or mutate-llvm-core.</summary>
 /// <param name="Kind">What it mutates.</param>
 /// <param name="CorePath">The engine's binary.</param>
 public sealed record CompiledEngine(CompiledKind Kind, string CorePath)

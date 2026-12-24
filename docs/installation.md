@@ -66,6 +66,7 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 | **Languages** / PHP | PHPUnit (experimental) | `php` |
 | **Languages** / WebAssembly | Compiled modules (`--wasm`), with the runtime for their tests | `wasm` |
 | **Languages** / Machine code | Compiled programs (`--native`), Linux x64 only for now | `native` |
+| **Languages** / LLVM IR | clang and cargo builds (`--llvm`), Linux and macOS only for now | `llvm` |
 | **Reporters** | HTML | `reporter-html` |
 | | Markdown | `reporter-markdown` |
 | | PDF | `reporter-pdf` |
@@ -79,7 +80,7 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 - Everything is on unless you leave it out.
 - Python, Go, Rust, Java, C and C++, and PHP are a single part each, with their test tools.
 - Java, C, C++ and PHP share one engine, which is part of the core, so leaving one of them out saves no space.
-- [WebAssembly](wasm.md) and [machine code](native.md) are one part each too.
+- [WebAssembly](wasm.md), [machine code](native.md) and [LLVM IR](llvm.md) are one part each too.
 - The JSON report is always there: other commands read it. Without the HTML reporter, a run writes JSON only by default.
 - The [dashboard](#dashboard) belongs to the other tools but is a package of its own.
 

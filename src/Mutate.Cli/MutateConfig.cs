@@ -29,6 +29,15 @@ public sealed class MutateConfig
     public List<string> Native { get; set; } = [];
 
     /// <summary>
+    /// The command that builds the project's tests with clang or cargo, to mutate the LLVM IR they make instead of the
+    /// sources. It runs in the project's folder.
+    /// </summary>
+    public string? Llvm { get; set; }
+
+    /// <summary>With <see cref="Llvm"/>: globs of the built programs with the tests, relative to the project's folder.</summary>
+    public List<string> LlvmProgram { get; set; } = [];
+
+    /// <summary>
     /// A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and
     /// write one report. Takes the place of <see cref="Project"/>.
     /// </summary>
