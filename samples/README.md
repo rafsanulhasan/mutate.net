@@ -7,10 +7,10 @@ Two applications, the same in every language, to try mutate.net on and to measur
 - **Bank** (large): customers, accounts, transfers with currencies and fees, statements, reports, month end and twelve
   products (deposits, loans and scoring) over in-memory stores. It is made up and has nothing from a real bank.
 
-| | C# | F# | Rust | Go | Python | TypeScript |
-| --- | --- | --- | --- | --- | --- | --- |
-| [Calculator](Calculator) | `csharp` | `fsharp` | `rust` | `go` | `python` | `typescript` |
-| [Bank](Bank) | `csharp` | `fsharp` | `rust` | `go` | `python` | the Angular and React modules, in `csharp/web` |
+| | C# | F# | Rust | Go | Python | Java | C | C++ | PHP | TypeScript |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| [Calculator](Calculator) | `csharp` | `fsharp` | `rust` | `go` | `python` | `java` | `c` | `cpp` | `php` | `typescript` |
+| [Bank](Bank) | `csharp` | `fsharp` | `rust` | `go` | `python` | `java` | `c` | `cpp` | `php` | the Angular and React modules, in `csharp/web` |
 
 The ports share the C# version's modules, rules, constants, branches and test cases, so that mutant counts can be compared.
 How many each language gets, how fast each run is, and each language's own mutation tool next to it are in
@@ -34,7 +34,13 @@ dotnet mutate --project Calculator -t Calculator.UnitTests -t Calculator.Integra
 | Rust | `tests/unit` | `tests/integration` | `cargo test` |
 | Go | `*_test.go` | `*_integration_test.go` | `go test ./...` |
 | Python | `tests/unit` | `tests/integration` | `pytest` |
+| Java | `*Test` | `*IntegrationTest`, tagged `integration` | `mvn test`; unit tests only: `mvn test -DexcludedGroups=integration` |
+| C, C++ | `tests/unit` | `tests/integration`, labelled `integration` | `cmake -S . -B build -G Ninja && cmake --build build && ctest --test-dir build`; unit tests only: `ctest -LE integration` |
+| PHP | `tests/Unit` | `tests/Integration` | `composer install`, then `vendor/bin/phpunit`; unit tests only: `--testsuite unit` |
 | TypeScript | `test/unit`, `*.spec.ts` in Angular | `test/integration`, `*.integration.spec.ts` in Angular | `npm ci`, then `npm test` |
+
+To mutate Java, C and C++ with the unit tests alone, add `--test-filter "Category!=integration"`; for PHP, `--test-filter Calculator.Tests.Unit` or
+`--test-filter Bank.Tests.Unit`.
 
 F# has property tests too: `Calculator.PropertyTests` and `Bank.PropertyTests`, with FsCheck.
 

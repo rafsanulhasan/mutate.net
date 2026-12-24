@@ -26,7 +26,7 @@ Needs Node.js 20 or later, on Windows, macOS 15+ (not tested on a Mac yet) or Li
 arm64. No .NET is needed. The program comes in a package of its own per platform (`@mutate-net/linux-x64`, ...),
 which npm picks; do not install with `--omit=optional`.
 
-This package covers JavaScript and TypeScript. For C#, F#, Rust, Go and Python, install mutate.net
+This package covers JavaScript and TypeScript. For C#, F#, Rust, Go, Python, Java, C, C++ and PHP, install mutate.net
 [another way](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md).
 
 [Documentation](https://github.com/rafsanulhasan/mutate.net#readme) ·

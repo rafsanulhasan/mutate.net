@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Cpp</RootNamespace>
+    <Description>C and C++ language module of mutate.net: CMake projects with CTest.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Tree\Mutate.Tree.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Cpp\*.*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Cpp.Tests" />
+  </ItemGroup>
+</Project>
