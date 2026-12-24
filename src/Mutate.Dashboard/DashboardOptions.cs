@@ -20,6 +20,15 @@ internal sealed record DashboardOptions
     /// <summary>Keys that may add, run and remove projects. Without any, <see cref="ApiKeys"/> may.</summary>
     public IReadOnlyList<string> AdminKeys { get; init; } = [];
 
+    /// <summary>
+    /// Keys that may only read. Once there is one, reading needs a key: one of these, <see cref="AdminKeys"/> or
+    /// <see cref="ApiKeys"/>. Without any, whoever reaches the dashboard can read it.
+    /// </summary>
+    public IReadOnlyList<string> ReadKeys { get; init; } = [];
+
+    /// <summary>Whether badges stay readable without a key when the rest needs one, for READMEs.</summary>
+    public bool PublicBadges { get; init; }
+
     /// <summary>The folders that added folders must be in; empty for anywhere.</summary>
     public IReadOnlyList<string> ProjectFolders { get; init; } = [];
 
@@ -85,6 +94,8 @@ internal sealed record DashboardOptions
         return new DashboardOptions
         {
             AdminKeys = List(section, "AdminKeys"),
+            ReadKeys = List(section, "ReadKeys"),
+            PublicBadges = bool.TryParse(section["PublicBadges"], out bool badges) && badges,
             ProjectFolders = [.. List(section, "Projects:Folders").Select(Path.GetFullPath)],
             ProjectData = section["Projects:Data"]?.Trim() ?? "",
             CheckInterval = check > 0 ? TimeSpan.FromMinutes(Math.Clamp(check, 0.1, 43_200)) : null,

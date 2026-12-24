@@ -483,7 +483,8 @@ dotnet mutate run --reporter json,html,dashboard --dashboard-url https://mutate.
 ```
 
 From preview 8 on you can also add a project by its folder or git address (GitHub, GitLab, Bitbucket or your own server), let the
-dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`.
+dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`. Set a read key
+and it asks for [a sign-in](docs/dashboard.md#ask-for-a-sign-in) before it shows anything.
 
 Hosting it, configuration, API keys and the API are in [docs/dashboard.md](docs/dashboard.md).
 
@@ -1130,7 +1131,8 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard. See
+  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
+  (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of
   real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.

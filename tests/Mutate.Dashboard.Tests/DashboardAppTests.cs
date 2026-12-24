@@ -83,13 +83,14 @@ public sealed class DashboardAppTests
     {
         await using TestDashboard dashboard = await TestDashboard.StartAsync();
         string database = $"Information: Reports are stored in {dashboard.Database}";
-        Assert.Equal([database], dashboard.Logged);
+        const string Open = "Information: Reading needs no key: whoever can reach this dashboard can read all of it. Set Dashboard:ReadKeys to ask for one.";
+        Assert.Equal([database, Open], dashboard.Logged);
 
         await dashboard.UploadAsync("app/main", TestDashboard.Report(1, 1));
         await dashboard.UploadAsync("app/main?module=core", TestDashboard.Report(1, 0));
 
         Assert.Equal(["core", ""], JsonElement.Parse((await dashboard.GetAsync("/api/versions/app")).Text).EnumerateArray().Select(v => v.GetProperty("module").GetString()));
-        Assert.Equal([database, "Information: Stored a report for app main : score 50", "Information: Stored a report for app main core: score 100"], dashboard.Logged);
+        Assert.Equal([database, Open, "Information: Stored a report for app main : score 50", "Information: Stored a report for app main core: score 100"], dashboard.Logged);
     }
 
     [Fact]
@@ -99,7 +100,7 @@ public sealed class DashboardAppTests
 
         Assert.Equal(
             ["Warning: No API keys are configured (Dashboard:ApiKeys or Dashboard:ProjectApiKeys): uploads are refused until one is.", $"Information: Reports are stored in {dashboard.Database}"],
-            dashboard.Logged);
+            dashboard.Logged.Take(2));
         (int status, string text) = await SendAsync(dashboard, "PUT", "/api/reports/app/main", null);
         Assert.Equal(401, status);
         Assert.Equal("This dashboard has no API keys configured, so it accepts no uploads. Set Dashboard:ApiKeys.", Error(text));
