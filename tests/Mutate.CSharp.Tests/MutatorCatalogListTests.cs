@@ -1,3 +1,4 @@
+using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
 
 namespace MutateNet.CSharp.Tests;
@@ -10,6 +11,20 @@ public sealed class MutatorCatalogListTests
         IEnumerable<string> lines = descriptors.Select(d => $"{d.Id} ({d.Group}, {d.Profile}{(d.NeedsTestLibrary ? ", for property tests" : "")}): {d.Description}");
 
         Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', lines));
+    }
+
+    [Fact]
+    public void A_mutator_is_found_by_the_kinds_it_mutates()
+    {
+        var condition = new MutateNet.CSharp.Mutators.ConditionMutator();
+        var pattern = new MutateNet.CSharp.Mutators.PatternMutator();
+        var catalog = new MutateNet.CSharp.Mutators.MutatorCatalog([pattern, condition]);
+
+        Assert.Equal([condition], catalog.For(SyntaxKind.IfStatement));
+        Assert.Equal([pattern], catalog.For(SyntaxKind.IsPatternExpression));
+        Assert.Empty(catalog.For(SyntaxKind.Block)); // between the kinds of the two
+        Assert.Empty(catalog.For((SyntaxKind)ushort.MaxValue));
+        Assert.Equal(catalog.Descriptors.Select(d => d.Id).Order(StringComparer.Ordinal), catalog.Descriptors.Select(d => d.Id));
     }
 
     [Fact]

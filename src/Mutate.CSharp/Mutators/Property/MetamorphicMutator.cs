@@ -50,7 +50,7 @@ internal sealed class MetamorphicMutator : IMutator
             _ => null,
         };
 
-        while (target is not null)
+        while (true)
         {
             switch (target)
             {
@@ -70,8 +70,6 @@ internal sealed class MetamorphicMutator : IMutator
                     return null;
             }
         }
-
-        return null;
     }
 
     private static bool Uses(ExpressionStatementSyntax statement, ISymbol? symbol, SemanticModel model, CancellationToken cancellationToken) =>

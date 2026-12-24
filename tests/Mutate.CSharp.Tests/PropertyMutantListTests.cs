@@ -1,3 +1,5 @@
+using MutateNet.Core;
+
 namespace MutateNet.CSharp.Tests;
 
 /// <summary>What the mutators for FsCheck and CsCheck tests make of every form they handle, and of the forms they leave alone.</summary>
@@ -23,6 +25,9 @@ public sealed class PropertyMutantListTests
             private static int L(int[] a, params int[] b) => 1;
             private static int Combine(int a, int b) => a;
             private static int N(string a, string b = "") => 1;
+            private static int O(string a, int b, int c = 0) => 1;
+            private static int Q(long a, long b) => 1;
+            private static string Q(long a, int b) => ""; // what Q(l, a) calls, of another type
 
             public static void M(int a, int b, long l, string s, string t, Money m, Money n, Func<int, int, int>? f, double d, int[] xs)
             {
@@ -34,6 +39,7 @@ public sealed class PropertyMutantListTests
                     new Money(a, b), new Item(s, t), new MyException(s, t), string.Equals(s, t), BigInteger.GreatestCommonDivisor(a, b), f?.Invoke(a, b) ?? 0, f!(a, b), s.Replace("a", "b"), s?.Replace("a", "b") ?? "",
                     HashCode.Combine(a, b), object.ReferenceEquals(s, t), Math.Clamp(a, b, 3),
                 ];
+                values = [I(a, b, 1), O(s, a), Q(a, l)];
                 Money implicitly = new(a, b);
                 s += t;
                 _ = new string('a', 2);
@@ -75,6 +81,37 @@ public sealed class PropertyMutantListTests
         """);
 
     [Fact]
+    public void Arguments_of_methods_without_an_order_stay()
+    {
+        string[] names =
+        [
+            "Min", "Max", "MinMagnitude", "MaxMagnitude", "BigMul", "Equals", "ReferenceEquals", "SequenceEqual", "SetEquals", "Combine", "Swap", "Hypot",
+            "GreatestCommonDivisor", "Gcd", "GCD", "Lcm", "LCM", "Divide",
+        ];
+        CSharpMutationResult result = TestCompiler.Mutate(
+            $"public static class C {{ {string.Concat(names.Select(n => $"public static int {n}(int a, int b) => {n}(a, b); "))} }}",
+            new MutationFilter { IncludeMutators = ["property.algebra.*"], ExcludeMutators = ["block.*"] });
+
+        Assert.Equal("Divide(b, a)", Assert.Single(result.Mutants, m => m.MutatorId.StartsWith("property.", StringComparison.Ordinal)).ReplacementText);
+    }
+
+    [Fact]
+    public void A_lock_around_reads_only_stays()
+    {
+        string[] names =
+        [
+            "Contains", "ContainsKey", "ContainsValue", "TryGetValue", "TryPeek", "Peek", "ToArray", "ToList", "ToDictionary", "ToHashSet", "ToText", "Equals",
+            "Count", "Any", "All", "First", "FirstOrDefault", "Last", "LastOrDefault", "Single", "SingleOrDefault", "Sum", "Min", "Max", "Select", "Where", "OrderBy",
+            "OrderByDescending", "IndexOf", "BinarySearch", "Find", "Exists", "AsReadOnly", "GetEnumerator", "ElementAt", "ToString", "GetHashCode",
+        ];
+        CSharpMutationResult result = TestCompiler.Mutate(
+            $"public class C {{ private readonly object _gate = new(); {string.Concat(names.Select(n => $"public int {n}(int a) {{ lock (_gate) {{ return {n}(a); }} }} "))} }}",
+            new MutationFilter { IncludeMutators = ["property.parallel.*"] });
+
+        Assert.Equal("lock (_gate) { return ToText(a); }", Assert.Single(result.Mutants, m => m.MutatorId.StartsWith("property.", StringComparison.Ordinal)).OriginalText);
+    }
+
+    [Fact]
     public void Equality_members() => MutantList.Check(
         """
         using System;
@@ -113,6 +150,7 @@ public sealed class PropertyMutantListTests
             public override bool Equals(object? obj) { Func<int, bool> f = n => { return n == 1 && n == 2; }; return f(1); }
             public override int GetHashCode() { return Get(); int Get() { return 1 + 2; } }
         }
+        public sealed class Small { private readonly byte _b = 1; public override int GetHashCode() => _b; }
         public sealed class Loose { public long GetHashCode(long a) => a; public override bool Equals(object? obj) => true; public override int GetHashCode() => throw new Exception(); }
         """,
         ["property.equality."],
@@ -167,6 +205,7 @@ public sealed class PropertyMutantListTests
             public void CallResult() { Make().P = 1; Make().P = 2; }
             private C Make() => this;
             public void Out() { int.TryParse("1", out int a); a += 1; a -= 2; }
+            public void Declares(Dictionary<int, int> d) { d.TryGetValue(1, out int a); d.Add(2, a); }
             public void Lambda(int x) { _list.ForEach(v => { int.TryParse("1", out int q); _n = q; }); _list.Add(1); }
             public void NotNeighbours(int x) { x += 1; if (x > 1) { x = 3; } x *= 2; }
             public void Shadow(int x) { x = 1; Console.Write(new { x = 2 }); }

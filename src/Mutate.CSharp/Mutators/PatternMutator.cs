@@ -82,7 +82,7 @@ internal sealed class PatternMutator : IMutator
             PatternSyntax inner = not.Pattern is ParenthesizedPatternSyntax parenthesized ? parenthesized.Pattern : not.Pattern;
             output.Add(new(isPattern, isPattern.WithPattern(inner.WithoutTrivia()).WithoutTrivia(), s_removeNot.Id, s_removeNot.Description));
         }
-        else if (pattern is not VarPatternSyntax and not DiscardPatternSyntax)
+        else
         {
             if (isPattern.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: < LanguageVersion.CSharp9 })
             {
@@ -105,13 +105,8 @@ internal sealed class PatternMutator : IMutator
         {
             switch (inner)
             {
-                case BinaryPatternSyntax binary:
+                case BinaryPatternSyntax binary when binary.IsKind(SyntaxKind.AndPattern) || CanBecomeAnd(binary, pattern, model):
                     bool isOr = binary.IsKind(SyntaxKind.OrPattern);
-                    if (isOr && !CanBecomeAnd(binary, pattern, model))
-                    {
-                        continue;
-                    }
-
                     MutatorDescriptor descriptor = isOr ? s_orToAnd : s_andToOr;
                     BinaryPatternSyntax swapped = BinaryPattern(
                         isOr ? SyntaxKind.AndPattern : SyntaxKind.OrPattern,

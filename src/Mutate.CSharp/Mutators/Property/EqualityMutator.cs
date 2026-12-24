@@ -36,14 +36,15 @@ internal sealed class EqualityMutator : IMutator
                 ParseExpression("global::System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode"),
                 ArgumentList(SingletonSeparatedList(Argument(subject))));
             output.Add(new(value, identity, s_hash.Id, s_hash.Description));
-            return;
         }
-
-        if (method.ReturnType.SpecialType != SpecialType.System_Boolean || method.Name is not ("Equals" or "op_Equality"))
+        else if (method.ReturnType.SpecialType == SpecialType.System_Boolean && method.Name is "Equals" or "op_Equality")
         {
-            return;
+            MutateEquals(value, method, output);
         }
+    }
 
+    private static void MutateEquals(ExpressionSyntax value, IMethodSymbol method, List<MutationCandidate> output)
+    {
         if (value is not LiteralExpressionSyntax && Sides(method) is var (left, right))
         {
             ExpressionSyntax references = InvocationExpression(

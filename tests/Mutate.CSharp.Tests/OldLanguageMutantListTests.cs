@@ -139,6 +139,12 @@ public sealed class OldLanguageMutantListTests
         LanguageVersion.CSharp7_3);
 
     [Fact]
+    public void A_pattern_is_negated_with_not_since_csharp_9() =>
+        Assert.Contains(
+            TestCompiler.Mutate(TestCompiler.Compile("public static class C { public static bool M(object o) => o is string; public static bool N(int i) => i is 1; }", language: LanguageVersion.CSharp9), new CSharpMutationOptions()).Mutants,
+            m => m.ReplacementText == "i is not 1");
+
+    [Fact]
     public void A_default_value_needs_no_type_since_csharp_8() =>
         Assert.Contains(
             "return default!;",
