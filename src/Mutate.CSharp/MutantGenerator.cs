@@ -218,14 +218,15 @@ internal static partial class MutantGenerator
 
     /// <summary>
     /// True when switching the node would put a declaration in two branches, or hide it from code that follows. A
-    /// block keeps its declarations in its own scope, and so do a switch's arms and sections: only its governing
-    /// expression can leak one.
+    /// block keeps its declarations in its own scope, and so do a switch's arms and sections and the body of a
+    /// lock: only the expression in front can leak one.
     /// </summary>
     private static bool DeclaresOutsideItsScope(SyntaxNode node) => node switch
     {
         BlockSyntax => false,
         SwitchExpressionSyntax switchExpression => PlacementGuards.DeclaresVariables(switchExpression.GoverningExpression),
         SwitchStatementSyntax switchStatement => PlacementGuards.DeclaresVariables(switchStatement.Expression),
+        LockStatementSyntax lockStatement => PlacementGuards.DeclaresVariables(lockStatement.Expression),
         _ => PlacementGuards.DeclaresVariables(node),
     };
 

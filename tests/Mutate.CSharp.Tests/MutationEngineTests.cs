@@ -447,6 +447,15 @@ public sealed class MutationEngineTests
     }
 
     [Fact]
+    public void An_empty_interpolated_string_has_nothing_to_empty()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate("public static class C { public static string M() => $\"\"; }");
+
+        Assert.Empty(result.Mutants);
+        Assert.Empty(result.EquivalentMutants);
+    }
+
+    [Fact]
     public void A_builder_of_the_users_own_is_shown_as_written() =>
         Assert.Equal("__builder - 1", Assert.Single(TestCompiler.Mutate("public static class C { public static int M(int __builder) => __builder + 1; }").Mutants).ReplacementText);
 

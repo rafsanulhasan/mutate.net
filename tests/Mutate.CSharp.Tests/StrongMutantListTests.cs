@@ -90,7 +90,7 @@ public sealed class StrongMutantListTests
         """
         using System;
         using System.Globalization;
-        public static class Mine { public static int InvariantCulture => 1; public static string Only(IFormatProvider p) => ""; public static string Params(string s, params IFormatProvider[] p) => ""; }
+        public static class Mine { public static int InvariantCulture => 1; public static string Only(IFormatProvider p) => ""; public static string Params(string s, params IFormatProvider[] p) => ""; public static string Other(int a, IFormatProvider p) => ""; public static int Other(int a) => a; public static string Named(int a = 1, IFormatProvider? p = null) => ""; }
         public class Instance { public CultureInfo CurrentCulture => CultureInfo.GetCultureInfo("en"); }
         public static class C
         {
@@ -99,7 +99,7 @@ public sealed class StrongMutantListTests
                 CultureInfo.InvariantCulture, CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture, CultureInfo.InstalledUICulture,
                 NumberFormatInfo.InvariantInfo, NumberFormatInfo.CurrentInfo, DateTimeFormatInfo.InvariantInfo, DateTimeFormatInfo.CurrentInfo,
                 Mine.InvariantCulture, i.CurrentCulture, x.ToString(c), x.ToString("N2", n), x.ToString("N2"), x.ToString(), x.ToString(provider: c, format: "F1"),
-                Mine.Only(c), string.Format(c, "{0}", 1), maybe?.ToString(c) ?? "", s.ToUpper(c), Mine.Params("a", c), double.Parse(s, c), Convert.ToInt32(s, c),
+                Mine.Only(c), string.Format(c, "{0}", 1), maybe?.ToString(c) ?? "", s.ToUpper(c), Mine.Params("a", c), double.Parse(s, c), Convert.ToInt32(s, c), Mine.Other(1, c), Mine.Params("a", c, c), Mine.Named(a: 1, c),
             ];
         }
         """,
@@ -120,6 +120,7 @@ public sealed class StrongMutantListTests
         culture.remove-provider: s.ToUpper(c) => s.ToUpper()
         culture.remove-provider: double.Parse(s, c) => double.Parse(s)
         culture.remove-provider: Convert.ToInt32(s, c) => Convert.ToInt32(s)
+        culture.remove-provider: Mine.Named(a: 1, c) => Mine.Named(a: 1)
         """);
 
     [Fact]
@@ -215,13 +216,16 @@ public sealed class StrongMutantListTests
             private static int K(string? s = null, bool f = true, char c = 'c', double d = 1.5) => 1;
             private static T L<T>(T a, T? b = default) => a;
             private static int O(int a) => 1;
+            private static T Q<T>(T a, T b = default!) => a;
+            private static int R(int a = 97, params int[] rest) => a;
+            private static int S(int a, int b = 2) => a;
             private static int O(int a, int b = 1) => 2;
 
             public static object[] M(int n, IFormatProvider p, CancellationToken token, Func<int, int> f, int[] xs, string? s) =>
             [
                 F(1), F(1, 5), F(1, 2), F(1, 5, 6), F(1, 2, 3), F(1, c: 7, b: 8), F(1, b: 2, c: 3), F(1, s: "y"), F(1, s: "x"), F(1, t: token), F(1, t: default), F(1, t: default(CancellationToken)), F(1, m: 2), F(1, m: 1),
                 G(1, 2), G(1, xs), H("a"), H("a", 1), I(1, p), J(n), J(1), J(1, in n), J(1, n), K("a"), K(null), K(s), K(f: false), K(f: true), K(c: 'd'), K(c: 'c'), K(d: 1.5), K(d: 2), K(d: 1e300),
-                L(1, 2), O(1, 5), f(1), new Made(1, 5), new Other(5), new Other(1), new Other(1, "z"), new Other(s: "z"), new Other { }, s?.IndexOf('a', 1) ?? 0, new Other(5, "w"),
+                L(1, 2), Q(1, 2L), Q(1, 2), R('a'), R('b'), R(1, 2, 3), S(a: 1, 5), O(1, 5), f(1), new Made(1, 5), new Other(5), new Other(1), new Other(1, "z"), new Other(s: "z"), new Other { }, s?.IndexOf('a', 1) ?? 0, new Other(5, "w"),
             ];
         }
         """,
@@ -244,6 +248,9 @@ public sealed class StrongMutantListTests
         argument.remove-optional: K(d: 2) => K()
         argument.remove-optional: K(d: 1e300) => K()
         argument.remove-optional: L(1, 2) => L(1)
+        argument.remove-optional: Q(1, 2) => Q(1)
+        argument.remove-optional: R('a') => R()
+        argument.remove-optional: R('b') => R()
         argument.remove-optional: new Other(5) => new Other()
         argument.remove-optional: new Other(1, "z") => new Other(1)
         argument.remove-optional: new Other(s: "z") => new Other()
@@ -261,11 +268,14 @@ public sealed class StrongMutantListTests
         using System.Collections.ObjectModel;
         using System.Linq;
         using System.Threading.Tasks;
+        namespace System.Collections.ObjectModel { public class Disposed<T> : IDisposable { public void Dispose() { } } }
         public abstract class Bag<T> : List<T>;
+        file sealed class Hidden { public Hidden? Next => null; public Hidden? Self(Hidden? h) => h; }
         public class C<TItem>(string s, List<int> list, string[] xs, TItem item, C<TItem>? next, dynamic dyn)
         {
             private int _n;
             public string Text() => s + "x";
+            public string? NullableText(string? t) => t;
             public string Field => s;
             public string this[int i] => xs[i];
             public string Get { get => s; set => _n = value.Length; }
@@ -289,6 +299,8 @@ public sealed class StrongMutantListTests
             public Collection<int> Objects(Collection<int> a) => a;
             public ReadOnlyCollection<int> NoConstructor(ReadOnlyCollection<int> a) => a;
             public ImmutableArray<int> Immutable(ImmutableArray<int> a) => a;
+            public PriorityQueue<int, int> NotEnumerable(PriorityQueue<int, int> a) => a;
+            public System.Collections.ObjectModel.Disposed<int> NotEnumerableEither(System.Collections.ObjectModel.Disposed<int> a) => a;
             public Bag<int> Abstract(Bag<int> a) => a;
             public Comparer<int> NotACollection(Comparer<int> a) => a;
             public ArrayList NotGeneric(ArrayList a) => a;
@@ -321,6 +333,7 @@ public sealed class StrongMutantListTests
             public async Task<string> AsyncBlock() { await Task.Yield(); return s; }
             public static bool operator !(C<TItem> c) => c.Flag();
             public static explicit operator int(C<TItem> c) => c.Number();
+            public C(string a) : this(1) => Text();
             public C(int a) : this("", [], [], default!, null, 1) => _n = a;
             public int Nested()
             {
@@ -333,7 +346,9 @@ public sealed class StrongMutantListTests
         ["return."],
         ["return.*"],
         """
+        return.default: h => default(global::Hidden? )
         return.empty-string: s + "x" => ""
+        return.empty-string: t => ""
         return.empty-string: s => ""
         return.empty-string: xs[i] => ""
         return.empty-string: s => ""
@@ -471,8 +486,8 @@ public sealed class StrongMutantListTests
         """
         public static class C
         {
-            public static bool[] M(int a, int b, string s, string? t, bool f) =>
-                [a < b, a <= b, a > b, a >= b, a == b, a != b, s == t, t == null, null != t, t == default, f == true];
+            public static bool[] M(int a, int b, string s, string? t, bool f, int? n) =>
+                [a < b, a <= b, a > b, a >= b, a == b, a != b, s == t, t == null, null != t, t == default, f == true, n == null, null == n, n == default, n == 1];
         }
         """,
         ["rel.", "eq."],
@@ -513,5 +528,13 @@ public sealed class StrongMutantListTests
         eq.ne-to-eq: null != t => null == t
         eq.eq-to-ne: t == default => t != default
         eq.eq-to-ne: f == true => f != true
+        eq.eq-to-ne: n == null => n != null
+        eq.eq-to-ne: null == n => null != n
+        eq.eq-to-ne: n == default => n != default
+        eq.eq-to-ne: n == 1 => n != 1
+        eq.eq-to-lt: n == 1 => n < 1
+        eq.eq-to-le: n == 1 => n <= 1
+        eq.eq-to-gt: n == 1 => n > 1
+        eq.eq-to-ge: n == 1 => n >= 1
         """);
 }

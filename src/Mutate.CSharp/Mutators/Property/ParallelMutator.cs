@@ -47,8 +47,7 @@ internal sealed class ParallelMutator : IMutator
         }
 
         var invocation = (InvocationExpressionSyntax)node;
-        if (PropertyMutator.IsConditional(invocation)
-            || invocation.ArgumentList.Arguments.Any(a => a.NameColon is not null)
+        if (invocation.ArgumentList.Arguments.Any(a => a.NameColon is not null)
             || model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
         {
             return;
@@ -71,10 +70,12 @@ internal sealed class ParallelMutator : IMutator
         }
     }
 
-    /// <summary>The arithmetic helpers exist for the four integer types; exchanges are generic (small integers aside, whose literals would not infer).</summary>
-    private static bool IsSupported(IMethodSymbol method) => method.Name is "Exchange" or "CompareExchange"
-        ? method.Parameters[0].Type.SpecialType is not (SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Object)
-        : method.Parameters[0].Type.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_UInt32 or SpecialType.System_UInt64;
+    /// <summary>
+    /// There are arithmetic helpers for all four integer types Interlocked knows; exchanges are generic (small integers
+    /// aside, whose literals would not infer).
+    /// </summary>
+    private static bool IsSupported(IMethodSymbol method) => method.Parameters[0].Type.SpecialType
+        is not (SpecialType.System_Byte or SpecialType.System_SByte or SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Object);
 
     /// <summary>
     /// True when the section writes to something other than its own locals, or calls a method that may. Two threads that

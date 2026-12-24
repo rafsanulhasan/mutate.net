@@ -256,6 +256,7 @@ public sealed class PropertyMutantListTests
             public void Swap(int a, int b) { lock (_gate) { (a, b) = (b, a); } }
             public int Reads() { lock (_gate) { return _n; } }
             public int OwnLocal() { lock (_gate) { int x; x = 1; x++; ++x; x += 2; (x, int y) = (2, 3); (int p, int q) = (1, 2); return x + y + p + q; } }
+            public int Mixed() { lock (_gate) { int x; (x, _n) = (1, 2); return x; } }
             public int Pure() { lock (_gate) { return Math.Max(_list.Count, _list.IndexOf(1)) + "a".Length + "a".Trim().Length + -_n + (_next!._n) + (int)MathF.Abs(1f); } }
             public bool Queries() { lock (_gate) { return _list.Contains(1) && _list.Any() && _list.Where(x => x > 1).ToList().Count > 0; } }
             public object Initializer() { lock (_gate) { return new C { _n = 1 }; } }
@@ -266,7 +267,7 @@ public sealed class PropertyMutantListTests
                 Interlocked.Increment(ref _n); Interlocked.Increment(ref _l); Interlocked.Increment(ref _u); Interlocked.Increment(ref _ul);
                 Interlocked.Decrement(ref _n); Interlocked.Add(ref _n, 2); Interlocked.Exchange(ref _s, "a"); Interlocked.CompareExchange(ref _s, "a", null);
                 Interlocked.Exchange(ref _d, 1.0); Interlocked.CompareExchange(ref _d, 1.0, 2.0); Interlocked.Exchange(ref _o, 1); Interlocked.CompareExchange(ref _b, 1, 2); Interlocked.And(ref _n, 1); Interlocked.Read(ref _l);
-                Interlocked.Add(location1: ref _n, value: 3); Mine.Increment(ref _n); Interlocked.MemoryBarrier(); Interlocked.Exchange(ref _p, 1);
+                Interlocked.Add(location1: ref _n, value: 3); Interlocked.Add(ref _n, value: 4); Mine.Increment(ref _n); Interlocked.MemoryBarrier(); Interlocked.Exchange(ref _p, 1);
             }
             public int Expression() => Interlocked.Increment(ref _n);
             public void VoidExpression() => Interlocked.Increment(ref _n);
@@ -291,6 +292,7 @@ public sealed class PropertyMutantListTests
         property.parallel.remove-lock: lock (_gate) { _list.Add(1); } => using (global::MutateNet.Runtime.PropertyMutants.Unlock(_gate)) { _list.Add(1); }
         property.parallel.remove-lock: lock (_gate) { x = 1; } => using (global::MutateNet.Runtime.PropertyMutants.Unlock(_gate)) { x = 1; }
         property.parallel.remove-lock: lock (_gate) { (a, b) = (b, a); } => using (global::MutateNet.Runtime.PropertyMutants.Unlock(_gate)) { (a, b) = (b, a); }
+        property.parallel.remove-lock: lock (_gate) { int x; (x, _n) = (1, 2); return x; } => using (global::MutateNet.Runtime.PropertyMutants.Unlock(_gate)) { int x; (x, _n) = (1, 2); return x; }
         property.parallel.interlocked-to-plain: Interlocked.Increment(ref _n) => global::MutateNet.Runtime.PropertyMutants.Increment(ref _n)
         property.parallel.interlocked-to-plain: Interlocked.Increment(ref _l) => global::MutateNet.Runtime.PropertyMutants.Increment(ref _l)
         property.parallel.interlocked-to-plain: Interlocked.Increment(ref _u) => global::MutateNet.Runtime.PropertyMutants.Increment(ref _u)
@@ -432,6 +434,16 @@ public sealed class PropertyMutantListTests
         property.specification.wrong-state: Alias.A => Alias.B
         property.specification.wrong-state: Alias.B => Alias.A
         """);
+
+    [Fact]
+    public void A_dictionary_without_TryAdd_as_in_NET_Framework_keeps_its_writes() => MutantList.Check(
+        """
+        namespace System.Collections.Generic { public class Dictionary<TKey, TValue> { public TValue this[TKey key] { get => default!; set { } } } }
+        public static class C { public static void M(System.Collections.Generic.Dictionary<int, int> d) { d[1] = 2; } }
+        """,
+        ["property.stateful."],
+        ["property.stateful.*"],
+        "");
 
     [Fact]
     public void Changes_that_show_after_several_operations() => MutantList.Check(

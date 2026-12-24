@@ -41,7 +41,7 @@ internal sealed class AlgebraMutator : IMutator
             case BinaryExpressionSyntax binary:
                 SwapOperands(binary, model, output, cancellationToken);
                 break;
-            case InvocationExpressionSyntax invocation when !PropertyMutator.IsConditional(invocation):
+            case InvocationExpressionSyntax invocation:
                 ReverseCompare(invocation, model, output, cancellationToken);
                 SwapArguments(invocation, invocation.ArgumentList, model, output, cancellationToken);
                 break;

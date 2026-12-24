@@ -37,12 +37,7 @@ internal sealed class OptionalArgumentMutator : IMutator
 
         INamedTypeSymbol? formatProvider = model.Compilation.GetTypeByMetadataName("System.IFormatProvider");
         SeparatedSyntaxList<ArgumentSyntax> arguments = list.Arguments;
-        int lastPositional = -1;
-        for (int i = 0; i < arguments.Count && arguments[i].NameColon is null; i++)
-        {
-            lastPositional = i;
-        }
-
+        int lastPositional = arguments.TakeWhile(a => a.NameColon is null).Count() - 1;
         for (int i = 0; i < arguments.Count; i++)
         {
             ArgumentSyntax argument = arguments[i];
@@ -90,15 +85,10 @@ internal sealed class OptionalArgumentMutator : IMutator
         }
 
         object? value = constant.Value, defaultValue = parameter.ExplicitDefaultValue;
-        if (value is null || defaultValue is null)
-        {
-            return value is null && defaultValue is null;
-        }
-
         try
         {
             // 0 for a long parameter whose default is 0L: compare numbers as numbers.
-            return value is IConvertible and not string and not bool and not char && defaultValue is IConvertible and not string and not bool and not char
+            return value is not (null or string or char) && defaultValue is not (null or string or char)
                 ? Convert.ToDecimal(value, System.Globalization.CultureInfo.InvariantCulture) == Convert.ToDecimal(defaultValue, System.Globalization.CultureInfo.InvariantCulture)
                 : Equals(value, defaultValue);
         }

@@ -22,8 +22,6 @@ internal sealed class ConstantMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.NumericLiteralExpression];
 
-    public bool RequiresTypeCheck => true;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var literal = (LiteralExpressionSyntax)node;
@@ -101,7 +99,7 @@ internal sealed class ConstantMutator : IMutator
     private static LiteralExpressionSyntax Make<T>(T number, string suffix, Func<string, T, SyntaxToken> literal)
         where T : IFormattable
     {
-        string text = number.ToString(number is float or double ? "R" : null, CultureInfo.InvariantCulture);
+        string text = number.ToString(null, CultureInfo.InvariantCulture);
         return LiteralExpression(SyntaxKind.NumericLiteralExpression, literal(text + suffix, number));
     }
 }

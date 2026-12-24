@@ -252,6 +252,17 @@ public sealed class StatementMutantListTests
             {
                 { return a; }
             }
+
+            public void Unreachable() { return; Console.Write(1); }
+            public void Trailing() { Console.Write(1); return; }
+            public void Section(int a) { switch (a) { case 1: return; default: Console.Write(a); break; } }
+            public void GotoCase(int a) { switch (a) { case 1: if (P > 1) { goto case 2; } break; case 2: break; } }
+
+            public void DoLoop(int a) { do { throw new Exception("do"); } while (a > 1); }
+            public void EndlessDo(int a) { do { throw new Exception("endless do"); } while (true); }
+            public void ForLoop(int a) { for (; a > 1; ) { throw new Exception("for"); } }
+            public void EndlessFor(int a) { for (; ; ) { throw new Exception("endless for"); } }
+            public void TrueFor(int a) { for (; true; ) { throw new Exception("true for"); } }
         }
         """,
         ["statement.remove-return", "statement.remove-throw", "statement.remove-goto"],
@@ -268,6 +279,8 @@ public sealed class StatementMutantListTests
         statement.remove-throw: throw new Exception("labeled"); => { }
         statement.remove-return: return; => { }
         statement.remove-return: return; => { }
+        statement.remove-throw: throw new Exception("do"); => { }
+        statement.remove-throw: throw new Exception("for"); => { }
         """);
 
     [Fact]
