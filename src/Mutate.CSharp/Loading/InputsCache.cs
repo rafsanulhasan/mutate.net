@@ -30,7 +30,6 @@ internal static class InputsCache
     private static readonly EnumerationOptions s_recursive = new()
     {
         RecurseSubdirectories = true,
-        IgnoreInaccessible = true,
         AttributesToSkip = FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint,
     };
 
@@ -204,13 +203,9 @@ internal static class InputsCache
         var generatorAssemblies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (SourceGeneratedDocument generated in await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
-            string? typeDirectory = Path.GetDirectoryName(generated.FilePath);
-            string? assemblyDirectory = typeDirectory is null ? null : Path.GetDirectoryName(typeDirectory);
-            if (typeDirectory is not null && assemblyDirectory is not null)
-            {
-                generatorTypes.Add(Path.GetFileName(typeDirectory));
-                generatorAssemblies.Add(Path.GetFileName(assemblyDirectory));
-            }
+            string typeDirectory = Path.GetDirectoryName(generated.FilePath)!;
+            generatorTypes.Add(Path.GetFileName(typeDirectory));
+            generatorAssemblies.Add(Path.GetFileName(Path.GetDirectoryName(typeDirectory)!));
         }
 
         inputs.GeneratorTypes = [.. generatorTypes];
@@ -275,7 +270,7 @@ internal static class InputsCache
         var wanted = new HashSet<string>(inputs.GeneratorTypes, StringComparer.Ordinal);
         var generators = inputs.GeneratorAssemblies
             .SelectMany(path => new AnalyzerFileReference(path, loader).GetGenerators(LanguageNames.CSharp))
-            .Where(g => wanted.Contains(g.GetGeneratorType().FullName ?? ""))
+            .Where(g => wanted.Contains(g.GetGeneratorType().FullName!))
             .ToList();
 
         var configs = inputs.AnalyzerConfigs.Select(p => AnalyzerConfig.Parse(SourceText.From(File.ReadAllText(p)), p)).ToList();
@@ -322,24 +317,20 @@ internal static class InputsCache
 
         public void AddDependencyLocation(string fullPath) => _context.Directories.Add(Path.GetDirectoryName(fullPath)!);
 
-        public Assembly LoadFromPath(string fullPath)
-        {
-            _context.Directories.Add(Path.GetDirectoryName(fullPath)!);
-            return _context.LoadFromAssemblyPath(fullPath);
-        }
+        public Assembly LoadFromPath(string fullPath) => _context.LoadFromAssemblyPath(fullPath);
 
-        private sealed class Context() : AssemblyLoadContext("mutate-generators")
+        private sealed class Context : AssemblyLoadContext
         {
             public ConcurrentBag<string> Directories { get; } = [];
 
             protected override Assembly? Load(AssemblyName assemblyName)
             {
-                if (assemblyName.Name is null || assemblyName.Name.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal))
+                if (assemblyName.Name!.StartsWith("Microsoft.CodeAnalysis", StringComparison.Ordinal))
                 {
                     return null; // generators must bind to the Roslyn the tool runs on
                 }
 
-                foreach (string directory in Directories.Distinct())
+                foreach (string directory in Directories)
                 {
                     string candidate = Path.Combine(directory, assemblyName.Name + ".dll");
                     if (File.Exists(candidate))

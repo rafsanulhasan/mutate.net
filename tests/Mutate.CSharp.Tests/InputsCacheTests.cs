@@ -41,13 +41,13 @@ public sealed class InputsCacheTests : IDisposable
         Assert.True(seen.Add(Now(new() { ["Configuration"] = "Release" })));
         Assert.True(seen.Add(Now(new() { ["Configuration"] = "Debug" })));
         Assert.Equal(Now(new() { ["A"] = "1", ["b"] = "2" }), Now(new() { ["b"] = "2", ["A"] = "1" }));
-        foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Build.rsp", "Directory.Packages.props", "global.json", "nuget.config" })
+        foreach (string name in new[] { "Directory.Build.props", "Directory.Build.targets", "Directory.Build.rsp", "Directory.Packages.props", "global.json", "nuget.config", "NuGet.config", "NuGet.Config" })
         {
-            Write(name, "1");
+            Write(name, name + "1");
             Assert.True(seen.Add(Now()), name);
-            Write(name, "2");
+            Write(name, name + "2");
             Assert.True(seen.Add(Now()), name);
-            Write(Path.Combine("App", name), "2");
+            Write(Path.Combine("App", name), name + "2");
             Assert.True(seen.Add(Now()), name);
         }
 
@@ -62,6 +62,57 @@ public sealed class InputsCacheTests : IDisposable
         string last = Now();
         Write("README.md", "x");
         Assert.Equal(last, Now());
+    }
+
+    private static string Hash(string text) => Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+
+    [Fact]
+    public void Each_value_of_the_fingerprint_is_a_line_with_its_file_and_the_tool_build()
+    {
+        for (DirectoryInfo? folder = Directory.GetParent(_root); folder is not null; folder = folder.Parent)
+        {
+            Assert.SkipWhen(folder.EnumerateFiles().Any(f => f.Name.StartsWith("Directory.", StringComparison.OrdinalIgnoreCase) || f.Name.ToUpperInvariant() is "GLOBAL.JSON" or "NUGET.CONFIG"), $"{folder} has build files of its own.");
+        }
+
+        string props = Write("Directory.Build.props", "<Props />");
+        string start = $"1\n{typeof(InputsCache).Assembly.ManifestModule.ModuleVersionId}\n";
+
+        Assert.Equal(
+            Hash($"{start}A=1\nb=2\n{_project}\n<Project />{props}\n<Props />no-assets\n"),
+            InputsCache.Fingerprint(_project, new Dictionary<string, string> { ["b"] = "2", ["A"] = "1" }));
+    }
+
+    [Fact]
+    public void The_source_set_is_a_sorted_line_per_file()
+    {
+        string b = Write(Path.Combine("App", "b.cs"), "");
+        string a = Write(Path.Combine("App", "A.cs"), "");
+        // Neither what a tool keeps in a hidden folder nor what is behind a link is the project's.
+        string hidden = Path.GetDirectoryName(Write(Path.Combine("App", ".tool", "C.cs"), ""))!;
+        if (OperatingSystem.IsWindows())
+        {
+            File.SetAttributes(hidden, FileAttributes.Hidden | FileAttributes.Directory);
+        }
+        else
+        {
+            Write(Path.Combine("Other", "D.cs"), "");
+            Directory.CreateSymbolicLink(Path.Combine(_root, "App", "Link"), Path.Combine(_root, "Other"));
+        }
+
+        Assert.Equal(Hash($"{a.ToUpperInvariant()}\n{b.ToUpperInvariant()}\n"), InputsCache.SourceSetHash(_project));
+    }
+
+    [Fact]
+    public async Task What_a_saved_file_leaves_out_is_empty()
+    {
+        await InputsCache.WriteAsync(_project, new CompilationInputs(), TestContext.Current.CancellationToken);
+        File.WriteAllText(InputsCache.CachePath(_project), "{}");
+
+        CompilationInputs inputs = (await InputsCache.TryReadAsync(_project, "", "", TestContext.Current.CancellationToken))!;
+
+        Assert.Equal(("", ""), (inputs.ProjectName, inputs.AssemblyName));
+        Assert.Empty(inputs.PreprocessorSymbols);
+        Assert.Empty(inputs.GeneratorTypes);
     }
 
     [Fact]
@@ -136,6 +187,7 @@ public sealed class InputsCacheTests : IDisposable
     private const string Generators = """
         using System.Linq;
         using Microsoft.CodeAnalysis;
+        [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
         namespace Gen
         {
             [Generator]
@@ -148,7 +200,7 @@ public sealed class InputsCacheTests : IDisposable
                         {
                             t.Right.GetOptions(t.Left).TryGetValue("described_as", out string name);
                             t.Right.GlobalOptions.TryGetValue("build_property.shape", out string shape);
-                            return name + "/" + shape + "/" + t.Left.GetText().ToString() + "/" + string.Join(",", t.Right.GlobalOptions.Keys);
+                            return name + GenHelper.Slash.Text + shape + "/" + t.Left.GetText().ToString() + "/" + string.Join(",", t.Right.GlobalOptions.Keys);
                         }));
                         output.AddSource("Described.g.cs", "public static class Described { public const string Values = \"" + values + "\"; public static int Next(int a) => a + 1; }");
                     });
@@ -164,8 +216,13 @@ public sealed class InputsCacheTests : IDisposable
 
     private string EmitGenerators()
     {
+        // A generator's own dependency lies beside it. So does Roslyn sometimes, but the tool's is the one to use.
+        string helper = Path.Combine(_root, "GenHelper.dll");
+        Assert.True(TestCompiler.Compile("namespace GenHelper { public static class Slash { public static string Text => \"/\"; } }").WithAssemblyName("GenHelper").Emit(helper, cancellationToken: TestContext.Current.CancellationToken).Success);
+        File.Copy(typeof(Compilation).Assembly.Location, Path.Combine(_root, "Microsoft.CodeAnalysis.dll"), overwrite: true);
         CSharpCompilation compilation = TestCompiler.Compile("public class Empty;")
             .WithAssemblyName("Gen")
+            .AddReferences(MetadataReference.CreateFromFile(helper))
             .RemoveAllSyntaxTrees()
             .AddReferences(MetadataReference.CreateFromFile(typeof(Compilation).Assembly.Location))
             .AddSyntaxTrees(CSharpSyntaxTree.ParseText(Generators, new CSharpParseOptions(LanguageVersion.Preview), cancellationToken: TestContext.Current.CancellationToken));
@@ -181,7 +238,12 @@ public sealed class InputsCacheTests : IDisposable
         {
         }
 
-        public System.Reflection.Assembly LoadFromPath(string fullPath) => System.Reflection.Assembly.Load(File.ReadAllBytes(fullPath));
+        public System.Reflection.Assembly LoadFromPath(string fullPath)
+        {
+            var context = new System.Runtime.Loader.AssemblyLoadContext("loaded");
+            context.LoadFromStream(new MemoryStream(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(fullPath)!, "GenHelper.dll"))));
+            return context.LoadFromStream(new MemoryStream(File.ReadAllBytes(fullPath)));
+        }
     }
 
     private Project CreateProject(AdhocWorkspace workspace)
@@ -274,6 +336,7 @@ public sealed class InputsCacheTests : IDisposable
         var values = (string)((IFieldSymbol)rebuilt.GetTypeByMetadataName("Described")!.GetMembers("Values").Single()).ConstantValue!;
         Assert.StartsWith("data/round/body/", values, StringComparison.Ordinal);
         Assert.Contains("build_property.shape", values, StringComparison.Ordinal);
+        Assert.ThrowsAny<OperationCanceledException>(() => InputsCache.Rebuild(inputs, new CancellationToken(canceled: true)));
 
         IEnumerable<string> Errors(CSharpCompilation compilation) =>
             compilation.GetDiagnostics(token).Where(d => d.Severity == DiagnosticSeverity.Error).Select(d => d.ToString()).Order(StringComparer.Ordinal);

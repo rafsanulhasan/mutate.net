@@ -166,7 +166,7 @@ public static class MutationEngine
                 SyntaxTree tree = allTrees[targets[i]];
                 SemanticModel model = compilation.GetSemanticModel(tree);
                 equivalent[i] = options.Filter.KeepEquivalent ? null : [];
-                perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, cancellationToken, equivalent[i], filterEnabled, razor[i]);
+                perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, equivalent[i], filterEnabled, razor[i], cancellationToken);
                 keys[i] = MutantKeys.Compute(relativePaths[i], perTree[i]);
             });
         }

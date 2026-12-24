@@ -49,10 +49,10 @@ internal static partial class MutantGenerator
         SemanticModel model,
         MutatorCatalog catalog,
         Func<string, bool> isMutatorEnabled,
-        CancellationToken cancellationToken,
-        List<FilteredMutation>? equivalent = null,
-        Func<string, bool>? isFilterEnabled = null,
-        RazorDocument? razor = null)
+        List<FilteredMutation>? equivalent,
+        Func<string, bool> isFilterEnabled,
+        RazorDocument? razor,
+        CancellationToken cancellationToken)
     {
         var result = new List<GeneratedMutation>();
         var buffer = new List<MutationCandidate>(4);
@@ -65,16 +65,9 @@ internal static partial class MutantGenerator
 
         foreach (SyntaxNode node in root.DescendantNodes())
         {
-            IMutator[] mutators = catalog.For(node.Kind());
-            if (mutators.Length == 0)
-            {
-                continue;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
             Placeability? placeable = null; // node-level guards, computed once and only when a mutator proposes something
 
-            foreach (IMutator mutator in mutators)
+            foreach (IMutator mutator in catalog.For(node.Kind()))
             {
                 if (!active.Contains(mutator))
                 {
@@ -134,10 +127,9 @@ internal static partial class MutantGenerator
 
                     if (TryCreate(candidate, mutator.RequiresTypeCheck && shape == MutationShape.Replace, model, cancellationToken) is { } created)
                     {
-                        GeneratedMutation generated = shape == MutationShape.Replace ? created : created with { Shape = shape };
-                        generated = razorSpan is null ? generated : generated with { RazorSpan = razorSpan };
+                        GeneratedMutation generated = (shape == MutationShape.Replace ? created : created with { Shape = shape }) with { RazorSpan = razorSpan };
                         if (equivalent is not null
-                            && EquivalentMutantFilters.Match(candidate, model, isFilterEnabled ?? (_ => true), cancellationToken) is { } filterId)
+                            && EquivalentMutantFilters.Match(candidate, model, isFilterEnabled, cancellationToken) is { } filterId)
                         {
                             equivalent.Add(new(generated, filterId));
                             continue;
@@ -217,22 +209,11 @@ internal static partial class MutantGenerator
             return false;
         }
 
-        HashSet<string> conditional = [];
-        foreach (SingleVariableDesignationSyntax designation in binary.Left.DescendantNodes().OfType<SingleVariableDesignationSyntax>())
-        {
-            for (SyntaxNode? node = designation.Parent; node is not null && node != binary; node = node.Parent)
-            {
-                if (node is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalAndExpression or (int)SyntaxKind.LogicalOrExpression or (int)SyntaxKind.CoalesceExpression }
-                    or ConditionalExpressionSyntax or ConditionalAccessExpressionSyntax)
-                {
-                    conditional.Add(designation.Identifier.ValueText);
-                    break;
-                }
-            }
-        }
-
-        return conditional.Count == 0
-            || !binary.Right.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Any(n => conditional.Contains(n.Identifier.ValueText));
+        HashSet<string> read = [.. binary.Right.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>().Select(n => n.Identifier.ValueText)];
+        return !binary.Left.DescendantNodes().OfType<SingleVariableDesignationSyntax>().Any(designation => read.Contains(designation.Identifier.ValueText)
+            && designation.Ancestors().TakeWhile(node => node != binary).Any(node =>
+                node is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.LogicalAndExpression or (int)SyntaxKind.LogicalOrExpression or (int)SyntaxKind.CoalesceExpression }
+                    or ConditionalExpressionSyntax or ConditionalAccessExpressionSyntax));
     }
 
     /// <summary>
@@ -294,30 +275,8 @@ internal static partial class MutantGenerator
     /// <summary>True when the expression holds a .member or [index] binding whose ?. lies outside it.</summary>
     private static bool HasDetachedBinding(ExpressionSyntax expression)
     {
-        foreach (SyntaxNode binding in expression.DescendantNodesAndSelf().Where(n => n is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax))
-        {
-            bool bound = false;
-            for (SyntaxNode? node = binding.Parent; node is not null; node = node.Parent)
-            {
-                if (node is ConditionalAccessExpressionSyntax access && access.WhenNotNull.Span.Contains(binding.Span))
-                {
-                    bound = true;
-                    break;
-                }
-
-                if (node == expression)
-                {
-                    break;
-                }
-            }
-
-            if (!bound)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return expression.DescendantNodesAndSelf().Where(n => n is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax)
+            .Any(binding => !expression.DescendantNodesAndSelf().OfType<ConditionalAccessExpressionSyntax>().Any(access => access.WhenNotNull.Span.Contains(binding.Span)));
     }
 
     /// <summary>
@@ -327,11 +286,6 @@ internal static partial class MutantGenerator
     private static bool HasSameType(ExpressionSyntax original, ExpressionSyntax replacement, SemanticModel model, CancellationToken cancellationToken)
     {
         ITypeSymbol? originalType = model.GetTypeInfo(original, cancellationToken).Type;
-        if (originalType is null or IErrorTypeSymbol)
-        {
-            return false;
-        }
-
         ITypeSymbol? replacementType = model.GetSpeculativeTypeInfo(original.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression).Type;
         if (replacementType is null or IErrorTypeSymbol || !SymbolEqualityComparer.Default.Equals(originalType, replacementType))
         {
@@ -340,14 +294,8 @@ internal static partial class MutantGenerator
 
         // Error recovery can still report a plausible type for a call or operator that does not resolve
         // (xs.All() with no predicate is "bool"), so those must bind to a real symbol too.
-        if (replacement is InvocationExpressionSyntax or BinaryExpressionSyntax or PrefixUnaryExpressionSyntax
-            or PostfixUnaryExpressionSyntax or AssignmentExpressionSyntax)
-        {
-            SymbolInfo symbol = model.GetSpeculativeSymbolInfo(original.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression);
-            return symbol.Symbol is not null || symbol.CandidateReason == CandidateReason.None;
-        }
-
-        return true;
+        SymbolInfo symbol = model.GetSpeculativeSymbolInfo(original.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression);
+        return symbol.Symbol is not null || symbol.CandidateReason == CandidateReason.None;
     }
 
     // Inline control: "// mutate-disable-next-line [ids or group.* ...] [-- reason]".

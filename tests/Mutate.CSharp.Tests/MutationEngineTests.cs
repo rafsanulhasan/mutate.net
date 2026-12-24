@@ -148,6 +148,7 @@ public sealed class MutationEngineTests
     [InlineData("// mutate-disable-next-line arith.plus-to-minus", new[] { "+" })]
     [InlineData("// mutate-disable-next-line arith.* -- arith.plus-to-minus alone would do", new[] { "+", "*" })]
     [InlineData("// mutate-disable-next-line rel.*, arith.mul-to-div", new[] { "*" })]
+    [InlineData("// mutate-disable-next-line arith.mul-to-div,rel.*", new[] { "*" })]
     [InlineData("// mutate-disable-next-line rel.*\tarith.mul-to-div", new[] { "*" })]
     [InlineData("// mutate-disable-next-line rel.*", new string[0])]
     [InlineData("// mutate-disable-next-lines", new string[0])]
@@ -156,7 +157,7 @@ public sealed class MutationEngineTests
     public void A_comment_turns_mutators_off_on_the_next_line_only(string comment, string[] ignored)
     {
         CSharpMutationResult result = TestCompiler.Mutate($$"""
-            public static class C
+            public static class C // another comment
             {
                 {{comment}}
                 public static int Two(int a, int b) => a * b + 1;
