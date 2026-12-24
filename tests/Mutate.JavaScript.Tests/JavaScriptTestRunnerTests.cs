@@ -46,7 +46,7 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
 
     private void Serve(params FakeReply[] replies) => _node.Answer(Server([.. replies, Exit, Coverage]));
 
-    private JavaScriptTestRunnerOptions Options(int concurrency = 1, int? expected = 4, TimeSpan? startTimeout = null, Func<string, string?>? problem = null) => new()
+    private JavaScriptTestRunnerOptions Options(int concurrency = 1, int? expected = 4, TimeSpan? startTimeout = null, Func<string, string?>? problem = null, int? most = null) => new()
     {
         Engine = new NodeEngine(_node.FilePath, "cli.mjs"),
         ProjectDirectory = _root,
@@ -54,6 +54,7 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
         ExpectedMutants = expected,
         Runner = "tap",
         Concurrency = concurrency,
+        MaxConcurrency = most,
         StartTimeout = startTimeout ?? s_long,
         RunnerProblem = problem,
     };
@@ -336,11 +337,15 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
         Assert.Equal(MutantStatus.Survived, (await RunAsync(runner)).Status);
     }
 
-    [Fact]
-    public async Task Mutants_run_at_once_up_to_the_concurrency()
+    [Theory]
+    [InlineData(2, null)]
+    [InlineData(2, 1)]
+    // More than the usual number, for when cores stay idle.
+    [InlineData(1, 2)]
+    public async Task Mutants_run_at_once_up_to_the_concurrency(int concurrency, int? most)
     {
         Serve(Run(Survived, delay: 500));
-        await using var runner = new JavaScriptTestRunner(Options(concurrency: 2));
+        await using var runner = new JavaScriptTestRunner(Options(concurrency, most: most));
         await RunAsync(runner);
         Assert.Equal(1, runner.ProcessesStarted);
 
