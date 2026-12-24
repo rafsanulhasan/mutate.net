@@ -1,0 +1,8 @@
+Template: mutate-net-standalone/dashboard
+Type: boolean
+Default: false
+Description: Run the mutate.net dashboard on this computer too?
+ The dashboard is a web page that keeps and compares your mutation reports. It
+ runs as a service, at http://localhost:5080, and starts with the computer.
+ .
+ To change your mind later, run: sudo dpkg-reconfigure mutate-net-standalone

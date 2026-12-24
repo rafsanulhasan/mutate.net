@@ -91,6 +91,8 @@ public sealed class WindowsSignInManagerTests : IDisposable
         {
             Assert.True(WindowsSession.WithProcesses(process.ProcessName, found => found.Any(p => p.Id == process.Id)));
             Assert.False(WindowsSession.WithProcesses("mutate-no-such-program", found => found.Count > 0));
+            using var self = Process.GetCurrentProcess();
+            Assert.False(WindowsSession.WithProcesses(self.ProcessName, found => found.Any(p => p.Id == self.Id)));
         }
         finally
         {

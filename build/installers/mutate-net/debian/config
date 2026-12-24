@@ -1,0 +1,8 @@
+#!/bin/sh
+# Asks whether to run the dashboard, unless its own package does.
+set -e
+. /usr/share/debconf/confmodule
+if [ ! -d /usr/lib/mutate-dashboard ]; then
+    db_input high mutate-net-standalone/dashboard || true
+    db_go || true
+fi

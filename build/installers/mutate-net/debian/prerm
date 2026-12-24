@@ -1,0 +1,13 @@
+#!/bin/sh
+# Removing the package unregisters its dashboard; reports and settings stay. An upgrade only stops it.
+set -e
+link=/usr/bin/mutate-dashboard
+if [ "$(readlink "$link")" = ../lib/mutate-net/dashboard/mutate-dashboard ]; then
+    case "$1" in
+        remove)
+            [ ! -d /run/systemd/system ] || /usr/lib/mutate-net/dashboard/mutate-dashboard service uninstall || true
+            rm -f "$link" ;;
+        upgrade)
+            [ ! -d /run/systemd/system ] || /usr/lib/mutate-net/dashboard/mutate-dashboard service stop || true ;;
+    esac
+fi

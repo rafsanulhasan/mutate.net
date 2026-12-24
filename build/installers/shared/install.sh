@@ -1,6 +1,6 @@
 #!/bin/sh
 # Installs mutate.net @VERSION@ on Linux and macOS for the current user, in the home folder: no root, no sudo.
-# Run it again to upgrade or to change the parts. build/installers.sh fills in the version and the parts.
+# Run it again to upgrade or to change the parts. build/installers/build.sh fills in the version and the parts.
 set -eu
 
 version='@VERSION@'
@@ -19,7 +19,8 @@ Installs mutate.net $version for the current user, without root.
   --add <names>         Add parts to the ones you have.
   --remove <names>      Take parts away from them.
   --list                Show the names of the parts.
-  --dashboard           Install the dashboard instead, and run it in the background as you.
+  --with-dashboard      Install the dashboard too, and run it in the background as you. See --dashboard.
+  --dashboard           Install only the dashboard, and run it in the background as you.
   --prefix <folder>     Install below this folder (default: ~/.local): the command goes in bin, the program in lib.
   --no-path             Do not add the bin folder to the PATH in your shell's start-up file.
   --from <folder>       Take the archives and SHA256SUMS from this folder or URL.
@@ -254,10 +255,15 @@ install_dashboard() {
   unpack "$name"
   if [ -x "$app/mutate-dashboard" ]; then "$app/mutate-dashboard" service stop --user >/dev/null 2>&1 || true; fi
   replace "$work/$name"
+  start_dashboard
+}
+
+# start_dashboard [options of service install]
+start_dashboard() {
   link
   echo "The mutate.net dashboard $version is installed in $app."
   status=0
-  "$app/mutate-dashboard" service install --user || status=$?
+  "$app/mutate-dashboard" service install --user "$@" || status=$?
   # 5: there is no service manager, as in a container. The program says so.
   [ "$status" = 0 ] || [ "$status" = 5 ] ||
     fail "the dashboard does not run in the background yet; to try again: $bin/mutate-dashboard service install --user" "$status"
@@ -274,8 +280,22 @@ uninstall() {
   remove_from_path
 }
 
+# The macOS package (shared/pkg.mjs) puts the program in place and leaves the rest to this script.
+finish_package() {
+  if [ "$program" = mutate-dashboard ]; then
+    start_dashboard --key-file "$HOME/Library/Application Support/mutate-dashboard/first-install.txt"
+  else
+    link
+  fi
+}
+
+choose_dashboard() {
+  program=mutate-dashboard
+  app="$prefix/lib/mutate-dashboard"
+}
+
 main() {
-  only='' add='' remove='' change_path=1 action=install program=mutate source="$url"
+  only='' add='' remove='' change_path=1 action=install program=mutate with_dashboard=0 source="$url"
   prefix="${HOME:?}/.local"
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -290,6 +310,8 @@ main() {
         esac
         shift ;;
       --dashboard) program=mutate-dashboard ;;
+      --with-dashboard) with_dashboard=1 ;;
+      --finish-package) action=finish ;;
       --no-path) change_path=0 ;;
       --uninstall) action=uninstall ;;
       --list) parts | cut -d'|' -f1; exit 0 ;;
@@ -304,7 +326,7 @@ main() {
   app="$prefix/lib/mutate-net"
   if [ "$program" = mutate-dashboard ]; then
     [ -z "$only$add$remove" ] || fail "the dashboard has no parts to choose" 2
-    app="$prefix/lib/mutate-dashboard"
+    choose_dashboard
   fi
 
   # Next to the target, so that putting the new version in place is a rename.
@@ -314,10 +336,24 @@ main() {
 
   if [ "$action" = uninstall ]; then
     uninstall
+    if [ "$with_dashboard" = 1 ] && [ "$program" = mutate ]; then
+      choose_dashboard
+      uninstall
+    fi
     exit 0
   fi
-  if [ "$program" = mutate-dashboard ]; then install_dashboard; else install_cli; fi
+  if [ "$action" = finish ]; then
+    finish_package
+  elif [ "$program" = mutate-dashboard ]; then
+    install_dashboard
+  else
+    install_cli
+  fi
   add_to_path
+  if [ "$with_dashboard" = 1 ] && [ "$program" = mutate ]; then
+    choose_dashboard
+    install_dashboard
+  fi
 }
 
 # At the end, so that a download that was cut off runs nothing.

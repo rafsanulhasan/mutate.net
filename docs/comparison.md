@@ -351,7 +351,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Blazor `.razor` files | C# and markup, 17 `blazor.*` mutators, tested with bUnit (preview7) | No (`.cs` and code-behind only) | n/a | Not tried | Not tried | Not tried |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | No | No | No | No |
-| Install | .NET tool; also winget, apt, Homebrew and npm packages and an install script for Linux and macOS, with a choice of languages, test runners, frameworks, reporters and tools; all but apt without an administrator (from preview7; built, in their package managers later) | .NET tool | npm | .NET tool | .NET tool | .NET tool |
+| Install | .NET tool; also installers for Windows (.exe, .msi), Debian/Ubuntu (.deb) and macOS (.pkg, not tested on a Mac) and install scripts for every system, with a choice of languages, test runners, frameworks, reporters and tools; all but the .deb without an administrator (preview7). winget, apt, Homebrew and npm packages are built and not published yet | .NET tool | npm | .NET tool | .NET tool | .NET tool |
 | TUnit projects | Yes; `[Explicit]` tests left out (preview7) | Yes, with `--test-runner mtp` | n/a | No (VSTest only) | Not tried | No (VSTest only) |
 
 ## Mutators

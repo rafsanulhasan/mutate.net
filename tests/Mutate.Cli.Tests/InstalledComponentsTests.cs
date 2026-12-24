@@ -29,7 +29,7 @@ public sealed class InstalledComponentsTests : IDisposable
     [Fact]
     public void The_installers_offer_the_components_the_tool_knows()
     {
-        string[] offered = [.. File.ReadLines(Path.Combine(RepositoryRoot(), "build", "installers", "components.tsv"))
+        string[] offered = [.. File.ReadLines(Path.Combine(RepositoryRoot(), "build", "installers", "mutate-net", "components.tsv"))
             .Where(l => l.Length > 0 && l[0] != '#')
             .Select(l => l.Split('|')[0])];
 

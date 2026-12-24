@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs the dashboard as a service, or stops doing so, as the question in standalone.config was answered.
+set -e
+. /usr/share/debconf/confmodule
+db_get mutate-net-standalone/dashboard
+answer="$RET"
+db_stop
+
+target=../lib/mutate-net/dashboard/mutate-dashboard
+link=/usr/bin/mutate-dashboard
+if [ "$1" = configure ]; then
+    if [ "$answer" = true ] && [ ! -d /usr/lib/mutate-dashboard ]; then
+        ln -sfn "$target" "$link"
+        if [ -d /run/systemd/system ]; then
+            /usr/lib/mutate-net/dashboard/mutate-dashboard service install --key-file /etc/mutate-dashboard/first-install.txt >&2 ||
+                echo "mutate-dashboard: the service did not start; run 'sudo mutate-dashboard service install' to see why." >&2
+        fi
+    elif [ "$(readlink "$link")" = "$target" ]; then
+        [ ! -d /run/systemd/system ] || /usr/lib/mutate-net/dashboard/mutate-dashboard service uninstall >&2 || true
+        rm -f "$link"
+    fi
+fi

@@ -55,7 +55,7 @@ sudo mutate-dashboard service install --urls http://0.0.0.0:5080
 
 | Command | What it does |
 | --- | --- |
-| `service install [--urls <urls>] [--no-start]` | Registers and starts the service. Run it again after an upgrade, or to change the address: settings, keys and reports are kept. |
+| `service install [--urls <urls>] [--no-start] [--key-file <file>]` | Registers and starts the service. Run it again after an upgrade, or to change the address: settings, keys and reports are kept. `--key-file` writes the first install's upload key to a file instead of showing it. |
 | `service uninstall [--purge]` | Removes the service. `--purge` also deletes its settings and every report. |
 | `service start`, `service stop` | Starts or stops it. |
 | `service status` | Exit code 0: running, 3: stopped, 4: not installed. Needs no administrator rights. |
@@ -87,8 +87,8 @@ Mac yet.
 ### For your own account
 
 `--user` after any `service` command does the same for you alone, without an administrator or sudo. The program can then be
-in your home folder. The Windows installer (unless you choose the service for everyone) and `install.sh` use it; the apt
-package registers the machine's service. See [Installing the dashboard](installation.md#dashboard).
+in your home folder. The Windows installers (unless you choose the service for everyone), the macOS package, `install.sh` and `install.ps1` use it; the `.deb`
+packages register the machine's service. See [Installing the dashboard](installation.md#dashboard).
 
 ```bash
 mutate-dashboard service install --user

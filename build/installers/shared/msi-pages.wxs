@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The pages of the .msi installers. wixl brings the common ones, and none that lets one choose features. It uses every
+     fragment it gets, so the order of the pages, which differs between the packages, is in msi.mjs. -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+    <Fragment>
+        <UI Id="Common">
+            <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8" />
+            <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12" />
+            <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes" />
+            <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+
+            <DialogRef Id="ErrorDlg" />
+            <DialogRef Id="FatalError" />
+            <DialogRef Id="FilesInUse" />
+            <DialogRef Id="MsiRMFilesInUse" />
+            <DialogRef Id="PrepareDlg" />
+            <DialogRef Id="ProgressDlg" />
+            <DialogRef Id="ResumeDlg" />
+            <DialogRef Id="UserExit" />
+            <DialogRef Id="LicenseDlg" />
+
+            <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999" Condition="1" />
+            <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2100" Condition="1" />
+            <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" Order="2100" Condition="1" />
+            <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" Order="2100" Condition="1" />
+            <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" Order="2100" Condition="1" />
+        </UI>
+        <UIRef Id="WixUI_Common" />
+    </Fragment>
+
+    <Fragment>
+        <UI>
+            <Dialog Id="LicenseDlg" Width="370" Height="270" Title="[ProductName] Setup">
+                <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="Next">
+                    <Publish Event="SpawnWaitDialog" Value="WaitForCostingDlg" Condition="CostingComplete = 1" />
+                </Control>
+                <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+                    <Publish Event="SpawnDialog" Value="CancelDlg" Condition="1" />
+                </Control>
+                <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+                <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Disabled="yes" Text="Back" />
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+                <Control Id="Title" Type="Text" X="130" Y="10" Width="225" Height="40" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Bigger}[ProductName]" />
+                <Control Id="Description" Type="Text" X="130" Y="50" Width="225" Height="30" Transparent="yes" NoPrefix="yes" Text="Installs for you alone, so it needs no administrator. By continuing you accept the license:" />
+                <Control Id="LicenseText" Type="ScrollableText" X="130" Y="82" Width="226" Height="142" Sunken="yes" TabSkip="no">
+                    <Text SourceFile="License.rtf" />
+                </Control>
+            </Dialog>
+            <InstallUISequence>
+                <Show Dialog="LicenseDlg" Before="ProgressDlg" Condition="NOT Installed" />
+            </InstallUISequence>
+        </UI>
+    </Fragment>
+
+    <Fragment>
+        <UI>
+            <Dialog Id="CustomizeDlg" Width="370" Height="270" Title="[ProductName] Setup" TrackDiskSpace="yes">
+                <Control Id="Tree" Type="SelectionTree" X="20" Y="70" Width="200" Height="160" Property="_BrowseProperty" Sunken="yes" TabSkip="no" Text="Tree of selections" />
+                <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="Next">
+                    <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="2100" Condition="1" />
+                </Control>
+                <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="Back">
+                    <Publish Event="NewDialog" Value="MaintenanceTypeDlg" Condition="Installed" />
+                    <Publish Event="NewDialog" Value="LicenseDlg" Condition="NOT Installed" />
+                </Control>
+                <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+                    <Publish Event="SpawnDialog" Value="CancelDlg" Condition="1" />
+                </Control>
+                <Control Id="Reset" Type="PushButton" X="20" Y="243" Width="56" Height="17" Text="Reset">
+                    <Publish Event="Reset" Value="0" Condition="1" />
+                </Control>
+                <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+                <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+                <Control Id="Title" Type="Text" X="15" Y="6" Width="290" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Choose the parts" />
+                <Control Id="Description" Type="Text" X="25" Y="23" Width="290" Height="15" Transparent="yes" NoPrefix="yes" Text="Languages, test runners, reporters, tools and the dashboard." />
+                <Control Id="Text" Type="Text" X="20" Y="50" Width="340" Height="15" Text="Click an icon in the tree to install or leave out a part. A red cross: left out." />
+                <Control Id="Box" Type="GroupBox" X="228" Y="66" Width="132" Height="164" />
+                <Control Id="ItemDescription" Type="Text" X="236" Y="78" Width="118" Height="80" Text="Multiline description of the currently selected item.">
+                    <Subscribe Event="SelectionDescription" Attribute="Text" />
+                </Control>
+                <Control Id="ItemSize" Type="Text" X="236" Y="162" Width="118" Height="60" Text="The size of the currently selected item.">
+                    <Subscribe Event="SelectionSize" Attribute="Text" />
+                </Control>
+            </Dialog>
+        </UI>
+    </Fragment>
+</Wix>

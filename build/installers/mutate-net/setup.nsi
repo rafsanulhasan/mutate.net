@@ -1,11 +1,12 @@
-; The mutate.net CLI for Windows: per user, so it needs no administrator. Built by build/installers.sh.
+; The mutate.net CLI for Windows: per user, so it needs no administrator. Built by build/installers/build.sh.
 ;
-;   mutate-net-<version>-win-x64-setup.exe [/S] [/COMPONENTS=<list>] [/NOPATH] [/D=C:\folder]
+;   mutate-net-<version>-win-x64-setup.exe [/S] [/COMPONENTS=<list>] [/DASHBOARD] [/NOPATH] [/D=C:\folder]
 ;
 ; The components are those of components.tsv. /COMPONENTS takes a comma-separated list of their names. A group that the
 ; list names nothing of is installed whole: /COMPONENTS=js is JavaScript with every runner, framework, reporter and
 ; tool, /COMPONENTS=js-runner-vitest has Vitest only (JavaScript's runners and frameworks are one group, .NET's two). A minus leaves one out: /COMPONENTS=all,-rust.
 ; Without /COMPONENTS an upgrade keeps the components that are installed, and a first install takes them all.
+; /DASHBOARD installs the dashboard too, with its own installer, which is inside this one.
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -30,9 +31,11 @@ VIAddVersionKey LegalCopyright "Copyright (c) 2026 Rafsanul Hasan"
 
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\mutate.net"
 
+Var FinishText
+
 !define MUI_ABORTWARNING
 !define MUI_COMPONENTSPAGE_SMALLDESC
-!define MUI_FINISHPAGE_TEXT "Open a new terminal, go to a test project and run 'mutate'."
+!define MUI_FINISHPAGE_TEXT "$FinishText"
 !insertmacro MUI_PAGE_LICENSE "${PARTS}\core\LICENSE"
 !define MUI_PAGE_CUSTOMFUNCTION_SHOW EnlargeTree
 !insertmacro MUI_PAGE_COMPONENTS
@@ -72,11 +75,19 @@ Section "JSON (required)" SecJson
 SectionEnd
 !macroend
 
-; The dashboard can also be a Windows service for everyone, so it has an installer of its own.
+; The dashboard's own installer does the work, for this user unless the dashboard is there for everyone, and
+; registers the dashboard as a program of its own.
 !macro DashboardSection
-Section /o "Dashboard (separate installer, opens its page)" SecDashboard
-  ${IfNot} ${Silent}
-    ExecShell "open" "https://github.com/rafsanulhasan/mutate.net/blob/main/docs/installation.md#dashboard"
+Section /o "Dashboard" SecDashboard
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
+  File "/oname=dashboard-setup.exe" "${DASHBOARD}"
+  DetailPrint "Installing the dashboard"
+  ExecWait '"$PLUGINSDIR\dashboard-setup.exe" /S' $0
+  ${If} $0 == 0
+    StrCpy $FinishText "$FinishText$\r$\n$\r$\nThe dashboard runs at http://localhost:5080. Its upload key is in $LOCALAPPDATA\mutate-dashboard\first-install.txt: store the key somewhere safe and delete the file."
+  ${Else}
+    MessageBox MB_ICONEXCLAMATION "mutate.net is installed, but its dashboard is not. Run the dashboard's own installer to see why." /SD IDOK
   ${EndIf}
 SectionEnd
 !macroend
@@ -109,7 +120,7 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The program, reports and the .NET runtime it runs on."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecJson} "The report other commands read. Always installed."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDashboard} "Keeps and compares reports in a web page. It has its own installer, for you alone or as a Windows service for everyone: this opens the page that links to it."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDashboard} "A web page on this computer that keeps and compares your reports. It starts when you sign in. Its own installer can make it a Windows service for everyone."
   !include "${LISTS}\descriptions.nsh"
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "Lets you run 'mutate' in any terminal."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
@@ -269,6 +280,13 @@ Function CheckComponents
 FunctionEnd
 
 Function .onInit
+  StrCpy $FinishText "Open a new terminal, go to a test project and run 'mutate'."
+  ReadRegStr $0 HKCU "Software\mutate.net" "Msi"
+  ${If} $0 != ""
+    MessageBox MB_ICONSTOP "mutate.net was installed with its .msi. Remove it in Settings > Apps first, or use the .msi to upgrade it." /SD IDOK
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
   ${IfNot} ${RunningX64}
     MessageBox MB_ICONSTOP "mutate.net needs 64-bit Windows." /SD IDOK
     SetErrorLevel 1
@@ -290,6 +308,17 @@ Function .onInit
       !include "${LISTS}\each.nsh"
       !undef ACTION
     ${EndIf}
+  ${EndIf}
+
+  ; An upgrade takes the dashboard along.
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\mutate-dashboard" "InstallLocation"
+  ${If} $0 != ""
+    !insertmacro SelectSection ${SecDashboard}
+  ${EndIf}
+  ClearErrors
+  ${GetOptions} $1 "/DASHBOARD" $0
+  ${IfNot} ${Errors}
+    !insertmacro SelectSection ${SecDashboard}
   ${EndIf}
 
   ClearErrors

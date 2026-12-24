@@ -119,14 +119,17 @@ internal sealed record WindowsSession(Func<string?> ReadCommand, Action<string?>
         }
     }
 
-    /// <summary>Calls <paramref name="use"/> with the programs of a name in this session: other users can have theirs.</summary>
+    /// <summary>
+    /// Calls <paramref name="use"/> with the programs of a name in this session: other users can have theirs. This process is not among them: an
+    /// installer runs the service commands with the program without a console, too.
+    /// </summary>
     internal static bool WithProcesses(string name, Func<List<Process>, bool> use)
     {
         using var self = Process.GetCurrentProcess();
         Process[] all = Process.GetProcessesByName(name);
         try
         {
-            return use([.. all.Where(p => p.SessionId == self.SessionId)]);
+            return use([.. all.Where(p => p.Id != self.Id && p.SessionId == self.SessionId)]);
         }
         finally
         {
