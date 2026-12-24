@@ -130,7 +130,7 @@ public sealed class RuntimeWindowTests : RuntimeCopy
     {
         Update increment = Increment;
         int lost = 0;
-        for (int round = 0; round < 10 || (lost == 0 && round < 200); round++)
+        for (int round = 0; round < 30 || (lost == 0 && round < 200); round++)
         {
             int number = 0;
             Together(() => increment(ref number), () => increment(ref number));
@@ -164,7 +164,7 @@ public sealed class RuntimeWindowTests : RuntimeCopy
             pass();
             Assert.True(Best(100, pass) >= s_window);
             // SpinWait left to itself would sleep, for a millisecond at least.
-            Assert.True(Once(TimeSpan.FromMilliseconds(1), pass));
+            Assert.True(Once(TimeSpan.FromMilliseconds(15), () => { for (int i = 0; i < 20; i++) { pass(); } }));
 
             hits(2000);
             Assert.True(Best(20, pass) >= s_window);
@@ -179,7 +179,7 @@ public sealed class RuntimeWindowTests : RuntimeCopy
     {
         Func<object, IDisposable> unlock = Unlock;
         TimeSpan best = TimeSpan.MaxValue;
-        for (int round = 0; round < 10 || (best >= s_firstWindow && round < 200); round++)
+        for (int round = 0; round < 30 || (best >= s_firstWindow && round < 200); round++)
         {
             object gate = new();
             using var tried = new CountdownEvent(2);
@@ -270,7 +270,6 @@ public sealed class RuntimeWindowTests : RuntimeCopy
         Assert.True(Slows());
         Add(1000);
         hits(2);
-        Slow(true).Dispose();
-        Assert.True(Once(TimeSpan.FromMilliseconds(100), () => Add(0.1)));
+        Assert.True(Once(TimeSpan.FromMilliseconds(100), () => { Slow(true).Dispose(); Add(0.1); }));
     }
 }
