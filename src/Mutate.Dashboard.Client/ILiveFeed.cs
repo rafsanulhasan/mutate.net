@@ -31,7 +31,7 @@ internal sealed class HubLiveFeed(NavigationManager navigation) : ILiveFeed
     public async Task<IAsyncDisposable> WatchAsync(string? id, Func<LiveRunNews, Task> onNews, Func<Task> onGap)
     {
         HubConnection hub = new HubConnectionBuilder()
-            .WithUrl(navigation.ToAbsoluteUri(LiveRun.HubPath))
+            .WithUrl(navigation.ToAbsoluteUri(LiveRun.HubPath), o => o.HttpMessageHandlerFactory = inner => new SignInHandler(navigation) { InnerHandler = inner })
             .WithAutomaticReconnect(new Again())
             .Build();
         hub.On(LiveFeed.News, onNews);
@@ -40,14 +40,65 @@ internal sealed class HubLiveFeed(NavigationManager navigation) : ILiveFeed
             await hub.InvokeAsync(LiveFeed.Watch, id).ConfigureAwait(false);
             await onGap().ConfigureAwait(false);
         };
-        await hub.StartAsync().ConfigureAwait(false);
-        await hub.InvokeAsync(LiveFeed.Watch, id).ConfigureAwait(false);
-        return hub;
+        var watch = new Connection(hub);
+        if (!await watch.TryAsync(id).ConfigureAwait(false))
+        {
+            _ = watch.KeepTryingAsync(id, onGap);
+        }
+
+        return watch;
+    }
+
+    // SignalR reconnects a connection that was there once; the first one is up to its caller.
+    private sealed class Connection(HubConnection hub) : IAsyncDisposable
+    {
+        private readonly CancellationTokenSource _closed = new();
+
+        /// <summary>Connects and asks for the news; false when the dashboard cannot be reached, for example because it restarts.</summary>
+        public async Task<bool> TryAsync(string? id)
+        {
+            try
+            {
+                if (hub.State == HubConnectionState.Disconnected)
+                {
+                    await hub.StartAsync(_closed.Token).ConfigureAwait(false);
+                }
+
+                await hub.InvokeAsync(LiveFeed.Watch, id, _closed.Token).ConfigureAwait(false);
+                return true;
+            }
+            catch (Exception)
+            {
+                // Each transport has its own exceptions, and whatever it is, the next try tells whether it is over.
+                return false;
+            }
+        }
+
+        public async Task KeepTryingAsync(string? id, Func<Task> onGap)
+        {
+            for (int tries = 0; !_closed.IsCancellationRequested; tries++)
+            {
+                await Task.Delay(Again.After(tries), _closed.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!_closed.IsCancellationRequested && await TryAsync(id).ConfigureAwait(false))
+                {
+                    await onGap().ConfigureAwait(false);
+                    return;
+                }
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await _closed.CancelAsync().ConfigureAwait(false);
+            await hub.DisposeAsync().ConfigureAwait(false);
+        }
     }
 
     // Never gives up: a page left open sees the runs again when the dashboard is back.
     private sealed class Again : IRetryPolicy
     {
-        public TimeSpan? NextRetryDelay(RetryContext retryContext) => TimeSpan.FromSeconds(Math.Min(10, retryContext.PreviousRetryCount * 2));
+        public TimeSpan? NextRetryDelay(RetryContext retryContext) => After(retryContext.PreviousRetryCount);
+
+        public static TimeSpan After(long tries) => TimeSpan.FromSeconds(Math.Min(10, tries * 2));
     }
 }

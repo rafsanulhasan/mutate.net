@@ -13,6 +13,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).
 - `--dashboard-live` (`"dashboard": { "live": true }`, or `MUTATE_DASHBOARD_LIVE=1`) shows a run on the dashboard while it goes on, over
   WebSocket or plain HTTP (`--dashboard-live-transport`). See [docs/dashboard.md](docs/dashboard.md#watch-a-run-live).
+- The dashboard can ask for a sign-in before it shows anything, live runs and the API included: set `Dashboard:ReadKeys`. Without a read key,
+  reading stays open as before, and the log says so. `Dashboard:PublicBadges` keeps badges in READMEs working. See
+  [docs/dashboard.md](docs/dashboard.md#ask-for-a-sign-in).
 - Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finishes first on five of six
   runs, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what

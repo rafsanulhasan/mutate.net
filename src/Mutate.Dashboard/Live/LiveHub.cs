@@ -1,16 +1,17 @@
 using System.Threading.Channels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using MutateNet.Core;
 
 namespace MutateNet.Dashboard;
 
-/// <summary>Where runs send their results, with the upload key, and where pages in a browser get them, without one.</summary>
+/// <summary>Where runs send their results, with the upload key, and where pages in a browser get them.</summary>
 internal sealed class LiveHub(LiveRuns runs, ApiKeyValidator keys) : Hub
 {
     private const string AllRuns = "all";
 
     /// <summary>A run begins; see <see cref="LiveRun.Start"/>.</summary>
-    [HubMethodName(LiveRun.Start)]
+    [HubMethodName(LiveRun.Start), Authorize(ReadAccess.HubPolicy)]
     public void StartRun(LiveRunStart start)
     {
         if (!ReportPath.IsValidName(start.Project) || !ReportPath.IsValidName(start.Version) || start.Module?.Length > ReportPath.MaxLength || start.Id.Length is 0 or > 64)
@@ -30,15 +31,15 @@ internal sealed class LiveHub(LiveRuns runs, ApiKeyValidator keys) : Hub
     }
 
     /// <summary>News of a run that this connection began; see <see cref="LiveRun.Update"/>.</summary>
-    [HubMethodName(LiveRun.Update)]
+    [HubMethodName(LiveRun.Update), Authorize(ReadAccess.HubPolicy)]
     public void UpdateRun(LiveRunUpdate update) => runs.Update(update, Context.ConnectionId);
 
     /// <summary>The end of a run that this connection began; see <see cref="LiveRun.End"/>.</summary>
-    [HubMethodName(LiveRun.End)]
+    [HubMethodName(LiveRun.End), Authorize(ReadAccess.HubPolicy)]
     public void EndRun(LiveRunEnd end) => runs.End(end, Context.ConnectionId);
 
     /// <summary>A page wants the news of one run, or of all.</summary>
-    [HubMethodName(LiveFeed.Watch)]
+    [HubMethodName(LiveFeed.Watch), Authorize(ReadAccess.ReadPolicy)]
     public Task WatchAsync(string? id) => Groups.AddToGroupAsync(Context.ConnectionId, Group(id));
 
     public override Task OnDisconnectedAsync(Exception? exception)
