@@ -154,7 +154,7 @@ It has `git`, so projects can be added by their HTTPS address; for a folder, mou
 add `/projects/shop`. It has neither SSH nor a .NET SDK, so it cannot clone over SSH or run mutation tests: for those use the
 service, or build an image of your own with the SDK, your languages and `dotnet-mutate` in it.
 
-To build it yourself, from the repository root (it needs `Directory.Build.props` and `src/Mutate.Core`):
+To build it yourself, from the repository root (it needs more than the dashboard's own folder):
 
 ```bash
 docker build -f src/Mutate.Dashboard/Dockerfile -t mutate-dashboard .
