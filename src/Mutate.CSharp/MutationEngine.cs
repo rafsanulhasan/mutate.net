@@ -84,7 +84,7 @@ internal sealed record RollbackState(
     SyntaxTree[] AllTrees,
     int[] Targets,
     List<(int Id, GeneratedMutation Mutation)>[] Placed,
-    SyntaxTree?[] PlacedTrees,
+    SyntaxTree[] PlacedTrees,
     HashSet<int> Excluded,
     int MaxRounds,
     int FirstMutantId = 1);
@@ -183,7 +183,7 @@ public static class MutationEngine
                     mutation.MutatorId,
                     filtered.FilterId,
                     OriginalText(razor[i], mutation),
-                    mutation.Replacement.NormalizeWhitespace(elasticTrivia: true).ToString()));
+                    mutation.Replacement.NormalizeWhitespace().ToString()));
             }
         }
 
@@ -214,7 +214,7 @@ public static class MutationEngine
 
         // 3. Place mutants as schemata and add the runtime switch.
         var excluded = new HashSet<int>();
-        var placedTrees = new SyntaxTree?[targets.Length];
+        var placedTrees = new SyntaxTree[targets.Length];
         using (timings.Measure("place"))
         {
             Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
@@ -224,13 +224,10 @@ public static class MutationEngine
         SyntaxTree[] newTrees = [.. allTrees];
         for (int i = 0; i < targets.Length; i++)
         {
-            if (placedTrees[i] is { } placedTree)
-            {
-                newTrees[targets[i]] = placedTree;
-            }
+            newTrees[targets[i]] = placedTrees[i];
         }
 
-        var parseOptions = (CSharpParseOptions?)allTrees.FirstOrDefault()?.Options ?? CSharpParseOptions.Default;
+        var parseOptions = (CSharpParseOptions?)allTrees.FirstOrDefault()?.Options;
         CSharpCompilation mutated = compilation
             .RemoveAllSyntaxTrees()
             .AddSyntaxTrees(newTrees)
@@ -294,7 +291,6 @@ public static class MutationEngine
                     pdbStream.Write(symbols);
                 }
 
-                result.UnresolvedErrors = [];
                 return new CSharpEmitOutcome(true, []);
             }
 
@@ -303,10 +299,7 @@ public static class MutationEngine
             var placedIndex = new Dictionary<SyntaxTree, int>();
             for (int i = 0; i < state.PlacedTrees.Length; i++)
             {
-                if (state.PlacedTrees[i] is { } tree)
-                {
-                    placedIndex[tree] = i;
-                }
+                placedIndex[state.PlacedTrees[i]] = i;
             }
 
             foreach (Diagnostic diagnostic in emit.Diagnostics)
@@ -317,7 +310,7 @@ public static class MutationEngine
                 }
 
                 int[] culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
-                    ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken), (_, ids) => FailingAlone(result, treeIndex, ids, cancellationToken))
+                    ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken), ids => Failing(result, treeIndex, ids, cancellationToken))
                     : [];
                 if (culprits.Length == 0)
                 {
@@ -348,11 +341,10 @@ public static class MutationEngine
             CSharpCompilation compilation = result.Compilation;
             for (int i = 0; i < state.Targets.Length; i++)
             {
-                if (state.PlacedTrees[i] is { } oldTree && state.Placed[i].Any(p => toDrop.ContainsKey(p.Id)))
+                if (state.Placed[i].Any(p => toDrop.ContainsKey(p.Id)))
                 {
-                    SyntaxTree original = state.AllTrees[state.Targets[i]];
-                    SyntaxTree newTree = PlaceTree(original, state.Placed[i], state.Excluded, cancellationToken) ?? original;
-                    compilation = compilation.ReplaceSyntaxTree(oldTree, newTree);
+                    SyntaxTree newTree = PlaceTree(state.AllTrees[state.Targets[i]], state.Placed[i], state.Excluded, cancellationToken);
+                    compilation = compilation.ReplaceSyntaxTree(state.PlacedTrees[i], newTree);
                     state.PlacedTrees[i] = newTree;
                 }
             }
@@ -372,10 +364,7 @@ public static class MutationEngine
         var trees = new Dictionary<string, SyntaxTree>(StringComparer.Ordinal);
         foreach (SyntaxTree tree in result.Compilation.SyntaxTrees)
         {
-            if (!string.IsNullOrEmpty(tree.FilePath) && !IsRuntimeTree(tree))
-            {
-                trees.TryAdd(tree.FilePath, tree);
-            }
+            trees.TryAdd(tree.FilePath, tree);
         }
 
         bool IsGeneratorOutput(SyntaxTree tree) =>
@@ -408,7 +397,6 @@ public static class MutationEngine
                 .OfType<PortableExecutableReference>()
                 .Select(r => Path.GetDirectoryName(r.FilePath))
                 .OfType<string>()
-                .Where(d => d.Length > 0)
                 .Distinct(StringComparer.Ordinal)],
         };
 
@@ -427,9 +415,7 @@ public static class MutationEngine
         }
     }
 
-    private static bool IsRuntimeTree(SyntaxTree tree) => tree.FilePath is RuntimePath or RuntimeCountPath or PropertyRuntimePath;
-
-    private static SyntaxTree? PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded, CancellationToken cancellationToken)
+    private static SyntaxTree PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded, CancellationToken cancellationToken)
     {
         var sites = new Dictionary<SyntaxNode, List<PlacedMutation>>();
         foreach (var (id, mutation) in mutations)
@@ -449,106 +435,58 @@ public static class MutationEngine
 
         if (sites.Count == 0)
         {
-            return null;
+            return tree;
         }
 
         SyntaxNode root = MutantPlacer.Place(tree.GetRoot(cancellationToken), sites);
         return tree.WithRootAndOptions(root, tree.Options);
     }
 
-    /// <summary>Errors that report a broken flow (unassigned variable or out parameter, missing return, fall-through).</summary>
-    private static readonly HashSet<string> s_flowDiagnostics = ["CS0161", "CS0163", "CS0165", "CS0170", "CS0171", "CS0177", "CS0188"];
+    /// <summary>Errors that report a broken flow (an unassigned variable, field or out parameter).</summary>
+    private static readonly HashSet<string> s_flowDiagnostics = ["CS0165", "CS0170", "CS0171", "CS0177", "CS0188"];
 
     /// <summary>
     /// Finds the mutants responsible for a compile error in a placed tree. <paramref name="isolate"/> compiles a
-    /// member's mutants one at a time and returns those that fail on their own.
+    /// member with fewer mutants and returns those that make it fail.
     /// </summary>
-    private static int[] Attribute(Diagnostic diagnostic, SyntaxNode root, Func<SyntaxNode, int[], int[]> isolate)
+    private static int[] Attribute(Diagnostic diagnostic, SyntaxNode root, Func<int[], int[]> isolate)
     {
-        if (!diagnostic.Location.IsInSource || !root.FullSpan.Contains(diagnostic.Location.SourceSpan))
-        {
-            return [];
-        }
-
         SyntaxNode node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
-        SyntaxNode? member = node.AncestorsAndSelf().FirstOrDefault(n =>
-            n is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
-        int[] InMember() => member is null
-            ? []
-            : [.. member.GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)
-                .SelectMany(n => n.GetAnnotations(MutantPlacer.SiteAnnotationKind))
-                .SelectMany(a => MutantPlacer.ParseIds(a.Data))
-                .Distinct()];
 
-        if (s_flowDiagnostics.Contains(diagnostic.Id) && member is not null)
+        // A read of an unassigned variable or a return without one is reported where the flow ends, often inside
+        // an unrelated mutant. Any other error in a mutant is its own.
+        if (!s_flowDiagnostics.Contains(diagnostic.Id)
+            && node.AncestorsAndSelf().SelectMany(n => n.GetAnnotations(MutantPlacer.BranchAnnotationKind)).FirstOrDefault() is { } branch)
         {
-            // A read of an unassigned variable or a missing return is reported where the flow ends, often inside
-            // an unrelated mutant: find the mutants that break the flow by compiling each one alone.
-            int[] culprits = isolate(member, InMember());
-            if (culprits.Length > 0)
-            {
-                return culprits;
-            }
+            return [.. MutantPlacer.ParseIds(branch.Data)];
         }
 
-        foreach (SyntaxNode ancestor in node.AncestorsAndSelf())
-        {
-            if (ancestor.GetAnnotations(MutantPlacer.BranchAnnotationKind).FirstOrDefault() is { } branch)
-            {
-                return [.. MutantPlacer.ParseIds(branch.Data)];
-            }
-
-            if (ancestor.GetAnnotations(MutantPlacer.SiteAnnotationKind).FirstOrDefault() is { } site)
-            {
-                return [.. MutantPlacer.ParseIds(site.Data)];
-            }
-        }
-
-        // Reported away from any mutated code: the mutants of the enclosing member that fail on their own, or
-        // all of them when none does.
-        if (member is null)
+        if (node.AncestorsAndSelf().FirstOrDefault(IsMember) is not { } member)
         {
             return [];
         }
 
-        int[] all = InMember();
-        int[] alone = isolate(member, all);
-        return alone.Length > 0 ? alone : all;
+        // The mutants of the member that make it fail, or all of them when none does.
+        int[] all = [.. member.GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)
+            .SelectMany(n => n.GetAnnotations(MutantPlacer.SiteAnnotationKind))
+            .SelectMany(a => MutantPlacer.ParseIds(a.Data))];
+        int[] failing = isolate(all);
+        return failing.Length > 0 ? failing : all;
     }
 
     /// <summary>
-    /// The mutants among <paramref name="ids"/> whose member fails to compile when each is the only one placed. When
-    /// none does, but the others still fail together (two mutants that are never active at once can still break the
-    /// compiler's flow analysis together: "if (true)" and an emptied "{ return; }" leave a variable unassigned),
-    /// they are added one at a time and each one that makes the member fail is returned.
+    /// The mutants among <paramref name="ids"/> that make their member fail to compile. They are placed one after another, and
+    /// one that makes the member fail is taken out again: two mutants that are never active at once can still break the
+    /// compiler's flow analysis together ("if (true)" and an emptied "{ return; }" leave a variable unassigned).
     /// </summary>
-    private static int[] FailingAlone(CSharpMutationResult result, int treeIndex, int[] ids, CancellationToken cancellationToken)
+    private static int[] Failing(CSharpMutationResult result, int treeIndex, int[] ids, CancellationToken cancellationToken)
     {
         var failing = new List<int>();
-        foreach (int id in ids)
-        {
-            if (MemberFails(result, treeIndex, [id], cancellationToken) == true)
-            {
-                failing.Add(id);
-            }
-        }
-
-        if (failing.Count > 0)
-        {
-            return [.. failing];
-        }
-
-        int[] all = [.. ids.Order()];
-        if (all.Length < 2 || MemberFails(result, treeIndex, all, cancellationToken) != true)
-        {
-            return [];
-        }
-
         var kept = new List<int>();
-        foreach (int id in all)
+        foreach (int id in ids.Order())
         {
             kept.Add(id);
-            if (MemberFails(result, treeIndex, kept, cancellationToken) == true)
+            if (MemberFails(result, treeIndex, kept, cancellationToken))
             {
                 kept.RemoveAt(kept.Count - 1);
                 failing.Add(id);
@@ -558,28 +496,18 @@ public static class MutationEngine
         return [.. failing];
     }
 
-    /// <summary>
-    /// Whether the member that holds <paramref name="ids"/> has compile errors when only they are placed, or null when
-    /// they cannot be placed alone.
-    /// </summary>
-    private static bool? MemberFails(CSharpMutationResult result, int treeIndex, IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    /// <summary>Whether the member that holds <paramref name="ids"/> has compile errors when only they are placed.</summary>
+    private static bool MemberFails(CSharpMutationResult result, int treeIndex, List<int> ids, CancellationToken cancellationToken)
     {
         RollbackState state = result.State;
-        SyntaxTree original = state.AllTrees[state.Targets[treeIndex]];
-        SyntaxTree placedTree = state.PlacedTrees[treeIndex]!;
-        List<(int Id, GeneratedMutation Mutation)> only = [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))];
-        if (only.Count == 0 || PlaceTree(original, only, [], cancellationToken) is not { } single)
-        {
-            return null;
-        }
-
-        SemanticModel model = result.Compilation.ReplaceSyntaxTree(placedTree, single).GetSemanticModel(single);
-        SyntaxNode? site = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).FirstOrDefault();
-        SyntaxNode? member = site?.AncestorsAndSelf().FirstOrDefault(n =>
-            n is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
-        return member is not null
-            && model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error);
+        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], cancellationToken);
+        SemanticModel model = result.Compilation.ReplaceSyntaxTree(state.PlacedTrees[treeIndex], single).GetSemanticModel(single);
+        SyntaxNode member = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).First().AncestorsAndSelf().First(IsMember);
+        return model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error);
     }
+
+    private static bool IsMember(SyntaxNode node) =>
+        node is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax;
 
     private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation) =>
         new()
@@ -623,36 +551,22 @@ public static class MutationEngine
             }
         }
 
-        return mutation.Replacement.NormalizeWhitespace(elasticTrivia: true).ToString();
+        return mutation.Replacement.NormalizeWhitespace().ToString();
     }
 
     /// <summary>
     /// True for code that runs once per process: a static constructor's body, or the initializer of a static
     /// field or property. A lambda or local function inside it runs on every call, so it does not count.
     /// </summary>
-    internal static bool IsInStaticInitialization(SyntaxNode node)
-    {
-        for (SyntaxNode? current = node.Parent, child = node; current is not null; child = current, current = current.Parent)
+    internal static bool IsInStaticInitialization(SyntaxNode node) =>
+        node.Ancestors().First(a => a is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax) switch
         {
-            switch (current)
-            {
-                case AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax:
-                    return false;
-                case ConstructorDeclarationSyntax constructor:
-                    return constructor.Modifiers.Any(SyntaxKind.StaticKeyword);
-                case FieldDeclarationSyntax field:
-                    return field.Modifiers.Any(SyntaxKind.StaticKeyword);
-                case PropertyDeclarationSyntax property:
-                    return child == property.Initializer && property.Modifiers.Any(SyntaxKind.StaticKeyword);
-                case MethodDeclarationSyntax method:
-                    return IsModuleInitializer(method);
-                case MemberDeclarationSyntax:
-                    return false;
-            }
-        }
-
-        return false;
-    }
+            ConstructorDeclarationSyntax constructor => constructor.Modifiers.Any(SyntaxKind.StaticKeyword),
+            FieldDeclarationSyntax field => field.Modifiers.Any(SyntaxKind.StaticKeyword),
+            PropertyDeclarationSyntax property => property.Initializer?.Contains(node) == true && property.Modifiers.Any(SyntaxKind.StaticKeyword),
+            MethodDeclarationSyntax method => IsModuleInitializer(method),
+            _ => false,
+        };
 
     /// <summary>
     /// True for a <c>[ModuleInitializer]</c> method, which the runtime calls once when the assembly loads. Matched by
@@ -667,7 +581,7 @@ public static class MutationEngine
             return name is "ModuleInitializer" or "ModuleInitializerAttribute";
         });
 
-    private static IEnumerable<SyntaxTree> RuntimeTrees(CSharpParseOptions parseOptions, int mutantCount, bool propertyMutants)
+    private static IEnumerable<SyntaxTree> RuntimeTrees(CSharpParseOptions? parseOptions, int mutantCount, bool propertyMutants)
     {
         yield return CSharpSyntaxTree.ParseText(s_runtimeSource.Value, parseOptions, RuntimePath, System.Text.Encoding.UTF8);
         if (propertyMutants)
@@ -708,8 +622,7 @@ public static class MutationEngine
 
     private static string LoadRuntimeSource(string resourceName)
     {
-        using Stream stream = typeof(MutationEngine).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new InvalidOperationException($"The embedded resource {resourceName} is missing.");
+        using Stream stream = typeof(MutationEngine).Assembly.GetManifestResourceStream(resourceName)!;
         using var reader = new StreamReader(stream);
         return RuntimeHeader + reader.ReadToEnd().Replace("namespace MutateNet.Runtime.Source", "namespace MutateNet.Runtime", StringComparison.Ordinal);
     }

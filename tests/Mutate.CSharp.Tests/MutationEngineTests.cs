@@ -313,6 +313,144 @@ public sealed class MutationEngineTests
     }
 
     [Theory]
+    [InlineData("CS0165", "public static int M(int p, bool a) { int n; if (a) { n = 1; a = false; } else { n = 2; } switch (p) { case < 1: return n; default: return 0; } }")]
+    [InlineData("CS0170", "public struct S { public int N; } public static int M(int p, bool a) { S s; if (a) { s.N = 1; a = false; } else { s.N = 2; } switch (p) { case < 1: return s.N; default: return 0; } }")]
+    [InlineData("CS0177", "public static int M(int p, bool a, out int n) { if (a) { n = 1; a = false; } else { n = 2; } switch (p) { case < 1: return 1; default: return 0; } }")]
+    [InlineData("CS0171", "public struct S { public int N; public S(int p, bool a) { if (a) { N = 1; a = false; } else { N = 2; } switch (p) { case < 1: return; default: return; } } }")]
+    [InlineData("CS0188", "public struct S { public int N; public S(int p, bool a) { if (a) { N = 1; a = false; } else { N = 2; } switch (p) { case < 1: ToString(); break; default: break; } N = 3; } }")]
+    public void A_value_left_unassigned_is_blamed_on_the_mutant_that_removes_the_assignment(string code, string members)
+    {
+        // Before C# 11 a struct's constructor had to assign every field.
+        CSharpCompilation compilation = TestCompiler.Compile("public static class C { " + members + " }", language: LanguageVersion.CSharp10);
+
+        CSharpMutationResult result = TestCompiler.Mutate(compilation, new CSharpMutationOptions { Filter = Only("block.remove", "pattern.lt-to-le", "pattern.lt-to-ge") });
+
+        // The error is also reported inside the copies of the switch that hold the pattern mutants.
+        Assert.Empty(result.UnresolvedErrors);
+        Mutant[] dropped = [.. result.Mutants.Where(m => m.Status == MutantStatus.CompileError)];
+        Assert.Contains(dropped, m => m.OriginalText.EndsWith("= 1; a = false; }", StringComparison.Ordinal));
+        Assert.All(dropped, m => Assert.Equal("block.remove", m.MutatorId));
+        Assert.All(dropped, m => Assert.StartsWith(code + ":", m.StatusReason, StringComparison.Ordinal));
+        Assert.Equal(2, result.Mutants.Count(m => m.MutatorId.StartsWith("pattern.", StringComparison.Ordinal) && m.Status == MutantStatus.Pending));
+    }
+
+    [Fact]
+    public void A_mutant_that_does_not_compile_outside_any_member_is_rolled_back()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(
+            "public class B(bool b) { public bool Value => b; } public class C(int a) : B(a is < 1 or > 9) { public static bool M(int a) => new C(a).Value; }");
+
+        Mutant dropped = Assert.Single(result.Mutants, m => m.Status == MutantStatus.CompileError);
+        Assert.Equal(("pattern.or-to-and", "CS8518"), (dropped.MutatorId, dropped.StatusReason![..6]));
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+        Assert.Equal(false, assembly.Call(0, "C", "M", 1));
+        Assert.Equal(true, assembly.Call(Assert.Single(result.Mutants, m => m.MutatorId == "pattern.lt-to-le").Id, "C", "M", 1));
+    }
+
+    [Fact]
+    public void A_file_whose_only_mutant_does_not_compile_keeps_its_code()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate("public static class C { public static bool M(int a) => a is < 1 or > 9; }", Only("pattern.or-to-and"));
+
+        Assert.Equal(MutantStatus.CompileError, Assert.Single(result.Mutants).Status);
+        Assert.Equal(1, result.RollbackRounds);
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+        Assert.Equal(true, assembly.Call(1, "C", "M", 10));
+        Assert.Equal(false, assembly.Call(1, "C", "M", 9));
+    }
+
+    [Theory]
+    [InlineData("public class Broken : Missing { public int N(int a) => a + 2; }", 0)] // outside any member
+    [InlineData("public class Broken { public int N(int a) { Missing x; return a + 2; } }", 1)] // tried without the mutants of its member first
+    [InlineData("public class Broken { public int N(int a) => a + 2; public Missing M() => null; }", 0)]
+    public void The_projects_own_error_is_reported_without_those_of_mutants(string broken, int rounds)
+    {
+        // This class has a mutant that does not compile: "{ n = 1; a = false; }" removed.
+        CSharpCompilation compilation = TestCompiler.Compile("public static class C { public static int One(bool a) { int n; if (a) { n = 1; a = false; } else { n = 2; } return n; } }")
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText(broken, new CSharpParseOptions(LanguageVersion.Preview), "src/Broken.cs", cancellationToken: TestContext.Current.CancellationToken));
+        CSharpMutationResult result = MutationEngine.Mutate(compilation, new CSharpMutationOptions(), cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Empty(result.UnresolvedErrors);
+
+        CSharpEmitOutcome outcome = MutationEngine.Emit(result, new MemoryStream(), null, TestContext.Current.CancellationToken);
+
+        Assert.False(outcome.Success);
+        Assert.Equal("CS0246", Assert.Single(outcome.Errors).Id);
+        Assert.Equal(rounds, result.RollbackRounds);
+    }
+
+    [Fact]
+    public void A_project_without_files_is_emitted()
+    {
+        CSharpCompilation compilation = TestCompiler.Compile("public class C;").RemoveAllSyntaxTrees();
+        CSharpMutationResult result = MutationEngine.Mutate(compilation, new CSharpMutationOptions(), cancellationToken: TestContext.Current.CancellationToken);
+
+        CSharpEmitOutcome outcome = MutationEngine.Emit(result, new MemoryStream(), null, TestContext.Current.CancellationToken);
+
+        Assert.True(outcome.Success);
+        Assert.Empty(outcome.Errors);
+        Assert.Empty(result.Mutants);
+    }
+
+    [Fact]
+    public void Generated_files_are_named_by_the_generator_that_wrote_them()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "mutate-generated", "App");
+        string own = Path.Combine(root, "A.cs");
+        string elsewhere = Path.Combine(root, "obj", "generated", "Gen", "Gen.Names", "N.g.cs");
+        CSharpCompilation compilation = TestCompiler.Compile(
+        [
+            ("public static class A { public static int Add(int a, int b) => a + b; }", own),
+            ("public static class N { public static int Add(int a, int b) => a + b; }", elsewhere),
+            ("public static class G { public static int Add(int a, int b) => a + b; }", "Gen/Gen.Sums/G.g.cs"),
+        ]);
+
+        Assert.Equal(["A.cs", "generated/Gen/Gen.Sums/G.g.cs", "obj/generated/Gen/Gen.Names/N.g.cs"], Files(null));
+        Assert.Equal(["A.cs", "Gen/Gen.Sums/G.g.cs", "generated/Gen/Gen.Names/N.g.cs"], Files(new HashSet<string> { elsewhere }));
+
+        IEnumerable<string> Files(IReadOnlySet<string>? generatorOutput) =>
+            TestCompiler.Mutate(compilation, new CSharpMutationOptions { ProjectDirectory = root, IlMutation = Il.IlMutationMode.All, GeneratorOutput = generatorOutput })
+                .Mutants.Select(m => m.FilePath).Order(StringComparer.Ordinal);
+    }
+
+    [Fact]
+    public void An_assembly_that_IL_mutation_cannot_read_keeps_its_source_mutants()
+    {
+        // Cecil needs the library to know the size of the enum in the attribute.
+        using var library = new MemoryStream();
+        CSharpCompilation marker = TestCompiler.Compile("public enum Kind : byte { One } public sealed class MarkerAttribute(Kind kind) : System.Attribute { public Kind Kind => kind; }").WithAssemblyName("Mutate.Marker");
+        Assert.True(marker.Emit(library, cancellationToken: TestContext.Current.CancellationToken).Success);
+        CSharpCompilation compilation = TestCompiler.Compile("public static class C { public static int Add(int a, int b) => a + b; }")
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText("[Marker(Kind.One)] public static class G { public static int Add(int a, int b) => a + b; }", new CSharpParseOptions(LanguageVersion.Preview), "G.g.cs", System.Text.Encoding.UTF8, TestContext.Current.CancellationToken));
+        var options = new CSharpMutationOptions { IlMutation = Il.IlMutationMode.Generated };
+
+        CSharpMutationResult inMemory = TestCompiler.Mutate(compilation.AddReferences(MetadataReference.CreateFromImage(library.ToArray())), options);
+
+        Assert.Empty(inMemory.UnresolvedErrors);
+        Assert.Equal("arith.plus-to-minus", Assert.Single(inMemory.Mutants).MutatorId);
+        Assert.StartsWith("IL mutation failed, so only source mutants are tested: AssemblyResolutionException: ", Assert.Single(inMemory.Warnings), StringComparison.Ordinal);
+        using MutatedAssembly assembly = TestCompiler.Load(inMemory);
+        Assert.Equal(-1, assembly.Call(1, "C", "Add", 1, 2));
+
+        DirectoryInfo directory = Directory.CreateTempSubdirectory("mutate-marker");
+        try
+        {
+            string path = Path.Combine(directory.FullName, "Mutate.Marker.dll");
+            File.WriteAllBytes(path, library.ToArray());
+            CSharpMutationResult onDisk = TestCompiler.Mutate(compilation.AddReferences(MetadataReference.CreateFromFile(path)), options);
+            Assert.Empty(onDisk.Warnings);
+            Assert.Equal(["arith.plus-to-minus", "il.arith.add-to-sub"], onDisk.Mutants.Select(m => m.MutatorId));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void A_builder_of_the_users_own_is_shown_as_written() =>
+        Assert.Equal("__builder - 1", Assert.Single(TestCompiler.Mutate("public static class C { public static int M(int __builder) => __builder + 1; }").Mutants).ReplacementText);
+
+    [Theory]
     [InlineData("[System.Runtime.CompilerServices.ModuleInitializer] internal static void Start() { N = N + 1; }", true)]
     [InlineData("[System.Runtime.CompilerServices.ModuleInitializerAttribute] internal static void Start() { N = N + 1; }", true)]
     [InlineData("[global::System.Runtime.CompilerServices.ModuleInitializer] internal static void Start() { N = N + 1; }", true)]
@@ -326,6 +464,10 @@ public sealed class MutationEngineTests
     [InlineData("static int S => N + 1;", false)]
     [InlineData("int S { get; } = N + 1;", false)]
     [InlineData("static System.Func<int> S = () => N + 1;", false)]
+    [InlineData("static int S() { return L(); static int L() => N + 1; }", false)]
+    [InlineData("static int s_n = L(() => N + 1); static int L(System.Func<int> f) => f();", false)]
+    [InlineData("public static int operator +(C c) => N + 1;", false)]
+    [InlineData("public int this[int i] => N + 1;", false)]
     public void Code_that_runs_once_per_process_is_marked(string member, bool once)
     {
         CSharpMutationResult result = TestCompiler.Mutate(
