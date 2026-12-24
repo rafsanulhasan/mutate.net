@@ -8,6 +8,13 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- **Java, C, C++ and PHP**, all experimental: point `--project` at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`. Java runs on
+  Maven or Gradle with JUnit 4, 5, 6 or TestNG; C and C++ on CMake with CTest and GoogleTest; PHP on PHPUnit 9 or later. 57, 51 and 65 mutators,
+  per-test coverage, the hit limit, the result cache and all reports work as in the other languages. See [docs/java.md](docs/java.md),
+  [docs/c-and-cpp.md](docs/c-and-cpp.md) and [docs/php.md](docs/php.md). The standalone installers have them as the parts `java`, `cpp` and `php`.
+- `--test-filter` works for Java, C, C++ and PHP too. JUnit tags, CTest labels and PHPUnit groups are the `Category`.
+- `--property Name=Value` sets a CMake variable for C and C++ projects.
+- Samples: the Bank and the Calculator in Java, C, C++ and PHP.
 - The dashboard shows projects you add by a folder or by a git address (GitHub, GitLab, Bitbucket or your own server): it finds their
   reports and keeps up with them. It can also run their mutation tests, which is off until `Runs:Enabled` is set, because a
   run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).

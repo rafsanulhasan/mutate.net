@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Java</RootNamespace>
+    <Description>Java language module of mutate.net: Maven and Gradle projects on the JUnit Platform.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Tree\Mutate.Tree.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Java\*.*" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Java.Tests" />
+  </ItemGroup>
+</Project>

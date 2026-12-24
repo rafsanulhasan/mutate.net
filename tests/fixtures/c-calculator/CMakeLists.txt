@@ -1,0 +1,17 @@
+cmake_minimum_required(VERSION 3.15)
+project(calculator C)
+set(CMAKE_C_STANDARD 11)
+enable_testing()
+add_compile_options(-Wall -Werror)
+
+add_library(calculator src/calculator.c)
+target_include_directories(calculator PUBLIC src)
+add_executable(calculator_test tests/calculator_test.c)
+target_link_libraries(calculator_test calculator)
+
+foreach(name add power find status)
+  add_test(NAME ${name} COMMAND calculator_test ${name})
+endforeach()
+add_test(NAME unknown COMMAND calculator_test unknown)
+set_tests_properties(unknown PROPERTIES WILL_FAIL ON)
+set_tests_properties(find PROPERTIES LABELS slow)

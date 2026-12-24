@@ -1,8 +1,11 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using MutateNet.Cpp;
 using MutateNet.FSharp;
 using MutateNet.Go;
+using MutateNet.Java;
 using MutateNet.JavaScript;
+using MutateNet.Php;
 using MutateNet.Mtp;
 using MutateNet.Python;
 using MutateNet.Rust;
@@ -64,6 +67,9 @@ internal sealed class InstalledComponents(string directory)
         ["python"] = "Python support",
         ["go"] = "Go support",
         ["rust"] = "Rust support",
+        ["java"] = "Java support",
+        ["cpp"] = "C and C++ support",
+        ["php"] = "PHP support",
         ["wasm"] = "WebAssembly support",
         ["native"] = "machine code support",
         ["reporter-html"] = "HTML reporter",
@@ -91,6 +97,9 @@ internal sealed class InstalledComponents(string directory)
         : RustLanguageModule.IsProject(project) ? "rust"
         : GoLanguageModule.IsProject(project) ? "go"
         : PythonLanguageModule.IsProject(project) ? "python"
+        : JavaLanguageModule.IsProject(project) ? "java"
+        : PhpLanguageModule.IsProject(project) ? "php"
+        : CppLanguageModule.IsProject(project) ? "cpp"
         : FSharpLanguageModule.IsProject(project) ? "fsharp"
         : "csharp";
 
@@ -103,6 +112,9 @@ internal sealed class InstalledComponents(string directory)
         "rust" or "rs" => "rust",
         "go" or "golang" => "go",
         "python" or "py" => "python",
+        "java" => "java",
+        "cpp" or "c++" or "cxx" or "c" => "cpp",
+        "php" => "php",
         "wasm" or "webassembly" => "wasm",
         "native" => "native",
         _ => null,

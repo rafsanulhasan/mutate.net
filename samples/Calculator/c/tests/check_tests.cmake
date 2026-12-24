@@ -1,0 +1,33 @@
+# Lists the tests of some files: every line "TEST(name)" is one. Editing a file configures the build again.
+function(find_check_tests result)
+  set(names)
+  foreach(file IN LISTS ARGN)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${file})
+    file(STRINGS ${file} lines REGEX "^TEST\\([a-z0-9_]+\\)")
+    list(TRANSFORM lines REPLACE "^TEST\\(([a-z0-9_]+)\\).*" "\\1")
+    list(APPEND names ${lines})
+  endforeach()
+  set(${result} ${names} PARENT_SCOPE)
+endfunction()
+
+# Builds a program from test files, and gives CTest one test for every name in the list, with a label.
+function(add_check_tests program label names)
+  set(declarations)
+  set(entries)
+  foreach(name IN LISTS names)
+    string(APPEND declarations "TEST(${name});\n")
+    string(APPEND entries "    {\"${name}\", test_${name}},\n")
+  endforeach()
+  configure_file(main.c.in ${program}_main.c @ONLY)
+
+  add_executable(${program} ${CMAKE_CURRENT_BINARY_DIR}/${program}_main.c ${ARGN})
+  target_include_directories(${program} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+  if(NOT MSVC)
+    target_compile_options(${program} PRIVATE -Wall -Wextra)
+  endif()
+
+  foreach(name IN LISTS names)
+    add_test(NAME ${name} COMMAND ${program} ${name})
+    set_tests_properties(${name} PROPERTIES LABELS ${label})
+  endforeach()
+endfunction()

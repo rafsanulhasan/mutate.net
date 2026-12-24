@@ -137,6 +137,10 @@ public sealed class StrykerReport
         ".rs" => "rust",
         ".go" => "go",
         ".py" => "python",
+        ".java" => "java",
+        ".c" => "c",
+        ".cc" or ".cpp" or ".cxx" or ".c++" or ".hh" or ".hpp" or ".hxx" or ".h++" => "cpp",
+        ".php" => "php",
         _ => projectLanguage,
     };
 

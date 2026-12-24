@@ -1,0 +1,39 @@
+// Builds a Gradle project's tests and says where everything is. Written by mutate.net for each run; do not edit.
+// The build itself is not changed: this script only adds the task mutateNetInfo to the projects of this one run.
+
+allprojects { project ->
+    project.afterEvaluate {
+        if (!project.plugins.hasPlugin('java')) {
+            return
+        }
+
+        def main = project.sourceSets.main
+        def test = project.sourceSets.test
+        project.tasks.register('mutateNetInfo') {
+            dependsOn test.runtimeClasspath, test.output, main.output
+            doLast {
+                if (project.projectDir.canonicalPath != new File(System.getenv('MUTATE_PROJECT')).canonicalPath) {
+                    return
+                }
+
+                def info = [
+                    name: [project.name],
+                    sources: main.java.srcDirs*.path,
+                    testSources: test.allSource.srcDirs*.path,
+                    classes: main.output.classesDirs*.path,
+                    testClasses: test.output.classesDirs*.path,
+                    compile: main.compileClasspath*.path,
+                    test: test.runtimeClasspath*.path,
+                ]
+                def lines = info.collectMany { kind, values -> values.collect { value -> kind + '\t' + value } }
+                def artifacts = System.getenv('MUTATE_ARTIFACTS')
+                if (artifacts) {
+                    def dependencies = artifacts.split(',').collect { artifact -> project.dependencies.create(artifact) }
+                    lines += project.configurations.detachedConfiguration(dependencies as Dependency[]).files.collect { file -> 'extra\t' + file.path }
+                }
+
+                new File(System.getenv('MUTATE_INFO')).setText(lines.join('\n'), 'UTF-8')
+            }
+        }
+    }
+}
