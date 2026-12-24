@@ -1,7 +1,7 @@
 # JavaScript and TypeScript test runners
 
 mutate.net runs JavaScript and TypeScript tests with every runner StrykerJS supports. Vitest and Jest came with the
-first previews; the others are new in 1.0.0-preview7 (not published yet).
+first previews; the others are new in 1.0.0-preview7.
 
 | Runner | Checked with | How mutants run | Per-test coverage |
 | --- | --- | --- | --- |

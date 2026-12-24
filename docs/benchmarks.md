@@ -54,6 +54,32 @@ Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores /
   their Timeouts hold both. In the older
   tables without a Timeouts column, "Mutants" is every mutant the tool made, timeouts and compile errors included.
 
+## mutate.net on its own code
+
+The whole solution, every project mutated with mutate.net and tested by its own xUnit v3 tests (2026-12-24): **24,098 of 24,268 mutants
+killed, 99.3%**.
+
+| Project | Mutants | Killed | Survived | Score |
+| --- | ---: | ---: | ---: | ---: |
+| `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% |
+| `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% |
+| `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% |
+| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% |
+| `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% |
+| `Mutate.Rust` | 539 | 539 | 0 | 100.00% |
+| `Mutate.Go` | 454 | 454 | 0 | 100.00% |
+| `Mutate.Python` | 725 | 725 | 0 | 100.00% |
+| `Mutate.Cli` | 4,745 | 4,739 | 6 | 99.87% |
+| `Mutate.Tool` | 12 | 12 | 0 | 100.00% |
+| `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% |
+| `Mutate.Runtime` | 427 | 398 | 29 | 93.21% |
+| **All** | **24,268** | **24,098** | **170** | **99.30%** |
+
+Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors.
+The method and each of the 170 mutants that are left are in [self-mutation.md](self-mutation.md). The rows named Mutate.Core
+further down are something else: they time one project of the solution, the core library, next to Stryker.NET. No other tool was run
+on the whole solution.
+
 ## The two samples in every language
 
 Two applications, the same in every language: a small [Calculator](../samples/Calculator) and a large
@@ -226,8 +252,8 @@ of .NET test in [2026-12-23-samples-extra.jsonl](../bench/results/2026-12-23-sam
 
 ## 1.0.0-preview7, every feature together
 
-Measured on 2026-12-22 with a Release package of the local preview7 code with every feature merged (commit 46b58b8, not
-published yet), next to preview6 from NuGet, Stryker.NET 5.2.0 and StrykerJS 10.2.0. Everything ran on one cloud container
+Measured on 2026-12-22 with a Release package of the preview7 code with every feature merged (commit 46b58b8),
+next to preview6 from NuGet, Stryker.NET 5.2.0 and StrykerJS 10.2.0. Everything ran on one cloud container
 (4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24.0), one run at a time, from clean build output and without cached
 results, through `bench/measure_run.py`. Times are medians of the runs in the Runs column. The small projects had a warm-up
 run first; Mutate.Core, Bank and the command runner did not.
@@ -335,7 +361,7 @@ mutator sets differ; mutate.net generates at least as many mutants as Stryker on
 
 ## The other JavaScript test runners, next to StrykerJS
 
-Mocha, Jasmine, Karma, Cucumber, Tap and the command runner are new in 1.0.0-preview7 (not published yet; see
+Mocha, Jasmine, Karma, Cucumber, Tap and the command runner are new in 1.0.0-preview7 (see
 [javascript-test-runners.md](javascript-test-runners.md)). **These rows are from another machine** than the rest of
 this page: a cloud container with 4 vCPUs, .NET SDK 11.0.101, on 2026-12-22. Do not compare them with the Vitest and
 Jest rows above. Each project is the same TypeScript calculator with 7 tests (`tests/fixtures/<runner>-calculator`; the
@@ -578,7 +604,7 @@ one run) and `bench/summarize_results.py` prints the medians.
 
 `tests/fixtures/PropertyBased` (a library of 5 files) with its CsCheck 5.0.2 project (10 tests, every kind CsCheck has) and
 its FsCheck 3.6.0 project (6 properties), measured on 2026-12-22 on another machine than the rest of this page: a cloud
-container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101. Release build of the local preview7 work, `--no-cache
+container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101. Release build of the preview7 code, `--no-cache
 --no-result-cache`; Stryker.NET with `--test-runner mtp`. Medians of 5 runs after a warm-up run.
 
 | Tests | Tool | Mutants tested | Killed | Survived | Timeouts | Wall time | CPU time | Peak memory |

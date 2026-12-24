@@ -306,6 +306,9 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
 
 ## 1.0.0-preview7 as a whole
 
+Mutate.Core in these tables is one project of mutate.net, its core library. The result for the whole solution, 24,098 of 24,268
+mutants killed (99.3%), is in [self-mutation.md](self-mutation.md).
+
 preview7 adds features, not speed. With all of them merged, whole runs next to preview6 on one 4 vCPU Linux container
 (medians; the method and every row are in [benchmarks.md](benchmarks.md#100-preview7-every-feature-together)):
 

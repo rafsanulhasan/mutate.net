@@ -6,12 +6,14 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+## [1.0.0-preview7] - 2026-12-24
+
 ### Added
 
 - `--loop-detection both|hit-limit|timeout` (`"loopDetection"`) picks what stops a mutant that never ends, in every language.
   `both` is the default. `hit-limit` raises the timeout to 2 minutes, so that a deadlock still cannot hang the run. See
   [loop-detection.md](docs/loop-detection.md).
-- Standalone packages that need no .NET, built by `build/installers.sh` and not published yet: a per-user Windows installer
+- Standalone packages that need no .NET, built by `build/installers.sh` and not in the package managers yet: a per-user Windows installer
   with winget manifests, `.deb` packages with an apt repository, Homebrew formulas, npm packages (`mutate-net`, for
   JavaScript/TypeScript) and archives. The Windows installer, apt and Homebrew let you choose the parts, grouped by
   language (each with its test runners and test frameworks), reporters and other tools; a run that needs a part that was
@@ -91,7 +93,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - The dashboard's container image is built on .NET's chiseled Ubuntu image: 133 MB instead of 313 MB, without a shell.
 - Test hosts on Microsoft.Testing.Platform answer about 40 ms sooner per request on Linux, whatever the framework: on
   the Calculator sample (xUnit v3) a surviving mutant takes 7 ms instead of 42 ms. With a fixed `--concurrency 4`,
-  Mutate.Core takes 54.5 s instead of 71.9 s; with the automatic host count it takes as long as before, on fewer hosts
+  mutate.net's core library takes 54.5 s instead of 71.9 s; with the automatic host count it takes as long as before, on fewer hosts
   and with less memory.
 - Tests on Microsoft.Testing.Platform whose display name leaves out the class (TUnit, custom display names) are
   reported with it, and tests that still share a name are numbered (`Adds #2`), so the result cache can tell them
@@ -117,7 +119,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Without `--test-project`, a project that references the mutated one but holds no tests is no longer run as a test
   project, which ended the run with "did not start in server mode".
 - `--solution` runs test the kills of a broken warm host again at the end, as project runs do.
-- Found by [mutating mutate.net with itself](docs/self-mutation.md), each fixed with a test:
+- Found by [mutating the whole mutate.net solution with itself](docs/self-mutation.md) (24,098 of 24,268 mutants killed, 99.3%), each fixed
+  with a test:
   - A C# project's embedded resources were missing from the mutated assembly.
   - C# mutants of `FormattableString` targets, of `new(a, b)` without a type, and of `default(T)` and `is not` in projects on
     older C# versions no longer fail to compile, and a `lock` whose body declares a local is mutated.
@@ -260,7 +263,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - First public preview: C#, JavaScript/TypeScript (Vitest, Jest), Rust, Go and Python; mutant schemata, per-test
   coverage, warm test hosts, incremental runs, JSON/HTML/Markdown reports.
 
-[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview6...HEAD
+[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview7...HEAD
+[1.0.0-preview7]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview7
 [1.0.0-preview6]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview6
 [1.0.0-preview5]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview5
 [1.0.0-preview4]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview4

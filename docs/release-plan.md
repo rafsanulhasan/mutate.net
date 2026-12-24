@@ -42,7 +42,8 @@ Status: **planned**, **in progress** or **done** (with its pull request).
 
 ## 1.0.0-preview7
 
-Every feature below is done, and they are tested together. None is on NuGet or in a package manager yet.
+Every feature below is done, and they are tested together. Released 2026-12-24 on NuGet; the standalone packages are not in the package
+managers yet.
 
 | Feature | What it adds | Status |
 | --- | --- | --- |
