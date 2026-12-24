@@ -42,6 +42,11 @@ dotnet mutate --project . --test-filter "Category!=slow"
 65, listed in [mutators.md](mutators.md#php) and by `dotnet mutate list-mutators --language php`. On top of the common ones they change casts,
 `??`, `.`, `===`, `foreach` and integers, and unwrap functions such as `trim(x)`.
 
+## Speed
+
+On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the Calculator takes 9.4 s against 18.0 s with Infection 0.35.16, the Bank 1 min 54 s against
+4 min 3 s.
+
 ## Known limits
 
 - Pest, Codeception and PHPSpec are not supported.

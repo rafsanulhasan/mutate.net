@@ -45,6 +45,11 @@ dotnet mutate --project pom.xml --test-filter "Category!=integration"
 57, listed in [mutators.md](mutators.md#java) and by `dotnet mutate list-mutators --language java`. They include the arithmetic of
 `BigDecimal` and `BigInteger`, which is in methods: `a.add(b)` ↔ `a.subtract(b)`.
 
+## Speed
+
+On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the Calculator takes 11.3 s against 20.5 s with PIT 1.24.0, the Bank 77.3 s against
+2 min 42 s.
+
 ## Known limits
 
 - Surefire's own `includes`, `excludes`, `groups` and `excludedGroups` in the `pom.xml` are not read. Use `--test-filter`.
