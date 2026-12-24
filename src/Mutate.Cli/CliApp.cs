@@ -1088,7 +1088,7 @@ public static class CliApp
     }
 
     /// <summary>True when the project's folder holds Blazor components, whose files a <c>**/*.cs</c> glob would leave out.</summary>
-    private static bool HasRazorFiles(string project) =>
+    internal static bool HasRazorFiles(string project) =>
         Path.GetDirectoryName(Path.GetFullPath(project)) is { } directory
         && Directory.EnumerateFiles(directory, "*.razor", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Any();
 

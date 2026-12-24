@@ -167,14 +167,18 @@ public sealed class VsTestHostTests
     [Fact]
     public async Task Giving_up_the_start_is_no_failure()
     {
-        using var cancel = new CancellationTokenSource();
-        await using var fake = new FakeVsTestHost { Connects = false };
-        Task<VsTestHost> start = fake.StartAsync(cancel.Token);
-        await cancel.CancelAsync();
+        // The wait for the connection and the wait for the exit end in either order, so once does not show both.
+        for (int i = 0; i < 20; i++)
+        {
+            using var cancel = new CancellationTokenSource();
+            await using var fake = new FakeVsTestHost { Connects = false };
+            Task<VsTestHost> start = fake.StartAsync(cancel.Token);
+            await cancel.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
-        Assert.True(fake.HasEnded());
-        Assert.Throws<ObjectDisposedException>(() => fake.Page.ActiveMutant);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => start);
+            Assert.True(fake.HasEnded());
+            Assert.Throws<ObjectDisposedException>(() => fake.Page.ActiveMutant);
+        }
     }
 
     [Fact]

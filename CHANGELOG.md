@@ -117,6 +117,20 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Without `--test-project`, a project that references the mutated one but holds no tests is no longer run as a test
   project, which ended the run with "did not start in server mode".
 - `--solution` runs test the kills of a broken warm host again at the end, as project runs do.
+- Found by [mutating mutate.net with itself](docs/self-mutation.md), each fixed with a test:
+  - A C# project's embedded resources were missing from the mutated assembly.
+  - C# mutants of `FormattableString` targets, of `new(a, b)` without a type, and of `default(T)` and `is not` in projects on
+    older C# versions no longer fail to compile, and a `lock` whose body declares a local is mutated.
+  - Places of some mutants in `.razor` files, and which generated C# files are left out.
+  - F# projects could not be mutated when a path had a space, as with .NET in `C:\Program Files`, and on Windows a mutant that did not
+    compile in a file of a subfolder ended the run.
+  - A regex that ends in `[^` stopped the run while its mutants were made.
+  - A mutant that waited for a JavaScript or .NET test process waited forever when the only one died.
+  - A test application that broke off while it started on Microsoft.Testing.Platform was not tried on VSTest.
+  - Python compile errors after an emoji were blamed on the wrong mutant.
+  - `--since` misses no files whose names git writes in quotes.
+  - `--mutation-level "Basic,Standard"` is refused instead of accepted by accident.
+  - Names such as `CsCheck` in strings and comments of test files no longer turn on the `property.*` mutators.
 
 ## [1.0.0-preview6] - 2026-12-22
 

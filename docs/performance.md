@@ -323,9 +323,10 @@ preview7 and 172 to 191 s with preview6 (3 runs each).
 What makes a preview7 run take longer than a preview6 one is work it did not do before:
 
 - **`arch.*` mutants** need a test process each, about 0.3 s ([Architecture tests](#architecture-tests)).
-- **`property.*` mutants** and the 30 s time limit apply to projects where FsCheck or CsCheck code is found. It is found by
-  text, so a test file that only mentions such code in a string turns them on too: Mutate.Core's own tests do that, and the
-  run took 143 s instead of 73 s. `--exclude-mutator property.*` turns the mutants off ([property-testing.md](property-testing.md)).
+- **`property.*` mutants** and the 30 s time limit apply to projects where FsCheck or CsCheck code is found. When this
+  was measured, a test file that only mentioned such code in a string turned them on too: Mutate.Core's own tests did that, and
+  the run took 143 s instead of 73 s. Strings and comments no longer count. `--exclude-mutator property.*` turns the mutants off
+  ([property-testing.md](property-testing.md)).
 
 ## What the Bank and the Calculator show
 
