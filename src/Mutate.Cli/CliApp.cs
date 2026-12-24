@@ -119,7 +119,7 @@ public static class CliApp
 
     private static string Help(string commandName) => $"""
         mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go, Python,
-        and (experimental) Java, C, C++ and PHP
+        and (experimental) Java, C, C++, assembly and PHP
 
         Usage: {commandName} [command] [options]
 
@@ -178,6 +178,11 @@ public static class CliApp
                                         instead of sources: a test program from Rust, C, C++ or Go, or any program
                                         that exits with 0 when it passes. Otherwise as --wasm:
                                         "target/debug/**/shop-*". Repeatable. See docs/native.md.
+              --llvm <command>          Run this build of a C, C++ or Rust project's tests once, in the project's folder,
+                                        and mutate the LLVM IR its compilers make (clang or cargo, Linux and macOS):
+                                        "cargo test --no-run". See docs/llvm.md.
+              --llvm-program <glob>     With --llvm: the built programs that run the tests, relative to the project
+                                        (default: the Rust and GoogleTest ones, or the only program). Repeatable.
               --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
                                         run each one's test projects and write one report (default: the current
                                         folder's only solution when it has no single project).
@@ -334,8 +339,8 @@ public static class CliApp
                                         auto (default: WebSocket, else HTTP), websocket or http.
 
         Options for list-mutators:
-              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), php, rust, go, python,
-                                        wasm or native.
+              --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), assembly, php, rust, go,
+                                        python, wasm, native or llvm.
               --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
               --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
@@ -362,7 +367,7 @@ public static class CliApp
         Python projects need pytest (in the project's .venv, or the python on the PATH; MUTATE_PYTHON overrides).
         Java projects need a JDK 11 or later and Maven or Gradle; JUnit 5 and 6, JUnit 4 and TestNG tests run.
         C and C++ projects need CMake 3.15 or later and a compiler; the tests CTest lists run. --property Name=Value
-        sets a CMake variable.
+        sets a CMake variable. Their assembly sources (.s, .S, .asm; GNU assembler and NASM) are mutated too.
         PHP projects need PHP 8.1 or later, Composer's vendor folder and PHPUnit 9 or later.
 
         """;
@@ -372,7 +377,7 @@ public static class CliApp
         string? language = commandLine.Value("--language");
         if (InstalledComponents.ForLanguage(language) is not { } component)
         {
-            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, php, rust, go, python, wasm or native.");
+            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, assembly, php, rust, go, python, wasm, native or llvm.");
             return UsageError;
         }
 
@@ -386,12 +391,19 @@ public static class CliApp
         try
         {
             string? jsEngine = commandLine.Value("--js-engine")?.ToLowerInvariant();
-            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, []).Mutators;
+            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, [], []).Mutators;
         }
         catch (InvalidOperationException ex)
         {
             error.WriteLine(ex.Message);
             return Failure;
+        }
+
+        if (component == "cpp")
+        {
+            // One module mutates both, and each language has its own list.
+            bool assembly = language?.ToLowerInvariant() is "assembly" or "asm" or "nasm";
+            mutators = [.. mutators.Where(m => m.Id.StartsWith("asm.", StringComparison.Ordinal) == assembly)];
         }
 
         if (commandLine.Value("--mutator-profile") is { } profileText)
@@ -440,7 +452,7 @@ public static class CliApp
     }
 
     /// <summary>The language module of a component; throws <see cref="InvalidOperationException"/> when its tools are missing.</summary>
-    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> compiledFiles) => component switch
+    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> compiledFiles, IReadOnlyList<string> llvmPrograms) => component switch
     {
         "js" => new JavaScriptLanguageModule(host.Node(jsEngine)) { Checker = checker },
         "rust" => new RustLanguageModule(host.Rust()),
@@ -451,6 +463,7 @@ public static class CliApp
         "python" => new PythonLanguageModule(host.Python(projectDirectory)),
         "wasm" => new CompiledLanguageModule(host.Compiled(CompiledKind.Wasm), compiledFiles),
         "native" => new CompiledLanguageModule(host.Compiled(CompiledKind.Native), compiledFiles),
+        "llvm" => new CompiledLanguageModule(host.Compiled(CompiledKind.Llvm), compiledFiles, llvmPrograms),
         "fsharp" => host.FSharp(dotnet),
         _ => host.CSharp(dotnet),
     };
@@ -714,9 +727,14 @@ public static class CliApp
         bool compiledGiven = CompiledKind.All.Any(k => commandLine.Values(k.Option).Count > 0);
         foreach (CompiledKind kind in CompiledKind.All)
         {
-            List<string> configured = kind == CompiledKind.Wasm ? config.Wasm : config.Native;
-            string[] paths = compiledGiven ? [.. commandLine.Values(kind.Option).Select(host.FullPath)]
-                : commandLine.Value("--solution") is null ? [.. configured.Select(f => Path.GetFullPath(Path.Combine(baseDirectory, f)))]
+            // What makes LLVM IR is a command, not a file.
+            bool isCommand = kind == CompiledKind.Llvm;
+            List<string> configured = kind == CompiledKind.Wasm ? config.Wasm
+                : kind == CompiledKind.Native ? config.Native
+                : config.Llvm is { } build ? [build]
+                : [];
+            string[] paths = compiledGiven ? [.. commandLine.Values(kind.Option).Select(value => isCommand ? value : host.FullPath(value))]
+                : commandLine.Value("--solution") is null ? [.. configured.Select(f => isCommand ? f : Path.GetFullPath(Path.Combine(baseDirectory, f)))]
                 : [];
             if (paths.Length == 0)
             {
@@ -729,13 +747,19 @@ public static class CliApp
                 return UsageError;
             }
 
+            compiled = kind;
+            if (isCommand)
+            {
+                compiledFiles = [paths[^1]];
+                continue;
+            }
+
             if (paths.FirstOrDefault(p => CompiledFiles.Find(kind, p).Count == 0) is { } missingFile)
             {
                 error.WriteLine($"{kind.File} not found: {missingFile}");
                 return UsageError;
             }
 
-            compiled = kind;
             compiledFiles = [.. paths.SelectMany(p => CompiledFiles.Find(kind, p)).Distinct(StringComparer.Ordinal)];
         }
 
@@ -782,7 +806,7 @@ public static class CliApp
         if (project is not null && Directory.Exists(project))
         {
             // Compiled files need no project file, only the folder of their sources.
-            project = FindProject(project) ?? (compiled is not null ? Path.Combine(project, Path.GetFileName(compiledFiles[0])) : null);
+            project = FindProject(project) ?? (compiled is not null ? Path.Combine(project, compiled == CompiledKind.Llvm ? "build" : Path.GetFileName(compiledFiles[0])) : null);
         }
         else if (project is not null && !File.Exists(project))
         {
@@ -966,7 +990,8 @@ public static class CliApp
                 jsEngine,
                 checker == "none" ? null : checker,
                 Path.GetDirectoryName(project)!,
-                compiledFiles);
+                compiledFiles,
+                commandLine.Values("--llvm-program") is { Count: > 0 } programs ? programs : config.LlvmProgram);
         }
         catch (InvalidOperationException ex)
         {
@@ -981,7 +1006,7 @@ public static class CliApp
 
         var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
         MutationBuildResult result = await steps.StepAsync(
-            $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
+            compiled == CompiledKind.Llvm ? $"mutate.net {Version}: running {compiledFiles[0]} and placing mutants" : $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
             () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
         foreach (PhaseSample phase in result.Timings.Samples)
@@ -1306,9 +1331,9 @@ public static class CliApp
             IgnoreStatic = Scheduler.IgnoreStatic,
             ConfirmKills = Scheduler.ConfirmKills,
             // The runner for compiled code runs one test at a time and stops at the first that fails.
-            MaxTestStages = component is "wasm" or "native" ? 1 : Scheduler.MaxTestStages,
+            MaxTestStages = component is "wasm" or "native" or "llvm" ? 1 : Scheduler.MaxTestStages,
             Timings = Scheduler.Timings,
-            MaxConcurrency = component is "js" or "wasm" or "native" && Scheduler.MaxConcurrency is { } most
+            MaxConcurrency = component is "js" or "wasm" or "native" or "llvm" && Scheduler.MaxConcurrency is { } most
                 // A warm Node.js process or browser takes a core and up to a gigabyte, and tests of compiled code hardly
                 // ever wait: no more than one per core.
                 ? Math.Min(most, Environment.ProcessorCount)

@@ -125,4 +125,109 @@ public sealed class CompiledModuleTests : IDisposable
         Assert.Equal(MutantStatus.Timeout, await RunAsync("native.arith.add-to-sub", 10, seconds: 1));
         Assert.Equal(before, await File.ReadAllBytesAsync(Fixture(CompiledKind.Native), token));
     }
+
+    /// <summary>Builds a project in the output folder with the LLVM engine.</summary>
+    private async Task<(CompiledTestRunner Runner, IReadOnlyList<Mutant> Mutants, IReadOnlyList<string> Errors)> BuildAsync(string command, params string[] programs)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The engine works on Linux and macOS.");
+        CompiledEngine engine;
+        try
+        {
+            engine = CompiledEngine.Locate(CompiledKind.Llvm);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Assert.Skip(ex.Message);
+            throw;
+        }
+
+        var module = new CompiledLanguageModule(engine, [command], programs);
+        MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(Path.Combine(_output, "build"), Path.Combine(_output, ".mutate"), MutationFilter.All), TestContext.Current.CancellationToken);
+        return (new CompiledTestRunner(new CompiledTestRunnerOptions
+        {
+            Engine = engine,
+            Modules = module.Modules,
+            MutatedModules = module.MutatedModules,
+            ProjectDirectory = _output,
+            Concurrency = 2,
+        }), result.Mutants, result.Errors);
+    }
+
+    private void Write(string path, string text)
+    {
+        string file = Path.Combine(_output, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, text);
+    }
+
+    private static bool OnPath(string program) =>
+        (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Any(folder => File.Exists(Path.Combine(folder, program)));
+
+    [Fact]
+    public async Task LLVM_mutants_are_placed_during_a_clang_build()
+    {
+        Assert.SkipUnless(OnPath("clang"), "clang is not installed.");
+        string fixture = Path.GetDirectoryName(Fixture(CompiledKind.Native))!;
+        foreach (string file in (string[])["src/calculator.c", "src/calculator.h", "tests/main.c"])
+        {
+            Write(file, await File.ReadAllTextAsync(Path.Combine(fixture, file), TestContext.Current.CancellationToken));
+        }
+
+        // The compiler goes by several names, and a program can be linked in the same step or later.
+        (CompiledTestRunner runner, IReadOnlyList<Mutant> mutants, IReadOnlyList<string> errors) =
+            await BuildAsync("gcc -O2 -c src/calculator.c -o calculator.o && $CC tests/main.c calculator.o -o calculator");
+        await using CompiledTestRunner _ = runner;
+        CancellationToken token = TestContext.Current.CancellationToken;
+
+        Assert.Empty(errors);
+        Assert.All(mutants, m => Assert.Equal("src/calculator.c", m.FilePath));
+        Assert.Contains("llvm.arith.mul-to-div", mutants.Where(m => m.Location.StartLine == 4).Select(m => m.MutatorId));
+        TestCoverage test = Assert.Single((await runner.RunCoveragePassAsync(token)).Tests);
+        Assert.Equal(("0:main", "calculator > main", true), (test.TestId, test.DisplayName, test.Passed));
+        Assert.Equal(mutants.Select(m => m.Id), test.CoveredMutantIds.Order());
+
+        async Task<MutantStatus> RunAsync(string mutator, int line) => (await runner.RunMutantAsync(
+            mutants.First(m => m.MutatorId == mutator && m.Location.StartLine == line).Id, [test.TestId], TimeSpan.FromSeconds(30), false, 1000, token)).Status;
+
+        Assert.Equal(MutantStatus.Killed, await RunAsync("llvm.compare.lt-to-ge", 5));
+        Assert.Equal(MutantStatus.Survived, await RunAsync("llvm.compare.lt-to-le", 5));
+        Assert.Equal(MutantStatus.HitLimit, await RunAsync("llvm.arith.add-to-sub", 10));
+    }
+
+    [Fact]
+    public async Task LLVM_mutants_are_placed_during_a_cargo_build()
+    {
+        Assert.SkipUnless(OnPath("cargo"), "cargo is not installed.");
+        Write("Cargo.toml", "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+        Write("src/lib.rs", "pub fn total(price: i32, count: i32) -> i32 {\n    price * count + 5\n}\n");
+        Write("tests/total.rs", "#[test]\nfn adds_shipping() {\n    assert!(std::path::Path::new(\"Cargo.toml\").exists());\n    assert_eq!(shop::total(2, 3), 11);\n}\n\n#[test]\nfn is_positive() {\n    assert!(shop::total(1, 1) > 0);\n}\n");
+
+        (CompiledTestRunner runner, IReadOnlyList<Mutant> mutants, IReadOnlyList<string> errors) = await BuildAsync("cargo test --no-run --offline");
+        await using CompiledTestRunner _ = runner;
+        Assert.SkipWhen(errors is [var error] && error.Contains("llvm-tools", StringComparison.Ordinal), "The Rust toolchain has no LLVM tools.");
+
+        Assert.Empty(errors);
+        Assert.Equal(["llvm.arith.mul-to-div", "llvm.arith.add-to-sub", "llvm.number.increment"], mutants.Select(m => m.MutatorId));
+        CancellationToken token = TestContext.Current.CancellationToken;
+        CoverageResult coverage = await runner.RunCoveragePassAsync(token);
+        string[] tests = [.. coverage.Tests.Where(t => t.CoveredMutantIds.Count > 0).Select(t => t.TestId).Order()];
+        Assert.Equal(["adds_shipping", "is_positive"], tests.Select(t => t.Split(':')[1]));
+        foreach (Mutant mutant in mutants)
+        {
+            MutantRunResult run = await runner.RunMutantAsync(mutant.Id, tests, TimeSpan.FromSeconds(30), false, 1000, token);
+            Assert.Equal((MutantStatus.Killed, tests[0]), (run.Status, run.KillingTestId));
+        }
+    }
+
+    [Fact]
+    public async Task An_LLVM_build_that_fails_or_links_the_wrong_programs_says_so()
+    {
+        Assert.SkipUnless(OnPath("clang"), "clang is not installed.");
+        Write("a.c", "int main(void) { return 0; }\n");
+
+        Assert.StartsWith("mutate-llvm-core failed: The build failed (echo no; exit 3): exit status: 3\nno", Assert.Single((await BuildAsync("echo no; exit 3")).Errors), StringComparison.Ordinal);
+        Assert.Contains("The build linked no program.", Assert.Single((await BuildAsync("cc -c a.c")).Errors), StringComparison.Ordinal);
+        Assert.EndsWith("Name the ones that run the tests with --llvm-program:\n  a\n  b", Assert.Single((await BuildAsync("cc a.c -o a && cc a.c -o b")).Errors), StringComparison.Ordinal);
+        Assert.EndsWith("The build linked no program " + Path.Combine(_output, "c*") + ". It linked:\n  a", Assert.Single((await BuildAsync("cc a.c -o a", "c*")).Errors), StringComparison.Ordinal);
+    }
 }

@@ -21,6 +21,8 @@ internal sealed class CommandLine
         ["--project"] = "--project", ["-p"] = "--project",
         ["--wasm"] = "--wasm",
         ["--native"] = "--native",
+        ["--llvm"] = "--llvm",
+        ["--llvm-program"] = "--llvm-program",
         ["--solution"] = "--solution",
         ["--project-filter"] = "--project-filter",
         ["--output"] = "--output", ["-o"] = "--output",

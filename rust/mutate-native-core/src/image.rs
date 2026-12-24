@@ -6,25 +6,13 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use mutate_debug_core::debug::DebugInfo;
+use mutate_debug_core::harness::Harness;
 use object::{Architecture, BinaryFormat, Object, ObjectKind, ObjectSection, ObjectSymbol, SectionKind};
 
 /// Code at the address the linker gave it.
 pub struct Code {
     pub address: u64,
     pub bytes: Vec<u8>,
-}
-
-/// How the program runs its tests.
-#[derive(Clone, Copy, PartialEq, Debug, serde::Serialize, serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum Harness {
-    /// Rust's libtest.
-    LibTest,
-    GoogleTest,
-    /// Go's testing package.
-    Go,
-    /// Any other program: one test, which passes when the program exits with 0.
-    Program,
 }
 
 pub struct Image {
@@ -71,15 +59,7 @@ impl Image {
             .filter_map(|s| Some((s.address(), format!("{:#}", rustc_demangle::demangle(s.name().ok()?)))))
             .collect();
         let has = |part: &str| functions.values().any(|n| n.contains(part));
-        let harness = if has("test::test_main") {
-            Harness::LibTest
-        } else if has("testing.(*M).Run") {
-            Harness::Go
-        } else if has("7testing8UnitTest3RunEv") {
-            Harness::GoogleTest
-        } else {
-            Harness::Program
-        };
+        let harness = Harness::detect(functions.values().map(String::as_str));
         Ok(Self { harness, sanitized: has("__asan_init") || has("__tsan_init"), entry: file.entry(), code, debug, functions })
     }
 

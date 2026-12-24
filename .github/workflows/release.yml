@@ -1,6 +1,6 @@
 name: Release
 
-# Publishes dotnet-mutate to nuget.org with Trusted Publishing: GitHub's OIDC token is exchanged for a
+# Publishes dotnet-mutate and MutateNet.Testing to nuget.org with Trusted Publishing: GitHub's OIDC token is exchanged for a
 # one-hour API key, so no NuGet key is stored in the repository.
 # nuget.org policy: owner rafsanulhasan, repository mutate.net, workflow file release.yml.
 # Repository secret NUGET_USER: the nuget.org profile name (not the email address).

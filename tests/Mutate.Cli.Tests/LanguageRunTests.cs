@@ -298,6 +298,32 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Equal((2, "", "Give --wasm or --native, not both.\n"), await _cli.RunAsync());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_LLVM_run_is_given_the_build_command(bool fromConfig)
+    {
+        _core.Answer(new FakeAnswer { Output = Engine("src/shop.c", ("modules", new[] { "/out/0.json" }), ("programs", new[] { "/built/tests" }), ("warnings", Array.Empty<string>())) });
+        var runners = new List<CompiledTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Compiled = kind => new CompiledEngine(kind, _core.FilePath), CompiledRunner = Capture(runners) };
+        string[] arguments = ["--llvm", "make -B tests", "--llvm-program", "build/tests"];
+        if (fromConfig)
+        {
+            _cli.Write("mutate.json", """{ "llvm": "make -B tests", "llvmProgram": ["build/tests"] }""");
+            arguments = [];
+        }
+
+        (int exit, string output, string error) = await _cli.RunAsync([.. arguments, "--reporter", "json"]);
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("running make -B tests and placing mutants", output, StringComparison.Ordinal);
+        Assert.Equal(["--build", "make -B tests", "--program", "build/tests"], _core.Calls[0].Arguments[5..9]);
+        CompiledTestRunnerOptions options = Assert.Single(runners);
+        Assert.Equal((CompiledKind.Llvm, "/built/tests", "/out/0.json"), (options.Engine.Kind, Assert.Single(options.Modules), Assert.Single(options.MutatedModules)));
+
+        Assert.Equal((2, "", "Give --native or --llvm, not both.\n"), await _cli.RunAsync("--llvm", "make", "--native", _cli.Write("shop")));
+    }
+
     [Fact]
     public async Task Modules_that_are_missing_or_come_with_a_solution_are_usage_errors()
     {

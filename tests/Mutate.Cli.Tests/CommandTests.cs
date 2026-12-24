@@ -23,7 +23,7 @@ public sealed class CommandTests : IDisposable
         Assert.Equal((0, ""), (exit, error));
         Assert.StartsWith("""
             mutate.net V: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go, Python,
-            and (experimental) Java, C, C++ and PHP
+            and (experimental) Java, C, C++, assembly and PHP
 
             Usage: mutate [command] [options]
 
@@ -100,7 +100,7 @@ public sealed class CommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("cobol", 2, "Unknown language 'cobol'. Use csharp, fsharp, javascript, java, cpp, php, rust, go, python, wasm or native.")]
+    [InlineData("cobol", 2, "Unknown language 'cobol'. Use csharp, fsharp, javascript, java, cpp, assembly, php, rust, go, python, wasm, native or llvm.")]
     [InlineData("python", 1, "No python here.")]
     [InlineData("js", 1, "No Node.js here.")]
     [InlineData("rust", 1, "No cargo here.")]
@@ -108,8 +108,10 @@ public sealed class CommandTests : IDisposable
     [InlineData("wasm", 1, "No WebAssembly engine here.")]
     [InlineData("java", 1, "No Java here.")]
     [InlineData("cpp", 1, "No CMake here.")]
+    [InlineData("assembly", 1, "No CMake here.")]
     [InlineData("php", 1, "No PHP here.")]
     [InlineData("native", 1, "No machine code engine here.")]
+    [InlineData("llvm", 1, "No LLVM IR engine here.")]
     public async Task List_mutators_says_why_a_language_has_none(string language, int exit, string message) =>
         Assert.Equal((exit, "", message + "\n"), await _box.RunAsync("list-mutators", "--language", language));
 
@@ -165,7 +167,7 @@ public sealed class CommandTests : IDisposable
             {
               "$schema": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
               "project": "{{project}}",
-              "wasm": [], "native": [], "projectFilter": [], "output": ".mutate", "mutate": {{mutate}},
+              "wasm": [], "native": [], "llvmProgram": [], "projectFilter": [], "output": ".mutate", "mutate": {{mutate}},
               "excludeMutators": [], "includeMutators": [], "disableEquivalentFilters": [], "testProjects": [], "testFiles": [], "testNodeArgs": [],
               "thresholds": { "high": 80, "low": 60, "break": 0 },
               "reporters": [], "msBuildProperties": {}

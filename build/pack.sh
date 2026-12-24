@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Packs the dotnet-mutate tool with the native engines for every supported platform.
+# Packs the dotnet-mutate tool with the native engines for every supported platform, and MutateNet.Testing.
 #
 #   build/pack.sh [output-folder]        (default: artifacts/package)
 #
@@ -34,7 +34,7 @@ declare -A go_targets=(
 
 rustup target add $(for t in "${rust_targets[@]}"; do echo "${t%.2.17}"; done) >/dev/null
 
-for crate in js:mutate-js-core rust:mutate-rust-core python:mutate-py-core tree:mutate-tree-core wasm:mutate-wasm-core native:mutate-native-core; do
+for crate in js:mutate-js-core rust:mutate-rust-core python:mutate-py-core tree:mutate-tree-core wasm:mutate-wasm-core native:mutate-native-core llvm:mutate-llvm-core; do
   language="${crate%%:*}"
   name="${crate#*:}"
   for rid in "${!rust_targets[@]}"; do
@@ -61,3 +61,4 @@ done
 (cd "$root/js" && npm ci --silent)
 
 dotnet pack "$root/src/Mutate.Tool/Mutate.Tool.csproj" -c Release -o "$out" -p:MutateNativeRoot="$native"
+dotnet pack "$root/src/Mutate.Testing/Mutate.Testing.csproj" -c Release -o "$out"

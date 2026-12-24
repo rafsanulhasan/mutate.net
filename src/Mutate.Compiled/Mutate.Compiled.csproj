@@ -2,7 +2,7 @@
   <PropertyGroup>
     <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
     <RootNamespace>MutateNet.Compiled</RootNamespace>
-    <Description>Compiled code module of mutate.net: drives mutate-wasm-core (WebAssembly) and mutate-native-core (machine code), which find the mutants through the debug information and run the tests.</Description>
+    <Description>Compiled code module of mutate.net: drives mutate-wasm-core (WebAssembly), mutate-native-core (machine code) and mutate-llvm-core (LLVM IR), which find the mutants through the debug information and run the tests.</Description>
     <RustDirectory>$(MSBuildThisFileDirectory)..\..\rust\</RustDirectory>
     <CoreExtension Condition="$([MSBuild]::IsOSPlatform('Windows'))">.exe</CoreExtension>
     <Cargo Condition="Exists('$(UserProfile)\.cargo\bin\cargo.exe')">$(UserProfile)\.cargo\bin\cargo.exe</Cargo>
@@ -20,12 +20,12 @@
     cargo the build goes on, and only runs on compiled code miss them.
   -->
   <ItemGroup>
-    <CompiledCore Include="wasm;native">
+    <CompiledCore Include="wasm;native;llvm">
       <CrateDirectory>$(RustDirectory)mutate-%(Identity)-core\</CrateDirectory>
       <ProgramName>mutate-%(Identity)-core$(CoreExtension)</ProgramName>
       <Binary>$(RustDirectory)mutate-%(Identity)-core\target\release\mutate-%(Identity)-core$(CoreExtension)</Binary>
     </CompiledCore>
-    <CompiledCoreSource Include="$(RustDirectory)mutate-wasm-core\src\*.rs;$(RustDirectory)mutate-wasm-core\Cargo.*;$(RustDirectory)mutate-native-core\src\*.rs;$(RustDirectory)mutate-native-core\Cargo.*;$(RustDirectory)mutate-debug-core\src\*.rs;$(RustDirectory)mutate-debug-core\Cargo.toml" />
+    <CompiledCoreSource Include="$(RustDirectory)mutate-wasm-core\src\*.rs;$(RustDirectory)mutate-wasm-core\Cargo.*;$(RustDirectory)mutate-native-core\src\*.rs;$(RustDirectory)mutate-native-core\Cargo.*;$(RustDirectory)mutate-llvm-core\src\*;$(RustDirectory)mutate-llvm-core\Cargo.*;$(RustDirectory)mutate-debug-core\src\*.rs;$(RustDirectory)mutate-debug-core\Cargo.toml" />
   </ItemGroup>
   <Target Name="BuildCompiledCores"
           BeforeTargets="AssignTargetPaths"

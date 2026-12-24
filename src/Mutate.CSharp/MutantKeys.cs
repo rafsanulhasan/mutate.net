@@ -30,7 +30,7 @@ internal static class MutantKeys
                 .Append(relativePath)
                 .Append(info.Path)
                 .Append(info.ContentHash.ToString())
-                .Append(mutations[i].MutatorId)
+                .Append(MutatorVersions.KeyOf(mutations[i].MutatorId))
                 .Append(firstToken)
                 .Append(tokenCount)
                 .Build();

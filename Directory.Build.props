@@ -23,7 +23,7 @@
     <!-- NuGet normalizes 1.0.0.0-preview2 to 1.0.0-preview2 on the package; assemblies get 1.0.0.0. -->
     <VersionPrefix>1.0.0.0</VersionPrefix>
     <VersionSuffix>preview7</VersionSuffix>
-    <!-- Only the dotnet-mutate tool is published; the libraries are its parts, not packages of their own. -->
+    <!-- Only the dotnet-mutate tool and MutateNet.Testing are published; the other libraries are parts of the tool. -->
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 </Project>

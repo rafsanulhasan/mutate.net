@@ -856,6 +856,7 @@ dependencies = [
  "gimli 0.34.1",
  "globset",
  "serde",
+ "serde_json",
  "sha2 0.11.3",
 ]
 

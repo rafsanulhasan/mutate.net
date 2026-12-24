@@ -63,6 +63,7 @@ Every change has to fit into the bytes of the instruction it replaces:
 - `*` on whole numbers becomes `+`, not `/`, and `%` has no mutant.
 - A number grows only where the instruction has room for it. Floating-point numbers do not change.
 - Lines of assembly files (`.s`, `.S`, `.asm`) have no mutants here, only the C, C++, Rust or Go around them.
+  Their source can be mutated: see [assembly.md](assembly.md).
 - Calls are removed only when the function returns nothing.
 - When an operator was compiled to several instructions and one of them cannot change, there is no mutant.
 

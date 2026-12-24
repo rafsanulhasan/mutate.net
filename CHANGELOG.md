@@ -14,7 +14,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/c-and-cpp.md](docs/c-and-cpp.md) and [docs/php.md](docs/php.md). The standalone installers have them as the parts `java`, `cpp` and `php`.
 - `--test-filter` works for Java, C, C++ and PHP too. JUnit tags, CTest labels and PHPUnit groups are the `Category`.
 - `--property Name=Value` sets a CMake variable for C and C++ projects.
-- Samples: the Bank and the Calculator in Java, C, C++ and PHP.
+- **Assembly** (experimental): hand-written `.s`, `.S` and `.asm` files in CMake projects are mutated along with the C and C++: GNU assembler on
+  x64 and Arm64, NASM on x64. 26 `asm.*` mutators, with coverage, the hit limit and all reports. `list-mutators --language assembly` lists
+  them; the standalone installers have it in the part `cpp`. Tried on Linux only. See [docs/assembly.md](docs/assembly.md).
+- Samples: the Bank and the Calculator in Java, C, C++ and PHP, and part of both in assembly (`-DASSEMBLY=ON` in the C versions).
 - The dashboard shows projects you add by a folder or by a git address (GitHub, GitLab, Bitbucket or your own server): it finds their
   reports and keeps up with them. It can also run their mutation tests, which is off until `Runs:Enabled` is set, because a
   run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).
@@ -37,12 +40,20 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux x64 for now: Rust, Go, C++ with GoogleTest, or any
   program that exits with 0 when it passes. The instructions change in memory, so nothing is compiled or copied (26 `native.*` mutators). In
   the standalone installers it is the part `native`. Experimental. See [docs/native.md](docs/native.md).
+- `--llvm "<build command>"` (`"llvm"`) runs a C, C++ or Rust project's own build once and mutates the LLVM IR that clang or rustc makes, so
+  it reaches C++ templates and headers as the program uses them (26 `llvm.*` mutators). `--llvm-program <glob>` (`"llvmProgram"`) names the programs with the
+  tests. Linux and macOS. In the standalone installers it is the part `llvm`. Experimental. See [docs/llvm.md](docs/llvm.md).
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
-  too, and what a kill does not prove. The Bank sample has such a test.
+  too. The Bank sample has such a test.
+- `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
+  caller. No dependencies, for any test framework. Not published yet.
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
 
 ### Changed
 
+- `async.configure-await-capture` (C# and F#) is stricter: only a test that checks the caller's context kills it. Before, the await failed, so
+  any test that awaited the call killed it. Scores go down where no test checks this (`Bank.Application` from 86.4% to 80.8%), and verdicts
+  stored for this mutator are not reused. See [docs/configure-await.md](docs/configure-await.md#what-a-kill-tells-you).
 - The dashboard's pages are Blazor components in the auto render mode, with a dark theme, and update by themselves. The addresses are the same;
   the HTML report on its own is now at `/report-html/...`. The container image has `git`.
 
