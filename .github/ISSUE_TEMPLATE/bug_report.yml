@@ -1,0 +1,48 @@
+name: Bug report
+description: Something fails, or a mutant has the wrong verdict.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Reports and logs can hold your source code and paths, so remove what must stay private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For a wrong verdict, add the original code, the mutant and the test that should or should not catch it.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: The command and its output
+      render: shell
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: mutate.net version
+      description: What `dotnet mutate --version` prints.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and processor
+      placeholder: Windows 11 on x64, macOS 26 on Apple silicon, Ubuntu 24.04 on ARM64
+    validations:
+      required: true
+  - type: input
+    id: project
+    attributes:
+      label: Language, test framework and their versions
+      placeholder: C# on .NET 10, xUnit v3 3.2
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: A small project that shows it
+      description: A link or a few files. It is the quickest way to a fix, but not required.
