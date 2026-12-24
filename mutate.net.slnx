@@ -10,6 +10,7 @@
     <Project Path="src/Mutate.Python/Mutate.Python.csproj" />
     <Project Path="src/Mutate.Tree/Mutate.Tree.csproj" />
     <Project Path="src/Mutate.Java/Mutate.Java.csproj" />
+    <Project Path="src/Mutate.Assembly/Mutate.Assembly.csproj" />
     <Project Path="src/Mutate.Cpp/Mutate.Cpp.csproj" />
     <Project Path="src/Mutate.Php/Mutate.Php.csproj" />
     <Project Path="src/Mutate.Wasm/Mutate.Wasm.csproj" />
@@ -33,6 +34,7 @@
     <Project Path="tests/Mutate.Python.Tests/Mutate.Python.Tests.csproj" />
     <Project Path="tests/Mutate.Tree.Tests/Mutate.Tree.Tests.csproj" />
     <Project Path="tests/Mutate.Java.Tests/Mutate.Java.Tests.csproj" />
+    <Project Path="tests/Mutate.Assembly.Tests/Mutate.Assembly.Tests.csproj" />
     <Project Path="tests/Mutate.Cpp.Tests/Mutate.Cpp.Tests.csproj" />
     <Project Path="tests/Mutate.Php.Tests/Mutate.Php.Tests.csproj" />
     <Project Path="tests/Mutate.Wasm.Tests/Mutate.Wasm.Tests.csproj" />
