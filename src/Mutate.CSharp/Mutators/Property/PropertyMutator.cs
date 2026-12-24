@@ -42,8 +42,6 @@ internal static class PropertyMutator
                     return model.GetDeclaredSymbol(current, cancellationToken) as IMethodSymbol;
                 case BasePropertyDeclarationSyntax:
                     return (model.GetDeclaredSymbol(current, cancellationToken) as IPropertySymbol)?.GetMethod;
-                case BaseTypeDeclarationSyntax:
-                    return null;
             }
         }
 
@@ -52,7 +50,7 @@ internal static class PropertyMutator
 
     /// <summary>The full name of a type's definition, such as <c>System.Collections.Generic.List`1</c>.</summary>
     public static string MetadataName(ITypeSymbol type) =>
-        type.OriginalDefinition is { } definition ? $"{definition.ContainingNamespace?.ToDisplayString()}.{definition.MetadataName}" : "";
+        $"{type.ContainingNamespace?.ToDisplayString()}.{type.MetadataName}";
 
     /// <summary>An operand safe to put before a dot or an operator.</summary>
     public static ExpressionSyntax Operand(ExpressionSyntax expression)
@@ -63,8 +61,4 @@ internal static class PropertyMutator
             ? bare
             : SyntaxFactory.ParenthesizedExpression(bare);
     }
-
-    /// <summary>True for a call through <c>?.</c>, whose receiver is not part of the invocation.</summary>
-    public static bool IsConditional(InvocationExpressionSyntax invocation) =>
-        invocation.Expression.DescendantNodesAndSelf().Any(n => n is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax);
 }

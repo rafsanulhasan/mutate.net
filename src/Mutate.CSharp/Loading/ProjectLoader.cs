@@ -74,28 +74,21 @@ public static class ProjectLoader
 
     private static async Task<LoadedProject> LoadWithMSBuildAsync(string fullPath, IReadOnlyDictionary<string, string>? properties, string fingerprint, string sourceSet, ProjectLoadSession? session, CancellationToken cancellationToken)
     {
-        MSBuildWorkspace? owned = session is null ? CreateWorkspace(properties) : null;
-        try
+        using MSBuildWorkspace? owned = session is null ? CreateWorkspace(properties) : null;
+        MSBuildWorkspace workspace = owned ?? session!.Workspace(properties);
+        var warnings = new List<string>();
+        using var _ = workspace.RegisterWorkspaceFailedHandler(e =>
         {
-            MSBuildWorkspace workspace = owned ?? session!.Workspace(properties);
-            var warnings = new List<string>();
-            using var _ = workspace.RegisterWorkspaceFailedHandler(e =>
+            lock (warnings)
             {
-                lock (warnings)
-                {
-                    warnings.Add($"{e.Diagnostic.Kind}: {e.Diagnostic.Message}");
-                }
-            });
+                warnings.Add($"{e.Diagnostic.Kind}: {e.Diagnostic.Message}");
+            }
+        });
 
-            // A project an earlier load brought in as a reference is in the workspace already.
-            Project project = workspace.CurrentSolution.Projects.FirstOrDefault(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))
-                ?? await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return await CompileAsync(project, fullPath, fingerprint, sourceSet, warnings, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            owned?.Dispose();
-        }
+        // A project an earlier load brought in as a reference is in the workspace already.
+        Project project = workspace.CurrentSolution.Projects.FirstOrDefault(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))
+            ?? await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        return await CompileAsync(project, fullPath, fingerprint, sourceSet, warnings, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<LoadedProject> CompileAsync(Project project, string fullPath, string fingerprint, string sourceSet, List<string> warnings, CancellationToken cancellationToken)
@@ -105,9 +98,7 @@ public static class ProjectLoader
             throw new NotSupportedException($"{project.Name} is a {project.Language} project; only C# is supported.");
         }
 
-        Compilation compilation = await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false)
-            ?? throw new InvalidOperationException($"Roslyn returned no compilation for {project.Name}.");
-
+        var compilation = (CSharpCompilation)(await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false))!;
         try
         {
             CompilationInputs inputs = await InputsCache.CaptureAsync(project, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false);
@@ -136,7 +127,7 @@ public static class ProjectLoader
             fullPath,
             project.AssemblyName,
             project.OutputFilePath,
-            (CSharpCompilation)compilation,
+            compilation,
             warnings)
         {
             GeneratorOutput = generatorOutput,
@@ -156,9 +147,5 @@ public sealed class ProjectLoadSession : IDisposable
         _workspace ??= ProjectLoader.CreateWorkspace(properties);
 
     /// <inheritdoc />
-    public void Dispose()
-    {
-        _workspace?.Dispose();
-        _workspace = null;
-    }
+    public void Dispose() => _workspace?.Dispose();
 }

@@ -26,6 +26,8 @@ public sealed class KillConfirmationTests
 
         public List<(IReadOnlyList<string> Tests, bool FreshHost)> OriginalRuns { get; } = [];
 
+        public List<(int Mutant, TimeSpan Limit, int HitLimit)> Limits { get; } = [];
+
         public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) => Task.FromResult(coverage);
 
         public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
@@ -33,6 +35,11 @@ public sealed class KillConfirmationTests
 
         public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
         {
+            lock (Limits)
+            {
+                Limits.Add((mutantId, timeout, hitLimit));
+            }
+
             if (mutantId == KillConfirmation.NoMutant)
             {
                 OriginalRuns.Add((testIds, freshHost));
@@ -114,4 +121,46 @@ public sealed class KillConfirmationTests
         Assert.Equal(["a", "c"], failing.Order(StringComparer.Ordinal));
         Assert.Equal([["a", "b", "c"], ["b", "c"], ["b"]], runner.OriginalRuns.Select(r => r.Tests.ToArray()));
     }
+
+    [Theory]
+    [InlineData(LoopDetection.HitLimit, true, 1000, 60)]
+    [InlineData(LoopDetection.HitLimit, false, 0, 1)] // hits that are not counted have no limit
+    [InlineData(LoopDetection.Both, true, 1000, 1)]
+    [InlineData(LoopDetection.Timeout, true, 0, 1)]
+    public async Task Only_runs_with_a_hit_limit_get_the_long_time_limit_behind_it(LoopDetection detection, bool counted, int hitLimit, int seconds)
+    {
+        Mutant[] mutants = [M(1)];
+        TestCoverage a = T("a", 1) with { HitCounts = counted ? [1] : null, Duration = TimeSpan.Zero };
+        TestCoverage b = T("b", 1) with { HitCounts = counted ? [1] : null, Duration = TimeSpan.Zero };
+        var runner = new Runner(new CoverageResult([a, b], []), new() { [1] = ["a", "b"] });
+        runner.Broken.Add("a");
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions
+        {
+            ConfirmKills = 1,
+            LoopDetection = detection,
+            TimeoutBase = TimeSpan.FromSeconds(1),
+            SafetyTimeLimit = TimeSpan.FromSeconds(60),
+        }, null, TestContext.Current.CancellationToken);
+
+        TimeSpan limit = TimeSpan.FromSeconds(seconds);
+        // The original code, which has no hit limit, runs between the mutant's two runs.
+        Assert.Equal([(1, limit, hitLimit), (0, TimeSpan.FromSeconds(1), 0), (1, limit, hitLimit)], runner.Limits);
+    }
+
+    [Fact]
+    public void By_default_a_mutant_with_a_hit_limit_keeps_its_normal_time_limit() =>
+        Assert.Equal(TimeSpan.FromSeconds(8), new SchedulerOptions().TimeLimit(TimeSpan.FromSeconds(2), hitLimited: true));
+
+    [Theory]
+    [InlineData(5, 5)]
+    [InlineData(4, 5)]
+    [InlineData(6, 6)]
+    public void The_long_time_limit_never_shortens_the_normal_one(int safety, int expected) =>
+        Assert.Equal(TimeSpan.FromSeconds(expected), new SchedulerOptions
+        {
+            LoopDetection = LoopDetection.HitLimit,
+            TimeoutBase = TimeSpan.FromSeconds(2),
+            SafetyTimeLimit = TimeSpan.FromSeconds(safety),
+        }.TimeLimit(TimeSpan.FromSeconds(2), hitLimited: true));
 }

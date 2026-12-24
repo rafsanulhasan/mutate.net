@@ -19,12 +19,12 @@ internal interface ITestSuggester : IDisposable
 /// environment the way the SDK reads them: <c>ANTHROPIC_API_KEY</c>, <c>ANTHROPIC_AUTH_TOKEN</c>, or a profile
 /// written by <c>ant auth login</c>.
 /// </summary>
-internal sealed class ClaudeTestSuggester(string model) : ITestSuggester
+internal sealed class ClaudeTestSuggester(string model, AnthropicClient? client = null) : ITestSuggester
 {
     /// <summary>The model used when <c>--model</c> is not given.</summary>
     public const string DefaultModel = "claude-opus-5-6";
 
-    private readonly AnthropicClient _client = new();
+    private readonly AnthropicClient _client = client ?? new AnthropicClient();
 
     public string Model { get; } = model;
 
@@ -32,7 +32,6 @@ internal sealed class ClaudeTestSuggester(string model) : ITestSuggester
 
     public async Task<string> SuggestAsync(TestSuggestionPrompt prompt, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(prompt);
         var request = new MessageCreateParams
         {
             Model = Model,

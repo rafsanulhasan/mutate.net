@@ -27,8 +27,6 @@ internal sealed class InitializerMutator : IMutator
         SyntaxKind.CollectionExpression,
     ];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)
@@ -65,7 +63,7 @@ internal sealed class InitializerMutator : IMutator
     {
         // new int[2] { 1, 2 } states its length, which an empty initializer would not match.
         if (array.Initializer is not { Expressions.Count: > 0 }
-            || array.Type.RankSpecifiers.Any(r => r.Sizes.Any(size => size is not OmittedArraySizeExpressionSyntax)))
+            || array.Type.RankSpecifiers[0].Sizes[0] is not OmittedArraySizeExpressionSyntax)
         {
             return;
         }
@@ -100,9 +98,10 @@ internal sealed class InitializerMutator : IMutator
         }
     }
 
-    private static bool IsDictionary(ITypeSymbol type) =>
-        type.AllInterfaces.Prepend(type).Any(t => t is INamedTypeSymbol { Name: "IDictionary" or "IReadOnlyDictionary", Arity: 2 } named
-            && named.ContainingNamespace?.ToDisplayString() == "System.Collections.Generic");
+    private static bool IsDictionary(ITypeSymbol type) => IsDictionaryInterface(type) || type.AllInterfaces.Any(IsDictionaryInterface);
+
+    private static bool IsDictionaryInterface(ITypeSymbol type) =>
+        type is INamedTypeSymbol { Name: "IDictionary" or "IReadOnlyDictionary", Arity: 2 } && type.ContainingNamespace.ToDisplayString() == "System.Collections.Generic";
 
     /// <summary>Required members must be set in the initializer, so it cannot be emptied.</summary>
     private static bool HasRequiredMembers(ITypeSymbol? type)

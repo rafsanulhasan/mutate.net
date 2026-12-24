@@ -44,19 +44,12 @@ internal sealed partial class FSharpMutantFinder
 
     private void App(SynExpr.App app, bool once)
     {
-        if (app.isInfix)
-        {
-            return; // the left half of a binary operator: "a +"
-        }
-
         if (app.funcExpr is SynExpr.App { isInfix: true } inner && OperatorName(inner.funcExpr) is { } name)
         {
             if (!_skipped.Contains(app))
             {
                 BinaryOperator(app, name, inner.argExpr, app.argExpr, inner.funcExpr.Range, once);
             }
-
-            _skipped.Add(inner.funcExpr);
         }
         else if (OperatorName(app.funcExpr) is { } prefix)
         {
@@ -72,19 +65,16 @@ internal sealed partial class FSharpMutantFinder
             _builders[app.argExpr] = builder;
         }
 
-        if (LastName(app.funcExpr) is { } function && s_formatFunctions.Contains(function))
+        if (TakesFormat(app.funcExpr))
         {
             _skipped.Add(app.argExpr); // a format string must stay a literal
         }
 
         if (app.flag == ExprAtomicFlag.Atomic)
         {
-            // f(name = value) passes a named argument; xs[0] indexes. Neither is an expression to mutate.
+            // f(name = value) passes a named argument; the brackets of xs[0] index. Neither is an expression to mutate.
             NamedArguments(app.argExpr);
-            if (app.argExpr is SynExpr.ArrayOrListComputed or SynExpr.ArrayOrList)
-            {
-                _skipped.Add(app.argExpr);
-            }
+            _skipped.Add(app.argExpr);
         }
 
         Throw(app, once);
@@ -92,6 +82,26 @@ internal sealed partial class FSharpMutantFinder
         {
             Call(app, called, once);
         }
+    }
+
+    /// <summary>True for <c>printfn</c>, <c>fprintfn writer</c> and the like: the next argument is the format string.</summary>
+    private static bool TakesFormat(SynExpr function)
+    {
+        (SynExpr called, int given) = Applied(function);
+        return LastName(called) is { } name && s_formatFunctions.TryGetValue(name, out int position) && position == given;
+    }
+
+    /// <summary>The function in <c>f a b</c>, and how many arguments it is given.</summary>
+    private static (SynExpr Function, int Arguments) Applied(SynExpr expression)
+    {
+        int arguments = 0;
+        while (expression is SynExpr.App { isInfix: false } app)
+        {
+            expression = app.funcExpr;
+            arguments++;
+        }
+
+        return (expression, arguments);
     }
 
     /// <summary>A name used as a value or called: a function that has a counterpart, or a well-known static value.</summary>
@@ -123,22 +133,15 @@ internal sealed partial class FSharpMutantFinder
 
     private void LongName(SynExpr.LongIdent expression, bool once)
     {
-        if (_skipped.Contains(expression) || expression.isOptional)
-        {
-            return;
-        }
-
         Ident[] names = [.. expression.longDotId.LongIdent];
         Ident last = names[^1];
-        string text = Text(expression.Range);
-        if (names is [.., { idText: "Checked" }, _])
+        if (names is [.., { idText: "Checked" } module, _])
         {
             // Checked.int x → int x, Checked.(+) → (+)
-            Add(expression.Range, "checked.remove", text[(text.LastIndexOf("Checked.", StringComparison.Ordinal) + "Checked.".Length)..], null, once);
-            return;
+            Add(expression.Range, "checked.remove", Text(Span(module.idRange).End + 1, Span(expression.Range).End), null, once);
         }
 
-        if (names is [.., { idText: "String" or "string" }, { idText: "Empty" }])
+        if (names is [.., { idText: "String" }, { idText: "Empty" }])
         {
             Add(expression.Range, "string.empty-field-to-filled", $"\"{FSharpMutators.FillText}\"", null, once);
         }
@@ -169,7 +172,6 @@ internal sealed partial class FSharpMutantFinder
         if (called.idText == "ConfigureAwait")
         {
             ConfigureAwait(app, called, once);
-            return;
         }
 
         if (_symbols.Function(called.idRange) is not { } use)
@@ -180,14 +182,15 @@ internal sealed partial class FSharpMutantFinder
         if (use.Member.IsConstructor)
         {
             Construction(app, app.funcExpr.Range, app.argExpr, once);
-            return;
         }
-
-        if (!use.Member.IsMember)
+        else if (use.Member.IsMember)
         {
-            return;
+            Method(app, called, use, once);
         }
+    }
 
+    private void Method(SynExpr.App app, Ident called, FSharpFunctionUse use, bool once)
+    {
         if (use.Parameters.Any(p => FSharpTypes.Name(FSharpTypes.Strip(p.Type)) == "System.Linq.Expressions.Expression"))
         {
             // The lambda becomes an expression tree: the switch would be part of the query.
@@ -216,13 +219,7 @@ internal sealed partial class FSharpMutantFinder
         {
             if (Compiles(use, from, to, arguments))
             {
-                string code = Edited(app.Range, called.idRange, to);
-                if (to == "AsEnumerable" && arguments.Count > 0)
-                {
-                    continue; // Distinct(comparer): AsEnumerable takes nothing
-                }
-
-                Add(app.Range, id, code, null, once);
+                Add(app.Range, id, Edited(app.Range, called.idRange, to), null, once);
             }
         }
     }
@@ -234,13 +231,14 @@ internal sealed partial class FSharpMutantFinder
         return (from, to) switch
         {
             ("Any", "All") => arguments.Count == 1,
+            (_, "AsEnumerable") => arguments.Count == 0, // it takes no comparer, as Distinct does
             ("Log", "Exp") => arguments.Count == 1,
             ("Log", "Pow") => arguments.Count == 2,
             ("Pow", "Log") => FSharpTypes.Name(FSharpTypes.Strip(use.Member.ReturnParameter.Type)) is "System.Double" or "System.Single",
             ("Count", "Sum") => arguments.Count == 0 && FSharpTypes.IsNumber(element),
             // The average of ints is a double, their minimum an int.
             ("Average", "Min") => FSharpTypes.Name(FSharpTypes.Strip(use.Member.ReturnParameter.Type)) is "System.Decimal" or "System.Single",
-            ("UnionBy", _) or ("IntersectBy", _) => FSharpTypes.Name(element) is { Length: > 0 } name && name == FSharpTypes.Name(use.TypeArgument(1)),
+            ("UnionBy", _) or ("IntersectBy", _) => FSharpTypes.Name(element) is { } name && name == FSharpTypes.Name(use.TypeArgument(1)),
             ("FirstOrDefault", "First") or ("LastOrDefault", "Last") or ("SingleOrDefault", "Single") =>
                 arguments.Count == 0 || (arguments.Count == 1 && use.Parameters is [var only] && FSharpTypes.Name(FSharpTypes.Strip(only.Type)) is "System.Func" or "System.Linq.Expressions.Expression"),
             _ => true,
@@ -279,8 +277,8 @@ internal sealed partial class FSharpMutantFinder
 
     private void DateMethods(SynExpr.App app, Ident called, FSharpFunctionUse use, IReadOnlyList<SynExpr> arguments, bool once)
     {
-        int dot = use.FullName.LastIndexOf('.');
-        if (dot < 0 || arguments.Count != 1 || !s_dateTypes.Contains(use.FullName[..dot]))
+        string type = use.FullName[..Math.Max(0, use.FullName.LastIndexOf('.'))];
+        if (arguments.Count != 1 || !s_dateTypes.Contains(type))
         {
             return;
         }
@@ -290,7 +288,7 @@ internal sealed partial class FSharpMutantFinder
             case "Add":
                 Add(app.Range, "time.add-to-subtract", Edited(app.Range, called.idRange, "Subtract"), null, once);
                 break;
-            case "Subtract" when FSharpTypes.Name(FSharpTypes.Strip(use.Member.ReturnParameter.Type)) == use.FullName[..dot]:
+            case "Subtract" when FSharpTypes.Name(FSharpTypes.Strip(use.Member.ReturnParameter.Type)) == type:
                 // A date minus a date is a TimeSpan, and has no sum.
                 Add(app.Range, "time.subtract-to-add", Edited(app.Range, called.idRange, "Add"), null, once);
                 break;
@@ -348,12 +346,12 @@ internal sealed partial class FSharpMutantFinder
     /// <summary>Drops an argument the call can do without: a format provider, or one that binds to an optional parameter.</summary>
     private void RemovedArguments(SynExpr call, FSharpFunctionUse use, SynExpr argument, IReadOnlyList<SynExpr> arguments, bool once)
     {
-        if (arguments.Count == 0 || argument is not (SynExpr.Paren or SynExpr.Const) || !IsOneLine(argument.Range))
+        if (argument is not (SynExpr.Paren or SynExpr.Const) || !IsOneLine(argument.Range))
         {
             return;
         }
 
-        IList<FSharpParameter> parameters = use.Parameters;
+        IReadOnlyList<FSharpParameter> parameters = use.Parameters;
         int lastPositional = arguments.TakeWhile(a => NamedArgument(a) is null).Count() - 1;
         for (int i = 0; i < arguments.Count; i++)
         {
@@ -373,7 +371,7 @@ internal sealed partial class FSharpMutantFinder
                     Add(call.Range, "culture.remove-provider", WithArguments(call, argument, kept), null, once);
                 }
             }
-            else if (parameter.IsOptionalArg && (name is not null || i == lastPositional) && !IsCallerInfo(parameter)
+            else if (parameter.IsOptionalArg && (name is not null || i == lastPositional)
                 && !IsLikelyDefault(arguments[i]) && !use.HasOverloadWithout(index))
             {
                 Add(call.Range, "argument.remove-optional", WithArguments(call, argument, kept), null, once);
@@ -381,7 +379,7 @@ internal sealed partial class FSharpMutantFinder
         }
     }
 
-    private static int IndexOf(IList<FSharpParameter> parameters, string name)
+    private static int IndexOf(IReadOnlyList<FSharpParameter> parameters, string name)
     {
         for (int i = 0; i < parameters.Count; i++)
         {
@@ -393,9 +391,6 @@ internal sealed partial class FSharpMutantFinder
 
         return -1;
     }
-
-    private static bool IsCallerInfo(FSharpParameter parameter) =>
-        parameter.Attributes.Any(a => a.AttributeType.LogicalName is "CallerMemberNameAttribute" or "CallerFilePathAttribute" or "CallerLineNumberAttribute" or "CallerArgumentExpressionAttribute");
 
     /// <summary>The checker does not tell a parameter's default, so an argument that is most likely it is left alone.</summary>
     private static bool IsLikelyDefault(SynExpr argument) =>
@@ -419,14 +414,13 @@ internal sealed partial class FSharpMutantFinder
             return;
         }
 
-        IList<FSharpParameter> parameters = use.Parameters;
         SynExpr? pattern = null;
         RegexOptions options = RegexOptions.None;
-        for (int i = 0; i < arguments.Count; i++)
+        foreach ((SynExpr argument, FSharpParameter parameter) in arguments.Zip(use.Parameters))
         {
-            string? name = NamedArgument(arguments[i])?.idText;
-            SynExpr value = name is null ? arguments[i] : ((SynExpr.App)arguments[i]).argExpr;
-            switch (name ?? (i < parameters.Count ? parameters[i].Name?.Value : null))
+            string? name = NamedArgument(argument)?.idText;
+            SynExpr value = name is null ? argument : ((SynExpr.App)argument).argExpr;
+            switch (name ?? parameter.Name?.Value)
             {
                 case "pattern":
                     pattern = value;
@@ -471,7 +465,7 @@ internal sealed partial class FSharpMutantFinder
         switch (app.funcExpr)
         {
             case SynExpr.Ident { ident.idText: "raise" } when Created(Unparenthesize(app.argExpr)) is { } created:
-                if (created.Type is "Exception" or "exn" || !created.Type.EndsWith("Exception", StringComparison.Ordinal))
+                if (created.Type == "Exception" || !created.Type.EndsWith("Exception", StringComparison.Ordinal))
                 {
                     return;
                 }

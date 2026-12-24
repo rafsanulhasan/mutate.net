@@ -125,7 +125,7 @@ public sealed class MutationBuildResult
 public readonly record struct ResourceUse(long AllocatedBytes, TimeSpan CpuTime)
 {
     /// <summary>The process's use so far.</summary>
-    public static ResourceUse Now() => new(GC.GetTotalAllocatedBytes(precise: false), Environment.CpuUsage.TotalTime);
+    public static ResourceUse Now() => new(GC.GetTotalAllocatedBytes(), Environment.CpuUsage.TotalTime);
 
     /// <summary>The use between two samples.</summary>
     public static ResourceUse operator -(ResourceUse after, ResourceUse before) =>

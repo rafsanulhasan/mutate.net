@@ -18,6 +18,7 @@
     <PackageReference Include="Anthropic" />
   </ItemGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Cli.Tests" />
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
   </ItemGroup>

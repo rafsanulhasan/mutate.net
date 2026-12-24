@@ -18,8 +18,6 @@ internal sealed class MetamorphicMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.Block];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var block = (BlockSyntax)node;
@@ -52,7 +50,7 @@ internal sealed class MetamorphicMutator : IMutator
             _ => null,
         };
 
-        while (target is not null)
+        while (true)
         {
             switch (target)
             {
@@ -72,8 +70,6 @@ internal sealed class MetamorphicMutator : IMutator
                     return null;
             }
         }
-
-        return null;
     }
 
     private static bool Uses(ExpressionStatementSyntax statement, ISymbol? symbol, SemanticModel model, CancellationToken cancellationToken) =>

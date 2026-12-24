@@ -41,12 +41,9 @@ internal sealed class AlgebraMutator : IMutator
             case BinaryExpressionSyntax binary:
                 SwapOperands(binary, model, output, cancellationToken);
                 break;
-            case InvocationExpressionSyntax invocation when !PropertyMutator.IsConditional(invocation):
-                if (!ReverseCompare(invocation, model, output, cancellationToken))
-                {
-                    SwapArguments(invocation, invocation.ArgumentList, model, output, cancellationToken);
-                }
-
+            case InvocationExpressionSyntax invocation:
+                ReverseCompare(invocation, model, output, cancellationToken);
+                SwapArguments(invocation, invocation.ArgumentList, model, output, cancellationToken);
                 break;
             case BaseObjectCreationExpressionSyntax { ArgumentList: { } arguments } creation:
                 SwapArguments(creation, arguments, model, output, cancellationToken);
@@ -69,23 +66,17 @@ internal sealed class AlgebraMutator : IMutator
         output.Add(new(binary, replacement, s_operands.Id, s_operands.Description));
     }
 
-    private static bool ReverseCompare(InvocationExpressionSyntax invocation, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
+    private static void ReverseCompare(InvocationExpressionSyntax invocation, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
-        if (invocation.Expression is not MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CompareTo" } access
-            || invocation.ArgumentList.Arguments is not [{ NameColon: null } argument])
-        {
-            return false;
-        }
-
-        if (SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(access.Expression, cancellationToken).Type, model.GetTypeInfo(argument.Expression, cancellationToken).Type))
+        if (invocation.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CompareTo" } access
+            && invocation.ArgumentList.Arguments is [{ NameColon: null } argument]
+            && SymbolEqualityComparer.Default.Equals(model.GetTypeInfo(access.Expression, cancellationToken).Type, model.GetTypeInfo(argument.Expression, cancellationToken).Type))
         {
             InvocationExpressionSyntax replacement = InvocationExpression(
                 MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, PropertyMutator.Operand(argument.Expression), IdentifierName("CompareTo")),
                 ArgumentList(SingletonSeparatedList(Argument(access.Expression.WithoutTrivia()))));
             output.Add(new(invocation, replacement, s_compare.Id, s_compare.Description));
         }
-
-        return true;
     }
 
     private static void SwapArguments(ExpressionSyntax call, ArgumentListSyntax list, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
@@ -125,8 +116,11 @@ internal sealed class AlgebraMutator : IMutator
             {
                 InvocationExpressionSyntax invocation => invocation.WithArgumentList(swapped),
                 ObjectCreationExpressionSyntax creation => creation.WithArgumentList(swapped),
-                ImplicitObjectCreationExpressionSyntax creation => creation.WithArgumentList(swapped),
-                _ => call,
+                // new(b, a) has no type of its own to compare with the original's, so the replacement names it.
+                _ => ObjectCreationExpression(
+                    ParseTypeName(method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)),
+                    swapped,
+                    ((ImplicitObjectCreationExpressionSyntax)call).Initializer),
             };
             output.Add(new(call, replacement.WithoutTrivia(), s_arguments.Id, s_arguments.Description));
             return;

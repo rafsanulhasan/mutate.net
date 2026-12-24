@@ -55,6 +55,14 @@ public sealed class TestLibraryMutatorsTests : IDisposable
     }
 
     [Fact]
+    public void A_comment_between_two_words_keeps_them_apart()
+    {
+        TestLibraryMatch match = Assert.Single(TestLibraryMutators.Detect([Project("Tests", "CsCheck", ("T.cs", "var t = new/* started below */Thread(Work);"))]));
+
+        Assert.Equal(["algebra", "parallel"], Groups(match));
+    }
+
+    [Fact]
     public void Other_test_projects_and_build_output_turn_on_nothing()
     {
         Assert.Empty(TestLibraryMutators.Detect([Project("Tests", "xunit.v3", ("T.cs", "Parallel.For(0, 1, f);"), ("obj/G.cs", "using CsCheck;"))]));
@@ -66,6 +74,7 @@ public sealed class TestLibraryMutatorsTests : IDisposable
     [InlineData("""string s = "\\"; string t = "CsCheck \" CsCheck";""")]
     [InlineData("""string s = @"C:\"; string t = $@"a "" CsCheck";""")]
     [InlineData(""""var s = """using CsCheck; "Check" """;"""")]
+    [InlineData(""""" string s = """"var t = """a"""; using CsCheck; var u = """b""";""""; """"")]
     [InlineData("char c = '\"'; // CsCheck")]
     [InlineData("/* one\n * CsCheck\n */ int x;")]
     [InlineData("/// <summary>As CsCheck does.</summary>")]

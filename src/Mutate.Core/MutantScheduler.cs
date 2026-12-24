@@ -70,7 +70,7 @@ public sealed class SchedulerOptions
     internal TimeSpan TimeLimit(TimeSpan baseline, bool hitLimited)
     {
         TimeSpan normal = TimeSpan.FromTicks((long)(baseline.Ticks * TimeoutFactor)) + TimeoutBase;
-        return hitLimited && LoopDetection == LoopDetection.HitLimit && SafetyTimeLimit > normal ? SafetyTimeLimit : normal;
+        return hitLimited && LoopDetection == LoopDetection.HitLimit ? Durations.Max(SafetyTimeLimit, normal) : normal;
     }
 
     /// <summary>The lowest hit limit, so code the coverage pass reached only a few times still has room to run.</summary>
@@ -305,19 +305,13 @@ public static class MutantScheduler
         async Task RunJobsAsync(List<Job> batch, bool rerun)
         {
             int most = options.AddWhenIdle ? Math.Max(concurrency, options.MaxConcurrency ?? 0) : concurrency;
-            if (most == concurrency)
-            {
-                await Parallel.ForEachAsync(batch, Degree(concurrency), (job, token) => TestAsync(job, rerun, token)).ConfigureAwait(false);
-                return;
-            }
-
             using var free = new SemaphoreSlim(concurrency);
             using var finished = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             int left = batch.Count;
             Task adding = AddWhenIdleAsync(free, () => Volatile.Read(ref left), most, finished.Token);
             try
             {
-                await Parallel.ForEachAsync(batch, Degree(most), async (job, token) =>
+                await Parallel.ForEachAsync(batch, new ParallelOptions { MaxDegreeOfParallelism = most, CancellationToken = cancellationToken }, async (job, token) =>
                 {
                     await free.WaitAsync(token).ConfigureAwait(false);
                     try
@@ -338,13 +332,11 @@ public static class MutantScheduler
             }
         }
 
-        ParallelOptions Degree(int most) => new() { MaxDegreeOfParallelism = most, CancellationToken = cancellationToken };
-
         async Task AddWhenIdleAsync(SemaphoreSlim free, Func<int> left, int most, CancellationToken token)
         {
-            var meter = new CoreMeter(options.BusyTime);
             while (concurrency < most)
             {
+                var meter = new CoreMeter(options.BusyTime, Environment.ProcessorCount, options.Clock);
                 await Task.Delay(options.IdleCheckInterval, token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 if (token.IsCancellationRequested)
                 {
@@ -352,7 +344,7 @@ public static class MutantScheduler
                 }
 
                 // More processes than mutants left would only cost their start.
-                double? busy = meter.Next();
+                double? busy = meter.Read();
                 int wanted = Math.Min(WhenIdle(concurrency, most, busy), left());
                 if (wanted > concurrency && !options.MemoryIsShort())
                 {

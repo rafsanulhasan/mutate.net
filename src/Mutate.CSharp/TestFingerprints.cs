@@ -51,7 +51,7 @@ public sealed class TestFingerprints
         TextLine target = text.Lines[line.Value - 1];
         SyntaxNode root = tree.GetRoot();
         // The reported line may be the attribute line or the signature; any node on it leads to the class.
-        SyntaxToken token = root.FindToken(target.Start + Math.Max(0, target.ToString().Length - target.ToString().TrimStart().Length));
+        SyntaxToken token = root.FindToken(target.Start);
         TypeDeclarationSyntax? type = token.Parent?.AncestorsAndSelf().OfType<TypeDeclarationSyntax>().FirstOrDefault();
         if (type is null)
         {

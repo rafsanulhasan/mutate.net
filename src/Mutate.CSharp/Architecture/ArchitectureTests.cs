@@ -24,8 +24,21 @@ public sealed class ArchitectureTests
     public bool Contains(string fullyQualifiedName)
     {
         ArgumentNullException.ThrowIfNull(fullyQualifiedName);
-        int arguments = fullyQualifiedName.IndexOf('(', StringComparison.Ordinal);
-        return _methods.Contains(Normalize(arguments < 0 ? fullyQualifiedName : fullyQualifiedName[..arguments]));
+        if (_methods.Contains(Normalize(fullyQualifiedName)))
+        {
+            return true;
+        }
+
+        // An F# test can have a ( in its own name, so any of them can start the arguments.
+        for (int arguments = fullyQualifiedName.IndexOf('('); arguments >= 0; arguments = fullyQualifiedName.IndexOf('(', arguments + 1))
+        {
+            if (_methods.Contains(Normalize(fullyQualifiedName[..arguments])))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Reads a built test assembly. One that cannot be read has no architecture tests.</summary>
@@ -33,7 +46,7 @@ public sealed class ArchitectureTests
     {
         try
         {
-            using ModuleDefinition module = ModuleDefinition.ReadModule(testAssemblyPath, new ReaderParameters { InMemory = true });
+            using ModuleDefinition module = ModuleDefinition.ReadModule(testAssemblyPath);
             return module.AssemblyReferences.Any(IsLibrary) ? new ArchitectureTests(FindMethods(module)) : None;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException)
@@ -57,8 +70,8 @@ public sealed class ArchitectureTests
         var queue = new Queue<MethodDefinition>();
         foreach (MethodDefinition method in types.SelectMany(t => t.Methods))
         {
-            bool uses = false;
-            foreach (MethodDefinition used in Uses(method, ref uses))
+            HashSet<MethodDefinition> all = Uses(method, out bool uses);
+            foreach (MethodDefinition used in all)
             {
                 if (!callers.TryGetValue(used, out List<MethodDefinition>? list))
                 {
@@ -90,7 +103,7 @@ public sealed class ArchitectureTests
         foreach (TypeDefinition type in types)
         {
             var chain = new List<TypeDefinition>();
-            for (TypeDefinition? current = type; current is not null; current = Definition(current.BaseType, module))
+            for (TypeDefinition? current = type; current is not null; current = Definition(current.BaseType))
             {
                 chain.Add(current);
             }
@@ -107,9 +120,8 @@ public sealed class ArchitectureTests
     }
 
     /// <summary>The methods of the module that run when <paramref name="method"/> does; <paramref name="library"/> is set when it uses a library itself.</summary>
-    private static HashSet<MethodDefinition> Uses(MethodDefinition method, ref bool library)
+    private static HashSet<MethodDefinition> Uses(MethodDefinition method, out bool library)
     {
-        ModuleDefinition module = method.Module;
         var used = new HashSet<MethodDefinition>();
         bool found = false;
 
@@ -126,7 +138,7 @@ public sealed class ArchitectureTests
             }
         }
 
-        if (!method.IsConstructor && !method.DeclaringType.Name.StartsWith('<'))
+        if (!method.IsConstructor)
         {
             used.UnionWith(method.DeclaringType.Methods.Where(m => m.IsConstructor && !m.IsStatic));
         }
@@ -148,19 +160,21 @@ public sealed class ArchitectureTests
                 switch (instruction.Operand)
                 {
                     case MethodReference call:
-                        Type(call.DeclaringType, constructed: false);
+                        // An iterator is only constructed: no variable holds it.
+                        Type(call.DeclaringType, constructed: instruction.OpCode.Code == Code.Newobj && call.DeclaringType.Name.StartsWith('<'));
                         Type(call.ReturnType, constructed: false);
-                        if (Definition(call.DeclaringType, module) is { } owner)
+                        if (Definition(call.DeclaringType) is { } owner)
                         {
                             MethodReference element = call.GetElementMethod();
-                            used.UnionWith(owner.Methods.Where(m => m == element || (m.Name == element.Name && m.Parameters.Count == element.Parameters.Count)));
+                            used.UnionWith(owner.Methods.Where(m => m.Name == element.Name && m.Parameters.Count == element.Parameters.Count));
                             used.UnionWith(owner.Methods.Where(m => m.IsConstructor && m.IsStatic));
                         }
 
                         break;
                     case FieldReference field:
+                        Type(field.DeclaringType, constructed: false);
                         Type(field.FieldType, constructed: false);
-                        if (Definition(field.DeclaringType, module) is { } holder)
+                        if (Definition(field.DeclaringType) is { } holder)
                         {
                             used.UnionWith(holder.Methods.Where(m => m.IsConstructor && m.IsStatic));
                         }
@@ -173,13 +187,12 @@ public sealed class ArchitectureTests
             }
         }
 
-        used.Remove(method);
-        library |= found;
+        library = found;
         return used;
     }
 
-    private static TypeDefinition? Definition(TypeReference? type, ModuleDefinition module) =>
-        type?.GetElementType() is { } element && (element as TypeDefinition ?? (element.Scope == module ? element.Resolve() : null)) is { } definition ? definition : null;
+    // A type of the module itself is read as its definition, not as a reference.
+    private static TypeDefinition? Definition(TypeReference? type) => type?.GetElementType() as TypeDefinition;
 }
 
 /// <summary>Takes a type reference apart: the type itself, its generic arguments, its element types.</summary>
@@ -195,11 +208,6 @@ internal static class TypeParts
                 {
                     yield return part;
                 }
-            }
-
-            if (type is GenericParameter)
-            {
-                yield break;
             }
 
             if (type is not TypeSpecification specification)

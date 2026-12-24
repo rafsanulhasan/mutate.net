@@ -137,11 +137,6 @@ internal sealed class InstalledComponents(string directory)
     /// </summary>
     public string? MissingForTests(string testApplication)
     {
-        if (!File.Exists(Path.Combine(_directory, "core")))
-        {
-            return null;
-        }
-
         string platform = VsTestHost.IsVsTestProject(testApplication) ? "dotnet-runner-vstest" : "dotnet-runner-mtp";
         string? missing = FrameworksOf(testApplication).Prepend(platform).Select(MissingMessage).FirstOrDefault(m => m is not null);
         return missing is null ? null : $"{Path.GetFileName(testApplication)}: {missing}";

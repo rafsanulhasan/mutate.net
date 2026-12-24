@@ -38,65 +38,59 @@ internal sealed class CompilerCommand
 
     /// <summary>
     /// Reads the command line. The project must have been built (its references are not built again); when its
-    /// output is missing it is built first.
+    /// output is missing it is built first. <paramref name="dotnetCommand"/> starts the dotnet command line.
     /// </summary>
-    public static async Task<CompilerCommand> ReadAsync(string project, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    public static async Task<CompilerCommand> ReadAsync(string project, IReadOnlyDictionary<string, string> properties, string dotnetCommand, CancellationToken cancellationToken)
     {
         string directory = Path.GetDirectoryName(project)!;
-        JsonDocument? document = await DesignTimeBuildAsync(project, properties, cancellationToken).ConfigureAwait(false);
-        string? targetPath = document is null ? null : Property(document, "TargetPath");
-        if (targetPath is null || !File.Exists(targetPath) || Arguments(document!).Count == 0)
+        JsonElement? document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken).ConfigureAwait(false);
+        if (document is not { } built || !File.Exists(Property(built, "TargetPath")) || Arguments(built).Count == 0)
         {
-            document?.Dispose();
             ProcessResult build = await ProcessRunner.RunAsync(
-                "dotnet", ["build", project, "-nologo", "-v:q", .. properties.Select(p => $"-p:{p.Key}={p.Value}")], directory, null, null, cancellationToken).ConfigureAwait(false);
+                dotnetCommand, ["build", project, "-nologo", "-v:q", .. properties.Select(p => $"-p:{p.Key}={p.Value}")], directory, null, null, cancellationToken).ConfigureAwait(false);
             if (build.ExitCode != 0)
             {
                 throw new InvalidOperationException($"Building {Path.GetFileName(project)} failed (exit code {build.ExitCode}):{Environment.NewLine}{(build.Output + build.Error).Trim()}");
             }
 
-            document = await DesignTimeBuildAsync(project, properties, cancellationToken).ConfigureAwait(false);
+            document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken).ConfigureAwait(false);
         }
 
-        using (document)
+        if (document is not { } answer)
         {
-            if (document is null)
-            {
-                throw new InvalidOperationException($"MSBuild could not read the compiler command line of {Path.GetFileName(project)}.");
-            }
-
-            List<string> arguments = Arguments(document);
-            if (arguments.Count == 0)
-            {
-                string frameworks = Property(document, "TargetFrameworks") ?? "";
-                throw new InvalidOperationException(frameworks.Contains(';', StringComparison.Ordinal)
-                    ? $"{Path.GetFileName(project)} targets several frameworks ({frameworks}). Pick one with --property TargetFramework=<tfm>."
-                    : $"MSBuild gave no fsc command line for {Path.GetFileName(project)}.");
-            }
-
-            string compiler = (Property(document, "DotnetFscCompilerPath") ?? "").Trim().Trim('"');
-            if (compiler.Length == 0 || !File.Exists(compiler))
-            {
-                throw new InvalidOperationException($"The F# compiler (fsc.dll) of {Path.GetFileName(project)} was not found: DotnetFscCompilerPath is '{compiler}'.");
-            }
-
-            string dotnet = Property(document, "DOTNET_HOST_PATH") is { Length: > 0 } host ? host : "dotnet";
-            var options = new List<string>();
-            var sources = new List<string>();
-            foreach (string argument in arguments)
-            {
-                if (argument.StartsWith('-') || argument.StartsWith('@'))
-                {
-                    options.Add(argument);
-                }
-                else
-                {
-                    sources.Add(Path.GetFullPath(Path.Combine(directory, argument)));
-                }
-            }
-
-            return new CompilerCommand(directory, dotnet, compiler, Property(document, "TargetFileName") ?? Path.GetFileName(targetPath!), options, sources);
+            throw new InvalidOperationException($"MSBuild could not read the compiler command line of {Path.GetFileName(project)}.");
         }
+
+        List<string> arguments = Arguments(answer);
+        if (arguments.Count == 0)
+        {
+            throw new InvalidOperationException(Property(answer, "TargetFrameworks") is { } frameworks && frameworks.Contains(';', StringComparison.Ordinal)
+                ? $"{Path.GetFileName(project)} targets several frameworks ({frameworks}). Pick one with --property TargetFramework=<tfm>."
+                : $"MSBuild gave no fsc command line for {Path.GetFileName(project)}.");
+        }
+
+        string compiler = (Property(answer, "DotnetFscCompilerPath") ?? "").Trim().Trim('"');
+        if (!File.Exists(compiler))
+        {
+            throw new InvalidOperationException($"The F# compiler (fsc.dll) of {Path.GetFileName(project)} was not found: DotnetFscCompilerPath is '{compiler}'.");
+        }
+
+        string dotnet = Property(answer, "DOTNET_HOST_PATH") ?? dotnetCommand;
+        var options = new List<string>();
+        var sources = new List<string>();
+        foreach (string argument in arguments)
+        {
+            if (argument.StartsWith('-') || argument.StartsWith('@'))
+            {
+                options.Add(argument);
+            }
+            else
+            {
+                sources.Add(Path.GetFullPath(Path.Combine(directory, argument)));
+            }
+        }
+
+        return new CompilerCommand(directory, dotnet, compiler, Property(answer, "TargetFileName")!, options, sources);
     }
 
     /// <summary>
@@ -136,10 +130,10 @@ internal sealed class CompilerCommand
     private static string Quote(string argument) =>
         argument.Contains(' ', StringComparison.Ordinal) && !argument.Contains('"', StringComparison.Ordinal) ? $"\"{argument}\"" : argument;
 
-    private static async Task<JsonDocument?> DesignTimeBuildAsync(string project, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    private static async Task<JsonElement?> DesignTimeBuildAsync(string project, IReadOnlyDictionary<string, string> properties, string dotnetCommand, CancellationToken cancellationToken)
     {
         ProcessResult result = await ProcessRunner.RunAsync(
-            "dotnet",
+            dotnetCommand,
             [
                 "msbuild", project, "-nologo", "-t:Compile",
                 "-p:ProvideCommandLineArgs=true", "-p:SkipCompilerExecution=true", "-p:BuildProjectReferences=false",
@@ -160,7 +154,8 @@ internal sealed class CompilerCommand
 
         try
         {
-            return JsonDocument.Parse(result.Output[start..]);
+            using JsonDocument document = JsonDocument.Parse(result.Output[start..]);
+            return document.RootElement.Clone();
         }
         catch (JsonException)
         {
@@ -168,13 +163,13 @@ internal sealed class CompilerCommand
         }
     }
 
-    private static string? Property(JsonDocument document, string name) =>
-        document.RootElement.TryGetProperty("Properties", out JsonElement properties) && properties.TryGetProperty(name, out JsonElement value) && value.GetString() is { Length: > 0 } text
+    private static string? Property(JsonElement document, string name) =>
+        document.TryGetProperty("Properties", out JsonElement properties) && properties.TryGetProperty(name, out JsonElement value) && value.GetString() is { Length: > 0 } text
             ? text
             : null;
 
-    private static List<string> Arguments(JsonDocument document) =>
-        document.RootElement.TryGetProperty("Items", out JsonElement items) && items.TryGetProperty("FscCommandLineArgs", out JsonElement args)
+    private static List<string> Arguments(JsonElement document) =>
+        document.TryGetProperty("Items", out JsonElement items) && items.TryGetProperty("FscCommandLineArgs", out JsonElement args)
             ? [.. args.EnumerateArray().Select(a => a.GetProperty("Identity").GetString()).OfType<string>()]
             : [];
 }

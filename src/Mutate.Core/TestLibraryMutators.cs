@@ -105,7 +105,7 @@ public static partial class TestLibraryMutators
 
     // A project whose tests hold test code as data (as mutate.net's own do) does not use the libraries named in it.
     [GeneratedRegex("""
-        "{3,}[\s\S]*?"{3,}|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])'|//[^\r\n]*|/\*[\s\S]*?\*/
+        ("{3,})[\s\S]*?\1|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])'|//[^\r\n]*|/\*[\s\S]*?\*/
         """)]
     private static partial Regex StringsAndComments();
 

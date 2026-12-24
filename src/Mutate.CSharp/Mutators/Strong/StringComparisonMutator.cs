@@ -30,24 +30,11 @@ internal sealed class StringComparisonMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.SimpleMemberAccessExpression];
 
-    public bool RequiresTypeCheck => true;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var access = (MemberAccessExpressionSyntax)node;
-        if (!s_swaps.TryGetValue(access.Name.Identifier.ValueText, out var swaps))
-        {
-            return;
-        }
-
-        string? type = model.GetSymbolInfo(access, cancellationToken).Symbol switch
-        {
-            IFieldSymbol { IsStatic: true } field => field.ContainingType.ToDisplayString(),
-            IPropertySymbol { IsStatic: true } property => property.ContainingType.ToDisplayString(),
-            _ => null,
-        };
-
-        if (type is not ("System.StringComparison" or "System.StringComparer"))
+        if (!s_swaps.TryGetValue(access.Name.Identifier.ValueText, out var swaps)
+            || model.GetSymbolInfo(access, cancellationToken).Symbol?.ContainingType?.ToDisplayString() is not ("System.StringComparison" or "System.StringComparer"))
         {
             return;
         }

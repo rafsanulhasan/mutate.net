@@ -14,9 +14,6 @@ internal static class MutatorSelection
     {
         var answers = new ConcurrentDictionary<string, bool>(StringComparer.Ordinal);
         return id => answers.GetOrAdd(id, static (id, filter) =>
-            MutatorProfiles.IsEnabled(s_byId.TryGetValue(id, out MutatorDescriptor? descriptor) ? descriptor : new MutatorDescriptor(id, "", ""), filter), filter);
+            MutatorProfiles.IsEnabled(s_byId[id], filter), filter);
     }
-
-    /// <summary>The descriptors <paramref name="filter"/> turns on.</summary>
-    public static IEnumerable<MutatorDescriptor> Enabled(MutationFilter filter) => s_byId.Values.Where(d => MutatorProfiles.IsEnabled(d, filter));
 }

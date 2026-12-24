@@ -19,8 +19,6 @@ internal sealed class RegexMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.StringLiteralExpression];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var literal = (LiteralExpressionSyntax)node;
@@ -39,12 +37,7 @@ internal sealed class RegexMutator : IMutator
             {
                 if (other.Value.ConstantValue is not { HasValue: true, Value: int value })
                 {
-                    if (other.ArgumentKind == ArgumentKind.Explicit)
-                    {
-                        return; // options only known at run time, possibly free-spacing
-                    }
-
-                    continue;
+                    return; // options only known at run time, possibly free-spacing
                 }
 
                 options = (RegexOptions)value;

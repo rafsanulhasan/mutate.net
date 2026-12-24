@@ -26,7 +26,6 @@ internal static class GitHubReporter
     /// <summary>The job summary in Markdown, built on <see cref="ReportFormats.Markdown"/>.</summary>
     public static string Summary(MutationReport report, MutationThresholds thresholds)
     {
-        ArgumentNullException.ThrowIfNull(report);
         var text = new StringBuilder(ReportFormats.Markdown(report, MaxSummarySurvivors, thresholds));
         if (report.Projects.Count > 1)
         {
@@ -50,7 +49,6 @@ internal static class GitHubReporter
     /// </summary>
     public static async Task<string> WriteSummaryAsync(MutationReport report, MutationThresholds thresholds, string outputDirectory, Func<string, string?> environment, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(environment);
         string summary = Summary(report, thresholds);
         if (environment("GITHUB_STEP_SUMMARY") is { Length: > 0 } stepSummary)
         {
@@ -68,16 +66,14 @@ internal static class GitHubReporter
     /// <c>GITHUB_ACTIONS</c> is <c>true</c>. File paths are relative to <c>$GITHUB_WORKSPACE</c> (else the current
     /// folder), as GitHub expects. Returns how many were written.
     /// </summary>
-    public static int WriteAnnotations(MutationReport report, TextWriter output, Func<string, string?> environment)
+    public static int WriteAnnotations(MutationReport report, TextWriter output, Func<string, string?> environment, string currentDirectory)
     {
-        ArgumentNullException.ThrowIfNull(output);
-        ArgumentNullException.ThrowIfNull(environment);
         if (!string.Equals(environment("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase))
         {
             return 0;
         }
 
-        string root = environment("GITHUB_WORKSPACE") is { Length: > 0 } workspace ? workspace : Directory.GetCurrentDirectory();
+        string root = environment("GITHUB_WORKSPACE") is { Length: > 0 } workspace ? workspace : currentDirectory;
         RunRecord.SurvivorRow[] survivors = [.. RunRecord.Survivors(report)];
         int written = 0;
         foreach (RunRecord.SurvivorRow row in survivors.Take(MaxAnnotations))
@@ -97,19 +93,18 @@ internal static class GitHubReporter
     /// <summary>One <c>::warning</c> line for a survivor.</summary>
     internal static string Annotation(RunRecord.SurvivorRow row, string root)
     {
-        ArgumentNullException.ThrowIfNull(row);
-        string projectDirectory = Path.GetDirectoryName(row.Project.Path) ?? "";
+        string projectDirectory = Path.GetDirectoryName(row.Project.Path)!;
         string full = Path.GetFullPath(Path.Combine(projectDirectory, row.File.Path));
         string file = Path.GetRelativePath(root, full).Replace('\\', '/');
         Mutant mutant = row.Mutant;
-        string message = $"Mutant {mutant.Id} survived: {OneLine(mutant.OriginalText)} -> {OneLine(mutant.ReplacementText)} ({mutant.MutatorId}). No test failed with this change.";
+        string message = $"Mutant {mutant.Id} survived: {Short(mutant.OriginalText)} -> {Short(mutant.ReplacementText)} ({mutant.MutatorId}). No test failed with this change.";
         return string.Create(CultureInfo.InvariantCulture,
             $"::warning file={Property(file)},line={mutant.Location.StartLine},col={mutant.Location.StartColumn},endLine={mutant.Location.EndLine},title={Property("Survived mutant: " + mutant.MutatorId)}::{Data(message)}");
     }
 
-    private static string OneLine(string text)
+    private static string Short(string text)
     {
-        string flat = string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim()));
+        string flat = ReportQuery.OneLine(text);
         return flat.Length > 80 ? flat[..77] + "..." : flat;
     }
 

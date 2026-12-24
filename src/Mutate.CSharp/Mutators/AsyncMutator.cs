@@ -36,8 +36,6 @@ internal sealed class AsyncMutator : IMutator
 
     // The replacement calls the runtime, which the original compilation does not hold yet, so it cannot be bound
     // there. Its type matches by construction: each overload returns what ConfigureAwait returns for its task type.
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var invocation = (InvocationExpressionSyntax)node;

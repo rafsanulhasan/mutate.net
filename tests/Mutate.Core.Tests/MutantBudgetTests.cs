@@ -222,6 +222,7 @@ public sealed class MutantBudgetTests
     [InlineData("500ms", 500)]
     [InlineData("300", 300_000)]
     [InlineData("2.5", 2_500)]
+    [InlineData("1.007", 1_007)] // a little less in binary
     [InlineData(" 10M ", 600_000)]
     [InlineData("00:05:00", 300_000)]
     [InlineData("1:30:00", 5_400_000)]

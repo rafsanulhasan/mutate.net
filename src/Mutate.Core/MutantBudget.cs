@@ -100,8 +100,9 @@ public static class MutantBudget
 
         static bool Positive(double milliseconds, out TimeSpan duration)
         {
-            // Longer than a TimeSpan holds is no duration either.
-            duration = milliseconds > TimeSpan.MaxValue.TotalMilliseconds ? TimeSpan.Zero : TimeSpan.FromMilliseconds(milliseconds);
+            // Longer than a TimeSpan holds is no duration either. Rounded, because 1.007 s is a little less in binary,
+            // which TimeSpan.FromMilliseconds would cut to 1.0069999 s.
+            duration = milliseconds > TimeSpan.MaxValue.TotalMilliseconds ? TimeSpan.Zero : TimeSpan.FromTicks((long)Math.Round(milliseconds * TimeSpan.TicksPerMillisecond));
             return duration > TimeSpan.Zero;
         }
     }

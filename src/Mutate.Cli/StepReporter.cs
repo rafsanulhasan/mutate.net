@@ -8,21 +8,28 @@ namespace MutateNet.Cli;
 /// it runs, and how long it took. With --verbose every line carries the time since the tool started, and details
 /// (paths, commands, build output) are printed too.
 /// </summary>
-internal sealed class StepReporter(TextWriter output, bool verbose)
+internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider? time = null)
 {
     private static readonly TimeSpan s_heartbeat = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan s_showDuration = TimeSpan.FromSeconds(2);
     private readonly Lock _lock = new();
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     public bool Verbose { get; } = verbose;
 
     /// <summary>Time since the process started, so tool start-up (loading the runtime and assemblies) is counted.</summary>
-    public static TimeSpan SinceProcessStart()
+    public static TimeSpan SinceProcessStart() => Since(() =>
+    {
+        using var self = Process.GetCurrentProcess();
+        return self.StartTime;
+    });
+
+    /// <summary>The time since a start that some systems do not tell; zero then.</summary>
+    internal static TimeSpan Since(Func<DateTime> start)
     {
         try
         {
-            using var self = Process.GetCurrentProcess();
-            return DateTime.Now - self.StartTime;
+            return DateTime.Now - start();
         }
         catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or System.ComponentModel.Win32Exception)
         {
@@ -52,7 +59,7 @@ internal sealed class StepReporter(TextWriter output, bool verbose)
     public async Task<T> StepAsync<T>(string label, Func<Task<T>> work, CancellationToken cancellationToken)
     {
         Line(label);
-        long start = Stopwatch.GetTimestamp();
+        long start = _time.GetTimestamp();
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         Task heartbeat = HeartbeatAsync(label, start, stop.Token);
         try
@@ -63,7 +70,7 @@ internal sealed class StepReporter(TextWriter output, bool verbose)
         {
             await stop.CancelAsync().ConfigureAwait(false);
             await heartbeat.ConfigureAwait(false);
-            TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+            TimeSpan elapsed = _time.GetElapsedTime(start);
             if (Verbose || elapsed >= s_showDuration)
             {
                 Line(string.Create(CultureInfo.InvariantCulture, $"  finished {Lower(label)} in {elapsed.TotalSeconds:F1} s"));
@@ -73,12 +80,12 @@ internal sealed class StepReporter(TextWriter output, bool verbose)
 
     private async Task HeartbeatAsync(string label, long start, CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(s_heartbeat);
+        using var timer = new PeriodicTimer(s_heartbeat, _time);
         try
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
-                Line(string.Create(CultureInfo.InvariantCulture, $"  still {Lower(label)} ({Stopwatch.GetElapsedTime(start).TotalSeconds:F0} s)"));
+                Line(string.Create(CultureInfo.InvariantCulture, $"  still {Lower(label)} ({_time.GetElapsedTime(start).TotalSeconds:F0} s)"));
             }
         }
         catch (OperationCanceledException)

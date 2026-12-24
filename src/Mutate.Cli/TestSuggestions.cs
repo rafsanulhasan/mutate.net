@@ -41,9 +41,6 @@ internal static class TestSuggestions
 
     private const int TestFileLines = 250;
 
-    /// <summary>Lets tests replace the model.</summary>
-    internal static Func<string, ITestSuggester> SuggesterFactory { get; set; } = model => new ClaudeTestSuggester(model);
-
     internal const string SystemPrompt = """
         You help developers strengthen their unit tests using mutation testing results.
         A mutant is a small change to the code under test. It "survived" when every test still passed with the change
@@ -66,12 +63,8 @@ internal static class TestSuggestions
         """;
 
     /// <summary>Runs <c>report suggest-tests</c> on a report that has been read.</summary>
-    public static async Task<int> RunAsync(CommandLine commandLine, string reportPath, MutationReport report, TextWriter output, TextWriter error, OutputFormat format, CancellationToken cancellationToken)
+    public static async Task<int> RunAsync(CommandLine commandLine, string reportPath, MutationReport report, TextWriter output, TextWriter error, OutputFormat format, CliHost host, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(commandLine);
-        ArgumentNullException.ThrowIfNull(report);
-        ArgumentNullException.ThrowIfNull(output);
-        ArgumentNullException.ThrowIfNull(error);
 
         int max = DefaultMax;
         if (commandLine.Value("--max-suggestions") is { } maxText
@@ -94,33 +87,29 @@ internal static class TestSuggestions
 
         int total = rows.Length;
         rows = [.. rows.Take(max)];
-        string baseDirectory = Path.GetDirectoryName(Path.GetDirectoryName(reportPath)) ?? Directory.GetCurrentDirectory();
+        string baseDirectory = Path.GetFullPath(Path.Combine(reportPath, "..", ".."));
         bool dryRun = commandLine.Has("--dry-run");
         string model = commandLine.Value("--model") ?? ClaudeTestSuggester.DefaultModel;
-        string outputPath = Path.GetFullPath(commandLine.Value("--output") ?? DefaultOutputPath);
+        string outputPath = host.FullPath(commandLine.Value("--output") ?? DefaultOutputPath);
 
-        using ITestSuggester? suggester = dryRun ? null : SuggesterFactory(model);
-        model = suggester?.Model ?? model;
+        using ITestSuggester? suggester = dryRun ? null : host.Suggester(model);
+        string? answering = suggester?.Model;
         if (format == OutputFormat.Text)
         {
             output.WriteLine(dryRun
                 ? $"Writing the prompts for {rows.Length} of {total} mutant(s); nothing is sent (--dry-run)."
-                : $"Asking {model} for tests that kill {rows.Length} of {total} mutant(s)...");
+                : $"Asking {answering} for tests that kill {rows.Length} of {total} mutant(s)...");
         }
 
         var results = new TestSuggestion[rows.Length];
         var prompts = new TestSuggestionPrompt[rows.Length];
         var testFiles = new string?[rows.Length];
-        var testFileCache = new Dictionary<string, string?>(StringComparer.Ordinal);
+        // Looked for once per file: it reads every test file of the repository.
+        Dictionary<ReportFile, (string? Root, string? TestFile)> found = rows.DistinctBy(r => r.File).ToDictionary(r => r.File, r =>
+            SourceDirectory(r.Project, baseDirectory) is { } root ? (root, FindTestFile(root, r.File.Path)) : ((string?)null, (string?)null));
         for (int i = 0; i < rows.Length; i++)
         {
-            string? sourceRoot = SourceDirectory(rows[i].Project, baseDirectory);
-            string key = rows[i].Project.Name + "\n" + rows[i].File.Path;
-            if (!testFileCache.TryGetValue(key, out string? testFile))
-            {
-                testFileCache[key] = testFile = sourceRoot is null ? null : FindTestFile(sourceRoot, rows[i].File.Path);
-            }
-
+            (string? sourceRoot, string? testFile) = found[rows[i].File];
             testFiles[i] = testFile;
             prompts[i] = BuildPrompt(rows[i], sourceRoot, testFile);
         }
@@ -153,14 +142,14 @@ internal static class TestSuggestions
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-        await File.WriteAllTextAsync(outputPath, Markdown(results, dryRun ? null : model, dryRun), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(outputPath, Markdown(results, answering, dryRun, host.CurrentDirectory), cancellationToken).ConfigureAwait(false);
 
         int proposed = results.Count(r => r.Verdict == "test");
         int equivalent = results.Count(r => r.Verdict == "equivalent");
         int failed = results.Count(r => r.Verdict == "error");
         if (format == OutputFormat.Json)
         {
-            output.Write(Json(results, dryRun ? null : model, outputPath, total));
+            output.Write(Json(results, answering, outputPath, total, host.CurrentDirectory));
         }
         else
         {
@@ -183,7 +172,7 @@ internal static class TestSuggestions
             output.WriteLine("Review each test before adding it: run it on the original code (it must pass), then rerun mutate.net.");
         }
 
-        return failed > 0 && failed == results.Length ? CliApp.Failure : CliApp.Success;
+        return failed == results.Length ? CliApp.Failure : CliApp.Success;
     }
 
     /// <summary>The surviving and uncovered mutants, filtered by file globs and ids; survivors first.</summary>
@@ -203,7 +192,7 @@ internal static class TestSuggestions
     /// <summary>The folder the project's file paths are relative to, when it exists.</summary>
     internal static string? SourceDirectory(ReportProject project, string baseDirectory)
     {
-        string path = Path.IsPathRooted(project.Path) ? project.Path : Path.Combine(baseDirectory, project.Path);
+        string path = Path.Combine(baseDirectory, project.Path);
         if (File.Exists(path))
         {
             return Path.GetDirectoryName(path);
@@ -215,7 +204,6 @@ internal static class TestSuggestions
     /// <summary>Builds the prompt for one mutant from its source and, when found, an existing test file.</summary>
     internal static TestSuggestionPrompt BuildPrompt(RunRecord.SurvivorRow row, string? sourceRoot, string? testFile)
     {
-        ArgumentNullException.ThrowIfNull(row);
         Mutant mutant = row.Mutant;
         var text = new StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"Language: {row.Project.Language}");
@@ -251,11 +239,12 @@ internal static class TestSuggestions
             AppendFenced(text, source.ToString().TrimEnd());
         }
 
-        if (testFile is not null && File.Exists(testFile))
+        if (testFile is not null)
         {
             string[] lines = File.ReadAllLines(testFile);
             string shown = string.Join('\n', lines.Take(TestFileLines));
-            string relative = sourceRoot is null ? Path.GetFileName(testFile) : Path.GetRelativePath(sourceRoot, testFile).Replace('\\', '/');
+            // A test file is only looked for from the source folder, so there is one.
+            string relative = Relative(sourceRoot!, testFile);
             text.AppendLine(CultureInfo.InvariantCulture, $"Example test file {relative}{(lines.Length > TestFileLines ? $" (first {TestFileLines} of {lines.Length} lines)" : "")}:");
             AppendFenced(text, shown);
         }
@@ -273,7 +262,7 @@ internal static class TestSuggestions
     /// matching extension and names the source file's stem or a type it declares. The closest such file to the
     /// source wins; then one whose name contains the stem; then the one naming those most often.
     /// </summary>
-    internal static string? FindTestFile(string sourceRoot, string file)
+    internal static string? FindTestFile(string sourceRoot, string file, int maxFiles = 20_000)
     {
         string stem = Path.GetFileNameWithoutExtension(file);
         string extension = Path.GetExtension(file);
@@ -284,24 +273,18 @@ internal static class TestSuggestions
 
         string root = RepositoryRoot(sourceRoot);
         string sourcePath = Path.GetFullPath(Path.Combine(sourceRoot, file));
-        string[] names = [.. DeclaredNames(sourcePath).Prepend(stem).Distinct(StringComparer.Ordinal)];
+        string[] names = [.. new HashSet<string>(DeclaredNames(ReadOrEmpty(sourcePath)), StringComparer.Ordinal) { stem }];
         string[] extensions = extension switch
         {
             ".js" or ".mjs" or ".cjs" or ".jsx" or ".ts" or ".mts" or ".cts" or ".tsx" => [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"],
             _ => [extension],
         };
 
-        string[] sourceSegments = Segments(Path.GetDirectoryName(sourcePath) ?? sourceRoot);
+        string[] sourceSegments = Segments(Path.GetDirectoryName(sourcePath)!);
         string? best = null;
         (int Closeness, int NameMatch, int Mentions) bestRank = default;
-        int seen = 0;
-        foreach (string candidate in EnumerateFiles(root))
+        foreach (string candidate in EnumerateFiles(root).Take(maxFiles))
         {
-            if (++seen > 20_000)
-            {
-                break;
-            }
-
             if (!extensions.Contains(Path.GetExtension(candidate), StringComparer.OrdinalIgnoreCase)
                 || !LooksLikeTest(Path.GetRelativePath(root, candidate))
                 || string.Equals(Path.GetFullPath(candidate), sourcePath, StringComparison.Ordinal))
@@ -319,11 +302,7 @@ internal static class TestSuggestions
 
                 content = File.ReadAllText(candidate);
             }
-            catch (IOException)
-            {
-                continue;
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 continue;
             }
@@ -336,7 +315,7 @@ internal static class TestSuggestions
 
             string candidateName = Path.GetFileNameWithoutExtension(candidate);
             var rank = (
-                Closeness: CommonPrefix(sourceSegments, Segments(Path.GetDirectoryName(candidate) ?? root)),
+                Closeness: sourceSegments.Zip(Segments(Path.GetDirectoryName(candidate)!)).TakeWhile(s => s.First == s.Second).Count(),
                 NameMatch: names.Any(n => candidateName.Contains(n, StringComparison.OrdinalIgnoreCase)) ? 1 : 0,
                 Mentions: mentions);
             if (best is null || rank.CompareTo(bestRank) > 0)
@@ -350,25 +329,17 @@ internal static class TestSuggestions
     }
 
     /// <summary>Type and module names a source file declares (class, struct, record, interface, enum, type, module, object, trait, impl).</summary>
-    private static IEnumerable<string> DeclaredNames(string sourcePath)
+    internal static IEnumerable<string> DeclaredNames(string source) => s_declaration.Matches(source).Select(m => m.Groups[1].Value);
+
+    private static string ReadOrEmpty(string path)
     {
-        string text;
         try
         {
-            text = File.ReadAllText(sourcePath);
+            return File.ReadAllText(path);
         }
-        catch (IOException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            yield break;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            yield break;
-        }
-
-        foreach (System.Text.RegularExpressions.Match match in s_declaration.Matches(text))
-        {
-            yield return match.Groups[1].Value;
+            return "";
         }
     }
 
@@ -380,18 +351,7 @@ internal static class TestSuggestions
     private static string[] Segments(string directory) =>
         Path.GetFullPath(directory).Split([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
 
-    private static int CommonPrefix(string[] a, string[] b)
-    {
-        int count = 0;
-        while (count < a.Length && count < b.Length && string.Equals(a[count], b[count], StringComparison.Ordinal))
-        {
-            count++;
-        }
-
-        return count;
-    }
-
-    private static string RepositoryRoot(string sourceRoot)
+    internal static string RepositoryRoot(string sourceRoot)
     {
         for (var directory = new DirectoryInfo(Path.GetFullPath(sourceRoot)); directory is not null; directory = directory.Parent)
         {
@@ -409,7 +369,7 @@ internal static class TestSuggestions
         ".git", ".mutate", "bin", "obj", "node_modules", "target", "dist", "build", "out", "__pycache__", ".venv", "venv", "vendor", "packages", ".vs", ".idea",
     };
 
-    private static IEnumerable<string> EnumerateFiles(string root)
+    internal static IEnumerable<string> EnumerateFiles(string root)
     {
         var pending = new Stack<string>();
         pending.Push(root);
@@ -422,11 +382,7 @@ internal static class TestSuggestions
                 files = Directory.GetFiles(directory);
                 folders = Directory.GetDirectories(directory);
             }
-            catch (IOException)
-            {
-                continue;
-            }
-            catch (UnauthorizedAccessException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 continue;
             }
@@ -450,11 +406,7 @@ internal static class TestSuggestions
 
     private static bool LooksLikeTest(string relativePath)
     {
-        string path = relativePath.Replace('\\', '/');
-        string name = Path.GetFileName(path);
-        return path.Contains("test", StringComparison.OrdinalIgnoreCase)
-            || path.Contains("spec", StringComparison.OrdinalIgnoreCase)
-            || name.EndsWith("_test.go", StringComparison.Ordinal);
+        return relativePath.Contains("test", StringComparison.OrdinalIgnoreCase) || relativePath.Contains("spec", StringComparison.OrdinalIgnoreCase);
     }
 
     private static int WordOccurrences(string text, string value)
@@ -478,9 +430,9 @@ internal static class TestSuggestions
     internal static TestSuggestion Parse(RunRecord.SurvivorRow row, string reply, string? testFile)
     {
         string text = reply.Trim();
-        int equivalent = text.IndexOf("EQUIVALENT:", StringComparison.Ordinal);
         int fence = text.IndexOf("```", StringComparison.Ordinal);
-        if (equivalent >= 0 && (fence < 0 || equivalent < fence))
+        int equivalent = (fence < 0 ? text : text[..fence]).IndexOf("EQUIVALENT:", StringComparison.Ordinal);
+        if (equivalent >= 0)
         {
             return new TestSuggestion(row, "equivalent", text[(equivalent + "EQUIVALENT:".Length)..].Trim(), null, testFile);
         }
@@ -492,9 +444,8 @@ internal static class TestSuggestions
                 : new TestSuggestion(row, "error", "the model's reply had no code block: " + Shorten(text), null, testFile);
         }
 
-        int codeStart = text.IndexOf('\n', fence);
-        int close = codeStart < 0 ? -1 : text.IndexOf("\n```", codeStart, StringComparison.Ordinal);
-        string code = codeStart < 0 ? "" : close < 0 ? text[(codeStart + 1)..] : text[(codeStart + 1)..close];
+        // The lines after the opening fence, up to the closing one (or the end of a reply that was cut off).
+        string code = string.Join('\n', text[fence..].Split('\n').Skip(1).TakeWhile(l => !l.StartsWith("```", StringComparison.Ordinal)));
         string explanation = text[..fence].Trim();
         return new TestSuggestion(row, "test", explanation, code.TrimEnd(), testFile);
     }
@@ -502,7 +453,7 @@ internal static class TestSuggestions
     private static string Shorten(string text) => text.Length <= 200 ? text : text[..200] + "...";
 
     /// <summary>The Markdown file with every suggestion.</summary>
-    internal static string Markdown(IReadOnlyList<TestSuggestion> results, string? model, bool dryRun)
+    internal static string Markdown(IReadOnlyList<TestSuggestion> results, string? model, bool dryRun, string currentDirectory)
     {
         var text = new StringBuilder();
         text.AppendLine("# Suggested tests for surviving mutants");
@@ -517,10 +468,10 @@ internal static class TestSuggestions
             text.AppendLine(CultureInfo.InvariantCulture, $"## #{m.Id} {result.Row.Project.Name}/{result.Row.File.Path}:{m.Location.StartLine}");
             text.AppendLine();
             text.AppendLine(CultureInfo.InvariantCulture, $"- Mutator: `{m.MutatorId}` ({m.Description}), {(m.Status == MutantStatus.NoCoverage ? "no coverage" : "survived")}");
-            text.AppendLine(CultureInfo.InvariantCulture, $"- Change: `{OneLine(m.OriginalText)}` → `{OneLine(m.ReplacementText)}`");
+            text.AppendLine(CultureInfo.InvariantCulture, $"- Change: `{InlineCode(m.OriginalText)}` → `{InlineCode(m.ReplacementText)}`");
             if (result.TestFile is { } testFile)
             {
-                text.AppendLine(CultureInfo.InvariantCulture, $"- Example test file: `{Relative(testFile)}`");
+                text.AppendLine(CultureInfo.InvariantCulture, $"- Example test file: `{Relative(currentDirectory, testFile)}`");
             }
 
             text.AppendLine();
@@ -533,7 +484,7 @@ internal static class TestSuggestions
                         text.AppendLine();
                     }
 
-                    AppendFenced(text, result.Code ?? "", Fence(result.Row.Project.Language));
+                    AppendFenced(text, result.Code!, Fence(result.Row.Project.Language));
                     break;
                 case "equivalent":
                     text.AppendLine(CultureInfo.InvariantCulture, $"Looks equivalent: {result.Explanation}");
@@ -553,7 +504,7 @@ internal static class TestSuggestions
         return text.ToString();
     }
 
-    private static string Json(IReadOnlyList<TestSuggestion> results, string? model, string outputPath, int total)
+    private static string Json(IReadOnlyList<TestSuggestion> results, string? model, string outputPath, int total, string currentDirectory)
     {
         using var stream = new MemoryStream();
         using (var json = new Utf8JsonWriter(stream, RunRecord.JsonOptions))
@@ -587,7 +538,7 @@ internal static class TestSuggestions
 
                 if (result.TestFile is { } testFile)
                 {
-                    json.WriteString("testFile", Relative(testFile));
+                    json.WriteString("testFile", Relative(currentDirectory, testFile));
                 }
 
                 json.WriteEndObject();
@@ -600,7 +551,7 @@ internal static class TestSuggestions
         return Encoding.UTF8.GetString(stream.ToArray()) + Environment.NewLine;
     }
 
-    private static string Relative(string path) => Path.GetRelativePath(Directory.GetCurrentDirectory(), path).Replace('\\', '/');
+    private static string Relative(string directory, string path) => Path.GetRelativePath(directory, path).Replace('\\', '/');
 
     private static string Fence(string language) => language switch
     {
@@ -626,6 +577,6 @@ internal static class TestSuggestions
         text.AppendLine(fence);
     }
 
-    private static string OneLine(string text) =>
-        string.Join(' ', text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim())).Replace("`", "'", StringComparison.Ordinal);
+    // Between backticks, so it may have none itself.
+    private static string InlineCode(string text) => ReportQuery.OneLine(text).Replace("`", "'", StringComparison.Ordinal);
 }

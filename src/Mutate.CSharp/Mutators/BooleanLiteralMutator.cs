@@ -19,8 +19,6 @@ internal sealed class BooleanLiteralMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.TrueLiteralExpression, SyntaxKind.FalseLiteralExpression];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         if (node.Parent is WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax)

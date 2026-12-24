@@ -18,8 +18,6 @@ internal sealed class SpecificationMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.SimpleMemberAccessExpression];
 
-    public bool RequiresTypeCheck => true;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var access = (MemberAccessExpressionSyntax)node;
@@ -53,7 +51,7 @@ internal sealed class SpecificationMutator : IMutator
                 case SwitchExpressionArmSyntax arm when arm.Expression == node:
                 case SwitchExpressionSyntax switchExpression when switchExpression.GoverningExpression != node:
                     node = node.Parent;
-                    continue;
+                    break;
                 case AssignmentExpressionSyntax assignment:
                     return assignment.Right == node;
                 case ReturnStatementSyntax or ArrowExpressionClauseSyntax or ArgumentSyntax or EqualsValueClauseSyntax:

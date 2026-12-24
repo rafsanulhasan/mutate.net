@@ -33,21 +33,21 @@ internal sealed partial class FSharpMutantFinder
             return; // two dates have a difference and no sum
         }
 
-        bool ordered = FSharpTypes.IsOrdered(leftType) && !IsNull(left) && !IsNull(right);
+        bool ordered = FSharpTypes.IsOrdered(leftType);
         string leftText = Text(left.Range);
         string rightText = Text(right.Range);
         string symbol = Text(operatorRange);
-        foreach ((string id, string to) in binary.Targets)
+        // = and <> work on everything; an ordering makes sense on numbers, dates and enums only, as for C#.
+        foreach ((string id, string to) in binary.Targets.Where(t => ordered || !t.Id.StartsWith("eq.", StringComparison.Ordinal) || t.To is "=" or "<>"))
         {
-            // = and <> work on everything; an ordering makes sense on numbers, dates and enums only, as for C#.
-            if (id.StartsWith("eq.", StringComparison.Ordinal) && to is not ("=" or "<>") && !ordered)
+            string replacement = Edited(app.Range, operatorRange, to);
+            if (to == "&&" && left is SynExpr.App { funcExpr: SynExpr.App { isInfix: true } chained } && OperatorName(chained.funcExpr) == name)
             {
-                continue;
+                // a || b || c: without the parentheses && would take b from the left side.
+                replacement = $"({leftText}){replacement[leftText.Length..]}";
             }
 
-            string replacement = Edited(app.Range, operatorRange, to);
-
-            // Over several lines the operator is changed in place: every swap keeps the precedence of the whole.
+            // Over several lines the operator is changed in place: no other swap changes the precedence of the whole.
             string code = IsOneLine(app.Range) ? $"({leftText}) {to} ({rightText})" : replacement;
             Add(app.Range, id, code, replacement, once, description: $"{symbol} → {to}");
         }
@@ -75,8 +75,6 @@ internal sealed partial class FSharpMutantFinder
         }
     }
 
-    private static bool IsNull(SynExpr expression) => Unparenthesize(expression) is SynExpr.Null;
-
     private static bool IsStringy(SynExpr expression) => expression switch
     {
         SynExpr.Const { constant: SynConst.String } => true,
@@ -84,7 +82,7 @@ internal sealed partial class FSharpMutantFinder
         SynExpr.Paren paren => IsStringy(paren.expr),
         SynExpr.Typed typed => IsStringy(typed.expr),
         SynExpr.App { funcExpr: SynExpr.App { isInfix: true } inner } app when OperatorName(inner.funcExpr) == "op_Addition" => IsStringy(inner.argExpr) || IsStringy(app.argExpr),
-        SynExpr.App { isInfix: false } app when LastName(app.funcExpr) is { } name && s_stringFunctions.Contains(name) => true,
+        SynExpr.App { isInfix: false } app when LastName(Applied(app).Function) is { } name && s_stringFunctions.Contains(name) => true,
         _ => false,
     };
 
@@ -239,10 +237,10 @@ internal sealed partial class FSharpMutantFinder
             _ => null,
         };
 
-        // A value too large or too small for decimal has no exact "plus one": any limit below it turns that change off.
+        // A value too large or too small for decimal has no exact "plus one": it counts as the largest there is.
         private static NumberLiteral Float(double value, string suffix) =>
             value != 0 && (!double.IsFinite(value) || Math.Abs(value) is > 1e15 or < 1e-9)
-                ? new(value < 0 ? -1 : 1, suffix, true, -1, 1)
+                ? new(1, suffix, true, -1, 1)
                 : new((decimal)value, suffix, true, decimal.MinValue, decimal.MaxValue - 1);
     }
 
@@ -262,7 +260,6 @@ internal sealed partial class FSharpMutantFinder
     {
         SynExpr.Const { constant: var constant } when constant.IsUnit => [],
         SynExpr.Paren { expr: SynExpr.Tuple { isStruct: false } tuple } => [.. tuple.exprs],
-        SynExpr.Paren { expr: SynExpr.Const { constant: var constant } } when constant.IsUnit => [],
         SynExpr.Paren paren => [paren.expr],
         _ => [argument],
     };

@@ -22,15 +22,12 @@ internal sealed class ExceptionMutator : IMutator
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.ObjectCreationExpression];
 
     // The replacement is an Exception where the original is a subtype: a throw takes either.
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var creation = (ObjectCreationExpressionSyntax)node;
         if (creation.Parent is not (ThrowStatementSyntax or ThrowExpressionSyntax)
             || model.GetTypeInfo(creation, cancellationToken).Type is not INamedTypeSymbol type
-            || type.ToDisplayString() == "System.Exception"
-            || !DerivesFromException(type))
+            || type.ToDisplayString() == "System.Exception")
         {
             return;
         }
@@ -44,18 +41,5 @@ internal sealed class ExceptionMutator : IMutator
         }
 
         output.Add(new(creation, ObjectCreationExpression(s_exception).WithArgumentList(arguments), s_toBase.Id, s_toBase.Description));
-    }
-
-    private static bool DerivesFromException(INamedTypeSymbol type)
-    {
-        for (INamedTypeSymbol? current = type.BaseType; current is not null; current = current.BaseType)
-        {
-            if (current.ToDisplayString() == "System.Exception")
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

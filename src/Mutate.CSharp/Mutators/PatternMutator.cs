@@ -50,8 +50,6 @@ internal sealed class PatternMutator : IMutator
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } = [SyntaxKind.IsPatternExpression, SyntaxKind.SwitchExpression, SyntaxKind.SwitchStatement];
 
-    public bool RequiresTypeCheck => false;
-
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         switch (node)
@@ -84,8 +82,15 @@ internal sealed class PatternMutator : IMutator
             PatternSyntax inner = not.Pattern is ParenthesizedPatternSyntax parenthesized ? parenthesized.Pattern : not.Pattern;
             output.Add(new(isPattern, isPattern.WithPattern(inner.WithoutTrivia()).WithoutTrivia(), s_removeNot.Id, s_removeNot.Description));
         }
-        else if (pattern is not VarPatternSyntax and not DiscardPatternSyntax)
+        else
         {
+            if (isPattern.SyntaxTree.Options is CSharpParseOptions { LanguageVersion: < LanguageVersion.CSharp9 })
+            {
+                // No "not" pattern before C# 9.
+                output.Add(new(isPattern, PrefixUnaryExpression(SyntaxKind.LogicalNotExpression, ParenthesizedExpression(isPattern.WithoutTrivia())), s_negate.Id, s_negate.Description));
+                return;
+            }
+
             PatternSyntax negated = UnaryPattern(Token(SyntaxKind.NotKeyword).WithTrailingTrivia(Space), pattern is BinaryPatternSyntax ? ParenthesizedPattern(pattern.WithoutTrivia()) : pattern.WithoutTrivia());
             output.Add(new(isPattern, isPattern.WithPattern(negated).WithoutTrivia(), s_negate.Id, s_negate.Description));
         }
@@ -100,13 +105,8 @@ internal sealed class PatternMutator : IMutator
         {
             switch (inner)
             {
-                case BinaryPatternSyntax binary:
+                case BinaryPatternSyntax binary when binary.IsKind(SyntaxKind.AndPattern) || CanBecomeAnd(binary, pattern, model):
                     bool isOr = binary.IsKind(SyntaxKind.OrPattern);
-                    if (isOr && !CanBecomeAnd(binary, pattern, model))
-                    {
-                        continue;
-                    }
-
                     MutatorDescriptor descriptor = isOr ? s_orToAnd : s_andToOr;
                     BinaryPatternSyntax swapped = BinaryPattern(
                         isOr ? SyntaxKind.AndPattern : SyntaxKind.OrPattern,
@@ -148,13 +148,12 @@ internal sealed class PatternMutator : IMutator
         return top != binary || !(IsDisjoint(binary.Left) || IsDisjoint(binary.Right));
     }
 
-    /// <summary>True when the pattern is (an or of) constants or types, which cannot all match one value.</summary>
+    /// <summary>True when the pattern is (an or of) constants, which cannot all match one value.</summary>
     private static bool IsDisjoint(PatternSyntax pattern) => pattern switch
     {
         ParenthesizedPatternSyntax p => IsDisjoint(p.Pattern),
         BinaryPatternSyntax { RawKind: (int)SyntaxKind.OrPattern } b => IsDisjoint(b.Left) || IsDisjoint(b.Right),
-        ConstantPatternSyntax or TypePatternSyntax or DeclarationPatternSyntax => true,
-        RecursivePatternSyntax { Type: not null } => true,
+        ConstantPatternSyntax => true,
         _ => false,
     };
 

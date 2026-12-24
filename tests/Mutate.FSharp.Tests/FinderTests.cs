@@ -1,7 +1,3 @@
-using FSharp.Compiler.CodeAnalysis;
-using FSharp.Compiler.Text;
-using Microsoft.FSharp.Collections;
-using Microsoft.FSharp.Control;
 using MutateNet.Core;
 
 namespace MutateNet.FSharp.Tests;
@@ -9,42 +5,9 @@ namespace MutateNet.FSharp.Tests;
 /// <summary>Which mutants the finder sees in F# source, and which it leaves alone.</summary>
 public sealed class FinderTests
 {
-    private static readonly FSharpChecker s_checker = FSharpChecker.Create(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
-
-    // The command line of a library that references the framework and FSharp.Core this test runs on.
-    private static readonly string[] s_references =
-    [
-        "--noframework", "--targetprofile:netcore", "--target:library", "--langversion:latest",
-        .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Where(path => Path.GetFileName(path) is "FSharp.Core.dll" || Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal))
-            .Select(path => "-r:" + path),
-    ];
-
-    /// <summary>The candidates in one file; <paramref name="typed"/> type-checks it first, as a run does.</summary>
-    internal static List<FSharpCandidate> Find(string source, Func<string, bool>? enabled = null, bool typed = false)
-    {
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        const string file = "/src/Test.fs";
-        FSharpParsingOptions options = s_checker.GetParsingOptionsFromCommandLineArgs(ListModule.OfSeq(new[] { file }), ListModule.OfSeq(new[] { "--langversion:latest" }), null, null).Item1;
-        FSharpParseFileResults parsed = FSharpAsync.RunSynchronously(s_checker.ParseFile(file, SourceText.ofString(source), options, null, null), null, cancellationToken);
-        Assert.False(parsed.ParseHadErrors);
-        FSharpSymbols symbols = FSharpSymbols.None;
-        if (typed)
-        {
-            FSharpProjectOptions project = s_checker.GetProjectOptionsFromCommandLineArgs("/src/Test.fsproj", [.. s_references, file], null, null, null);
-            Tuple<FSharpParseFileResults, FSharpCheckFileAnswer> check = FSharpAsync.RunSynchronously(
-                s_checker.ParseAndCheckFileInProject(file, 0, SourceText.ofString(source), project, null), null, cancellationToken);
-            FSharpCheckFileResults results = Assert.IsType<FSharpCheckFileAnswer.Succeeded>(check.Item2).Item;
-            Assert.DoesNotContain(results.Diagnostics, d => d.Severity.IsError);
-            symbols = new FSharpSymbols(results.GetAllUsesOfAllSymbolsInFile(null));
-        }
-
-        return FSharpMutantFinder.Find(parsed.ParseTree, source, symbols, enabled ?? FSharpMutators.Selection(MutationFilter.All));
-    }
-
     /// <summary>Every change of the default profile, or of all mutators, as <c>id: original -> replacement</c>.</summary>
     private static string[] Changes(string source, bool typed = false, bool all = false) =>
-        [.. Find(source, all ? _ => true : null, typed).Select(c => $"{c.MutatorId}: {source[(c.Shown?.Start ?? c.Start)..(c.Shown?.End ?? c.End)]} -> {c.Replacement}")];
+        [.. FSharpCode.Find(source, all ? _ => true : null, typed).Select(c => $"{c.MutatorId}: {source[(c.Shown?.Start ?? c.Start)..(c.Shown?.End ?? c.End)]} -> {c.Replacement}")];
 
     [Fact]
     public void Arithmetic_relational_and_logical_operators()
@@ -62,7 +25,7 @@ public sealed class FinderTests
     [Fact]
     public void Operands_are_parenthesized_in_the_placed_code()
     {
-        FSharpCandidate candidate = Assert.Single(Find("module M\nlet f a b = a - b\n"));
+        FSharpCandidate candidate = Assert.Single(FSharpCode.Find("module M\nlet f a b = a - b\n"));
 
         Assert.Equal("(a) + (b)", candidate.Code);
         Assert.Equal("a + b", candidate.Replacement);
@@ -101,7 +64,7 @@ public sealed class FinderTests
     [Fact]
     public void Module_values_run_once_per_process_and_functions_do_not()
     {
-        List<FSharpCandidate> found = Find("module M\nlet limit = 10\nlet f x = x + 1\nlet g = fun x -> x * 2\n");
+        List<FSharpCandidate> found = FSharpCode.Find("module M\nlet limit = 10\nlet f x = x + 1\nlet g = fun x -> x * 2\n");
 
         Assert.True(found.Single(c => c.Replacement == "0" && c.Start < 30).RunsOncePerProcess);
         Assert.False(found.Single(c => c.MutatorId == "arith.plus-to-minus").RunsOncePerProcess);
@@ -112,7 +75,7 @@ public sealed class FinderTests
     public void Static_class_values_run_once_per_process()
     {
         const string source = "module M\ntype C() =\n    static let origin = 7\n    let offset = 8\n    static member val Scale = 9 with get, set\n    member _.Value = origin + offset\n";
-        List<FSharpCandidate> found = Find(source);
+        List<FSharpCandidate> found = FSharpCode.Find(source);
         bool Once(string literal) => found.Single(c => c.Start == source.IndexOf(literal, StringComparison.Ordinal)).RunsOncePerProcess;
 
         Assert.True(Once("7"));
@@ -212,7 +175,7 @@ public sealed class FinderTests
     [Fact]
     public void Match_arms_get_a_guard_except_the_wildcard()
     {
-        List<FSharpCandidate> arms = [.. Find("module M\nlet f x =\n    match x with\n    | 0 -> 1\n    | n when n > 3 -> 2\n    | _ -> 3\n", id => id == "switch.remove-arm")];
+        List<FSharpCandidate> arms = [.. FSharpCode.Find("module M\nlet f x =\n    match x with\n    | 0 -> 1\n    | n when n > 3 -> 2\n    | _ -> 3\n", id => id == "switch.remove-arm")];
 
         Assert.Equal(2, arms.Count);
         Assert.Equal(FSharpPlacement.Guard, arms[0].Placement);
@@ -252,7 +215,7 @@ public sealed class FinderTests
     public void The_strong_profile_adds_the_operator_matrix(string profile, bool found)
     {
         var filter = MutationFilter.All with { Profile = Enum.Parse<MutatorProfile>(profile, ignoreCase: true) };
-        List<FSharpCandidate> candidates = Find("module M\nlet f (a: int) b = a < b\n", FSharpMutators.Selection(filter));
+        List<FSharpCandidate> candidates = FSharpCode.Find("module M\nlet f (a: int) b = a < b\n", FSharpMutators.Selection(filter));
 
         Assert.Equal(found, candidates.Exists(c => c.MutatorId == "rel.lt-to-gt"));
         Assert.Contains(candidates, c => c.MutatorId == "rel.lt-to-le");
@@ -261,7 +224,7 @@ public sealed class FinderTests
     [Fact]
     public void Excluded_mutators_are_not_found()
     {
-        List<FSharpCandidate> found = Find("module M\nlet f a b = a + b > 0\n", id => !MutatorProfiles.Matches("rel.*", id));
+        List<FSharpCandidate> found = FSharpCode.Find("module M\nlet f a b = a + b > 0\n", id => !MutatorProfiles.Matches("rel.*", id));
 
         Assert.DoesNotContain(found, c => c.MutatorId.StartsWith("rel.", StringComparison.Ordinal));
         Assert.Contains(found, c => c.MutatorId == "arith.plus-to-minus");
@@ -273,6 +236,6 @@ public sealed class FinderTests
         string source = "module M\nlet f a b = if not (a + b > 0 && a = -b) then [ \"x\"; \"\" ] else [||] |> Array.toList\nlet g = [| 1 |]\n";
         HashSet<string> listed = [.. FSharpMutators.All.Select(m => m.Id)];
 
-        Assert.All(Find(source), c => Assert.Contains(c.MutatorId, listed));
+        Assert.All(FSharpCode.Find(source), c => Assert.Contains(c.MutatorId, listed));
     }
 }

@@ -29,24 +29,24 @@ public sealed class CSharpLanguageModule : ILanguageModule
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        MutationBuildResult result = await BuildOnceAsync(request, UseInputsCache, cancellationToken).ConfigureAwait(false);
+        MutationBuildResult result = await BuildOnceAsync(request, cancellationToken).ConfigureAwait(false);
         if (result.Errors.Count > 0 && result.LoadedFromCache)
         {
             // The cache may be missing something a full load would see (a generator that started producing
             // code, say): drop it and load through MSBuild once more before reporting a failure.
             ProjectLoader.InvalidateCache(request.ProjectPath);
-            result = await BuildOnceAsync(request, useCache: false, cancellationToken).ConfigureAwait(false);
+            result = await BuildOnceAsync(request, cancellationToken).ConfigureAwait(false);
         }
 
         return result;
     }
 
-    private async Task<MutationBuildResult> BuildOnceAsync(MutationBuildRequest request, bool useCache, CancellationToken cancellationToken)
+    private async Task<MutationBuildResult> BuildOnceAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         var timings = new PhaseTimings();
         long loadStart = System.Diagnostics.Stopwatch.GetTimestamp();
         ResourceUse loadBefore = ResourceUse.Now();
-        LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, useCache, Session, cancellationToken).ConfigureAwait(false);
+        LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, UseInputsCache, Session, cancellationToken).ConfigureAwait(false);
         timings.Add(project.FromCache ? "load (cache)" : "load (msbuild)", System.Diagnostics.Stopwatch.GetElapsedTime(loadStart), ResourceUse.Now() - loadBefore);
 
         CSharpMutationResult mutation = MutationEngine.Mutate(

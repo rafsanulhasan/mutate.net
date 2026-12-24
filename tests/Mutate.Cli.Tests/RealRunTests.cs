@@ -1,0 +1,161 @@
+using System.Text.Json;
+using MutateNet.Go;
+using MutateNet.JavaScript;
+using MutateNet.Mtp;
+using MutateNet.Python;
+using MutateNet.Rust;
+
+namespace MutateNet.Cli.Tests;
+
+/// <summary>
+/// Whole runs with nothing faked: the real engine, compiler and test tool of each language on a small project. (C# and F#
+/// runs are in <see cref="SolutionRunTests"/> and in the other languages' own projects.) Skipped where a tool is missing.
+/// </summary>
+public sealed class RealRunTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("mutate-real-").FullName;
+
+    public void Dispose() => TestSandbox.TryDeleteDirectory(_root);
+
+    [Theory]
+    [InlineData("monitoring")]
+    [InlineData("switch")]
+    public async Task A_Python_project(string coverage)
+    {
+        SkipWithout(() => PythonEngine.Locate(_root));
+        Copy("python-calculator");
+
+        (int exit, string output, string error) = await RunAsync("pyproject.toml", "--python-coverage", coverage);
+        if (error.Contains("pytest is not installed", StringComparison.Ordinal))
+        {
+            Assert.Skip(error);
+        }
+
+        Assert.Equal((0, ""), (exit, error));
+        // Python before 3.12 has no sys.monitoring and always uses the switch. The line of code that monitoring sees run
+        // may hold a mutant in a part that did not; the switch knows the difference.
+        bool monitored = output.Contains("\nPython coverage: monitoring", StringComparison.Ordinal);
+        Assert.False(monitored && coverage == "switch");
+        Assert.Contains(
+            monitored
+                ? "\nMutants   74: Killed 71.6% (53) · Survived 16.2% (12) · No coverage 12.2% (9)\n"
+                : "\nMutants   74: Killed 71.6% (53) · Survived 13.5% (10) · No coverage 14.9% (11)\n",
+            output,
+            StringComparison.Ordinal);
+        Assert.Contains("  calculator/core.py:19  value < low -> value <= low  (rel.lt-to-le)\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_Go_module()
+    {
+        SkipWithout(() => GoEngine.Locate());
+        Copy("go-calculator");
+
+        (int exit, string output, string error) = await RunAsync("go.mod");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("\nMutants   25: Killed 80.0% (20) · Survived 16.0% (4) · No coverage 4.0% (1)\n", output, StringComparison.Ordinal);
+        Assert.Contains("  calc.go:29  value < min -> value <= min  (rel.lt-to-le)\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_Rust_package()
+    {
+        SkipWithout(() => RustEngine.Locate());
+        Copy("rust-calculator");
+
+        (int exit, string output, string error) = await RunAsync("Cargo.toml");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("\nMutants   65: Killed 75.4% (49) · Survived 6.2% (4) · No coverage 18.5% (12)\n", output, StringComparison.Ordinal);
+        Assert.Contains("  src/lib.rs:20  value < min -> value <= min  (rel.lt-to-le)\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_JavaScript_project_tested_with_node()
+    {
+        SkipWithout(() => NodeEngine.Locate(null));
+        Write("package.json", """{ "name": "less", "type": "module", "scripts": { "test": "node --test" } }""");
+        Write("src/less.js", "export const less = (a, b) => a < b;\n");
+        Write("test/less.test.js", """
+            import test from "node:test";
+            import assert from "node:assert";
+            import { less } from "../src/less.js";
+
+            test("one is less than two", () => {
+                assert.equal(less(1, 2), true);
+                assert.equal(less(2, 1), false);
+            });
+            """);
+
+        (int exit, string output, string error) = await RunAsync("package.json");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Contains("  src/less.js:1  a < b -> a <= b  (rel.lt-to-le)\n", output, StringComparison.Ordinal);
+        using JsonDocument report = JsonDocument.Parse(File.ReadAllText(Path.Combine(_root, ".mutate", "mutate-report.json")));
+        Assert.Equal(1, report.RootElement.GetProperty("score").GetProperty("survived").GetInt32());
+    }
+
+    [Fact]
+    public async Task The_public_entry_point_needs_its_arguments()
+    {
+        using var writer = new StringWriter();
+
+        await Assert.ThrowsAsync<ArgumentNullException>("args", () => CliApp.RunAsync(null!, "mutate", writer, writer, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentNullException>("output", () => CliApp.RunAsync(["--version"], "mutate", null!, writer, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentNullException>("error", () => CliApp.RunAsync(["--version"], "mutate", writer, null!, TestContext.Current.CancellationToken));
+    }
+
+    private static void SkipWithout(Action locate)
+    {
+        try
+        {
+            locate();
+        }
+        catch (InvalidOperationException ex)
+        {
+            Assert.Skip(ex.Message);
+        }
+    }
+
+    private async Task<(int Exit, string Output, string Error)> RunAsync(string project, params string[] args)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int exit = await CliApp.RunAsync(
+            ["run", "--project", Path.Combine(_root, project), "--output", Path.Combine(_root, ".mutate"), "--concurrency", "2", "--reporter", "json", .. args],
+            "mutate", output, error, TestContext.Current.CancellationToken);
+        return (exit, output.ToString().ReplaceLineEndings("\n").Replace('\\', '/'), error.ToString());
+    }
+
+    private void Write(string path, string text)
+    {
+        string full = Path.Combine(_root, path);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, text);
+    }
+
+    private void Copy(string fixture)
+    {
+        string source = Path.Combine(RepositoryRoot(), "tests", "fixtures", fixture);
+        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        {
+            string relative = Path.GetRelativePath(source, file);
+            if (!relative.Split(Path.DirectorySeparatorChar).Any(p => p is "target" or ".mutate" or "__pycache__" or ".pytest_cache" or ".venv"))
+            {
+                Write(relative, File.ReadAllText(file));
+            }
+        }
+    }
+
+    private static string RepositoryRoot()
+    {
+        DirectoryInfo? directory = new(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "mutate.net.slnx")))
+        {
+            directory = directory.Parent;
+        }
+
+        return directory?.FullName ?? throw new InvalidOperationException("The repository was not found.");
+    }
+}
