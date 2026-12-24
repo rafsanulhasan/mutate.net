@@ -1,0 +1,334 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
+  "title": "mutate.json",
+  "description": "The config file of mutate.net. Command-line options override it.",
+  "allowTrailingCommas": true,
+  "allowComments": true,
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "description": "The JSON schema that editors check this file against.",
+      "type": "string"
+    },
+    "project": {
+      "description": "The project to mutate, relative to the config file.",
+      "type": "string"
+    },
+    "solution": {
+      "description": "A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and write one report. Takes the place of \"project\".",
+      "type": "string"
+    },
+    "projectFilter": {
+      "description": "For a solution run: globs of the projects to mutate, matched against the project's path relative to the solution's folder or its name; a leading ! excludes. Empty: every C# project that is not a test project.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "output": {
+      "description": "Where the mutated assembly and the report go, relative to the config file.",
+      "type": "string"
+    },
+    "mutate": {
+      "description": "File globs to mutate; a leading ! excludes.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "excludeMutators": {
+      "description": "Mutator ids or group.* patterns to skip.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "includeMutators": {
+      "description": "Opt-in mutator ids or group.* patterns to run on top of \"mutatorProfile\".",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "mutatorProfile": {
+      "description": "For C# and F#: default, strong (adds the opt-in mutators) or all (adds the noisiest constant mutators too). Null: default.",
+      "type": "string",
+      "enum": [
+        "default",
+        "strong",
+        "all"
+      ]
+    },
+    "mutationLevel": {
+      "description": "For C# and F#: Stryker.NET's mutation level, Basic, Standard, Advanced or Complete, used instead of \"mutatorProfile\". Null: the profile decides.",
+      "type": "string",
+      "enum": [
+        "Basic",
+        "Standard",
+        "Advanced",
+        "Complete"
+      ]
+    },
+    "keepEquivalent": {
+      "description": "C#: keep mutants the equivalent-mutant filters prove cannot change behaviour (default false: they are dropped and counted).",
+      "type": "boolean"
+    },
+    "disableEquivalentFilters": {
+      "description": "C#: equivalent-mutant filter ids (or equivalent.*) to turn off.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "testProjects": {
+      "description": "Test projects to run, relative to the config file. Empty: the projects that reference the project.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "testRunner": {
+      "description": "For JavaScript projects: vitest, jest, mocha, jasmine, karma, cucumber, tap or command. Null picks it from package.json.",
+      "type": "string",
+      "enum": [
+        "vitest",
+        "jest",
+        "mocha",
+        "jasmine",
+        "karma",
+        "cucumber",
+        "tap",
+        "command"
+      ]
+    },
+    "testRunnerConfig": {
+      "description": "For Mocha, Jasmine, Karma and Cucumber: the test runner's config file, relative to the project. Null: the one the runner finds itself.",
+      "type": "string"
+    },
+    "testCommand": {
+      "description": "For the command test runner: the shell command that runs the tests (null: npm test). Setting it selects that runner.",
+      "type": "string"
+    },
+    "testFiles": {
+      "description": "For the tap test runner: globs of the test files. Empty: files in test folders and *.test.* or *.spec.* files.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "testNodeArgs": {
+      "description": "For Mocha, Jasmine, Karma, Cucumber and Tap: Node.js options for the test processes, such as --import tsx.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "jsEngine": {
+      "description": "For JavaScript projects: rust or babel, the engine that finds and places mutants. Null takes Rust when it is built for this platform.",
+      "type": "string",
+      "enum": [
+        "rust",
+        "babel"
+      ]
+    },
+    "checker": {
+      "description": "For JavaScript/TypeScript projects: typescript type-checks every mutant with the project's own TypeScript and its tsconfig.json, and reports those that do not compile as compile errors without testing them. Null or none: no checker.",
+      "type": "string",
+      "enum": [
+        "typescript",
+        "none"
+      ]
+    },
+    "pythonCoverage": {
+      "description": "For Python projects: monitoring or switch, how the coverage pass finds the mutants each test reaches. Null: monitoring (switch before Python 3.12).",
+      "type": "string",
+      "enum": [
+        "monitoring",
+        "switch"
+      ]
+    },
+    "ilMutation": {
+      "description": "For C#: off (default), generated (also mutate generated code in IL) or all (mutate every method in IL instead of in source).",
+      "type": "string",
+      "enum": [
+        "off",
+        "generated",
+        "all"
+      ]
+    },
+    "concurrency": {
+      "description": "How many test hosts run mutants at once.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "timeoutFactor": {
+      "description": "A mutant's time limit is its covering tests' baseline time times this, plus \"timeoutMs\".",
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "timeoutMs": {
+      "description": "Milliseconds added to every mutant's time limit.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "thresholds": {
+      "description": "Score thresholds: high and low colour the score, and a score below break fails the run.",
+      "type": "object",
+      "properties": {
+        "high": {
+          "description": "The lowest good score (default 80).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "low": {
+          "description": "The lowest score that is only a warning (default 60).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "break": {
+          "description": "A score below this fails the run with exit code 3; 0 or unset never fails.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        }
+      },
+      "additionalProperties": false
+    },
+    "hitLimitFactor": {
+      "description": "A mutant's hit limit is how often the coverage pass reached its code times this (at least 1000); past it the mutant is stopped at once as a hit limit, not as a timeout. 0 turns it off.",
+      "type": "number",
+      "minimum": 0
+    },
+    "loopDetection": {
+      "description": "What stops a mutant that does not end: both (the default), hit-limit (with a time limit of 2 minutes, so a deadlock cannot hang the run) or timeout.",
+      "type": "string",
+      "enum": [
+        "both",
+        "hit-limit",
+        "timeout"
+      ]
+    },
+    "maxMutants": {
+      "description": "Test at most this many mutants, spread over files and mutator groups; the rest are left untested and the run is incomplete.",
+      "type": "integer",
+      "minimum": 1
+    },
+    "timeBudget": {
+      "description": "How long the mutant phase may run, such as 90s, 5m, 1h30m or a number of seconds; no new mutant starts after it, and the run is incomplete.",
+      "type": "string"
+    },
+    "ignoreStatic": {
+      "description": "Don't test static mutants (code that runs once per process: static initializers, module top-level code, import-time code, Go init); they are Ignored and leave the score. --ignore-static.",
+      "type": "boolean"
+    },
+    "confirmKills": {
+      "description": "Run each killing test again on the original code after the mutant phase, and test again without it every mutant a test that fails there killed (--confirm-kills).",
+      "type": "boolean"
+    },
+    "confirmRuns": {
+      "description": "How many times \"confirmKills\" runs the killing tests on the original code (default 2; --confirm-runs).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "testStages": {
+      "description": "The most run requests a mutant's covering tests are split into, fastest first, each next one only when nothing failed yet (default 3; 1 runs them in one request).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "timings": {
+      "description": "Print where the run spent its time, phase by phase, at the end (like --timings).",
+      "type": "boolean"
+    },
+    "reporters": {
+      "description": "Reports to write: json, html, markdown, stryker, toon, pdf, github, and dashboard (an upload). Empty: json and html.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "json",
+          "html",
+          "markdown",
+          "stryker",
+          "toon",
+          "pdf",
+          "github",
+          "dashboard"
+        ]
+      }
+    },
+    "testFilter": {
+      "description": "C# and F#: run only the tests this selects, in dotnet test --filter syntax (FullyQualifiedName~Orders, Category=Fast, ...) or as a comma-separated list of names with * wildcards.",
+      "type": "string"
+    },
+    "propertySeed": {
+      "description": "The seed FsCheck and CsCheck tests generate their inputs from, a whole number (default 0), or random to leave them random (--property-seed).",
+      "type": [
+        "integer",
+        "string"
+      ],
+      "pattern": "^(random|-?[0-9]+)$"
+    },
+    "architectureTests": {
+      "description": "C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain reflection, say), in the syntax of \"testFilter\".",
+      "type": "string"
+    },
+    "dashboard": {
+      "description": "Where the dashboard reporter uploads the report.",
+      "type": "object",
+      "properties": {
+        "baseUrl": {
+          "description": "The dashboard's address, such as https://mutate.example.com.",
+          "type": "string"
+        },
+        "project": {
+          "description": "The project name, such as github.com/owner/repo. Null: from CI variables or the git remote.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version: a branch, tag or commit. Null: from CI variables or the current git branch.",
+          "type": "string"
+        },
+        "module": {
+          "description": "An optional module, for repositories that upload one report per project.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "since": {
+      "description": "Only test mutants in files changed since this git ref (others keep cached verdicts or are ignored).",
+      "type": "string"
+    },
+    "incremental": {
+      "description": "Reuse verdicts from (and write) the portable incremental file, which can be committed or kept in a CI cache. Null or false: only the local result cache in the output folder.",
+      "type": "boolean"
+    },
+    "incrementalFile": {
+      "description": "The incremental file, relative to the config file (default: mutate-incremental.json). Setting it turns \"incremental\" on unless that is false.",
+      "type": "string"
+    },
+    "format": {
+      "description": "text (default) or json: with json, progress goes to stderr and one JSON summary of the run is printed on stdout at the end, for agents and CI.",
+      "type": "string",
+      "enum": [
+        "text",
+        "json"
+      ]
+    },
+    "failOnSurvivors": {
+      "description": "Exit with code 5 when any mutant survived (after the other checks pass).",
+      "type": "boolean"
+    },
+    "msBuildProperties": {
+      "description": "MSBuild global properties for loading the project (Configuration, TargetFramework, ...).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -9,7 +9,10 @@ public sealed class MutateConfig
     /// <summary>The default file name, looked up in the working directory.</summary>
     public const string FileName = "mutate.json";
 
-    /// <summary>Editor completion schema (placeholder until the schema is published).</summary>
+    /// <summary>Where the JSON schema of the file is: schema/mutate.schema.json on the main branch.</summary>
+    internal const string SchemaAddress = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json";
+
+    /// <summary>The JSON schema (schema/mutate.schema.json in the repository) that editors complete and check this file with.</summary>
     [JsonPropertyName("$schema")]
     public string? Schema { get; set; }
 
@@ -24,7 +27,7 @@ public sealed class MutateConfig
 
     /// <summary>
     /// For a solution run: globs of the projects to mutate, matched against the project's path relative to the
-    /// solution's folder or its name; a leading <c>!</c> excludes. Empty: every project that is not a test project.
+    /// solution's folder or its name; a leading <c>!</c> excludes. Empty: every C# project that is not a test project.
     /// </summary>
     public List<string> ProjectFilter { get; set; } = [];
 
@@ -41,13 +44,13 @@ public sealed class MutateConfig
     public List<string> IncludeMutators { get; set; } = [];
 
     /// <summary>
-    /// For C#: <c>default</c>, <c>strong</c> (adds the opt-in mutators) or <c>all</c> (adds the noisiest constant
+    /// For C# and F#: <c>default</c>, <c>strong</c> (adds the opt-in mutators) or <c>all</c> (adds the noisiest constant
     /// mutators too). Null: default.
     /// </summary>
     public string? MutatorProfile { get; set; }
 
     /// <summary>
-    /// For C#: Stryker.NET's mutation level, <c>Basic</c>, <c>Standard</c>, <c>Advanced</c> or <c>Complete</c>, used
+    /// For C# and F#: Stryker.NET's mutation level, <c>Basic</c>, <c>Standard</c>, <c>Advanced</c> or <c>Complete</c>, used
     /// instead of <see cref="MutatorProfile"/>. Null: the profile decides.
     /// </summary>
     public string? MutationLevel { get; set; }
@@ -159,7 +162,7 @@ public sealed class MutateConfig
     public List<string> Reporters { get; set; } = [];
 
     /// <summary>
-    /// C#: run only the tests this selects, in <c>dotnet test --filter</c> syntax (FullyQualifiedName~Orders,
+    /// C# and F#: run only the tests this selects, in <c>dotnet test --filter</c> syntax (FullyQualifiedName~Orders,
     /// Category=Fast, ...) or as a comma-separated list of names with * wildcards.
     /// </summary>
     public string? TestFilter { get; set; }

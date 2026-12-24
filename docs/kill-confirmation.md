@@ -17,13 +17,17 @@ In `mutate.json`: `"confirmKills": true` and `"confirmRuns": 2`.
 1. After the mutant phase, every test that killed a mutant runs again on the original code (no mutant active), in a
    fresh test process, `--confirm-runs` times (default 2). Each distinct killing test runs once per round, however
    many mutants it killed; a round stops at its first failure, so a failing test is taken out and the rest run again.
+   A round that times out or crashes says nothing about its tests, so its two halves run on their own, until the
+   test at fault stands alone.
 2. A kill whose test passed every time is **confirmed**: the mutant gets `"killConfirmed": true` in
    `mutate-report.json`.
 3. A test that failed on the original code is **flaky**. Each mutant it killed is tested again with its other
    covering tests. If one of them kills it, the kill stands (and is confirmed when that test is not flaky either);
    if none does, the mutant is `Survived`, with a reason that names the flaky test. A mutant whose only test is the
    flaky one survives too.
-4. The console summary gets a `Confirmed` line, and `mutate-report.json` lists the flaky tests under `flakyTests`:
+4. A test that timed out or crashed on the original code **could not be checked**, and later rounds leave it out. Its
+   kills stand, but are not confirmed, and the summary counts them.
+5. The console summary gets a `Confirmed` line, and `mutate-report.json` lists the flaky tests under `flakyTests`:
 
 ```text
 Confirmed 312 kills confirmed on the original code in 4.2 s; 1 flaky test(s) also fail without a mutant
@@ -32,15 +36,14 @@ Confirmed 312 kills confirmed on the original code in 4.2 s; 1 flaky test(s) als
 
 ## Cost
 
-One fresh test process per round and per flaky test found, running only the distinct killing tests, usually far fewer
+One fresh test process per round and per flaky test found, and up to two for each time a round is split, running only the distinct killing tests, usually far fewer
 than the killed mutants. On the Calculator sample: 22 kills confirmed in 1.7 s.
 
 ## Notes
 
 - It works in every language: the check runs the tests with mutant id 0, which no mutant has.
-- A round that times out or crashes ends early, since it cannot tell which test was at fault, and the next round runs
-  the killing tests again. A kill counts as confirmed when no round saw its test fail, also when a round ended before
-  it reached that test.
+- When 30 splits did not find every test at fault, the tests still in doubt count as not checked, so a check in which
+  everything hangs ends.
 - C# warm hosts already run killing tests again with no mutant active, in the same host, to catch a host an earlier
   mutant broke (see the README's notes on consistency). `--confirm-kills` adds a check in a fresh process, which also
   catches tests that fail on their own.

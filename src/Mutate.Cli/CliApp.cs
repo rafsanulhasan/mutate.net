@@ -432,7 +432,7 @@ public static class CliApp
         string? project = commandLine.Value("--project") is { } given ? host.FullPath(given) : FindProject(directory);
         var config = new MutateConfig
         {
-            Schema = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
+            Schema = MutateConfig.SchemaAddress,
             Project = project is null ? null : Path.GetRelativePath(directory, project),
             Output = ".mutate",
             Mutate = project is not null && (JavaScriptLanguageModule.IsProject(project) || RustLanguageModule.IsProject(project) || GoLanguageModule.IsProject(project) || PythonLanguageModule.IsProject(project)) ? []
@@ -1099,12 +1099,17 @@ public static class CliApp
     /// <summary>The summary line of <c>--confirm-kills</c>, or null when it did not run.</summary>
     internal static string? ConfirmLine(SchedulerResult testing)
     {
-        if (testing.ConfirmedKills == 0 && testing.FlakyTests.Count == 0)
+        if (testing.ConfirmedKills == 0 && testing.FlakyTests.Count == 0 && testing.UncheckedKills == 0)
         {
             return null;
         }
 
         string line = string.Create(CultureInfo.InvariantCulture, $"{testing.ConfirmedKills} kills confirmed on the original code in {testing.ConfirmTime.TotalSeconds:0.0} s");
+        if (testing.UncheckedKills > 0)
+        {
+            line += $"; {testing.UncheckedKills} could not be checked, their tests timed out or crashed without a mutant";
+        }
+
         if (testing.FlakyTests.Count == 0)
         {
             return line + "; no killing test failed without its mutant.";

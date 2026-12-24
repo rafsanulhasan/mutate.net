@@ -1,7 +1,7 @@
 {"project": "Mutate.Core", "mutants": 4589, "killed": 4575, "survived": 14, "noCoverage": 0, "timeouts": 12, "hitLimits": 77, "compileErrors": 17, "runtimeErrors": 7, "fullRunSeconds": 389, "fullRunMutantsRun": 4685}
 {"project": "Mutate.Mtp", "mutants": 2151, "killed": 2114, "survived": 37, "noCoverage": 0, "timeouts": 118, "hitLimits": 21, "compileErrors": 13, "runtimeErrors": 0, "fullRunSeconds": 1177, "fullRunMutantsRun": 2290}
 {"project": "Mutate.CSharp", "mutants": 5731, "killed": 5651, "survived": 80, "noCoverage": 0, "timeouts": 2, "hitLimits": 36, "compileErrors": 59, "runtimeErrors": 0, "fullRunSeconds": 4955, "fullRunMutantsRun": 5659}
-{"project": "Mutate.FSharp", "mutants": 3022, "killed": 3019, "survived": 3, "noCoverage": 0, "timeouts": 4, "hitLimits": 16, "compileErrors": 26, "runtimeErrors": 2, "fullRunSeconds": null, "fullRunMutantsRun": null}
+{"project": "Mutate.FSharp", "mutants": 3033, "killed": 3030, "survived": 3, "noCoverage": 0, "timeouts": 4, "hitLimits": 16, "compileErrors": 26, "runtimeErrors": 2, "fullRunSeconds": 1581, "fullRunMutantsRun": 3055}
 {"project": "Mutate.JavaScript", "mutants": 509, "killed": 509, "survived": 0, "noCoverage": 0, "timeouts": 32, "hitLimits": 0, "compileErrors": 0, "runtimeErrors": 0, "fullRunSeconds": 1363, "fullRunMutantsRun": 541}
 {"project": "Mutate.Rust", "mutants": 539, "killed": 539, "survived": 0, "noCoverage": 0, "timeouts": 4, "hitLimits": 1, "compileErrors": 5, "runtimeErrors": 0, "fullRunSeconds": 175, "fullRunMutantsRun": 544}
 {"project": "Mutate.Go", "mutants": 454, "killed": 454, "survived": 0, "noCoverage": 0, "timeouts": 8, "hitLimits": 1, "compileErrors": 7, "runtimeErrors": 0, "fullRunSeconds": 266, "fullRunMutantsRun": 463}

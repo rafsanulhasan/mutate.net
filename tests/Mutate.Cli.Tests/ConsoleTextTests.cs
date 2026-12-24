@@ -88,16 +88,20 @@ public sealed class ConsoleTextTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, 0, 0, 0, null)]
-    [InlineData(3, 0, 0, 0, "3 kills confirmed on the original code in 1.3 s; no killing test failed without its mutant.")]
-    [InlineData(3, 2, 1, 5, "3 kills confirmed on the original code in 1.3 s; 5 flaky test(s) also fail without a mutant (T1, T2, T3, T4, T5): 2 mutant(s) tested again without them, 1 now survive.")]
-    [InlineData(0, 0, 0, 6, "0 kills confirmed on the original code in 1.3 s; 6 flaky test(s) also fail without a mutant (T1, T2, T3, T4, T5, ...): 0 mutant(s) tested again without them, 0 now survive.")]
-    public void Confirmed_kills_are_summed_up(int confirmed, int retested, int unconfirmed, int flaky, string? line) =>
+    [InlineData(0, 0, 0, 0, 0, null)]
+    [InlineData(3, 0, 0, 0, 0, "3 kills confirmed on the original code in 1.3 s; no killing test failed without its mutant.")]
+    [InlineData(3, 2, 1, 5, 0, "3 kills confirmed on the original code in 1.3 s; 5 flaky test(s) also fail without a mutant (T1, T2, T3, T4, T5): 2 mutant(s) tested again without them, 1 now survive.")]
+    [InlineData(3, 0, 0, 0, 2, "3 kills confirmed on the original code in 1.3 s; 2 could not be checked, their tests timed out or crashed without a mutant; no killing test failed without its mutant.")]
+    [InlineData(0, 0, 0, 0, 1, "0 kills confirmed on the original code in 1.3 s; 1 could not be checked, their tests timed out or crashed without a mutant; no killing test failed without its mutant.")]
+    [InlineData(3, 2, 1, 1, 4, "3 kills confirmed on the original code in 1.3 s; 4 could not be checked, their tests timed out or crashed without a mutant; 1 flaky test(s) also fail without a mutant (T1): 2 mutant(s) tested again without them, 1 now survive.")]
+    [InlineData(0, 0, 0, 6, 0, "0 kills confirmed on the original code in 1.3 s; 6 flaky test(s) also fail without a mutant (T1, T2, T3, T4, T5, ...): 0 mutant(s) tested again without them, 0 now survive.")]
+    public void Confirmed_kills_are_summed_up(int confirmed, int retested, int unconfirmed, int flaky, int uncheckedKills, string? line) =>
         Assert.Equal(line, CliApp.ConfirmLine(new SchedulerResult(1, default, default, 1)
         {
             ConfirmedKills = confirmed,
             RetestedKills = retested,
             UnconfirmedKills = unconfirmed,
+            UncheckedKills = uncheckedKills,
             ConfirmTime = TimeSpan.FromMilliseconds(1250.1),
             FlakyTests = [.. Enumerable.Range(1, flaky).Select(i => "T" + i)],
         }));

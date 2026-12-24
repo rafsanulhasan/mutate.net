@@ -190,6 +190,12 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
     /// <summary>Of <see cref="RetestedKills"/>, how many no other test killed (they now survive).</summary>
     public int UnconfirmedKills { get; init; }
 
+    /// <summary>
+    /// With <see cref="SchedulerOptions.ConfirmKills"/>: kills that stand unconfirmed, since their killing test timed
+    /// out or crashed on the original code.
+    /// </summary>
+    public int UncheckedKills { get; init; }
+
     /// <summary>Time spent confirming kills.</summary>
     public TimeSpan ConfirmTime { get; init; }
 
@@ -292,6 +298,7 @@ public static class MutantScheduler
             FlakyTests = confirmation.FlakyTests ?? [],
             RetestedKills = confirmation.Retested,
             UnconfirmedKills = confirmation.Unconfirmed,
+            UncheckedKills = confirmation.Unchecked,
             ConfirmTime = confirmation.Time,
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
@@ -482,7 +489,7 @@ public static class MutantScheduler
         mutant.StatusReason = reason;
     }
 
-    private readonly record struct Confirmation(int Confirmed, IReadOnlyList<string>? FlakyTests, int Retested, int Unconfirmed, TimeSpan Time);
+    private readonly record struct Confirmation(int Confirmed, IReadOnlyList<string>? FlakyTests, int Retested, int Unconfirmed, int Unchecked, TimeSpan Time);
 
     /// <summary>
     /// Runs every killing test again on the original code (<see cref="KillConfirmation"/>), then tests each mutant a
@@ -497,13 +504,21 @@ public static class MutantScheduler
             options.TimeLimit(Sum(ids.Select(tests.GetValueOrDefault).OfType<TestCoverage>()) + coverage.RunOverhead, hitLimited);
 
         string[] killingTests = [.. killed.Select(j => killers[j.Mutant.Id]).Distinct(StringComparer.Ordinal)];
-        IReadOnlySet<string> flaky = await KillConfirmation.FindFailingAsync(runner, killingTests, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken).ConfigureAwait(false);
+        (IReadOnlySet<string> flaky, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, killingTests, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken).ConfigureAwait(false);
         int confirmed = 0;
         int retested = 0;
         int unconfirmed = 0;
+        int uncheckedKills = 0;
         foreach (Job job in killed)
         {
             string killer = killers[job.Mutant.Id];
+            if (unfinished.Contains(killer))
+            {
+                // The kill stands, but nothing shows that the test passes without the mutant.
+                uncheckedKills++;
+                continue;
+            }
+
             if (!flaky.Contains(killer))
             {
                 job.Mutant.KillConfirmed = true;
@@ -529,7 +544,7 @@ public static class MutantScheduler
             Settle(job.Mutant, again.Status, reason, NameOf(again.KillingTestId, tests));
             if (again.Status == MutantStatus.Killed)
             {
-                job.Mutant.KillConfirmed = again.KillingTestId is { } other && !flaky.Contains(other);
+                job.Mutant.KillConfirmed = again.KillingTestId is { } other && !flaky.Contains(other) && !unfinished.Contains(other);
             }
             else
             {
@@ -540,7 +555,7 @@ public static class MutantScheduler
         }
 
         string[] flakyNames = [.. flaky.Select(t => NameOf(t, tests)!).Order(StringComparer.Ordinal)];
-        return new Confirmation(confirmed, flakyNames, retested, unconfirmed, options.Clock.GetElapsedTime(started));
+        return new Confirmation(confirmed, flakyNames, retested, unconfirmed, uncheckedKills, options.Clock.GetElapsedTime(started));
     }
 
     /// <summary>

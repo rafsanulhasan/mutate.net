@@ -57,15 +57,15 @@ Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores /
 
 ## mutate.net on its own code
 
-The whole solution, every project mutated with mutate.net and tested by its own xUnit v3 tests (2026-12-24): **24,098 of 24,268 mutants
-killed, 99.3%**, and **the 11 projects whose time was kept took 2 h 58 min**, one project after the other.
+The whole solution, every project mutated with mutate.net and tested by its own xUnit v3 tests (2026-12-24): **24,109 of 24,279 mutants
+killed, 99.3%**, and **the 12 runs took 3 h 24 min**, one project after the other.
 
 | Project | Mutants | Killed | Survived | Score | Timeouts | Hit limits | Compile errors | Runtime errors | Run time | Per mutant run |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% | 12 | 77 | 17 | 7 | 6 min 29 s | 0.08 s |
 | `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% | 118 | 21 | 13 | 0 | 19 min 37 s | 0.51 s |
 | `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% | 2 | 36 | 59 | 0 | 1 h 22 min | 0.88 s |
-| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% | 4 | 16 | 26 | 2 | not kept | |
+| `Mutate.FSharp` | 3,033 | 3,030 | 3 | 99.90% | 4 | 16 | 26 | 2 | 26 min 21 s | 0.52 s |
 | `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% | 32 | 0 | 0 | 0 | 22 min 43 s | 2.52 s |
 | `Mutate.Rust` | 539 | 539 | 0 | 100.00% | 4 | 1 | 5 | 0 | 2 min 55 s | 0.32 s |
 | `Mutate.Go` | 454 | 454 | 0 | 100.00% | 8 | 1 | 7 | 0 | 4 min 26 s | 0.57 s |
@@ -74,12 +74,13 @@ killed, 99.3%**, and **the 11 projects whose time was kept took 2 h 58 min**, on
 | `Mutate.Tool` | 12 | 12 | 0 | 100.00% | 1 | 0 | 0 | 0 | 38 s | 2.92 s |
 | `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% | 9 | 13 | 7 | 0 | 2 min 58 s | 0.13 s |
 | `Mutate.Runtime` | 427 | 398 | 29 | 93.21% | 26 | 2 | 8 | 4 | 9 min 45 s | 1.27 s |
-| **All** | **24,268** | **24,098** | **170** | **99.30%** | 249 | 180 | 190 | 13 | **2 h 58 min** without F# | |
+| **All** | **24,279** | **24,109** | **170** | **99.30%** | 249 | 180 | 190 | 13 | **3 h 24 min** | |
 
 - **How it ran:** a 4 vCPU, 15 GB Linux container, one run per project, no cached results. Run time is the wall time of the whole command,
   with loading, building and the coverage pass. Per mutant run is that time divided by the mutants that ran, timeouts and hit limits included.
 - **How exact the times are:** they come from the runs that made the verdicts, not from a benchmark: one run each, without a warm-up, and CPU
-  time and memory were not measured. The time of the F# run was not kept. After a full run some files were run again when a test or a file changed
+  time and memory were not measured. The F# run was repeated on its own to time it, with some other work on the
+  machine, and its counts are those of that run. After a full run some files were run again when a test or a file changed
   ([which ones](self-mutation.md#results)); the counts are the final ones, and the times are those of the full runs.
 - **What was left out:** the slowest end-to-end tests of five projects, which start whole builds. With them a run takes hours to days.
 - **No other tool was run on the whole solution,** so there is no speed ratio here. The rows named Mutate.Core further down time one project of the

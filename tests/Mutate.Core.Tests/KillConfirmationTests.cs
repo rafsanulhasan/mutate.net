@@ -24,6 +24,9 @@ public sealed class KillConfirmationTests
     {
         public HashSet<string> Broken { get; } = [];
 
+        /// <summary>Tests that end no run of the original code: how such a run ends, by test.</summary>
+        public Dictionary<string, MutantRunResult> Stuck { get; } = [];
+
         public List<(IReadOnlyList<string> Tests, bool FreshHost)> OriginalRuns { get; } = [];
 
         public List<(int Mutant, TimeSpan Limit, int HitLimit)> Limits { get; } = [];
@@ -43,6 +46,10 @@ public sealed class KillConfirmationTests
             if (mutantId == KillConfirmation.NoMutant)
             {
                 OriginalRuns.Add((testIds, freshHost));
+                if (testIds.FirstOrDefault(Stuck.ContainsKey) is { } stuck)
+                {
+                    return Task.FromResult(Stuck[stuck]);
+                }
             }
 
             string? killer = testIds.FirstOrDefault(Broken.Contains)
@@ -116,10 +123,89 @@ public sealed class KillConfirmationTests
         var runner = new Runner(new CoverageResult([], []), []);
         runner.Broken.UnionWith(["a", "c"]);
 
-        IReadOnlySet<string> failing = await KillConfirmation.FindFailingAsync(runner, ["a", "b", "c"], _ => TimeSpan.FromSeconds(1), runs: 1, TestContext.Current.CancellationToken);
+        (IReadOnlySet<string> failing, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, ["a", "b", "c"], _ => TimeSpan.FromSeconds(1), runs: 1, TestContext.Current.CancellationToken);
 
         Assert.Equal(["a", "c"], failing.Order(StringComparer.Ordinal));
+        Assert.Empty(unfinished);
         Assert.Equal([["a", "b", "c"], ["b", "c"], ["b"]], runner.OriginalRuns.Select(r => r.Tests.ToArray()));
+    }
+
+    private static readonly MutantRunResult s_timeout = new(MutantStatus.Timeout, null, TimeSpan.FromSeconds(1));
+
+    [Fact]
+    public async Task A_kill_is_not_confirmed_when_its_test_does_not_finish_on_the_original_code()
+    {
+        // "a" hangs, so its kill cannot be confirmed; the round that hung says nothing about "b", "c" and "d" either,
+        // which run again without it: "c" fails there, and the others pass.
+        Mutant[] mutants = [M(1), M(2), M(3), M(4)];
+        var coverage = new CoverageResult([T("a", 1), T("b", 2), T("c", 3), T("d", 4)], []);
+        var runner = new Runner(coverage, new() { [1] = ["a"], [2] = ["b"], [3] = ["c"], [4] = ["d"] }) { Stuck = { ["a"] = s_timeout } };
+        runner.Broken.Add("c");
+
+        SchedulerResult result = await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions { ConfirmKills = 2 }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal([MutantStatus.Killed, MutantStatus.Killed, MutantStatus.Survived, MutantStatus.Killed], mutants.Select(m => m.Status));
+        Assert.Equal([false, true, false, true], mutants.Select(m => m.KillConfirmed));
+        Assert.Equal(["Name.c"], result.FlakyTests);
+        Assert.Equal((2, 1, 1, 1), (result.ConfirmedKills, result.UncheckedKills, result.RetestedKills, result.UnconfirmedKills));
+        // The second round leaves out the test that hung and the one that failed.
+        Assert.Equal(
+            [["a", "b", "c", "d"], ["a", "b"], ["a"], ["b"], ["c", "d"], ["d"], ["b", "d"]],
+            runner.OriginalRuns.Select(r => r.Tests.ToArray()));
+        Assert.All(runner.OriginalRuns, r => Assert.True(r.FreshHost));
+    }
+
+    [Fact]
+    public async Task A_kill_by_another_test_is_not_confirmed_when_that_test_does_not_finish()
+    {
+        // "a" is flaky and kills 1 first; "b", which kills 1 too and 2, hangs on the original code.
+        Mutant[] mutants = [M(1), M(2)];
+        var runner = new Runner(new CoverageResult([T("a", 1), T("b", 1, 2)], []), new() { [1] = ["a", "b"], [2] = ["b"] }) { Stuck = { ["b"] = s_timeout } };
+        runner.Broken.Add("a");
+
+        SchedulerResult result = await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions { ConfirmKills = 1 }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal([(MutantStatus.Killed, "Name.b", false), (MutantStatus.Killed, "Name.b", false)], mutants.Select(m => (m.Status, m.KillingTest!, m.KillConfirmed)));
+        Assert.Equal((0, 1, 1, 0), (result.ConfirmedKills, result.UncheckedKills, result.RetestedKills, result.UnconfirmedKills));
+    }
+
+    public static TheoryData<MutantStatus, string?> UnclearEnds => new()
+    {
+        { MutantStatus.Timeout, null },
+        { MutantStatus.RuntimeError, null },
+        { MutantStatus.Killed, null }, // a crash that names no test
+        { MutantStatus.Killed, "other" }, // a failure of a test that was not asked for
+    };
+
+    [Theory]
+    [MemberData(nameof(UnclearEnds))]
+    public async Task Any_run_that_does_not_say_which_test_failed_is_split_until_one_is_left(MutantStatus status, string? killer)
+    {
+        var runner = new Runner(new CoverageResult([], []), []) { Stuck = { ["b"] = new MutantRunResult(status, killer, default) } };
+
+        (IReadOnlySet<string> failing, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, ["c", "b", "a"], _ => TimeSpan.FromSeconds(1), runs: 1, TestContext.Current.CancellationToken);
+
+        Assert.Empty(failing);
+        Assert.Equal(["b"], unfinished);
+        Assert.Equal([["a", "b", "c"], ["a"], ["b", "c"], ["b"], ["c"]], runner.OriginalRuns.Select(r => r.Tests.ToArray()));
+    }
+
+    [Fact]
+    public async Task A_check_whose_every_run_hangs_ends()
+    {
+        string[] tests = [.. Enumerable.Range(0, 1000).Select(i => $"t{i:000}")];
+        var runner = new Runner(new CoverageResult([], []), []);
+        foreach (string test in tests)
+        {
+            runner.Stuck.Add(test, s_timeout);
+        }
+
+        (IReadOnlySet<string> failing, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, tests, _ => TimeSpan.FromSeconds(1), runs: 2, TestContext.Current.CancellationToken);
+
+        Assert.Empty(failing);
+        Assert.Equal(tests, unfinished.Order(StringComparer.Ordinal));
+        // Each split adds two runs to the first one, and the second round has nothing left to run.
+        Assert.Equal(1 + 2 * KillConfirmation.MaxSplits, runner.OriginalRuns.Count);
     }
 
     [Theory]
