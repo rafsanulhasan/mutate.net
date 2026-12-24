@@ -494,10 +494,10 @@ public sealed class StrykerImportTests : IDisposable
     [Fact]
     public void Project_comes_before_project_file()
     {
-        _box.Write("a/A.csproj", "<Project />");
-        _box.Write("b/B.csproj", "<Project />");
+        _box.Write("one/A.csproj", "<Project />");
+        _box.Write("two/B.csproj", "<Project />");
 
-        Assert.Equal("a/A.csproj", Import("\"project\": \"A\", \"project-file\": \"B\"").Config.Project);
+        Assert.Equal("one/A.csproj", Import("\"project\": \"A\", \"project-file\": \"B\"").Config.Project);
     }
 
     [Theory]

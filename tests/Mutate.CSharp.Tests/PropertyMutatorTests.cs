@@ -237,24 +237,6 @@ public sealed class PropertyMutatorTests
     }
 
     [Fact]
-    public void Parallel_mutants_fail_every_time_when_threads_meet()
-    {
-        Mutant interlocked = Of("parallel.interlocked-to-plain", "Increment").Single();
-        Mutant unlocked = Of("parallel.remove-lock").Single(); // not the lock around a read
-        Mutant dictionary = Of("parallel.check-then-act").Single();
-        for (int i = 0; i < 20; i++)
-        {
-            Assert.True((int)Call(interlocked, "Count", 2)! < 2);
-            Assert.True((int)Call(unlocked, "Locked", 2)! > 0);
-            Assert.True((int)Call(dictionary, "Made", 2)! < 2);
-        }
-
-        Assert.Equal(2, Call(null, "Count", 2));
-        Assert.Equal(0, Call(null, "Locked", 2));
-        Assert.Equal(2, Call(null, "Made", 2));
-    }
-
-    [Fact]
     public void Parallel_mutants_never_fail_on_one_thread()
     {
         Assert.Equal(1, Call(Of("parallel.interlocked-to-plain", "Increment").Single(), "Count", 1));
@@ -306,5 +288,34 @@ public sealed class PropertyMutatorTests
         });
 
         Assert.True(Fastest(slow.Id) > Fastest(0) * 3);
+    }
+
+    /// <summary>
+    /// These mutants wait some milliseconds for the other thread, which has to get a core in that time: no other test runs
+    /// beside them.
+    /// </summary>
+    [CollectionDefinition(nameof(ThreadsMeet), DisableParallelization = true)]
+    public sealed class ThreadsMeet;
+
+    [Collection(nameof(ThreadsMeet))]
+    public sealed class WithThreads
+    {
+        [Fact]
+        public void Parallel_mutants_fail_every_time_when_threads_meet()
+        {
+            Mutant interlocked = Of("parallel.interlocked-to-plain", "Increment").Single();
+            Mutant unlocked = Of("parallel.remove-lock").Single(); // not the lock around a read
+            Mutant dictionary = Of("parallel.check-then-act").Single();
+            for (int i = 0; i < 20; i++)
+            {
+                Assert.True((int)Call(interlocked, "Count", 2)! < 2);
+                Assert.True((int)Call(unlocked, "Locked", 2)! > 0);
+                Assert.True((int)Call(dictionary, "Made", 2)! < 2);
+            }
+
+            Assert.Equal(2, Call(null, "Count", 2));
+            Assert.Equal(0, Call(null, "Locked", 2));
+            Assert.Equal(2, Call(null, "Made", 2));
+        }
     }
 }

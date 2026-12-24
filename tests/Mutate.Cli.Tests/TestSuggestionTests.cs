@@ -368,7 +368,7 @@ public sealed class TestSuggestionTests : IDisposable
     {
         _box.Write("Shop.cs", string.Join('\n', Enumerable.Range(1, lines).Select(i => $"line{i};")));
 
-        string prompt = TestSuggestions.BuildPrompt(Row(Mutant(1, MutantStatus.Survived, line: line)), _box.Root, null).User;
+        string prompt = TestSuggestions.BuildPrompt(Row(Mutant(1, MutantStatus.Survived, line: line)), _box.Root, null).User.ReplaceLineEndings("\n");
 
         Assert.Contains($"Source of Shop.cs (lines {first}-{last}; the", prompt, StringComparison.Ordinal);
         Assert.Contains($"line{first};", prompt, StringComparison.Ordinal);

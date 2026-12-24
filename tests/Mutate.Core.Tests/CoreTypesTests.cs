@@ -272,6 +272,23 @@ public sealed class RunTimingsTests
     }
 
     [Fact]
+    public void Times_added_at_the_same_time_all_count()
+    {
+        var timings = new RunTimings();
+        using var together = new Barrier(2);
+        Together.Run(2, _ =>
+        {
+            for (int i = 0; i < 50; i++)
+            {
+                together.SignalAndWait();
+                timings.Add("request", Ms(1));
+            }
+        });
+
+        Assert.Equal(new TimingEntry("request", Ms(100), 100, Ms(1)), timings["request"]);
+    }
+
+    [Fact]
     public void Names_and_entries_are_required()
     {
         var timings = new RunTimings();

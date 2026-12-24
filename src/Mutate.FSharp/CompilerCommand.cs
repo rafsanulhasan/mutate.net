@@ -122,13 +122,9 @@ internal sealed class CompilerCommand
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(responseFile)!);
-        File.WriteAllLines(responseFile, lines.Select(Quote));
+        File.WriteAllLines(responseFile, lines); // one argument per line, as it is: fsc takes an option in quotes for a file name
         return ProcessRunner.RunAsync(Dotnet, [Compiler, "@" + responseFile], ProjectDirectory, null, null, cancellationToken);
     }
-
-    // A response file takes one argument per line; quote those with spaces.
-    private static string Quote(string argument) =>
-        argument.Contains(' ', StringComparison.Ordinal) && !argument.Contains('"', StringComparison.Ordinal) ? $"\"{argument}\"" : argument;
 
     private static async Task<JsonElement?> DesignTimeBuildAsync(string project, IReadOnlyDictionary<string, string> properties, string dotnetCommand, CancellationToken cancellationToken)
     {

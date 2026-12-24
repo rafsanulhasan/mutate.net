@@ -132,6 +132,12 @@ internal sealed partial class CliSandbox : IDisposable
     /// </summary>
     public string Plain(string text)
     {
+        if (OperatingSystem.IsWindows())
+        {
+            // The separators of a path in JSON.
+            text = text.Replace(@"\\", @"\", StringComparison.Ordinal);
+        }
+
         text = text.Replace(Root, "~", StringComparison.Ordinal).Replace(CliApp.Version, "V", StringComparison.Ordinal).Replace('\\', '/').ReplaceLineEndings("\n");
         text = Stamp().Replace(text, "[#] ");
         text = Used().Replace(text, "cpu # alloc #");

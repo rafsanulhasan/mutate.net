@@ -153,7 +153,9 @@ public sealed class TUnitRunnerTests(TUnitRunnerTests.OrdersFixture sample) : IC
 
         await runner.RunCoveragePassAsync(Token);
 
-        Assert.Empty(Directory.EnumerateFiles(directory, "*report*", SearchOption.AllDirectories));
+        // Not Microsoft.Testing.Extensions.TrxReport.dll, which Windows would find too when case is ignored.
+        var files = new EnumerationOptions { RecurseSubdirectories = true, MatchCasing = MatchCasing.CaseSensitive };
+        Assert.Empty(Directory.EnumerateFiles(directory, "*report*", files));
     }
 
     [Fact]
