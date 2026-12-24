@@ -17,7 +17,7 @@ internal static class PlacementGuards
     /// </summary>
     public static bool IsInConstantContext(SyntaxNode node)
     {
-        for (SyntaxNode? current = node; current is not null; current = current.Parent)
+        for (SyntaxNode current = node; ; current = current.Parent!)
         {
             switch (current)
             {
@@ -43,8 +43,6 @@ internal static class PlacementGuards
                     return false;
             }
         }
-
-        return false;
     }
 
     /// <summary>
@@ -85,55 +83,17 @@ internal static class PlacementGuards
         return true;
     }
 
-    /// <summary>
-    /// True when the expression is a piece of a <c>?.</c> chain (it starts with <c>.Name</c> or <c>[i]</c>
-    /// bound to a receiver outside it). Such a piece cannot be wrapped in a conditional.
-    /// </summary>
-    public static bool HasUnboundConditionalAccess(SyntaxNode node)
-    {
-        foreach (SyntaxNode descendant in node.DescendantNodesAndSelf())
-        {
-            if (descendant is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax)
-            {
-                // Bound inside the node only if a conditional access between it and the node owns it.
-                bool boundInside = false;
-                for (SyntaxNode? parent = descendant.Parent; parent is not null && parent != node.Parent; parent = parent.Parent)
-                {
-                    if (parent is ConditionalAccessExpressionSyntax access && access.WhenNotNull.Span.Contains(descendant.Span))
-                    {
-                        boundInside = parent.Span.Start >= node.Span.Start && parent.Span.End <= node.Span.End;
-                        break;
-                    }
-                }
-
-                if (!boundInside)
-                {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
     /// <summary>True when an expression can be replaced by a parenthesized conditional at its position.</summary>
     public static bool CanPlaceAsExpression(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken)
     {
         switch (expression.Parent)
         {
-            case ArgumentSyntax argument when !argument.RefKindKeyword.IsKind(SyntaxKind.None):
-            case RefExpressionSyntax:
             case ForStatementSyntax loop when loop.Condition == expression:
-                break;
+                return true;
             case ForStatementSyntax loop when loop.Incrementors.Contains(expression):
                 // An incrementor must be a statement expression: the placer passes the switch to a call, which
                 // needs a value.
-                if (model.GetTypeInfo(expression, cancellationToken).Type is null or { SpecialType: SpecialType.System_Void })
-                {
-                    return false;
-                }
-
-                break;
+                return model.GetTypeInfo(expression, cancellationToken).Type is not (null or { SpecialType: SpecialType.System_Void });
             case ForStatementSyntax: // initializers must be statement expressions
                 return false;
             case ArrowExpressionClauseSyntax or AnonymousFunctionExpressionSyntax
@@ -142,43 +102,24 @@ internal static class PlacementGuards
                 return false;
             case AssignmentExpressionSyntax assignment when assignment.Left == expression:
                 return false;
+            default:
+                return true;
         }
-
-        return !HasUnboundConditionalAccess(expression);
     }
 
     /// <summary>
-    /// True when the expression is the whole body of a void lambda or member and has a value, so that a call that takes
+    /// True when the expression, which has a value, is the whole body of a void lambda or member, so that a call that takes
     /// the value can switch it (<see cref="MutationShape.Discard"/>).
     /// </summary>
     public static bool CanDiscardValue(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken) =>
         expression.Parent is ArrowExpressionClauseSyntax or AnonymousFunctionExpressionSyntax
-        && IsVoidBody(expression.Parent, model, cancellationToken)
-        && model.GetTypeInfo(expression, cancellationToken).Type is not (null or { SpecialType: SpecialType.System_Void })
-        && !HasUnboundConditionalAccess(expression);
+        && IsVoidBody(expression.Parent, model, cancellationToken);
 
     /// <summary>True when the expression sits in a lambda that is converted to an expression tree.</summary>
-    public static bool IsInExpressionTree(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken)
-    {
-        for (SyntaxNode? current = node.Parent; current is not null; current = current.Parent)
-        {
-            if (current is AnonymousFunctionExpressionSyntax lambda)
-            {
-                ITypeSymbol? converted = model.GetTypeInfo(lambda, cancellationToken).ConvertedType;
-                if (converted is INamedTypeSymbol { Name: "Expression", ContainingNamespace: { } ns }
-                    && ns.ToDisplayString() == "System.Linq.Expressions")
-                {
-                    return true;
-                }
-            }
-            else if (current is MemberDeclarationSyntax)
-            {
-                return false;
-            }
-        }
-
-        return false;
-    }
+    public static bool IsInExpressionTree(SyntaxNode node, SemanticModel model, CancellationToken cancellationToken) =>
+        node.Ancestors().OfType<AnonymousFunctionExpressionSyntax>().Any(lambda =>
+            model.GetTypeInfo(lambda, cancellationToken).ConvertedType is INamedTypeSymbol { Name: "Expression" } converted
+            && converted.ContainingNamespace.ToDisplayString() == "System.Linq.Expressions");
 
     /// <summary>True when an expression body produces no value (void, or an async method returning plain Task/ValueTask).</summary>
     private static bool IsVoidBody(SyntaxNode body, SemanticModel model, CancellationToken cancellationToken)
@@ -186,10 +127,7 @@ internal static class PlacementGuards
         ISymbol? symbol = body switch
         {
             AnonymousFunctionExpressionSyntax lambda => model.GetSymbolInfo(lambda, cancellationToken).Symbol,
-            ArrowExpressionClauseSyntax { Parent: { } owner } => owner is PropertyDeclarationSyntax or IndexerDeclarationSyntax
-                ? null // getters always return a value
-                : model.GetDeclaredSymbol(owner, cancellationToken),
-            _ => null,
+            _ => model.GetDeclaredSymbol(body.Parent!, cancellationToken), // a property's getter always returns a value
         };
 
         if (symbol is not IMethodSymbol method)

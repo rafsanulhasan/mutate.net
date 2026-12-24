@@ -24,16 +24,15 @@ internal sealed class SwitchArmMutator : IMutator
     {
         switch (node)
         {
-            case SwitchExpressionSyntax { Arms.Count: > 1 } expression:
+            case SwitchExpressionSyntax expression:
                 for (int i = 0; i < expression.Arms.Count; i++)
                 {
-                    if (expression.Arms[i].Pattern is DiscardPatternSyntax)
+                    if (expression.Arms[i].Pattern is not DiscardPatternSyntax)
                     {
-                        continue;
+                        // The type check leaves an only arm alone: without it the switch has no type.
+                        SwitchExpressionSyntax replacement = expression.WithArms(expression.Arms.RemoveAt(i)).WithoutTrivia();
+                        output.Add(new(expression, replacement, s_arm.Id, s_arm.Description));
                     }
-
-                    SwitchExpressionSyntax replacement = expression.WithArms(expression.Arms.RemoveAt(i)).WithoutTrivia();
-                    output.Add(new(expression, replacement, s_arm.Id, s_arm.Description));
                 }
 
                 break;

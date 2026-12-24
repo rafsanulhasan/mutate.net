@@ -25,6 +25,7 @@ public sealed class StrongMutantListTests
                 double[] doubles = [0.0, 2.5, 1E300];
                 decimal[] decimals = [0M, 3.25M, 79228162514264337593543950335M];
                 long negated = -16U;
+                switch (a) { case 1: goto case 2; case 2: break; }
                 return [small, b, zero, wide, promoted, boxed, ints, uints, longs, ulongs, floats, doubles, decimals, negated];
             }
         }
@@ -91,6 +92,7 @@ public sealed class StrongMutantListTests
         using System;
         using System.Globalization;
         public static class Mine { public static int InvariantCulture => 1; public static string Only(IFormatProvider p) => ""; public static string Params(string s, params IFormatProvider[] p) => ""; public static string Other(int a, IFormatProvider p) => ""; public static int Other(int a) => a; public static string Named(int a = 1, IFormatProvider? p = null) => ""; }
+        public static class Setter { public static string Name => nameof(CultureInfo.InvariantCulture); public static void Set(CultureInfo c) { CultureInfo.CurrentCulture = c; } }
         public class Instance { public CultureInfo CurrentCulture => CultureInfo.GetCultureInfo("en"); }
         public static class C
         {
@@ -435,6 +437,7 @@ public sealed class StrongMutantListTests
         {
             public static int Arms(int a) => a switch { 1 => 10, 2 or 3 => 20, _ => 30 };
             public static int OnlyArm(int a) => a switch { _ => 1 };
+            public static int OnlyPattern(int a) => a switch { int n => n };
             public static int NoDiscard(int a) => a switch { 1 => 10, int n => n };
             public static void Sections(int a)
             {

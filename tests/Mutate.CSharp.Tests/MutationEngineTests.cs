@@ -456,6 +456,24 @@ public sealed class MutationEngineTests
     }
 
     [Fact]
+    public void Every_mutant_of_a_condition_that_declares_a_variable_works_in_one_place()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(
+            "public static class C { public static int M(string s) { if (int.TryParse(s, out int n) && n > 1) { return n; } return -1; } }",
+            Only("conditional.to-true", "conditional.to-false", "conditional.negate", "logic.and-to-or"));
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+
+        Assert.Equal(["conditional.to-true", "conditional.to-false", "conditional.negate", "logic.and-to-or"], result.Mutants.Select(m => m.MutatorId));
+        Assert.Equal([5, -1, -1], Results(0));
+        Assert.Equal([5, 1, 0], Results(1));
+        Assert.Equal([-1, -1, -1], Results(2));
+        Assert.Equal([-1, 1, 0], Results(3));
+        Assert.Equal([5, 1, -1], Results(4));
+
+        int[] Results(int id) => [.. new[] { "5", "1", "x" }.Select(s => (int)assembly.Call(id, "C", "M", s)!)];
+    }
+
+    [Fact]
     public void A_builder_of_the_users_own_is_shown_as_written() =>
         Assert.Equal("__builder - 1", Assert.Single(TestCompiler.Mutate("public static class C { public static int M(int __builder) => __builder + 1; }").Mutants).ReplacementText);
 

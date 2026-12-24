@@ -453,7 +453,7 @@ public static class MutationEngine
         if (!s_flowDiagnostics.Contains(diagnostic.Id)
             && node.AncestorsAndSelf().SelectMany(n => n.GetAnnotations(MutantPlacer.BranchAnnotationKind)).FirstOrDefault() is { } branch)
         {
-            return [.. MutantPlacer.ParseIds(branch.Data)];
+            return [.. MutantPlacer.ParseIds(branch.Data!)];
         }
 
         if (node.AncestorsAndSelf().FirstOrDefault(IsMember) is not { } member)
@@ -464,7 +464,7 @@ public static class MutationEngine
         // The mutants of the member that make it fail, or all of them when none does.
         int[] all = [.. member.GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)
             .SelectMany(n => n.GetAnnotations(MutantPlacer.SiteAnnotationKind))
-            .SelectMany(a => MutantPlacer.ParseIds(a.Data))];
+            .SelectMany(a => MutantPlacer.ParseIds(a.Data!))];
         int[] failing = isolate(all);
         return failing.Length > 0 ? failing : all;
     }
