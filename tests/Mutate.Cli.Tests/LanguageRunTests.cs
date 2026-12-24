@@ -164,6 +164,7 @@ public sealed class LanguageRunTests : IDisposable
     [InlineData("--checker", "Flow", "Unknown checker 'flow'. Use typescript or none.")]
     [InlineData("--python-coverage", "Trace", "Unknown Python coverage mode 'trace'. Use switch or monitoring.")]
     [InlineData("--il", "Some", "Unknown IL mutation mode 'some'. Use off, generated or all.")]
+    [InlineData("--bytecode", "Some", "Unknown bytecode mutation mode 'some'. Use off, generated or all.")]
     public async Task An_unknown_choice_is_a_usage_error(string option, string value, string message)
     {
         JavaScript();
@@ -180,6 +181,7 @@ public sealed class LanguageRunTests : IDisposable
         [
             ("testRunner", "Unknown test runner 'x'."), ("jsEngine", "Unknown JavaScript engine 'x'."), ("checker", "Unknown checker 'x'."),
             ("pythonCoverage", "Unknown Python coverage mode 'x'."), ("ilMutation", "Unknown IL mutation mode 'x'."),
+            ("bytecodeMutation", "Unknown bytecode mutation mode 'x'."),
         ])
         {
             _cli.Write("mutate.json", $$"""{ "{{key}}": "X" }""");

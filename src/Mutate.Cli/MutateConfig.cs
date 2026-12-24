@@ -119,6 +119,12 @@ public sealed class MutateConfig
     /// </summary>
     public string? IlMutation { get; set; }
 
+    /// <summary>
+    /// For Java: <c>off</c> (default), <c>generated</c> (also mutate generated code, and Kotlin, Scala and Groovy, in the
+    /// compiled classes) or <c>all</c> (mutate everything in the compiled classes instead of in source).
+    /// </summary>
+    public string? BytecodeMutation { get; set; }
+
     /// <summary>How many test hosts run mutants at once.</summary>
     public int? Concurrency { get; set; }
 
