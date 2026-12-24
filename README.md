@@ -620,7 +620,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }`, `[1, 2]` → `[]`, `[]` → `[default]` |
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
-| Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
+| Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below); [how to kill them](docs/configure-await.md) |
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 | Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
@@ -699,7 +699,9 @@ check the signature.
 
 #### ConfigureAwait
 
-`ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that no test can kill reliably: resuming on the
+**[How to kill ConfigureAwait mutants](docs/configure-await.md)** has xUnit tests that do it, and the evidence that they work.
+
+`ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that ordinary tests don't notice: resuming on the
 caller's context only matters when a SynchronizationContext is present, and only when the task is still running
 at the await. mutate.net's `async.configure-await-capture` mutant instead behaves as the code would for the caller
 `ConfigureAwait(false)` protects, one that blocks on a single-threaded context while the task runs: the await
