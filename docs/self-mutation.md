@@ -212,6 +212,7 @@ Mutants of the property.* mutators (on in this project because its tests use CsC
 | File:line | Mutator | Original => replacement | Reason |
 |---|---|---|---|
 | Architecture/ArchitectureEngine.cs:225, 242, 248 | property.algebra.swap-arguments (3) | `Nested(a, b)` => `Nested(b, a)` | Nested is symmetric. |
+| Architecture/ArchitectureEngine.cs:333 | property.algebra.swap-operands | `assembly + "\|"` => `"\|" + assembly` | Part of a key's text: the assembly name still separates the keys of this mutator, and those of others start differently. |
 | Architecture/ArchitectureEngine.cs:328 | property.metamorphic.swap-statements | statements that add the reference and use it | Independent. |
 | Architecture/ArchitectureEngine.cs:473, Loading/InputsCache.cs:303, TestFingerprints.cs:35, 38 | property.parallel.check-then-act (4) | GetOrAdd of a cache => check, then add | The value is a pure function of the key: made twice, it is the same (speed). |
 | Architecture/ArchitectureTests.cs:63 | property.algebra.swap-arguments | `Replace('+', '.')` => `Replace('.', '+')` | Both sides of every comparison are normalized this way: all separators become one character either way. |
