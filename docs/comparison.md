@@ -435,9 +435,9 @@ column says where each one went in [the release plan](release-plan.md).
 | 12 | **Kill confirmation.** Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score. | Walker (`--confirm-kills`) | Low to medium | S | Done in preview7 |
 | 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L | Done in preview6; as many mutators as C# where F# has the syntax in preview7 |
 | 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L | Done in preview7 |
-| 15 | **Cheaper test requests.** Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process. | Mutato | High | L | Proposed for preview9 |
-| 16 | **Isolation audit.** Test a share of the mutants again under other conditions and report changed verdicts. | Mutato (`--audit-percent`) | Medium | M | Proposed for preview9 |
-| 17 | **MCP server**, so that coding agents start runs and read survivors. | Mutato (`mutato mcp`) | Medium | M | Proposed for preview9 |
+| 15 | **Cheaper test requests.** Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process. | Mutato | High | L | In progress for preview8 |
+| 16 | **Isolation audit.** Test a share of the mutants again under other conditions and report changed verdicts. | Mutato (`--audit-percent`) | Medium | M | Planned for preview9 |
+| 17 | **MCP server**, so that coding agents start runs and read survivors. | Mutato (`mutato mcp`) | Medium | M | Planned for preview10 |
 
 Not worth adopting: a recompile or `dotnet build` per mutant (FrameShift, Walker) is what makes them 10 to 50×
 slower per mutant than schemata; IL-level mutation (Faultify) cannot show the mutant as source and breaks on
