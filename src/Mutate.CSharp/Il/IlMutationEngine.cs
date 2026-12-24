@@ -157,7 +157,6 @@ internal static partial class IlMutationEngine
         using var pdbOut = new MemoryStream();
         module.Write(peOut, new WriterParameters
         {
-            WriteSymbols = true,
             SymbolWriterProvider = new PortablePdbWriterProvider(),
             SymbolStream = pdbOut,
             DeterministicMvid = true,

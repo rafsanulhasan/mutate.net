@@ -207,6 +207,8 @@ public sealed class ArchitectureVariantTests : IDisposable
         (byte[] assembly, byte[]? symbols) = variants!.Create(1, Dll("Symbols"));
 
         Assert.Equal(format is null, symbols is null);
+        using var pe = new System.Reflection.PortableExecutable.PEReader(new MemoryStream(assembly));
+        Assert.Equal(format is null, pe.ReadDebugDirectory().IsEmpty);
         if (symbols is not null)
         {
             using var module = ModuleDefinition.ReadModule(new MemoryStream(assembly), new ReaderParameters { ReadSymbols = true, SymbolReaderProvider = new PortablePdbReaderProvider(), SymbolStream = new MemoryStream(symbols) });

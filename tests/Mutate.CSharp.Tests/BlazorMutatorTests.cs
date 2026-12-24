@@ -161,6 +161,23 @@ public sealed class BlazorMutatorTests
         Assert.Contains(result.Mutants, m => m is { MutatorId: "rel.gt-to-ge", OriginalText: "Count > 9", Location.StartLine: 5 });
     }
 
+    [Theory]
+    [InlineData("@* mutate-disable-next-line *@", true)]
+    [InlineData("@* mutate-disable-next-line rel.*,blazor.*\tlogic.* *@", true)]
+    [InlineData("@* mutate-disable-next-line rel.* blazor.* -- a reason *@", true)]
+    [InlineData("// mutate-disable-next-line blazor.*", true)]
+    [InlineData("@* mutate-disable-next-line rel.*, logic.* *@", false)]
+    [InlineData("@* mutate-disable-next-lines *@", false)]
+    public void A_comment_in_a_razor_file_turns_mutators_off_on_the_next_line(string comment, bool ignored)
+    {
+        CSharpMutationResult result = MutateRazor(MutationFilter.All, Razor.Replace("@* mutate-disable-next-line blazor.* *@", comment, StringComparison.Ordinal));
+
+        Mutant[] next = [.. result.Mutants.Where(m => m.Location.StartLine == 4)];
+        Assert.NotEmpty(next);
+        Assert.All(next, m => Assert.Equal(ignored, m.Status == MutantStatus.Ignored));
+        Assert.All(result.Mutants.Except(next), m => Assert.NotEqual(MutantStatus.Ignored, m.Status));
+    }
+
     [Fact]
     public void A_statement_with_markup_is_described_instead_of_showing_generated_calls()
     {
@@ -278,7 +295,7 @@ public sealed class BlazorMutatorTests
             private void Work() { }
             public Task Other() => InvokeAsync(() => { });
             """);
-        Assert.Equal(["blazor.skip-state-has-changed", "blazor.skip-state-has-changed", "blazor.skip-state-has-changed"], Ids(result));
+        Assert.Equal(["StateHasChanged", "this.StateHasChanged", "() => StateHasChanged()"], result.Mutants.Where(m => m.MutatorId == "blazor.skip-state-has-changed").Select(m => m.OriginalText));
     }
 
     [Fact]

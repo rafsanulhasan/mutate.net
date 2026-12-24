@@ -83,7 +83,7 @@ internal sealed class StatementMutator : IMutator
                 output.Add(new(node, Block(), s_removeYieldBreak.Id, s_removeYieldBreak.Description));
                 break;
 
-            case GotoStatementSyntax when node.IsKind(SyntaxKind.GotoStatement) && KeepsFlowValid(node, model, cancellationToken):
+            case GotoStatementSyntax when KeepsFlowValid(node, model, cancellationToken):
                 output.Add(new(node, Block(), s_removeGoto.Id, s_removeGoto.Description));
                 break;
 

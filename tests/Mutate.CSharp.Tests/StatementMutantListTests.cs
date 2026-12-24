@@ -156,6 +156,13 @@ public sealed class StatementMutantListTests
                 end:
                 Console.Write(a);
             }
+
+            public static int GotoAtTheEnd(int a)
+            {
+                again:
+                if (a++ > 5) return a;
+                goto again;
+            }
         }
         """,
         ["statement.remove-return", "statement.remove-throw", "statement.remove-break", "statement.remove-continue", "statement.remove-yield", "statement.remove-goto", "statement.break", "statement.continue"],

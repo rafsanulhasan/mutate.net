@@ -103,6 +103,17 @@ public sealed class InputsCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task A_save_that_is_stopped_leaves_the_last_one()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        await InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Saved" }, token);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Stopped" }, new CancellationToken(canceled: true)));
+
+        Assert.Equal("Saved", (await InputsCache.TryReadAsync(_project, "", "", token))!.ProjectName);
+    }
+
+    [Fact]
     public async Task What_a_saved_file_leaves_out_is_empty()
     {
         await InputsCache.WriteAsync(_project, new CompilationInputs(), TestContext.Current.CancellationToken);

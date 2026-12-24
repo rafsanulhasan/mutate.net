@@ -160,6 +160,21 @@ public sealed class IlEngineTests
     }
 
     [Fact]
+    public void Types_of_every_namespace_are_mutated()
+    {
+        const string Types = """
+            public static class First { public static int Add(int a, int b) => a + b; }
+            namespace Apple { public static class Second { public static int Add(int a, int b) => a + b; } }
+            namespace MutateNet.Runtime.More { public static class Third { public static int Add(int a, int b) => a + b; } }
+            namespace Zebra { public static class Fourth { public static int Add(int a, int b) => a + b; } }
+            """;
+
+        (IlRewriteResult result, _) = Rewrite(TestCompiler.Compile(Types), [Tree("src/Sample.cs")]);
+
+        Assert.Equal([1, 2, 3, 4], result.Mutants.Where(m => m.MutatorId == "il.arith.add-to-sub").Select(m => m.Location.StartLine));
+    }
+
+    [Fact]
     public void A_cancelled_rewrite_stops() => Assert.Throws<OperationCanceledException>(
         () => Rewrite(TestCompiler.Compile("public class C;"), [], new CancellationToken(canceled: true), generated: false));
 

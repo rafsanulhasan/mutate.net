@@ -27,6 +27,7 @@ public sealed class MutantGeneratorTests
                 (d.TryGetValue(4, out var x4) & a) || F(x4, b), (e?.TryGetValue(5, out var x5) ?? a) || b, (a ? d.TryGetValue(6, out var x6) : b) && b,
                 (a && d.TryGetValue(10, out var x10)) && F(x10, b),
             ];
+            public static bool Both(Dictionary<int, int> d, bool a, bool b) => d.TryGetValue(11, out var x11) && (a || d.TryGetValue(12, out var x12)) && F(x11, b) && F(1, d.TryGetValue(13, out var x13) && F(x13, a));
             public static bool Read(Dictionary<int, int> d, bool a, bool b) { int y = 0; return (a || d.TryGetValue(7, out y)) && F(y, b); }
             public static bool Same(Dictionary<int, int> d, bool a, bool b) { if ((d.TryGetValue(8, out var z) || a) && F(1, b)) { return z > 1; } return a; }
             public static bool Maybe(Dictionary<int, int> d, bool a, bool b) { if ((a || d.TryGetValue(9, out var w)) && b) { return a; } w = 1; return F(w, a) && b; }
@@ -41,6 +42,7 @@ public sealed class MutantGeneratorTests
         logic.or-to-and: (d.TryGetValue(4, out var x4) & a) || F(x4, b) => (d.TryGetValue(4, out var x4) & a) && F(x4, b)
         logic.or-to-and: (e?.TryGetValue(5, out var x5) ?? a) || b => (e?.TryGetValue(5, out var x5) ?? a) && b
         logic.and-to-or: (a ? d.TryGetValue(6, out var x6) : b) && b => (a ? d.TryGetValue(6, out var x6) : b) || b
+        logic.and-to-or: d.TryGetValue(13, out var x13) && F(x13, a) => d.TryGetValue(13, out var x13) || F(x13, a)
         logic.and-to-or: (a || d.TryGetValue(7, out y)) && F(y, b) => (a || d.TryGetValue(7, out y)) || F(y, b)
         logic.or-to-and: a || d.TryGetValue(7, out y) => a && d.TryGetValue(7, out y)
         logic.and-to-or: (d.TryGetValue(8, out var z) || a) && F(1, b) => (d.TryGetValue(8, out var z) || a) || F(1, b)

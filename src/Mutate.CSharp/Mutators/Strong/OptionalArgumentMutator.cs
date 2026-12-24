@@ -30,7 +30,7 @@ internal sealed class OptionalArgumentMutator : IMutator
             _ => null,
         };
 
-        if (list is not { Arguments.Count: > 0 } || ArgumentMapping.HasConditionalBinding(node) || model.GetSymbolInfo(node, cancellationToken).Symbol is not IMethodSymbol method)
+        if (list is not { Arguments.Count: > 0 } || model.GetSymbolInfo(node, cancellationToken).Symbol is not IMethodSymbol method)
         {
             return;
         }

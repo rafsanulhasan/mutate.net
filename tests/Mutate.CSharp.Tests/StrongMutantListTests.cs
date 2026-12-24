@@ -102,6 +102,7 @@ public sealed class StrongMutantListTests
                 NumberFormatInfo.InvariantInfo, NumberFormatInfo.CurrentInfo, DateTimeFormatInfo.InvariantInfo, DateTimeFormatInfo.CurrentInfo,
                 Mine.InvariantCulture, i.CurrentCulture, x.ToString(c), x.ToString("N2", n), x.ToString("N2"), x.ToString(), x.ToString(provider: c, format: "F1"),
                 Mine.Only(c), string.Format(c, "{0}", 1), maybe?.ToString(c) ?? "", s.ToUpper(c), Mine.Params("a", c), double.Parse(s, c), Convert.ToInt32(s, c), Mine.Other(1, c), Mine.Params("a", c, c), Mine.Named(a: 1, c),
+                string.Format(c, "{0}", s?.Length), maybe?.ToString("N1", c)!,
             ];
         }
         """,
@@ -123,6 +124,7 @@ public sealed class StrongMutantListTests
         culture.remove-provider: double.Parse(s, c) => double.Parse(s)
         culture.remove-provider: Convert.ToInt32(s, c) => Convert.ToInt32(s)
         culture.remove-provider: Mine.Named(a: 1, c) => Mine.Named(a: 1)
+        culture.remove-provider: string.Format(c, "{0}", s?.Length) => string.Format("{0}", s?.Length)
         """);
 
     [Fact]
@@ -227,7 +229,7 @@ public sealed class StrongMutantListTests
             [
                 F(1), F(1, 5), F(1, 2), F(1, 5, 6), F(1, 2, 3), F(1, c: 7, b: 8), F(1, b: 2, c: 3), F(1, s: "y"), F(1, s: "x"), F(1, t: token), F(1, t: default), F(1, t: default(CancellationToken)), F(1, m: 2), F(1, m: 1),
                 G(1, 2), G(1, xs), H("a"), H("a", 1), I(1, p), J(n), J(1), J(1, in n), J(1, n), K("a"), K(null), K(s), K(f: false), K(f: true), K(c: 'd'), K(c: 'c'), K(d: 1.5), K(d: 2), K(d: 1e300),
-                L(1, 2), Q(1, 2L), Q(1, 2), R('a'), R('b'), R(1, 2, 3), S(a: 1, 5), O(1, 5), f(1), new Made(1, 5), new Other(5), new Other(1), new Other(1, "z"), new Other(s: "z"), new Other { }, s?.IndexOf('a', 1) ?? 0, new Other(5, "w"),
+                L(1, 2), Q(1, 2L), Q(1, 2), R('a'), R('b'), R(1, 2, 3), S(a: 1, 5), O(1, 5), f(1), new Made(1, 5), new Other(5), new Other(1), new Other(1, "z"), new Other(s: "z"), new Other { }, s?.IndexOf('a', 1) ?? 0, new Other(5, "w"), K(s?.Trim()),
             ];
         }
         """,
@@ -257,6 +259,7 @@ public sealed class StrongMutantListTests
         argument.remove-optional: new Other(1, "z") => new Other(1)
         argument.remove-optional: new Other(s: "z") => new Other()
         argument.remove-optional: new Other(5, "w") => new Other(5)
+        argument.remove-optional: K(s?.Trim()) => K()
         """);
 
     [Fact]

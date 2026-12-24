@@ -238,6 +238,7 @@ public sealed class EquivalentMutantListTests
             public void ForEachPair((int, int)[] a) { foreach ((int i, int j) in a) { if (i > 1) { _n = j; continue; } } }
             public void ForEachNoBlock(int[] a) { foreach (int i in a) if (i > 1) { _n = 1; continue; } }
             public void ContinueNotLast(int[] a) { foreach (int i in a) { if (i > 1) { continue; } _n = i; } }
+            public void PlainlyLast(int a) { while (a-- > 0) { _n = 1; continue; } return; } // not even proposed
             public void ContinueInSwitch(int[] a) { foreach (int i in a) { switch (i) { case 1: _n = 1; continue; } } }
         }
         """,

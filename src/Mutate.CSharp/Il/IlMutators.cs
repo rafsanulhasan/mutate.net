@@ -247,8 +247,6 @@ internal static class IlMutators
                     Func<Instruction[]> build = to == Relation.Eq ? () => [Instruction.Create(OpCodes.Ceq)] : () => [Instruction.Create(OpCodes.Cgt_Un)];
                     candidates.Add(new(id, build, $"{Symbol(from)} null", $"{Symbol(to)} null", $"{Symbol(from)} null → {Symbol(to)} null (IL {original} → {(to == Relation.Eq ? "ceq" : "cgt.un")})"));
                 }
-
-                return;
             }
 
             if (code != Code.Ceq)
@@ -355,13 +353,7 @@ internal static class IlMutators
 
         foreach (ExceptionHandler handler in body.ExceptionHandlers)
         {
-            foreach (Instruction? boundary in (Instruction?[])[handler.TryStart, handler.TryEnd, handler.HandlerStart, handler.HandlerEnd, handler.FilterStart])
-            {
-                if (boundary is not null)
-                {
-                    targets.Add(boundary);
-                }
-            }
+            targets.UnionWith(((Instruction?[])[handler.TryStart, handler.TryEnd, handler.HandlerStart, handler.HandlerEnd, handler.FilterStart]).OfType<Instruction>());
         }
 
         return targets;

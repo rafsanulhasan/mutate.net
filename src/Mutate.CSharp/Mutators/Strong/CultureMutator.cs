@@ -49,7 +49,6 @@ internal sealed class CultureMutator : IMutator
 
         var invocation = (InvocationExpressionSyntax)node;
         if (invocation.ArgumentList.Arguments.Count == 0
-            || ArgumentMapping.HasConditionalBinding(invocation)
             || model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
         {
             return;

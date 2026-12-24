@@ -20,11 +20,4 @@ internal static class ArgumentMapping
 
         return index < method.Parameters.Length ? method.Parameters[index] : null;
     }
-
-    /// <summary>
-    /// True when the node holds a <c>.x</c> or <c>[i]</c> binding of a <c>?.</c> (<c>a?.M(b)</c>): such a node cannot be
-    /// bound speculatively on its own.
-    /// </summary>
-    public static bool HasConditionalBinding(SyntaxNode node) =>
-        node.DescendantNodesAndSelf().Any(n => n is MemberBindingExpressionSyntax or ElementBindingExpressionSyntax);
 }
