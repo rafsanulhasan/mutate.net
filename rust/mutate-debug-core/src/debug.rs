@@ -8,8 +8,6 @@ use std::path::{Component, Path, PathBuf};
 use anyhow::Result;
 use gimli::{AttributeValue, EndianSlice, LittleEndian};
 
-use crate::module::Module;
-
 type Slice<'a> = EndianSlice<'a, LittleEndian>;
 
 /// Instructions from `start` up to `end` (in the code section) come from one place.
@@ -36,17 +34,18 @@ pub struct DebugInfo {
 }
 
 impl DebugInfo {
-    pub fn read(module: &Module) -> Result<Self> {
-        let sections = gimli::DwarfSections::load(|id| Ok::<_, gimli::Error>(Cow::Borrowed(module.custom(id.name()).unwrap_or(&[]))))?;
+    /// Reads the debug sections that `section` gives by name. The linker leaves the lines of functions it dropped, at
+    /// addresses that hold no code: `is_code` tells them apart.
+    pub fn read<'a>(section: impl Fn(&str) -> Cow<'a, [u8]>, is_code: &dyn Fn(u64) -> bool) -> Result<Self> {
+        let sections = gimli::DwarfSections::load(|id| Ok::<_, gimli::Error>(section(id.name())))?;
         let dwarf = sections.borrow(|section| EndianSlice::new(section, LittleEndian));
-        let code_length = module.section(crate::module::CODE).len() as u64;
         let mut info = DebugInfo::default();
         let mut file_ids = HashMap::new();
         let mut units = dwarf.units();
         while let Some(header) = units.next()? {
             let unit = dwarf.unit(header)?;
-            info.read_lines(&dwarf, &unit, code_length, &mut file_ids)?;
-            info.read_functions(&dwarf, &unit, code_length)?;
+            info.read_lines(&dwarf, &unit, is_code, &mut file_ids)?;
+            info.read_functions(&dwarf, &unit, is_code)?;
         }
 
         info.rows.sort_by_key(|r| (r.start, r.end));
@@ -63,7 +62,7 @@ impl DebugInfo {
         &mut self,
         dwarf: &gimli::Dwarf<Slice>,
         unit: &gimli::Unit<Slice>,
-        code_length: u64,
+        is_code: &dyn Fn(u64) -> bool,
         ids: &mut HashMap<PathBuf, u32>,
     ) -> Result<()> {
         let Some(program) = unit.line_program.clone() else { return Ok(()) };
@@ -77,8 +76,7 @@ impl DebugInfo {
             }
 
             if row.end_sequence() {
-                // The linker leaves the lines of functions it dropped, starting at 0 or past the code.
-                if sequence.first().is_some_and(|r| r.start > 0 && r.start < code_length) {
+                if sequence.first().is_some_and(|r| is_code(r.start)) {
                     self.rows.extend(sequence.iter().filter(|r| r.end > r.start));
                 }
 
@@ -122,7 +120,7 @@ impl DebugInfo {
         Ok(())
     }
 
-    fn read_functions(&mut self, dwarf: &gimli::Dwarf<Slice>, unit: &gimli::Unit<Slice>, code_length: u64) -> Result<()> {
+    fn read_functions(&mut self, dwarf: &gimli::Dwarf<Slice>, unit: &gimli::Unit<Slice>, is_code: &dyn Fn(u64) -> bool) -> Result<()> {
         let mut entries = unit.entries();
         while let Some(entry) = entries.next_dfs()? {
             if entry.tag() != gimli::DW_TAG_subprogram {
@@ -130,7 +128,7 @@ impl DebugInfo {
             }
 
             let Some(AttributeValue::Addr(start)) = entry.attr_value(gimli::DW_AT_low_pc) else { continue };
-            if start == 0 || start >= code_length {
+            if !is_code(start) {
                 continue;
             }
 

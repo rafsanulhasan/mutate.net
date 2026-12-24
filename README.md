@@ -21,6 +21,7 @@ which share one engine on tree-sitter. All of them sit behind the same language-
 > Experimental: Java projects (Maven or Gradle, with JUnit or TestNG) run on warm JVMs, C and C++ projects (CMake) run the test programs CTest
 > lists, and PHP projects run on warm PHPUnit workers: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
+> So are test programs in machine code (Rust, C, C++, Go; Linux x64, experimental), with [`--native`](docs/native.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
@@ -142,6 +143,14 @@ For Rust, C or C++ compiled to WebAssembly (nothing but the module, with debug i
 cd samples/Calculator/rust
 cargo test --no-run --target wasm32-wasip1
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --wasm "target/wasm32-wasip1/**/*.wasm"
+```
+
+For a compiled test program in machine code (Linux x64, with debug information; see [docs/native.md](docs/native.md)):
+
+```sh
+cd samples/Calculator/rust
+cargo test --no-run
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --native "target/debug/build/calculator/**/*-*"
 ```
 
 For Go (Go 1.24 or later):
@@ -419,7 +428,8 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
 }
 ```
 
-`"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources.
+`"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources, and
+`"native": ["target/debug/build/shop/**/shop-*"]` compiled programs.
 
 For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
@@ -484,7 +494,8 @@ dotnet mutate run --reporter json,html,dashboard --dashboard-url https://mutate.
 ```
 
 From preview 8 on you can also add a project by its folder or git address (GitHub, GitLab, Bitbucket or your own server), let the
-dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`.
+dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`. Set a read key
+and it asks for [a sign-in](docs/dashboard.md#ask-for-a-sign-in) before it shows anything.
 
 Hosting it, configuration, API keys and the API are in [docs/dashboard.md](docs/dashboard.md).
 
@@ -598,6 +609,7 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | C and C++ | 51 | experimental |
 | PHP | 65 | experimental |
 | WebAssembly | 26 | for compiled modules (`--wasm`) |
+| Machine code | 26 | for compiled programs (`--native`) |
 
 ### Common Mutators
 
@@ -634,7 +646,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Initializers | `new T { A = 1 }` → `new T { }`, `new List<int> { 1, 2 }` → `new List<int> { }`, `[1, 2]` → `[]`, `[]` → `[default]` |
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
-| Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
+| Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below); [how to kill them](docs/configure-await.md) |
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 | Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
@@ -713,7 +725,9 @@ check the signature.
 
 #### ConfigureAwait
 
-`ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that no test can kill reliably: resuming on the
+**[How to kill ConfigureAwait mutants](docs/configure-await.md)** has xUnit tests that do it, and the evidence that they work.
+
+`ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that ordinary tests don't notice: resuming on the
 caller's context only matters when a SynchronizationContext is present, and only when the task is still running
 at the await. mutate.net's `async.configure-await-capture` mutant instead behaves as the code would for the caller
 `ConfigureAwait(false)` protects, one that blocks on a single-threaded context while the task runs: the await
@@ -856,8 +870,10 @@ Experimental. The four share one engine and one core set (`dotnet mutate list-mu
 | `src/Mutate.Cpp` | C and C++ language module and test runner: builds a mutated copy with CMake and runs the test programs CTest lists |
 | `src/Mutate.Php` | PHP language module and test runner: mutates a copy and runs PHPUnit workers that fork for each mutant |
 | `rust/mutate-tree-core` | The engine for Java, C, C++ and PHP (tree-sitter); shipped as `tree/native/<rid>/` |
-| `src/Mutate.Wasm` | WebAssembly module and test runner, for `--wasm` |
+| `src/Mutate.Compiled` | Module and test runner for compiled code, for `--wasm` and `--native` |
 | `rust/mutate-wasm-core` | The WebAssembly engine: finds mutants through the debug information, writes them into the module and runs its tests in wasmtime; shipped as `wasm/native/<rid>/` |
+| `rust/mutate-native-core` | The machine code engine: finds mutants through the debug information and runs the tests with the instructions changed in memory; shipped as `native/native/<rid>/` |
+| `rust/mutate-debug-core` | What both engines share: reads the debug information and the operators of the source |
 | `src/Mutate.FSharp` | F# language module: reads the project's fsc command line from MSBuild, finds mutants with FSharp.Compiler.Service, places schemata and compiles them with fsc; tests run on `Mutate.Mtp` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
@@ -1148,7 +1164,8 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and machine code; a sign-in to read the dashboard. See
+  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
+  (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of
   real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.

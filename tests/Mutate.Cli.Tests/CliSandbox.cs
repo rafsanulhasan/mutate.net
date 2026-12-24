@@ -49,7 +49,7 @@ internal sealed partial class CliSandbox : IDisposable
             Java = () => throw new InvalidOperationException("No Java here."),
             Cpp = () => throw new InvalidOperationException("No CMake here."),
             Php = () => throw new InvalidOperationException("No PHP here."),
-            Wasm = () => throw new InvalidOperationException("No WebAssembly engine here."),
+            Compiled = kind => throw new InvalidOperationException($"No {kind.Title} engine here."),
             DotnetRunner = options =>
             {
                 RunnerOptions.Enqueue(options);
@@ -60,7 +60,7 @@ internal sealed partial class CliSandbox : IDisposable
             RustRunner = _ => Runner,
             GoRunner = _ => Runner,
             PythonRunner = _ => Runner,
-            WasmRunner = _ => Runner,
+            CompiledRunner = _ => Runner,
             Http = () => throw new InvalidOperationException("No upload was expected."),
             Suggester = _ => throw new InvalidOperationException("No model was expected."),
         };

@@ -1,0 +1,88 @@
+# Mutating machine code
+
+> Experimental, and for now only on Linux with x64.
+
+`--native` mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
+of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied. Each mutant is shown at its line in the
+source:
+
+```sh
+CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false cargo test --no-run
+dotnet mutate --native "target/debug/build/shop/**/shop-*"
+```
+
+Use it when you want to test what the compiler made, when a project's build is too special for mutate.net to run, or for C and C++. For Rust
+and Go, mutating the source finds more kinds of mutants: see [what it cannot do](#what-it-cannot-do).
+
+## What a program needs
+
+- **Debug information.** It says which line an instruction comes from. `cargo test` and `go test -c` have it by default; give clang and gcc
+  `-g`, and do not strip the program. Without it the run stops and says so.
+- **Its tests**, run in one of these ways:
+
+| Tests | Counted as | How to build |
+| --- | --- | --- |
+| Rust | one test for each `#[test]` | `cargo test --no-run`. Set `CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false`: otherwise a mutated sum can panic where a release build would go on |
+| Go | one test for each `Test...` function | `go test -c -o shop.test ./shop` |
+| C++ with GoogleTest | one test for each case | with `-g` |
+| Any other program | one test, which passes when it exits with 0 | with `-g` |
+
+Every test runs in a process of its own, in the folder of `--project` or in the current folder. The sources are looked up there too. Tests run
+at the same time: when yours write to the same file or port, use `--concurrency 1 --max-concurrency 1`.
+
+A glob takes the newest build of each program, since cargo keeps older ones beside it, and skips files that are no programs. In
+`mutate.json`:
+
+```json
+{
+  "project": ".",
+  "native": ["target/debug/build/shop/**/shop-*"]
+}
+```
+
+A program that was built in another folder, for example in a container, needs relative paths in its debug information: add
+`-ffile-prefix-map=$PWD=.` to the compiler's options.
+
+## Build without optimization
+
+An optimizer merges comparisons, unrolls loops and removes code, so fewer mutants are left, and one of them can stand for more, or for
+something else, than the operator it is shown at. Unoptimized builds (`-O0`, cargo's test profile) are the ones to use. Release builds work,
+but read their survivors with care: each has the instruction before and after in its description.
+
+## The mutants
+
+There are 26 mutators, all with ids that start with `native.`; `dotnet mutate list-mutators --language native` and
+[mutators.md](mutators.md#machine-code) list them. As with [WebAssembly](wasm.md#the-mutants), an instruction becomes a mutant only when it
+comes from a file of the project that is not a test, and the source has a matching operator at that place. In the Rust Bank sample that
+leaves about 1,000 of 19,585 instructions.
+
+### What it cannot do
+
+Every change has to fit into the bytes of the instruction it replaces:
+
+- `*` on whole numbers becomes `+`, not `/`, and `%` has no mutant.
+- A number grows only where the instruction has room for it. Floating-point numbers do not change.
+- Lines of assembly files (`.s`, `.S`, `.asm`) have no mutants here, only the C, C++, Rust or Go around them.
+- Calls are removed only when the function returns nothing.
+- When an operator was compiled to several instructions and one of them cannot change, there is no mutant.
+
+There is no [hit limit](loop-detection.md): counting would need more code in the program. An endless loop ends at the time limit, which takes
+longer. `--loop-detection` changes nothing here.
+
+## Speed
+
+Measured on 4 cores (Linux) with the [samples](../samples/README.md), without the time to build the tests:
+
+| Sample | Mutants tested | Time |
+| --- | ---: | ---: |
+| Rust Calculator, debug build | 155 | 6.0 s |
+| Rust Bank, debug build | 597 | 21 s |
+
+Most of the Calculator's time is two endless loops that wait for the time limit. The [WebAssembly run](wasm.md#speed) of the same Calculator
+has 155 mutants in common with this one. 152 of them get the same verdict; the other three are endless loops, which the hit limit
+stops there.
+
+## Security settings
+
+mutate.net starts the program under `ptrace`, as a debugger does. Docker allows that by default since Linux 4.8. Where it is forbidden, the
+run stops with an error. Mutated code can do anything the program could do to your files, so run it where you would run the tests.

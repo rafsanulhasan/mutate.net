@@ -20,6 +20,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   run executes the project's code. See [docs/dashboard.md](docs/dashboard.md#add-projects).
 - `--dashboard-live` (`"dashboard": { "live": true }`, or `MUTATE_DASHBOARD_LIVE=1`) shows a run on the dashboard while it goes on, over
   WebSocket or plain HTTP (`--dashboard-live-transport`). See [docs/dashboard.md](docs/dashboard.md#watch-a-run-live).
+- The dashboard can ask for a sign-in before it shows anything, live runs and the API included: set `Dashboard:ReadKeys`. Without a read key,
+  reading stays open as before, and the log says so. `Dashboard:PublicBadges` keeps badges in READMEs working. See
+  [docs/dashboard.md](docs/dashboard.md#ask-for-a-sign-in).
 - Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finishes first on five of six
   runs, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
@@ -31,6 +34,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
   them in a built-in runtime. The mutants (26 `wasm.*` mutators) are shown at their place in the source. The standalone installers have it
   as the part `wasm`. See [docs/wasm.md](docs/wasm.md).
+- `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux x64 for now: Rust, Go, C++ with GoogleTest, or any
+  program that exits with 0 when it passes. The instructions change in memory, so nothing is compiled or copied (26 `native.*` mutators). In
+  the standalone installers it is the part `native`. Experimental. See [docs/native.md](docs/native.md).
+- Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
+  too, and what a kill does not prove. The Bank sample has such a test.
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
 
 ### Changed

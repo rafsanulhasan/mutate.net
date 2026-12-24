@@ -74,7 +74,7 @@ and why. `dotnet mutate list-mutators --language fsharp` prints them too.
 | Options | `defaultArg a b` and `Option.defaultValue b a` → the value or the default alone |
 | Literals and strings | `true` ↔ `false`, `"text"` ↔ `""`, `$"..."` → `""`, a number → `0` and `0` → `1` in its own type, `ToUpper` ↔ `ToLower`, `Trim()` → `""`, `String.IsNullOrEmpty` checks, ... |
 | Math and regex | `floor` ↔ `ceil`, `min` ↔ `max`, `sin` → `cos`, ... and their `Math` and `MathF` methods; the patterns of `Regex` calls (the same engine as C#) |
-| Async | `ConfigureAwait(false)` and `ConfigureAwait(true)` on tasks and value tasks, on by default, as for C# |
+| Async | `ConfigureAwait(false)` and `ConfigureAwait(true)` on tasks and value tasks, on by default, as for C# ([how to kill them](configure-await.md)) |
 | Strong profile | the rest of the relational matrix, match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, `StringComparison`, optional arguments, exception types |
 
 Profiles and levels (`--mutator-profile`, `--mutation-level`) work as for C#; see

@@ -466,7 +466,7 @@ public sealed class ProjectRunTests : IDisposable
         new Rust.RustRunFailedException("cargo died"),
         new Go.GoRunFailedException("go died"),
         new Python.PythonRunFailedException("python died"),
-        new Wasm.WasmRunFailedException("wasm died"),
+        new Compiled.CompiledRunFailedException("wasm died"),
     ];
 
     [Theory]

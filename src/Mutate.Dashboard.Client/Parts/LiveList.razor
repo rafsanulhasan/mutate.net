@@ -10,7 +10,7 @@
     [Parameter, EditorRequired] public IReadOnlyList<LiveRunView> Runs { get; set; } = [];
     [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
 
-    /// <summary>The runs with one of them replaced or put in front.</summary>
+    /// <summary>The runs with one of them replaced, unless the news is older, or put in front.</summary>
     public static IReadOnlyList<LiveRunView> With(IReadOnlyList<LiveRunView> runs, LiveRunView news) =>
-        runs.Any(r => r.Run.Id == news.Run.Id) ? [.. runs.Select(r => r.Run.Id == news.Run.Id ? news : r)] : [news, .. runs];
+        runs.Any(r => r.Run.Id == news.Run.Id) ? [.. runs.Select(r => r.Run.Id == news.Run.Id && news.ChangedAt >= r.ChangedAt ? news : r)] : [news, .. runs];
 }

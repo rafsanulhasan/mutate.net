@@ -4,5 +4,15 @@
 <header class="top">
     <a href="" class="brand">mutate.net dashboard</a>
     <nav><NavLink href="" Match="NavLinkMatch.All">Projects</NavLink> <NavLink href="live">Live runs</NavLink> <NavLink href="add">Add a project</NavLink></nav>
+    @if (SignedIn)
+    {
+        <form method="post" action="sign-out"><button type="submit">Sign out</button></form>
+    }
 </header>
 <main data-renderer="@RendererInfo.Name">@Body</main>
+
+@code {
+    /// <summary>Whether the person signed in, and so can sign out.</summary>
+    [CascadingParameter(Name = nameof(SignedIn))]
+    public bool SignedIn { get; set; }
+}

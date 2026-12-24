@@ -1,0 +1,60 @@
+using MutateNet.Core;
+
+namespace MutateNet.Compiled;
+
+/// <summary>A kind of compiled code, with the engine that mutates it. Both engines take the same requests.</summary>
+public sealed class CompiledKind
+{
+    private CompiledKind(string component, string title, string file, Func<string, bool> isProgram)
+    {
+        Component = component;
+        Title = title;
+        File = file;
+        IsProgram = isProgram;
+        EngineName = $"mutate-{component}-core";
+        EngineVariable = $"MUTATE_{component.ToUpperInvariant()}_CORE";
+    }
+
+    /// <summary>WebAssembly modules. The engine holds the runtime too, so a run needs nothing else.</summary>
+    public static CompiledKind Wasm { get; } = new("wasm", "WebAssembly", "WebAssembly module", path => path.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Programs in machine code. The engine changes them in memory while it starts them.</summary>
+    public static CompiledKind Native { get; } = new("native", "machine code", "Program", IsNativeProgram);
+
+    /// <summary>Every kind.</summary>
+    public static IReadOnlyList<CompiledKind> All { get; } = [Wasm, Native];
+
+    /// <summary>The component and language, and the first part of its mutators' ids: <c>wasm</c> or <c>native</c>.</summary>
+    public string Component { get; }
+
+    /// <summary>The command-line option that names the files.</summary>
+    public string Option => "--" + Component;
+
+    /// <summary>What it is called in a sentence.</summary>
+    public string Title { get; }
+
+    /// <summary>What one of its files is called.</summary>
+    public string File { get; }
+
+    /// <summary>The engine's file name, without <c>.exe</c>.</summary>
+    public string EngineName { get; }
+
+    /// <summary>The environment variable that names an engine to use instead of the one shipped with the tool.</summary>
+    public string EngineVariable { get; }
+
+    /// <summary>Whether a file a glob found is one of this kind.</summary>
+    internal Func<string, bool> IsProgram { get; }
+
+    /// <summary>An executable ELF file: a build folder also holds libraries and object files.</summary>
+    private static bool IsNativeProgram(string path)
+    {
+        if (Path.GetExtension(path) is ".so" or ".o" || (!OperatingSystem.IsWindows() && (System.IO.File.GetUnixFileMode(path) & UnixFileMode.UserExecute) == 0))
+        {
+            return false;
+        }
+
+        using FileStream file = System.IO.File.OpenRead(path);
+        Span<byte> start = stackalloc byte[4];
+        return file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && start.SequenceEqual("\u007fELF"u8);
+    }
+}

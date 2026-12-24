@@ -95,13 +95,15 @@ public sealed partial class MutatorDocumentTests
         Assert.Contains($"| {name} | {all.Count} | {s_common.Length} |", await File.ReadAllTextAsync(s_document, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task The_document_lists_every_webassembly_mutator()
+    [Theory]
+    [InlineData("wasm", "WebAssembly")]
+    [InlineData("native", "Machine code")]
+    public async Task The_document_lists_every_mutator_of_compiled_code(string language, string name)
     {
-        IReadOnlyList<Listed> all = await ListAsync("wasm");
+        IReadOnlyList<Listed> all = await ListAsync(language);
 
-        await CheckAsync("wasm", Table(all, profiles: false));
-        Assert.Contains($"| WebAssembly | {all.Count} | - |", await File.ReadAllTextAsync(s_document, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        await CheckAsync(language, Table(all, profiles: false));
+        Assert.Contains($"| {name} | {all.Count} | - |", await File.ReadAllTextAsync(s_document, TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Fact]

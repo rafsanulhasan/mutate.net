@@ -5,6 +5,9 @@ namespace MutateNet.Dashboard;
 /// <summary>Addresses of the dashboard's pages, relative to its own, and how the pages write times.</summary>
 public static class Links
 {
+    /// <summary>The sign-in page, which goes on to a page of the dashboard, given with its path from the host.</summary>
+    public static string SignIn(string returnTo) => "sign-in?return=" + Uri.EscapeDataString(returnTo);
+
     /// <summary>A project's page.</summary>
     public static string Project(string project) => "projects/" + ReportPath.Encode(project);
 

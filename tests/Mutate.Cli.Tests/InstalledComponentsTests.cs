@@ -105,6 +105,7 @@ public sealed class InstalledComponentsTests : IDisposable
     [InlineData("cpp", "C and C++ support")]
     [InlineData("php", "PHP support")]
     [InlineData("wasm", "WebAssembly support")]
+    [InlineData("native", "machine code support")]
     [InlineData("reporter-html", "HTML reporter")]
     [InlineData("reporter-markdown", "Markdown reporter")]
     [InlineData("reporter-pdf", "PDF reporter")]
@@ -215,6 +216,7 @@ public sealed class InstalledComponentsTests : IDisposable
     [InlineData("php", "php")]
     [InlineData("wasm", "wasm")]
     [InlineData("WebAssembly", "wasm")]
+    [InlineData("native", "native")]
     [InlineData("cobol", null)]
     public void A_language_name_decides_the_component(string? language, string? component)
     {
