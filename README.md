@@ -1107,12 +1107,14 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
-  projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato.
-  Mutating bytecode or assembly in every language is being assessed first. See
+  projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
+  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and machine code; a sign-in to read the dashboard. See
   [the milestone](docs/milestones/README.md#preview-8).
-- **1.0.0-preview9** (proposed, not approved yet): no stale verdicts, `--audit` and hand-edit tests for every language, a
-  list of real .NET projects that work, faster Vitest runs, SARIF and GitLab reports, editor support through the
-  Mutation Server Protocol, an MCP server and `.runsettings`. See [the milestone](docs/milestones/README.md#preview-9).
+- **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of
+  real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.
+  See [the milestone](docs/milestones/README.md#preview-9).
+- **1.0.0-preview10** (planned): a public beta for feedback, with SARIF and GitLab reports and an MCP server. Then a release candidate and
+  1.0.0. See [the milestone](docs/milestones/README.md#preview-10).
 - **Also open:** publish the standalone packages; test on macOS.
 
 ## Releases
