@@ -85,6 +85,7 @@ internal static partial class DashboardApp
         options = options with { ProjectData = Path.Combine(builder.Environment.ContentRootPath, options.ProjectData.Length > 0 ? options.ProjectData : Path.Combine(data, "projects")) };
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(keys);
+        builder.Services.AddReadAccess(keys);
         builder.Services.AddSingleton<IReportStore>(new SqliteReportStore(database));
         builder.Services.AddSingleton(new ProjectStore(database));
         builder.Services.AddSingleton<ReportQueries>();
@@ -117,15 +118,26 @@ internal static partial class DashboardApp
         }
 
         LogDatabase(app.Logger, database);
+        if (!keys.ReadingNeedsKey)
+        {
+            LogOpen(app.Logger);
+        }
+
         Map(app);
         return app;
     }
 
     private static void Map(WebApplication app)
     {
-        app.MapGet("/health", () => Results.Json(new HealthResult("ok", Version), DashboardJsonContext.Default.HealthResult));
+        // Everything needs read access, also what is added later, unless it says that it does not.
+        app.UseAuthentication();
+        app.UseAuthorization();
+        app.MapSignIn();
 
-        app.MapPut("/api/reports/{**path}", UploadAsync);
+        app.MapGet("/health", () => Results.Json(new HealthResult("ok", Version), DashboardJsonContext.Default.HealthResult)).AllowAnonymous();
+
+        // Checks its own key, which may be one that cannot read.
+        app.MapPut("/api/reports/{**path}", UploadAsync).AllowAnonymous();
         app.MapGet("/api/reports/{**path}", async (HttpContext context, ReportQueries queries, CancellationToken cancellationToken) =>
         {
             if (!TryReportPath(context, "/api/reports/", out ReportPath path, out string? module, out IResult? problem))
@@ -159,7 +171,7 @@ internal static partial class DashboardApp
                 ? Results.Json(await store.ListVersionsAsync(project, cancellationToken).ConfigureAwait(false), DashboardJsonContext.Default.IReadOnlyListVersionSummary)
                 : Error(StatusCodes.Status400BadRequest, "Give a project: /api/versions/<project>."));
 
-        app.MapGet("/api/badges/{**path}", async (HttpContext context, ReportQueries queries, DashboardOptions options, CancellationToken cancellationToken) =>
+        RouteHandlerBuilder badges = app.MapGet("/api/badges/{**path}", async (HttpContext context, ReportQueries queries, DashboardOptions options, CancellationToken cancellationToken) =>
         {
             double? score = null;
             if (ReportPath.TryParse(RawRest(context, "/api/badges/"), out ReportPath path))
@@ -173,6 +185,10 @@ internal static partial class DashboardApp
             context.Response.Headers.CacheControl = "no-cache, max-age=0";
             return Results.Text(Badge.Svg(score, options.HighThreshold, options.LowThreshold), "image/svg+xml", Encoding.UTF8);
         });
+        if (app.Services.GetRequiredService<DashboardOptions>().PublicBadges)
+        {
+            badges.AllowAnonymous();
+        }
 
         // The report itself, as the tool writes it; its page shows it in a frame.
         app.MapGet("/report-html/{**path}", async (HttpContext context, ReportQueries queries, CancellationToken cancellationToken) =>
@@ -229,14 +245,14 @@ internal static partial class DashboardApp
             Results.Json(await data.ProjectAsync(project, version).ConfigureAwait(false), PagesJsonContext.Default.ProjectData));
         pages.MapGet("/report", async (string project, string version, string? module, ServerDashboardData data) =>
             Results.Json(await data.ReportAsync(project, version, module).ConfigureAwait(false), PagesJsonContext.Default.ReportData!));
-        app.MapHub<LiveHub>("/" + LiveRun.HubPath);
+        app.MapHub<LiveHub>("/" + LiveRun.HubPath, o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization(ReadAccess.HubPolicy);
     }
 
     private static void MapPages(WebApplication app)
     {
         app.UseStatusCodePagesWithReExecute("/not-found");
         app.UseAntiforgery();
-        app.MapStaticAssets();
+        app.MapStaticAssets().AllowAnonymous();
         app.MapRazorComponents<Components.App>()
             .AddInteractiveServerRenderMode()
             .AddInteractiveWebAssemblyRenderMode()
@@ -375,7 +391,7 @@ internal static partial class DashboardApp
         return at < 0 ? "" : raw[(at + prefix.Length)..];
     }
 
-    private static IResult Error(int status, string message) =>
+    internal static IResult Error(int status, string message) =>
         Results.Json(new ApiError(message), DashboardJsonContext.Default.ApiError, statusCode: status);
 
     private static string? NullIfEmpty(string? value) => value == "" ? null : value;
@@ -385,6 +401,9 @@ internal static partial class DashboardApp
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Reports are stored in {Database}")]
     private static partial void LogDatabase(ILogger logger, string database);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Reading needs no key: whoever can reach this dashboard can read all of it. Set Dashboard:ReadKeys to ask for one.")]
+    private static partial void LogOpen(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Stored a report for {Project} {Version} {Module}: score {Score}")]
     private static partial void LogStored(ILogger logger, string project, string version, string module, double? score);

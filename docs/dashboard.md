@@ -12,11 +12,12 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 - **Add projects:** [point it at a folder or a git repository](#add-projects), on GitHub, GitLab, Bitbucket or your own
   server, and it shows the reports it finds there. It can also [run the mutation tests itself](#run-mutation-tests-from-the-dashboard),
   which is off until you turn it on.
+- **Keep it private:** with a read key set, it asks for [a sign-in](#ask-for-a-sign-in) before it shows anything.
 - **Watch live:** `--dashboard-live` shows a run [while it goes on](#watch-a-run-live).
 
-> **Anyone who can open the dashboard can read everything on it.** Keys protect uploads and changes, not reading: every report with its source
-> code, folder paths, run arguments, the output of runs and live runs are open to whoever reaches its address. Keep it on a private
-> network or behind your own sign-in.
+> **Until you set a read key, anyone who can open the dashboard can read everything on it:** every report with its source code, folder paths,
+> run arguments, the output of runs and live runs. [Set one](#ask-for-a-sign-in) before others can reach its address. The other keys protect uploads
+> and changes only.
 
 ## Run it
 
@@ -182,7 +183,7 @@ Reports go to `src/Mutate.Dashboard/data/dashboard.db` unless `Dashboard__Databa
 ### Behind a reverse proxy
 
 Behind a reverse proxy that terminates TLS, set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` so the links the
-dashboard writes (the upload answer, the badge snippet) use the public `https://` address.
+dashboard writes (the upload answer, the badge snippet) use the public `https://` address, and browsers send the sign-in cookie over HTTPS only.
 
 The pages are Blazor components in the "auto" render mode: a first visit works over a connection to the server, and once the
 browser has downloaded them they run in it, as WebAssembly. Let WebSockets through for `/_blazor` and `/hubs/live`; without them both
@@ -203,6 +204,8 @@ underscores for each level), which win over both.
 | `Thresholds:Low` | `60` | A score below this is bad: red. Between the two: orange. |
 | `MaxReportBytes` | `52428800` | The largest upload accepted (50 MB). |
 | `AdminKeys` | none | Keys that may add, check, run and remove projects. Without any, the `ApiKeys` may; a project's key never may. |
+| `ReadKeys` | none | Keys that may only read. Once there is one, [reading needs a sign-in](#ask-for-a-sign-in). |
+| `PublicBadges` | `false` | Whether badges need no key when reading does. |
 | `Projects:Folders` | none | The folders that added folders must be in. Without any, every folder the dashboard can read. |
 | `Projects:Data` | `projects` beside the database | Where it keeps the copies of repositories and the output of its runs. |
 | `Projects:CheckMinutes` | `15` | How often it looks at added projects again. `0`: only at the start and when you ask. |
@@ -224,9 +227,8 @@ underscores for each level), which win over both.
 
 ### API keys
 
-Uploads need a key in the `X-Api-Key` header; reading (pages, reports, badges) needs none, so put the dashboard on
-a private network or behind your own sign-in if the reports must not be public. With no key configured the
-dashboard accepts no uploads at all, and says so in its log at start-up.
+Uploads need a key in the `X-Api-Key` header. With no key configured the dashboard accepts no uploads at all, and says so
+in its log at start-up. Reading needs a key [once you set a read key](#ask-for-a-sign-in).
 
 Keys are never kept in memory as given: each is hashed with SHA-256 at start-up and an upload's key is hashed and
 compared with every configured hash in constant time. To keep the key itself out of configuration too, configure
@@ -237,6 +239,36 @@ mutate-dashboard hash-key <key>      # or: printf %s '<key>' | sha256sum
 ```
 
 A global key works for every project; a project key only for its project (compared without regard to case).
+
+### Ask for a sign-in
+
+Set at least one read key, and the dashboard asks for a key before it shows anything:
+
+```bash
+export Dashboard__ReadKeys="$(openssl rand -hex 24)"   # or "ReadKeys": ["sha256:..."] in the settings file
+```
+
+| Key | Read | Upload and send live runs | Add, run and remove projects |
+| --- | --- | --- | --- |
+| `ReadKeys` | Everything | No | No |
+| `ApiKeys` | Everything | Every project | Only when there are no `AdminKeys` |
+| `ProjectApiKeys` | Nothing | Its project | No |
+| `AdminKeys` | Everything | No | Yes |
+
+- **In a browser,** every page first opens the sign-in page and goes on to the page you wanted after it. The browser stays signed in for up to
+  14 days between visits; **Sign out** at the top ends that.
+- **Programs** send the key with each request, in the `X-Api-Key` header. Without one the answer is `401`.
+- **Runs of mutate.net** go on as before with their upload key.
+- **Badges** need a key too, so they no longer load in a README. Set `PublicBadges` to `true` to show them to everyone: a badge
+  tells the score of a project whose name and branch one knows, and nothing else.
+- **Open without a key** are only `/health`, the sign-in page and the pages' own program and styles, which hold no data.
+
+Everybody shares the keys you give out; there are no accounts. Take a key out of the settings and restart the dashboard, and everyone who signed in
+with it is signed out. Signing out ends the sign-in of that browser; a page that is open in another tab can go on until it is closed or loaded
+again. There is no limit on wrong tries, so use long random keys, and serve the dashboard over HTTPS when others reach it: the key and
+the sign-in cookie are readable on the way otherwise. For accounts or single sign-on, put a reverse proxy that does it in front.
+
+An empty value is no key: `Dashboard__ReadKeys=""` leaves reading open. The log says at each start when it is.
 
 ## Add projects
 
@@ -255,7 +287,7 @@ A report in the project's folder belongs to the whole project; one in a folder b
 module `services/Web`. `node_modules`, `bin`, `obj` and the like are skipped. Most repositories do not commit their reports: for those,
 upload from CI, or let the dashboard run the tests.
 
-The dashboard needs `git` on its `PATH` for repositories. Pages are readable without a key, so **anyone who can open the dashboard sees
+The dashboard needs `git` on its `PATH` for repositories. **Whoever can read the dashboard sees
 the source, the folder paths, the run arguments and the output of the last run** of every project on it.
 
 ### Private repositories
@@ -317,8 +349,8 @@ The run never waits for the dashboard. When the dashboard cannot be reached, mut
 sends what is missing; the exit code does not change. At most four updates a second are sent. At the end of the run it waits up to 5 seconds
 for the last ones.
 
-Live runs are kept in memory, not in the database: after a restart of the dashboard only the uploaded reports are left. Like the other
-pages, they are readable without a key; sending needs the upload key of the project.
+Live runs are kept in memory, not in the database: after a restart of the dashboard only the uploaded reports are left. Whoever
+can read the dashboard can watch them; sending needs the upload key of the project.
 
 ## Upload reports
 
@@ -393,7 +425,7 @@ report of every module; `?module=<name>` picks one.
 The badge shows the latest score of the version, one decimal, green at or above the high threshold, orange between
 the thresholds, red below the low one, and grey "unknown" when there is no report. It is served with
 `Cache-Control: no-cache` so GitHub's image proxy picks up new scores. Each project's page shows the snippet for the
-selected branch, ready to copy.
+selected branch, ready to copy. When [reading needs a sign-in](#ask-for-a-sign-in), badges do too unless `PublicBadges` is on.
 
 ## API
 
@@ -401,6 +433,8 @@ Projects and versions may contain slashes. In a URL either encode each as one pa
 (`github.com%2Facme%2Fpayments/feature%2Flogin`, what the reporter sends), or, for a `host/owner/repo` project, write
 it out: the first three segments are the project and the rest is the version
 (`github.com/acme/payments/feature/login`). A project without a dot in its first segment is one segment.
+
+When [reading needs a sign-in](#ask-for-a-sign-in), every `GET` except `/health` needs a key that may read in `X-Api-Key`, and answers `401` without one.
 
 | Method and path | What it does |
 | --- | --- |

@@ -23,11 +23,14 @@ internal sealed class ListeningDashboard(params FakeAnswer[] answers) : IAsyncDi
     /// <summary>What it starts to run mutation tests.</summary>
     public FakeCommand Mutate { get; } = new(answers);
 
+    /// <summary>More settings, for the next start.</summary>
+    public Dictionary<string, string?> Settings { get; } = [];
+
     public ValueTask StartAsync() => StartAsync("http://127.0.0.1:0", null);
 
     /// <summary>Stops it and starts it again at its address.</summary>
     /// <param name="beforeStart">Prepares the new one before it listens.</param>
-    public async ValueTask RestartAsync(Action<IServiceProvider> beforeStart)
+    public async ValueTask RestartAsync(Action<IServiceProvider>? beforeStart = null)
     {
         string address = Address;
         await _app.StopAsync();
@@ -45,6 +48,7 @@ internal sealed class ListeningDashboard(params FakeAnswer[] answers) : IAsyncDi
             ["Dashboard:Runs:Enabled"] = "true",
             ["Dashboard:Runs:Command"] = Mutate.FilePath,
         });
+        builder.Configuration.AddInMemoryCollection(Settings);
         builder.Logging.ClearProviders();
         _app = await DashboardApp.BuildAsync(builder);
         beforeStart?.Invoke(_app.Services);

@@ -84,8 +84,12 @@
 
     protected override Task OnNewsAsync(LiveRunNews news)
     {
-        _view = news.View;
-        Add(news.Results);
+        if (_view is null || news.View.ChangedAt >= _view.ChangedAt)
+        {
+            _view = news.View;
+            Add(news.Results);
+        }
+
         return Task.CompletedTask;
     }
 

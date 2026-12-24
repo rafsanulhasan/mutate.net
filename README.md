@@ -473,7 +473,8 @@ dotnet mutate run --reporter json,html,dashboard --dashboard-url https://mutate.
 ```
 
 From preview 8 on you can also add a project by its folder or git address (GitHub, GitLab, Bitbucket or your own server), let the
-dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`.
+dashboard run its mutation tests (off until you turn it on), and watch any run live with `--dashboard-live`. Set a read key
+and it asks for [a sign-in](docs/dashboard.md#ask-for-a-sign-in) before it shows anything.
 
 Hosting it, configuration, API keys and the API are in [docs/dashboard.md](docs/dashboard.md).
 

@@ -11,6 +11,8 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
     private IAsyncDisposable? _watch;
     private string? _watched;
     private bool _open;
+    private readonly Queue<LiveRunNews> _held = [];
+    private int _loading;
 
     /// <summary>The data's source.</summary>
     [Inject]
@@ -31,7 +33,7 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
     /// <summary>The address below the dashboard's own.</summary>
     protected string Address => Navigation.ToBaseRelativePath(Navigation.Uri);
 
-    /// <summary>Reads the data.</summary>
+    /// <summary>Reads the data. Call <see cref="LoadLatestAsync"/> to have it done.</summary>
     protected abstract Task LoadAsync();
 
     /// <summary>True while something is going on that no news tells of, so that the page asks again every few seconds.</summary>
@@ -40,7 +42,7 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
     /// <summary>The one live run the page is about, or null for all.</summary>
     protected virtual string? WatchedRun => null;
 
-    /// <summary>Takes news of a live run.</summary>
+    /// <summary>Takes news of a live run, which may be older than the data.</summary>
     protected virtual Task OnNewsAsync(LiveRunNews news) => Task.CompletedTask;
 
     /// <inheritdoc/>
@@ -50,7 +52,7 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
         if (LoadedFor != address)
         {
             LoadedFor = address;
-            await LoadAsync();
+            await LoadLatestAsync();
         }
 
         if (_open && _watched != WatchedRun)
@@ -70,10 +72,31 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// Reads the data. News that comes meanwhile may or may not be in it, so it waits and is taken in afterwards; otherwise the
+    /// answer would undo it.
+    /// </summary>
+    protected async Task LoadLatestAsync()
+    {
+        _loading++;
+        try
+        {
+            await LoadAsync();
+        }
+        finally
+        {
+            _loading--;
+            while (_loading == 0 && _held.TryDequeue(out LiveRunNews? news))
+            {
+                await OnNewsAsync(news);
+            }
+        }
+    }
+
     /// <summary>Reads the data again and shows it.</summary>
     protected Task ReloadAsync() => InvokeAsync(async () =>
     {
-        await LoadAsync();
+        await LoadLatestAsync();
         StateHasChanged();
     });
 
@@ -90,6 +113,12 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
         {
             _watch = await Feed.WatchAsync(_watched, news => InvokeAsync(async () =>
             {
+                if (_loading > 0)
+                {
+                    _held.Enqueue(news);
+                    return;
+                }
+
                 await OnNewsAsync(news);
                 StateHasChanged();
             }), ReloadAsync);
