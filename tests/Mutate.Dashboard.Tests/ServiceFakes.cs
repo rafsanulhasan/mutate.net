@@ -8,11 +8,22 @@ internal sealed class FakeManager(string root) : IServiceManager
 
     public string? StartError { get; init; }
 
+    public string? InstallError { get; set; }
+
+    public string? Note { get; init; }
+
     public ServicePaths Paths { get; init; } = new(Path.Combine(root, "settings"), Path.Combine(root, "data"));
 
     public ServiceState GetState() => State;
 
-    public void Install(string program) => Calls.Add($"Install {program}");
+    public void Install(string program)
+    {
+        Calls.Add($"Install {program}");
+        if (InstallError is not null)
+        {
+            throw new ServiceException(InstallError);
+        }
+    }
 
     public void Uninstall() => Calls.Add("Uninstall");
 

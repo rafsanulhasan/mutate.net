@@ -10,9 +10,9 @@
     <IsPackable>false</IsPackable>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
-  <!-- Published for a platform (-r, self-contained): one executable, the SQLite library and appsettings.json. -->
+  <!-- Published for a platform (-r, self-contained): one executable (many files on Windows, see below), the SQLite library and appsettings.json. -->
   <PropertyGroup Condition="'$(RuntimeIdentifier)' != '' and '$(SelfContained)' == 'true'">
-    <PublishSingleFile>true</PublishSingleFile>
+    <PublishSingleFile Condition="!$(RuntimeIdentifier.StartsWith('win'))">true</PublishSingleFile>
     <DebugType>embedded</DebugType>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AllowedReferenceRelatedFileExtensions>none</AllowedReferenceRelatedFileExtensions>
@@ -28,6 +28,15 @@
     <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" />
   </ItemGroup>
+  <!--
+    Windows opens a console window for a console program that starts at sign-in, so there is a second program for that:
+    mutate-dashboardw.exe, the same app without a console, as pythonw.exe is to python.exe. Both are small starters of
+    mutate-dashboard.dll, which is why the app is not a single file there.
+  -->
+  <Target Name="PublishProgramWithoutConsole" AfterTargets="Publish" Condition="$(RuntimeIdentifier.StartsWith('win')) and '$(SelfContained)' == 'true'">
+    <CreateAppHost AppHostSourcePath="$(AppHostSourcePath)" AppHostDestinationPath="$(PublishDir)mutate-dashboardw.exe" AppBinaryName="$(AssemblyName).dll"
+                   IntermediateAssembly="@(IntermediateAssembly->'%(FullPath)')" WindowsGraphicalUserInterface="true" />
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
   </ItemGroup>

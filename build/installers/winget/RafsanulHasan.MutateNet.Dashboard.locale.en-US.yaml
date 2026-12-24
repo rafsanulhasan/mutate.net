@@ -9,10 +9,11 @@ PackageName: mutate.net dashboard
 PackageUrl: https://github.com/rafsanulhasan/mutate.net
 License: MIT
 LicenseUrl: https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE
-ShortDescription: Dashboard that keeps and charts mutate.net mutation testing reports, as a Windows service
+ShortDescription: Dashboard that keeps and charts mutate.net mutation testing reports
 Description: |-
   A small web app that keeps the reports of mutate.net runs, charts the score over time and serves README badges.
-  The installer registers it as a Windows service on http://localhost:5080.
+  It runs in the background on http://localhost:5080: for you alone, without an administrator, or with --scope machine
+  as a Windows service.
 Tags:
 - mutation-testing
 - testing

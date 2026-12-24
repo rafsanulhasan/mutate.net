@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the standalone installs: the Windows installers, the .deb packages, the Homebrew formulas, the npm packages,
+# Builds the standalone installs: the Windows installers, the install script for Linux and macOS, the .deb packages, the Homebrew formulas, the npm packages,
 # the winget manifests, and a .tar.gz/.zip per platform. Publishes nothing.
 #
 #   build/installers.sh [output-folder] [rid...]     (default: artifacts/installers, every platform)
@@ -49,6 +49,16 @@ done < "$here/components.tsv"
 csharp_files=('Microsoft.CodeAnalysis.*' 'Microsoft.Build.*' Microsoft.NET.StringTools.dll 'Mono.Cecil.*' Humanizer.dll 'BuildHost-*')
 fsharp_files=('FSharp.*')
 suggest_files=(Anthropic.dll Microsoft.Extensions.AI.Abstractions.dll)
+
+# The files that a part has besides its marker, as patterns in the program's folder.
+files_of() {
+  case "$1" in
+    csharp) echo "${csharp_files[*]}" ;;
+    fsharp) echo "${fsharp_files[*]}" ;;
+    tool-suggest-tests) echo "${suggest_files[*]}" ;;
+    js | rust | go | python) echo "$1" ;;
+  esac
+}
 
 # The parts of a language's test runners and frameworks: dotnet-* for csharp, js-* for js.
 parts_of() {
@@ -338,6 +348,16 @@ homebrew_components() {
   esac
 }
 
+# install.sh, which picks the parts out of the archives: what it has to know about each.
+install_script() {
+  local id
+  sed -e "s|@VERSION@|$version|g" -e "s|@URL@|$release_url|g" \
+    -e '/^@COMPONENTS@$/{r '<(for id in "${components[@]}"; do echo "$id|${requires[$id]:--}"; done) -e 'd}' \
+    -e '/^@FILES@$/{r '<(for id in "${components[@]}"; do [[ -z "$(files_of "$id")" ]] || echo "    $id) echo '$(files_of "$id")' ;;"; done) -e 'd}' \
+    "$here/unix/install.sh" > "$out/install.sh"
+  chmod 755 "$out/install.sh"
+}
+
 sha() { sha256sum "$out/$1" | cut -d' ' -f1; }
 
 # Fills a template's @NAME@ fields. The field of a file that was not built stays, so the manifests of a partial
@@ -384,6 +404,7 @@ for rid in "${rids[@]}"; do
   esac
 done
 npm_main_package
+install_script
 manifests
 (cd "$out" && find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort | xargs sha256sum > SHA256SUMS)
 echo "Packages are in $out"
