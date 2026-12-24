@@ -39,11 +39,12 @@ package manager:
 | | Command |
 | --- | --- |
 | Windows | `winget install RafsanulHasan.MutateNet` (some languages: `--custom "/COMPONENTS=csharp,js"`) |
+| Linux, macOS, without root | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh` (some languages: `\| sh -s -- --components csharp,js`) |
 | Debian, Ubuntu | `sudo apt install mutate-net` (some languages: `mutate-net-csharp mutate-net-js`) |
 | macOS, Linux | `brew install rafsanulhasan/mutate/mutate-net` (some languages: `--without-rust`) |
 | JavaScript/TypeScript projects | `npm install --save-dev mutate-net`, then `npx mutate-net` |
 
-[docs/installation.md](docs/installation.md) has every way to install, the components and the unattended switches.
+Only apt needs an administrator. [docs/installation.md](docs/installation.md) has every way to install, the components and the unattended switches.
 
 Releases are published by the [Release workflow](.github/workflows/release.yml) with nuget.org Trusted Publishing
 (no stored API key): push a `v*` tag or run it by hand. To build the package locally, run `build/pack.sh`
@@ -785,7 +786,7 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
 | `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
-| `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, .deb, Homebrew, npm and winget packages) |
+| `build/` | `pack.sh` (the .NET tool and the engines for every platform) and `installers.sh` (the Windows installers, the Linux and macOS install script, .deb, Homebrew, npm and winget packages) |
 | `docs/spikes/` | Milestone 0 spike notes |
 
 ## Building the two front ends

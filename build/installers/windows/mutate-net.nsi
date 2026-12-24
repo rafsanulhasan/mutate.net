@@ -72,7 +72,7 @@ Section "JSON (required)" SecJson
 SectionEnd
 !macroend
 
-; A Windows service must not run from a folder its user can write to, so the dashboard has an installer of its own.
+; The dashboard can also be a Windows service for everyone, so it has an installer of its own.
 !macro DashboardSection
 Section /o "Dashboard (separate installer, opens its page)" SecDashboard
   ${IfNot} ${Silent}
@@ -109,7 +109,7 @@ SectionEnd
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
   !insertmacro MUI_DESCRIPTION_TEXT ${SecCore} "The program, reports and the .NET runtime it runs on."
   !insertmacro MUI_DESCRIPTION_TEXT ${SecJson} "The report other commands read. Always installed."
-  !insertmacro MUI_DESCRIPTION_TEXT ${SecDashboard} "Keeps and compares reports in a web page. It runs as a Windows service, so it has its own installer: this opens the page that links to it."
+  !insertmacro MUI_DESCRIPTION_TEXT ${SecDashboard} "Keeps and compares reports in a web page. It has its own installer, for you alone or as a Windows service for everyone: this opens the page that links to it."
   !include "${LISTS}\descriptions.nsh"
   !insertmacro MUI_DESCRIPTION_TEXT ${SecPath} "Lets you run 'mutate' in any terminal."
 !insertmacro MUI_FUNCTION_DESCRIPTION_END

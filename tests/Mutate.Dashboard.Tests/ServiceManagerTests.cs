@@ -79,6 +79,72 @@ public sealed class ServiceManagerTests : IDisposable
     }
 
     [Fact]
+    public void Systemd_runs_a_users_dashboard_without_root()
+    {
+        var folders = new UserFolders(_root, Path.Combine(_root, "config"), Path.Combine(_root, "100% data"));
+        var manager = new SystemdServiceManager(_runner, home: folders);
+        string settings = Path.Combine(folders.Settings, "mutate-dashboard"), data = Path.Combine(folders.Data, "mutate-dashboard");
+        Assert.Equal(new ServicePaths(settings, data), manager.Paths);
+        Assert.Contains("loginctl enable-linger", manager.Note, StringComparison.Ordinal);
+        Assert.Null(new SystemdServiceManager(_runner, _root).Note);
+
+        manager.Install(Program);
+
+        string unit = File.ReadAllText(Path.Combine(folders.Settings, "systemd/user/mutate-dashboard.service"));
+        Assert.Contains($"\nExecStart=\"{Program}\" --settings ", unit, StringComparison.Ordinal);
+        Assert.Contains($"\nWorkingDirectory={data.Replace("%", "%%", StringComparison.Ordinal)}\n", unit.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("\nWantedBy=default.target", unit, StringComparison.Ordinal);
+        // A user's systemd can neither switch users nor, everywhere, build a sandbox.
+        Assert.DoesNotContain("\nUser=", unit, StringComparison.Ordinal);
+        Assert.DoesNotContain("Protect", unit, StringComparison.Ordinal);
+
+        Assert.Equal(ServiceState.Running, manager.GetState());
+        manager.Start();
+        manager.Stop();
+        manager.Uninstall();
+        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
+        Assert.Equal(
+            [
+                $"chmod 700 {settings} {data}",
+                "systemctl --user daemon-reload",
+                "systemctl --user enable --quiet mutate-dashboard.service",
+                "systemctl --user is-active --quiet mutate-dashboard.service",
+                "systemctl --user reset-failed mutate-dashboard.service",
+                "systemctl --user restart mutate-dashboard.service",
+                "systemctl --user stop mutate-dashboard.service",
+                "systemctl --user disable --now --quiet mutate-dashboard.service",
+                "systemctl --user daemon-reload",
+            ], _runner.Calls);
+    }
+
+    [Fact]
+    public void Launchd_runs_a_users_dashboard_as_an_agent()
+    {
+        _runner.Answers["id -u"] = (0, "501");
+        _runner.Answers["launchctl print gui/501/net.mutate.dashboard"] = (113, "");
+        var manager = new LaunchdServiceManager(_runner, _root, forUser: true);
+        string settings = Path.Combine(_root, "Library/Application Support", "mutate-dashboard"), logs = Path.Combine(_root, "Library/Logs", "mutate-dashboard");
+        string plist = Path.Combine(_root, "Library/LaunchAgents", "net.mutate.dashboard.plist");
+        Assert.Equal(new ServicePaths(settings, Path.Combine(settings, "data")), manager.Paths);
+        Assert.Equal("It starts when you sign in, and stops when you sign out.", manager.Note);
+        Assert.Null(new LaunchdServiceManager(_runner, _root).Note);
+
+        manager.Install(Program);
+        manager.Start();
+
+        Assert.Equal(
+            [
+                $"chmod 700 {settings} {logs}",
+                $"chmod 644 {plist}",
+                "launchctl enable gui/501/net.mutate.dashboard",
+                "launchctl print gui/501/net.mutate.dashboard",
+                $"launchctl bootstrap gui/501 {plist}",
+            ], _runner.Calls.Where(c => c != "id -u"));
+        Assert.DoesNotContain("UserName", File.ReadAllText(plist), StringComparison.Ordinal);
+        Assert.Contains("<key>RunAtLoad</key>", File.ReadAllText(plist), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Launchd_installs_a_daemon_that_only_root_can_change()
     {
         var manager = new LaunchdServiceManager(_runner, _root);

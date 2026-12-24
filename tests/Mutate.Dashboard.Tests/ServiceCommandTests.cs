@@ -108,7 +108,7 @@ public sealed class ServiceCommandTests : IDisposable
     {
         var manager = new FakeManager(_root) { State = (ServiceState)state };
 
-        Assert.Equal(expected, ServiceCommand.Run(["status"], manager, elevated: false, null, TextWriter.Null, TextWriter.Null));
+        Assert.Equal(expected, ServiceCommand.Run(["status"], manager, allowed: false, null, TextWriter.Null, TextWriter.Null));
     }
 
     [Fact]
@@ -116,8 +116,8 @@ public sealed class ServiceCommandTests : IDisposable
     {
         var manager = new FakeManager(_root);
 
-        Assert.Equal(1, ServiceCommand.Run(["install"], manager, elevated: false, "/opt/mutate-dashboard", TextWriter.Null, TextWriter.Null));
-        Assert.Equal(1, ServiceCommand.Run(["install"], manager, elevated: true, null, TextWriter.Null, TextWriter.Null));
+        Assert.Equal(1, ServiceCommand.Run(["install"], manager, allowed: false, "/opt/mutate-dashboard", TextWriter.Null, TextWriter.Null));
+        Assert.Equal(1, ServiceCommand.Run(["install"], manager, allowed: true, null, TextWriter.Null, TextWriter.Null));
         Assert.Empty(manager.Calls);
     }
 
@@ -293,7 +293,7 @@ public sealed class ServiceCommandTests : IDisposable
         manager.State = ServiceState.NotInstalled;
         Assert.Equal((4, Text("mutate-dashboard is not installed."), ""), Run(manager, "status"));
         Assert.Equal((0, Text("mutate-dashboard is not installed."), ""), Run(manager, "stop"));
-        Assert.Equal((4, "", Text("mutate-dashboard is not installed. Run 'mutate-dashboard service install' first.")), Run(manager, "start"));
+        Assert.Equal((4, "", Text("mutate-dashboard is not installed. Run 'mutate-dashboard service install' first, with --user for your own account.")), Run(manager, "start"));
         Directory.Delete(manager.Paths.SettingsDirectory, recursive: true);
         Assert.Equal((0, Text("mutate-dashboard is not installed.", $"  Deleted: {manager.Paths.DataDirectory}"), ""), Run(manager, "uninstall", "--purge"));
     }
@@ -303,11 +303,11 @@ public sealed class ServiceCommandTests : IDisposable
     {
         using var error = new StringWriter();
 
-        Assert.Equal(1, ServiceCommand.Run(["stop"], new FakeManager(_root), elevated: false, "/opt/mutate-dashboard", TextWriter.Null, error));
-        Assert.Equal(1, ServiceCommand.Run(["install"], new FakeManager(_root), elevated: true, null, TextWriter.Null, error));
+        Assert.Equal(1, ServiceCommand.Run(["stop"], new FakeManager(_root), allowed: false, "/opt/mutate-dashboard", TextWriter.Null, error));
+        Assert.Equal(1, ServiceCommand.Run(["install"], new FakeManager(_root), allowed: true, null, TextWriter.Null, error));
 
         Assert.Equal(Text(
-            "'service stop' needs administrator rights: use an elevated terminal on Windows, or sudo.",
+            "'service stop' needs administrator rights: use an elevated terminal on Windows, or sudo. Add --user to do it for your own account, without them.",
             "Install the service from the published mutate-dashboard program, not through 'dotnet run' or 'dotnet mutate-dashboard.dll'."), error.ToString());
     }
 
@@ -321,7 +321,7 @@ public sealed class ServiceCommandTests : IDisposable
     {
         using var error = new StringWriter();
 
-        Assert.Equal(expected, ServiceCommand.Run([command], null, elevated: true, "/opt/mutate-dashboard", TextWriter.Null, error));
+        Assert.Equal(expected, ServiceCommand.Run([command], null, allowed: true, "/opt/mutate-dashboard", TextWriter.Null, error));
 
         Assert.Equal(Text("This system has no service manager that mutate-dashboard knows (Windows services, systemd, launchd). Run 'mutate-dashboard' itself, or the container image."), error.ToString());
     }
@@ -336,6 +336,57 @@ public sealed class ServiceCommandTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, "run", "systemd", "system"));
 
         Assert.Equal(Path.Combine(_root, "etc", "mutate-dashboard"), Assert.IsType<SystemdServiceManager>(ServiceCommand.ManagerOf(windows: false, macOS: false, _root)).Paths.SettingsDirectory);
+    }
+
+    [Fact]
+    public void Each_system_has_a_manager_for_one_user()
+    {
+        var folders = new UserFolders(Path.Combine(_root, "me"), Path.Combine(_root, "me", "settings"), Path.Combine(_root, "me", "data"));
+        IServiceManager? Manager(bool windows, bool macOS) => ServiceCommand.UserManagerOf(windows, macOS, folders, _root);
+
+        Assert.Equal(Path.Combine(folders.Data, "mutate-dashboard"), Assert.IsType<WindowsSignInManager>(Manager(windows: true, macOS: false)).Paths.SettingsDirectory);
+        LaunchdServiceManager agent = Assert.IsType<LaunchdServiceManager>(Manager(windows: false, macOS: true));
+        Assert.Equal(Path.Combine(folders.Home, "Library/Application Support", "mutate-dashboard"), agent.Paths.SettingsDirectory);
+        Assert.NotNull(agent.Note);
+        Assert.Null(Manager(windows: false, macOS: false));
+
+        Directory.CreateDirectory(Path.Combine(_root, "run", "systemd", "system"));
+
+        Assert.Equal(Path.Combine(folders.Settings, "mutate-dashboard"), Assert.IsType<SystemdServiceManager>(Manager(windows: false, macOS: false)).Paths.SettingsDirectory);
+    }
+
+    [Fact]
+    public void The_users_folders_are_known_before_they_exist()
+    {
+        UserFolders folders = UserFolders.Current;
+
+        Assert.Equal(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), folders.Home);
+        Assert.All([folders.Settings, folders.Data], f => Assert.True(Path.IsPathFullyQualified(f), f));
+    }
+
+    [Fact]
+    public void A_key_that_nobody_saw_is_made_again()
+    {
+        var manager = new FakeManager(_root) { InstallError = "no bus" };
+
+        Assert.Equal((1, "", Text("no bus")), Run(manager, "install"));
+        Assert.False(File.Exists(manager.Paths.SettingsFile));
+
+        manager.InstallError = null;
+        Assert.Contains("Upload key", Run(manager, "install").Output, StringComparison.Ordinal);
+
+        // A key that somebody has is kept.
+        manager.InstallError = "no bus";
+        Assert.Equal(1, Run(manager, "install").ExitCode);
+        Assert.True(File.Exists(manager.Paths.SettingsFile));
+    }
+
+    [Fact]
+    public void Install_ends_with_when_the_dashboard_runs()
+    {
+        var manager = new FakeManager(_root) { Note = "While you are signed in." };
+
+        Assert.EndsWith(Text("mutate-dashboard is started.", "While you are signed in."), Run(manager, "install").Output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -391,7 +442,7 @@ public sealed class ServiceCommandTests : IDisposable
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        int exitCode = ServiceCommand.Run(args, manager, elevated: true, "/opt/mutate-dashboard", output, error);
+        int exitCode = ServiceCommand.Run(args, manager, allowed: true, "/opt/mutate-dashboard", output, error);
         return (exitCode, output.ToString(), error.ToString());
     }
 }

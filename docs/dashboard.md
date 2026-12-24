@@ -31,7 +31,7 @@ terminal on Windows:
 & "C:\Program Files\mutate-dashboard\mutate-dashboard.exe" service install
 ```
 
-or with sudo on Linux and macOS:
+or with sudo on Linux and macOS (without either, see [for your own account](#for-your-own-account)):
 
 ```bash
 sudo /opt/mutate-dashboard/mutate-dashboard service install
@@ -59,6 +59,8 @@ sudo mutate-dashboard service install --urls http://0.0.0.0:5080
 | `service start`, `service stop` | Starts or stops it. |
 | `service status` | Exit code 0: running, 3: stopped, 4: not installed. Needs no administrator rights. |
 
+With `--user` each works on [your own account's](#for-your-own-account) dashboard and needs no administrator.
+
 `uninstall` and `stop` succeed when there is nothing to do, and nothing ever asks a question, so installers can call
 them. Without a service manager (in a container, for example) `install` and `start` exit with code 5.
 
@@ -80,6 +82,31 @@ log has the reason. On Windows they take about 2.5 seconds, because they wait to
 
 Tested on Windows 11 and on Ubuntu 24.04 (systemd). The launchd daemon has unit tests, but has not been run on a real
 Mac yet.
+
+### For your own account
+
+`--user` after any `service` command does the same for you alone, without an administrator or sudo. The program can then be
+in your home folder. The [installers](installation.md#dashboard) use it unless you ask for the machine's service.
+
+```bash
+mutate-dashboard service install --user
+```
+
+| | Windows | Linux (systemd) | macOS |
+| --- | --- | --- | --- |
+| Settings | `%LocalAppData%\mutate-dashboard\settings.json` | `~/.config/mutate-dashboard/settings.json` | `~/Library/Application Support/mutate-dashboard/settings.json` |
+| Reports | `%LocalAppData%\mutate-dashboard\data` | `~/.local/share/mutate-dashboard` | `~/Library/Application Support/mutate-dashboard/data` |
+| Started by | The `Run` key of your registry, when you sign in | Your own systemd (`systemctl --user`) | A launchd agent, when you sign in |
+| Runs | Until you sign out | Until you sign out of your last session | Until you sign out |
+| Log | `%LocalAppData%\mutate-dashboard\dashboard.log`, of the last start | `journalctl --user -u mutate-dashboard` | `~/Library/Logs/mutate-dashboard/dashboard.log` |
+| After a crash | Starts at the next sign-in | Restarted | Restarted |
+
+On Linux, `loginctl enable-linger` starts it with the machine and keeps it running after you sign out; most systems allow
+that without root. On Windows, `mutate-dashboardw.exe` is the program that runs in the background: the same dashboard without
+a console window.
+
+The machine's service and yours can both be installed, but only one can use port 5080: give the other an address with
+`--urls`. The Linux one is tested on Ubuntu 24.04, the Windows one under Wine only, and the macOS one has unit tests only.
 
 ### As a container
 

@@ -30,10 +30,20 @@ internal static class ServiceCommand
           start | stop                           Start or stop the installed service.
           status                                 Exit code 0: running, 3: stopped, 4: not installed.
 
-        All but status need an elevated terminal (Windows) or sudo.
+        All but status need an elevated terminal (Windows) or sudo. With --user after the command none does: the
+        dashboard is then yours alone, and runs while you are signed in.
         """;
 
-    public static int Run(string[] args, IServiceManager? manager, bool elevated, string? program, TextWriter output, TextWriter error)
+    /// <summary>The option that runs the dashboard for the current user only, which needs no administrator.</summary>
+    public const string UserOption = "--user";
+
+    /// <param name="args">The command, without <see cref="UserOption"/>.</param>
+    /// <param name="manager">The service manager of the machine or the user; null on a system without one.</param>
+    /// <param name="allowed">Whether this process may change it: an administrator the machine's, everyone their own.</param>
+    /// <param name="program">The program to run in the background.</param>
+    /// <param name="output">The console's output.</param>
+    /// <param name="error">The console's error output.</param>
+    public static int Run(string[] args, IServiceManager? manager, bool allowed, string? program, TextWriter output, TextWriter error)
     {
         if (manager is null)
         {
@@ -64,9 +74,9 @@ internal static class ServiceCommand
             return state switch { ServiceState.Running => 0, ServiceState.Stopped => StatusStopped, _ => StatusNotInstalled };
         }
 
-        if (!elevated)
+        if (!allowed)
         {
-            error.WriteLine($"'service {command}' needs administrator rights: use an elevated terminal on Windows, or sudo.");
+            error.WriteLine($"'service {command}' needs administrator rights: use an elevated terminal on Windows, or sudo. Add {UserOption} to do it for your own account, without them.");
             return 1;
         }
 
@@ -101,7 +111,7 @@ internal static class ServiceCommand
                 default:
                     if (manager.GetState() == ServiceState.NotInstalled)
                     {
-                        error.WriteLine($"{ServiceName} is not installed. Run 'mutate-dashboard service install' first.");
+                        error.WriteLine($"{ServiceName} is not installed. Run 'mutate-dashboard service install' first, with {UserOption} for your own account.");
                         return StatusNotInstalled;
                     }
 
@@ -125,7 +135,17 @@ internal static class ServiceCommand
         }
 
         string? newKey = ServiceSettings.Write(manager.Paths, urls);
-        manager.Install(program);
+        try
+        {
+            manager.Install(program);
+        }
+        catch (ServiceException) when (newKey is not null)
+        {
+            // Nobody has seen the key: the next try makes another.
+            File.Delete(manager.Paths.SettingsFile);
+            throw;
+        }
+
         output.WriteLine($"{ServiceName} is installed: {ServiceSettings.ReadUrls(manager.Paths)}");
         output.WriteLine($"  Settings: {manager.Paths.SettingsFile}");
         output.WriteLine($"  Reports:  {manager.Paths.Database}");
@@ -139,6 +159,11 @@ internal static class ServiceCommand
         {
             manager.Start();
             output.WriteLine($"{ServiceName} is started.");
+        }
+
+        if (manager.Note is not null)
+        {
+            output.WriteLine(manager.Note);
         }
     }
 
@@ -226,6 +251,13 @@ internal static class ServiceCommand
         : macOS ? new LaunchdServiceManager(new CommandRunner(), root)
         // systemd's own test for "this machine was booted with systemd" (sd_booted).
         : Directory.Exists(Path.Combine(root, "run/systemd/system")) ? new SystemdServiceManager(new CommandRunner(), root)
+        : null;
+
+    /// <summary>The same for the current user's own background programs.</summary>
+    public static IServiceManager? UserManagerOf(bool windows, bool macOS, UserFolders folders, string root = "/") =>
+        windows ? new WindowsSignInManager(WindowsSession.Current, folders.Data)
+        : macOS ? new LaunchdServiceManager(new CommandRunner(), folders.Home, forUser: true)
+        : Directory.Exists(Path.Combine(root, "run/systemd/system")) ? new SystemdServiceManager(new CommandRunner(), root, folders)
         : null;
 
     /// <summary>The program itself, not the link on the PATH that started it; null under the dotnet host.</summary>

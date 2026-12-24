@@ -19,6 +19,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   language (each with its test runners and test frameworks), reporters and other tools; a run that needs a part that was
   left out stops with a message that says how to add it. The dashboard is a package of its own,
   `mutate-dashboard`. See [docs/installation.md](docs/installation.md).
+- Installs without an administrator on every system. `install.sh` installs on Linux and macOS in the home folder, with the
+  same choice of parts as the Windows installer. The Windows installer of the dashboard installs for the current user unless
+  you choose the Windows service for everyone.
 - F# mutators level with C#: 223 (30 before), every C# mutator whose syntax exists in F#, under the same ids. New are
   statement and block removal, condition → `true`/`false`, the `List`/`Seq`/`Array`/`Set` functions and LINQ, string,
   math and regex mutators, options, patterns, `Checked`, `ConfigureAwait`, and the `strong` and `all` profiles.
@@ -40,7 +43,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   `--test-command` (`testCommand`), `--test-files` (`testFiles`) and `--test-node-args` (`testNodeArgs`) override it.
 - Dashboard as a background service: `mutate-dashboard service install|uninstall|start|stop|status` registers a Windows
   service, a systemd unit or a launchd daemon with its own settings file and an upload key; `--settings <file>` reads
-  settings from outside the program's folder.
+  settings from outside the program's folder. With `--user` it runs for your own account and needs no administrator: from
+  the registry's `Run` key on Windows, a unit of your own systemd, or a launchd agent.
 - `build/dashboard.sh` packs the dashboard as a self-contained program for Windows, Linux and macOS, and
   `.github/workflows/dashboard-image.yml` builds its image for linux/amd64 and linux/arm64 and can push it to Docker Hub.
 - `toon` reporter: `mutate-report.toon`, the score and every mutant in

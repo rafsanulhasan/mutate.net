@@ -3,17 +3,19 @@
 Pick the row that fits. They all have the same program and the same options; they differ in what must already be on
 the machine and in how much of it you can leave out.
 
-| Install | For | Needs .NET | Command | Parts |
-| --- | --- | --- | --- | --- |
-| [.NET tool](#net-tool) | .NET developers, any OS | The .NET 10 or 11 runtime | `dotnet mutate` | All |
-| [Windows installer](#windows), winget | Windows x64, and Arm through emulation | No | `mutate` | Your choice |
-| [apt](#debian-and-ubuntu) | Debian and Ubuntu, x64 and arm64 | No | `mutate` | Your choice |
-| [Homebrew](#macos-and-homebrew) | macOS 15+ on Apple silicon and Intel, and Linux | No | `mutate` | Your choice |
-| [npm](#npm) | JavaScript and TypeScript projects | No | `npx mutate-net` | JavaScript/TypeScript |
-| [Archive](#archives) | Anything else, CI images | No | `mutate` | All |
+| Install | For | Needs an administrator | Needs .NET | Command | Parts |
+| --- | --- | --- | --- | --- | --- |
+| [.NET tool](#net-tool) | .NET developers, any OS | No | The .NET 10 or 11 runtime | `dotnet mutate` | All |
+| [Windows installer](#windows), winget | Windows x64, and Arm through emulation | No | No | `mutate` | Your choice |
+| [Install script](#linux-and-macos-without-root) | Linux with glibc, and macOS 15+; x64 and arm64 | No | No | `mutate` | Your choice |
+| [apt](#debian-and-ubuntu) | Debian and Ubuntu, x64 and arm64 | Yes (`sudo`) | No | `mutate` | Your choice |
+| [Homebrew](#macos-and-homebrew) | macOS 15+ on Apple silicon and Intel, and Linux | Only to install Homebrew itself | No | `mutate` | Your choice |
+| [npm](#npm) | JavaScript and TypeScript projects | No | No | `npx mutate-net` | JavaScript/TypeScript |
+| [Archive](#archives) | Anything else, CI images | No | No | `mutate` | All |
 
 > **Status:** the .NET tool is on NuGet. The other packages are built and tested from this repository but not
-> in the package managers yet, so the winget, apt, Homebrew and npm commands below do not work until they are. To build them
+> in the package managers or on a GitHub release yet, so the winget, `install.sh`, apt, Homebrew and npm commands below do not
+> work until they are. To build them
 > yourself, see [Building the packages](#building-the-packages).
 
 "Needs .NET: no" is about running mutate.net itself. Mutating a project needs that project's own tools: the .NET SDK for
@@ -23,7 +25,7 @@ The [dashboard](dashboard.md) is a separate package, `mutate-dashboard`: see [Da
 
 ## Choosing the parts
 
-The Windows installer, apt and Homebrew let you choose what is installed. The parts are the same everywhere:
+The Windows installer, the install script, apt and Homebrew let you choose what is installed. The parts are the same everywhere:
 
 | Group | Part | Name |
 | --- | --- | --- |
@@ -122,7 +124,36 @@ To add or remove parts later, run the installer again. Uninstall from Settings >
 
 The installer is not code-signed yet, so Windows SmartScreen can warn when you download and open it by hand.
 
+## Linux and macOS without root
+
+```shell
+curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh | sh
+curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh | sh -s -- --components csharp,js
+```
+
+The script installs for the current user and never asks for `sudo`: the program goes in `~/.local/lib/mutate-net`, the
+`mutate` command in `~/.local/bin`. If that folder is not on your PATH, the script adds it in your shell's start-up file
+(`.bashrc`, `.bash_profile`, `.zshrc`, fish's `conf.d` or `.profile`). It checks the download against `SHA256SUMS`, and needs
+only `curl` or `wget`, `tar` and `awk`. Each release has its own script, which installs that version.
+
+| Option | Meaning |
+| --- | --- |
+| `--components <names>` | Only these parts, with the same names and rules as the Windows installer's [`/COMPONENTS`](#windows): `js-runner-vitest,reporter-html` or `all,-rust`. Without it an upgrade keeps the parts you have, and a first install takes them all |
+| `--add <names>`, `--remove <names>` | Change the parts you have |
+| `--list` | Show the names |
+| `--prefix <folder>` | Another folder than `~/.local` |
+| `--no-path` | Leave the shell's start-up file alone |
+| `--from <folder or URL>` | Take the archives and `SHA256SUMS` from there, for a machine without internet access or a mirror |
+| `--dashboard` | Install the [dashboard](#dashboard) instead |
+| `--uninstall` | Remove mutate.net, and the PATH line once the dashboard is gone too |
+
+Run it again to upgrade or to change the parts. Alpine and other Linuxes with musl need the [.NET tool](#net-tool). No Mac was
+available to run the macOS programs on.
+
 ## Debian and Ubuntu
+
+apt installs for the whole machine, so it needs `sudo`; without it, use the [install script](#linux-and-macos-without-root).
+
 
 ```shell
 sudo install -d /etc/apt/keyrings
@@ -184,9 +215,24 @@ The dashboard is a web app that runs in the background, for a team or on a build
 
 | | |
 | --- | --- |
-| Windows | `winget install RafsanulHasan.MutateNet.Dashboard`, or `mutate-dashboard-<version>-win-x64-setup.exe`. Needs an administrator: it installs in Program Files and registers a Windows service. The upload key of the first install is in `%ProgramData%\mutate-dashboard\first-install.txt`, which only administrators can read; delete the file once you have stored the key |
+| Windows | `winget install RafsanulHasan.MutateNet.Dashboard`, or `mutate-dashboard-<version>-win-x64-setup.exe`, which asks whom to install for |
+| Linux, macOS | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh -s -- --dashboard`. Installs in `~/.local/lib/mutate-dashboard`, runs in the background as you, and prints the upload key once |
 | Debian, Ubuntu | `sudo apt install mutate-dashboard`. Registers a systemd service and prints the upload key once |
-| macOS | `brew install rafsanulhasan/mutate/mutate-dashboard`, then `brew services start mutate-dashboard`. It runs as you and refuses uploads until you give it a key (see [Configuration](dashboard.md#configuration)). For a daemon with a key of its own, run `sudo mutate-dashboard service install` instead |
+| macOS | `brew install rafsanulhasan/mutate/mutate-dashboard`, then `brew services start mutate-dashboard`. It runs as you and refuses uploads until you give it a key (see [Configuration](dashboard.md#configuration)). For one with a key of its own, run `mutate-dashboard service install --user` instead, or with `sudo` and without `--user` a daemon for the whole machine |
+
+The Windows installer has two ways, and the first needs no administrator:
+
+| | Only for me (default) | For everyone |
+| --- | --- | --- |
+| Switch | `/CURRENTUSER`; winget: `--scope user` | `/ALLUSERS`; winget: `--scope machine` |
+| Administrator | Not needed | Windows asks for one |
+| Runs | While you are signed in | As a Windows service, from the start of the computer |
+| Program | `%LocalAppData%\Programs\mutate-dashboard` | `%ProgramFiles%\mutate-dashboard` |
+| Reports and settings | `%LocalAppData%\mutate-dashboard` | `%ProgramData%\mutate-dashboard` |
+
+`first-install.txt` in the reports folder holds the upload key of the first install; for everyone, only administrators can
+read it. Store the key and delete the file. `/S` installs silently. Both ways use port 5080, so remove one before you
+install the other.
 
 Removing the package keeps the reports; `sudo apt purge mutate-dashboard` deletes them. Settings, the container image and
 the service commands are in [dashboard.md](dashboard.md).

@@ -15,6 +15,9 @@ internal interface IServiceManager
 {
     ServicePaths Paths { get; }
 
+    /// <summary>What the user should know about when the installed service runs; null when it simply runs with the machine.</summary>
+    string? Note => null;
+
     ServiceState GetState();
 
     /// <summary>Registers <paramref name="program"/>, or updates the registration. The settings file exists already.</summary>

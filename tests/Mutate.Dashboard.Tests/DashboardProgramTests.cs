@@ -112,6 +112,36 @@ public sealed class DashboardProgramTests : IDisposable
     }
 
     [Fact]
+    public async Task A_users_commands_need_no_administrator()
+    {
+        // Not installed for the user who runs these tests either; without --user the answer to "start" would differ.
+        int expected = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || Directory.Exists("/run/systemd/system") ? ServiceCommand.StatusNotInstalled : ServiceCommand.NoServiceManager;
+
+        Assert.Equal(expected, await Program().RunAsync(["service", "start", "--user"], null));
+    }
+
+    [Fact]
+    public async Task Without_a_console_it_writes_to_a_file()
+    {
+        string log = Path.Combine(_root, "dashboard.log");
+        await File.WriteAllTextAsync(log, "the last start's", Token);
+        var info = new ProcessStartInfo("dotnet", [s_program, "--log-file", log, "--urls", "not an address", "--contentRoot", _root]) { RedirectStandardOutput = true, RedirectStandardError = true };
+
+        using Process process = Process.Start(info)!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync(Token), error = process.StandardError.ReadToEndAsync(Token);
+        await process.WaitForExitAsync(Token);
+
+        Assert.Equal(1, process.ExitCode);
+        Assert.Equal("", await output + await error);
+        string written = await File.ReadAllTextAsync(log, Token);
+        Assert.StartsWith("warn: ", written, StringComparison.Ordinal);
+        Assert.Contains("Reports are stored in ", written, StringComparison.Ordinal);
+        Assert.Contains("mutate-dashboard failed: ", written, StringComparison.Ordinal);
+        Assert.Null(DashboardProgram.OpenLog(["--log-file"]));
+        Assert.Null(DashboardProgram.OpenLog([]));
+    }
+
+    [Fact]
     public async Task Started_by_systemd_it_says_when_it_listens_and_when_it_stops()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "systemd is a Linux service manager.");
