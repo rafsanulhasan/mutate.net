@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Questions and ideas
+    url: https://github.com/rafsanulhasan/mutate.net/discussions
+    about: Ask how something works, or talk an idea over first.
   - name: Documentation
     url: https://github.com/rafsanulhasan/mutate.net/tree/main/docs
     about: Installation, settings, every mutator and the known limits.
