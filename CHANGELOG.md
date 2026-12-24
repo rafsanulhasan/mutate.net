@@ -51,6 +51,7 @@ its own notes in [docs/release-notes](docs/release-notes).
   the registry's `Run` key on Windows, a unit of your own systemd, or a launchd agent.
 - `build/dashboard.sh` packs the dashboard as a self-contained program for Windows, Linux and macOS, and
   `.github/workflows/dashboard-image.yml` builds its image for linux/amd64 and linux/arm64 and can push it to Docker Hub.
+- The dashboard's image is on Docker Hub: [`rafsanulhasan/mutate-dashboard`](https://hub.docker.com/r/rafsanulhasan/mutate-dashboard).
 - `toon` reporter: `mutate-report.toon`, the score and every mutant in
   [TOON](https://github.com/toon-format/spec) (specification 4.4), a compact text form of JSON for language
   models: 73% fewer tokens than `mutate-report.json` on a report of 2,623 mutants.

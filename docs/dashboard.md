@@ -112,14 +112,15 @@ The machine's service and yours can both be installed, but only one can use port
 
 ### As a container
 
-Build from the repository root (the image needs `Directory.Build.props` and `src/Mutate.Core`):
+The image is on Docker Hub as [`rafsanulhasan/mutate-dashboard`](https://hub.docker.com/r/rafsanulhasan/mutate-dashboard),
+for linux/amd64 and linux/arm64. The tag `preview` follows the newest preview; name a version, such as
+`1.0.0-preview7`, to stay on it.
 
 ```bash
-docker build -f src/Mutate.Dashboard/Dockerfile -t mutate-dashboard .
 docker run -d --name mutate-dashboard --restart unless-stopped -p 8080:8080 \
   -v mutate-dashboard:/data \
   -e Dashboard__ApiKeys=<key> \
-  mutate-dashboard
+  rafsanulhasan/mutate-dashboard:preview
 ```
 
 or with Compose:
@@ -127,7 +128,7 @@ or with Compose:
 ```yaml
 services:
   dashboard:
-    image: mutate-dashboard
+    image: rafsanulhasan/mutate-dashboard:preview
     restart: unless-stopped
     ports: ["8080:8080"]
     environment:
@@ -144,6 +145,12 @@ The image listens on port 8080, keeps the database in the `/data` volume (`/data
 (`GET /health`). It is built on .NET's chiseled Ubuntu image: it runs as a non-root user (1654), has no shell or
 package manager, and works with a read-only file system and no capabilities. A folder mounted on `/data` instead of a
 volume must be writable by user 1654. Back up the volume to back up every report.
+
+To build it yourself, from the repository root (it needs `Directory.Build.props` and `src/Mutate.Core`):
+
+```bash
+docker build -f src/Mutate.Dashboard/Dockerfile -t mutate-dashboard .
+```
 
 For linux/amd64 and linux/arm64 in one image: `docker buildx build --platform linux/amd64,linux/arm64 ...`; it needs no
 emulation. The [Dashboard workflow](../.github/workflows/dashboard-image.yml) does that and pushes to Docker Hub once
