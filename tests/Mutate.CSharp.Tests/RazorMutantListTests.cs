@@ -212,6 +212,36 @@ public sealed class RazorMutantListTests
     }
 
     [Fact]
+    public void Every_playwright_mutant_of_a_component()
+    {
+        string razor = Resource("Orders.razor.txt");
+        const string expected = """
+            5 playwright.page.hide-element: <h1 class="title" data-x='one'> => @* hidden: <h1 class="title" data-x='one'> *@
+            5 playwright.page.lose-role: <h1 => <div
+            7 playwright.page.hide-element: <p => <p style="display:none!important"
+            8 playwright.page.hide-element: <button => <button style="display:none!important"
+            8 playwright.page.lose-role: <button => <span
+            9 playwright.page.hide-element: <button => <button style="display:none!important"
+            9 playwright.page.disable-control: <button => <button disabled
+            9 playwright.page.lose-role: <button => <span
+            10 playwright.page.hide-element: <input => <input style="display:none!important"
+            10 playwright.page.disable-control: <input => <input disabled
+            10 playwright.page.hide-element: <input => <input style="display:none!important"
+            10 playwright.page.disable-control: <input => <input disabled
+            11 playwright.page.hide-element: <input => <input style="display:none!important"
+            11 playwright.page.disable-control: <input => <input disabled
+            17 playwright.page.hide-element: <li => <li style="display:none!important"
+            """;
+
+        CSharpMutationResult result = Mutate(razor, new MutationFilter { IncludeMutators = ["playwright.*"] });
+
+        Assert.Empty(result.UnresolvedErrors);
+        Mutant[] mutants = [.. result.Mutants.Where(m => m.MutatorId.StartsWith("playwright.", StringComparison.Ordinal))];
+        Assert.All(mutants, m => Assert.Equal(m.OriginalText, razor.Substring(m.Location.SpanStart, m.Location.SpanLength)));
+        Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', mutants.Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")));
+    }
+
+    [Fact]
     public void A_razor_file_is_read_with_its_encoding_or_not_at_all()
     {
         string path = Path.GetTempFileName();

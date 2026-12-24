@@ -75,8 +75,17 @@ public sealed class MtpTestRunnerOptions
     public Action<PropertyTestInputsResult>? PropertyInputsFixed { get; init; }
 
     /// <summary>
+    /// How long Playwright waits by default for an element or a page (see <see cref="PlaywrightTimeouts"/>); null leaves
+    /// its own 30 seconds.
+    /// </summary>
+    public TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
+
+    /// <summary>Called once, before the first host starts, when the test project uses Playwright and <see cref="PlaywrightTimeout"/> is set.</summary>
+    public Action<PlaywrightTimeoutsResult>? PlaywrightTimeoutSet { get; init; }
+
+    /// <summary>
     /// True when tests run code as often as time or thread scheduling decides (CsCheck's <c>Faster</c> and
-    /// <c>SampleParallel</c>), so that a lower count the second time is no sign of state left in the process.
+    /// <c>SampleParallel</c>, a page that renders while a browser waits), so that a lower count the second time is no sign of state left in the process.
     /// </summary>
     public bool HitCountsVary { get; init; }
 
@@ -103,7 +112,7 @@ public sealed class MtpTestRunner : ITestRunner
     private readonly List<TestHost> _all = [];
     private readonly Lock _lock = new();
     private string? _sandboxApplication;
-    // Part of every fingerprint, so a verdict reached with other inputs is not reused.
+    // Part of every fingerprint, so a verdict reached with other inputs or waits is not reused.
     private string _inputs = "";
     private volatile bool _vsTest;
     private volatile bool _mtpStarted;
@@ -719,6 +728,15 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 _inputs = inputs.Fixed.Count > 0 ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|seed={seed}") : "";
                 _options.PropertyInputsFixed?.Invoke(inputs);
+            }
+
+            if (_options.PlaywrightTimeout is { } timeout
+                && PlaywrightTimeouts.Shorten(Path.GetDirectoryName(_sandboxApplication)!, timeout) is var result and not PlaywrightTimeoutsResult.NotUsed)
+            {
+                _inputs += result == PlaywrightTimeoutsResult.Shortened
+                    ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|playwright={timeout.TotalMilliseconds}")
+                    : "";
+                _options.PlaywrightTimeoutSet?.Invoke(result);
             }
 
             _vsTest = _platforms.IsVsTestProject(_sandboxApplication);

@@ -32,7 +32,7 @@ public sealed class RazorDocumentTests
         SyntaxTree tree = Tree("#line hidden\nclass T { void M() {\n" + code + "\n} }");
         RazorDocument document = Open(razor, tree);
         return [.. tree.GetRoot(TestContext.Current.CancellationToken).DescendantNodes().OfType<InvocationExpressionSyntax>()
-            .Select(document.Call).Where(c => c.Kind != RenderCallKind.Other)
+            .Select(document.Call).Where(c => c.Kind is not (RenderCallKind.Other or RenderCallKind.Element))
             .Select(c => $"{c.Kind}: {document.Text.ToString(c.Span)}@{c.Span.Start}")];
     }
 

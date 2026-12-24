@@ -8,7 +8,7 @@ public sealed class MutatorCatalogListTests
 {
     private static void Check(IEnumerable<MutatorDescriptor> descriptors, string expected)
     {
-        IEnumerable<string> lines = descriptors.Select(d => $"{d.Id} ({d.Group}, {d.Profile}{(d.NeedsTestLibrary ? ", for property tests" : "")}): {d.Description}");
+        IEnumerable<string> lines = descriptors.Select(d => $"{d.Id} ({d.Group}, {d.Profile}{(d.NeedsTestLibrary ? ", by tests" : "")}): {d.Description}");
 
         Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', lines));
     }
@@ -228,23 +228,38 @@ public sealed class MutatorCatalogListTests
         pattern.negate (pattern, Default): x is P → x is not P
         pattern.or-to-and (pattern, Default): P or Q → P and Q
         pattern.remove-not (pattern, Default): x is not P → x is P
-        property.algebra.reverse-compare (property, Default, for property tests): a.CompareTo(b) → b.CompareTo(a)
-        property.algebra.swap-arguments (property, Default, for property tests): f(a, b) → f(b, a), for two arguments of one type
-        property.algebra.swap-operands (property, Default, for property tests): a - b → b - a (also /, % and string +)
-        property.equality.identity-hash (property, Default, for property tests): GetHashCode returns the object's identity hash: equal values get different hash codes
-        property.equality.ignore-member (property, Default, for property tests): Equals ignores one of the members it compares: a && b → a && true
-        property.equality.reference-equals (property, Default, for property tests): Equals compares references instead of values
-        property.metamorphic.swap-statements (property, Default, for property tests): swap two neighbouring statements that use the same state
-        property.parallel.check-then-act (property, Default, for property tests): ConcurrentDictionary GetOrAdd, AddOrUpdate and TryAdd → a lookup, then a write
-        property.parallel.interlocked-to-plain (property, Default, for property tests): Interlocked.Increment(ref x) and the like → a plain read, then a write
-        property.parallel.remove-lock (property, Default, for property tests): lock (x) { ... } → { ... }, for a section that changes something (fails when two threads are inside)
-        property.performance.slow-down (property, Default, for property tests): a method with a loop takes ten times as long
-        property.regression.midpoint-rounding (property, Default, for property tests): MidpointRounding.ToEven ↔ AwayFromZero
-        property.regression.remove-rounding (property, Default, for property tests): Math.Round(x, n) → x
-        property.regression.single-precision (property, Default, for property tests): return a double → return it rounded to a float
-        property.specification.wrong-state (property, Default, for property tests): State.A → State.B where a state is assigned, returned or passed on
-        property.stateful.keep-first-value (property, Default, for property tests): d[key] = value → d.TryAdd(key, value): a second write to a key is lost
-        property.stateful.other-end (property, Default, for property tests): add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast
+        playwright.api.drop-filter (playwright, Default): locator.Filter(...), locator.And(x) and locator.Or(x) → locator
+        playwright.api.negate-assertion (playwright, Default): Expect(x).ToBeVisibleAsync() ↔ Expect(x).Not.ToBeVisibleAsync()
+        playwright.api.opposite-action (playwright, Default): CheckAsync() ↔ UncheckAsync()
+        playwright.api.opposite-state (playwright, Default): IsVisibleAsync() ↔ IsHiddenAsync(), IsEnabledAsync() ↔ IsDisabledAsync()
+        playwright.api.other-element (playwright, Default): locator.First ↔ locator.Last
+        playwright.api.skip-action (playwright, Default): do not do an action that is returned or passed on: button.ClickAsync() → Task.CompletedTask
+        playwright.page.break-link (playwright, Default, by tests): a link leads nowhere: href="/orders"
+        playwright.page.change-label (playwright, Default, by tests): change an attribute that names an element: aria-label, role, data-testid, placeholder, alt, title, for
+        playwright.page.disable-control (playwright, Default, by tests): a button or input is disabled
+        playwright.page.hide-element (playwright, Default, by tests): an element is in the page but not visible
+        playwright.page.lose-role (playwright, Default, by tests): a button or heading only looks like one: <button> → <span>, <h1> → <div>
+        playwright.server.allow-anonymous (playwright, Default, by tests): endpoint.RequireAuthorization() → endpoint
+        playwright.server.fail-response (playwright, Default, by tests): a successful answer becomes status 500: Results.Ok(x), View(), Page()
+        playwright.server.hide-error (playwright, Default, by tests): an error answer becomes an empty 200: Results.NotFound(), BadRequest(), Forbid()
+        playwright.server.redirect-home (playwright, Default, by tests): NavigateTo(target) → NavigateTo("/"), Redirect(target) → Redirect("/")
+        property.algebra.reverse-compare (property, Default, by tests): a.CompareTo(b) → b.CompareTo(a)
+        property.algebra.swap-arguments (property, Default, by tests): f(a, b) → f(b, a), for two arguments of one type
+        property.algebra.swap-operands (property, Default, by tests): a - b → b - a (also /, % and string +)
+        property.equality.identity-hash (property, Default, by tests): GetHashCode returns the object's identity hash: equal values get different hash codes
+        property.equality.ignore-member (property, Default, by tests): Equals ignores one of the members it compares: a && b → a && true
+        property.equality.reference-equals (property, Default, by tests): Equals compares references instead of values
+        property.metamorphic.swap-statements (property, Default, by tests): swap two neighbouring statements that use the same state
+        property.parallel.check-then-act (property, Default, by tests): ConcurrentDictionary GetOrAdd, AddOrUpdate and TryAdd → a lookup, then a write
+        property.parallel.interlocked-to-plain (property, Default, by tests): Interlocked.Increment(ref x) and the like → a plain read, then a write
+        property.parallel.remove-lock (property, Default, by tests): lock (x) { ... } → { ... }, for a section that changes something (fails when two threads are inside)
+        property.performance.slow-down (property, Default, by tests): a method with a loop takes ten times as long
+        property.regression.midpoint-rounding (property, Default, by tests): MidpointRounding.ToEven ↔ AwayFromZero
+        property.regression.remove-rounding (property, Default, by tests): Math.Round(x, n) → x
+        property.regression.single-precision (property, Default, by tests): return a double → return it rounded to a float
+        property.specification.wrong-state (property, Default, by tests): State.A → State.B where a state is assigned, returned or passed on
+        property.stateful.keep-first-value (property, Default, by tests): d[key] = value → d.TryAdd(key, value): a second write to a key is lost
+        property.stateful.other-end (property, Default, by tests): add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast
         regex.anchor-removal (regex, Default): remove an anchor (^, $, \b, ...)
         regex.class-child-removal (regex, Default): remove one member of a character class ([abc] → [bc])
         regex.class-negation (regex, Default): [abc] ↔ [^abc]

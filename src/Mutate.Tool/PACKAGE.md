@@ -118,6 +118,9 @@ pytest; Rust needs cargo.
 - **FsCheck and CsCheck tests:** the same generated inputs in every run, so verdicts don't change by chance
   (`--property-seed`), and 17 mutators that turn on for the kinds of tests a project has: model-based, metamorphic,
   specification, parallel, equality, regression and performance tests.
+- **Playwright tests (C#):** nine mutators that only a browser notices (hidden element, disabled button, broken link, an error
+  that answers 200) turn on for projects with Playwright for .NET tests, and Playwright waits 5 s instead of 30 for what a mutant
+  took away (`--playwright-timeout-ms`).
 - **Fewer useless mutants:** 11 equivalent-mutant filters drop C# mutants that cannot change behaviour; static
   mutants (code that runs once per process) are flagged and run in a fresh process, or skipped with
   `--ignore-static`; `--ts-checker` turns JS/TS mutants that don't type-check into compile errors.
@@ -146,10 +149,11 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 
 | Language | Mutators | Groups |
 | --- | ---: | --- |
-| C# | 227 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`) |
+| C# | 233 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`), Playwright calls (6) |
 | C#, Blazor | 17 | event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; static markup, `@key` and `@rendermode` are opt-in |
 | C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
 | C#, for FsCheck and CsCheck tests | 17 | swapped arguments and operands, the other end of a list, statement order, wrong state, removed locks and atomic operations, `Equals` and `GetHashCode`, rounding, slower loops |
+| C#, for Playwright tests | 9 | hidden elements, disabled controls, lost roles, labels, links, failed and hidden HTTP errors, redirects, `RequireAuthorization` |
 | C#, for architecture tests | 13 | dependencies between layers, projects and packages, `sealed`, `internal`, names, namespaces, immutability, attributes (6 by default, 7 with the `strong` profile) |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
 | F# | 185 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`) |

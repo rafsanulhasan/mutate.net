@@ -386,6 +386,7 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
   "testFilter": "Category!=Integration",
   "architectureTests": "FullyQualifiedName~DesignRules",
   "propertySeed": 0,
+  "playwrightTimeoutMs": 5000,
   "incremental": true,
   "incrementalFile": "mutate-incremental.json",
   "testRunner": "mocha",
@@ -561,7 +562,7 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 
 | Language | Mutators | Of them |
 | --- | ---: | --- |
-| C# | 352 | 227 by default, 41 opt-in, 37 for IL (`--il`), 17 for Blazor, 17 for FsCheck and CsCheck tests, 13 for architecture tests |
+| C# | 367 | 233 by default, 41 opt-in, 37 for IL (`--il`), 17 for Blazor, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
 | F# | 223 | 185 by default, 38 opt-in |
 | JavaScript and TypeScript | 72 | |
 | Rust | 58 | |
@@ -606,6 +607,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below) |
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
+| Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
 its own, and only that mutant is dropped.
@@ -642,6 +644,15 @@ survive the next. mutate.net gives FsCheck and CsCheck tests the same inputs in 
 | Performance (`Faster`) | a method with a loop takes ten times as long |
 
 `--exclude-mutator property.*` turns them off. See [docs/property-testing.md](docs/property-testing.md).
+
+#### Playwright tests (C#)
+
+When a test project uses Playwright for .NET, nine mutators turn on that only a browser or an HTTP client notices: an
+element that is there but not visible, a disabled button, a heading that is no heading to a screen reader, a link that
+leads nowhere, an error page that answers 200. Playwright waits 30 s for a button that a mutant took away; mutate.net makes that 5 s in its
+sandbox (`--playwright-timeout-ms`, `"playwrightTimeoutMs"`). The app has to run in the test process, which
+`WebApplicationFactory.UseKestrel` does. `--exclude-mutator playwright.*` turns the mutators off. See
+[docs/playwright.md](docs/playwright.md).
 
 #### IL mutation: generated code
 
@@ -1074,7 +1085,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): Java, C, C++ and PHP; Playwright.NET mutators for C#; a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; mutation at WASM level; a comparison with Mutato.
   Mutating bytecode or assembly in every language is being assessed first. See
   [the milestone](docs/milestones/README.md#preview-8).

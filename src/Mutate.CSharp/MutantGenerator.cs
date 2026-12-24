@@ -6,7 +6,6 @@ using Microsoft.CodeAnalysis.Text;
 using MutateNet.Core;
 using MutateNet.CSharp.Equivalence;
 using MutateNet.CSharp.Mutators;
-using MutateNet.CSharp.Mutators.Blazor;
 using MutateNet.CSharp.Placement;
 using MutateNet.CSharp.Razor;
 
@@ -22,6 +21,7 @@ namespace MutateNet.CSharp;
 /// <param name="Suppressed">True when an inline comment disables this mutator here.</param>
 /// <param name="Shape">How the mutant is placed: by switching the site, or by changing its value in place.</param>
 /// <param name="RazorSpan">Where the mutated code is in the <c>.razor</c> file, for a tree Razor generated.</param>
+/// <param name="Shown">The replacement as reports show it; null shows the code.</param>
 internal sealed record GeneratedMutation(
     SyntaxNode Site,
     SyntaxNode SiteReplacement,
@@ -31,7 +31,8 @@ internal sealed record GeneratedMutation(
     string Description,
     bool Suppressed,
     MutationShape Shape = MutationShape.Replace,
-    TextSpan? RazorSpan = null);
+    TextSpan? RazorSpan = null,
+    string? Shown = null);
 
 /// <summary>A mutation an equivalent-mutant filter dropped, with the filter's id.</summary>
 internal sealed record FilteredMutation(GeneratedMutation Mutation, string FilterId);
@@ -76,9 +77,9 @@ internal static partial class MutantGenerator
 
                 buffer.Clear();
                 markup.Clear();
-                if (razor is not null && mutator is RazorMarkupMutator)
+                if (razor is not null && mutator is IRazorMutator markupMutator)
                 {
-                    RazorMarkupMutator.Mutate(node, razor, markup);
+                    markupMutator.Mutate(node, razor, markup);
                     buffer.AddRange(markup.Select(m => m.Candidate));
                 }
                 else
@@ -127,7 +128,7 @@ internal static partial class MutantGenerator
 
                     if (TryCreate(candidate, mutator.RequiresTypeCheck && shape == MutationShape.Replace, model, cancellationToken) is { } created)
                     {
-                        GeneratedMutation generated = (shape == MutationShape.Replace ? created : created with { Shape = shape }) with { RazorSpan = razorSpan };
+                        GeneratedMutation generated = (shape == MutationShape.Replace ? created : created with { Shape = shape }) with { RazorSpan = razorSpan, Shown = candidate.Shown };
                         if (equivalent is not null
                             && EquivalentMutantFilters.Match(candidate, model, isFilterEnabled, cancellationToken) is { } filterId)
                         {

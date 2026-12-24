@@ -44,7 +44,7 @@ Status: in progress. Nothing below is released yet.
 | Item | What it adds | Status |
 | --- | --- | --- |
 | Java, C, C++ and PHP | Four more languages on the same core and the same command. | in progress |
-| Playwright.NET mutators (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | in progress |
+| [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
 | Projects in the dashboard | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | in progress |
 | Live runs in the dashboard | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | in progress |
 | Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | in progress |

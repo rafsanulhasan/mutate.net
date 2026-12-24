@@ -112,6 +112,30 @@ public sealed class TestLibraryMutatorsTests : IDisposable
         Assert.Same(basic, TestLibraryMutators.Include(basic, matches));
     }
 
+    [Theory]
+    [InlineData("Microsoft.Playwright", "class T { }")]
+    [InlineData("Microsoft.Playwright.NUnit", "class T : PageTest { }")]
+    [InlineData("Shared.Testing", "using Microsoft.Playwright;")]
+    public void Playwright_tests_turn_on_the_mutators_of_pages_and_servers(string package, string test)
+    {
+        IReadOnlyList<TestLibraryMatch> matches = TestLibraryMutators.Detect([Project("Tests", package, ("T.cs", test))]);
+
+        TestLibraryMatch match = Assert.Single(matches);
+        Assert.Equal("Playwright", match.Library);
+        Assert.Equal(["playwright.page.*", "playwright.server.*"], match.Patterns);
+        Assert.True(TestLibraryMutators.HasBrowserTests(matches));
+        Assert.False(TestLibraryMutators.HasBrowserTests([new("CsCheck", ["property.algebra.*"])]));
+    }
+
+    [Fact]
+    public void A_test_project_can_be_named_by_its_folder()
+    {
+        Project("Other.Tests", "CsCheck", ("T.cs", "using CsCheck;"));
+        string folder = Path.GetDirectoryName(Project("Tests", "Microsoft.Playwright", ("T.cs", "class T { }")))!;
+
+        Assert.Equal("Playwright", Assert.Single(TestLibraryMutators.Detect([folder])).Library);
+    }
+
     [Fact]
     public void Tests_that_use_threads_or_measure_time_are_known()
     {
