@@ -1,7 +1,7 @@
 # Mutators by language
 
 Every mutator mutate.net has, by language. The [Common Mutators](#common-mutators) are in all of them; each language's
-own section lists what it has on top. A change has the same id in C# and F#, and mostly in the other languages.
+own section lists what it has on top. A change has the same id in C# and F# (but for `number.*` and `collection.*` in F#), and mostly in the other languages.
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
@@ -287,7 +287,8 @@ The [Common Mutators](#common-mutators), and these.
 
 ### IL mutators
 
-With `--il`, code that has no C# source to change (source-generated code) is mutated in the compiled assembly.
+With `--il generated`, code that has no C# source to change (source-generated code) is mutated in the compiled assembly.
+With `--il all`, every method is mutated there instead of in source.
 
 <!-- mutators:il -->
 | Kind | Id | Change |

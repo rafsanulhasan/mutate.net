@@ -33,14 +33,14 @@ Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-
 
 Standalone packages need no .NET to run mutate.net and let you pick the languages, test
 runners, test frameworks, reporters and other tools you want. You can
-[build them from this repository](docs/installation.md#building-the-packages) today; these commands work once each package is in its
-package manager:
+[build them from this repository](docs/installation.md#building-the-packages) today; these commands work once the files are on the GitHub
+release and each package is in its package manager:
 
 | | Command |
 | --- | --- |
 | Windows | `winget install RafsanulHasan.MutateNet` (some languages: `--custom "/COMPONENTS=csharp,js"`) |
 | Linux, macOS, without root | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh` (some languages: `\| sh -s -- --components csharp,js`) |
-| Debian, Ubuntu | `sudo apt install mutate-net` (some languages: `mutate-net-csharp mutate-net-js`) |
+| Debian, Ubuntu | `sudo apt install mutate-net`, after [adding the repository](docs/installation.md#debian-and-ubuntu) (some languages: `mutate-net-csharp mutate-net-js`) |
 | macOS, Linux | `brew install rafsanulhasan/mutate/mutate-net` (some languages: `--without-rust`) |
 | JavaScript/TypeScript projects | `npm install --save-dev mutate-net`, then `npx mutate-net` |
 
@@ -196,7 +196,7 @@ dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Ba
 
 ### Choosing tests
 
-`--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
+For C# and F#, `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
 tests it selects, in the coverage pass and so for every mutant: mutants that only unselected tests reach become
 `NoCoverage`. It takes the syntax of `dotnet test --filter`, and mutate.net evaluates it itself against the tests the
 host discovers, so it means the same for every test framework, on Microsoft.Testing.Platform and on VSTest:
@@ -309,7 +309,7 @@ dotnet mutate run --solution app.slnx --project-filter "src/**" --project-filter
 
 Run from a folder that holds one `.sln` or `.slnx` and no single project, `dotnet mutate` picks the solution by
 itself. Every C# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
-in `.Tests`) is mutated, and each runs the test projects that reference it, directly or through another project.
+in `.Tests` or `.Test`) is mutated, and each runs the test projects that reference it, directly or through another project.
 The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
 project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
 runs its coverage pass once, and every test project shares one pool of warm hosts within `--concurrency`. One report
@@ -422,7 +422,7 @@ type-checks every mutant with the project's own `typescript` package and its `ts
 Mutants that do not compile, such as an emptied function that must return a number, are `CompileError`: they are
 not tested and are left out of the score instead of counting as killed. The run prints how many were rejected, and
 the check's time is the `typecheck` timing. Mutants are checked in batches in one long-lived TypeScript language
-service, so the 46 mutants of the sample take 16 checks and about a second. See
+service, so the 46 mutants of `tests/fixtures/js-calculator` take 16 checks and about a second. See
 [docs/typescript-checker.md](docs/typescript-checker.md).
 
 ### Dashboard
@@ -458,7 +458,8 @@ dotnet mutate -c stryker-config.orders.json
 ```
 
 To convert them for good, `migrate` writes a `mutate.json` per Stryker file and prints a note for each setting that
-was changed or dropped (ignore-methods, dashboard and a few others have no counterpart yet):
+was changed or dropped (`ignore-methods` has no counterpart yet, and the settings of Stryker's dashboard are dropped because
+mutate.net has [its own](#dashboard)):
 
 ```powershell
 dotnet mutate migrate                                    # stryker-config.json -> mutate.json, same folder
@@ -693,16 +694,16 @@ mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filt
 ### F#
 
 The F# set (`dotnet mutate list-mutators --language fsharp`) has every C# mutator whose syntax exists in F#, under
-the same id: 223 mutators from preview7, 30 before. They are found with FSharp.Compiler.Service's syntax tree and
-types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
+the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 223 mutators from preview7,
+30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
 See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 
 | Group | Examples |
 | --- | --- |
 | Operators and conditions | `<` → `>=`, `>` → `<=`, `+x` → `-x`, `~~~x` → `x`; an `if`, `while` or `when` condition → `true`, `false` or negated |
 | Statements and blocks | removes `x <- y`, calls that return unit, `do!`, `yield`, `raise` and `failwith`, and whole bodies |
-| Collections and LINQ | `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, `[ a; b ]` ↔ `[]` |
-| Literals, strings, math, regex | `true` ↔ `false`, `"text"` ↔ `""`, numbers → `0`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
+| Collections and LINQ | `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, `[ a; b ]` → `[]`, `[]` → a list with one default element |
+| Literals, strings, math, regex | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0`, `0` → `1`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
 | Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)` |
 | `strong` profile | match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, optional arguments, exception types |
 
@@ -862,7 +863,8 @@ NVMe SSD. **Windows** is Windows 11 Pro (build 26300); **Linux** is Ubuntu 24.04
 which this machine's `.wslconfig` limits to **8 logical processors** (Windows sees 16). Each language runs next to
 its own established mutation tool. The tools' mutator sets differ; mutate.net generates at least as many mutants as
 the other tool on each project. Small projects are the median of 5 runs after a warm-up run; the large ones say
-when they are one run.
+when they are one run. The Calculator and the other small samples in these tables are not the two samples above: they are the
+small projects that are now in `tests/fixtures`.
 
 Each cell shows wall time, CPU time of all processes, peak memory of all processes, and mutants (with killed or
 caught, timeouts and compile errors where measured; a kill is never a timeout). These runs are from before preview7 stopped
@@ -922,8 +924,8 @@ are in [docs/benchmarks.md](docs/benchmarks.md#whole-runs).
 StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.net does not type-check by default
 (`--ts-checker` turns it on).
 **StrykerJS was faster on Linux** in these runs. They are from before the hit limit of preview5, so mutate.net waited 5 s for
-each of the sample's two endless loops. With preview7 it is level on Vitest and 2.3× as fast on Jest, as the next table
-shows.
+each of the sample's two endless loops. With preview7 it is level on Vitest and 2.3× as fast on Jest on this small project, as the
+next table shows.
 
 preview7 runs every test runner StrykerJS supports. These rows are from another machine, a 4 vCPU
 Linux container with the default 2 processes at once, so compare them only with each other. Same calculator and 7 tests,
@@ -942,7 +944,7 @@ StrykerJS 1):
 | Command, `npm test` | 16.9 s wall<br>44.0 s CPU<br>796 MB peak | 13.2 s wall<br>33.7 s CPU<br>958 MB peak | 0.8× |
 
 The command runner was slower because mutate.net ran 2 commands at once in that measurement and StrykerJS 3; `--concurrency 3` makes
-them level. Details are in [docs/benchmarks.md](docs/benchmarks.md#javascripttypescript).
+them level. Since then it adds processes when cores sit idle. Details are in [docs/benchmarks.md](docs/benchmarks.md#javascripttypescript).
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates. The
 engine only matters on large code bases (Windows):
@@ -977,8 +979,8 @@ mutants without coverage. Details in [docs/benchmarks.md](docs/benchmarks.md#rus
 | more-itertools 11.2.1 (one run) | Linux | 44.6 min wall<br>10,431 s CPU<br>13.5 GB peak<br>4,766 mutants, 3,422 killed, 313 timeouts | 58.6 min wall<br>14,189 s CPU<br>12.8 GB peak<br>4,766 mutants, 3,424 killed, 310 timeouts | 20.2 min wall<br>6,695 s CPU<br>39.9 GB peak<br>4,439 mutants, 3,826 killed, 100 timeouts |
 | more-itertools 11.2.1, `--concurrency 8` (one run) | Linux | 17.6 min wall<br>7,683 s CPU<br>14.6 GB peak<br>4,766 mutants, 3,420 killed, 343 timeouts | | |
 
-- **Test hosts decide the Linux result.** Under this WSL mutate.net starts 4 test hosts while mutmut runs 8
-  workers. With `--concurrency 8`, mutate.net takes 17.6 min on more-itertools, faster than mutmut's 20.2 min.
+- **Test hosts decide the Linux result.** Under this WSL mutate.net started 4 test hosts while mutmut ran 8
+  workers (since preview7 it adds processes when cores sit idle). With `--concurrency 8`, mutate.net takes 17.6 min on more-itertools, faster than mutmut's 20.2 min.
 - **Function copies.** The engine writes each module- and class-level function twice: an instrumented copy with
   every mutant behind a `__mutate__(id)` switch, and the original. The original runs until one of that function's
   mutants is active, so tests of other functions run at plain speed. This took the Windows `monitoring` run on
@@ -1012,8 +1014,9 @@ start; on Linux the two tools take the same time on go-udiff, with mutate.net us
 
 ### Windows, Linux and macOS
 
-mutate.net runs on Windows and Linux: every row above ran on both. macOS is not tested yet; the .NET tool, the
-Rust, Go and Node.js engines and the test runners it drives all run there, but no Mac was available.
+mutate.net runs on Windows and Linux. The tables with an OS column name the system of each row; the two samples and the
+preview7 tables ran on Linux only. macOS is not tested yet: the .NET tool and the engines are built for it, but no Mac was
+available.
 
 The test machine in full, how each number was measured, build times and how to reproduce:
 [docs/benchmarks.md](docs/benchmarks.md).

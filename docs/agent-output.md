@@ -11,11 +11,12 @@ dotnet mutate --format json            # or "format": "json" in mutate.json; the
 ```
 
 With `json`, every human line (steps, progress, the text summary, warnings) goes to **stderr**, and **stdout** carries
-exactly one line: a compact JSON object, printed when the run ends, whatever the outcome (even after a usage error or a
-cancelled run, with the fields it could fill). The default, `text`, prints as before.
+exactly one line: a compact JSON object, printed when the run ends, whatever the outcome (even when the project is not
+found or the run is cancelled, with the fields it could fill). Only a command line that cannot be read, such as one with
+an unknown option, and a full disk end the run without it. The default, `text`, prints as before.
 
 ```json
-{"tool":"mutate.net","version":"1.0.0-preview6","exitCode":5,"result":"survivors","complete":true,
+{"tool":"mutate.net","version":"1.0.0-preview7","exitCode":5,"result":"survivors","complete":true,
  "incompleteReasons":[],"kind":"project","target":"/repo/samples/Calculator/csharp/Calculator/Calculator.csproj",
  "score":59.46,"coveredScore":78.57,
  "thresholds":{"high":80,"low":60,"break":0,"level":"danger","passed":true},
@@ -43,7 +44,8 @@ cancelled run, with the fields it could fill). The default, `text`, prints as be
 | `reports` | Every file the reporters wrote. |
 | `survivors` | Up to 20 surviving mutants, by project, file and line. `report survivors` lists them all. |
 
-The fields are only added to, never renamed or removed, within a major version.
+Apart from that move to `notCounted` in preview7, the fields are only added to, never renamed or removed, within a major
+version.
 
 ## Exit codes
 

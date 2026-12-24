@@ -50,47 +50,55 @@ Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores /
   not count as mutants and are shown on their own. A kill is never a timeout.
 - **Hit limit and timeout differ:** a hit limit is an endless loop, stopped because its code ran far more often than in the
   coverage pass. A timeout is a test that ran past its time limit, such as a deadlock or an await that never completes.
-- **All runs except [the two samples](#the-two-samples-in-every-language) are from before hit limits had a count of their own,** so
+- **All runs except [the two samples](#the-two-samples-in-every-language) and
+  [mutate.net on its own code](#mutatenet-on-its-own-code) are from before hit limits had a count of their own,** so
   their Timeouts hold both. In the older
   tables without a Timeouts column, "Mutants" is every mutant the tool made, timeouts and compile errors included.
 
 ## mutate.net on its own code
 
 The whole solution, every project mutated with mutate.net and tested by its own xUnit v3 tests (2026-12-24): **24,098 of 24,268 mutants
-killed, 99.3%**.
+killed, 99.3%**, and **the 11 projects whose time was kept took 2 h 58 min**, one project after the other.
 
-| Project | Mutants | Killed | Survived | Score |
-| --- | ---: | ---: | ---: | ---: |
-| `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% |
-| `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% |
-| `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% |
-| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% |
-| `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% |
-| `Mutate.Rust` | 539 | 539 | 0 | 100.00% |
-| `Mutate.Go` | 454 | 454 | 0 | 100.00% |
-| `Mutate.Python` | 725 | 725 | 0 | 100.00% |
-| `Mutate.Cli` | 4,745 | 4,739 | 6 | 99.87% |
-| `Mutate.Tool` | 12 | 12 | 0 | 100.00% |
-| `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% |
-| `Mutate.Runtime` | 427 | 398 | 29 | 93.21% |
-| **All** | **24,268** | **24,098** | **170** | **99.30%** |
+| Project | Mutants | Killed | Survived | Score | Timeouts | Hit limits | Compile errors | Runtime errors | Run time | Per mutant run |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% | 12 | 77 | 17 | 7 | 6 min 29 s | 0.08 s |
+| `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% | 118 | 21 | 13 | 0 | 19 min 37 s | 0.51 s |
+| `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% | 2 | 36 | 59 | 0 | 1 h 22 min | 0.88 s |
+| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% | 4 | 16 | 26 | 2 | not kept | |
+| `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% | 32 | 0 | 0 | 0 | 22 min 43 s | 2.52 s |
+| `Mutate.Rust` | 539 | 539 | 0 | 100.00% | 4 | 1 | 5 | 0 | 2 min 55 s | 0.32 s |
+| `Mutate.Go` | 454 | 454 | 0 | 100.00% | 8 | 1 | 7 | 0 | 4 min 26 s | 0.57 s |
+| `Mutate.Python` | 725 | 725 | 0 | 100.00% | 16 | 1 | 4 | 0 | 8 min 46 s | 0.71 s |
+| `Mutate.Cli` | 4,745 | 4,739 | 6 | 99.87% | 17 | 12 | 44 | 0 | 17 min 10 s | 0.22 s |
+| `Mutate.Tool` | 12 | 12 | 0 | 100.00% | 1 | 0 | 0 | 0 | 38 s | 2.92 s |
+| `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% | 9 | 13 | 7 | 0 | 2 min 58 s | 0.13 s |
+| `Mutate.Runtime` | 427 | 398 | 29 | 93.21% | 26 | 2 | 8 | 4 | 9 min 45 s | 1.27 s |
+| **All** | **24,268** | **24,098** | **170** | **99.30%** | 249 | 180 | 190 | 13 | **2 h 58 min** without F# | |
 
-Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors.
-The method and each of the 170 mutants that are left are in [self-mutation.md](self-mutation.md). The rows named Mutate.Core
-further down are something else: they time one project of the solution, the core library, next to Stryker.NET. No other tool was run
-on the whole solution.
+- **How it ran:** a 4 vCPU, 15 GB Linux container, one run per project, no cached results. Run time is the wall time of the whole command,
+  with loading, building and the coverage pass. Per mutant run is that time divided by the mutants that ran, timeouts and hit limits included.
+- **How exact the times are:** they come from the runs that made the verdicts, not from a benchmark: one run each, without a warm-up, and CPU
+  time and memory were not measured. The time of the F# run was not kept. After a full run some files were run again when a test or a file changed
+  ([which ones](self-mutation.md#results)); the counts are the final ones, and the times are those of the full runs.
+- **What was left out:** the slowest end-to-end tests of five projects, which start whole builds. With them a run takes hours to days.
+- **No other tool was run on the whole solution,** so there is no speed ratio here. The rows named Mutate.Core further down time one project of the
+  solution, the core library, next to Stryker.NET.
+
+Each of the 170 mutants that are left, with the reason why no test can kill it, is in [self-mutation.md](self-mutation.md).
 
 ## The two samples in every language
 
 Two applications, the same in every language: a small [Calculator](../samples/Calculator) and a large
 [Bank](../samples/Bank), described in [samples/README.md](../samples/README.md). Measured on 2026-12-24 with a Release build of
-the code after preview7, with the fixes that came out of [mutating mutate.net with itself](self-mutation.md). On one
+the preview7 code, with the fixes that came out of [mutating mutate.net with itself](self-mutation.md). On one
 cloud container (4 vCPUs, 15 GB, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24, rustc 1.100.1, Go 1.27.5, Python 3.13 with
 pytest 9.1), one run at a time and without cached results. The Runs column says how
 many runs a time is the median of; mutate.net's Calculator runs had a warm-up run first, the others did not.
 
-**Do not compare these times with those of 2026-12-23,** which this page had before: today's container is slower. Most runs of all
-tools took 1.1 to 1.4 times as long, and so did mutate.net's code of that day when it ran here again (the C# Calculator with its unit
+**Do not compare these times with those of 2026-12-23,** which this page had before: today's container is slower. Most of
+mutate.net's runs took 1.1 to 1.4 times as long, StrykerJS 1.3 to 1.4, cargo-mutants 1.1, Stryker.NET 0.9 to 1.1, mutmut the same and
+Gremlins 0.8 times. mutate.net's code of that day was slower here too when it ran again (the C# Calculator with its unit
 tests: 25 to 28 s, today's code 27 to 28 s, before 21 s). The verdicts are the same but for a few endless mutants.
 
 **Mutants is killed + survived + no coverage, and the score is killed ÷ mutants.** Timeouts, hit limits, compile errors and
@@ -132,7 +140,7 @@ Bank are three runs.
 | Rust | **mutate.net** | 1 | 2,204 | 1,758 | 358 | 88 | 79.8% | 0 | 0 | 163 | 0 | **77.1 s** | 75 s | 0.60 GB | **14.6×** |
 | Rust | cargo-mutants 27.1.0 | 1 | 2,017 | 1,627 | 390 | 0 | 80.7% | 0 | n/a | 207 | n/a | 18 min 48 s | 3,520 s | 1.57 GB |  |
 | Go | **mutate.net** | 1 | 1,678 | 1,342 | 298 | 38 | 80.0% | 0 | 14 | 1 | 0 | **65.1 s** | 67 s | 0.42 GB |  |
-| Go | Gremlins 0.9.2 | 1 | | | | | | | | | stopped after 90 s, out of memory | 326 s | 13.36 GB |  |
+| Go | Gremlins 0.9.2 | 1 | | | | | | | | | | stopped after 90 s, out of memory | 326 s | 13.36 GB |  |
 | Python | **mutate.net** | 1 | 9,176 | 7,786 | 1,197 | 193 | 84.9% | 0 | 0 | 0 | 0 | **4 min 39 s** | 651 s | 0.86 GB | **1.2×** |
 | Python | mutmut 3.10.0 | 1 | 8,247 | 7,045 | 1,118 | 84 | 85.4% | 0 | n/a | n/a | n/a | 5 min 39 s | 604 s | 0.62 GB |  |
 | React module, Vitest | **mutate.net** | 1 | 448 | 386 | 57 | 5 | 86.2% | 0 | 0 | 0 | 0 | **4 min 18 s** | 776 s | 1.43 GB | **0.8×** |
@@ -325,8 +333,9 @@ The same TypeScript calculator with 7 tests for every runner.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
-- **The command runner is slower than StrykerJS** because preview7 runs half the cores' worth of commands at once (2
-  here) and StrykerJS one fewer than the cores (3). `--concurrency 3` makes them level.
+- **The command runner is slower than StrykerJS** because this build ran half the cores' worth of commands at once (2
+  here) and StrykerJS one fewer than the cores (3). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
+  but adds more when cores sit idle.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.
 - The raw runs are in `bench/results/2026-12-22-preview7-combined.jsonl`.
@@ -387,7 +396,7 @@ concurrency.
 - **Both tools killed 28 mutants on every runner.** mutate.net also stopped 2 endless loops and StrykerJS 1, which are not in the
   mutants tested. mutate.net makes 46 mutants and StrykerJS 45; mutants that no
   test reaches are not in the table's counts. The command runner has no coverage, so it tests all of them.
-- **Command:** mutate.net runs 2 commands at once here and StrykerJS 3. With `--concurrency 3` mutate.net took 14.9 s
+- **Command:** mutate.net ran 2 commands at once here and StrykerJS 3. With `--concurrency 3` mutate.net took 14.9 s
   (median of 3 runs).
 - **Cucumber** is version 12, because StrykerJS 10.2.0 failed in its first test run with Cucumber 13.3.0.
 - **Jasmine 7** is outside the range StrykerJS's Jasmine runner declares (below 7), but it ran.
@@ -506,13 +515,13 @@ folder, with its defaults. Measured 2026-12-19 with Go 1.27.5 and Gremlins 0.9.2
   38 minutes (one mutated `lcs` test at a time spinning until Gremlins' timeout) and was stopped. The calculator rows
   and mutate.net's go-udiff row are medians of 5 runs after one warm-up run.
 - On go-udiff both tools run many `go test` processes at once and their peak working sets are large: mutate.net
-  runs 8 test hosts, Gremlins runs mutants in parallel workers. Mutants that make the tests loop take each tool
-  until its timeout.
+  runs 8 test hosts, Gremlins runs mutants in parallel workers. Mutants that make the tests loop took each
+  tool until its timeout: mutate.net had no hit limit yet.
 - The Rust and Python benchmarks were running on the machine at the same time as the go-udiff runs, so those wall
   times vary more (mutate.net 70 to 145 s) and the survived and timeout counts shift a little between runs (56 to
   75 timeouts).
-- A Go module that declares `go 1.11` (hako/durafmt) failed under mutate.net: its generated switch file uses a
-  `0o` octal literal, which needs Go 1.13 language level. It has no row.
+- A Go module that declares `go 1.11` (hako/durafmt) failed under mutate.net then: its generated switch file used a
+  `0o` octal literal, which needs Go 1.13 language level. It has no row. The file has no such literals any more.
 
 ## F#, preview6 against preview7
 
@@ -544,7 +553,8 @@ other F# tool was timed.
 
 The same projects under Ubuntu 24.04 in WSL 2 on the same machine, measured 2026-12-20 and 2026-12-21. This
 machine's `.wslconfig` gives WSL **8 logical processors** (Windows sees 16) and 39 GB of memory, so mutate.net
-starts 4 test hosts there instead of 8. Toolchains: .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Go 1.27.5,
+started 4 test hosts there instead of 8 (C# and F# runs start one per logical processor since preview6).
+Toolchains: .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Go 1.27.5,
 Python 3.14.4 with pytest 9.2.0 (mutmut's virtual environment, also used by mutate.net).
 
 Whole runs go through `bench/measure_run.py`, the Linux counterpart of `Measure-Run.ps1`: it makes itself a child
@@ -617,7 +627,7 @@ container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101. Release build of the pr
 | FsCheck | Stryker.NET 5.2.0 | 19 (20 not covered) | 17 | 2 | 0 | 13.5 s | 18.0 s | 394 MB |
 
 - The two rows without `property.*` were saved as a sum of kills and timeouts only, so their outcomes are left out.
-- With the `property.*` mutators the CsCheck run is slower than Stryker.NET's (19.3 s against 16.6 s), testing 2.8
+- With the `property.*` mutators the CsCheck run is slower than Stryker.NET's (19.3 s against 16.6 s), testing 2.7
   times as many mutants. Without them it is 1.1 times as fast. On the FsCheck project mutate.net is 1.4 times as fast
   with them and 1.5 times without.
 - Survivors of the parallel test cost the most: 7 mutants that `SampleParallel` cannot tell from the original take 3 to

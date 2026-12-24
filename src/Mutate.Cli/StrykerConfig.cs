@@ -196,7 +196,7 @@ public static class StrykerConfig
         }
         else if (solutionMode)
         {
-            notes.Add($"solution: Stryker mutates every project of {Path.GetFileName(solution)} from here; mutate.net mutates one project. Set \"project\" in mutate.json, or convert one config per project.");
+            notes.Add($"solution: Stryker mutates every project of {Path.GetFileName(solution)} from here; set \"project\" in mutate.json to mutate one of them, or \"solution\" to mutate every C# project.");
         }
 
         // Globs: the same syntax and the same base (the project's folder). Stryker's {from..to} line spans are not supported.
@@ -275,7 +275,7 @@ public static class StrykerConfig
 
         if (dropped.Count > 0)
         {
-            notes.Add($"reporters: {string.Join(", ", dropped)} not supported (mutate.net writes json, html, markdown and stryker).");
+            notes.Add($"reporters: {string.Join(", ", dropped)} not carried over (mutate.net writes json, html, markdown, stryker, toon, pdf and github, and its dashboard reporter uploads to its own dashboard, see docs/dashboard.md).");
         }
 
         // Numbers and build settings.
@@ -366,7 +366,7 @@ public static class StrykerConfig
     [
         ("solution", "not needed to mutate one project; to mutate every project of a solution, set \"solution\" in mutate.json or pass --solution. Dropped."),
         ("coverage-analysis", "mutate.net always records per-test coverage. Dropped."),
-        ("ignore-methods", "not supported yet; use exclude-mutators or // mutate-disable-next-line comments. Dropped."),
+        ("ignore-methods", "not supported yet; use \"excludeMutators\" or // mutate-disable-next-line comments. Dropped."),
         ("disable-bail", "mutate.net stops at the first failing test. Dropped."),
         ("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped."),
         ("dashboard-url", "the Stryker dashboard is not supported; mutate.net has its own (dashboard.baseUrl, see docs/dashboard.md). Dropped."),

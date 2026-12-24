@@ -63,7 +63,8 @@ Test fingerprints per language:
 | --- | --- |
 | C# | The tokens of the class that declares the test (trivia ignored), found from the source location the test framework reports ([TestFingerprints](../src/Mutate.CSharp/TestFingerprints.cs)). |
 | F# | The whole test file's text (line endings ignored): any change to an F# test file re-tests the mutants its tests cover. C# tests over an F# library are fingerprinted as above. |
-| JavaScript/TypeScript | The text of the test file. |
+| Razor (bUnit tests in `.razor` files) | The whole test file's text, as for F#. |
+| JavaScript/TypeScript | The text of the test file. For Cucumber, for browser tests without a file of their own (Karma) and for a plain test command: every source and settings file of the project that is not mutated. |
 | Python | The text of the test file (the part of the pytest node id before `::`). |
 | Go | The names and text of the package's `_test.go` files. |
 | Rust | None yet: Rust verdicts are always tested again, in the result cache and in the incremental file alike. |

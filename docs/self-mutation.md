@@ -25,6 +25,7 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
 | `Mutate.Runtime` | 427 | 398 | 29 | 0 | 93.21% | 26 | 2 | 8 | 4 |
 | **All** | **24,268** | **24,098** | **170** | **0** | **99.30%** | 249 | 180 | 190 | 13 |
 
+- How long each project's run took is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code).
 - `Mutate.App` has no code of its own: it is `Mutate.Tool`'s `Program.cs` in another package.
 - The slowest end-to-end tests were left out of the runs of `Mutate.Mtp`, `Mutate.Cli`, `Mutate.CSharp`, `Mutate.FSharp` and
   `Mutate.Runtime`, because each starts whole builds and a run would take hours to days. They pass in the normal test runs, and can
@@ -51,6 +52,8 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
 | `Mutate.Go.Tests` | 72 |
 | **All** | **4,008** |
 
+These are the tests of the runs above. The installs without an administrator were added after them, with 13 more tests in
+`Mutate.Dashboard.Tests` (214 now). Their code is in `Mutate.Dashboard`, and it is not in the results above.
 
 - **Integration tests** start the real thing on the small projects in `tests/fixtures`: whole runs of the tool in several languages,
   MSBuild and fsc, a dashboard on a real port, and test applications on Microsoft.Testing.Platform and VSTest.
@@ -122,7 +125,7 @@ Equivalent on every platform:
 - `TestFilter.cs:54`, `:273`, `:285`, property.algebra.swap-arguments (3): `new Or(a, b)` / `new And(a, b)` with the sides
   swapped. Both are commutative and their operands have no side effects.
 
-Equivalent only on Linux, where these numbers come from (not run elsewhere):
+Equivalent only on Linux, where these numbers come from (there was no mutation run on another system):
 
 - `DiskSpace.cs:16`, property.algebra.swap-arguments: `OperatingSystem.IsWindows()` and `IsMacOS()` swapped; both false here.
 - `MachineLoad.cs:17`, property.algebra.swap-arguments: the same swap in `BusyTime(IsWindows(), IsMacOS())`. The platform
@@ -149,7 +152,7 @@ Equivalent only on Linux, where these numbers come from (not run elsewhere):
 | TestProjects.cs:22 | null.coalesce-left | GetDirectoryName(dir) ?? dir => GetDirectoryName(dir) | Differs only for a project in the root of a drive, where a test may not write. |
 | TestSandbox.cs:123, 138, 144 | string.to-empty | search pattern "*" => "" | .NET takes "" for "*". |
 | TestSandbox.cs:126 (2) | conditional.to-true, bit.and-to-or | read-only check => always | Clearing the flag of a file that lacks it changes nothing. |
-| TestSandbox.cs:178 | property.algebra.swap-arguments | CreateHardLinkW(link, existing) => swapped | Windows only; the test A_link_is_asked_from_the_system_there_is covers it there. Not run on Windows. |
+| TestSandbox.cs:178 | property.algebra.swap-arguments | CreateHardLinkW(link, existing) => swapped | Windows only; the test A_link_is_asked_from_the_system_there_is covers it there, but there was no mutation run on Windows. |
 | VsTestHost.cs:118 | string.to-empty | "DOTNET_HOST_PATH" => "" | Differs only when the variable names another dotnet than the one on PATH; StartInfo is tested with each value. |
 | VsTestHost.cs:151 | property.algebra.swap-arguments | WhenAny(accept, exited) => swapped | Matters only when both end before the call. |
 | VsTestHost.cs:160 (2) | remove-expression, true-to-false | NoDelay = true => not | Speed only: each message is sent in one write, and the host answers before the next. |

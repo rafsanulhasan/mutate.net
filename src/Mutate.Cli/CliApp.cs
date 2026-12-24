@@ -198,7 +198,7 @@ public static class CliApp
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
                                         JavaScript, Rust, Go and Python projects run their own tests instead.
-              --test-filter <expr>      C#: run only the tests this selects (alias --test-case-filter), with the syntax
+              --test-filter <expr>      C#, F#: run only the tests this selects (alias --test-case-filter), with the syntax
                                         of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
@@ -327,7 +327,8 @@ public static class CliApp
         C# test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2,
         NUnit, MSTest; Microsoft.NET.Test.Sdk 17 or later), whichever the project uses. No .runsettings file is read.
         F# projects (.fsproj) are compiled with the project's own fsc; their tests run as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
-        JavaScript and TypeScript projects need Node.js 20 or later and Vitest 5+ or Jest 30+.
+        JavaScript and TypeScript projects need Node.js 20 or later, and Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
+        Karma, Cucumber 9+, Tap or any test command.
         Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
         Go modules need Go 1.24 or later; each package's test binary is built once with go test -c.
         Python projects need pytest (in the project's .venv, or the python on the PATH; MUTATE_PYTHON overrides).
@@ -807,7 +808,7 @@ public static class CliApp
         TestFilter? testFilter = runOptions.TestFilter;
         if (testFilter is not null && !dotnet)
         {
-            steps.Line("note: --test-filter applies to C# test projects only; this project runs all its tests.");
+            steps.Line("note: --test-filter applies to C# and F# projects only; this project runs all its tests.");
         }
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.

@@ -61,7 +61,7 @@ mutants run in a fresh test host, as C# static initializers do.
 
 ## Mutators
 
-F# has 223 mutators: every C# mutator whose syntax exists in F#, under the same id, so `--exclude-mutator` and
+F# has 223 mutators: every C# mutator whose syntax exists in F#, under the same id (but for numbers, `number.*`, and list and array literals, `collection.*`), so `--exclude-mutator` and
 `mutate.json` entries work for both. [mutators.md](mutators.md#f) lists them all, with the C# ones F# has no use for
 and why. `dotnet mutate list-mutators --language fsharp` prints them too.
 
@@ -95,10 +95,11 @@ several lines where moving them would change the string.
   mutate a Debug build (the default).
 - **Projects that do not type-check** in FSharp.Compiler.Service (a type provider that cannot load, for example)
   get a warning and only the changes that need no types.
-- **Equivalent-mutant filters** ([equivalent-mutants.md](equivalent-mutants.md)) and `// mutate-disable` comments are C# only.
+- **Equivalent-mutant filters** ([equivalent-mutants.md](equivalent-mutants.md)) are C# only, and
+  `// mutate-disable-next-line` comments are not read in F# files.
 - **Solutions.** `--solution` mutates C# projects only; run F# projects one at a time with `--project`.
 - **Signature files** (`.fsi`) are compiled as they are; their implementation files are mutated.
 - **Test fingerprints** for the result cache and the incremental file: an F# test file is fingerprinted as a
   whole, so any edit to it re-tests every mutant its tests cover (C# tests are fingerprinted per class). C# test
   projects over an F# library are fingerprinted as usual.
-- `--il` (IL mutation) is C# only. `--test-filter` works, since F# tests run on the same MTP runner.
+- `--il` (IL mutation) is C# only. `--test-filter` works, since F# tests run on the same runners as C# tests.

@@ -86,4 +86,5 @@ done
 ```
 
 Then add a trusted publisher to each of the six packages (GitHub Actions, `rafsanulhasan/mutate.net`, workflow
-`installers.yml`) and set the repository variable `PUBLISH_NPM` to `true`. Later releases publish themselves.
+`installers.yml`) and set the repository variables `RELEASE_INSTALLERS` and `PUBLISH_NPM` to `true`; the workflow publishes to
+npm only when both are. Later releases publish themselves.

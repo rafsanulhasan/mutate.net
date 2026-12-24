@@ -33,7 +33,7 @@ not static, but still runs every test in a fresh process, since its load-time ef
 
 Without `--ignore-static`, a static mutant that something reaches runs every test, and:
 
-- **C# and F#**: a fresh test host (Microsoft.Testing.Platform) started with the mutant already active, so the
+- **C# and F#**: a fresh test host (Microsoft.Testing.Platform or VSTest) started with the mutant already active, so the
   static initializer sees it.
 - **Python**: a fresh `pytest` process instead of a warm worker.
 - **JavaScript**: the warm Vitest or Jest process imports the test files and the code under test again for every run,

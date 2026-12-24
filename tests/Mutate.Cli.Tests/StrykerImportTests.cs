@@ -163,7 +163,7 @@ public sealed class StrykerImportTests : IDisposable
         (MutateConfig config, string[] notes) = Import("\"reporters\": [\"Dashboard\", \"html\", \"Statsd\"]");
 
         Assert.Equal(["html"], config.Reporters);
-        Assert.Equal(["reporters: Dashboard, Statsd not supported (mutate.net writes json, html, markdown and stryker)."], notes);
+        Assert.Equal(["reporters: Dashboard, Statsd not carried over (mutate.net writes json, html, markdown, stryker, toon, pdf and github, and its dashboard reporter uploads to its own dashboard, see docs/dashboard.md)."], notes);
     }
 
     [Theory]
@@ -251,7 +251,7 @@ public sealed class StrykerImportTests : IDisposable
 
     [Theory]
     [InlineData("coverage-analysis", "mutate.net always records per-test coverage. Dropped.")]
-    [InlineData("ignore-methods", "not supported yet; use exclude-mutators or // mutate-disable-next-line comments. Dropped.")]
+    [InlineData("ignore-methods", "not supported yet; use \"excludeMutators\" or // mutate-disable-next-line comments. Dropped.")]
     [InlineData("disable-bail", "mutate.net stops at the first failing test. Dropped.")]
     [InlineData("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped.")]
     [InlineData("dashboard-url", "the Stryker dashboard is not supported; mutate.net has its own (dashboard.baseUrl, see docs/dashboard.md). Dropped.")]
@@ -425,7 +425,7 @@ public sealed class StrykerImportTests : IDisposable
     public void Solution_mode_is_noted_when_the_solution_is_here_and_no_test_project_is_named()
     {
         _box.Write("All.slnx", "<Solution />");
-        Assert.Equal(["solution: Stryker mutates every project of All.slnx from here; mutate.net mutates one project. Set \"project\" in mutate.json, or convert one config per project."], Import("").Notes);
+        Assert.Equal(["solution: Stryker mutates every project of All.slnx from here; set \"project\" in mutate.json to mutate one of them, or \"solution\" to mutate every C# project."], Import("").Notes);
 
         TestProject("tests/A.Tests.csproj");
         Assert.Empty(Import("\"test-projects\": [\"tests\"]").Notes);

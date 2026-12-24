@@ -16,6 +16,8 @@ cargo test
 | `src/analyze.rs` | Parses a file and finds its mutants, with the Babel engine's placement rules |
 | `src/place.rs` | Places every mutant in the source as text (mutant schemata) |
 | `src/project.rs` | Finds the files, numbers the mutants across them, builds the JSON |
+| `src/stats.rs` | Time and allocations per phase on stderr, when `MUTATE_STATS` is set |
 | `src/main.rs` | The `instrument`, `place` and `list-mutators` commands |
 
-The Node drivers use it when `MUTATE_JS_CORE` points at the binary.
+The Node drivers use it when `MUTATE_JS_CORE` points at the binary. mutate.net sets that to the engine it ships, so this
+engine is the default, and Babel is the fallback.

@@ -1,7 +1,7 @@
 # Performance notes
 
 Measured on `tests/fixtures/Calculator` (1 source file, 14 mutants), Windows x64, .NET 11, 2026-12-19.
-Milestone 1 does not run tests yet: these numbers cover load, generate, place and emit.
+These numbers are from milestone 1, which did not run tests yet, so they cover load, generate, place and emit.
 
 ## Where the time went (before)
 
@@ -75,7 +75,7 @@ warm, a mutant costs one run request of a few milliseconds. Next steps, in order
 - Start fewer hosts when there are few mutants: with 8 mutants, 8 hosts spend more time starting than testing.
 - Overlap host start-up with the project load and emit.
 - Attribute coverage from one batched run instead of one request per test, once suites of a few thousand
-  tests are measured.
+  tests are measured. Done in preview5: see [Large test suites](#large-test-suites).
 
 ## Large test suites
 
@@ -295,9 +295,9 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
 
 - Survivors run every covering test; on Bank they are three quarters of the mutant time and set the floor. Only
   fewer survivors (better tests), fewer mutants, or a narrower `--test-filter` lower it.
-- Automatic concurrency decides once, from the coverage pass; a suite whose coverage pass is CPU bound but whose
+- For C# and F#, automatic concurrency decides once, from the coverage pass; a suite whose coverage pass is CPU bound but whose
   mutants wait on I/O (or the other way round) gets a poor guess. Changing the host count during the mutant phase,
-  from the hosts' measured utilization, would follow the run.
+  from the hosts' measured utilization, would follow the run, as the other languages do since preview7.
 - Mutants in static initializers need a fresh host and run all their tests in one request, unstaged.
 - A test's baseline time does not include its class or collection fixture, so a stage of "fast" tests can still pay
   for a slow fixture the first time it is used in a host.
@@ -306,11 +306,11 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
 
 ## 1.0.0-preview7 as a whole
 
-Mutate.Core in these tables is one project of mutate.net, its core library. The result for the whole solution, 24,098 of 24,268
-mutants killed (99.3%), is in [self-mutation.md](self-mutation.md).
+Mutate.Core in these tables is one project of mutate.net, its core library. The run over the whole solution is
+[further down](#mutatenet-on-its-own-code).
 
 preview7 adds features, not speed. With all of them merged, whole runs next to preview6 on one 4 vCPU Linux container
-(medians; the method and every row are in [benchmarks.md](benchmarks.md#100-preview7-every-feature-together)):
+(2026-12-22, medians; the method and every row are in [benchmarks.md](benchmarks.md#100-preview7-every-feature-together)):
 
 | Project | preview6 | preview7 | What changed |
 | --- | ---: | ---: | --- |
@@ -326,8 +326,8 @@ preview7 and 172 to 191 s with preview6 (3 runs each).
 What makes a preview7 run take longer than a preview6 one is work it did not do before:
 
 - **`arch.*` mutants** need a test process each, about 0.3 s ([Architecture tests](#architecture-tests)).
-- **`property.*` mutants** and the 30 s time limit apply to projects where FsCheck or CsCheck code is found. When this
-  was measured, a test file that only mentioned such code in a string turned them on too: Mutate.Core's own tests did that, and
+- **`property.*` mutants** apply to projects where FsCheck or CsCheck code is found, and the 30 s time limit to those of them whose
+  tests use threads or measure time. When this was measured, a test file that only mentioned such code in a string turned them on too: Mutate.Core's own tests did that, and
   the run took 143 s instead of 73 s. Strings and comments no longer count. `--exclude-mutator property.*` turns the mutants off
   ([property-testing.md](property-testing.md)).
 
@@ -349,6 +349,34 @@ where time is still lost:
   machine, 25 to 28 s and 27 to 28 s on the C# Calculator with its unit tests, 6.5 s on the Rust and 10 s on the Python Calculator.
 - **Time limits:** 67 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
   hit limit does not see them and each waits 5 s.
+
+## mutate.net on its own code
+
+The run over the whole solution (24,268 mutants, 99.3% killed) shows where time goes when a project has hundreds of real tests. The table with
+every project's result is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code); of it, **the 11 projects whose time was kept took 2 h 58 min**.
+
+| Project | Mutants | Run time | Per mutant run |
+| --- | ---: | ---: | ---: |
+| `Mutate.Core` | 4,589 | 6 min 29 s | 0.08 s |
+| `Mutate.Mtp` | 2,151 | 19 min 37 s | 0.51 s |
+| `Mutate.CSharp` | 5,731 | 1 h 22 min | 0.88 s |
+| `Mutate.FSharp` | 3,022 | not kept |  |
+| `Mutate.JavaScript` | 509 | 22 min 43 s | 2.52 s |
+| `Mutate.Rust` | 539 | 2 min 55 s | 0.32 s |
+| `Mutate.Go` | 454 | 4 min 26 s | 0.57 s |
+| `Mutate.Python` | 725 | 8 min 46 s | 0.71 s |
+| `Mutate.Cli` | 4,745 | 17 min 10 s | 0.22 s |
+| `Mutate.Tool` | 12 | 38 s | 2.92 s |
+| `Mutate.Dashboard` | 1,364 | 2 min 58 s | 0.13 s |
+| `Mutate.Runtime` | 427 | 9 min 45 s | 1.27 s |
+| **All** | **24,268** | **2 h 58 min** without F# |  |
+
+- **What the tests do decides the time, not the number of mutants.** `Mutate.Core` has fast unit tests and needs 0.08 s per mutant.
+  `Mutate.CSharp` has only a quarter more mutants but takes 13 times as long: its tests compile C# with Roslyn.
+- **Processes and timeouts cost most per mutant.** The tests of `Mutate.JavaScript`, `Mutate.Mtp` and `Mutate.Python` start Node.js,
+  test hosts or Python, and have the most timeouts for their size: 53 of the 541 mutants in the full run of `Mutate.JavaScript` waited for one.
+- **Compiling the mutants of a big project is still slow.** Placing and compiling the 4,800 mutants of `Mutate.Cli` took 4 min 37 s, on
+  one core, before the first mutant ran. That is a quarter of its run, and the next thing to speed up.
 
 ## JavaScript test runners
 
@@ -383,7 +411,8 @@ warm-up, 2026-12-22. Next to StrykerJS they are in
 
 ### What is left
 
-- A higher default concurrency for the Tap and command runners, whose processes are short-lived.
+- A higher starting concurrency for the Tap and command runners, whose processes are short-lived. They start with half the cores
+  and get more only after a second or more with idle cores.
 - Tap could keep processes warm for test files that allow it.
 
 ## The dashboard's image and program
@@ -443,8 +472,8 @@ What else such tests changed in the runner:
   run code as often as time and the scheduler decide, so in 2 of 10 runs of the CsCheck sample about 30 mutants got a fresh
   host for nothing, and a run took 35 s instead of 15 to 19 s. In projects with such tests only code that is no
   longer reached at all counts now; the 20 runs since took 13.7 to 20.0 s.
-- **The time limit** is 30 s plus 1.5 times the tests' time in those projects. `SampleParallel` takes 3 to 8 s with a
-  test host on every core, against under 1 s alone, and passed the usual 5 s now and then.
+- **The time limit** is 30 s plus 1.5 times the tests' time in projects with parallel or performance tests.
+  `SampleParallel` takes 3 to 8 s with a test host on every core, against under 1 s alone, and passed the usual 5 s now and then.
 - **`property.performance.slow-down`** wraps the whole method, mutant switches included. Slowing a clean copy of the
   body, as other mutants are placed, had no effect on short loops: in a loop that adds up numbers the
   switches took about 85 times as long as the loop itself.
