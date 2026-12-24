@@ -247,6 +247,7 @@ Function ChooseComponents
   ${OrIf} ${ListHas} ",python,"
   ${OrIf} ${ListHas} ",go,"
   ${OrIf} ${ListHas} ",rust,"
+  ${OrIf} ${ListHas} ",wasm,"
     StrCpy $AnyLanguage 1
   ${EndIf}
   !define ACTION Choose

@@ -14,6 +14,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/playwright.md](docs/playwright.md).
 - `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
+- `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
+  them in a built-in runtime. The mutants (26 `wasm.*` mutators) are shown at their place in the source. The standalone installers have it
+  as the part `wasm`. See [docs/wasm.md](docs/wasm.md).
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
 
 ### Fixed

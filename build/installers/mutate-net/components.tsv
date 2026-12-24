@@ -26,6 +26,7 @@ js-framework-cucumber|js|Languages/JavaScript and TypeScript/Test frameworks|Cuc
 python|-|Languages/Python|pytest (runner and framework)|Python projects, tested with pytest, unittest classes included. Needs Python 3.10 or later.
 go|-|Languages/Go|go test (runner and framework)|Go modules, tested with go test. Needs Go 1.24 or later.
 rust|-|Languages/Rust|cargo test (runner and framework)|Rust packages, tested with cargo test. Needs cargo.
+wasm|-|Languages/WebAssembly|Compiled modules (.wasm)|Mutates WebAssembly built from Rust, C or C++, and runs its tests. Needs nothing else.
 reporter-html|-|Reporters|HTML|The report to open in a browser.
 reporter-markdown|-|Reporters|Markdown|A summary for a pull request or a wiki.
 reporter-pdf|-|Reporters|PDF|A report to send or print.

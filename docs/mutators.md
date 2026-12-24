@@ -1,7 +1,7 @@
 # Mutators by language
 
-Every mutator mutate.net has, by language. The [Common Mutators](#common-mutators) are in all of them; each language's
-own section lists what it has on top. A change has the same id in C# and F# (but for `number.*` and `collection.*` in F#), and mostly in the other languages.
+Every mutator mutate.net has, by language. The [Common Mutators](#common-mutators) are in every source
+language; each language's own section lists what it has on top. A change has the same id in C# and F# (but for `number.*` and `collection.*` in F#), and mostly in the other languages.
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
@@ -11,8 +11,9 @@ own section lists what it has on top. A change has the same id in C# and F# (but
 | Rust | 58 | 22 | [Rust](#rust) |
 | Go | 40 | 22 | [Go](#go) |
 | Python | 79 | 22 | [Python](#python) |
+| WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
 
-- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python>` prints the same lists.
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|wasm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
 - C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
@@ -665,6 +666,33 @@ The [Common Mutators](#common-mutators), and these.
 |  | `ternary.condition-to-true` | a if c else b → a if (c) or True else b |
 | `unary` | `unary.invert-removal` | \~x → x |
 |  | `unary.plus-to-minus` | +x → -x |
+<!-- /mutators -->
+
+## WebAssembly
+
+For compiled modules, with [`--wasm`](wasm.md). The change is shown as the operator in the source; what changes is the instruction it was
+compiled to.
+
+<!-- mutators:wasm -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `wasm.arith` | `wasm.arith.add-to-sub` | a + compiled to an add or sub instruction: the other one |
+|  | `wasm.arith.div-to-mul`, `wasm.arith.mul-to-div` | div ↔ mul |
+|  | `wasm.arith.rem-to-mul` | rem → mul |
+|  | `wasm.arith.sub-to-add` | a - compiled to an add or sub instruction: the other one |
+| `wasm.bitwise` | `wasm.bitwise.and-to-or`, `wasm.bitwise.or-to-and` | and ↔ or |
+|  | `wasm.bitwise.shl-to-shr`, `wasm.bitwise.shr-to-shl` | shl ↔ shr |
+|  | `wasm.bitwise.xor-to-and` | xor → and |
+| `wasm.boolean` | `wasm.boolean.false-to-true`, `wasm.boolean.true-to-false` | false ↔ true |
+| `wasm.call` | `wasm.call.remove-void` | remove a call of a function in the project that returns nothing |
+| `wasm.compare` | `wasm.compare.eq-to-ne`, `wasm.compare.ne-to-eq` | == ↔ != |
+|  | `wasm.compare.ge-to-gt`, `wasm.compare.gt-to-ge` | \>= ↔ \> (the comparison's boundary) |
+|  | `wasm.compare.ge-to-lt`, `wasm.compare.lt-to-ge` | \>= ↔ \< (the comparison negated) |
+|  | `wasm.compare.gt-to-le`, `wasm.compare.le-to-gt` | \> ↔ \<= (the comparison negated) |
+|  | `wasm.compare.le-to-lt`, `wasm.compare.lt-to-le` | \<= ↔ \< (the comparison's boundary) |
+| `wasm.number` | `wasm.number.increment` | a number constant n → n + 1 |
+| `wasm.unary` | `wasm.unary.negate-removal` | -x → x, for floating-point numbers |
+|  | `wasm.unary.not-removal` | !x → x |
 <!-- /mutators -->
 
 ## Keeping this page right

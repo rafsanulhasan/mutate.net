@@ -46,6 +46,7 @@ internal sealed partial class CliSandbox : IDisposable
             Rust = () => throw new InvalidOperationException("No cargo here."),
             Go = () => throw new InvalidOperationException("No go here."),
             Python = _ => throw new InvalidOperationException("No python here."),
+            Wasm = () => throw new InvalidOperationException("No WebAssembly engine here."),
             DotnetRunner = options =>
             {
                 RunnerOptions.Enqueue(options);
@@ -56,6 +57,7 @@ internal sealed partial class CliSandbox : IDisposable
             RustRunner = _ => Runner,
             GoRunner = _ => Runner,
             PythonRunner = _ => Runner,
+            WasmRunner = _ => Runner,
             Http = () => throw new InvalidOperationException("No upload was expected."),
             Suggester = _ => throw new InvalidOperationException("No model was expected."),
         };
