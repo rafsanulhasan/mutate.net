@@ -44,10 +44,7 @@ internal static class FSharpSchemata
             }
 
             kept.Add(candidate);
-            if (open.Count == 0 || open.Peek() != (candidate.Start, candidate.End))
-            {
-                open.Push((candidate.Start, candidate.End));
-            }
+            open.Push((candidate.Start, candidate.End));
         }
 
         return kept;
@@ -83,7 +80,7 @@ internal static class FSharpSchemata
             stack.Push(site);
         }
 
-        var output = new Output(new StringBuilder(text.Length + (mutants.Count * 64)));
+        var output = new Output(new StringBuilder());
         var placed = new List<PlacedMutant>();
         Copy(text, 0, text.Length, 0, roots, output, placed);
         return (output.Text.ToString(), placed);
@@ -139,7 +136,7 @@ internal static class FSharpSchemata
             }
 
             output.Append(next + "else" + gap);
-            Copy(text, site.Start, site.End, lines ? shift : 0, site.Children, output, placed);
+            Copy(text, site.Start, site.End, shift, site.Children, output, placed);
             output.Append(parentheses ? ")" : "");
         }
 
@@ -162,9 +159,8 @@ internal static class FSharpSchemata
             while (value.IndexOf('\n') is var end and >= 0)
             {
                 Text.Append(value[..(end + 1)]);
-                Column = 0;
                 value = value[(end + 1)..];
-                if (shift > 0 && !(value.Length > 0 && value[0] is '\r' or '\n'))
+                if (value is not ['\r' or '\n', ..])
                 {
                     Text.Append(' ', shift);
                     Column = shift;

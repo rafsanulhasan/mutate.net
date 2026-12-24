@@ -67,6 +67,8 @@ public sealed class EveryMutatorTests : IDisposable
     private static async Task<string> RunAsync(string program, int mutant, CancellationToken cancellationToken)
     {
         var start = new ProcessStartInfo("dotnet", [program]) { RedirectStandardOutput = true };
+        // When these tests are themselves run by mutate.net, its control page is not for this program: it would win over the variable.
+        start.Environment.Remove("MUTATE_CONTROL_FILE");
         start.Environment["MUTATE_ACTIVE_MUTANT"] = mutant.ToString(System.Globalization.CultureInfo.InvariantCulture);
         using Process process = Process.Start(start)!;
         string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);

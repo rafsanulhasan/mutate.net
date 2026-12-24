@@ -8,12 +8,12 @@ namespace MutateNet.FSharp;
 /// <summary>Function bodies, statements and match arms.</summary>
 internal sealed partial class FSharpMutantFinder
 {
-    private static readonly HashSet<string> s_throwing = new(StringComparer.Ordinal) { "raise", "failwith", "failwithf", "invalidArg", "invalidOp", "nullArg", "rethrow" };
+    private static readonly HashSet<string> s_throwing = new(StringComparer.Ordinal) { "raise", "failwith", "failwithf", "invalidArg", "invalidOp", "nullArg", "reraise" };
 
     /// <summary>Computation expressions whose result a <c>return</c> gives, so that their body can be replaced by one.</summary>
     private static readonly HashSet<string> s_returning = new(StringComparer.Ordinal) { "task", "async", "backgroundTask" };
 
-    private static readonly HashSet<string> s_collections = new(StringComparer.Ordinal) { "list", "array", "seq" };
+    private static readonly HashSet<string> s_collections = new(StringComparer.Ordinal) { "list", "seq" };
 
     /// <summary>
     /// The mutants of a whole function body: the block emptied, and the returned values. Returns what the function
@@ -24,7 +24,7 @@ internal sealed partial class FSharpMutantFinder
         int arguments = binding.valData.SynValInfo.CurriedArgInfos.Length;
         Range? name = binding.headPat switch
         {
-            SynPat.LongIdent pattern => LastIdent(pattern.longDotId.LongIdent)?.idRange,
+            SynPat.LongIdent pattern => LastIdent(pattern.longDotId.LongIdent).idRange,
             SynPat.Named pattern => pattern.ident.ident.idRange,
             _ => null,
         };
@@ -33,7 +33,8 @@ internal sealed partial class FSharpMutantFinder
             return null;
         }
 
-        FSharpType? returned = _symbols.Definition(name.Value)?.ReturnType(arguments);
+        bool setter = binding.valData.memberFlags is { Value.MemberKind.IsPropertySet: true };
+        FSharpType? returned = _symbols.Definition(name.Value, setter)?.ReturnType(arguments);
         SynExpr body = binding.expr;
         while (body is SynExpr.Typed typed)
         {
@@ -102,7 +103,7 @@ internal sealed partial class FSharpMutantFinder
         int at = Offset(range.EndLine, range.EndColumn);
         while (at < _text.Length && _text[at] is not ('\r' or '\n'))
         {
-            if (_text[at] == '/' && at + 1 < _text.Length && _text[at + 1] == '/')
+            if (_text.AsSpan(at).StartsWith("//"))
             {
                 return true;
             }
@@ -159,15 +160,8 @@ internal sealed partial class FSharpMutantFinder
         }
     }
 
-    private static bool IsThrow(SynExpr expression)
-    {
-        while (expression is SynExpr.App { isInfix: false } app)
-        {
-            expression = app.funcExpr;
-        }
-
-        return expression is SynExpr.Ident { ident.idText: var name } && s_throwing.Contains(name);
-    }
+    private static bool IsThrow(SynExpr expression) =>
+        Applied(expression).Function is SynExpr.Ident { ident.idText: var name } && s_throwing.Contains(name);
 
     /// <summary><c>x |> ignore</c> or <c>ignore x</c>.</summary>
     private static bool IsIgnored(SynExpr.App app) =>
@@ -242,13 +236,9 @@ internal sealed partial class FSharpMutantFinder
 
                 break;
             case SynPat.Ands { pats: var both } when both.Length == 2 && !both.Any(BindsNames):
-                int from = Span(both[0].Range).End, at = _text.IndexOf('&', from);
-                if (at >= 0 && at < Span(both[1].Range).Start)
-                {
-                    (int start, int end) = Span(match.Range);
-                    MatchSwitch(match, string.Concat(Text(start, at), "|", Text(at + 1, end)), "pattern.and-to-or", once);
-                }
-
+                int at = _text.IndexOf('&', Span(both[0].Range).End);
+                (int start, int end) = Span(match.Range);
+                MatchSwitch(match, string.Concat(Text(start, at), "|", Text(at + 1, end)), "pattern.and-to-or", once);
                 break;
         }
     }
@@ -366,7 +356,7 @@ internal sealed partial class FSharpMutantFinder
                 }
 
                 break;
-            case SynExpr.YieldOrReturn result when Text(result.Range).StartsWith("return", StringComparison.Ordinal):
+            case SynExpr.YieldOrReturn result:
                 ReturnedValue(result.expr, type, once);
                 break;
         }
@@ -393,17 +383,17 @@ internal sealed partial class FSharpMutantFinder
         return FSharpTypes.Name(type) switch
         {
             "System.String" => ("return.empty-string", "\"\""),
-            "Microsoft.FSharp.Collections.FSharpList" or "Microsoft.FSharp.Collections.List" => (collection, "[]"),
-            "Microsoft.FSharp.Collections.FSharpSet" or "Microsoft.FSharp.Collections.Set" => (collection, "Set.empty"),
-            "Microsoft.FSharp.Collections.FSharpMap" or "Microsoft.FSharp.Collections.Map" => (collection, "Map.empty"),
+            "Microsoft.FSharp.Collections.FSharpList" => (collection, "[]"),
+            "Microsoft.FSharp.Collections.FSharpSet" => (collection, "Set.empty"),
+            "Microsoft.FSharp.Collections.FSharpMap" => (collection, "Map.empty"),
             "System.Collections.Generic.IEnumerable" => (collection, "Seq.empty"),
             "System.Collections.Generic.IReadOnlyList" or "System.Collections.Generic.IReadOnlyCollection"
                 or "System.Collections.Generic.ICollection" or "System.Collections.Generic.IList" => (collection, $"([||] :> {FSharpTypes.Name(type)}<_>)"),
             "System.Collections.Generic.List" or "System.Collections.Generic.HashSet" or "System.Collections.Generic.Queue"
                 or "System.Collections.Generic.Stack" => (collection, $"{FSharpTypes.Name(type)}<_>()"),
             "System.Collections.Generic.Dictionary" => (collection, "System.Collections.Generic.Dictionary<_, _>()"),
-            "Microsoft.FSharp.Core.FSharpOption" or "Microsoft.FSharp.Core.Option" => ("return.default", "None"),
-            "Microsoft.FSharp.Core.FSharpValueOption" or "Microsoft.FSharp.Core.ValueOption" => ("return.default", "ValueNone"),
+            "Microsoft.FSharp.Core.FSharpOption" => ("return.default", "None"),
+            "Microsoft.FSharp.Core.FSharpValueOption" => ("return.default", "ValueNone"),
             "System.Boolean" => ("return.default", "false"),
             _ when type.TypeDefinition.IsValueType => ("return.default", FSharpMutators.Default),
             _ => null,
