@@ -1,0 +1,34 @@
+//! Runs a program with some of its instructions changed: how, depends on the system.
+
+use std::collections::HashSet;
+use std::path::Path;
+use std::process::ExitStatus;
+use std::time::Duration;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+pub use crate::process_linux::{check, run};
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+pub use crate::process_unsupported::{check, run};
+use crate::x64::Patch;
+
+#[cfg_attr(not(all(target_os = "linux", target_arch = "x86_64")), allow(dead_code))]
+pub struct Launch<'a> {
+    pub program: &'a Path,
+    pub directory: &'a Path,
+    pub arguments: &'a [String],
+    pub patches: &'a [Patch],
+    /// Addresses to report when they are reached.
+    pub watch: &'a [u64],
+    /// The address of the first instruction, as the file has it.
+    pub entry: u64,
+    pub limit_memory: bool,
+    pub timeout: Duration,
+}
+
+pub struct Ended {
+    /// None when it was stopped at the time limit.
+    pub status: Option<ExitStatus>,
+    pub output: String,
+    pub reached: HashSet<u64>,
+    pub elapsed: Duration,
+}

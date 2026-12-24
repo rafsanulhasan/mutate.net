@@ -12,7 +12,7 @@
     <ProjectReference Include="..\Mutate.Rust\Mutate.Rust.csproj" />
     <ProjectReference Include="..\Mutate.Go\Mutate.Go.csproj" />
     <ProjectReference Include="..\Mutate.Python\Mutate.Python.csproj" />
-    <ProjectReference Include="..\Mutate.Wasm\Mutate.Wasm.csproj" />
+    <ProjectReference Include="..\Mutate.Compiled\Mutate.Compiled.csproj" />
     <ProjectReference Include="..\Mutate.FSharp\Mutate.FSharp.csproj" />
   </ItemGroup>
   <ItemGroup>

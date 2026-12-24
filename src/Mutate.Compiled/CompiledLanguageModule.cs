@@ -1,28 +1,28 @@
 using System.Text.Json;
 using MutateNet.Core;
 
-namespace MutateNet.Wasm;
+namespace MutateNet.Compiled;
 
 /// <summary>
-/// Mutates compiled WebAssembly modules. mutate-wasm-core reads their debug information to find the instructions that
-/// an operator in the project's sources was compiled to, and writes copies of the modules that hold every mutant behind
-/// a switch. Nothing is compiled again, and mutants are reported at their place in the source. The artifact is the
-/// folder with the copies.
+/// Mutates compiled code. The engine reads its debug information to find the instructions that
+/// an operator in the project's sources was compiled to, and writes what its test run needs: copies of the
+/// WebAssembly modules that hold every mutant behind a switch, or a list of the changes to a program. Nothing is compiled again, and mutants are reported at their place in the source. The artifact is the
+/// folder with those files.
 /// </summary>
-public sealed class WasmLanguageModule(WasmEngine engine, IReadOnlyList<string> modules) : ILanguageModule
+public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<string> modules) : ILanguageModule
 {
     private IReadOnlyList<MutatorDescriptor>? _mutators;
 
     /// <inheritdoc />
-    public string Language => "wasm";
+    public string Language => engine.Kind.Component;
 
     /// <summary>The engine this module runs.</summary>
-    public WasmEngine Engine => engine;
+    public CompiledEngine Engine => engine;
 
-    /// <summary>The modules to mutate.</summary>
+    /// <summary>The modules or programs to mutate.</summary>
     public IReadOnlyList<string> Modules => modules;
 
-    /// <summary>The mutated copies, in the order of <see cref="Modules"/>.</summary>
+    /// <summary>What the engine wrote for each of them, in the order of <see cref="Modules"/>.</summary>
     public IReadOnlyList<string> MutatedModules { get; private set; } = [];
 
     /// <inheritdoc />
@@ -35,7 +35,7 @@ public sealed class WasmLanguageModule(WasmEngine engine, IReadOnlyList<string> 
         ArgumentNullException.ThrowIfNull(request);
         string project = Path.GetFullPath(request.ProjectPath);
         string root = Path.GetDirectoryName(project)!;
-        string output = Path.Combine(Path.GetFullPath(request.OutputDirectory), "wasm");
+        string output = Path.Combine(Path.GetFullPath(request.OutputDirectory), Language);
         var timings = new PhaseTimings();
         List<Mutant> mutants = [];
         string[] warnings = [];

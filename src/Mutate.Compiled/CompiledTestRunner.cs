@@ -6,18 +6,18 @@ using System.Text;
 using System.Text.Json;
 using MutateNet.Core;
 
-namespace MutateNet.Wasm;
+namespace MutateNet.Compiled;
 
-/// <summary>Settings for <see cref="WasmTestRunner"/>.</summary>
-public sealed class WasmTestRunnerOptions
+/// <summary>Settings for <see cref="CompiledTestRunner"/>.</summary>
+public sealed class CompiledTestRunnerOptions
 {
     /// <summary>The engine.</summary>
-    public required WasmEngine Engine { get; init; }
+    public required CompiledEngine Engine { get; init; }
 
     /// <summary>The modules as the user built them.</summary>
     public required IReadOnlyList<string> Modules { get; init; }
 
-    /// <summary>The copies of <see cref="Modules"/> that hold the mutants, in the same order.</summary>
+    /// <summary>What the engine wrote for each of <see cref="Modules"/>, in the same order.</summary>
     public required IReadOnlyList<string> MutatedModules { get; init; }
 
     /// <summary>The project folder: the tests can read its files, as their current folder.</summary>
@@ -31,13 +31,13 @@ public sealed class WasmTestRunnerOptions
 }
 
 /// <summary>
-/// Runs the tests of mutated modules. One engine process holds the compiled modules and gives every test an instance of
-/// its own, so tests and mutants cannot disturb each other and no process starts per mutant.
+/// Runs the tests of compiled code. One engine process holds the modules or programs and gives every test an instance or
+/// a process of its own.
 /// </summary>
-public sealed class WasmTestRunner : ITestRunner
+public sealed class CompiledTestRunner : ITestRunner
 {
     private static readonly TimeSpan s_shortTurn = TimeSpan.FromMilliseconds(500);
-    private readonly WasmTestRunnerOptions _options;
+    private readonly CompiledTestRunnerOptions _options;
     private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> _waiting = new();
     private readonly SemaphoreSlim _writing = new(1);
     private readonly StringBuilder _errors = new();
@@ -49,7 +49,7 @@ public sealed class WasmTestRunner : ITestRunner
     private int _lastRequest;
 
     /// <summary>Creates a runner.</summary>
-    public WasmTestRunner(WasmTestRunnerOptions options)
+    public CompiledTestRunner(CompiledTestRunnerOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
         _options = options;
@@ -64,7 +64,7 @@ public sealed class WasmTestRunner : ITestRunner
         {
             int module = m;
             string file = _options.Modules[m];
-            string name = WasmModules.DisplayName(file);
+            string name = CompiledFiles.DisplayName(file);
             // Any change to the module may change what a test does, so it makes every kept verdict of its tests stale.
             string fingerprint = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(file, cancellationToken).ConfigureAwait(false)));
             JsonElement list = await AskAsync(json =>
@@ -86,7 +86,7 @@ public sealed class WasmTestRunner : ITestRunner
         {
             // The runtime is not the user's own, so what the test printed there has to be shown.
             string names = string.Join(Environment.NewLine, failed.Take(10).Select(f => "  " + f.Coverage.DisplayName));
-            throw new WasmRunFailedException($"{failed.Length} of {results.Length} tests fail without a mutant:{Environment.NewLine}{names}{Environment.NewLine}Output of {failed[0].Coverage.DisplayName}:{Environment.NewLine}{failed[0].Output.Trim()}");
+            throw new CompiledRunFailedException($"{failed.Length} of {results.Length} tests fail without a mutant:{Environment.NewLine}{names}{Environment.NewLine}Output of {failed[0].Coverage.DisplayName}:{Environment.NewLine}{failed[0].Output.Trim()}");
         }
 
         foreach ((TestCoverage coverage, _) in results)
@@ -252,11 +252,11 @@ public sealed class WasmTestRunner : ITestRunner
         }
     }
 
-    private WasmRunFailedException Ended()
+    private CompiledRunFailedException Ended()
     {
         lock (_errors)
         {
-            return new WasmRunFailedException($"mutate-wasm-core stopped: {_errors.ToString().Trim()}");
+            return new CompiledRunFailedException($"{_options.Engine.Kind.EngineName} stopped: {_errors.ToString().Trim()}");
         }
     }
 
@@ -297,7 +297,7 @@ public sealed class WasmTestRunner : ITestRunner
 
         JsonElement answer = await waiting.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
         return answer.TryGetProperty("error", out JsonElement error)
-            ? throw new WasmRunFailedException($"{subject}: {error.GetString()}")
+            ? throw new CompiledRunFailedException($"{subject}: {error.GetString()}")
             : answer;
     }
 
@@ -325,4 +325,4 @@ public sealed class WasmTestRunner : ITestRunner
 }
 
 /// <summary>The tests could not be listed or run, or fail with no mutant active.</summary>
-public sealed class WasmRunFailedException(string message) : Exception(message);
+public sealed class CompiledRunFailedException(string message) : Exception(message);

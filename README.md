@@ -18,6 +18,7 @@ Python on tree-sitter and pytest. All of them sit behind the same language-neutr
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
+> So are test programs in machine code (Rust, C, C++, Go; Linux x64, experimental), with [`--native`](docs/native.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
@@ -139,6 +140,14 @@ For Rust, C or C++ compiled to WebAssembly (nothing but the module, with debug i
 cd samples/Calculator/rust
 cargo test --no-run --target wasm32-wasip1
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --wasm "target/wasm32-wasip1/**/*.wasm"
+```
+
+For a compiled test program in machine code (Linux x64, with debug information; see [docs/native.md](docs/native.md)):
+
+```sh
+cd samples/Calculator/rust
+cargo test --no-run
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --native "target/debug/build/calculator/**/*-*"
 ```
 
 For Go (Go 1.24 or later):
@@ -408,7 +417,8 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
 }
 ```
 
-`"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources.
+`"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources, and
+`"native": ["target/debug/build/shop/**/shop-*"]` compiled programs.
 
 For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
@@ -585,6 +595,7 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | Go | 40 | |
 | Python | 79 | |
 | WebAssembly | 26 | for compiled modules (`--wasm`) |
+| Machine code | 26 | for compiled programs (`--native`) |
 
 ### Common Mutators
 
@@ -826,8 +837,10 @@ boundary negations and `break` → `continue`:
 | `go/mutate-go-core` | The Go engine (go/types, standard library only): finds the mutants of a Go module and writes them into its sources; shipped as `go/native/<rid>/` |
 | `src/Mutate.Python` | Python language module and test runner: copies the project, compiles the instrumented files and runs pytest workers with mutate.net's plugin |
 | `rust/mutate-py-core` | The Python engine (tree-sitter): finds the mutants of a Python project and writes them into its sources; shipped as `python/native/<rid>/` |
-| `src/Mutate.Wasm` | WebAssembly module and test runner, for `--wasm` |
+| `src/Mutate.Compiled` | Module and test runner for compiled code, for `--wasm` and `--native` |
 | `rust/mutate-wasm-core` | The WebAssembly engine: finds mutants through the debug information, writes them into the module and runs its tests in wasmtime; shipped as `wasm/native/<rid>/` |
+| `rust/mutate-native-core` | The machine code engine: finds mutants through the debug information and runs the tests with the instructions changed in memory; shipped as `native/native/<rid>/` |
+| `rust/mutate-debug-core` | What both engines share: reads the debug information and the operators of the source |
 | `src/Mutate.FSharp` | F# language module: reads the project's fsc command line from MSBuild, finds mutants with FSharp.Compiler.Service, places schemata and compiles them with fsc; tests run on `Mutate.Mtp` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
 | `src/Mutate.Tool` | `dotnet mutate`, a .NET tool for net10.0 and net11.0 |
@@ -1118,7 +1131,8 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and machine code; a sign-in to read the dashboard (done). See
+  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
+  (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of
   real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.

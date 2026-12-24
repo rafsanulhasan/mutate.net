@@ -1,10 +1,10 @@
 using MutateNet.Core;
 using MutateNet.Testing;
 
-namespace MutateNet.Wasm.Tests;
+namespace MutateNet.Compiled.Tests;
 
-/// <summary><see cref="WasmTestRunner"/> with a fake engine, so every answer it can give is covered.</summary>
-public sealed class WasmTestRunnerTests : IDisposable
+/// <summary><see cref="CompiledTestRunner"/> with a fake engine, so every answer it can give is covered.</summary>
+public sealed class CompiledTestRunnerTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-wasm-runner-").FullName;
     private readonly FakeCommand _core = new();
@@ -30,14 +30,14 @@ public sealed class WasmTestRunnerTests : IDisposable
         Output = $$"""{"id":$id,"outcome":"{{outcome}}","ms":100}""" + "\n",
     };
 
-    private WasmTestRunner Create(params FakeReply[] replies)
+    private CompiledTestRunner Create(params FakeReply[] replies)
     {
         string module = Path.Combine(_root, "unit-0123456789abcdef.wasm");
         File.WriteAllText(module, "module");
         _core.Answer(new FakeAnswer { Replies = replies });
-        return new WasmTestRunner(new WasmTestRunnerOptions
+        return new CompiledTestRunner(new CompiledTestRunnerOptions
         {
-            Engine = new WasmEngine(_core.FilePath),
+            Engine = new CompiledEngine(CompiledKind.Wasm, _core.FilePath),
             Modules = [module],
             MutatedModules = ["/out/0.wasm"],
             ProjectDirectory = _root,
@@ -45,7 +45,7 @@ public sealed class WasmTestRunnerTests : IDisposable
         });
     }
 
-    private static async Task<MutantRunResult> RunAsync(WasmTestRunner runner, params string[] tests)
+    private static async Task<MutantRunResult> RunAsync(CompiledTestRunner runner, params string[] tests)
     {
         await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
         return await runner.RunMutantAsync(7, tests, TimeSpan.FromSeconds(5), freshHost: false, hitLimit: 1000, TestContext.Current.CancellationToken);
@@ -54,7 +54,7 @@ public sealed class WasmTestRunnerTests : IDisposable
     [Fact]
     public async Task Coverage_has_every_test_with_what_it_reached()
     {
-        await using WasmTestRunner runner = Create(List("a", "b"), Coverage("a"), Coverage("b"));
+        await using CompiledTestRunner runner = Create(List("a", "b"), Coverage("a"), Coverage("b"));
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
@@ -71,9 +71,9 @@ public sealed class WasmTestRunnerTests : IDisposable
     [Fact]
     public async Task Tests_that_fail_without_a_mutant_are_named_with_the_first_ones_output()
     {
-        await using WasmTestRunner runner = Create(List("a", "b", "c"), Coverage("a"), Coverage("b", "failed", "assertion failed\\n"), Coverage("c", "timeout"));
+        await using CompiledTestRunner runner = Create(List("a", "b", "c"), Coverage("a"), Coverage("b", "failed", "assertion failed\\n"), Coverage("c", "timeout"));
 
-        WasmRunFailedException error = await Assert.ThrowsAsync<WasmRunFailedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        CompiledRunFailedException error = await Assert.ThrowsAsync<CompiledRunFailedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("2 of 3 tests fail without a mutant:\n  unit > b\n  unit > c\nOutput of unit > b:\nassertion failed", error.Message.ReplaceLineEndings("\n"));
     }
@@ -81,9 +81,9 @@ public sealed class WasmTestRunnerTests : IDisposable
     [Fact]
     public async Task A_test_that_does_not_end_without_a_mutant_says_so()
     {
-        await using WasmTestRunner runner = Create(List("a"), Coverage("a", "timeout"));
+        await using CompiledTestRunner runner = Create(List("a"), Coverage("a", "timeout"));
 
-        WasmRunFailedException error = await Assert.ThrowsAsync<WasmRunFailedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        CompiledRunFailedException error = await Assert.ThrowsAsync<CompiledRunFailedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
 
         Assert.EndsWith("It did not finish within 10 minutes.", error.Message, StringComparison.Ordinal);
     }
@@ -98,7 +98,7 @@ public sealed class WasmTestRunnerTests : IDisposable
     [InlineData("timeout", "passed", MutantStatus.Timeout, null, 300)]
     public async Task A_failing_test_wins_over_one_that_does_not_end(string a, string b, MutantStatus status, string? killer, int milliseconds)
     {
-        await using WasmTestRunner runner = Create(List("a", "b"), Coverage("a"), Coverage("b"), Run("a", a), Run("b", b));
+        await using CompiledTestRunner runner = Create(List("a", "b"), Coverage("a"), Coverage("b"), Run("a", a), Run("b", b));
 
         MutantRunResult result = await RunAsync(runner, "0:a", "0:b");
 
@@ -112,7 +112,7 @@ public sealed class WasmTestRunnerTests : IDisposable
     [InlineData("hitLimit", MutantStatus.HitLimit)]
     public async Task A_test_that_only_needs_longer_gets_the_whole_time(string second, MutantStatus status)
     {
-        await using WasmTestRunner runner = Create(List("a"), Coverage("a"), Run("a", "timeout", times: 1), Run("a", second));
+        await using CompiledTestRunner runner = Create(List("a"), Coverage("a"), Run("a", "timeout", times: 1), Run("a", second));
 
         Assert.Equal(status, (await RunAsync(runner, "0:a")).Status);
     }
@@ -120,15 +120,15 @@ public sealed class WasmTestRunnerTests : IDisposable
     [Fact]
     public async Task An_error_names_the_test_and_an_engine_that_ends_says_why()
     {
-        await using (WasmTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply { Output = """{"id":$id,"error":"no memory"}""" + "\n" }))
+        await using (CompiledTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply { Output = """{"id":$id,"error":"no memory"}""" + "\n" }))
         {
-            Assert.Equal("0:a: no memory", (await Assert.ThrowsAsync<WasmRunFailedException>(() => RunAsync(runner, "0:a"))).Message);
+            Assert.Equal("0:a: no memory", (await Assert.ThrowsAsync<CompiledRunFailedException>(() => RunAsync(runner, "0:a"))).Message);
         }
 
-        await using (WasmTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply { Error = "stack overflow\n", ExitCode = 3 }))
+        await using (CompiledTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply { Error = "stack overflow\n", ExitCode = 3 }))
         {
-            Assert.Equal("mutate-wasm-core stopped: stack overflow", (await Assert.ThrowsAsync<WasmRunFailedException>(() => RunAsync(runner, "0:a"))).Message);
-            Assert.Equal("mutate-wasm-core stopped: stack overflow", (await Assert.ThrowsAsync<WasmRunFailedException>(
+            Assert.Equal("mutate-wasm-core stopped: stack overflow", (await Assert.ThrowsAsync<CompiledRunFailedException>(() => RunAsync(runner, "0:a"))).Message);
+            Assert.Equal("mutate-wasm-core stopped: stack overflow", (await Assert.ThrowsAsync<CompiledRunFailedException>(
                 () => runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromSeconds(5), false, TestContext.Current.CancellationToken))).Message);
         }
     }
@@ -136,7 +136,7 @@ public sealed class WasmTestRunnerTests : IDisposable
     [Fact]
     public async Task The_engine_gets_the_mutated_modules_and_a_runner_that_never_ran_can_be_disposed()
     {
-        await using (WasmTestRunner runner = Create(List("a"), Coverage("a")))
+        await using (CompiledTestRunner runner = Create(List("a"), Coverage("a")))
         {
             await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
             Assert.Equal(["serve", "--root", _root, "--module", "/out/0.wasm", "--threads", "3"], Assert.Single(_core.Starts).Arguments);

@@ -112,6 +112,24 @@ impl Source {
         found
     }
 
+    /// The tokens inside the brackets that start at a 1-based line and byte column, or behind an `if` or a `while` there.
+    pub fn condition(&self, line: u32, column: u32) -> Vec<Token> {
+        let Some(&line_start) = (line as usize).checked_sub(1).and_then(|l| self.lines.get(l)) else { return Vec::new() };
+        let start = line_start + (column as usize).saturating_sub(1);
+        let mut at = self.tokens.partition_point(|t| t.start < start);
+        if self.tokens.get(at).is_some_and(|t| t.start == start && matches!(self.text_of(t), "if" | "while")) {
+            at += 1;
+        }
+
+        match self.tokens.get(at) {
+            Some(open) if column > 0 && open.kind == Kind::Open => {
+                let (line, column) = (self.lines.partition_point(|s| *s <= open.start), open.start);
+                self.expression(line as u32, (column - self.lines[line - 1]) as u32 + 2)
+            }
+            _ => Vec::new(),
+        }
+    }
+
     /// The end of a call whose name is at `token`: its closing bracket.
     pub fn call_end(&self, token: &Token) -> Option<usize> {
         let at = self.tokens.partition_point(|t| t.start < token.end);
@@ -356,6 +374,16 @@ fn test_ranges(text: &str, tokens: &[Token]) -> Vec<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_condition_is_found_from_its_bracket_or_keyword() {
+        let source = Source::new("int f(int a) {\n  if (a < 5 && g(a > 2)) return 1;\n}".to_string());
+        let kinds = |column| source.condition(2, column).iter().map(|t| source.text_of(t).to_string()).collect::<Vec<_>>();
+        assert_eq!(kinds(3), ["a", "<", "5", "&&", "g"]);
+        assert_eq!(kinds(6), kinds(3));
+        assert!(kinds(7).is_empty());
+        assert!(source.condition(9, 1).is_empty());
+    }
 
     fn kinds(text: &str) -> Vec<(Kind, String)> {
         let source = Source::new(text.to_string());

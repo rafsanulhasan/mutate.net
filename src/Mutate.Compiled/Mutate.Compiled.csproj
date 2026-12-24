@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>$(MutateLibraryTargetFrameworks)</TargetFrameworks>
+    <RootNamespace>MutateNet.Compiled</RootNamespace>
+    <Description>Compiled code module of mutate.net: drives mutate-wasm-core (WebAssembly) and mutate-native-core (machine code), which find the mutants through the debug information and run the tests.</Description>
+    <RustDirectory>$(MSBuildThisFileDirectory)..\..\rust\</RustDirectory>
+    <CoreExtension Condition="$([MSBuild]::IsOSPlatform('Windows'))">.exe</CoreExtension>
+    <Cargo Condition="Exists('$(UserProfile)\.cargo\bin\cargo.exe')">$(UserProfile)\.cargo\bin\cargo.exe</Cargo>
+    <Cargo Condition="'$(Cargo)' == '' and Exists('$(HOME)/.cargo/bin/cargo')">$(HOME)/.cargo/bin/cargo</Cargo>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Compiled.Tests" />
+  </ItemGroup>
+
+  <!--
+    The engines ship as <component>/native/<rid>/mutate-<component>-core for the platform they were built on. Without
+    cargo the build goes on, and only runs on compiled code miss them.
+  -->
+  <ItemGroup>
+    <CompiledCore Include="wasm;native">
+      <CrateDirectory>$(RustDirectory)mutate-%(Identity)-core\</CrateDirectory>
+      <ProgramName>mutate-%(Identity)-core$(CoreExtension)</ProgramName>
+      <Binary>$(RustDirectory)mutate-%(Identity)-core\target\release\mutate-%(Identity)-core$(CoreExtension)</Binary>
+    </CompiledCore>
+    <CompiledCoreSource Include="$(RustDirectory)mutate-wasm-core\src\*.rs;$(RustDirectory)mutate-wasm-core\Cargo.*;$(RustDirectory)mutate-native-core\src\*.rs;$(RustDirectory)mutate-native-core\Cargo.*;$(RustDirectory)mutate-debug-core\src\*.rs;$(RustDirectory)mutate-debug-core\Cargo.toml" />
+  </ItemGroup>
+  <Target Name="BuildCompiledCores"
+          BeforeTargets="AssignTargetPaths"
+          Condition="'$(Cargo)' != '' and Exists('$(RustDirectory)mutate-debug-core\Cargo.toml')"
+          Inputs="@(CompiledCoreSource)"
+          Outputs="%(CompiledCore.Binary)">
+    <Exec Command="&quot;$(Cargo)&quot; build --release --quiet" WorkingDirectory="%(CompiledCore.CrateDirectory)" />
+    <Touch Files="%(CompiledCore.Binary)" />
+  </Target>
+  <Target Name="IncludeCompiledCores" BeforeTargets="AssignTargetPaths" Condition="'$(MutateNativeRoot)' == ''" AfterTargets="BuildCompiledCores">
+    <ItemGroup>
+      <None Include="%(CompiledCore.Binary)" Condition="Exists('%(CompiledCore.Binary)')"
+            Link="%(CompiledCore.Identity)\native\$(NETCoreSdkRuntimeIdentifier)\%(CompiledCore.ProgramName)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    </ItemGroup>
+  </Target>
+</Project>
