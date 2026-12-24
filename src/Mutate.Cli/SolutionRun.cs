@@ -58,6 +58,9 @@ internal static class SolutionRun
         /// <summary>Its tests run threads of their own or measure time.</summary>
         public bool ThreadedTests { get; set; }
 
+        /// <summary>Some of its tests drive a browser with Playwright.</summary>
+        public bool BrowserTests { get; set; }
+
         public bool Mutated => Result is { ArtifactPath: not null, Errors.Count: 0 };
     }
 
@@ -193,7 +196,12 @@ internal static class SolutionRun
                 continue;
             }
 
-            MutationFilter filter = runTests ? CliApp.IncludeTestLibraryMutators(options.Filter, target.TestProjects, steps) : options.Filter;
+            MutationFilter filter = options.Filter;
+            if (runTests)
+            {
+                (filter, target.BrowserTests) = CliApp.IncludeTestLibraryMutators(filter, target.TestProjects, steps);
+            }
+
             target.ThreadedTests = TestLibraryMutators.HasThreadedTests(filter);
             try
             {
@@ -458,7 +466,9 @@ internal static class SolutionRun
                 KeepWorkingDirectory = commandLine.Has("--keep-work"),
                 TestFilter = testFilter,
                 PropertySeed = context.Options.PropertySeed,
-                HitCountsVary = mutated.Any(t => t.ThreadedTests),
+                HitCountsVary = mutated.Any(t => t.ThreadedTests || t.BrowserTests),
+                PlaywrightTimeout = context.Options.PlaywrightTimeout,
+                PlaywrightTimeoutSet = CliApp.PlaywrightTimeoutPrinter(steps, application, context.Options.PlaywrightTimeout),
                 PropertyInputsFixed = CliApp.PropertyInputsPrinter(steps, application, context.Options.PropertySeed),
                 LeaveOut = architecture.For(application),
                 CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter, context.Host.Time),
@@ -525,7 +535,7 @@ internal static class SolutionRun
             }
         }
 
-        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, "csharp");
+        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, "csharp", mutated.Any(t => t.BrowserTests));
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
         int lastShown = 0;

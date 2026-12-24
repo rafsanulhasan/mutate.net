@@ -9,8 +9,11 @@ namespace MutateNet.CSharp.Razor;
 /// <summary>What a call on the generated <c>__builder</c> renders.</summary>
 internal enum RenderCallKind
 {
-    /// <summary>A call no mutator looks at (open, close, whitespace).</summary>
+    /// <summary>A call no mutator looks at (a component's tag, close, whitespace).</summary>
     Other,
+
+    /// <summary>The opening tag of an HTML element.</summary>
+    Element,
 
     /// <summary><c>@onclick="..."</c>, or an <c>EventCallback</c> parameter of a component.</summary>
     EventHandler,
@@ -213,6 +216,10 @@ internal sealed partial class RazorDocument
                     if (tag >= 0)
                     {
                         cursor = tag + 1;
+                        if (!component && Text[tag + 1] == name![0])
+                        {
+                            Add(RenderCallKind.Element, new TextSpan(tag, 1 + name.Length));
+                        }
                     }
 
                     open.Push((tag, component));

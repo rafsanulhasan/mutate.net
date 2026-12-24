@@ -75,6 +75,7 @@ mutated rather than reported at the wrong place.
 
 ## Limits
 
+- Changes that only a browser notices are not here: Playwright tests turn those on ([playwright.md](playwright.md)).
 - `.cshtml` files (Razor Pages and MVC views) are not mutated.
 - `@bind:set` has no mutator of its own. The method it names is mutated as C#.
 - For a generic component whose type argument is inferred, such as `<CascadingValue Value="x">`, parameters are mutated

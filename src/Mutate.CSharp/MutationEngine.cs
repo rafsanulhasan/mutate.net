@@ -532,6 +532,11 @@ public static class MutationEngine
     /// <summary>The replacement as reports show it. Razor's generated calls mean nothing to a reader, so they are never shown.</summary>
     private static string ReplacementText(GeneratedMutation mutation)
     {
+        if (mutation.Shown is not null)
+        {
+            return mutation.Shown;
+        }
+
         if (mutation.RazorSpan is not null)
         {
             if (mutation.MutatorId.StartsWith("blazor.remove-", StringComparison.Ordinal))

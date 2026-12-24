@@ -240,6 +240,7 @@ public static class CliApp
               --timeout-ms <ms>         plus this many milliseconds (default: 5000). C#: a run whose tests keep
                                         finishing is slow, not stuck, and gets up to three times the limit.
                                         With FsCheck or CsCheck tests that use threads or time code: 30000.
+                                        With Playwright tests: 45000.
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
                                         often as in the coverage pass (at least 1000 times) is a HitLimit at
                                         once, without waiting for the time limit (default: 100; 0: off).
@@ -257,6 +258,10 @@ public static class CliApp
               --property-seed <n>       C#: the seed FsCheck and CsCheck tests generate their inputs from, the same
                                         in every run (default: 0), so that verdicts repeat. random leaves them
                                         random. A test that sets its own seed keeps it.
+              --playwright-timeout-ms <ms>
+                                        C#, F#: how long Playwright waits by default for an element or a page
+                                        (default: 5000; 0: its own 30000), so that a killed mutant does not take
+                                        half a minute. A time the tests set themselves still applies.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -743,6 +748,7 @@ public static class CliApp
         run.Thresholds = runOptions.Thresholds;
         string outputDirectory = runOptions.OutputDirectory;
         MutationFilter filter = runOptions.Filter;
+        bool browserTests = false;
         Dictionary<string, string> properties = runOptions.Properties;
         string[] reporters = runOptions.Reporters;
         MutationThresholds thresholds = runOptions.Thresholds;
@@ -836,7 +842,11 @@ public static class CliApp
 
             if (component == "csharp")
             {
-                filter = IncludeTestLibraryMutators(filter, testProjects, steps);
+                (filter, browserTests) = IncludeTestLibraryMutators(filter, testProjects, steps);
+            }
+            else if (component == "fsharp")
+            {
+                browserTests = TestLibraryMutators.HasBrowserTests(TestLibraryMutators.Detect(testProjects)); // F# has no mutators for them
             }
 
             foreach (string testProject in testProjects)
@@ -955,7 +965,7 @@ public static class CliApp
             }
 
             ResultCache? cache = await LoadResultCacheAsync(commandLine, cachePath, incrementalPath, force, result.Mutants, projectDirectory, steps, host, cancellationToken).ConfigureAwait(false);
-            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component);
+            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests);
 
             try
             {
@@ -987,7 +997,7 @@ public static class CliApp
                         TimeoutFactor = schedulerOptions.TimeoutFactor,
                         MutantMapFile = pm.MutantMapFile,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, TestLibraryMutators.HasThreadedTests(filter), architecture, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, runOptions.PlaywrightTimeout, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1143,10 +1153,20 @@ public static class CliApp
         /// <summary>
         /// <see cref="SchedulerOptions.TimeoutBase"/>, or 30 seconds when the tests start threads of their own
         /// (CsCheck's SampleParallel) or measure time (Faster) and the user set no limit: with a test host on every
-        /// core, such a test takes several times as long as in the coverage pass.
+        /// core, such a test takes several times as long as in the coverage pass. A test that drives a browser fails
+        /// only once Playwright has waited, so it gets longer than that.
         /// </summary>
-        internal TimeSpan TimeoutBase(bool threadedTests) =>
-            threadedTests && !TimeoutGiven ? s_threadedTimeoutBase : Scheduler.TimeoutBase;
+        internal TimeSpan TimeoutBase(bool threadedTests, bool browserTests = false)
+        {
+            if (TimeoutGiven || (!threadedTests && !browserTests))
+            {
+                return Scheduler.TimeoutBase;
+            }
+
+            // At least 45 s, because a version of Playwright that is not known keeps its own 30.
+            return !browserTests ? s_threadedTimeoutBase
+                : TimeSpan.FromSeconds(Math.Max(45, (PlaywrightTimeout?.TotalSeconds ?? 30) + 15));
+        }
 
         /// <summary>The scheduler's options, with what a run learned since they were read.</summary>
         /// <param name="threadedTests">See <see cref="TimeoutBase"/>.</param>
@@ -1155,11 +1175,12 @@ public static class CliApp
         /// <param name="since">The git ref of <c>--since</c>.</param>
         /// <param name="completion">Where a run cut short is marked.</param>
         /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it.</param>
-        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string component) => new()
+        /// <param name="browserTests">See <see cref="TimeoutBase"/>.</param>
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string component, bool browserTests = false) => new()
         {
             Concurrency = Scheduler.Concurrency,
             TimeoutFactor = Scheduler.TimeoutFactor,
-            TimeoutBase = TimeoutBase(threadedTests),
+            TimeoutBase = TimeoutBase(threadedTests, browserTests),
             HitLimitFactor = Scheduler.HitLimitFactor,
             LoopDetection = Scheduler.LoopDetection,
             MaxMutants = Scheduler.MaxMutants,
@@ -1179,6 +1200,9 @@ public static class CliApp
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
             Completion = completion,
         };
+
+        /// <summary>How long Playwright waits by default in the tests; null leaves its own 30 seconds.</summary>
+        internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
 
         /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
         internal bool TimeoutGiven { get; init; }
@@ -1336,6 +1360,13 @@ public static class CliApp
             }
         }
 
+        int playwrightTimeout = ParseInt(commandLine.Value("--playwright-timeout-ms")) ?? config.PlaywrightTimeoutMs ?? (int)PlaywrightTimeouts.DefaultTimeout.TotalMilliseconds;
+        if (playwrightTimeout < 0)
+        {
+            error = "--playwright-timeout-ms (\"playwrightTimeoutMs\") must be at least 0.";
+            return null;
+        }
+
         TestFilter? architectureTests = null;
         if ((commandLine.Value("--architecture-tests") ?? config.ArchitectureTests) is { } architectureExpression
             && !TestFilter.TryParse(architectureExpression, out architectureTests, out string? architectureError))
@@ -1416,26 +1447,44 @@ public static class CliApp
 
         return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed, architectureTests)
         {
+            PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
         };
     }
 
     /// <summary>
-    /// <paramref name="filter"/> with the mutators written for the FsCheck and CsCheck tests in
-    /// <paramref name="testProjects"/>, and a line that says so.
+    /// <paramref name="filter"/> with the mutators written for the FsCheck, CsCheck and Playwright tests in
+    /// <paramref name="testProjects"/>, a line that says so for each group, and whether some of the tests drive a browser.
     /// </summary>
-    internal static MutationFilter IncludeTestLibraryMutators(MutationFilter filter, IEnumerable<string> testProjects, StepReporter steps)
+    internal static (MutationFilter Filter, bool BrowserTests) IncludeTestLibraryMutators(MutationFilter filter, IEnumerable<string> testProjects, StepReporter steps)
     {
         IReadOnlyList<TestLibraryMatch> matches = TestLibraryMutators.Detect(testProjects);
         MutationFilter extended = TestLibraryMutators.Include(filter, matches);
         if (!ReferenceEquals(extended, filter))
         {
-            string[] kinds = [.. matches.SelectMany(m => m.Patterns).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).Select(p => p.Split('.')[1])];
-            steps.Line($"{string.Join(" and ", matches.Select(m => m.Library))} tests found: added the property.* mutators for {string.Join(", ", kinds)} (--exclude-mutator property.* turns them off).");
+            foreach (IGrouping<string, (string Library, string Pattern)> group in matches.SelectMany(m => m.Patterns.Select(p => (m.Library, Pattern: p))).GroupBy(m => m.Pattern.Split('.')[0]))
+            {
+                string[] kinds = [.. group.Select(m => m.Pattern.Split('.')[1]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+                steps.Line($"{string.Join(" and ", group.Select(m => m.Library).Distinct())} tests found: added the {group.Key}.* mutators for {string.Join(", ", kinds)} (--exclude-mutator {group.Key}.* turns them off).");
+            }
         }
 
-        return extended;
+        return (extended, TestLibraryMutators.HasBrowserTests(matches));
     }
+
+    /// <summary>Says how long a test project's Playwright tests wait.</summary>
+    internal static Action<PlaywrightTimeoutsResult> PlaywrightTimeoutPrinter(StepReporter steps, string testApplication, TimeSpan? timeout) => result =>
+    {
+        string name = Path.GetFileNameWithoutExtension(testApplication);
+        if (result == PlaywrightTimeoutsResult.Shortened)
+        {
+            steps.Detail(string.Create(CultureInfo.InvariantCulture, $"{name}: Playwright waits {timeout!.Value.TotalSeconds} s by default (--playwright-timeout-ms)"));
+        }
+        else
+        {
+            steps.Line($"note: this version of Playwright in {name} is not known, so it waits 30 s by default and killed mutants can take that long.");
+        }
+    };
 
     /// <summary>Says what became of the random inputs of a test project's FsCheck and CsCheck tests.</summary>
     internal static Action<PropertyTestInputsResult> PropertyInputsPrinter(StepReporter steps, string testApplication, long? seed) => result =>
@@ -1689,7 +1738,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, bool threadedTests, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, TimeSpan? playwrightTimeout, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -1710,7 +1759,9 @@ public static class CliApp
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
                 PropertySeed = propertySeed,
-                HitCountsVary = threadedTests,
+                HitCountsVary = hitCountsVary,
+                PlaywrightTimeout = playwrightTimeout,
+                PlaywrightTimeoutSet = PlaywrightTimeoutPrinter(steps, testApplications[i], playwrightTimeout),
                 PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),
                 LeaveOut = architecture.For(testApplications[i]),
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter, host.Time),
