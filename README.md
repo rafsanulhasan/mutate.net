@@ -1050,6 +1050,8 @@ The test machine in full, how each number was measured, build times and how to r
 
 ## Roadmap
 
+Every milestone and its status is in [docs/milestones](docs/milestones/README.md).
+
 - **M2: run the tests.** Warm MTP test hosts in server mode, a per-test coverage pass, run only
   covering tests, stop at the first kill, timeouts. See [docs/milestones/m2.md](docs/milestones/m2.md).
 - **M3: incremental runs.** Result cache keyed by mutant and test fingerprints, `--since <git-ref>`,
@@ -1079,12 +1081,18 @@ The test machine in full, how each number was measured, build times and how to r
   filters; the TypeScript checker (`--ts-checker`); `--format json`, the `github` reporter, `--fail-on-survivors`
   (exit code 5) and `report survivors` / `report mutant`; the `strong` and `all` C# mutator profiles and Stryker.NET's
   mutation levels (`--mutation-level`). See [docs/release-plan.md](docs/release-plan.md).
-- **1.0.0-preview7:** VSTest and TUnit projects; every test runner StrykerJS supports; F#
+- **1.0.0-preview7** (released 2026-12-24): VSTest and TUnit projects; every test runner StrykerJS supports; F#
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **After preview7, on `main`:** mutators and shorter waits for [Playwright tests](docs/playwright.md).
-- **Next:** publish the standalone packages; test on macOS.
+- **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
+  projects from a folder or any git repository and shows runs live; mutation at WASM level; a comparison with Mutato.
+  Mutating bytecode or assembly in every language is being assessed first. See
+  [the milestone](docs/milestones/README.md#preview-8).
+- **1.0.0-preview9** (proposed, not approved yet): no stale verdicts, `--audit` and hand-edit tests for every language, a
+  list of real .NET projects that work, faster Vitest runs, SARIF and GitLab reports, editor support through the
+  Mutation Server Protocol, an MCP server and `.runsettings`. See [the milestone](docs/milestones/README.md#preview-9).
+- **Also open:** publish the standalone packages; test on macOS.
 
 ## Releases
 
