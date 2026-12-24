@@ -67,6 +67,8 @@ Test fingerprints per language:
 | JavaScript/TypeScript | The text of the test file. For Cucumber, for browser tests without a file of their own (Karma) and for a plain test command: every source and settings file of the project that is not mutated. |
 | Python | The text of the test file (the part of the pytest node id before `::`). |
 | Go | The names and text of the package's `_test.go` files. |
+| Java, PHP | The text of the test's file. |
+| C, C++ | The text of all code without mutants (tests, headers) and the `CMakeLists.txt` files, as one hash: any change there tests every mutant again. |
 | Rust | None yet: Rust verdicts are always tested again, in the result cache and in the incremental file alike. |
 
 Text fingerprints normalize line endings, so a Windows checkout with CRLF and a Linux one with LF agree. A test
@@ -78,7 +80,7 @@ again, as are mutants with no coverage, which take no test time anyway. The cove
 it is what tells mutate.net which tests cover each mutant now.
 
 **Known limit**, shared with the result cache: the key covers the mutated member only. If a helper it calls
-changes in another member or file, or a test helper outside the test's class (C#) or file (JavaScript, Python)
+changes in another member or file, or a test helper outside the test's class (C#) or file (JavaScript, Python, Java, PHP)
 changes, a reused verdict can be stale. Run with `--force` now and then (for example nightly, or on the main
 branch) to refresh every verdict.
 

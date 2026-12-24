@@ -6,7 +6,8 @@ It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times fast
 [Mutato](docs/benchmarks.md#next-to-mutato), a new C# and F# tool. It places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
-Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
+Python on tree-sitter and pytest. New and **experimental** are [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md),
+which share one engine on tree-sitter. All of them sit behind the same language-neutral core and the same command.
 
 > **Status: 1.0.0-preview7.** mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
@@ -17,6 +18,8 @@ Python on tree-sitter and pytest. All of them sit behind the same language-neutr
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
+> Experimental: Java projects (Maven or Gradle, with JUnit or TestNG) run on warm JVMs, C and C++ projects (CMake) run the test programs CTest
+> lists, and PHP projects run on warm PHPUnit workers: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
@@ -160,6 +163,14 @@ picks another):
 
 ```powershell
 cd samples/Calculator/python
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
+```
+
+For Java, C, C++ and PHP (all experimental): a JDK 11 or later with Maven or Gradle ([docs/java.md](docs/java.md)); CMake 3.15 or later
+with a compiler ([docs/c-and-cpp.md](docs/c-and-cpp.md)); PHP 8.1 or later with PHPUnit 9 or later ([docs/php.md](docs/php.md)):
+
+```powershell
+cd samples/Calculator/java          # or c, or cpp; in php, run composer install first
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 ```
 
@@ -583,11 +594,14 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | Rust | 58 | |
 | Go | 40 | |
 | Python | 79 | |
+| Java | 57 | experimental |
+| C and C++ | 51 | experimental |
+| PHP | 65 | experimental |
 | WebAssembly | 26 | for compiled modules (`--wasm`) |
 
 ### Common Mutators
 
-These 22 are in all six source languages, each in the language's own syntax, and are counted in the table above:
+These 22 are in every source language, each in the language's own syntax, and are counted in the table above:
 
 | Kind | Changes |
 | --- | --- |
@@ -806,6 +820,20 @@ boundary negations and `break` → `continue`:
 | Calls | each argument to `None` and removed, `dict(a=…)` keywords renamed, `.lower()` ↔ `.upper()` and the other mirrored string methods, `deepcopy` → `copy` |
 | Statements | `a = b` → `a = None`, `+=` ↔ `-=` and the other augmented assignments, `a += b` → `a = b`, `break` → `return` and `continue`, `continue` → `break`, a `case` removed, `lambda: x` → `lambda: None` |
 
+### Java, C, C++ and PHP
+
+Experimental. The four share one engine and one core set (`dotnet mutate list-mutators --language java`, `cpp` or `php`):
+
+| Group | Examples |
+| --- | --- |
+| Relational and conditions | `<` → `>=`, `>` → `<=`; a condition without an operator of its own is negated |
+| Assignment and update | `+=` ↔ `-=` and the other compound assignments, `x += y` → `x = y`, `x++` ↔ `x--` |
+| Return values | `0`, `true`, `false`, `null`, an empty string or collection, by the declared type |
+| Statements | remove a call; `break` ↔ `continue` in a loop |
+| Literals and calls | `true` ↔ `false`, `max` ↔ `min` |
+| Java | `>>>` → `<<`; `BigDecimal` and `BigInteger`: `a.add(b)` ↔ `a.subtract(b)`, `a.multiply(b)` ↔ `a.divide(b)` |
+| PHP | `===` ↔ `!==`, `a ?? b` → `a` or `b`, `a . b` → `a` or `b`, `(int) x` → `x`, `trim(x)` → `x`, `foreach` over nothing, `n` → `n + 1`, `**` → `*`, remove a `throw` |
+
 ## Repository layout
 
 | Path | What it is |
@@ -823,6 +851,11 @@ boundary negations and `break` → `continue`:
 | `go/mutate-go-core` | The Go engine (go/types, standard library only): finds the mutants of a Go module and writes them into its sources; shipped as `go/native/<rid>/` |
 | `src/Mutate.Python` | Python language module and test runner: copies the project, compiles the instrumented files and runs pytest workers with mutate.net's plugin |
 | `rust/mutate-py-core` | The Python engine (tree-sitter): finds the mutants of a Python project and writes them into its sources; shipped as `python/native/<rid>/` |
+| `src/Mutate.Tree` | What Java, C, C++ and PHP share: the client of their engine, mutant placement and compile errors |
+| `src/Mutate.Java` | Java language module and test runner: builds with Maven or Gradle, compiles the mutants with javac and runs the tests in warm JVMs on the JUnit Platform |
+| `src/Mutate.Cpp` | C and C++ language module and test runner: builds a mutated copy with CMake and runs the test programs CTest lists |
+| `src/Mutate.Php` | PHP language module and test runner: mutates a copy and runs PHPUnit workers that fork for each mutant |
+| `rust/mutate-tree-core` | The engine for Java, C, C++ and PHP (tree-sitter); shipped as `tree/native/<rid>/` |
 | `src/Mutate.Wasm` | WebAssembly module and test runner, for `--wasm` |
 | `rust/mutate-wasm-core` | The WebAssembly engine: finds mutants through the debug information, writes them into the module and runs its tests in wasmtime; shipped as `wasm/native/<rid>/` |
 | `src/Mutate.FSharp` | F# language module: reads the project's fsc command line from MSBuild, finds mutants with FSharp.Compiler.Service, places schemata and compiles them with fsc; tests run on `Mutate.Mtp` |
@@ -833,7 +866,7 @@ boundary negations and `break` → `continue`:
 | `src/Mutate.Dashboard.Client` | The dashboard's pages: Blazor components that run on the server or, once downloaded, in the browser |
 | `tests/Mutate.Dashboard.BrowserTests` | The dashboard in Chromium, with Playwright. The first run downloads the browser (about 150 MB), unless `MUTATE_BROWSER` names one |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
-| `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go and Python, and in TypeScript ([samples/README.md](samples/README.md)) |
+| `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go, Python, Java, C, C++ and PHP, and in TypeScript ([samples/README.md](samples/README.md)) |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform), `dashboard.sh` (the dashboard on its own) and [`installers/`](build/installers), everything that creates the installers: Windows .exe and .msi, .deb, macOS .pkg, install scripts, and the Homebrew, npm and winget packages |
 | `docs/spikes/` | Milestone 0 spike notes |
 
@@ -1113,7 +1146,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): Java, C, C++ and PHP; [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and machine code; a sign-in to read the dashboard. See
   [the milestone](docs/milestones/README.md#preview-8).

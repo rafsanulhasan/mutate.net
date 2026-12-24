@@ -22,7 +22,8 @@ public sealed class CommandTests : IDisposable
 
         Assert.Equal((0, ""), (exit, error));
         Assert.StartsWith("""
-            mutate.net V: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go and Python
+            mutate.net V: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go, Python,
+            and (experimental) Java, C, C++ and PHP
 
             Usage: mutate [command] [options]
 
@@ -36,7 +37,7 @@ public sealed class CommandTests : IDisposable
               1  the run failed (project did not load or build, tests fail without mutants, a project failed)
               2  bad arguments or config
             """.ReplaceLineEndings("\n"), output, StringComparison.Ordinal);
-        Assert.EndsWith("MUTATE_PYTHON overrides).\n", output, StringComparison.Ordinal);
+        Assert.EndsWith("Composer's vendor folder and PHPUnit 9 or later.\n", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -99,12 +100,15 @@ public sealed class CommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("cobol", 2, "Unknown language 'cobol'. Use csharp, fsharp, javascript, rust, go, python or wasm.")]
+    [InlineData("cobol", 2, "Unknown language 'cobol'. Use csharp, fsharp, javascript, java, cpp, php, rust, go, python or wasm.")]
     [InlineData("python", 1, "No python here.")]
     [InlineData("js", 1, "No Node.js here.")]
     [InlineData("rust", 1, "No cargo here.")]
     [InlineData("go", 1, "No go here.")]
     [InlineData("wasm", 1, "No WebAssembly engine here.")]
+    [InlineData("java", 1, "No Java here.")]
+    [InlineData("cpp", 1, "No CMake here.")]
+    [InlineData("php", 1, "No PHP here.")]
     public async Task List_mutators_says_why_a_language_has_none(string language, int exit, string message) =>
         Assert.Equal((exit, "", message + "\n"), await _box.RunAsync("list-mutators", "--language", language));
 

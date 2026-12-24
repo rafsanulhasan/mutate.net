@@ -46,6 +46,9 @@ internal sealed partial class CliSandbox : IDisposable
             Rust = () => throw new InvalidOperationException("No cargo here."),
             Go = () => throw new InvalidOperationException("No go here."),
             Python = _ => throw new InvalidOperationException("No python here."),
+            Java = () => throw new InvalidOperationException("No Java here."),
+            Cpp = () => throw new InvalidOperationException("No CMake here."),
+            Php = () => throw new InvalidOperationException("No PHP here."),
             Wasm = () => throw new InvalidOperationException("No WebAssembly engine here."),
             DotnetRunner = options =>
             {

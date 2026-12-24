@@ -118,8 +118,8 @@ public static class CliApp
     }
 
     private static string Help(string commandName) => $"""
-        mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Java, C, C++, PHP, Rust,
-        Go and Python
+        mutate.net {Version}: mutation testing for .NET (C#, F#), JavaScript/TypeScript, Rust, Go, Python,
+        and (experimental) Java, C, C++ and PHP
 
         Usage: {commandName} [command] [options]
 
@@ -209,9 +209,10 @@ public static class CliApp
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
           -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
                                         Projects in other languages than C# and F# run their own tests instead.
-              --test-filter <expr>      C#, F#, Java, C, C++, PHP: run only the tests this selects (alias
-                                        --test-case-filter; tags, labels and groups are categories), with the syntax
-                                        of dotnet test --filter: FullyQualifiedName~Orders, Name=Adds, Category=Fast,
+              --test-filter <expr>      C#, F#, Java, C, C++, PHP: run only the tests this selects,
+                                        with the syntax of dotnet test --filter (alias of this
+                                        option: --test-case-filter): FullyQualifiedName~Orders,
+                                        Name=Adds, Category=Fast (a tag, label or group too),
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
               --architecture-tests <expr>

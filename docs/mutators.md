@@ -39,7 +39,7 @@ Common to C#, F#, JavaScript and TypeScript, Rust, Go, Python, Java, C, C++ and 
 |  | `-` → `+` | `arith.minus-to-plus` |
 |  | `*` → `/` | `arith.mul-to-div` |
 |  | `/` → `*` | `arith.div-to-mul` |
-|  | `%` → `*`, or `/` in Rust and Python | `arith.mod-to-mul` (C#, F#, JS/TS, Go); `arith.mod-to-div` (Rust, Python) |
+|  | `%` → `*`, or `/` in Rust and Python | `arith.mod-to-mul` (C#, F#, JS/TS, Go, Java, C and C++, PHP); `arith.mod-to-div` (Rust, Python) |
 | Relational | `<` → `<=` | `rel.lt-to-le` |
 |  | `<=` → `<` | `rel.le-to-lt` |
 |  | `<=` → `>` | `rel.le-to-gt` |
@@ -50,13 +50,13 @@ Common to C#, F#, JavaScript and TypeScript, Rust, Go, Python, Java, C, C++ and 
 |  | `!=` → `==` (`<>` → `=` in F#) | `eq.ne-to-eq` |
 | Logical | `&&` → `\|\|` (`and` → `or` in Python) | `logic.and-to-or` |
 |  | `\|\|` → `&&` (`or` → `and` in Python) | `logic.or-to-and` |
-|  | `!x` → `x` (`not x` in F# and Python) | `logic.remove-not` (C#, F#); `unary.not-removal` (JS/TS, Rust, Go, Python) |
+|  | `!x` → `x` (`not x` in F# and Python) | `logic.remove-not` (C#, F#); `unary.not-removal` (JS/TS, Rust, Go, Python, Java, C and C++, PHP) |
 | Bitwise | `&` → `\|` (`&&&` → `\|\|\|` in F#) | `bit.and-to-or` |
 |  | `\|` → `&` (`\|\|\|` → `&&&` in F#) | `bit.or-to-and` |
 |  | `^` → `&` (`^^^` → `&&&` in F#) | `bit.xor-to-and` |
 |  | `<<` → `>>` (`<<<` → `>>>` in F#) | `bit.shl-to-shr` |
 |  | `>>` → `<<` (`>>>` → `<<<` in F#) | `bit.shr-to-shl` |
-| Unary | `-x` → `x` (`+x` in Python) | `unary.remove-negate` (C#, F#); `unary.negate-removal` (JS/TS, Rust, Go); `unary.minus-to-plus` (Python) |
+| Unary | `-x` → `x` (`+x` in Python) | `unary.remove-negate` (C#, F#); `unary.negate-removal` (JS/TS, Rust, Go, Java, C and C++, PHP); `unary.minus-to-plus` (Python) |
 <!-- /mutators -->
 
 Nearly common: `true` ↔ `false` (`bool.true-to-false`, `bool.false-to-true`) is in every language but Go. Compound
