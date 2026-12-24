@@ -744,7 +744,7 @@ public sealed class MtpTestRunner : ITestRunner
             TestHost host;
             using (_options.Timings?.Measure(track ? "host start" : "host start (fresh)"))
             {
-                host = await StartPlatformHostAsync(application, page, cancellationToken).ConfigureAwait(false);
+                host = await StartPlatformHostAsync(application, page, activeMutant, hitLimit, cancellationToken).ConfigureAwait(false);
             }
 
             host.Classes = _classes;
@@ -774,7 +774,7 @@ public sealed class MtpTestRunner : ITestRunner
     /// Starts a host on the platform the test project uses. A project that fails to start in MTP server mode but has
     /// VSTest's host in its output is run through that instead, for the rest of the run.
     /// </summary>
-    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, CancellationToken cancellationToken)
+    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, int activeMutant, int hitLimit, CancellationToken cancellationToken)
     {
         if (!_vsTest)
         {
@@ -787,9 +787,9 @@ public sealed class MtpTestRunner : ITestRunner
             catch (HostFailedException) when (!_mtpStarted && _platforms.HasVsTestHost(application))
             {
                 _vsTest = true;
-                // The failed start took the page with it. No mutant was active in it: that takes a fresh host, and one only
-                // starts next to a warm one.
+                // The failed start took the page with it.
                 page = ControlPage.Create(page.Path, _options.MutantCount);
+                page.Activate(activeMutant, hitLimit);
             }
         }
 

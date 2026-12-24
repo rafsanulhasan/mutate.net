@@ -384,6 +384,112 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task A_run_that_takes_too_long_is_watched_for_an_endless_loop()
+    {
+        int[]? limits = null;
+        var platforms = new FakePlatforms(new FakeTest("a", new() { [1] = 200, [2] = 1 }) { Duration = TimeSpan.FromMilliseconds(1) })
+        {
+            Configure = h => h.BeforeRun = async host =>
+            {
+                // Mutant 1 goes round in a loop that holds mutant 2, until the counters are watched.
+                while (host.ActiveMutant == 1 && limits is null)
+                {
+                    await Task.Delay(5, Token);
+                    if (host.Captures)
+                    {
+                        limits = host.Page.ReadHitCounts();
+                        host.ReachHitLimit(HitLimitCause.Watch);
+                    }
+                }
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit: 1000, Token);
+
+        Assert.Equal((MutantStatus.HitLimit, MutantRunResult.EndlessLoopReason), (result.Status, result.Reason));
+        Assert.Equal([-10_000, -20_000, -10_000, -10_000, -10_000, -10_000], limits!);
+        // The host goes on, without the watch.
+        Assert.False(platforms.Hosts.Single().Captures);
+        Assert.Equal(MutantStatus.Survived, (await runner.RunMutantAsync(2, ["a"], s_long, freshHost: false, hitLimit: 1000, Token)).Status);
+        Assert.Equal(1, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task Without_a_hit_limit_or_a_coverage_pass_nothing_is_watched()
+    {
+        bool watched = false;
+        var platforms = new FakePlatforms(new FakeTest("a") { Duration = TimeSpan.FromMilliseconds(1) })
+        {
+            Configure = h => h.BeforeRun = async host =>
+            {
+                if (host.ActiveMutant != 0)
+                {
+                    await Task.Delay(400, Token);
+                    watched |= host.Captures;
+                }
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit: 1000, Token);
+        await runner.RunCoveragePassAsync(Token);
+        await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit: 0, Token);
+
+        Assert.False(watched);
+    }
+
+    [Fact]
+    public async Task Endless_recursion_is_named_as_the_reason()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a", Runs: host =>
+        {
+            host.ReachHitLimit(HitLimitCause.Stack);
+            return TestOutcome.Failed;
+        }));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit: 10, Token);
+
+        Assert.Equal((MutantStatus.HitLimit, MutantRunResult.EndlessRecursionReason), (result.Status, result.Reason));
+        Assert.True(MutantRunResult.IsHitLimitReason(result.Reason));
+        Assert.True(MutantRunResult.IsHitLimitReason(MutantRunResult.EndlessLoopReason));
+    }
+
+    [Fact]
+    public async Task A_test_that_is_not_found_in_its_class_is_looked_for_everywhere()
+    {
+        StandIns.Compile(Path.Combine(_output.Output, "xunit.v3.core.dll"), """
+            namespace Xunit.v3
+            {
+                public class XunitTestFrameworkDiscoverer
+                {
+                    public System.Reflection.Assembly TestAssembly;
+                    protected virtual System.Type[] GetExportedTypes() => TestAssembly.GetExportedTypes();
+                }
+            }
+            """);
+        string[] ids = ["a", "b"];
+        var platforms = new FakePlatforms([.. ids.Select(id => new FakeTest(
+            id,
+            new() { [1] = 1 },
+            // Test b is not in the class it names.
+            Runs: h => id == "b" && h.Classes!.ClassesOf([id]).Length > 0 ? null : TestOutcome.Passed) { Discovered = new DiscoveredTest(id, id, ClassName: "Shop.Tests") })]);
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        Assert.All(coverage.Tests, t => Assert.True(t.Passed));
+        // What the test that was not found reached does not count twice.
+        Assert.All(coverage.Tests, t => Assert.Equal([1], t.HitCounts!));
+        FakeHost host = platforms.Hosts.Single();
+        Assert.Equal("Shop.Tests", host.Classes!.ClassesOf(["a"]));
+        Assert.Equal("", host.Classes!.ClassesOf(["b"]));
+        Assert.Equal(["a", "a", "b", "b", "b"], host.Runs.Select(r => r.Tests));
+    }
+
+    [Fact]
     public async Task The_cpu_time_of_the_hosts_and_every_step_is_measured()
     {
         var timings = new RunTimings();
@@ -497,7 +603,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         Assert.Equal((MutantStatus.HitLimit, null, MutantRunResult.HitLimitReason(10)), (result.Status, result.KillingTestId, result.Reason));
         Assert.True(result.Duration > TimeSpan.Zero);
-        Assert.False(platforms.Hosts[0].Disposed);
+        Assert.Equal(fresh, platforms.Hosts.Single().Disposed);
     }
 
     [Theory]
@@ -558,6 +664,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             Configure = h => h.BeforeRun = host => host.ProcessId == 101 ? Task.CompletedTask : crashes ? throw new HostFailedException("gone") : Task.Delay(Timeout.Infinite, Token),
         };
         await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
 
         MutantRunResult result = await runner.RunMutantAsync(4, ["a"], TimeSpan.FromMilliseconds(20), freshHost: true, hitLimit: 9, Token);
 
@@ -583,8 +690,9 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         Assert.Equal((MutantStatus.Killed, "a"), (killed.Status, killed.KillingTestId));
         Assert.Equal(MutantStatus.Survived, survived.Status);
-        Assert.Equal([0, 9, 0], limits);
-        Assert.Equal([false, true, true], platforms.Hosts.Select(h => h.Disposed));
+        // No warm host starts only to hold their place.
+        Assert.Equal([9, 0], limits);
+        Assert.Equal([true, true], platforms.Hosts.Select(h => h.Disposed));
         Assert.All(platforms.Hosts, h => Assert.Empty(h.Unchecked));
     }
 
@@ -593,6 +701,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     {
         var platforms = new FakePlatforms(new FakeTest("a")) { MtpFails = start => start == 2 };
         await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
 
         MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, Token);
 
@@ -724,7 +833,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Empty(second.Unchecked);
         Assert.Equal(broken, second.Disposed);
         Assert.Equal(broken ? MutantStatus.Survived : MutantStatus.Killed, result.Status);
-        Assert.Equal(broken ? [0, 0, 0, 2] : [0, 0], platforms.Hosts.Select(h => h.MutantAtStart));
+        Assert.Equal(broken ? [0, 0, 2] : [0, 0], platforms.Hosts.Select(h => h.MutantAtStart));
     }
 
     [Fact]
@@ -807,10 +916,12 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         await runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, hitLimit: 6, Token);
 
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
+
         Assert.True(runner.UsesVsTest);
         // Once is enough to know.
         Assert.Equal(["mtp Shop.Tests.dll", "vstest Shop.Tests.dll", "vstest Shop.Tests.dll"], platforms.Starts);
-        Assert.Equal([0, 1], platforms.Hosts.Select(h => h.MutantAtStart));
+        Assert.Equal([1, 0], platforms.Hosts.Select(h => h.MutantAtStart));
     }
 
     [Fact]
@@ -1028,7 +1139,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         await runner.RunMutantAsync(2, ["a"], s_long, Token);
 
         Assert.Equal(2, platforms.Hosts[^1].MutantAtStart);
-        Assert.Equal(started + 2, runner.HostsStarted);
+        Assert.Equal(started + 1, runner.HostsStarted);
     }
 
     [Fact]

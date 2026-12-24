@@ -87,7 +87,7 @@ public sealed class CSharpLanguageModuleTests : IDisposable
         Assert.Equal("a * 1", Assert.Single(result.EquivalentMutants).OriginalText);
         Assert.Null(result.Variants);
         Assert.Empty(result.SourceTexts);
-        Assert.Equal(["load (cache)", "bind-refs", "generate", "place", "emit"], result.Timings.Phases.Select(p => p.Key));
+        Assert.Equal(["load (cache)", "bind-refs", "generate", "static-reads", "place", "emit"], result.Timings.Phases.Select(p => p.Key));
         Assert.True(result.Timings.Samples[0].Use!.Value.AllocatedBytes > 0);
         Assert.True(new FileInfo(Path.Combine(Output, "App.Built.pdb")).Length > 0);
         Assembly mutated = Assembly.Load(await File.ReadAllBytesAsync(result.ArtifactPath!, TestContext.Current.CancellationToken));

@@ -124,7 +124,7 @@ internal sealed class FakeHost : TestHost
     }
 
     /// <summary>The active mutant went past its hit limit.</summary>
-    public void ReachHitLimit() => _view.Write(24, 1);
+    public void ReachHitLimit(HitLimitCause cause = HitLimitCause.Hits) => _view.Write(24, (int)cause);
 
     public override async Task KillAsync()
     {

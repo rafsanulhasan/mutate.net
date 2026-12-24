@@ -71,6 +71,7 @@ public sealed class MtpHostTests : IDisposable
             new Dictionary<string, string?>
             {
                 ["MUTATE_CONTROL_FILE"] = "page.ctl",
+                ["MUTATE_TEST_CLASSES_FILE"] = "page.ctl.classes",
                 ["MUTATE_ACTIVE_MUTANT"] = null,
                 ["MUTATE_CAPTURE_COVERAGE"] = null,
                 ["DOTNET_TieredPGO"] = "0",
