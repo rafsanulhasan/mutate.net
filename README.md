@@ -431,7 +431,8 @@ service, so the 46 mutants of `tests/fixtures/js-calculator` take 16 checks and 
 mutate.net has its own dashboard, like the Stryker Dashboard but self-hosted: a small ASP.NET Core app
 (`src/Mutate.Dashboard`, one SQLite file) that keeps every uploaded report, shows it with the same HTML report view,
 charts the score per branch over time and serves a README badge. Run it in the background with
-`mutate-dashboard service install` (a Windows service, systemd unit or launchd daemon), or as a container (linux/amd64
+`mutate-dashboard service install` (a Windows service, systemd unit or launchd daemon), or as a container from
+Docker Hub, [`rafsanulhasan/mutate-dashboard`](https://hub.docker.com/r/rafsanulhasan/mutate-dashboard) (linux/amd64
 and linux/arm64, non-root). Upload from a run with the
 `dashboard` reporter; the project and branch come from CI variables or git when not given:
 
