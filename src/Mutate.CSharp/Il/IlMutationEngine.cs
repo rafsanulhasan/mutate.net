@@ -70,12 +70,12 @@ internal static partial class IlMutationEngine
     [System.Text.RegularExpressions.GeneratedRegex("(?<=>)F[0-9A-F]{64}__")]
     private static partial System.Text.RegularExpressions.Regex FileLocalChecksum();
 
-    private static string Stable(string name) => name.Contains('>', StringComparison.Ordinal) ? FileLocalChecksum().Replace(name, "F__") : name;
+    private static string Stable(string name) => FileLocalChecksum().Replace(name, "F__");
 
     public static IlRewriteResult Rewrite(byte[] assembly, byte[] pdb, IlRewriteRequest request, CancellationToken cancellationToken)
     {
-        using var peIn = new MemoryStream(assembly, writable: false);
-        using var pdbIn = new MemoryStream(pdb, writable: false);
+        using var peIn = new MemoryStream(assembly);
+        using var pdbIn = new MemoryStream(pdb);
         // The references the project compiled against: the tool's own framework is not on disk in a single-file app.
         using var resolver = new DefaultAssemblyResolver();
         foreach (string directory in request.ReferenceDirectories)
@@ -85,9 +85,7 @@ internal static partial class IlMutationEngine
         using ModuleDefinition module = ModuleDefinition.ReadModule(peIn, new ReaderParameters
         {
             ReadingMode = ReadingMode.Immediate,
-            InMemory = true,
             ReadSymbols = true,
-            SymbolReaderProvider = new PortablePdbReaderProvider(),
             SymbolStream = pdbIn,
             AssemblyResolver = resolver,
         });
@@ -113,11 +111,6 @@ internal static partial class IlMutationEngine
 
             foreach (MethodDefinition method in type.Methods)
             {
-                if (!method.HasBody || !method.DebugInformation.HasSequencePoints)
-                {
-                    continue;
-                }
-
                 SequencePoint? first = method.DebugInformation.SequencePoints.FirstOrDefault(p => !p.IsHidden);
                 if (first is null || Tree(first.Document.Url) is not { } tree)
                 {
@@ -188,8 +181,7 @@ internal static partial class IlMutationEngine
                 {
                     string normalized = url.Replace('\\', '/');
                     tree = request.Trees
-                        .Where(t => normalized.EndsWith(t.Key.Replace('\\', '/').TrimStart('/'), StringComparison.Ordinal)
-                            || t.Key.Replace('\\', '/').EndsWith(normalized.TrimStart('/'), StringComparison.Ordinal))
+                        .Where(t => EndsWith(normalized, t.Key.Replace('\\', '/')) || EndsWith(t.Key.Replace('\\', '/'), normalized))
                         .OrderByDescending(t => t.Key.Length)
                         .Select(t => t.Value)
                         .FirstOrDefault();
@@ -201,6 +193,9 @@ internal static partial class IlMutationEngine
             return tree;
         }
     }
+
+    /// <summary>Whether <paramref name="end"/> is the last folders and the file name of <paramref name="path"/>.</summary>
+    private static bool EndsWith(string path, string end) => ("/" + path).EndsWith("/" + end.TrimStart('/'), StringComparison.Ordinal);
 
     private static bool IsRuntime(TypeDefinition type)
     {
@@ -324,11 +319,10 @@ internal static partial class IlMutationEngine
         ILProcessor il = body.GetILProcessor();
         Instruction first = site.Instructions[0];
         Instruction[] original = [.. site.Instructions.Select(Clone)];
-        Instruction join = site.Instructions.Length > 1 ? site.Instructions[1] : first.Next;
+        Instruction join = first.Next;
         for (int i = 1; i < site.Instructions.Length; i++)
         {
             site.Instructions[i].OpCode = OpCodes.Nop;
-            site.Instructions[i].Operand = null;
         }
 
         Instruction[][] mutated = [.. site.Candidates.Select(c => c.Build())];
@@ -385,9 +379,9 @@ internal static partial class IlMutationEngine
     {
         int Position(int line, int column)
         {
-            if (line < 1 || line > text.Lines.Count)
+            if (line > text.Lines.Count)
             {
-                return 0;
+                return 0; // a #line directive counts from another number
             }
 
             TextLine textLine = text.Lines[line - 1];
@@ -412,7 +406,7 @@ internal static partial class IlMutationEngine
                 Instruction target => target.Offset.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 Instruction[] targets => string.Join(",", targets.Select(t => t.Offset)),
                 IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
-                _ => Stable(instruction.Operand.ToString() ?? ""),
+                _ => Stable($"{instruction.Operand}"),
             });
         }
 

@@ -89,42 +89,220 @@ public sealed class IlEngineTests
         Assert.NotEqual(Key("one/Gen/Type/C.g.cs"), Key("one/Gen/Type/D.g.cs"));
     }
 
-    [Theory]
-    [InlineData("/_/src/C.cs", true)] // a path map
-    [InlineData("C:\\_\\src\\C.cs", true)]
-    [InlineData("C.cs", true)]
-    [InlineData("src/D.cs", false)]
-    public void A_method_is_found_by_the_end_of_a_mapped_path(string recorded, bool found)
+    private const string Adder = "public static class C { public static int Add(int a, int b) => a + b; }";
+
+    private static SyntaxTree Tree(string path, string source = Adder) =>
+        CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.Preview), path, System.Text.Encoding.UTF8, TestContext.Current.CancellationToken);
+
+    /// <summary>Rewrites the compilation's assembly, which has the runtime switch but no mutant, as if the project had the given trees.</summary>
+    private static (IlRewriteResult Result, byte[] Original) Rewrite(CSharpCompilation compilation, IEnumerable<SyntaxTree> trees, CancellationToken? cancellation = null, bool generated = true, IReadOnlyList<string>? references = null)
     {
         CSharpMutationResult placed = MutationEngine.Mutate(
-            TestCompiler.Compile("public static class C { public static int Add(int a, int b) => a + b; }", recorded),
-            new CSharpMutationOptions { Filter = new MutationFilter { ExcludeMutators = ["*"] } },
-            cancellationToken: TestContext.Current.CancellationToken);
+            compilation, new CSharpMutationOptions { Filter = new MutationFilter { ExcludeMutators = ["*"] } }, cancellationToken: TestContext.Current.CancellationToken);
         using var pe = new MemoryStream();
         using var pdb = new MemoryStream();
         Assert.True(MutationEngine.Emit(placed, pe, pdb, TestContext.Current.CancellationToken).Success);
-        SyntaxTree Tree(string path) => CSharpSyntaxTree.ParseText("public static class C { public static int Add(int a, int b) => a + b; }", path: path, cancellationToken: TestContext.Current.CancellationToken);
-
-        IlRewriteResult result = IlMutationEngine.Rewrite(
+        return (IlMutationEngine.Rewrite(
             pe.ToArray(),
             pdb.ToArray(),
             new IlRewriteRequest
             {
                 Mode = IlMutationMode.All,
                 FirstId = 9,
-                Trees = new Dictionary<string, SyntaxTree> { ["src/C.cs"] = Tree("src/C.cs"), ["other/B.cs"] = Tree("other/B.cs") },
-                IsGenerated = _ => true,
+                Trees = trees.ToDictionary(t => t.FilePath),
+                IsGenerated = _ => generated,
                 IsIncluded = (_, _) => true,
                 ReportPath = tree => "report/" + tree.FilePath,
                 Enabled = _ => true,
+                ReferenceDirectories = references ?? [],
             },
-            TestContext.Current.CancellationToken);
+            cancellation ?? TestContext.Current.CancellationToken), pe.ToArray());
+    }
 
-        Assert.Equal(found ? ["9 report/src/C.cs"] : [], result.Mutants.Select(m => $"{m.Id} {m.FilePath}"));
-        Assert.Equal(found ? ["report/src/C.cs"] : [], result.SourceTexts.Keys);
+    [Theory]
+    [InlineData("/_/src/C.cs", "src/C.cs")] // a path map
+    [InlineData("C:\\_\\src\\C.cs", "src/C.cs")]
+    [InlineData("C.cs", "src/C.cs")]
+    [InlineData("src/D.cs", null)]
+    [InlineData("/_/NotC.cs", null)]
+    [InlineData("tC.cs", null)]
+    [InlineData("other/B.cs", "other/B.cs")]
+    [InlineData("B.cs", "B.cs")] // the very path, though another ends with it
+    [InlineData("/_/x/other/B.cs", "other/B.cs")] // the longest end
+    [InlineData("/_/root/R.cs", "/root/R.cs")]
+    [InlineData("root/R.cs", "/root/R.cs")]
+    [InlineData("win/W.cs", "C:\\win\\W.cs")]
+    public void A_method_is_found_by_the_end_of_a_mapped_path(string recorded, string? found)
+    {
+        (IlRewriteResult result, _) = Rewrite(
+            TestCompiler.Compile(Adder, recorded), new[] { "B.cs", "src/C.cs", "other/B.cs", "/root/R.cs", "C:\\win\\W.cs" }.Select(p => Tree(p)));
+
+        Assert.Equal(found is null ? [] : [$"9 report/{found}"], result.Mutants.Select(m => $"{m.Id} {m.FilePath}"));
+        Assert.Equal(found is null ? [] : ["report/" + found], result.SourceTexts.Keys);
         Assert.Empty(result.Warnings);
         Assert.Equal("MZ"u8, result.Assembly.AsSpan(0, 2));
         Assert.Equal("BSJB"u8, result.Pdb.AsSpan(0, 4));
+    }
+
+    [Fact]
+    public void The_runtime_switch_itself_is_never_mutated()
+    {
+        string[] paths = [];
+        CSharpMutationResult placed = MutationEngine.Mutate(TestCompiler.Compile("public class C;"), new CSharpMutationOptions(), cancellationToken: TestContext.Current.CancellationToken);
+        paths = [.. placed.Compilation.SyntaxTrees.Select(t => t.FilePath)];
+
+        (IlRewriteResult result, _) = Rewrite(TestCompiler.Compile(Adder), paths.Append("src/Sample.cs").Distinct().Select(p => Tree(p)));
+
+        Assert.True(paths.Length > 1);
+        Assert.Equal(["report/src/Sample.cs"], result.Mutants.Select(m => m.FilePath));
+    }
+
+    [Fact]
+    public void A_cancelled_rewrite_stops() => Assert.Throws<OperationCanceledException>(
+        () => Rewrite(TestCompiler.Compile("public class C;"), [], new CancellationToken(canceled: true), generated: false));
+
+    [Fact]
+    public void Line_directives_decide_which_file_a_method_is_in()
+    {
+        const string source = """
+            public static class C
+            {
+            #line hidden
+                public static int Hidden(int a) => a + 1;
+            #line 500 "src/C.cs"
+                public static int Far(int a) => a * 2;
+            #line 3 "Page.razor"
+                public static int Elsewhere(int a) => a / 3;
+            #line 2 "src/C.cs"
+                public static int Both(int a)
+                {
+                    a -= 4;
+            #line 9 "src/D.cs"
+                    return a % 5;
+                }
+            }
+            """;
+
+        (IlRewriteResult result, _) = Rewrite(TestCompiler.Compile(source.ReplaceLineEndings("\n"), "src/C.cs"), [Tree("src/C.cs", "// one line"), Tree("src/D.cs")]);
+
+        Assert.Equal(
+            [
+                "* report/src/C.cs (500,37)-(500,42) 0 0",
+                "- report/src/C.cs (4,9)-(4,16) 0 0",
+                "2 report/src/C.cs (500,37)-(500,42) 0 0",
+                "4 report/src/C.cs (4,9)-(4,16) 0 0",
+            ],
+            result.Mutants.Select(m => $"{m.OriginalText} {m.FilePath} ({m.Location.StartLine},{m.Location.StartColumn})-({m.Location.EndLine},{m.Location.EndColumn}) {m.Location.SpanStart} {m.Location.SpanLength}").Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void References_are_read_from_the_folders_the_compiler_took_them_from()
+    {
+        string folder = Directory.CreateTempSubdirectory("mutate-il-reference-").FullName;
+        try
+        {
+            // The value of an attribute's enum argument can only be read with the enum's definition.
+            string library = Path.Combine(folder, "Kinds.dll");
+            CSharpCompilation kinds = TestCompiler.Compile("public enum Kind : long { One, Two } public class KindAttribute(Kind kind) : System.Attribute { public Kind Value => kind; }").WithAssemblyName("Kinds");
+            Assert.True(kinds.Emit(library, cancellationToken: TestContext.Current.CancellationToken).Success);
+            CSharpCompilation compilation = TestCompiler.Compile(Adder)
+                .AddReferences(MetadataReference.CreateFromFile(library));
+            compilation = compilation.ReplaceSyntaxTree(compilation.SyntaxTrees[0], Tree("src/Sample.cs", Adder.Replace("public static int", "[Kind(Kind.Two)] public static int", StringComparison.Ordinal)));
+
+            CSharpMutationResult result = MutateIl(compilation);
+
+            Assert.Empty(result.Warnings);
+            Assert.Equal(["+"], result.Mutants.Select(m => m.OriginalText));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static string[] Code(byte[] assembly, string method)
+    {
+        using var module = Mono.Cecil.ModuleDefinition.ReadModule(new MemoryStream(assembly));
+        return [.. module.GetTypes().SelectMany(t => t.Methods).Single(m => m.FullName.EndsWith(method, StringComparison.Ordinal)).Body.Instructions.Select(i =>
+            $"{i.Offset}: {i.OpCode.Name}" + i.Operand switch { null => "", Mono.Cecil.Cil.Instruction target => " " + target.Offset, Mono.Cecil.MethodReference called => " " + called.Name, var other => $" {other}" })];
+    }
+
+    [Fact]
+    public void Each_mutant_is_behind_the_switch_and_the_code_stays_short()
+    {
+        const string source = "public static class C { public static bool Less(int a, int b) => a < b; public static bool NotLess(int a, int b) => a >= b; public static int Same(int a) { return a; } }";
+
+        (IlRewriteResult result, byte[] original) = Rewrite(TestCompiler.Compile(source, optimization: OptimizationLevel.Release), [Tree("src/Sample.cs", source)]);
+
+        Assert.Equal(
+            [
+                "0: ldarg.0",
+                "1: ldarg.1",
+                "2: ldc.i4.s 9",
+                "4: call Is",
+                "9: brtrue.s 24",
+                "11: ldc.i4.s 10",
+                "13: call Is",
+                "18: brtrue.s 31",
+                "20: clt",
+                "22: br.s 36",
+                "24: cgt",
+                "26: ldc.i4.0",
+                "27: ceq",
+                "29: br.s 36",
+                "31: clt",
+                "33: ldc.i4.0",
+                "34: ceq",
+                "36: ret",
+            ],
+            Code(result.Assembly, "::Less(System.Int32,System.Int32)"));
+        // The comparison and its negation are one site: the instructions after the first stay as nops, which a jump may lead to.
+        Assert.Equal(
+            [
+                "0: ldarg.0",
+                "1: ldarg.1",
+                "2: ldc.i4.s 11",
+                "4: call Is",
+                "9: brtrue.s 27",
+                "11: ldc.i4.s 12",
+                "13: call Is",
+                "18: brtrue.s 31",
+                "20: clt",
+                "22: ldc.i4.0",
+                "23: ceq",
+                "25: br.s 33",
+                "27: cgt",
+                "29: br.s 33",
+                "31: clt",
+                "33: nop",
+                "34: nop",
+                "35: ret",
+            ],
+            Code(result.Assembly, "::NotLess(System.Int32,System.Int32)"));
+        Assert.Equal(["0: ldarg.0", "1: ret"], Code(result.Assembly, "::Same(System.Int32)"));
+        Assert.Equal(["0: ldc.i4.s 12", "2: ret"], Code(result.Assembly, "::get_MutantCount()"));
+
+        Assert.Equal(source.IndexOf("a < b", StringComparison.Ordinal), result.Mutants[0].Location.SpanStart); // on the last line
+        using var before = Mono.Cecil.ModuleDefinition.ReadModule(new MemoryStream(original));
+        using var after = Mono.Cecil.ModuleDefinition.ReadModule(new MemoryStream(result.Assembly));
+        Assert.NotEqual(before.Mvid, after.Mvid);
+    }
+
+    [Fact]
+    public void Keys_are_the_same_in_every_version()
+    {
+        // The result cache finds a mutant by its key, so a key that changes throws every saved verdict away.
+        const string source = """
+            file static class C
+            {
+                public static string Text(int a) => a switch { 0 => "zero", 1 => "one", 2 => "two", 3 => "three", _ => Other(a + 1L) };
+                private static string Other(long a) { while (a > 5) { a /= 2; } return a.ToString(); }
+            }
+            """;
+
+        CSharpMutationResult result = MutateIl(TestCompiler.Compile(source.ReplaceLineEndings("\n"), optimization: OptimizationLevel.Release));
+
+        Assert.Equal(["6dd90d0390d9a86c30304ba1730181ae", "f0ec8635ec480bccd5e07310b8b8b29d"], result.Mutants.Where(m => m.OriginalText is "+" or "/").Select(m => m.Key.ToString()));
     }
 
     [Fact]
@@ -141,8 +319,11 @@ public sealed class IlEngineTests
         Assert.Equal(
             "Signed is strong-named: the IL-mutated assembly keeps its public key but is not re-signed. .NET (Core) and full-trust .NET Framework do not check the signature.",
             Assert.Single(result.Warnings));
-        CSharpCompilation empty = compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText("public class Empty;", path: "src/Empty.cs", cancellationToken: TestContext.Current.CancellationToken));
-        Assert.Empty(MutateIl(empty).Warnings);
+        CSharpCompilation empty = compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText("public class Empty;", path: "src/Empty.cs", encoding: System.Text.Encoding.UTF8, cancellationToken: TestContext.Current.CancellationToken));
+        CSharpMutationResult none = MutateIl(empty);
+        Assert.Empty(none.UnresolvedErrors);
+        Assert.Empty(none.Mutants);
+        Assert.Empty(none.Warnings);
     }
 
     [Fact]

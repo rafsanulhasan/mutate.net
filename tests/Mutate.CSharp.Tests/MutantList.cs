@@ -50,6 +50,11 @@ internal static class MutantList
         Assert.Empty(result.Warnings);
         Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.Mutants.Select(m =>
             $"{m.Location.StartLine} {m.MutatorId}: {m.Description}")));
+        // The description holds both texts: at its start, or for a branch the names of the instructions at its end.
+        Assert.All(result.Mutants, m => Assert.True(
+            m.Description == $"{m.OriginalText} → {m.ReplacementText}"
+            || m.Description.StartsWith($"{m.OriginalText} → {m.ReplacementText} (IL ", StringComparison.Ordinal)
+            || m.Description.EndsWith($" (IL {m.OriginalText} → {m.ReplacementText})", StringComparison.Ordinal), $"{m.Description}: {m.OriginalText} → {m.ReplacementText}"));
     }
 
     /// <summary>

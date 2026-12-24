@@ -49,6 +49,7 @@ public sealed class IlMutantListTests
                 while (b != null) b = null;
                 return a ? 3 : 4;
             }
+            public static int Signed(int a, int b) => a / b + a % b + (a >> b);
         }
         """,
         OptimizationLevel.Release,
@@ -170,6 +171,11 @@ public sealed class IlMutantListTests
         40 il.branch.true-to-false: the branch's condition negated (IL brtrue → brfalse)
         40 il.number.increment: 4 → 5
         40 il.number.increment: 3 → 4
+        42 il.arith.div-to-mul: / → * (IL div → mul)
+        42 il.arith.rem-to-mul: % → * (IL rem → mul)
+        42 il.arith.add-to-sub: + → - (IL add → sub)
+        42 il.bitwise.shr-to-shl: >> → << (IL shr → shl)
+        42 il.arith.add-to-sub: + → - (IL add → sub)
         """);
 
     [Fact]
