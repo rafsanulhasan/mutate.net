@@ -39,8 +39,9 @@ internal sealed class MutationRunner(DashboardOptions options, ApiKeyValidator k
             ProcessResult result = await StartAsync(arguments, directory, Variables(key), cancellationToken).ConfigureAwait(false);
             string log = Tail($"{result.Output}\n{result.Error}".Trim());
             return result.TimedOut ? new RunOutcome(null, $"The run was stopped after {options.RunTimeout.TotalMinutes:0} minutes (Runs:TimeoutMinutes).", log)
-                : result.ExitCode is 0 or 3 or 4 or 5 && File.Exists(report) ? new RunOutcome(report, null, log)
-                : new RunOutcome(null, $"The run failed with exit code {result.ExitCode}.", log);
+                : result.ExitCode is not (0 or 3 or 4 or 5) ? new RunOutcome(null, $"The run failed with exit code {result.ExitCode}.", log)
+                : File.Exists(report) ? new RunOutcome(report, null, log)
+                : new RunOutcome(null, "The run wrote no report.", log);
         }
         finally
         {

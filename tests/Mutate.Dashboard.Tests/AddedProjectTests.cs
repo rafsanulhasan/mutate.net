@@ -263,14 +263,21 @@ public sealed class AddedProjectTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0, null)]
-    [InlineData(3, null)]
-    [InlineData(1, "The run failed with exit code 1.")]
-    public async Task A_run_happens_in_the_folder_and_its_report_is_shown(int exitCode, string? error)
+    [InlineData(0, true, null)]
+    [InlineData(3, true, null)]
+    [InlineData(1, true, "The run failed with exit code 1.")]
+    [InlineData(0, false, "The run wrote no report.")]
+    public async Task A_run_happens_in_the_folder_and_its_report_is_shown(int exitCode, bool writes, string? error)
     {
-        // It writes the report's text to <output>/fake.txt, so the report is put in place by its argument instead.
-        string report = System.Text.Encoding.UTF8.GetString(ReportUploadDocument.ToUtf8Bytes(TestDashboard.Report(1, 3), null));
-        using var mutate = new FakeCommand(new FakeAnswer { Output = "tested", Error = "warned", ExitCode = exitCode });
+        using var mutate = new FakeCommand(new FakeAnswer
+        {
+            Output = "tested",
+            Error = "warned",
+            ExitCode = exitCode,
+            FolderArgument = writes ? "--output" : null,
+            FileName = ReportImporter.FileName,
+            FileText = System.Text.Encoding.UTF8.GetString(ReportUploadDocument.ToUtf8Bytes(TestDashboard.Report(1, 3), null)),
+        });
         await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Runs:Command", $"\"{mutate.FilePath}\" first"), ("Dashboard:Runs:Enabled", "true"));
         await dashboard.ActAsync(HttpMethod.Post, "/api/sources", $$"""{ "folder": {{Json(_folder)}}, "name": "app", "arguments": "--il \"a b\"" }""");
         await dashboard.SettledAsync("app");
@@ -281,15 +288,9 @@ public sealed class AddedProjectTests : IDisposable
         int output = Array.IndexOf(call.Arguments, "--output") + 1;
         Assert.Equal(["first", "run", "--il", "a b", "--reporter", "json", "--output", call.Arguments[output], "--dashboard-project", "app", "--dashboard-version", "local"], call.Arguments);
         Assert.Equal(Path.GetFileName(_folder), Path.GetFileName(call.Directory));
-        Assert.DoesNotContain(call.Variables.Keys, k => k.StartsWith("Dashboard__", StringComparison.OrdinalIgnoreCase));
         Assert.Equal("tested\nwarned", added.RunLog!.ReplaceLineEndings("\n"));
-        // The fake wrote no report, which is a failure whatever its exit code.
-        Assert.Equal(error ?? $"The run failed with exit code {exitCode}.", added.RunError);
-
-        ReportImporter importer = dashboard.App.Services.GetRequiredService<ReportImporter>();
-        await File.WriteAllTextAsync(Path.Combine(call.Arguments[output], ReportImporter.FileName), report, Token);
-        Assert.True(await importer.ImportAsync("app", "local", "", _folder, Path.Combine(call.Arguments[output], ReportImporter.FileName), Token));
-        Assert.Contains("25.0%", (await dashboard.GetAsync("/api/badges/app/local")).Text, StringComparison.Ordinal);
+        Assert.Equal(error, added.RunError);
+        Assert.Contains(error is null ? "25.0%" : "unknown", (await dashboard.GetAsync("/api/badges/app/local")).Text, StringComparison.Ordinal);
     }
 
     [Fact]

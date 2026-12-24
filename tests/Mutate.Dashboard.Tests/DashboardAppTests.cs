@@ -53,7 +53,7 @@ public sealed class DashboardAppTests
                 "/api/sources", "/api/sources", "/api/sources/{**path}", "/api/checks/{**path}", "/api/runs/{**path}", "/api/live", "/api/live/{id}",
                 "/api/pages/home", "/api/pages/project", "/api/pages/report"],
             dashboard.App.Services.GetRequiredService<EndpointDataSource>().Endpoints.Cast<RouteEndpoint>()
-                .Where(e => e.Metadata.GetMetadata<HubMetadata>() is null).Select(e => e.RoutePattern.RawText).TakeWhile(path => !path!.Contains("_framework", StringComparison.Ordinal)).Take(20));
+                .Where(e => e.Metadata.GetMetadata<HubMetadata>() is null).Select(e => e.RoutePattern.RawText).Where(path => new[] { "/health", "/api/", "/report-html/" }.Any(p => path!.StartsWith(p, StringComparison.Ordinal))));
     }
 
     [Theory]

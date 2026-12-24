@@ -32,6 +32,8 @@ internal static partial class DashboardApp
         WebApplicationBuilder builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             Args = args,
+            // Its web files are listed under this name, also when another program (the tests) starts it.
+            ApplicationName = typeof(DashboardApp).Assembly.GetName().Name,
             // A service starts in a folder of the system's choosing, so appsettings.json is taken from beside the program.
             ContentRootPath = settings is null ? null : AppContext.BaseDirectory,
             // The style sheet and Blazor's files are always there, wherever the dashboard is started from.
