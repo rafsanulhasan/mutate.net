@@ -121,6 +121,9 @@ memory, ranges and method are in [benchmarks.md](benchmarks.md#next-to-mutato).
 | `Bank.Application`, unit and integration | 138.5 s | 112.4 s | **0.81×** | 3,457 | 2,042 | 86.4% | 83.4% |
 | `Bank.Domain`, unit and integration | 123.1 s | 56.2 s | **0.46×** | 683 | 441 | 75.0% | 67.3% |
 
+After preview7, mutate.net's `ConfigureAwait(false)` mutant became [stricter](configure-await.md#what-a-kill-tells-you): only a test that checks the
+caller's context kills it. `Bank.Application` with all tests then scores 80.8% instead of 86.4%, with the same 3,457 mutants.
+
 **Mutato finishes first on five of the six, and mutate.net tests more mutants on all of them.** Mutato's test requests cost far less: about 4 ms per mutant
 on unit tests, against 48 ms.
 
