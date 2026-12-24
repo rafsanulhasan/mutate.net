@@ -13,7 +13,7 @@ the machine and in how much of it you can leave out.
 | [Archive](#archives) | Anything else, CI images | No | `mutate` | All |
 
 > **Status:** the .NET tool is on NuGet. The other packages are built and tested from this repository but not
-> published yet, so the winget, apt, Homebrew and npm commands below do not work until they are. To build them
+> in the package managers yet, so the winget, apt, Homebrew and npm commands below do not work until they are. To build them
 > yourself, see [Building the packages](#building-the-packages).
 
 "Needs .NET: no" is about running mutate.net itself. Mutating a project needs that project's own tools: the .NET SDK for

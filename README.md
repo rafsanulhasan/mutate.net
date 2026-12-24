@@ -7,11 +7,11 @@ each mutant, keeps test hosts warm and reuses results across runs. C# is built o
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. All of them sit behind the same language-neutral core and the same command.
 
-> **Status: 1.0.0-preview6.** mutate.net loads a C# project, compiles every
+> **Status: 1.0.0-preview7.** mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
-> test hosts, on Microsoft.Testing.Platform (MTP; xUnit v3, MSTest, NUnit or TUnit) or, from preview7, on VSTest
+> test hosts, on Microsoft.Testing.Platform (MTP; xUnit v3, MSTest, NUnit or TUnit) or on VSTest
 > (any framework with an adapter, such as xUnit v2, NUnit and MSTest). It finds out by itself which one a project uses.
-> JavaScript and TypeScript projects run on warm Vitest or Jest processes or, from preview7, on
+> JavaScript and TypeScript projects run on warm Vitest or Jest processes, or on
 > Mocha, Jasmine, Karma, Cucumber, Tap or any test command: point `--project` at a `package.json`.
 > Rust packages build their tests once and run each test binary per mutant: point it at a `Cargo.toml`.
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
@@ -32,10 +32,11 @@ dotnet mutate run --project src/MyLib/MyLib.csproj
 Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
 
 Standalone packages need no .NET to run mutate.net and let you pick the languages, test
-runners, test frameworks, reporters and other tools you want. They are built from this repository
-and **not published yet**:
+runners, test frameworks, reporters and other tools you want. You can
+[build them from this repository](docs/installation.md#building-the-packages) today; these commands work once each package is in its
+package manager:
 
-| | Command, once published |
+| | Command |
 | --- | --- |
 | Windows | `winget install RafsanulHasan.MutateNet` (some languages: `--custom "/COMPONENTS=csharp,js"`) |
 | Debian, Ubuntu | `sudo apt install mutate-net` (some languages: `mutate-net-csharp mutate-net-js`) |
@@ -408,7 +409,7 @@ dotnet mutate --reporter json,html,toon,pdf
 
 `toon` writes `mutate-report.toon`: the score, the counts and every mutant in
 [TOON](https://github.com/toon-format/spec), a compact text form of JSON meant for language models. Each file's mutants
-are a table with the column names written once; on `src/Mutate.Core` (2,623 mutants) it takes 73% fewer tokens than
+are a table with the column names written once; on a report of 2,623 mutants it takes 73% fewer tokens than
 `mutate-report.json`. `pdf` writes `mutate-report.pdf`, to print, archive or attach: the score
 against the thresholds, every outcome, a table of files, and each undetected mutant with its line before and after.
 Both work for every language. What they hold and leave out: [docs/reports.md](docs/reports.md).
@@ -829,6 +830,30 @@ Integration tests kill mutants that the unit tests let through: on the C# `Bank.
 32.8% to 86.3%. The same table for every language, how alike the mutant counts are, and the method are in
 [docs/benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
 
+### mutate.net on its own code
+
+The whole solution, every project mutated with mutate.net and tested by its own xUnit v3 tests (2026-12-24): **24,098 of 24,268 mutants
+killed, 99.3%**.
+
+| Project | Mutants | Killed | Survived | Score |
+| --- | ---: | ---: | ---: | ---: |
+| `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% |
+| `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% |
+| `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% |
+| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% |
+| `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% |
+| `Mutate.Rust` | 539 | 539 | 0 | 100.00% |
+| `Mutate.Go` | 454 | 454 | 0 | 100.00% |
+| `Mutate.Python` | 725 | 725 | 0 | 100.00% |
+| `Mutate.Cli` | 4,745 | 4,739 | 6 | 99.87% |
+| `Mutate.Tool` | 12 | 12 | 0 | 100.00% |
+| `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% |
+| `Mutate.Runtime` | 427 | 398 | 29 | 93.21% |
+| **All** | **24,268** | **24,098** | **170** | **99.30%** |
+
+Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors.
+Each of the 170 mutants that are left, with the reason why no test can kill it, is in [docs/self-mutation.md](docs/self-mutation.md).
+
 ### Earlier runs
 
 Whole runs, start to report, on one machine: an Intel Core i7-11700K (8 cores / 16 threads), 80 GB DDR4-3200,
@@ -850,9 +875,6 @@ How mutate.net compares with the other .NET mutation tools on NuGet (stryker-net
 and more) and with StrykerJS, by features, mutators and speed, and what it could adopt from them, is in
 [docs/comparison.md](docs/comparison.md).
 
-mutate.net mutates itself too: the score of every project, and each mutant that no test can kill with the reason, are in
-[docs/self-mutation.md](docs/self-mutation.md).
-
 The features of each preview, and which are done, are in [docs/release-plan.md](docs/release-plan.md).
 
 In these runs mutate.net started one test host per two logical processors: 8 on Windows here, 4 under this WSL.
@@ -865,16 +887,13 @@ use their own defaults (cargo-mutants runs with `-j 8`).
 | --- | --- | ---: | ---: |
 | Calculator sample | Windows | 6.5 s wall<br>13.9 s CPU<br>693 MB peak<br>29 mutants, 15 killed | 10.1 s wall<br>21.8 s CPU<br>691 MB peak<br>26 mutants, 9 killed |
 | Calculator sample | Linux | 7.4 s wall<br>12.1 s CPU<br>926 MB peak<br>29 mutants, 15 killed | 10.4 s wall<br>16.8 s CPU<br>884 MB peak<br>26 mutants, 9 killed |
-| Mutate.Core with its tests | Windows | 10.9 s wall<br>41.5 s CPU<br>2.54 GB peak<br>594 mutants, 280 killed | 29.6 s wall<br>73.9 s CPU<br>6.70 GB peak<br>580 mutants, 173 killed |
-| Mutate.Core with its tests | Linux | 16.1 s wall<br>39.1 s CPU<br>3.23 GB peak<br>594 mutants, 280 killed | 30.7 s wall<br>80.1 s CPU<br>7.28 GB peak<br>580 mutants, 173 killed |
 
-preview7 (not published yet), with every feature together, on another machine (a 4 vCPU Linux container), so compare these
+preview7, with every feature together, on another machine (a 4 vCPU Linux container), so compare these
 rows only with each other. Timeouts and compile errors are not mutants, so they are not in the mutants tested:
 
 | Project | mutate.net 1.0.0-preview7 | Stryker.NET 5.2.0 | mutate.net's speed |
 | --- | ---: | ---: | ---: |
 | Bank.Application, 368 tests | 183.4 s wall<br>3,219 mutants tested, 2,427 killed<br>16 timeouts, 0 compile errors | 974.4 s wall<br>2,411 mutants tested, 1,526 killed<br>0 timeouts, 42 compile errors | 5.3× |
-| Mutate.Core with its tests | 73.1 s wall<br>3,369 mutants tested, 2,278 killed<br>50 timeouts, 18 compile errors | 281.7 s wall<br>2,442 mutants tested, 1,482 killed<br>20 timeouts, 440 compile errors | 3.9× |
 | Calculator sample | 5.4 s wall<br>28 mutants tested, 22 killed<br>2 timeouts, 2 compile errors | 10.9 s wall<br>18 mutants tested, 13 killed<br>0 timeouts, 1 compile error | 2.0× |
 | VSTest sample, xUnit v2 | 5.6 s wall<br>22 mutants tested, 21 killed<br>2 timeouts, 0 compile errors | 14.5 s wall<br>18 mutants tested, 17 killed<br>0 timeouts, 0 compile errors | 2.6× |
 | TUnit sample | 7.1 s wall<br>39 mutants tested, 35 killed<br>2 timeouts, 0 compile errors | 10.7 s wall<br>31 mutants tested, 26 killed<br>0 timeouts, 0 compile errors | 1.5× |
@@ -887,8 +906,7 @@ Of the Blazor sample's mutants 100 are in `.razor` files, where Stryker.NET make
 [architecture test](docs/architecture-tests.md) costs about 0.3 s, because each needs a test process of its own. CPU, memory
 and preview6 next to it are in [docs/benchmarks.md](docs/benchmarks.md#100-preview7-every-feature-together).
 
-Stryker.NET ran with `--test-runner mtp`. On Mutate.Core, mutate.net reused its cached compiler inputs but not
-earlier results. The standalone `mutate.exe`, the cached and incremental runs, and per-phase CPU and allocations
+Stryker.NET ran with `--test-runner mtp`. The standalone `mutate.exe`, the cached and incremental runs, and per-phase CPU and allocations
 are in [docs/benchmarks.md](docs/benchmarks.md#whole-runs).
 
 ### JavaScript/TypeScript
@@ -906,7 +924,7 @@ StrykerJS ran with `coverageAnalysis: perTest` and no type checker, as mutate.ne
 each of the sample's two endless loops. With preview7 it is level on Vitest and 2.3× as fast on Jest, as the next table
 shows.
 
-preview7 (not published yet) runs every test runner StrykerJS supports. These rows are from another machine, a 4 vCPU
+preview7 runs every test runner StrykerJS supports. These rows are from another machine, a 4 vCPU
 Linux container with the default 2 processes at once, so compare them only with each other. Same calculator and 7 tests,
 median of 5 runs (command: 3), 28 mutants killed by both tools on every runner (mutate.net also stopped 2 endless loops,
 StrykerJS 1):
@@ -1030,18 +1048,18 @@ The test machine in full, how each number was measured, build times and how to r
   filters; the TypeScript checker (`--ts-checker`); `--format json`, the `github` reporter, `--fail-on-survivors`
   (exit code 5) and `report survivors` / `report mutant`; the `strong` and `all` C# mutator profiles and Stryker.NET's
   mutation levels (`--mutation-level`). See [docs/release-plan.md](docs/release-plan.md).
-- **1.0.0-preview7** (developed, not published yet): VSTest and TUnit projects; every test runner StrykerJS supports; F#
+- **1.0.0-preview7:** VSTest and TUnit projects; every test runner StrykerJS supports; F#
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **Next:** publish preview7; test on macOS.
+- **Next:** publish the standalone packages; test on macOS.
 
 ## Releases
 
 What changed in each preview is in the [CHANGELOG](CHANGELOG.md) and in [docs/release-notes](docs/release-notes).
 
-- **1.0.0-preview7** (not released yet): the features listed above. See
-  [the draft release notes](docs/release-notes/1.0.0-preview7.md).
+- **1.0.0-preview7** (released 2026-12-24): the features listed above. See
+  [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview6** (released 2026-12-22): F#, agent and CI output, budgets, static mutants, equivalent-mutant
   filters, mutator profiles and Stryker.NET mutation levels, a TypeScript checker, much faster runs on large
   solutions, and consistent C# verdicts. See [the release notes](docs/release-notes/1.0.0-preview6.md).

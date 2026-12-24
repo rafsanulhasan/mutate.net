@@ -1,6 +1,6 @@
 # mutate.net tested by itself
 
-Every project of mutate.net was mutated with mutate.net, and its xUnit v3 tests on Microsoft.Testing.Platform were extended until
+The whole mutate.net solution, all 12 projects with code, was mutated with mutate.net, and its xUnit v3 tests on Microsoft.Testing.Platform were extended until
 they killed every mutant that a test can kill. This page has the result of each project, how to repeat it, and the mutants that are
 left, each with the reason. A mutant that is left is counted as survived, also when it is equivalent.
 

@@ -4,8 +4,8 @@ How mutate.net compares with the other mutation testing tools for .NET on NuGet,
 JavaScript/TypeScript: what each tool is, which mutators it has, how fast it runs on the same projects, and what
 mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0-preview3; mutate.net was measured
 again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1.0.0-preview6 on a large
-banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a local build of 1.0.0-preview7, which is
-**not published yet**, was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
+banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a build of 1.0.0-preview7
+was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
 ([preview7](#preview7)). On 2026-12-24 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
 mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
 
@@ -14,11 +14,10 @@ mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current
 - **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
   2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (1.2× on the Bank), but slower than StrykerJS on
   Vitest (0.8×).
-- **mutate.net's own tests kill 99.3% of its own mutants:** 24,098 of 24,268, with the reason for each of the 170 that are left
-  ([self-mutation.md](self-mutation.md)).
-- **Only Stryker.NET is a real competitor for C#.** mutate.net preview7 (not published yet) is 5.3× as fast as
-  Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 3.9× on Mutate.Core
-  (73 s against 282 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
+- **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,098 of 24,268 in 12 projects, with the
+  reason for each of the 170 that are left ([self-mutation.md](self-mutation.md)).
+- **Only Stryker.NET is a real competitor for C#.** mutate.net preview7 is 5.3× as fast as
+  Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
   2.0× on the Calculator sample (5.4 s against 10.9 s), with more mutants tested each time.
 - **It is close to Stryker.NET, or behind it, where preview7 adds many mutants of a costly kind:** 1.1× on architecture
   tests, where each new mutant needs its own process, and 0.9× on CsCheck tests (15.5 s for 107 mutants against
@@ -26,7 +25,7 @@ mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current
 - **preview7 is about as fast as preview6** on the same mutants. It adds features, not speed: VSTest and TUnit support, more
   JavaScript test runners, kill confirmation, suggested tests, TOON and PDF reports, and mutators for Blazor, architecture
   tests, property-based tests and F#.
-- **Of the other C# engines, two failed on Mutate.Core** (FrameShift, stryker-netx) and Walker covered only 105
+- **Of the other C# engines, two failed on mutate.net's core library** (FrameShift, stryker-netx) and Walker covered only 105
   mutants in 5 minutes. Faultify does not run on Linux and has had no release since 2021. The rest are wrappers
   around Stryker.NET, a report reader, an LLM test generator and an F#-only tool (mutate.net supports F# itself since preview6).
 - **preview7 runs every test runner StrykerJS supports.** On the same small sample it is 2.3× as fast as StrykerJS 10.2.0
@@ -61,6 +60,8 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 - **Method:** whole runs through `bench/measure_run.py`, from a clean checkout (`git clean -xfd`) so that each run
   includes its own build, median of 5 runs after one warm-up run. CPU and memory are summed over every process
   the run starts.
+- **Mutate.Core is one project of mutate.net,** its core library. Its rows below time the tools on that project alone. The result
+  for the whole solution is in [self-mutation.md](self-mutation.md); no other tool was run on the whole solution.
 - **Projects:** `tests/fixtures/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
   (14 files, 1,352 lines, 30 tests) at commit c02987b, and `tests/fixtures/js-calculator` (Vitest) and
   `tests/fixtures/jest-calculator` (Jest), 41 lines and 7 tests each.
@@ -104,8 +105,8 @@ survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and ever
 
 ### preview7
 
-Measured on 2026-12-22 with a Release package of the local preview7 code with every feature merged (commit 46b58b8, not
-published yet), next to preview6 from NuGet, Stryker.NET 5.2.0 and StrykerJS 10.2.0. Everything ran on one cloud container
+Measured on 2026-12-22 with a Release package of the preview7 code with every feature merged (commit 46b58b8),
+next to preview6 from NuGet, Stryker.NET 5.2.0 and StrykerJS 10.2.0. Everything ran on one cloud container
 (4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24.0), one run at a time, from clean build output and without cached
 results, through `bench/measure_run.py`. Times are medians of the runs in the Runs column. The small projects had a warm-up
 run first; Mutate.Core, Bank and the command runner did not.
@@ -274,7 +275,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 
 | Tool | Version, release | What it is | How it runs mutants | Test runners | Result here |
 | --- | --- | --- | --- | --- | --- |
-| **mutate.net** (`dotnet-mutate`) | 1.0.0-preview7 (local build; preview6 is the published one), Dec 2026 | A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest (preview7); Vitest, Jest, and from preview7 Mocha, Jasmine, Karma, Cucumber, Tap, command; cargo, go test, pytest | Ran on everything |
+| **mutate.net** (`dotnet-mutate`) | 1.0.0-preview7, Dec 2026 | A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest (preview7); Vitest, Jest, and from preview7 Mocha, Jasmine, Karma, Cucumber, Tap, command; cargo, go test, pytest | Ran on everything |
 | **Stryker.NET** (`dotnet-stryker`) | 5.2.0, Nov 2026 | The reference .NET tool | Mutant schemata, per-test coverage, mutation levels, since/baseline incremental | VSTest, MTP | Ran on both C# projects |
 | **StrykerJS** (`@stryker-mutator/core`) | 10.2.0 | The reference JS/TS tool | Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode | Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command | Ran on every JS sample (Cucumber 12, not 13) |
 | **stryker-netx** (`dotnet-stryker-netx`) | 3.3.13, Jun 2026 | Community fork of Stryker.NET 4.14.1 for .NET 10 with `.slnx` support | Schemata; 26/43/50 mutators by `--mutation-profile`; 5 equivalent-mutant filters | VSTest only; test projects net8.0 to net10.0 | Calculator ran; Mutate.Core failed |
@@ -324,7 +325,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Blazor `.razor` files | C# and markup, 17 `blazor.*` mutators, tested with bUnit (preview7) | No (`.cs` and code-behind only) | n/a | Not tried | Not tried | Not tried |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | No | No | No | No |
-| Install | .NET tool; also winget, apt, Homebrew and npm packages with a choice of languages, test runners, frameworks, reporters and tools (preview7, built but not published yet) | .NET tool | npm | .NET tool | .NET tool | .NET tool |
+| Install | .NET tool; also winget, apt, Homebrew and npm packages with a choice of languages, test runners, frameworks, reporters and tools (from preview7; built, in their package managers later) | .NET tool | npm | .NET tool | .NET tool | .NET tool |
 | TUnit projects | Yes; `[Explicit]` tests left out (preview7) | Yes, with `--test-runner mtp` | n/a | No (VSTest only) | Not tried | No (VSTest only) |
 
 ## Mutators
@@ -379,9 +380,9 @@ or L (a week or more). The Status column says where each one went in [the releas
 | 9 | **Equivalent-mutant filters.** Skip mutants that cannot change behaviour, such as `x * 1`, `x / 1`, `!!b`, a boundary change on a value that is always an exact match, and mutants Roslyn's semantic model proves identical. Raises the score's meaning and saves test time. | stryker-netx | Medium | M | Done in preview6 |
 | 10 | **Opt-in stronger mutators behind a profile.** For example `--mutators stronger`: constant replacement, the full relational matrix, switch-arm deletion, `with`-expression removal, `DateTime` add sign, `StringComparison`/`CultureInfo`/format-provider arguments, optional-argument removal, type-driven return values, exception swap. | stryker-netx, FrameShift | Medium | M | Done in preview6 |
 | 11 | **TypeScript checker for JS/TS.** Type-check each mutant and report the ones that cannot compile as compile errors instead of counting them as killed. | StrykerJS checker plugins | Medium | M | Done in preview6 |
-| 12 | **Kill confirmation.** Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score. | Walker (`--confirm-kills`) | Low to medium | S | Done in preview7 (not published yet) |
+| 12 | **Kill confirmation.** Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score. | Walker (`--confirm-kills`) | Low to medium | S | Done in preview7 |
 | 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L | Done in preview6; as many mutators as C# where F# has the syntax in preview7 |
-| 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L | Done in preview7 (not published yet) |
+| 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L | Done in preview7 |
 
 Not worth adopting: a recompile or `dotnet build` per mutant (FrameShift, Walker) is what makes them 10 to 50×
 slower per mutant than schemata; IL-level mutation (Faultify) cannot show the mutant as source and breaks on
