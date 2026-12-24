@@ -10,6 +10,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- A JSON schema for `mutate.json` ([schema/mutate.schema.json](schema/mutate.schema.json)), so editors complete and check the file that
+  `init` and `migrate` write. They named its address before, but the file did not exist.
 - `--loop-detection both|hit-limit|timeout` (`"loopDetection"`) picks what stops a mutant that never ends, in every language.
   `both` is the default. `hit-limit` raises the timeout to 2 minutes, so that a deadlock still cannot hang the run. See
   [loop-detection.md](docs/loop-detection.md).
@@ -33,7 +35,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   test project. `.runsettings` files and data collectors are not used.
 - Kill confirmation: `--confirm-kills` (`confirmKills`) runs each killing test again on the original code,
   `--confirm-runs` (`confirmRuns`, default 2) times; confirmed kills are `"killConfirmed": true`, flaky tests are
-  listed under `flakyTests`, and mutants killed only by them are tested again without them.
+  listed under `flakyTests`, and mutants killed only by them are tested again without them. A kill whose test times out or
+  crashes on the original code stands, but is not confirmed.
 - Suggested tests for survivors: `report suggest-tests` asks Claude (default `claude-opus-5-6`, `--model`) for a test
   that kills each surviving or uncovered mutant of a report and writes them to `.mutate/suggested-tests.md`;
   `--mutant`, `--file`, `--max-suggestions` (default 10), `--output`, `--dry-run`, `--format json`. Opt-in: nothing
@@ -121,7 +124,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Without `--test-project`, a project that references the mutated one but holds no tests is no longer run as a test
   project, which ended the run with "did not start in server mode".
 - `--solution` runs test the kills of a broken warm host again at the end, as project runs do.
-- Found by [mutating the whole mutate.net solution with itself](docs/self-mutation.md) (24,098 of 24,268 mutants killed, 99.3%), each fixed
+- Found by [mutating the whole mutate.net solution with itself](docs/self-mutation.md) (24,109 of 24,279 mutants killed, 99.3%), each fixed
   with a test:
   - A C# project's embedded resources were missing from the mutated assembly.
   - C# mutants of `FormattableString` targets, of `new(a, b)` without a type, and of `default(T)` and `is not` in projects on

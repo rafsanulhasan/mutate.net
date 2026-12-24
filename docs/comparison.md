@@ -14,7 +14,7 @@ mutmut too: [those are the current numbers](#the-bank-and-the-calculator-current
 - **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
   2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (1.2× on the Bank), but slower than StrykerJS on
   Vitest (0.8×).
-- **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,098 of 24,268 in 12 projects, with the
+- **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects, with the
   reason for each of the 170 that are left ([self-mutation.md](self-mutation.md)).
 - **Only Stryker.NET is a real competitor for C#.** mutate.net preview7 is 5.3× as fast as
   Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
@@ -105,15 +105,15 @@ survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and ever
 
 ### mutate.net on its own code
 
-The whole solution, all 12 projects, mutated with mutate.net and tested by its own xUnit v3 tests on 2026-12-24 (4 vCPUs, 15 GB): **24,098 of
-24,268 mutants killed, 99.3%**, and **the 11 projects whose time was kept took 2 h 58 min**, one project after the other.
+The whole solution, all 12 projects, mutated with mutate.net and tested by its own xUnit v3 tests on 2026-12-24 (4 vCPUs, 15 GB): **24,109 of
+24,279 mutants killed, 99.3%**, and **the 12 runs took 3 h 24 min**, one project after the other.
 
 | Project | Mutants | Killed | Survived | Score | Run time |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% | 6 min 29 s |
 | `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% | 19 min 37 s |
 | `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% | 1 h 22 min |
-| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% | not kept |
+| `Mutate.FSharp` | 3,033 | 3,030 | 3 | 99.90% | 26 min 21 s |
 | `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% | 22 min 43 s |
 | `Mutate.Rust` | 539 | 539 | 0 | 100.00% | 2 min 55 s |
 | `Mutate.Go` | 454 | 454 | 0 | 100.00% | 4 min 26 s |
@@ -122,7 +122,7 @@ The whole solution, all 12 projects, mutated with mutate.net and tested by its o
 | `Mutate.Tool` | 12 | 12 | 0 | 100.00% | 38 s |
 | `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% | 2 min 58 s |
 | `Mutate.Runtime` | 427 | 398 | 29 | 93.21% | 9 min 45 s |
-| **All** | **24,268** | **24,098** | **170** | **99.30%** | **2 h 58 min** without F# |
+| **All** | **24,279** | **24,109** | **170** | **99.30%** | **3 h 24 min** |
 
 Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors. These are single runs, and no other tool was
 run on the whole solution, so they say how well mutate.net is tested and how long it takes, not how it compares. How the times were taken is in

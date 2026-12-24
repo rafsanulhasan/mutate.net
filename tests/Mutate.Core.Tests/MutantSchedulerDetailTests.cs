@@ -610,9 +610,10 @@ public sealed class MutantSchedulerDetailTests
     {
         var runner = new Runner(new CoverageResult([], [])) { Run = c => Task.FromResult(Killed(c.Tests[0])) };
 
-        IReadOnlySet<string> failing = await KillConfirmation.FindFailingAsync(runner, ["b", "a"], _ => Ms(1), runs: 2, TestContext.Current.CancellationToken);
+        (IReadOnlySet<string> failing, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, ["b", "a"], _ => Ms(1), runs: 2, TestContext.Current.CancellationToken);
 
         Assert.Equal(["a", "b"], failing.Order(StringComparer.Ordinal));
+        Assert.Empty(unfinished);
         Assert.Equal([["a", "b"], ["b"]], runner.Calls.Select(c => c.Tests));
     }
 
@@ -621,7 +622,7 @@ public sealed class MutantSchedulerDetailTests
     {
         var runner = new Runner(new CoverageResult([], []));
         async Task<string?> MissingAsync(ITestRunner? on, string[]? tests, Func<IReadOnlyCollection<string>, TimeSpan>? limit) =>
-            (await Assert.ThrowsAsync<ArgumentNullException>(() => KillConfirmation.FindFailingAsync(on!, tests!, limit!, 1, TestContext.Current.CancellationToken))).ParamName;
+            (await Assert.ThrowsAsync<ArgumentNullException>(() => KillConfirmation.CheckAsync(on!, tests!, limit!, 1, TestContext.Current.CancellationToken))).ParamName;
 
         Assert.Equal("runner", await MissingAsync(null, [], _ => default));
         Assert.Equal("testIds", await MissingAsync(runner, null, _ => default));

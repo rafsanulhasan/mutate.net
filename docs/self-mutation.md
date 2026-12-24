@@ -14,7 +14,7 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
 | `Mutate.Core` | 4,589 | 4,575 | 14 | 0 | 99.69% | 12 | 77 | 17 | 7 |
 | `Mutate.Mtp` | 2,151 | 2,114 | 37 | 0 | 98.28% | 118 | 21 | 13 | 0 |
 | `Mutate.CSharp` | 5,731 | 5,651 | 80 | 0 | 98.60% | 2 | 36 | 59 | 0 |
-| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 0 | 99.90% | 4 | 16 | 26 | 2 |
+| `Mutate.FSharp` | 3,033 | 3,030 | 3 | 0 | 99.90% | 4 | 16 | 26 | 2 |
 | `Mutate.JavaScript` | 509 | 509 | 0 | 0 | 100.00% | 32 | 0 | 0 | 0 |
 | `Mutate.Rust` | 539 | 539 | 0 | 0 | 100.00% | 4 | 1 | 5 | 0 |
 | `Mutate.Go` | 454 | 454 | 0 | 0 | 100.00% | 8 | 1 | 7 | 0 |
@@ -23,7 +23,7 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
 | `Mutate.Tool` | 12 | 12 | 0 | 0 | 100.00% | 1 | 0 | 0 | 0 |
 | `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 0 | 99.93% | 9 | 13 | 7 | 0 |
 | `Mutate.Runtime` | 427 | 398 | 29 | 0 | 93.21% | 26 | 2 | 8 | 4 |
-| **All** | **24,268** | **24,098** | **170** | **0** | **99.30%** | 249 | 180 | 190 | 13 |
+| **All** | **24,279** | **24,109** | **170** | **0** | **99.30%** | 249 | 180 | 190 | 13 |
 
 - How long each project's run took is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code).
 - `Mutate.App` has no code of its own: it is `Mutate.Tool`'s `Program.cs` in another package.
@@ -32,8 +32,9 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
   only add kills.
 - Measured on 2026-12-24 on Linux, with the code of pull request 75. Where a test was added or a source file changed after a
   project's full run, only the files concerned were run again, and their mutants replace the earlier ones: three files of
-  `Mutate.Mtp`, two of `Mutate.FSharp`, the loading code of `Mutate.CSharp` and one file each of `Mutate.JavaScript` and
-  `Mutate.Cli`.
+  `Mutate.Mtp`, the loading code of `Mutate.CSharp` and one file each of `Mutate.JavaScript` and `Mutate.Cli`. Identical mutants
+  of one expression were joined as one there, so the real count can be a few higher. `Mutate.FSharp` was run again as a whole later
+  that day, which counts 11 more killed mutants than an earlier version of this page.
 - `Mutate.Tool` has only its start code, so only the tests that start the tool ran against it.
 
 ## The tests

@@ -334,7 +334,8 @@ arguments or config, 3 score below `--break-at`, 4 the run is incomplete (cancel
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs),
 `report survivors` and `report mutant <id>` (query an existing report), and `report suggest-tests` (asks Claude for tests
 that kill survivors).
-Run with `--help` for every option. Options can also come from `mutate.json`, or from another file given with
+Run with `--help` for every option. Options can also come from `mutate.json` (editors complete it, from its
+[schema](schema/mutate.schema.json)), or from another file given with
 `--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins.
 
 ```json
@@ -834,7 +835,7 @@ Integration tests kill mutants that the unit tests let through: on the C# `Bank.
 
 ### mutate.net on its own code
 
-The whole solution, every project mutated with mutate.net and tested by its own xUnit v3 tests (2026-12-24): **24,098 of 24,268 mutants
+The whole solution, every project mutated with mutate.net and tested by its own xUnit v3 tests (2026-12-24): **24,109 of 24,279 mutants
 killed, 99.3%**.
 
 | Project | Mutants | Killed | Survived | Score |
@@ -842,7 +843,7 @@ killed, 99.3%**.
 | `Mutate.Core` | 4,589 | 4,575 | 14 | 99.69% |
 | `Mutate.Mtp` | 2,151 | 2,114 | 37 | 98.28% |
 | `Mutate.CSharp` | 5,731 | 5,651 | 80 | 98.60% |
-| `Mutate.FSharp` | 3,022 | 3,019 | 3 | 99.90% |
+| `Mutate.FSharp` | 3,033 | 3,030 | 3 | 99.90% |
 | `Mutate.JavaScript` | 509 | 509 | 0 | 100.00% |
 | `Mutate.Rust` | 539 | 539 | 0 | 100.00% |
 | `Mutate.Go` | 454 | 454 | 0 | 100.00% |
@@ -851,7 +852,7 @@ killed, 99.3%**.
 | `Mutate.Tool` | 12 | 12 | 0 | 100.00% |
 | `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 99.93% |
 | `Mutate.Runtime` | 427 | 398 | 29 | 93.21% |
-| **All** | **24,268** | **24,098** | **170** | **99.30%** |
+| **All** | **24,279** | **24,109** | **170** | **99.30%** |
 
 Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors.
 Each of the 170 mutants that are left, with the reason why no test can kill it, is in [docs/self-mutation.md](docs/self-mutation.md).

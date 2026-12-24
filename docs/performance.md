@@ -352,15 +352,15 @@ where time is still lost:
 
 ## mutate.net on its own code
 
-The run over the whole solution (24,268 mutants, 99.3% killed) shows where time goes when a project has hundreds of real tests. The table with
-every project's result is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code); of it, **the 11 projects whose time was kept took 2 h 58 min**.
+The run over the whole solution (24,279 mutants, 99.3% killed) shows where time goes when a project has hundreds of real tests. The table with
+every project's result is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code); of it, **the 12 runs took 3 h 24 min**.
 
 | Project | Mutants | Run time | Per mutant run |
 | --- | ---: | ---: | ---: |
 | `Mutate.Core` | 4,589 | 6 min 29 s | 0.08 s |
 | `Mutate.Mtp` | 2,151 | 19 min 37 s | 0.51 s |
 | `Mutate.CSharp` | 5,731 | 1 h 22 min | 0.88 s |
-| `Mutate.FSharp` | 3,022 | not kept |  |
+| `Mutate.FSharp` | 3,033 | 26 min 21 s | 0.52 s |
 | `Mutate.JavaScript` | 509 | 22 min 43 s | 2.52 s |
 | `Mutate.Rust` | 539 | 2 min 55 s | 0.32 s |
 | `Mutate.Go` | 454 | 4 min 26 s | 0.57 s |
@@ -369,7 +369,7 @@ every project's result is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-
 | `Mutate.Tool` | 12 | 38 s | 2.92 s |
 | `Mutate.Dashboard` | 1,364 | 2 min 58 s | 0.13 s |
 | `Mutate.Runtime` | 427 | 9 min 45 s | 1.27 s |
-| **All** | **24,268** | **2 h 58 min** without F# |  |
+| **All** | **24,279** | **3 h 24 min** |  |
 
 - **What the tests do decides the time, not the number of mutants.** `Mutate.Core` has fast unit tests and needs 0.08 s per mutant.
   `Mutate.CSharp` has only a quarter more mutants but takes 13 times as long: its tests compile C# with Roslyn.

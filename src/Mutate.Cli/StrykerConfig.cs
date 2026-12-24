@@ -102,7 +102,7 @@ public static class StrykerConfig
         var notes = new List<string>();
         var config = new MutateConfig
         {
-            Schema = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
+            Schema = MutateConfig.SchemaAddress,
         };
 
         // Stryker nests everything under "stryker-config"; accept a bare object too.
