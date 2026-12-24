@@ -18,7 +18,17 @@ public sealed class InputsCacheTests : IDisposable
         _project = Write(Path.Combine("App", "App.csproj"), "<Project />");
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+        catch (Exception ex) when (OperatingSystem.IsWindows() && ex is IOException or UnauthorizedAccessException)
+        {
+            // The generator that a rebuilt compilation ran stays loaded, and Windows keeps its file until the process ends.
+        }
+    }
 
     private string Write(string name, string text)
     {

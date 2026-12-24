@@ -98,7 +98,8 @@ public sealed class PropertyTests
     public void An_annotation_is_one_workflow_command_whatever_the_code_says()
     {
         Gen<string> code = Gen.String[Gen.Char["ab:,%\r\n =\"'"], 0, 30];
-        Gen.Select(Gen.String[Gen.Char["ab:,%"], 1, 8], code, code).Sample((file, original, replacement) =>
+        // A colon in a file name is a drive or a stream on Windows.
+        Gen.Select(Gen.String[Gen.Char[OperatingSystem.IsWindows() ? "ab,%" : "ab:,%"], 1, 8], code, code).Sample((file, original, replacement) =>
         {
             MutationReport report = Fakes.Report(("Shop", [Fakes.Mutant(1, MutantStatus.Survived, file: file + ".cs", original: original, replacement: replacement)]));
             string line = GitHubReporter.Annotation(RunRecord.Survivors(report).Single(), Path.GetFullPath("/repo"));

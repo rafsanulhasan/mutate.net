@@ -182,8 +182,8 @@ public sealed class CompilerCommandTests : IDisposable
         Assert.Equal(Path.GetFileName(_project.Folder), Path.GetFileName(call.Directory));
         Assert.Equal(
             [
-                "-g", "\"--define:A B\"", "--quoted:\"a b\"", "--out:" + output, "--pdb:" + _project.PathOf("out", "Calc.pdb"),
-                _project.PathOf("Control.fs"), _project.PathOf("A.fs"), "/mutated/B.fs", $"\"{_project.PathOf("C D.fs")}\"",
+                "-g", "--define:A B", "--quoted:\"a b\"", "--out:" + output, "--pdb:" + _project.PathOf("out", "Calc.pdb"),
+                _project.PathOf("Control.fs"), _project.PathOf("A.fs"), "/mutated/B.fs", _project.PathOf("C D.fs"),
             ],
             await File.ReadAllLinesAsync(response, TestContext.Current.CancellationToken));
     }

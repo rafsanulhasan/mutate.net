@@ -407,6 +407,7 @@ public sealed class PythonTestRunnerTests : IDisposable
             RuntimeDirectory = options.RuntimeDirectory,
             CoverageFile = options.CoverageFile,
             CoverageMode = PythonCoverageMode.Monitoring,
+            Concurrency = options.Concurrency,
             ProjectRoot = options.ProjectRoot,
             MutantMapFile = options.MutantMapFile,
         });

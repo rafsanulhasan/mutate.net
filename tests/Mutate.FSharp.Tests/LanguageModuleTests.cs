@@ -196,7 +196,9 @@ public sealed class LanguageModuleTests : IDisposable
     public async Task Without_types_only_the_mutants_that_need_none_are_made()
     {
         Project(("A.fs", "module A\nlet f (xs: int list) = List.head xs + 1\n"));
-        _project.Answer("--noframework", "--target:library", "A.fs"); // not even FSharp.Core
+        // Not even FSharp.Core. Without a profile F# finds the .NET Framework on Windows, and with this one .NET elsewhere.
+        string[] profile = OperatingSystem.IsWindows() ? ["--targetprofile:netcore"] : [];
+        _project.Answer(["--noframework", "--simpleresolution", .. profile, "--target:library", "A.fs"]);
 
         MutationBuildResult result = await BuildAsync("*");
 

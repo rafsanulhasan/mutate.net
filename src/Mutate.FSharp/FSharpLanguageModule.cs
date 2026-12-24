@@ -134,7 +134,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                     continue;
                 }
 
-                var file = new SourceFile(source, relative, Path.Combine(sources, relative), text);
+                var file = new SourceFile(source, relative, Path.GetFullPath(Path.Combine(sources, relative)), text);
                 file.Mutants.AddRange(candidates.Zip(CreateMutants(relative, text, candidates, nextId)));
                 mutants.AddRange(file.Mutants.Select(m => m.Mutant));
                 nextId += candidates.Count;
