@@ -241,6 +241,20 @@ The [Common Mutators](#common-mutators), and these.
 | `property.specification` | `property.specification.wrong-state` | State.A → State.B where a state is assigned, returned or passed on | tests | tests |
 | `property.stateful` | `property.stateful.keep-first-value` | d\[key\] = value → d.TryAdd(key, value): a second write to a key is lost | tests | tests |
 |  | `property.stateful.other-end` | add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast | tests | tests |
+| `razorpages` | `razorpages.encode-raw` | @Html.Raw(x) → @x, which encodes the HTML in x | default | Standard |
+|  | `razorpages.page-instead-of-error` | NotFound(), Forbid(), BadRequest() → Page() | default | Standard |
+|  | `razorpages.redirect-instead-of-page` | Page() → RedirectToPage(): the form's values and errors are lost | default | Standard |
+|  | `razorpages.remove-attribute` | remove an HTML attribute whose value has C# in it | default | Standard |
+|  | `razorpages.remove-output` | do not render @expression | default | Standard |
+|  | `razorpages.remove-partial` | do not render a partial view or a view component | default | Standard |
+|  | `razorpages.remove-route-values` | RedirectToPage("Edit", new \{ id \}) → RedirectToPage("Edit") | default | Standard |
+|  | `razorpages.remove-section` | do not define @section Name \{ ... \} | default | Standard |
+|  | `razorpages.remove-static-attribute` | remove a plain HTML attribute: class="total" | strong | Advanced |
+|  | `razorpages.remove-tag-helper-attribute` | do not pass an attribute to a tag helper: asp-route-id="@Model.Id" | default | Standard |
+|  | `razorpages.remove-text` | remove static text | strong | Advanced |
+|  | `razorpages.skip-encoding` | @text → @Html.Raw(text), which lets HTML in the text through | strong | Advanced |
+|  | `razorpages.skip-redirect` | RedirectToPage("Index") → Page(): no redirect after a post | default | Standard |
+|  | `razorpages.skip-tag-helper` | render an element without its tag helper: \<input asp-for="Name"\> → \<input\> | default | Standard |
 | `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |
 |  | `regex.class-child-removal` | remove one member of a character class (\[abc\] → \[bc\]) | default | Advanced |
 |  | `regex.class-negation` | \[abc\] ↔ \[^abc\] | default | Advanced |

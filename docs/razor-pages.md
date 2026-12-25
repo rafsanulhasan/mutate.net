@@ -65,7 +65,12 @@ In C#, use the usual comment. In markup, use a Razor comment on the line above:
 ## The Bank's back office
 
 `samples/Bank/csharp/src/Bank.BackOffice` is a small Razor Pages module of the Bank: a customer list with a search, a page per customer and a form
-to register one. BANKRESULT
+to register one, at `/backoffice/customers`. Its 7 tests ask the pages over HTTP. One run with the default profile (preview8 in progress,
+.NET SDK 11.0.101, tests on .NET 10) gave 132 mutants: 89 killed, 40 survived, 3 not covered, and no timeouts or compile errors. 53 of
+them are `razorpages.*`: 32 killed, 20 survived, 1 not covered.
+
+The tests are few on purpose, so the survivors show what such a report tells you: nothing checks that a label belongs to its input, that an
+overdrawn account is marked, or that the menu's links work.
 
 ## How it works
 
@@ -81,5 +86,7 @@ mutants in that generated C#, in the same single build as all others. Static tex
 - `asp-for` is not removed on its own: the tag helper throws without it. `skip-tag-helper` covers it.
 - Attributes such as `[BindProperty]`, `[Authorize]` and `[ValidateAntiForgeryToken]` cannot be switched at run time, so they are not mutated.
 - The mutators for what only a browser notices (`playwright.page.*`) are for `.razor` files. `playwright.server.*` works on the C# of a Razor Pages project.
+- Some mutants change nothing: ASP.NET Core fills a missing route value from the current address, so on `/customers/{id}` a form or redirect
+  back to the same page works without `asp-route-id` or `new { id }`.
 - All the markup of a page is one method, so an edit to it tests all of that page's markup mutants again.
 - Tested with Razor Pages and tests over HTTP. Views of MVC controllers compile to the same code, but no MVC sample was mutated.

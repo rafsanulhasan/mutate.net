@@ -361,8 +361,8 @@ public sealed class InputsCacheTests : IDisposable
             rebuilt.References.OfType<PortableExecutableReference>().Select(r => Path.GetFileName(r.FilePath)).Order(StringComparer.Ordinal));
         Assert.Equal(Errors(loaded), Errors(rebuilt)); // only what the mix of signing options above causes
 
-        // The generator that produced code runs again, with the additional file and its options.
-        Assert.Equal(loaded.SyntaxTrees.Select(t => t.ToString()), rebuilt.SyntaxTrees.Select(t => t.ToString()));
+        // The generators that produced code run again, with the additional file and its options.
+        Assert.Equal(loaded.SyntaxTrees.Select(t => t.ToString()).Order(StringComparer.Ordinal), rebuilt.SyntaxTrees.Select(t => t.ToString()).Order(StringComparer.Ordinal));
         var values = (string)((IFieldSymbol)rebuilt.GetTypeByMetadataName("Described")!.GetMembers("Values").Single()).ConstantValue!;
         Assert.StartsWith("data/round/body/", values, StringComparison.Ordinal);
         Assert.Contains("build_property.shape", values, StringComparison.Ordinal);
