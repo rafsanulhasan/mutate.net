@@ -40,6 +40,12 @@ pub fn place(analysis: &Analysis, id_of: &dyn Fn(usize) -> u32) -> String {
         out.push(' ');
     }
     out.push_str(RUNTIME_PRELUDE);
+    for (name, statement) in &analysis.rxjs {
+        if body.contains(&format!("{name}.")) {
+            out.push(' ');
+            out.push_str(statement);
+        }
+    }
     if !body[at..].starts_with(['\n', '\r']) && at < body.len() {
         out.push(' ');
     }

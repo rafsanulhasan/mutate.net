@@ -114,6 +114,10 @@ pub fn catalog() -> Vec<(String, String)> {
         out.push((id.to_string(), description.to_string()));
     }
 
+    for (id, description) in crate::rxjs::catalog() {
+        out.push((id.to_string(), description.to_string()));
+    }
+
     out
 }
 
