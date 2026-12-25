@@ -76,6 +76,7 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         Assert.Equal(forward, parallel);
         // Only seen by a process that has not loaded the table yet.
         Assert.Contains("20 + 5 -> 20 - 5: Killed", forward);
+        Assert.Contains("s_table ??= Load(); -> {\r\n}: Killed", forward);
         Assert.Contains("s_last + 1 -> s_last - 1: Killed", forward);
     }
 

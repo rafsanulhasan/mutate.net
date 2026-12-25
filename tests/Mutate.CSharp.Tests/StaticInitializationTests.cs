@@ -66,6 +66,43 @@ public sealed class StaticInitializationTests
         Assert.Contains(result.Mutants, m => m.OriginalText == original);
     }
 
+    [Theory]
+    [InlineData("s_t ??= Load();", "s_t ??= Load();", true)]
+    [InlineData("C.s_t ??= Load();", "C.s_t ??= Load();", true)]
+    [InlineData("if (s_t == null) { s_t = Load(); }", "s_t == null", true)]
+    [InlineData("if (s_t == null || a > 3) { s_t = Load(); }", "a > 3", true)]
+    [InlineData("if (!s_done) { Load(); s_done = true; }", "!s_done", true)]
+    [InlineData("var x = s_t ?? (s_t = Load());", "s_t ?? (s_t = Load())", true)]
+    [InlineData("if (a > 1) { s_t ??= Load(); }", "a > 1", false)]
+    [InlineData("if (a > 1) { s_t = Load(); }", "a > 1", false)]
+    [InlineData("if (s_t == null) { a = a + 1; }", "s_t == null", false)]
+    [InlineData("s_t ??= Load(); a = a + 1;", "a + 1", false)]
+    [InlineData("m_t ??= Load();", "m_t ??= Load();", false)]
+    [InlineData("string t = null; t ??= Load();", "t ??= Load();", false)]
+    public void A_mutant_that_keeps_a_static_field_from_being_filled_needs_a_fresh_host(string statements, string original, bool fresh)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate($$"""
+            public class C
+            {
+                private static string s_t;
+                private static bool s_done;
+                private string m_t;
+
+                public string M(int a)
+                {
+                    {{statements}}
+                    return s_t + m_t + a + s_done;
+                }
+
+                private static string Load() => "x";
+            }
+            """);
+
+        Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == original)];
+        Assert.NotEmpty(mutants);
+        Assert.All(mutants, m => Assert.Equal((fresh, false), (m.NeedsFreshHost, m.Static)));
+    }
+
     [Fact]
     public void Reading_a_private_field_covers_the_mutants_of_its_initializer()
     {

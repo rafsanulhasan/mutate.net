@@ -85,6 +85,30 @@ public sealed class MutantSchedulerTests
     }
 
     [Fact]
+    public async Task A_mutant_that_only_a_new_process_shows_gets_its_own_tests_in_a_fresh_host()
+    {
+        Mutant template = M(1);
+        var mutant = new Mutant
+        {
+            Id = 1,
+            Key = template.Key,
+            MutatorId = template.MutatorId,
+            Description = template.Description,
+            FilePath = template.FilePath,
+            Location = template.Location,
+            OriginalText = template.OriginalText,
+            ReplacementText = template.ReplacementText,
+            NeedsFreshHost = true,
+        };
+        var runner = new FakeRunner(new CoverageResult([T("a", 1, 1), T("b", 2)], []), []);
+
+        await MutantScheduler.RunAsync([mutant], runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal((true, false), (runner.Calls[1].FreshHost, mutant.Static));
+        Assert.Equal(["a"], runner.Calls[1].Tests);
+    }
+
+    [Fact]
     public async Task A_static_mutant_whose_readers_are_recorded_gets_only_their_tests_in_a_fresh_host()
     {
         // 1 and 2: static. 3: recorded, but what reads it changed from one run to the next. 4: nobody reads it.

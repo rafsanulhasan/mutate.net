@@ -258,5 +258,7 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
         OriginalText = m.OriginalText,
         ReplacementText = m.ReplacementText,
         RunsOncePerProcess = m.RunsOncePerProcess,
+        NeedsFreshHost = m.NeedsFreshHost,
+        CoveredByReads = m.CoveredByReads,
     };
 }

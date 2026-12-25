@@ -274,25 +274,9 @@ public sealed class PropertyMutatorTests
         Assert.Equal((double)0.2f, Call(Of("regression.single-precision").Single(), "Rounded", 0.25));
     }
 
-    [Fact]
-    public void Performance_mutant_takes_longer_and_returns_the_same()
-    {
-        using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
-        Mutant slow = Of("performance.slow-down", "i < n").Single();
-        // The fastest of a few calls: any one of them can be held up by whatever else runs.
-        TimeSpan Fastest(int mutant) => Enumerable.Range(0, 5).Min(_ =>
-        {
-            long start = Stopwatch.GetTimestamp();
-            Assert.Equal(704_982_704, assembly.Call(mutant, "Sample.P", "Loop", 100_000));
-            return Stopwatch.GetElapsedTime(start);
-        });
-
-        Assert.True(Fastest(slow.Id) > Fastest(0) * 3);
-    }
-
     /// <summary>
-    /// These mutants wait some milliseconds for the other thread, which has to get a core in that time: no other test runs
-    /// beside them.
+    /// These mutants wait some milliseconds for the other thread, which has to get a core in that time, or are measured against a
+    /// clock: no other test runs beside them.
     /// </summary>
     [CollectionDefinition(nameof(ThreadsMeet), DisableParallelization = true)]
     public sealed class ThreadsMeet;
@@ -316,6 +300,22 @@ public sealed class PropertyMutatorTests
             Assert.Equal(2, Call(null, "Count", 2));
             Assert.Equal(0, Call(null, "Locked", 2));
             Assert.Equal(2, Call(null, "Made", 2));
+        }
+
+        [Fact]
+        public void Performance_mutant_takes_longer_and_returns_the_same()
+        {
+            using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
+            Mutant slow = Of("performance.slow-down", "i < n").Single();
+            // The fastest of a few calls: any one of them can be held up by whatever else the machine does.
+            TimeSpan Fastest(int mutant) => Enumerable.Range(0, 5).Min(_ =>
+            {
+                long start = Stopwatch.GetTimestamp();
+                Assert.Equal(704_982_704, assembly.Call(mutant, "Sample.P", "Loop", 100_000));
+                return Stopwatch.GetElapsedTime(start);
+            });
+
+            Assert.True(Fastest(slow.Id) > Fastest(0) * 3);
         }
     }
 }

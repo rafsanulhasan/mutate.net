@@ -72,6 +72,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C#: a mutant that keeps a static field from being filled when it is first needed (`s_table ??= Load();` removed) could survive or be killed
+  depending on what ran before it in the same test process. It now gets a new process.
 - FsCheck and CsCheck tests are found when `-t` names the folder of a test project instead of its project file. The search looked
   in the parent folder.
 
