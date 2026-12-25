@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using MutateNet.Core;
 using MutateNet.CSharp.Il;
 using MutateNet.Mtp;
+using MutateNet.Testing;
 
 namespace MutateNet.Cli.Tests;
 
@@ -126,13 +127,40 @@ internal sealed partial class CliSandbox : IDisposable
     public static string ApplicationOf(string testProject) =>
         Path.Combine(Path.GetDirectoryName(testProject)!, "bin", Path.GetFileNameWithoutExtension(testProject) + ".dll");
 
-    /// <summary>Runs a command line; the output comes back with everything that differs between machines replaced.</summary>
+    /// <summary>
+    /// Runs a command line; the output comes back with everything that differs between machines replaced. The command runs
+    /// on a caller's context, which each call to the host and each line of output puts back in place, and nothing may come back to it.
+    /// </summary>
     public async Task<(int Exit, string Output, string Error)> RunAsync(params string[] args)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
-        int exit = await CliApp.RunAsync(args, "mutate", output, error, Host, TestContext.Current.CancellationToken);
+        var context = new CallersContext();
+        var output = new ContextWriter(context);
+        var error = new ContextWriter(context);
+        Module.Context = context;
+        Runner.Context = context;
+        int exit = await context.CheckAsync(() => CliApp.RunAsync(args, "mutate", output, error, On(context), TestContext.Current.CancellationToken));
+        Module.Context = null;
+        Runner.Context = null;
         return (exit, Plain(output.ToString()), Plain(error.ToString()));
+    }
+
+    /// <summary>The host with everything that takes time ending a moment later, seen on <paramref name="context"/>.</summary>
+    private CliHost On(CallersContext context)
+    {
+        CliHost host = Host;
+        return host with
+        {
+            Variable = name =>
+            {
+                context.Enter();
+                return host.Variable(name);
+            },
+            BuildTests = (project, properties, token, log) => context.Later(host.BuildTests(project, properties, token, log)).Unwrap(),
+            TestFrameworks = (project, properties, token) => context.Later(host.TestFrameworks(project, properties, token)).Unwrap(),
+            BuildSolution = (solution, properties, token, log) => context.Later(host.BuildSolution(solution, properties, token, log)).Unwrap(),
+            BuiltTargetPath = (project, properties, token) => context.Later(host.BuiltTargetPath(project, properties, token)).Unwrap(),
+            ProjectRunSettings = (project, properties, token) => context.Later(host.ProjectRunSettings(project, properties, token)).Unwrap(),
+        };
     }
 
     /// <summary>
@@ -167,6 +195,28 @@ internal sealed partial class CliSandbox : IDisposable
     private static partial Regex Process();
 
     public void Dispose() => TestSandbox.TryDeleteDirectory(Root);
+}
+
+/// <summary>Output that puts a caller's context back in place each time something is written.</summary>
+internal sealed class ContextWriter(CallersContext context) : StringWriter(CultureInfo.InvariantCulture)
+{
+    public override void Write(char value)
+    {
+        context.Enter();
+        base.Write(value);
+    }
+
+    public override void Write(string? value)
+    {
+        context.Enter();
+        base.Write(value);
+    }
+
+    public override void WriteLine(string? value)
+    {
+        context.Enter();
+        base.WriteLine(value);
+    }
 }
 
 /// <summary>Mutants, build results and coverage for the fakes.</summary>
@@ -237,11 +287,15 @@ internal sealed class FakeModule(string language) : ILanguageModule
 
     public List<MutationBuildRequest> Requests { get; } = [];
 
+    /// <summary>When set, a build ends a moment later, seen on this context.</summary>
+    public CallersContext? Context { get; set; }
+
     public Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         Requests.Add(request);
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Build(request));
+        MutationBuildResult result = Build(request);
+        return Context?.Later(result) ?? Task.FromResult(result);
     }
 }
 
@@ -256,15 +310,20 @@ internal sealed class FakeRunner : ITestRunner
 
     public ConcurrentQueue<(int Mutant, TimeSpan Timeout)> Runs { get; } = [];
 
-    public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) => Task.FromResult(Coverage());
+    /// <summary>When set, the runs end a moment later, seen on this context.</summary>
+    public CallersContext? Context { get; set; }
+
+    public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) => End(Coverage());
 
     public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
     {
         Runs.Enqueue((mutantId, timeout));
-        return Task.FromResult(Verdict(mutantId, testIds));
+        return End(Verdict(mutantId, testIds));
     }
 
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync() => new(End(true));
+
+    private Task<T> End<T>(T result) => Context?.Later(result) ?? Task.FromResult(result);
 }
 
 /// <summary>The assembly with the architecture mutant 2, which no fake runner asks for.</summary>

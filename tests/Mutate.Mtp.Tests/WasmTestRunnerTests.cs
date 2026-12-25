@@ -174,7 +174,9 @@ public sealed class WasmTestRunnerTests : IDisposable
         await using WasmTestRunner runner = Runner();
 
         Assert.Single((await context.CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken))).Tests);
-        MutantRunResult result = await context.CheckAsync(() => runner.RunMutantAsync(1, ["A"], TimeSpan.FromMinutes(1), freshHost: false, TestContext.Current.CancellationToken));
+        Answer(Outcome(exitCode: 0, running: ["A"]));
+        await using WasmTestRunner second = Runner();
+        MutantRunResult result = await context.CheckAsync(() => second.RunMutantAsync(1, ["A"], TimeSpan.FromMinutes(1), freshHost: false, TestContext.Current.CancellationToken));
 
         Assert.Equal(MutantStatus.Survived, result.Status);
     }

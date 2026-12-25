@@ -2122,7 +2122,7 @@ public static class CliApp
                     await File.WriteAllTextAsync(path, ReportFormats.Html(report, readSource, thresholds), cancellationToken).ConfigureAwait(false);
                     break;
                 case "stryker":
-                    await using (FileStream stream = File.Create(path))
+                    using (FileStream stream = File.Create(path))
                     {
                         await StrykerReport.Create(report, thresholds, readSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
                     }
@@ -2132,7 +2132,7 @@ public static class CliApp
                     await File.WriteAllTextAsync(path, ToonReport.Create(report, thresholds), cancellationToken).ConfigureAwait(false);
                     break;
                 case "pdf":
-                    await using (FileStream stream = File.Create(path))
+                    using (FileStream stream = File.Create(path))
                     {
                         PdfReport.Write(report, stream, readSource, thresholds);
                     }
@@ -2142,7 +2142,7 @@ public static class CliApp
                     await File.WriteAllTextAsync(path, ReportFormats.Markdown(report, thresholds: thresholds), cancellationToken).ConfigureAwait(false);
                     break;
                 default:
-                    await using (FileStream stream = File.Create(path))
+                    using (FileStream stream = File.Create(path))
                     {
                         await report.WriteAsync(stream, cancellationToken).ConfigureAwait(false);
                     }

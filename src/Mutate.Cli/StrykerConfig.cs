@@ -29,7 +29,7 @@ public static class StrykerConfig
 
         try
         {
-            await using FileStream stream = File.OpenRead(path);
+            using FileStream stream = File.OpenRead(path);
             using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken).ConfigureAwait(false);
             return TryGet(document.RootElement, "stryker-config", out _);
         }
@@ -79,7 +79,7 @@ public static class StrykerConfig
             throw new InvalidOperationException("Only the JSON form of the Stryker config can be read. Convert the YAML file to stryker-config.json first.");
         }
 
-        await using FileStream stream = File.OpenRead(fullPath);
+        using FileStream stream = File.OpenRead(fullPath);
         using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken).ConfigureAwait(false);
         string configDirectory = Path.GetDirectoryName(fullPath)!;
         string baseDirectory = basePath is null ? configDirectory : Path.GetFullPath(basePath);

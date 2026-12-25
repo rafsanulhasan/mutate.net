@@ -49,7 +49,7 @@ internal static class ReportQuery
         MutationReport? report;
         try
         {
-            await using FileStream stream = File.OpenRead(path);
+            using FileStream stream = File.OpenRead(path);
             report = await MutationReport.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
         }
         catch (JsonException ex)

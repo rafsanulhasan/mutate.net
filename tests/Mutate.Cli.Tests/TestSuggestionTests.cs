@@ -249,8 +249,8 @@ public sealed class TestSuggestionTests : IDisposable
                 }
             }
 
-            await full.Task;
-            await Task.Yield();
+            await full.Task.ConfigureAwait(false);
+            await Task.Delay(1).ConfigureAwait(false);
             lock (_models)
             {
                 running--;

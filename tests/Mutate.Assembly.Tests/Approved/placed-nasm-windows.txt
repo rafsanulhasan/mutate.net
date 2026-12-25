@@ -1,0 +1,175 @@
+	section .text
+f:	
+	jmp qword [rel ..@mutate_net_slot_1]
+..@mutate_net_ask_1:
+	lea rsp, [rsp-136]
+	push rax
+	lea rax, [rel ..@mutate_net_site_1]
+	jmp ..@mutate_net_enter
+[section .data]
+	align 8, db 0
+..@mutate_net_slot_1: dq ..@mutate_net_ask_1
+..@mutate_net_site_1: dq ..@mutate_net_slot_1, ..@mutate_net_original_1, 1
+	dq 7, ..@mutate_net_1_7
+	db "mutate.net:asm:7;"
+__SECT__
+..@mutate_net_1_7:
+sub eax, 1
+	jmp ..@mutate_net_end_1
+..@mutate_net_original_1:
+add eax, 1
+..@mutate_net_end_1: ; more
+	
+	jmp qword [rel ..@mutate_net_slot_2]
+..@mutate_net_ask_2:
+	lea rsp, [rsp-136]
+	push rax
+	lea rax, [rel ..@mutate_net_site_2]
+	jmp ..@mutate_net_enter
+[section .data]
+	align 8, db 0
+..@mutate_net_slot_2: dq ..@mutate_net_ask_2
+..@mutate_net_site_2: dq ..@mutate_net_slot_2, ..@mutate_net_original_2, 1
+	dq 8, ..@mutate_net_2_8
+	db "mutate.net:asm:8;"
+__SECT__
+..@mutate_net_2_8:
+	je .next
+	jmp ..@mutate_net_end_2
+..@mutate_net_original_2:
+	jne .next
+..@mutate_net_end_2:
+	
+	jmp .next
+	
+	loopne ..@mutate_net_over_1a
+	jmp ..@mutate_net_over_1b
+..@mutate_net_over_1a:
+	jmp f
+..@mutate_net_over_1b:
+.next:	
+	jmp qword [rel ..@mutate_net_slot_3]
+..@mutate_net_ask_3:
+	lea rsp, [rsp-136]
+	push rax
+	lea rax, [rel ..@mutate_net_site_3]
+	jmp ..@mutate_net_enter
+[section .data]
+	align 8, db 0
+..@mutate_net_slot_3: dq ..@mutate_net_ask_3
+..@mutate_net_site_3: dq ..@mutate_net_slot_3, ..@mutate_net_original_3, 1
+	dq 9, ..@mutate_net_3_9
+	db "mutate.net:asm:9;"
+__SECT__
+..@mutate_net_3_9:
+nop
+	jmp ..@mutate_net_end_3
+..@mutate_net_original_3:
+mov [rdi], eax
+..@mutate_net_end_3:
+	[section .text.other exec]
+g:	
+	jmp qword [rel ..@mutate_net_slot_4]
+..@mutate_net_ask_4:
+	lea rsp, [rsp-136]
+	push rax
+	lea rax, [rel ..@mutate_net_site_4]
+	jmp ..@mutate_net_enter
+[section .data]
+	align 8, db 0
+..@mutate_net_slot_4: dq ..@mutate_net_ask_4
+..@mutate_net_site_4: dq ..@mutate_net_slot_4, ..@mutate_net_original_4, 1
+	dq 10, ..@mutate_net_4_10
+	db "mutate.net:asm:10;"
+[section .text.other exec]
+..@mutate_net_4_10:
+add eax, 1
+	jmp ..@mutate_net_end_4
+..@mutate_net_original_4:
+sub eax, 1
+..@mutate_net_end_4:
+	ret
+[section .data]
+	align 4, db 0
+..@mutate_net_saves: dd 0
+extern mutate_net_asm_pick
+[section .text]
+..@mutate_net_enter:
+	pushfq
+	cld
+	push rcx
+	push rdx
+	push rbx
+	push rsi
+	push rdi
+	push rbp
+	push r8
+	push r9
+	push r10
+	push r11
+	push r12
+	mov rbp, rax
+	mov r12d, [rel ..@mutate_net_saves]
+	test r12d, r12d
+	jnz ..@mutate_net_known
+	mov eax, 1
+	xor ecx, ecx
+	cpuid
+	mov r12d, 2
+	bt ecx, 27
+	jnc ..@mutate_net_found
+	mov r12d, 1
+..@mutate_net_found:
+	mov [rel ..@mutate_net_saves], r12d
+..@mutate_net_known:
+	mov rbx, rsp
+	sub rsp, 2752
+	and rsp, -64
+	cmp r12d, 1
+	jne ..@mutate_net_old
+	xor eax, eax
+	lea rdi, [rsp+512]
+	mov ecx, 8
+	rep stosq
+	mov eax, 0xe7
+	xor edx, edx
+	xsave64 [rsp]
+	jmp ..@mutate_net_saved
+..@mutate_net_old:
+	fxsave64 [rsp]
+..@mutate_net_saved:
+	mov rcx, rbp
+	sub rsp, 32
+	call mutate_net_asm_pick
+	add rsp, 32
+	mov [rbx+104], rax
+	cmp r12d, 1
+	jne ..@mutate_net_older
+	mov eax, 0xe7
+	xor edx, edx
+	xrstor64 [rsp]
+	jmp ..@mutate_net_restored
+..@mutate_net_older:
+	fxrstor64 [rsp]
+..@mutate_net_restored:
+	mov rsp, rbx
+	pop r12
+	pop r11
+	pop r10
+	pop r9
+	pop r8
+	pop rbp
+	pop rdi
+	pop rsi
+	pop rbx
+	pop rdx
+	pop rcx
+	popfq
+	pop rax
+	ret 128
+
+=== places
+7: code 398..408 [sub eax, 1] site 19..491 member 18..1607 []
+8: code 880..889 [	je .next] site 501..972 member 18..1607 []
+9: code 1485..1488 [nop] site 1106..1575 member 18..1607 []
+10: code 2009..2019 [add eax, 1] site 1608..2102 member 1607..2107 []

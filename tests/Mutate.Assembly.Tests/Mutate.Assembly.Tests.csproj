@@ -14,6 +14,9 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
+    <!-- Whole lists as they should look (see Approved.cs). -->
+    <Compile Include="..\Mutate.Core.Tests\Reports\Approved.cs" Link="Approved.cs" />
+    <EmbeddedResource Include="Approved\*.*" LogicalName="Approved/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />

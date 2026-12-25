@@ -1,0 +1,26 @@
+asm.add-to-sub | arithmetic | Replace an addition with a subtraction (x64 add, Arm64 fadd, vectors too)
+asm.sub-to-add | arithmetic | Replace a subtraction with an addition
+asm.inc-to-dec | arithmetic | Replace inc with dec
+asm.dec-to-inc | arithmetic | Replace dec with inc
+asm.mul-to-add | arithmetic | Replace an integer multiplication with an addition
+asm.mul-to-div | arithmetic | Replace a floating-point multiplication with a division
+asm.div-to-mul | arithmetic | Replace a division with a multiplication
+asm.min-to-max | arithmetic | Replace a minimum with a maximum
+asm.max-to-min | arithmetic | Replace a maximum with a minimum
+asm.and-to-or | bitwise | Replace a bitwise and with an or
+asm.or-to-and | bitwise | Replace a bitwise or with an and
+asm.xor-to-and | bitwise | Replace a bitwise exclusive or with an and
+asm.shl-to-shr | bitwise | Replace a shift to the left with a logical shift to the right
+asm.shr-to-shl | bitwise | Replace a logical shift to the right with a shift to the left
+asm.sar-to-shr | bitwise | Replace an arithmetic shift to the right, which keeps the sign, with a logical one
+asm.rol-to-ror | bitwise | Replace a rotation to the left with one to the right
+asm.ror-to-rol | bitwise | Replace a rotation to the right with one to the left
+asm.condition-negate | condition | Turn the condition of a jump, a set or a conditional move around (jl to jge)
+asm.condition-boundary | condition | Move the boundary of a comparison (jl to jle)
+asm.neg-removal | unary | Remove a negation
+asm.not-removal | unary | Remove a bitwise not
+asm.sign-to-zero-extend | extension | Fill the upper bits with zeros instead of the sign (movsx to movzx)
+asm.zero-to-sign-extend | extension | Fill the upper bits with the sign instead of zeros (movzx to movsx)
+asm.number-increment | number | Add 1 to a number that is loaded, multiplied by or added in an address calculation
+asm.store-removal | statement | Remove a store in memory, except to the stack
+asm.call-removal | statement | Remove a call

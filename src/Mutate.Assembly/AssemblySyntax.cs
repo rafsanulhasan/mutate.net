@@ -377,6 +377,6 @@ internal static partial class AssemblySyntax
     [GeneratedRegex(@"^\s*\.(?:globl|global|text|section|type|intel_syntax|p2align|balign)\b", RegexOptions.Multiline)]
     private static partial Regex GnuLine();
 
-    [GeneratedRegex(@"^\s*(?:\.(?:code|model|const)\b|\w+\s+(?:proc|endp|segment)\b|includelib\s)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*(?:\.(?:code|model|const)\b|\w+[ \t]+(?:proc|endp|segment)\b|includelib\s)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex MasmLine();
 }

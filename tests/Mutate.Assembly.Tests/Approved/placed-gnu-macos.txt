@@ -1,0 +1,225 @@
+	.text
+outer:	
+	jmp *Lmutate_net_slot_1(%rip)
+Lmutate_net_ask_1:
+	leaq -136(%rsp), %rsp
+	pushq %rax
+	leaq Lmutate_net_site_1(%rip), %rax
+	jmp Lmutate_net_enter
+	.pushsection __DATA,__data
+	.balign 8
+Lmutate_net_slot_1:
+	.quad Lmutate_net_ask_1
+Lmutate_net_site_1:
+	.quad Lmutate_net_slot_1, Lmutate_net_original_1, 1
+	.quad 7, Lmutate_net_1_7
+	.ascii "mutate.net:asm:7;"
+	.popsection
+Lmutate_net_1_7:
+subl $1, %eax
+	jmp Lmutate_net_end_1
+Lmutate_net_original_1:
+addl $1, %eax
+Lmutate_net_end_1:	# é is two bytes
+	cmpl %esi, %edi
+	
+	jmp *Lmutate_net_slot_2(%rip)
+Lmutate_net_ask_2:
+	leaq -136(%rsp), %rsp
+	pushq %rax
+	leaq Lmutate_net_site_2(%rip), %rax
+	jmp Lmutate_net_enter
+	.pushsection __DATA,__data
+	.balign 8
+Lmutate_net_slot_2:
+	.quad Lmutate_net_ask_2
+Lmutate_net_site_2:
+	.quad Lmutate_net_slot_2, Lmutate_net_original_2, 2
+	.quad 8, Lmutate_net_2_8
+	.quad 9, Lmutate_net_2_9
+	.ascii "mutate.net:asm:8,9;"
+	.popsection
+Lmutate_net_2_8:
+jge .Lless
+	jmp Lmutate_net_end_2
+Lmutate_net_2_9:
+jle .Lless
+	jmp Lmutate_net_end_2
+Lmutate_net_original_2:
+jl .Lless
+Lmutate_net_end_2:
+	
+	loop Lmutate_net_over_1a
+	jmp Lmutate_net_over_1b
+Lmutate_net_over_1a:
+	jmp outer
+Lmutate_net_over_1b:
+	
+	jrcxz Lmutate_net_over_2a
+	jmp Lmutate_net_over_2b
+Lmutate_net_over_2a:
+	jmp outer
+Lmutate_net_over_2b:
+	
+	jmp outer
+.Lless:	
+	jmp *Lmutate_net_slot_3(%rip)
+Lmutate_net_ask_3:
+	leaq -136(%rsp), %rsp
+	pushq %rax
+	leaq Lmutate_net_site_3(%rip), %rax
+	jmp Lmutate_net_enter
+	.pushsection __DATA,__data
+	.balign 8
+Lmutate_net_slot_3:
+	.quad Lmutate_net_ask_3
+Lmutate_net_site_3:
+	.quad Lmutate_net_slot_3, Lmutate_net_original_3, 1
+	.quad 10, Lmutate_net_3_10
+	.ascii "mutate.net:asm:10;"
+	.popsection
+Lmutate_net_3_10:
+lock decl (%rdi)
+	jmp Lmutate_net_end_3
+Lmutate_net_original_3:
+lock incl (%rdi)
+Lmutate_net_end_3:; nop
+Local:
+	
+	jmp *Lmutate_net_slot_4(%rip)
+Lmutate_net_ask_4:
+	leaq -136(%rsp), %rsp
+	pushq %rax
+	leaq Lmutate_net_site_4(%rip), %rax
+	jmp Lmutate_net_enter
+	.pushsection __DATA,__data
+	.balign 8
+Lmutate_net_slot_4:
+	.quad Lmutate_net_ask_4
+Lmutate_net_site_4:
+	.quad Lmutate_net_slot_4, Lmutate_net_original_4, 1
+	.quad 11, Lmutate_net_4_11
+	.ascii "mutate.net:asm:11;"
+	.popsection
+Lmutate_net_4_11:
+nop
+	jmp Lmutate_net_end_4
+Lmutate_net_original_4:
+movl $0, (%rdi)
+Lmutate_net_end_4:
+	ret
+1:	
+	jecxz Lmutate_net_over_3a
+	jmp Lmutate_net_over_3b
+Lmutate_net_over_3a:
+	jmp 1b
+Lmutate_net_over_3b:
+inner:
+	
+	jmp *Lmutate_net_slot_5(%rip)
+Lmutate_net_ask_5:
+	leaq -136(%rsp), %rsp
+	pushq %rax
+	leaq Lmutate_net_site_5(%rip), %rax
+	jmp Lmutate_net_enter
+	.pushsection __DATA,__data
+	.balign 8
+Lmutate_net_slot_5:
+	.quad Lmutate_net_ask_5
+Lmutate_net_site_5:
+	.quad Lmutate_net_slot_5, Lmutate_net_original_5, 1
+	.quad 12, Lmutate_net_5_12
+	.ascii "mutate.net:asm:12;"
+	.popsection
+Lmutate_net_5_12:
+addq %rsi, %rax
+	jmp Lmutate_net_end_5
+Lmutate_net_original_5:
+subq %rsi, %rax
+Lmutate_net_end_5:
+	
+	.att_syntax prefix
+	.data
+	.balign 4
+Lmutate_net_saves: .long 0
+	.text
+Lmutate_net_enter:
+	pushfq
+	cld
+	pushq %rcx
+	pushq %rdx
+	pushq %rbx
+	pushq %rsi
+	pushq %rdi
+	pushq %rbp
+	pushq %r8
+	pushq %r9
+	pushq %r10
+	pushq %r11
+	pushq %r12
+	movq %rax, %rbp
+	movl Lmutate_net_saves(%rip), %r12d
+	testl %r12d, %r12d
+	jnz Lmutate_net_known
+	movl $1, %eax
+	xorl %ecx, %ecx
+	cpuid
+	movl $2, %r12d
+	btl $27, %ecx
+	jnc Lmutate_net_found
+	movl $1, %r12d
+Lmutate_net_found:
+	movl %r12d, Lmutate_net_saves(%rip)
+Lmutate_net_known:
+	movq %rsp, %rbx
+	subq $2752, %rsp
+	andq $-64, %rsp
+	cmpl $1, %r12d
+	jne Lmutate_net_old
+	xorl %eax, %eax
+	leaq 512(%rsp), %rdi
+	movl $8, %ecx
+	rep stosq
+	movl $0xe7, %eax
+	xorl %edx, %edx
+	xsave64 (%rsp)
+	jmp Lmutate_net_saved
+Lmutate_net_old:
+	fxsave64 (%rsp)
+Lmutate_net_saved:
+	movq %rbp, %rdi
+	call _mutate_net_asm_pick
+	movq %rax, 104(%rbx)
+	cmpl $1, %r12d
+	jne Lmutate_net_older
+	movl $0xe7, %eax
+	xorl %edx, %edx
+	xrstor64 (%rsp)
+	jmp Lmutate_net_restored
+Lmutate_net_older:
+	fxrstor64 (%rsp)
+Lmutate_net_restored:
+	movq %rbx, %rsp
+	popq %r12
+	popq %r11
+	popq %r10
+	popq %r9
+	popq %r8
+	popq %rbp
+	popq %rdi
+	popq %rsi
+	popq %rbx
+	popq %rdx
+	popq %rcx
+	popfq
+	popq %rax
+	ret $128
+.end
+	addl $1, %eax
+=== places
+7: code 401..414 [subl $1, %eax] site 15..494 member 14..2416 []
+8: code 946..956 [jge .Lless] site 532..1083 member 14..2416 []
+9: code 997..1007 [jle .Lless] site 532..1083 member 14..2416 []
+10: code 1709..1725 [lock decl (%rdi)] site 1319..1808 member 14..2416 []
+11: code 2213..2216 [nop] site 1823..2298 member 14..2416 []
+12: code 2809..2824 [addq %rsi, %rax] site 2419..2906 member 2416..2908 []
