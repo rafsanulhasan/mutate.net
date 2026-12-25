@@ -45,8 +45,8 @@
       "store.reducer.ignore-action: adapter.setAll(state, payload) => state",
       "store.entity.other-operation: adapter.setAll(state, payload) => adapter.setMany(state, payload)",
       "store.reducer.ignore-action: state.next => state",
-      "store.reducer.drop-case: builder.addCase(load.pending, state => { state.busy = true; }).addMatcher(isDone, state => initialState) => builder.addCase(load.pending, state => { state.busy = true; })",
-      "store.reducer.drop-case: builder.addCase(load.pending, state => { state.busy = true; }) => builder",
+      "store.reducer.drop-case: builder.addCase(load.pending, state => { state.busy = true; }).addMatcher(isDone, state => initialState) => builder.addCase(load.pending, state => { state.busy = true; }) (once)",
+      "store.reducer.drop-case: builder.addCase(load.pending, state => { state.busy = true; }) => builder (once)",
       "store.reducer.ignore-action: initialState => state"
     ]
   },

@@ -10,7 +10,7 @@ const solid = (text) => text.replace(/\s+/g, '');
 for (const { name, file, source, mutants } of cases) {
   test(`finds the mutants of ${name}`, () => {
     const found = analyze(source, file, { enabled: (id) => id.startsWith('store.') }).mutations
-      .map((m) => `${m.id}: ${m.originalText} => ${m.replacementText}`);
+      .map((m) => `${m.id}: ${m.originalText} => ${m.replacementText}${m.runsOnce ? ' (once)' : ''}`);
     assert.deepEqual(found.map(solid), mutants.map(solid));
   });
 }

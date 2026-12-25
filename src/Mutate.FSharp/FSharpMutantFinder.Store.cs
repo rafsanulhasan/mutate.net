@@ -247,16 +247,16 @@ internal sealed partial class FSharpMutantFinder
             return [];
         }
 
-        List<string?> names = [.. arguments.pats.SelectMany(p => Names(p))];
+        List<string?> names = [.. arguments.pats.SelectMany(p => ParameterNames(p))];
         List<FSharpType> types = [.. function.Member.CurriedParameterGroups.SelectMany(g => g).Select(p => p.Type)];
         return names.Count == types.Count ? [.. names.Zip(types)] : [];
     }
 
-    private static IEnumerable<string?> Names(SynPat pattern) => pattern switch
+    private static IEnumerable<string?> ParameterNames(SynPat pattern) => pattern switch
     {
-        SynPat.Paren paren => Names(paren.pat),
-        SynPat.Tuple tuple => tuple.elementPats.SelectMany(p => Names(p)),
-        SynPat.Typed typed => Names(typed.pat),
+        SynPat.Paren paren => ParameterNames(paren.pat),
+        SynPat.Tuple tuple => tuple.elementPats.SelectMany(p => ParameterNames(p)),
+        SynPat.Typed typed => ParameterNames(typed.pat),
         SynPat.Named named => [named.ident.ident.idText],
         _ => [null],
     };

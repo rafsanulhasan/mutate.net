@@ -101,6 +101,9 @@ pub struct Mutant {
     pub status: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status_reason: Option<&'static str>,
+    /// The code runs one time per process, whichever test comes first.
+    #[serde(rename = "static", skip_serializing_if = "std::ops::Not::not")]
+    pub runs_once: bool,
 }
 
 pub struct FileAnalysis {
@@ -159,6 +162,7 @@ pub fn analyze_project(root: &Path, files: &[String], exclude_mutators: &[String
                 replacement_text: m.replacement_text.clone(),
                 status: if m.suppressed { "Ignored" } else { "Pending" },
                 status_reason: m.suppressed.then_some("Disabled by a mutate-disable-next-line comment."),
+                runs_once: m.runs_once,
             });
         }
 

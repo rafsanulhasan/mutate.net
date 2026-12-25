@@ -263,4 +263,11 @@ public sealed class GoBuildTests : IDisposable
             Directory.GetFiles(to, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(to, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
         Assert.Equal("new", File.ReadAllText(Path.Combine(to, "a.go")));
     }
+
+    [Theory]
+    [InlineData("replace example.com/a => ../a", "../a")]
+    [InlineData("\texample.com/a v1.0.0 => ./a // here", "./a")]
+    [InlineData("replace example.com/a => example.com/b v1.0.0", "")]
+    public void Finds_the_folder_of_a_replaced_module(string line, string folder) =>
+        Assert.Equal(folder, GoLanguageModule.ReplacementFolder().Match(line).Groups["path"].Value);
 }

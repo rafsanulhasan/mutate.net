@@ -43,6 +43,8 @@ pub struct Mutation {
     /// The node starts a statement in a statement list, so a `(` in front of it needs a `;` before it.
     pub needs_semicolon: bool,
     pub suppressed: bool,
+    /// See [`Collector::runs_once`].
+    pub runs_once: bool,
     pub key: String,
     pub original_text: String,
     pub replacement_text: String,
@@ -121,6 +123,7 @@ pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) ->
             edits: found.edits,
             needs_semicolon: found.needs_semicolon,
             suppressed,
+            runs_once: found.runs_once,
             key,
             original_text,
             replacement_text,
@@ -141,6 +144,7 @@ struct Found {
     member: Span,
     /// The replacement as the reports show it, for one whose code means nothing to a reader.
     shown: Option<&'static str>,
+    runs_once: bool,
 }
 
 pub(crate) struct Collector<'a, 's> {
@@ -179,7 +183,8 @@ impl<'a> Collector<'a, '_> {
 
         let (member_path, member) = self.enclosing_member();
         let needs_semicolon = kind == SiteKind::Expression && self.starts_statement_in_list(span);
-        self.found.push(Found { id, kind, start: span.start, end: span.end, edits, needs_semicolon, member_path, member, shown: None });
+        let runs_once = self.runs_once();
+        self.found.push(Found { id, kind, start: span.start, end: span.end, edits, needs_semicolon, member_path, member, shown: None, runs_once });
     }
 
     /// Records a mutant that replaces the whole expression at `span`.

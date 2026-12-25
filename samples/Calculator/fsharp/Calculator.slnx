@@ -3,4 +3,6 @@
   <Project Path="Calculator.UnitTests/Calculator.UnitTests.fsproj" />
   <Project Path="Calculator.IntegrationTests/Calculator.IntegrationTests.fsproj" />
   <Project Path="Calculator.PropertyTests/Calculator.PropertyTests.fsproj" />
+  <Project Path="Calculator.Store/Calculator.Store.fsproj" />
+  <Project Path="Calculator.Store.Tests/Calculator.Store.Tests.fsproj" />
 </Solution>

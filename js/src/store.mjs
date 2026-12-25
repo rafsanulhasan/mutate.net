@@ -265,6 +265,21 @@ function isReducerMap(file, path) {
     && isCallOf(file, path.parentPath.parentPath?.parent, 'configureStore', REDUX);
 }
 
+/**
+ * True in the function that Redux Toolkit builds a reducer with: createReducer(state, (builder) => ...), or extraReducers
+ * and reducers of createSlice. It runs one time, at the first use of the reducer, so whichever test is first reaches it
+ * and every test depends on it.
+ */
+export function runsOnce(path) {
+  const file = fileOf(path);
+  const fn = file.toolkit ? functionAround(path) : undefined;
+  if (!fn) return false;
+  if (t.isCallExpression(fn.parent)) return fn.key === 1 && isCallOf(file, fn.parent, 'createReducer', REDUX);
+  const property = t.isObjectMethod(fn.node) ? fn : fn.parentPath;
+  return (t.isObjectMethod(property.node) || (t.isObjectProperty(property.node) && property.node.value === fn.node))
+    && ['extraReducers', 'reducers'].includes(keyName(property.node)) && isCallOf(file, property.parentPath?.parent, 'createSlice', REDUX);
+}
+
 /** The store mutations of an expression node. */
 export function storeMutations(path) {
   const { node } = path;

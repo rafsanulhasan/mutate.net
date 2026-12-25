@@ -61,6 +61,7 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
             }
 
             Copy(root, sandbox, Path.GetFullPath(request.OutputDirectory));
+            OutsidePaths.MakeAbsolute(Path.Combine(sandbox, ProjectFileName), manifest, root, ReplacementFolder());
             Directory.CreateDirectory(binaries);
         }
 
@@ -320,6 +321,10 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
                 .Select(parts => new MutatorDescriptor(parts[0], parts[0].Split('.')[0], parts.Length > 1 ? parts[1] : parts[0])),
         ];
     }
+
+    /// <summary>The folder in <c>replace example.com/m => ../m</c>.</summary>
+    [GeneratedRegex(@"=>[ \t]*""?(?<path>\.\.?[/\\][^\s""]*)")]
+    internal static partial Regex ReplacementFolder();
 
     [GeneratedRegex(@"^(?<file>[^\s:#][^:\r\n]*\.go):(?<line>\d+):(?<column>\d+): (?<message>.*)$", RegexOptions.Multiline)]
     private static partial Regex ErrorLine();

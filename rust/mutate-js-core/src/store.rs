@@ -303,6 +303,26 @@ impl<'a> Collector<'a, '_> {
             && matches!(self.above(function, at + 4), Some(AstKind::CallExpression(call)) if self.store.is_call_of(call, "createSlice", redux))
     }
 
+    /// True in the function that Redux Toolkit builds a reducer with: `createReducer(state, (builder) => ...)`, or
+    /// `extraReducers` and `reducers` of `createSlice`. It runs one time, at the first use of the reducer, so whichever
+    /// test is first reaches it and every test depends on it.
+    pub(crate) fn runs_once(&self) -> bool {
+        if !self.store.toolkit {
+            return false;
+        }
+
+        let Some(function) = self.function_around() else { return false };
+        match self.above(function, 1) {
+            Some(AstKind::CallExpression(call)) => {
+                call.arguments.get(1).is_some_and(|a| a.span() == self.stack[function].span()) && self.store.is_call_of(call, "createReducer", redux)
+            }
+            property => {
+                property_name(property).is_some_and(|n| n == "extraReducers" || n == "reducers")
+                    && matches!(self.above(function, 3), Some(AstKind::CallExpression(call)) if self.store.is_call_of(call, "createSlice", redux))
+            }
+        }
+    }
+
     /// True when the current node is all that the function at `function` returns there: `return x` or `() => x`.
     fn is_returned(&self, span: Span, function: usize) -> bool {
         let mut span = span;
@@ -564,7 +584,7 @@ mod tests {
                 .unwrap()
                 .mutations
                 .iter()
-                .map(|m| solid(&format!("{}: {} => {}", m.id, m.original_text, m.replacement_text)))
+                .map(|m| solid(&format!("{}: {} => {}{}", m.id, m.original_text, m.replacement_text, if m.runs_once { "(once)" } else { "" })))
                 .collect();
             assert_eq!(found, case.mutants.iter().map(|m| solid(m)).collect::<Vec<_>>(), "{}", case.name);
         }
