@@ -38,6 +38,9 @@ internal sealed record FSharpCandidate(int Start, int End, string MutatorId, str
 
     /// <summary>What the reports show as the original, when it is more than the expression that is switched (a match arm).</summary>
     public (int Start, int End)? Shown { get; init; }
+
+    /// <summary>True when only a process that has not run the code yet shows the mutant (see <see cref="Core.Mutant.NeedsFreshHost"/>).</summary>
+    public bool NeedsFreshHost { get; init; }
 }
 
 /// <summary>
@@ -100,13 +103,16 @@ internal sealed partial class FSharpMutantFinder
             {
                 finder.Declarations(module.decls);
             }
+
+            finder.FindFills(file);
         }
 
         // The same expression can be reached twice (a desugared copy); keep one of each change.
         return [.. finder._found
             .Where(c => !finder.MovesString(c))
             .DistinctBy(c => (c.Start, c.End, c.MutatorId, c.Code))
-            .OrderBy(c => c.Start).ThenByDescending(c => c.End)];
+            .OrderBy(c => c.Start).ThenByDescending(c => c.End)
+            .Select(c => finder.IsKeptFromFilling(c.Start, c.End) ? c with { NeedsFreshHost = true } : c)];
     }
 
     /// <summary>Offsets where each line starts.</summary>
