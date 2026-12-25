@@ -39,8 +39,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
   them in a built-in runtime. The mutants (26 `wasm.*` mutators) are shown at their place in the source. The standalone installers have it
   as the part `wasm`. See [docs/wasm.md](docs/wasm.md).
-- `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux (x64, Arm64) and Windows (x64) for now: Rust, Go, C++ with GoogleTest, or any
-  program that exits with 0 when it passes. The instructions change in memory, so nothing is compiled or copied (26 `native.*` mutators). In
+- `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux and macOS (x64, Arm64; not tested on a Mac) and Windows (x64): Rust, Go, C++ with GoogleTest, or any
+  program that exits with 0 when it passes. The instructions change in memory (on macOS in a copy), so nothing is compiled (26 `native.*` mutators). In
   the standalone installers it is the part `native`. Experimental. See [docs/native.md](docs/native.md).
 - `--llvm "<build command>"` (`"llvm"`) runs a C, C++ or Rust project's own build once and mutates the LLVM IR that clang or rustc makes, so
   it reaches C++ templates and headers as the program uses them (26 `llvm.*` mutators). `--llvm-program <glob>` (`"llvmProgram"`) names the programs with the

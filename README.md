@@ -22,7 +22,7 @@ which share one engine on tree-sitter, and hand-written [assembly](docs/assembly
 > lists, and PHP projects run on warm PHPUnit workers: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
 > Hand-written [assembly](docs/assembly.md) (GNU assembler and NASM) in CMake projects is mutated along with the C and C++.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
-> So are test programs in machine code (Rust, C, C++, Go; Linux on x64 and Arm64, Windows on x64, experimental), with [`--native`](docs/native.md),
+> So are test programs in machine code (Rust, C, C++, Go; Linux, Windows and, not tested on a Mac, macOS; experimental), with [`--native`](docs/native.md),
 > and C, C++ and Rust in LLVM IR while their own build compiles them (Linux and macOS, experimental), with [`--llvm`](docs/llvm.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
@@ -147,7 +147,7 @@ cargo test --no-run --target wasm32-wasip1
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --wasm "target/wasm32-wasip1/**/*.wasm"
 ```
 
-For a compiled test program in machine code (Linux on x64 or Arm64, Windows on x64, with debug information; see [docs/native.md](docs/native.md)):
+For a compiled test program in machine code (Linux or macOS on x64 or Arm64, Windows on x64, with debug information; see [docs/native.md](docs/native.md)):
 
 ```sh
 cd samples/Calculator/rust
@@ -1153,7 +1153,8 @@ The test machine in full, how each number was measured, build times and how to r
 
 ## Help test it
 
-mutate.net has not been tested on a Mac or on real ARM64 hardware, and .NET projects from outside this repository are what it needs most before 1.0. If you
+mutate.net has not been tested on a Mac or on real ARM64 hardware, and .NET projects from outside this repository are what it needs most before 1.0.
+The [mutation of machine code](docs/native.md#on-macos) works in its own way on macOS, so a try with `--native` helps most there. If you
 try it, please send a [test report](https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml), also when it worked.
 There are forms for [bugs](https://github.com/rafsanulhasan/mutate.net/issues/new?template=bug_report.yml) and
 [feature requests](https://github.com/rafsanulhasan/mutate.net/issues/new?template=feature_request.yml) too, and
@@ -1198,7 +1199,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (Linux and Windows done); a sign-in to read the dashboard
+  and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of

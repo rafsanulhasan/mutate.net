@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using MutateNet.Core;
 
 namespace MutateNet.Compiled;
@@ -5,6 +6,8 @@ namespace MutateNet.Compiled;
 /// <summary>A kind of compiled code, with the engine that mutates it. All engines take the same requests.</summary>
 public sealed class CompiledKind
 {
+    private static readonly OSPlatform s_system = OperatingSystem.IsWindows() ? OSPlatform.Windows : OperatingSystem.IsMacOS() ? OSPlatform.OSX : OSPlatform.Linux;
+
     private CompiledKind(string component, string title, string file, Func<string, bool> isProgram)
     {
         Component = component;
@@ -19,13 +22,13 @@ public sealed class CompiledKind
     public static CompiledKind Wasm { get; } = new("wasm", "WebAssembly", "WebAssembly module", path => path.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Programs in machine code. The engine changes them in memory while it starts them.</summary>
-    public static CompiledKind Native { get; } = new("native", "machine code", "Program", path => IsNativeProgram(path, OperatingSystem.IsWindows()));
+    public static CompiledKind Native { get; } = new("native", "machine code", "Program", path => IsNativeProgram(path, s_system));
 
     /// <summary>
     /// The LLVM IR that clang and rustc make on the way to machine code. It exists only while they run, so the engine
     /// is given the project's build command instead of files.
     /// </summary>
-    public static CompiledKind Llvm { get; } = new("llvm", "LLVM IR", "Program", path => IsNativeProgram(path, OperatingSystem.IsWindows()));
+    public static CompiledKind Llvm { get; } = new("llvm", "LLVM IR", "Program", path => IsNativeProgram(path, s_system));
 
     /// <summary>Every kind.</summary>
     public static IReadOnlyList<CompiledKind> All { get; } = [Wasm, Native, Llvm];
@@ -52,20 +55,21 @@ public sealed class CompiledKind
     internal Func<string, bool> IsProgram { get; }
 
     /// <summary>
-    /// An executable ELF file, or an <c>.exe</c> on Windows: a build folder also holds libraries, object files and debug
-    /// information.
+    /// An executable file of the system's own kind: ELF, Mach-O on macOS, an <c>.exe</c> on Windows. A build folder also holds
+    /// libraries, object files, debug information and, on macOS, the hidden copies the engine runs.
     /// </summary>
-    internal static bool IsNativeProgram(string path, bool windows)
+    internal static bool IsNativeProgram(string path, OSPlatform system)
     {
+        bool windows = system == OSPlatform.Windows;
         bool named = windows
             ? Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase)
-            : Path.GetExtension(path) is not (".so" or ".o") && (OperatingSystem.IsWindows() || (System.IO.File.GetUnixFileMode(path) & UnixFileMode.UserExecute) != 0);
+            : Path.GetExtension(path) is not (".so" or ".dylib" or ".o") && !Path.GetFileName(path).StartsWith('.') && (OperatingSystem.IsWindows() || (System.IO.File.GetUnixFileMode(path) & UnixFileMode.UserExecute) != 0);
         if (!named)
         {
             return false;
         }
 
-        ReadOnlySpan<byte> expected = windows ? "MZ"u8 : "\u007fELF"u8;
+        ReadOnlySpan<byte> expected = windows ? "MZ"u8 : system == OSPlatform.OSX ? [0xCF, 0xFA, 0xED, 0xFE] : "\u007fELF"u8;
 
         using FileStream file = System.IO.File.OpenRead(path);
         Span<byte> start = stackalloc byte[expected.Length];
