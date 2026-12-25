@@ -1,10 +1,11 @@
 # Mutating machine code
 
-> Experimental, and for now only on Linux (x64 and Arm64) and Windows (x64). The Arm64 part ran in an emulated machine and the Windows part
-> in [Wine](https://www.winehq.org/), neither yet on a real one.
+> Experimental, and for Linux, macOS (both x64 and Arm64) and Windows (x64). **It has not been tested on a Mac.** The Linux Arm64 part ran in an
+> emulated machine and the Windows part in [Wine](https://www.winehq.org/), neither yet on a real one. If you try one of them, please
+> [say how it went](https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml).
 
 `--native` mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
-of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied. Each mutant is shown at its line in the
+of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied (macOS needs [copies](#on-macos)). Each mutant is shown at its line in the
 source:
 
 ```sh
@@ -18,7 +19,7 @@ and Go, mutating the source finds more kinds of mutants: see [what it cannot do]
 ## What a program needs
 
 - **Debug information.** It says which line an instruction comes from. `cargo test` and `go test -c` have it by default; give clang and gcc
-  `-g`, and do not strip the program. Without it the run stops and says so. On Windows see [below](#on-windows).
+  `-g`, and do not strip the program. Without it the run stops and says so. See also [Windows](#on-windows) and [macOS](#on-macos).
 - **Its tests**, run in one of these ways:
 
 | Tests | Counted as | How to build |
@@ -57,6 +58,22 @@ dotnet mutate --native "target/debug/**/shop-*"
 ```
 
 A glob takes `.exe` files only.
+
+### On macOS
+
+Not tested on a Mac. The parts that do not need one were: programs built for macOS are read and changed on Linux, the signatures of the
+changed programs were checked there, and Linux programs ran as copies with the same verdicts as without.
+
+- **Debug information** is in the object files. mutate.net reads `<program>.dSYM` when it is there, and otherwise runs `dsymutil`, which comes
+  with Xcode's command line tools. Go writes it into the program.
+- **Copies.** macOS lets only signed debuggers into the memory of a program, so each mutant runs as a changed copy, beside the program and with
+  a hidden name (`.shop.mutate-...`). The copies are deleted as the run goes on.
+- **Signatures.** Arm64 programs need one, and the copies get theirs corrected. That works for the signature a linker makes, not for one with a
+  certificate: `codesign --force --sign - <program>` replaces it.
+- **Which tests reach a mutant** is known only roughly, for groups of functions. So a run starts more tests than elsewhere, and some mutants
+  that no test reaches count as survived instead of not covered. The score is the same.
+- macOS checks each new program at its first start, which takes time. Allowing your terminal under *System Settings > Privacy & Security >
+  Developer Tools* [avoids that](https://nexte.st/docs/installation/macos/).
 
 ## Build without optimization
 
@@ -108,4 +125,5 @@ stops there.
 
 On Linux mutate.net starts the program under `ptrace`, as a debugger does. Docker allows that by default since Linux 4.8. Where it is forbidden, the
 run stops with an error. On Windows it writes into the memory of the programs it starts, and finds out what each test reaches as a debugger;
-neither needs administrator rights, but security software may object. Mutated code can do anything the program could do to your files, so run it where you would run the tests.
+neither needs administrator rights, but security software may object. Mutated code can do anything the program could do to your files, so run it where you
+would run the tests.

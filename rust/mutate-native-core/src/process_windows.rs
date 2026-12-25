@@ -336,6 +336,7 @@ mod tests {
             patches: &[],
             watch: if watch { std::slice::from_ref(&image.entry) } else { &[] },
             entry: image.entry,
+            functions: &[],
             limit_memory: true,
             timeout,
         })

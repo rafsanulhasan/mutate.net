@@ -307,6 +307,7 @@ mod tests {
             patches: &[],
             watch: if watch { std::slice::from_ref(&entry) } else { &[] },
             entry,
+            functions: &[],
             limit_memory: true,
             timeout,
         })
@@ -333,7 +334,7 @@ mod tests {
             assert!(ended.status.is_none());
             assert!(ended.elapsed < Duration::from_secs(5), "{:?}", ended.elapsed);
             let started = ended.output.trim();
-            assert!(!Path::new(&format!("/proc/{started}/cwd")).join(".").exists(), "{started} still runs");
+            assert!(crate::process::tests::is_gone(started), "{started} still runs");
         }
     }
 

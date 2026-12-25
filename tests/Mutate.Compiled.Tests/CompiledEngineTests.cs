@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using MutateNet.Testing;
 
 namespace MutateNet.Compiled.Tests;
@@ -138,22 +139,27 @@ public sealed class CompiledEngineTests : IDisposable
     }
 
     [Theory]
-    [InlineData("shop.exe", "MZ..", true, true)]
-    [InlineData("shop.EXE", "MZ..", true, true)]
-    [InlineData("shop.exe", "x", true, false)]
-    [InlineData("shop.dll", "MZ..", true, false)]
-    [InlineData("shop.pdb", "Microsoft C/C++ MSF 7.00", true, false)]
-    [InlineData("shop", "\u007fELF..", true, false)]
-    [InlineData("shop.exe", "MZ..", false, false)]
-    public void A_program_is_told_by_its_name_and_first_bytes(string name, string content, bool windows, bool expected)
+    [InlineData("shop.exe", "MZ..", "WINDOWS", true)]
+    [InlineData("shop.EXE", "MZ..", "WINDOWS", true)]
+    [InlineData("shop.exe", "x", "WINDOWS", false)]
+    [InlineData("shop.dll", "MZ..", "WINDOWS", false)]
+    [InlineData("shop.pdb", "Microsoft C/C++ MSF 7.00", "WINDOWS", false)]
+    [InlineData("shop", "\u007fELF..", "WINDOWS", false)]
+    [InlineData("shop.exe", "MZ..", "LINUX", false)]
+    [InlineData("shop", "\u007fELF..", "LINUX", true)]
+    [InlineData(".shop.mutate-1-2", "\u007fELF..", "LINUX", false)]
+    [InlineData("shop", "\u00cf\u00fa\u00ed\u00fe..", "OSX", true)]
+    [InlineData("shop.dylib", "\u00cf\u00fa\u00ed\u00fe..", "OSX", false)]
+    [InlineData("shop", "\u007fELF..", "OSX", false)]
+    public void A_program_is_told_by_its_name_and_first_bytes(string name, string content, string system, bool expected)
     {
         string path = Touch("target", name);
-        File.WriteAllText(path, content);
+        File.WriteAllText(path, content, Encoding.Latin1);
         if (!OperatingSystem.IsWindows())
         {
             File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
-        Assert.Equal(expected, CompiledKind.IsNativeProgram(path, windows));
+        Assert.Equal(expected, CompiledKind.IsNativeProgram(path, OSPlatform.Create(system)));
     }
 }

@@ -1,5 +1,5 @@
 //! mutate-native-core: finds the mutants of linked programs, and runs the programs' tests with a mutant's instructions
-//! changed in memory. Nothing is compiled or written.
+//! changed in memory, on macOS in a copy. Nothing is compiled.
 //!   mutate-native-core instrument --root <dir> --module <program>... [--out <dir>] [--mutate <glob>]... [--exclude-mutator <id>]...
 //!       JSON on stdout: { files, mutants, modules, warnings, statistics }. With --out, what serve needs is written there.
 //!   mutate-native-core serve --root <dir> --module <file written by instrument>... [--threads <n>]       see serve.rs of mutate-debug-core
@@ -7,18 +7,26 @@
 
 mod analyze;
 mod arm64;
+mod dsym;
 mod image;
 mod insn;
 mod mutators;
 mod pdb;
 mod process;
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+mod process_copy;
 #[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod process_linux;
-#[cfg(not(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")), all(windows, target_arch = "x86_64"))))]
+#[cfg(not(any(
+    all(any(target_os = "linux", target_os = "macos"), any(target_arch = "x86_64", target_arch = "aarch64")),
+    all(windows, target_arch = "x86_64")
+)))]
 mod process_unsupported;
 #[cfg(all(windows, target_arch = "x86_64"))]
 mod process_windows;
 mod serve;
+#[cfg(any(target_os = "macos", all(test, target_os = "linux")))]
+mod sign;
 mod x64;
 
 use std::path::PathBuf;
@@ -71,7 +79,11 @@ fn instrument(options: Options) -> Result<serde_json::Value> {
         .collect::<Result<Vec<_>>>()?;
     for (path, image) in options.modules.iter().zip(&images) {
         if image.system != std::env::consts::OS || insn::Processor::HERE != Some(image.processor) {
-            let system = if image.system == "windows" { "Windows" } else { "Linux" };
+            let system = match image.system {
+                "windows" => "Windows",
+                "macos" => "macOS",
+                _ => "Linux",
+            };
             bail!("{} is for {system} on {}, which this machine cannot run", path.display(), image.processor.name());
         }
     }
@@ -83,7 +95,8 @@ fn instrument(options: Options) -> Result<serde_json::Value> {
         std::fs::create_dir_all(out)?;
         for (i, ((program, image), mutants)) in options.modules.into_iter().zip(images).zip(analysis.patches).enumerate() {
             let path = out.join(format!("{i}.json"));
-            let plan = serve::Plan { program, entry: image.entry, harness: image.harness, sanitized: image.sanitized, mutants };
+            let functions = image.functions_around(mutants.values().flatten().map(|p: &insn::Patch| p.address));
+            let plan = serve::Plan { program, entry: image.entry, harness: image.harness, sanitized: image.sanitized, functions, mutants };
             std::fs::write(&path, serde_json::to_vec(&plan)?)?;
             written.push(path);
         }
@@ -106,7 +119,9 @@ fn run(args: &[String]) -> Result<()> {
             let read = |path: &PathBuf| -> Result<serve::Plan> { Ok(serde_json::from_slice(&std::fs::read(path)?)?) };
             let plans = options.modules.iter().map(|m| read(m).with_context(|| m.display().to_string())).collect::<Result<_>>()?;
             let threads = options.threads.unwrap_or_else(|| std::thread::available_parallelism().map_or(4, |n| n.get()));
-            mutate_debug_core::serve::serve(serve::Runtime { plans, directory }, threads)?;
+            let served = mutate_debug_core::serve::serve(serve::Runtime { plans, directory }, threads);
+            process::finish();
+            served?;
         }
         "list-mutators" => mutators::CATALOG.iter().for_each(|(id, description)| println!("{id}\t{description}")),
         other => bail!("Unknown command {other}. Use instrument, serve or list-mutators."),

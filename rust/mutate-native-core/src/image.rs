@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::dsym;
 use crate::insn::Processor;
 use crate::pdb::{self, Reference};
 use anyhow::{Context, Result, bail};
@@ -51,7 +52,8 @@ impl Image {
         let system = match file.format() {
             BinaryFormat::Elf => "linux",
             BinaryFormat::Pe => "windows",
-            _ => bail!("only programs for Linux and Windows can be mutated for now"),
+            BinaryFormat::MachO => "macos",
+            other => bail!("programs of the kind {other:?} cannot be mutated"),
         };
 
         let processor = match file.architecture() {
@@ -70,8 +72,16 @@ impl Image {
             .map(|s| Ok(Code { address: s.address(), bytes: s.data()?.to_vec() }))
             .collect::<Result<_>>()?;
         let is_code = |address| code.iter().any(|c| c.address <= address && address < c.address + c.bytes.len() as u64);
-        let mut debug = DebugInfo::read(|name| section(&file, name).unwrap_or(Cow::Borrowed(&[])), &is_code)
-            .context("its debug information cannot be read")?;
+        let read = |file: &object::File| {
+            DebugInfo::read(|name| section(file, name).unwrap_or(Cow::Borrowed(&[])), &is_code)
+                .context("its debug information cannot be read")
+        };
+        let mut debug = read(&file)?;
+        if debug.rows.is_empty() && system == "macos" {
+            let collected = dsym::read(path, file.mach_uuid().ok().flatten())?;
+            debug = read(&object::File::parse(&*collected)?)?;
+        }
+
         let mut functions: HashMap<u64, String> = file
             .symbols()
             // Arm64 marks where code and data start.
@@ -103,6 +113,20 @@ impl Image {
             debug,
             functions,
         })
+    }
+
+    /// Where the functions around some addresses start, and those after them.
+    pub fn functions_around(&self, addresses: impl Iterator<Item = u64>) -> Vec<u64> {
+        let mut all: Vec<u64> = self.functions.keys().chain(self.debug.subprograms.keys()).copied().collect();
+        all.sort_unstable();
+        all.dedup();
+        let mut found: Vec<u64> = addresses
+            .map(|a| all.partition_point(|f| *f <= a))
+            .flat_map(|next| all[next.saturating_sub(1)..all.len().min(next + 1)].iter().copied())
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found
     }
 
     /// The bytes from `start` up to `end`.

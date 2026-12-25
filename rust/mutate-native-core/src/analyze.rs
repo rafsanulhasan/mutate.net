@@ -604,7 +604,7 @@ mod tests {
     fn mutants(program: &str) -> Vec<(String, String)> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs");
         let mut image = Image::read(&root.join(program)).unwrap();
-        // clang writes full paths into a program database.
+        // clang writes full paths for Windows and macOS.
         image.debug.files = image.debug.files.iter().map(|f| root.join(f.file_name().unwrap())).collect();
         let files = Files::new(&mutate_debug_core::debug::normalize(&root), &[]).unwrap();
         let analysis = analyze(&[image], &files, &["native.number.*".to_string()]).unwrap();
@@ -623,7 +623,7 @@ mod tests {
 
     #[test]
     fn every_compiler_gives_joined_comparisons_their_own_mutants() {
-        for program in ["gcc-x64", "clang-x64", "gcc-arm64", "clang-arm64", "windows-x64.exe"] {
+        for program in ["gcc-x64", "clang-x64", "gcc-arm64", "clang-arm64", "windows-x64.exe", "macos-arm64"] {
             let mutants = mutants(program);
             let shown: Vec<&str> = mutants.iter().map(|(m, _)| m.as_str()).filter(|m| !m.contains('*')).collect();
             let expected = [

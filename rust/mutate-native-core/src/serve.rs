@@ -20,6 +20,8 @@ pub struct Plan {
     pub entry: u64,
     pub harness: Harness,
     pub sanitized: bool,
+    /// Where the functions with mutants start, and those after them, in order.
+    pub functions: Vec<u64>,
     pub mutants: BTreeMap<u32, Vec<Patch>>,
 }
 
@@ -70,6 +72,7 @@ impl Runtime {
             patches,
             watch,
             entry: plan.entry,
+            functions: &plan.functions,
             // Go and the sanitizers set aside far more than they use.
             limit_memory: !plan.sanitized && plan.harness != Harness::Go,
             timeout,
