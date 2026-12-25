@@ -281,7 +281,7 @@ public sealed class MtpHostTests : IDisposable
         File.Copy(Application, Path.Combine(_root, "testhost.dll"), overwrite: true);
         await File.WriteAllTextAsync(Path.Combine(_root, "speaks-vstest"), "", Token);
         await File.WriteAllTextAsync(Path.Combine(_root, "Fake.TestAdapter.dll"), "", Token);
-        await using TestHost vsTest = await platforms.StartVsTestAsync(Application, NewPage(), new(), null, Token);
+        await using TestHost vsTest = await new CallersContext().CheckAsync(() => platforms.StartVsTestAsync(Application, NewPage(), new(), null, Token));
         Assert.IsType<VsTestHost>(vsTest);
     }
 

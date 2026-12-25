@@ -118,7 +118,6 @@ public static class TestProjects
     /// <summary>The framework to build a test project for, or null when it has only one.</summary>
     internal static async Task<string?> ChooseFrameworkAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, bool windows, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         (IReadOnlyList<string> frameworks, _) = await TargetFrameworks.ReadAsync(dotnet, testProjectPath, properties, cancellationToken);
         if (frameworks.Count < 2)
         {

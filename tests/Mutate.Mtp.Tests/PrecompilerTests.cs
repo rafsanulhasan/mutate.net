@@ -343,7 +343,9 @@ public sealed class PrecompilerTests : IDisposable
 
         Precompiler.Run(slow.FilePath, [], TimeSpan.FromSeconds(5)).ShouldBe((-1, ""));
 
-        (await FakeCommand.EndsAsync(slow.Starts.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
+        FakeCall call = slow.Starts.ShouldHaveSingleItem();
+        (await FakeCommand.EndsAsync(call.ProcessId)).ShouldBeTrue();
+        (await FakeCommand.EndsAsync(call.ChildId!.Value)).ShouldBeTrue();
     }
 
     private sealed class SettableTime(DateTimeOffset now) : TimeProvider

@@ -266,4 +266,15 @@ public sealed class TestHostTests : IDisposable
 
         (await Should.ThrowAsync<HostFailedException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(s_long, [1, 1, 1, 1]), Token))).Message.ShouldBe("gone");
     }
+
+    [Fact]
+    public async Task Tests_that_stop_soon_after_a_failure_are_not_watched()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a", Runs: _ => TestOutcome.Failed));
+        host.StopsAfter = _ => Task.Delay(20, Token);
+
+        (await host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(s_long, [1, 1, 1, 1]), Token)).StoppedEarly.ShouldBeTrue();
+
+        host.Captures.ShouldBeFalse();
+    }
 }

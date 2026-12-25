@@ -227,7 +227,6 @@ public sealed class VsTestHost : TestHost
     /// </remarks>
     private protected override async Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         if (!stopAtFirstFailure)
         {
             await SendPartAsync(testIds, cancellationToken);

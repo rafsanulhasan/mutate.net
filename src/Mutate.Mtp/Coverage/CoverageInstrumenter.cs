@@ -49,7 +49,6 @@ internal sealed partial class CoverageInstrumenter
             resolver.AddSearchDirectory(Path.GetDirectoryName(assemblyPath)!);
             using ModuleDefinition module = ModuleDefinition.ReadModule(assemblyPath, new ReaderParameters
             {
-                InMemory = true,
                 SymbolReaderProvider = new DefaultSymbolReaderProvider(throwIfNoSymbol: false),
                 AssemblyResolver = resolver,
             });
@@ -87,7 +86,7 @@ internal sealed partial class CoverageInstrumenter
             // The strong name no longer matches the content. .NET does not check it, but the flag would be a lie.
             module.Attributes &= ~ModuleAttributes.StrongNameSigned;
             Directory.CreateDirectory(outputDirectory);
-            module.Write(Path.Combine(outputDirectory, name), new WriterParameters { WriteSymbols = true, SymbolWriterProvider = new PortablePdbWriterProvider() });
+            module.Write(Path.Combine(outputDirectory, name), new WriterParameters { SymbolWriterProvider = new PortablePdbWriterProvider() });
             return null;
         }
         catch (Exception ex) when (ex is BadImageFormatException or AssemblyResolutionException or SymbolsNotFoundException or SymbolsNotMatchingException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException)

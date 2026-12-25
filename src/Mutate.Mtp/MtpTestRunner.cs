@@ -306,7 +306,6 @@ public sealed class MtpTestRunner : ITestRunner
     /// </summary>
     internal async Task<int[]?> CountAsync(CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         TestHost host = await RentAsync(cancellationToken);
         bool done = false;
         try

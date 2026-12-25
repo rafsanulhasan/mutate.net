@@ -65,7 +65,7 @@ public sealed class Precompiler
         _packages = packages;
         _cacheLimit = cacheLimit;
         _time = time;
-        _runtimes = new Lazy<IReadOnlyList<Runtime>>(() => Runtimes(Run(_dotnet, ["--list-runtimes"], RestoreTimeout) is (0, var output) ? output : ""));
+        _runtimes = new Lazy<IReadOnlyList<Runtime>>(() => Runtimes(Run(_dotnet, ["--list-runtimes"], RestoreTimeout).Output));
     }
 
     /// <summary>The cache, the dotnet to ask and the folder of NuGet's packages when nobody says otherwise.</summary>

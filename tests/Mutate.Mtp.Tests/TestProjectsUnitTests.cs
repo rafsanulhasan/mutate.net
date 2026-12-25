@@ -476,6 +476,8 @@ public sealed class TestProjectsUnitTests : IDisposable
     public async Task A_Node_that_is_not_there_is_a_problem()
     {
         (await WasmTestApplication.NodeProblemAsync(PathOf("no-node"), Token))!.ShouldNotBeEmpty();
+        using var node = new FakeCommand(new FakeAnswer { DelayMilliseconds = 50 });
+        (await new CallersContext().CheckAsync(() => WasmTestApplication.NodeProblemAsync(node.FilePath, Token))).ShouldBeNull();
         Should.Throw<ArgumentNullException>(() => WasmTestApplication.Node(null!)).ParamName.ShouldBe("variable");
     }
 

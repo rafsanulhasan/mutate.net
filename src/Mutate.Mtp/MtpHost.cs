@@ -309,7 +309,6 @@ public sealed class MtpHost : TestHost
     /// </summary>
     private protected override async Task StopRunAsync(Task run, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         try
         {
             await Connection(_client).SendNotificationAsync(JsonRpcMethods.CancelRequest, new CancelRequestArgs(_requestId), cancellationToken);
@@ -336,27 +335,12 @@ public sealed class MtpHost : TestHost
     private static extern ref int LastRequestId(MtpJsonRpcConnection connection);
 
     /// <inheritdoc />
-    public override async Task KillAsync()
-    {
-        KillProcess(_client.ProcessId);
-        await DisposeAsync().ConfigureAwait(false);
-    }
+    public override Task KillAsync() => DisposeAsync().AsTask();
 
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
-        await OffContext.Leave();
-        try
-        {
-            using var exit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            await _client.ExitAsync(exit.Token);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // The process may already be gone; the shutdown kills it if not.
-        }
-
-        await _client.ShutdownAsync();
+        await _client.ShutdownAsync().ConfigureAwait(false); // kills the process and all it started
         // Gate is not disposed: a run that killed the host still releases it on the way out.
         Page.Dispose();
     }

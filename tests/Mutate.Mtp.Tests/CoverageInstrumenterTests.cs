@@ -10,6 +10,7 @@ using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Text;
 using Mono.Cecil;
 using MutateNet.Core;
+using MutateNet.Testing;
 
 namespace MutateNet.Mtp.Tests;
 
@@ -642,10 +643,18 @@ public sealed class CoverageInstrumenterTests : IDisposable
                 {
                     {{Exclude}} public Func<int, int> Load() => i => i + 1;
                 }
+                {{Exclude}} static int Mix(int n) => n;
+                static int Mix(string n)
+                {
+                    Func<int> f = () =>
+                        3;
+                    return f();
+                }
             }
             """));
 
-        Assert.Single(coverage.Files!).UncoveredLines.ShouldBe(["7", "9"]);
+        // A lambda of an overload is only left out when every overload is.
+        Assert.Single(coverage.Files!).UncoveredLines.ShouldBe(["7", "9", "16-20"]);
     }
 
     [Fact]
@@ -700,9 +709,9 @@ public sealed class CoverageInstrumenterTests : IDisposable
         };
 
         async Task<ReportCoverage> MeasureAsync(DotnetCoverageRequest request) =>
-            (await DotnetCodeCoverage.MeasureAsync(request, TestContext.Current.CancellationToken))[ProjectPath.ToUpperInvariant()].ToReport();
+            (await DotnetCodeCoverage.MeasureAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(false))[ProjectPath.ToUpperInvariant()].ToReport();
 
-        ReportCoverage ran = await MeasureAsync(Request("DisplayName=shops"));
+        ReportCoverage ran = await new CallersContext().CheckAsync(() => MeasureAsync(Request("DisplayName=shops")));
         Assert.Equal("lines 66.7% (2/3) · branches 50.0% (1/2) · methods 66.7% (2/3)", ran.Text());
         Assert.Null(ran.Note);
         Assert.False(Directory.Exists(Path.Combine(_root, "work")));
@@ -730,5 +739,32 @@ public sealed class CoverageInstrumenterTests : IDisposable
         {
             File.Copy(Path.Combine(AppContext.BaseDirectory, file), Path.Combine(to, file));
         }
+    }
+
+    [Fact]
+    public void A_jump_that_is_never_taken_is_not_covered_by_where_it_leads()
+    {
+        const string Source = """
+        public class Shop
+        {
+            public static int Run()
+            {
+                int sum = 0;
+                for (int i = 0; i < 5; i++)
+                {
+                    if (i > 9)
+                        continue;
+                    sum++;
+                }
+                return sum;
+            }
+        }
+        """;
+
+        // Only a debug build jumps to the jump that "continue" is.
+        Assert.Single(Measure(release: false, ("Shop.cs", Source)).Files!).ShouldSatisfyAllConditions(
+            file => file.UncoveredLines.ShouldBe(["9"]),
+            file => file.PartlyCoveredLines.ShouldBe(["8"]),
+            file => Text(file.Branches).ShouldBe("3/4"));
     }
 }
