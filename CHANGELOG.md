@@ -28,8 +28,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/dashboard.md](docs/dashboard.md#ask-for-a-sign-in).
 - Documentation: benchmarks of Java, C, C++ and PHP next to PIT, Mull and Infection. mutate.net is about twice as fast as PIT and Infection on both
   samples. Mull is faster on the small C and C++ sample and slower on the large one. See [benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
-- Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finishes first on five of six
-  runs, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
+- Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finished first on five of six
+  runs against preview7 and finishes first on two of six now, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
   only a browser or an HTTP client notices (hidden elements, disabled controls, lost roles, labels, links, failed answers, hidden
   errors, redirects, authorization); six change page objects and other code that uses Playwright. See
@@ -56,6 +56,14 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Changed
 
+- C# and F# runs are faster ([what changed](docs/performance.md#what-mutato-shows)): test requests no longer lose 38 ms on Linux, xUnit v3 hosts look only at the
+  classes they need, and mutants in static fields run only the tests that read the field.
+- C# and F# tests are compiled to machine code ahead of time, in the sandbox only. The first run fetches the compiler from NuGet (26 MB) and keeps up to 512 MB of
+  compiled assemblies in the user's local data folder. `--no-precompile` (`"precompile": false`) turns it off.
+- C# and F# runs add test processes while cores are idle, up to three per core (at most 24) instead of two. They use more memory: 5 GB on the Bank sample. An explicit
+  `--concurrency` is kept.
+- C# and F#: endless loops that a mutant outside the loop causes, and endless recursion, end as hit limits instead of timeouts or a lost test process. See
+  [docs/loop-detection.md](docs/loop-detection.md#c-and-f).
 - `async.configure-await-capture` (C# and F#) is stricter: only a test that checks the caller's context kills it. Before, the await failed, so
   any test that awaited the call killed it. Scores go down where no test checks this (`Bank.Application` from 86.4% to 80.8%), and verdicts
   stored for this mutator are not reused. See [docs/configure-await.md](docs/configure-await.md#what-a-kill-tells-you).

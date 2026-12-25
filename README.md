@@ -2,8 +2,8 @@
 
 **A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.**
 
-It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins, though not faster than
-[Mutato](docs/benchmarks.md#next-to-mutato), a new C# and F# tool. It places every mutant in the code at once, runs only the tests that cover
+It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins, and
+[four of six C# and F# runs](docs/benchmarks.md#next-to-mutato) faster than Mutato, a new tool, with more processor time and memory. It places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. New and **experimental** are [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md),
@@ -286,9 +286,9 @@ first request of the fast tests, then slower ones only when nothing failed. A mu
 waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant.
 
 C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
-the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to twice the cores (at most
-24). Runs in the other languages start with half the cores, look at the cores every second while mutants run and add
-processes the same way when cores sit idle; JavaScript/TypeScript gets at most one per core. None is added when memory is over 70%
+the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to three times the cores (at most
+24); they also add hosts while mutants run. Runs in the other languages start with half the cores, look at the cores every second while mutants run and add
+processes when cores sit idle, up to twice the cores; JavaScript/TypeScript gets at most one per core. None is added when memory is over 70%
 full. An explicit `--concurrency` is kept as given. See [docs/performance.md](docs/performance.md#enterprise-solutions).
 
 ### Mutant and time budgets
@@ -955,8 +955,8 @@ and are listed apart.
 
 The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
 language. Java, C, C++ and PHP are new and experimental, and were measured in another container of the same size. Mull is faster than mutate.net
-on the C and C++ Calculator, with fewer than half as many mutants. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on both C# samples
-with about 40% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
+on the C and C++ Calculator, with fewer than half as many mutants. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on
+`Bank.Application` with unit tests alone, and slower on both samples with all tests, where it makes about 40% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
 
 Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 149 of 334, and the score goes from
 32.8% to 86.3%. The same table for every language, how alike the mutant counts are, and the method are in
@@ -1198,7 +1198,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and faster .NET runs; opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
+  and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of

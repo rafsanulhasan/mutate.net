@@ -55,7 +55,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Java bytecode mutation](../java.md#mutating-the-compiled-classes) | Opt-in mutants in compiled classes, for generated code such as Lombok's, and for Kotlin, Scala and Groovy. | done |
 | [LLVM IR mutation](../llvm.md) | Opt-in mutants for clang and Rust builds, which also reach C++ templates and headers. | done |
 | [Machine code mutation](../native.md) | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. | in progress: Linux on x64 is done |
-| .NET runs faster than Mutato | Cheaper test requests ([where the time goes](../performance.md#what-mutato-shows)), then the benchmarks and the comparison again. | in progress |
+| .NET runs faster than Mutato | Cheaper test requests, tests compiled ahead of time and more test processes ([what changed](../performance.md#what-mutato-shows)). Faster than Mutato on [four of six runs](../benchmarks.md#next-to-mutato), where preview7 was on one. | done; Mutato still leads on fast unit tests |
 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | Reports and live runs hold source code. With a read key set, every page, the API and live runs need a key or a sign-in. | done |
 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
 | [How to kill `ConfigureAwait` mutants](../configure-await.md) | xUnit tests that fail when the call is changed, by hand or by mutate.net. The mutants stay in the score, and only a test that checks the caller's context kills them. | done |

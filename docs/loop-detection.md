@@ -42,3 +42,17 @@ for 2 minutes, so prefer `both` with a higher `--timeout-ms` for code with locks
 - **C# and F#:** a run whose tests keep finishing is slow, not stuck, and gets up to three times the time limit.
 - **Saved results:** a `HitLimit` from an earlier run is reused only while the hit limit is on. With `timeout` the mutant is
   tested again.
+
+## C# and F#
+
+Three more things end with the reason "Hit limit reached", in the modes `both` and `hit-limit`:
+
+- **A loop whose own mutant is not in it.** `while (i < n)` can become endless because of a mutant above the loop, which then runs once. When a run takes longer
+  than expected (0.25 s plus three times its tests' normal time), every mutant's place in the code starts to count, and the run stops when one is passed 100 times as
+  often as in the whole coverage pass, at least 10,000 times. Before, such a mutant took its whole time limit.
+- **Endless recursion.** The mutant's place checks how much of the stack is left, and stops the test before the stack overflows. A stack overflow would end the test
+  process.
+- **A test beside the one that failed.** When one test has killed the mutant and another is still in an endless loop, that one is stopped the same way. The
+  mutant stays killed.
+
+A loop without any mutant in it still takes the time limit.

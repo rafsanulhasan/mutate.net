@@ -23,8 +23,8 @@ public sealed class SchedulerOptions
 
     /// <summary>
     /// Automatic concurrency while the mutants run: every <see cref="IdleCheckInterval"/> that leaves cores idle adds
-    /// processes, up to <see cref="MaxConcurrency"/>. For the languages whose coverage pass says nothing about it,
-    /// because it runs in one process.
+    /// processes, up to <see cref="MaxConcurrency"/>. The coverage pass says nothing about it in the languages that run
+    /// it in one process, and too little in .NET, where the mutants' tests may wait more than all tests together.
     /// </summary>
     public bool AddWhenIdle { get; init; }
 

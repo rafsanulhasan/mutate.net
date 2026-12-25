@@ -253,7 +253,8 @@ public static class CliApp
                                         mutant's own switch, exact but slower; older Pythons always use switch).
               --concurrency <n>         Test hosts running mutants at once (default: C# and F#: one per logical core, at
                                         most 16; other languages: half the cores. Raised when cores stay idle, up to
-                                        twice the cores, at most 24, or one per core for JavaScript/TypeScript).
+                                        twice the cores (three times for C# and F#), at most 24, or one per core for
+                                        JavaScript/TypeScript).
               --test-stages <n>         Split a mutant's covering tests, fastest first, into up to n run requests;
                                         the slower ones run only when the faster ones killed nothing (default: 3;
                                         1: one request). See docs/performance.md.

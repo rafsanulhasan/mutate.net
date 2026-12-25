@@ -208,46 +208,50 @@ Calculators, which vary between runs anyway.
 ### Next to Mutato
 
 [Mutato](https://mutato.dev/) 0.9.10 (MIT, a preview) is a new C# and F# tool with the same approach: every mutant in one build, coverage per
-test, warm test processes. Both tools from NuGet, `dotnet-mutate` 1.0.0-preview7, on 2026-12-24, on one cloud container (4 vCPUs, 15 GB, Xeon
-at 2.6 GHz, .NET SDK 11.0.101): the median of 3 runs after a warm-up run, one run at a time, each tool with its defaults. It is not the container of
-the tables above, so compare times only within this table.
+test, warm test processes. It was faster than preview7 on five of these six runs. The code for preview8 has
+[changes made because of that](performance.md#what-mutato-shows), and was measured next to Mutato again on 2026-12-25, on one cloud container (4 vCPUs,
+15 GB, .NET SDK 11.0.101): the median of 3 runs after a warm-up run, one run at a time, each tool with its defaults. It is not the
+container of the tables above, so compare times only within this table.
 
-| Project and tests | Tool | Mutants | Killed | Survived | No coverage | Score | Timeouts and hit limits | Wall time (3 runs) | CPU time | Peak memory | mutate.net's speed |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Calculator, C#, unit | **mutate.net preview7** | 550 | 476 | 22 | 52 | 86.5% | 50 | 27.6 s (27.1 to 28.3) | 91 s | 1.11 GB | **0.73×** |
-| Calculator, C#, unit | Mutato 0.9.10 | 344 | 295 | 13 | 36 | 85.8% | 4 | **20.1 s** (19.7 to 21.6) | 26 s | 0.67 GB |  |
-| Calculator, C#, unit and integration | **mutate.net preview7** | 560 | 549 | 11 | 0 | 98.0% | 36 | 27.6 s (24.5 to 30.8) | 82 s | 1.34 GB | **0.71×** |
-| Calculator, C#, unit and integration | Mutato 0.9.10 | 345 | 334 | 11 | 0 | 96.8% | 3 | **19.5 s** (18.9 to 21.0) | 24 s | 0.49 GB |  |
-| Calculator, F#, unit and integration | **mutate.net preview7** | 482 | 464 | 18 | 0 | 96.3% | 19 | **31.4 s** (30.4 to 32.7) | 99 s | 1.33 GB | **1.05×** |
-| Calculator, F#, unit and integration | Mutato 0.9.10 | 293 | 277 | 16 | 0 | 94.5% | 9 | 33.1 s (31.7 to 36.2) | 40 s | 0.55 GB |  |
-| `Bank.Application`, unit | **mutate.net preview7** | 3,449 | 1,130 | 334 | 1,985 | 32.8% | 24 | 28.8 s (28.8 to 30.3) | 90 s | 1.02 GB | **0.53×** |
-| `Bank.Application`, unit | Mutato 0.9.10 | 2,042 | 769 | 251 | 1,022 | 37.7% | 0 | **15.4 s** (15.4 to 16.3) | 16 s | 0.46 GB |  |
-| `Bank.Application`, unit and integration | **mutate.net preview7** | 3,457 | 2,987 | 413 | 57 | 86.4% | 16 | 138.5 s (137.3 to 138.7) | 272 s | 1.83 GB | **0.81×** |
-| `Bank.Application`, unit and integration | Mutato 0.9.10 | 2,042 | 1,704 | 304 | 34 | 83.4% | 0 | **112.4 s** (88.1 to 120.6) | 75 s | 0.61 GB |  |
-| `Bank.Domain`, unit and integration | **mutate.net preview7** | 683 | 512 | 141 | 30 | 75.0% | 2 | 123.1 s (113.0 to 123.4) | 362 s | 1.94 GB | **0.46×** |
-| `Bank.Domain`, unit and integration | Mutato 0.9.10 | 441 | 297 | 112 | 32 | 67.3% | 0 | **56.2 s** (52.0 to 58.5) | 116 s | 0.77 GB |  |
+Both tools compile the test assemblies to machine code and keep them for the next run. In a **first run** those files were deleted before every run; in a
+**repeat run** they were there. The compiler itself, a 26 MB download, was there in both.
 
-- **Mutato is faster on five of the six,** and uses less CPU time and memory on all of them.
-- **It makes 35 to 41% fewer mutants** by default. In time per mutant that a test ran, mutate.net is ahead on `Bank.Application` with integration tests
-  (41 ms against 56 ms) and on both Calculators, and behind on `Bank.Domain` (189 ms against 137 ms) and on
-  `Bank.Application` with unit tests (20 ms against 15 ms). These times include loading and building, which more mutants share.
-- **Most of the difference is the cost of a test request.** In one more run each on `Bank.Application` with unit tests, Mutato took 0.5 s for its coverage
-  pass and about 4 ms per mutant in each of 3 processes. mutate.net took 8.8 s, with a fixed cost of 38 ms per request, and 48 ms per mutant in each of 5
-  hosts. Mutato calls xUnit inside its own worker process; mutate.net sends each request to the test program over
-  Microsoft.Testing.Platform. When the tests themselves are slow, as the integration tests are, this matters less.
-- **Where both make the same change, the verdicts agree.** On `Bank.Application` with all tests, both have 341 killed and 65 survived comparisons, 140
-  killed arithmetic mutants, 100 killed and 3 survived equality mutants, and 79 killed and 7 survived compound assignments. The counts were compared, not
-  each mutant.
-- **197 of mutate.net's 2,987 kills there are `ConfigureAwait` mutants,** which any test that reached them killed in preview7. Without them the
-  score is 85.6% instead of 86.4%. The mutant is [stricter now](configure-await.md#what-a-kill-tells-you): 2 of the 197 are killed, and the score is 80.8%.
+| Project and tests | Tool | Mutants | Killed | Survived | No coverage | Score | Timeouts and hit limits | First run (3 runs) | Repeat run | CPU time, first run | Peak memory, first run | mutate.net's speed, first run | Repeat run |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C#, unit | **mutate.net** | 550 | 476 | 22 | 52 | 86.5% | 54 | 12.1 s (11.7 to 12.2) | 11.3 s | 36 s | 1.63 GB | **1.46×** | **1.26×** |
+| Calculator, C#, unit | Mutato 0.9.10 | 344 | 295 | 13 | 36 | 85.8% | 4 | 17.7 s (15.6 to 18.2) | 14.3 s | 24 s | 0.89 GB |  |  |
+| Calculator, C#, unit and integration | **mutate.net** | 556 | 545 | 11 | 0 | 98.0% | 48 | 14.6 s (13.4 to 15.1) | 13.6 s | 45 s | 2.17 GB | **1.17×** | **1.19×** |
+| Calculator, C#, unit and integration | Mutato 0.9.10 | 345 | 334 | 11 | 0 | 96.8% | 3 | 17.1 s (16.9 to 17.2) | 16.2 s | 22 s | 0.62 GB |  |  |
+| Calculator, F#, unit and integration | **mutate.net** | 483 | 465 | 18 | 0 | 96.3% | 25 | 16.4 s (14.5 to 16.9) | 12.7 s | 48 s | 2.20 GB | **1.89×** | **2.30×** |
+| Calculator, F#, unit and integration | Mutato 0.9.10 | 295 | 279 | 16 | 0 | 94.6% | 7 | 31.0 s (24.7 to 31.8) | 29.1 s | 36 s | 0.60 GB |  |  |
+| `Bank.Application`, unit | **mutate.net** | 3,449 | 1,143 | 341 | 1,965 | 33.1% | 24 | 17.8 s (17.3 to 18.5) | 14.8 s | 48 s | 1.64 GB | **0.81×** | **0.92×** |
+| `Bank.Application`, unit | Mutato 0.9.10 | 2,042 | 776 | 258 | 1,008 | 38.0% | 0 | 14.4 s (14.0 to 14.7) | 13.5 s | 16 s | 0.55 GB |  |  |
+| `Bank.Application`, unit and integration | **mutate.net** | 3,457 | 2,794 | 606 | 57 | 80.8% | 16 | 88.9 s (87.8 to 92.7) | 88.1 s | 243 s | 5.04 GB | **1.05×** | **1.22×** |
+| `Bank.Application`, unit and integration | Mutato 0.9.10 | 2,042 | 1,706 | 302 | 34 | 83.5% | 0 | 93.5 s (87.7 to 115.1) | 107.2 s | 68 s | 1.10 GB |  |  |
+| `Bank.Domain`, unit and integration | **mutate.net** | 683 | 512 | 141 | 30 | 75.0% | 2 | 53.6 s (53.0 to 56.4) | 48.3 s | 180 s | 5.08 GB | **0.89×** | **0.98×** |
+| `Bank.Domain`, unit and integration | Mutato 0.9.10 | 441 | 297 | 112 | 32 | 67.3% | 0 | 48.0 s (47.3 to 56.3) | 47.4 s | 107 s | 1.00 GB |  |  |
+
+- **mutate.net is faster on four of the six:** both C# Calculators, the F# Calculator and `Bank.Application` with all tests.
+- **Mutato is faster on `Bank.Application` with unit tests,** and on a first run of `Bank.Domain`. On a repeat run of `Bank.Domain` the two are level.
+- **mutate.net pays with processor and memory.** It uses 1.3 to 3.6 times the CPU time and 1.8 to 5 times the memory, because it starts up to 12 test processes
+  on 4 cores where Mutato has 3. `--concurrency 4` keeps it lower.
+- **Mutato makes 35 to 41% fewer mutants** by default. In first-run time per mutant that a test ran, mutate.net is ahead on all six: 12 ms against 14 ms on
+  `Bank.Application` with unit tests, 26 against 47 with all tests, 82 against 117 on `Bank.Domain`. These times include loading and building, which more
+  mutants share.
+- **Mutato's `Bank.Application` times vary a lot** with all tests: 88 to 115 s on first runs and 93 to 147 s on repeat runs, with nearly the same verdicts. The
+  two tools' ranges overlap there on first runs, so 1.05× is close to level.
+- **A few verdicts change between runs.** `Bank.Application` has 2,793 or 2,794 kills on first runs: a few `continue` to `break` mutants survive or not with the random
+  order of accounts in a test, as in preview7. On the Calculators a mutant can fail one test and never end in another, and which comes first decides: 545 to 548 kills
+  in C#. The table has the run with the median time.
+- **Preview7 on another container, for scale:** 27.6, 27.6, 31.4, 28.8, 138.5 and 123.1 s on 2026-12-24, in the order of the table, when Mutato took 20.1, 19.5,
+  33.1, 15.4, 112.4 and 56.2 s.
 - **How it was counted:** Mutato counts a mutant that hangs as killed. Here it is a timeout, as for every other tool. mutate.net ran with
-  `--no-cache --no-result-cache`; Mutato without its history, and its build output and precompiled assemblies were
-  deleted before every run. Mutato used 3 workers, its default on 4 cores.
-- Mutato's `Bank.Application` times vary a lot between runs, with the same verdicts every time.
+  `--no-cache --no-result-cache`; Mutato without its history, and its build output was deleted before every run.
 
-Every run is in [2026-12-24-mutato.jsonl](../bench/results/2026-12-24-mutato.jsonl). Reproduce with
-`MUTATE_TOOL=~/.dotnet/tools/dotnet-mutate MUTATE_BENCH_BANK_RUNS=3 python3 bench/run_sample_benchmarks.py --results results.jsonl --only '*-mutato'`,
-and the same scenario names ending in `-mutate`.
+Every run is in [2026-12-25-mutato-preview8.jsonl](../bench/results/2026-12-25-mutato-preview8.jsonl), those with preview7 in
+[2026-12-24-mutato.jsonl](../bench/results/2026-12-24-mutato.jsonl). Reproduce with
+`MUTATE_BENCH_BANK_RUNS=3 python3 bench/run_sample_benchmarks.py --results results.jsonl --only '*-mutato'`,
+and the same scenario names ending in `-mutate`; add `MUTATE_BENCH_WARM=1` for the repeat runs.
 
 ### What the integration tests kill
 
