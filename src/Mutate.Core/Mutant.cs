@@ -26,10 +26,27 @@ public sealed record MutatorDescriptor(string Id, string Group, string Descripti
 public sealed class Mutant
 {
     /// <summary>The run-local id that activates this mutant at runtime.</summary>
-    public required int Id { get; init; }
+    public required int Id { get => _id; init => _id = value; }
+
+    private int _id;
+
+    /// <summary>The same mutant with another id, for a report that holds the mutants of several runs.</summary>
+    public Mutant WithId(int id)
+    {
+        var copy = (Mutant)MemberwiseClone();
+        copy._id = id;
+        return copy;
+    }
 
     /// <summary>The stable id used for caching and incremental runs.</summary>
     public required MutantKey Key { get; init; }
+
+    /// <summary>
+    /// The target framework it was compiled for, when the project has several. The same change can have another verdict in
+    /// another framework, so verdicts are stored for each.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? TargetFramework { get; set; }
 
     /// <summary>The mutator that produced it.</summary>
     public required string MutatorId { get; init; }

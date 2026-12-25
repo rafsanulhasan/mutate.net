@@ -24,13 +24,28 @@ Shop: mutated for net11.0; code that only net11.0-android, net11.0-ios compiles 
 ```
 
 A test project with several frameworks is built for the first of these that your machine can run: the newest without a platform, a Windows
-one on Windows, the browser. To choose another one:
+one on Windows, the browser. To choose others:
 
 ```powershell
-dotnet mutate --property TargetFramework=net10.0
+dotnet mutate --framework net10.0                       # one
+dotnet mutate --framework net10.0 --framework net11.0   # both, in one report
+dotnet mutate --framework all                           # every one that has a runtime here
 ```
 
-It applies to every project that has the framework; the others keep their own.
+In [mutate.json](configuration.md) it is `"targetFrameworks": ["net10.0", "net11.0"]`.
+
+### Several frameworks in one report
+
+Each framework gets its own mutants and its own test runs, so two frameworks take about twice as long as one. In the report, the same change in the same
+place counts once:
+
+- It is killed when the tests of any framework kill it.
+- Where the frameworks disagree, its reason says how: `net11.0: Killed; net10.0: Survived`.
+- Code that only one framework compiles is there too.
+
+The same happens without the option when two test projects load different builds of a library, such as one for .NET 10 and one
+for .NET 11. A test project that has none of the frameworks asked for runs for its own, and the run says so. A framework
+that no test project has stops the run.
 
 ## MAUI
 
@@ -66,7 +81,7 @@ dotnet mutate --project src/Shop --test-project tests/Shop.Tests
 
 ### Code for Windows
 
-Let the test project target the app's Windows framework, on its own or beside `net11.0`. It needs one more setting, or its build
+Let the test project target the app's Windows framework, on its own or beside `net11.0` (then add `--framework all` for both). It needs one more setting, or its build
 stops at duplicate images:
 
 ```xml

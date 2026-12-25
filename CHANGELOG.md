@@ -8,6 +8,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- Several projects and test projects in one run, with one report and one score: `--project` and `--test-project` can be repeated and take globs,
+  and `"projects"` in `mutate.json` is a list. One test project can test several assemblies, several test projects can test one,
+  and the projects can be of different languages. A test project given as the project stands for all the projects it references (it stopped
+  with an error when there were several). A language's own settings can have a list too, and a run mutates the projects of every language the
+  settings name. See [docs/several-projects.md](docs/several-projects.md).
+- `--solution` mutates F# projects too. Together with `--project`, it mutates only those projects of the solution; `--project` had no effect there before.
 - **Java, C, C++ and PHP**, all experimental: point `--project` at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`. Java runs on
   Maven or Gradle with JUnit 4, 5, 6 or TestNG; C and C++ on CMake with CTest and GoogleTest; PHP on PHPUnit 9 or later. 57, 51 and 65 mutators,
   per-test coverage, the hit limit, the result cache and all reports work as in the other languages. See [docs/java.md](docs/java.md),
@@ -51,11 +57,16 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--bytecode off|generated|all` (`"bytecodeMutation"`) for Java projects: `generated` also mutates, in the compiled classes, what the source mutants
   do not reach: the code of Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. `all` mutates every class there instead of in
   source. 28 `bytecode.*` mutators, off by default. Experimental. See [docs/java.md](docs/java.md#mutating-the-compiled-classes).
+- **MAUI, browser WebAssembly and projects with several target frameworks** (C# and F#). mutate.net finds out which target framework the tests load
+  and mutates that one. A MAUI app can be mutated on Windows and Linux through tests for `net11.0`, and on Windows its Windows code too. Tests that need an
+  Android, iOS or Mac Catalyst device do not run. See [docs/platforms.md](docs/platforms.md).
+- `--framework <name>` (`"targetFrameworks"`), repeatable, or `all`: the target frameworks to run the tests on, in one report.
+- Test projects for `net11.0-browser` (MSTest) run inside WebAssembly under Node.js.
 - Settings for each language: under `"languages"` in `mutate.json`, or in a file of their own such as `mutate.csharp.json`. The language's file wins
   over its part of `mutate.json`, and that over the top level. Existing `mutate.json` files work as before. Each file has a JSON schema, and
   `init --language <name>` writes one. See [docs/configuration.md](docs/configuration.md).
 - The same settings files in TOON, for AI agents: `mutate.toon` and `mutate.csharp.toon`. `init --config mutate.toon` writes one.
-- `--language <name>` picks the language to mutate when the settings or the folder have projects in several.
+- `--language <name>` keeps a run to one language when the settings or the folder have projects in several.
 - A run notes settings that do not exist or are not for the language, and so have no effect. They were ignored silently.
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
@@ -81,6 +92,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C# projects with several target frameworks: the first in the list was mutated, whatever the tests used, so a new MAUI app did not
+  compile and other runs failed before the first mutant. Verdicts are stored for each framework.
+- `init --project` given several times names them all.
 - Blazor projects whose `.razor` files all lie in folders (as in the .NET templates) lost their components in every run after the first, so
   tests failed without a mutant.
 - `init` and `migrate` leave empty lists out of the files they write.

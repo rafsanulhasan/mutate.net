@@ -44,6 +44,7 @@ internal sealed class ConfigFiles
         ["llvm"] = ["rust", "cpp"],
         ["llvmProgram"] = ["rust", "cpp"],
         ["testProjects"] = s_dotnet,
+        ["targetFrameworks"] = s_dotnet,
         ["mutatorProfile"] = s_dotnet,
         ["mutationLevel"] = s_dotnet,
         ["propertySeed"] = s_dotnet,
@@ -95,6 +96,13 @@ internal sealed class ConfigFiles
 
     /// <summary>The components of the languages whose own section or file says what to mutate.</summary>
     public IEnumerable<string> LanguagesWithTargets => Languages.Select(l => l.Component).Where(HasOwnTarget);
+
+    /// <summary>Whether the settings name a list of projects, or projects in more than one language.</summary>
+    public bool NamesSeveralProjects =>
+        IsSet(_shared, "projects") || LanguagesWithTargets.Append(SharedTargetLanguage()).OfType<string>().Distinct().Count() > 1;
+
+    /// <summary>Whether the settings name compiled files, for any language.</summary>
+    public bool NamesCompiledFiles => _own.Values.Append(_shared).Any(s => s_compiledFiles.Any(key => IsSet(s, key)));
 
     /// <summary>The name of a component's language in the settings files.</summary>
     public static string NameOf(string component) => Languages.FirstOrDefault(l => l.Component == component).Name ?? component;

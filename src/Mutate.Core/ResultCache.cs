@@ -167,7 +167,7 @@ public sealed class ResultCache
     {
         ArgumentNullException.ThrowIfNull(mutants);
         Mutant[] all = [.. mutants];
-        var keys = new HashSet<MutantKey>(all.Select(m => m.Key));
+        var keys = new HashSet<MutantKey>(all.Select(KeyOf));
         Entry[] kept;
         lock (_lock)
         {
@@ -280,7 +280,7 @@ public sealed class ResultCache
         Entry? entry;
         lock (_lock)
         {
-            if (!_entries.TryGetValue(mutant.Key, out entry))
+            if (!_entries.TryGetValue(KeyOf(mutant), out entry))
             {
                 return false;
             }
@@ -303,7 +303,7 @@ public sealed class ResultCache
         lock (_lock)
         {
             // Confirmed by this run's coverage: its test fingerprints are current.
-            _entries[mutant.Key] = entry with { Fresh = true };
+            _entries[KeyOf(mutant)] = entry with { Fresh = true };
         }
 
         status = entry.Status;
@@ -324,14 +324,14 @@ public sealed class ResultCache
         {
             lock (_lock)
             {
-                _entries.Remove(mutant.Key);
+                _entries.Remove(KeyOf(mutant));
             }
 
             return;
         }
 
         var entry = new Entry(
-            mutant.Key,
+            KeyOf(mutant),
             mutant.FilePath,
             mutant.MutatorId,
             mutant.Status,
@@ -343,7 +343,7 @@ public sealed class ResultCache
         };
         lock (_lock)
         {
-            _entries[mutant.Key] = entry;
+            _entries[KeyOf(mutant)] = entry;
         }
     }
 
@@ -373,6 +373,10 @@ public sealed class ResultCache
 
         return changed;
     }
+
+    private static MutantKey KeyOf(Mutant mutant) => mutant.TargetFramework is { } framework
+        ? MutantKeyBuilder.Create().Append(mutant.Key.ToString()).Append(framework).Build()
+        : mutant.Key;
 
     private static string Portable(string path) => path.Replace('\\', '/');
 

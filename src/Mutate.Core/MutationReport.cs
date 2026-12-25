@@ -115,6 +115,58 @@ public sealed class MutationReport
         };
     }
 
+    /// <summary>
+    /// One report of several runs, in their order. Every run numbers its mutants from 1, so those of each next run move up
+    /// by the highest id before them.
+    /// </summary>
+    /// <param name="reports">The reports, of at least one run.</param>
+    /// <param name="startedAt">When the first run started.</param>
+    /// <param name="endedAt">When the last one ended.</param>
+    /// <param name="thresholds">The thresholds of the whole.</param>
+    public static MutationReport Combine(IReadOnlyList<MutationReport> reports, DateTimeOffset startedAt, DateTimeOffset endedAt, MutationThresholds thresholds)
+    {
+        ArgumentNullException.ThrowIfNull(reports);
+        var projects = new List<ReportProject>();
+        int offset = 0;
+        foreach (MutationReport report in reports)
+        {
+            int add = offset;
+            projects.AddRange(report.Projects.Select(p => p with
+            {
+                Files = [.. p.Files.Select(f => new ReportFile(f.Path, [.. f.Mutants.Select(m => add == 0 ? m : m.WithId(m.Id + add))]))],
+            }));
+            offset += report.HighestId;
+        }
+
+        // What the runs measured under the same name adds up.
+        ReportPhase[] all = [.. reports.SelectMany(r => r.Phases)];
+        IEnumerable<ReportPhase> phases = all.Where(p => p.Count is null).Concat(all.Where(p => p.Count is not null)
+            .GroupBy(p => p.Name, StringComparer.Ordinal)
+            .Select(g => new ReportPhase(g.Key, g.Sum(p => p.Milliseconds)) { Count = g.Sum(p => p.Count) }));
+        MutationScore score = MutationScore.From(projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants)));
+        string[] flaky = [.. reports.SelectMany(r => r.FlakyTests ?? []).Distinct(StringComparer.Ordinal)];
+        return new MutationReport
+        {
+            ToolVersion = reports[0].ToolVersion,
+            StartedAt = startedAt,
+            EndedAt = endedAt,
+            Phases = [.. phases],
+            Projects = projects,
+            Score = score,
+            EquivalentFiltered = reports.Sum(r => r.EquivalentFiltered ?? 0),
+            Percentages = ReportPercentages.From(score),
+            Thresholds = ReportThresholds.From(thresholds, score.Score),
+            Incomplete = reports.Any(r => r.Incomplete),
+            IncompleteReason = reports.Any(r => r.Incomplete) ? string.Join(" ", reports.Select(r => r.IncompleteReason).OfType<string>().Distinct(StringComparer.Ordinal)) : null,
+            Untested = reports.Any(r => r.Incomplete) ? reports.Sum(r => r.Untested ?? 0) : null,
+            FlakyTests = reports.Any(r => r.FlakyTests is not null) ? flaky : null,
+        };
+    }
+
+    /// <summary>The highest mutant id in the report; 0 without mutants.</summary>
+    [JsonIgnore]
+    public int HighestId => Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants)).Select(m => m.Id).DefaultIfEmpty().Max();
+
     /// <summary>Writes the report as indented JSON.</summary>
     public Task WriteAsync(Stream stream, CancellationToken cancellationToken) =>
         JsonSerializer.SerializeAsync(stream, this, ReportJsonContext.Default.MutationReport, cancellationToken);

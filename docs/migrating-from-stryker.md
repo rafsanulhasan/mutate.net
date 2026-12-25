@@ -178,7 +178,7 @@ These are dropped, each with a note:
   `provider` settings are dropped.
 - `language-version`, `msbuild-path`, `verbosity`, `log-to-file`: not needed. Use `--verbose` to see each step
   with timings.
-- `solution`: not needed to mutate one project. To mutate every C# project of a solution, as Stryker.NET does with
+- `solution`: not needed to mutate one project. To mutate every C# and F# project of a solution, as Stryker.NET does with
   `--solution` and no project, set `"solution"` in `mutate.json` or pass `--solution`.
 
 ## 6. Differences to expect

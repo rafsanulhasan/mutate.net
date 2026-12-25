@@ -126,6 +126,15 @@ public static class TestProjects
             : throw new InvalidOperationException(CannotRun(testProjectPath, frameworks));
     }
 
+    /// <summary>The target frameworks of a test project, and which of them this machine can run.</summary>
+    public static async Task<TestProjectFrameworks> FrameworksAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    {
+        (IReadOnlyList<string> all, _) = await TargetFrameworks.ReadAsync(Dotnet, testProjectPath, properties, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<Version> runtimes = await TargetFrameworks.RuntimesAsync(Dotnet, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> runnable = TargetFrameworks.Runnable(all, runtimes, OperatingSystem.IsWindows());
+        return new TestProjectFrameworks(all, runnable, [.. runnable.Where(f => TargetFramework.TryParse(f, out TargetFramework? framework) && TargetFrameworks.Installed(framework, runtimes))]);
+    }
+
     private static async Task PublishWasmAsync(string dotnet, string testProjectPath, string targetPath, string? framework, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
     {
         string name = Path.GetFileName(testProjectPath);
@@ -361,3 +370,9 @@ public static class TestProjects
         return (process.ExitCode, output);
     }
 }
+
+/// <summary>The target frameworks of a test project.</summary>
+/// <param name="All">Every one.</param>
+/// <param name="Runnable">Those whose tests this system can run, best first.</param>
+/// <param name="Installed">Those of them whose runtime is there.</param>
+public sealed record TestProjectFrameworks(IReadOnlyList<string> All, IReadOnlyList<string> Runnable, IReadOnlyList<string> Installed);

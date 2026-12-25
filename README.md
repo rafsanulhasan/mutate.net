@@ -260,6 +260,13 @@ cd samples/Bank/csharp
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.BackOffice -t tests/Bank.BackOffice.Tests
 ```
 
+### MAUI, browser WebAssembly and several target frameworks
+
+mutate.net mutates the target framework that your tests load. A MAUI app needs `net11.0` among its frameworks, as for any unit test;
+its shared code is then mutated on Windows and Linux, and code for Windows with tests for the Windows framework. Tests that need an Android, iOS or Mac
+Catalyst device do not run. Test projects for `net11.0-browser` run inside WebAssembly, under Node.js. `--framework net10.0
+--framework net11.0` (or `all`) tests several frameworks in one report. See [docs/platforms.md](docs/platforms.md).
+
 ### Choosing tests
 
 For C# and F#, `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -364,6 +371,20 @@ test, 2.1 s of test time`). `--ignore-static` (`"ignoreStatic": true`) skips the
 does: they become `Ignored` ("static mutant (--ignore-static)") and leave the score. See
 [docs/static-mutants.md](docs/static-mutants.md).
 
+### Several projects and test projects
+
+`--project` and `--test-project` can be repeated and take globs (`"projects"` and `"testProjects"` in `mutate.json`):
+
+```powershell
+dotnet mutate --project src/Orders --project src/Billing                      # their test projects are found
+dotnet mutate --project tests/Shop.Tests                                      # every project this test project references
+dotnet mutate --project src/Orders -t tests/Orders.UnitTests -t tests/Orders.IntegrationTests
+dotnet mutate --project "src/**/*.csproj" --project "!src/Legacy/**" --project web/package.json
+```
+
+Each test project runs once, for all the projects it references, and one report and one score cover everything, in any mix of
+languages. See [docs/several-projects.md](docs/several-projects.md).
+
 ### Solution-wide runs
 
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
@@ -374,7 +395,7 @@ dotnet mutate run --solution app.slnx --project-filter "src/**" --project-filter
 ```
 
 Run from a folder that holds one `.sln` or `.slnx` and no single project, `dotnet mutate` picks the solution by
-itself. Every C# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
+itself. Every C# and F# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
 in `.Tests` or `.Test`) is mutated, and each runs the test projects that reference it, directly or through another project.
 The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
 project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
@@ -433,7 +454,7 @@ which file wins and which files are read. Most settings at once:
   "mutationLevel": null,
   "includeMutators": ["return.*"],
   "msBuildProperties": { "Configuration": "Debug" },
-  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
+  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj", "tests/Integration/**/*.csproj"],
   "concurrency": 4,
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
@@ -1228,7 +1249,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See

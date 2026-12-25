@@ -168,7 +168,7 @@ public static class TargetFrameworks
         [
             .. Ordered(frameworks)
                 .Where(f => CanRun(f.Framework, windows))
-                .OrderByDescending(f => f.Framework.Kind != FrameworkKind.Net || f.Framework.Platform == "browser" || Installed(f.Framework, runtimes))
+                .OrderByDescending(f => Installed(f.Framework, runtimes))
                 .Select(f => f.Name),
         ];
     }
@@ -202,9 +202,16 @@ public static class TargetFrameworks
     /// <summary>True for the name of the property that sets the framework, in any case.</summary>
     public static bool IsProperty(string name) => string.Equals(name, Property, StringComparison.OrdinalIgnoreCase);
 
-    // A program runs on a runtime with its own major version, and its minor version or a later one.
-    private static bool Installed(TargetFramework framework, IReadOnlyList<Version> runtimes) =>
-        runtimes.Any(r => r.Major == framework.Version.Major && r.Minor >= framework.Version.Minor);
+    /// <summary>
+    /// False for a .NET framework whose runtime is not among <paramref name="runtimes"/>. A program runs on a runtime with its own
+    /// major version, and its minor version or a later one.
+    /// </summary>
+    public static bool Installed(TargetFramework framework, IReadOnlyList<Version> runtimes)
+    {
+        ArgumentNullException.ThrowIfNull(framework);
+        return framework.Kind != FrameworkKind.Net || framework.Platform == "browser"
+            || runtimes.Any(r => r.Major == framework.Version.Major && r.Minor >= framework.Version.Minor);
+    }
 
     private static IEnumerable<(string Name, TargetFramework Framework)> Ordered(IReadOnlyList<string> frameworks) =>
         frameworks

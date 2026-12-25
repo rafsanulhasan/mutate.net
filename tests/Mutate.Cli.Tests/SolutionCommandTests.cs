@@ -136,8 +136,8 @@ public sealed class SolutionCommandTests : IDisposable
     [Fact]
     public async Task Verbose_adds_the_paths_the_builds_and_the_phases()
     {
-        _cli.Write("src/Other/Other.fsproj");
-        Solution("src/Shop/Shop.csproj", "src/Bills/Bills.csproj", "src/Other/Other.fsproj", "src/Gone/Gone.csproj", "tests/Shop.Tests/Shop.Tests.csproj");
+        _cli.Write("src/Other/Other.vbproj");
+        Solution("src/Shop/Shop.csproj", "src/Bills/Bills.csproj", "src/Other/Other.vbproj", "src/Gone/Gone.csproj", "tests/Shop.Tests/Shop.Tests.csproj");
         _cli.Module.Build = request => new MutationBuildResult
         {
             ProjectName = "Shop",
@@ -155,7 +155,7 @@ public sealed class SolutionCommandTests : IDisposable
 
         Assert.Equal("warning: Shop: careful\n", error);
         Assert.Equal("""
-              skipped Other.fsproj: only C# projects are mutated
+              skipped Other.vbproj: only C# and F# projects are mutated
             Shop.slnx lists src/Gone/Gone.csproj, which does not exist; skipped.
               skipped Bills.csproj: left out by the project filter
               config: none
@@ -919,7 +919,7 @@ public sealed class SolutionCommandTests : IDisposable
     [Fact]
     public async Task A_test_project_that_fails_offers_no_tests_and_no_static_mutants()
     {
-        var failing = new SolutionRun.IsolatedRunner("A.Tests", new FakeRunner { Coverage = () => new CoverageResult([Test("t", 1) with { Passed = false }], [1]) });
+        var failing = new SolutionRun.IsolatedRunner(new TestBuild("A.Tests"), new FakeRunner { Coverage = () => new CoverageResult([Test("t", 1) with { Passed = false }], [1]) });
 
         CoverageResult coverage = await failing.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 

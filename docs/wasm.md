@@ -92,4 +92,4 @@ C# in a Blazor WebAssembly app is not WebAssembly code:
 - With AOT, all C# is compiled into `dotnet.native.wasm`, but without information that leads back to a C# line, and one publish of a small
   app takes minutes.
 
-Mutate the C# instead: the [Blazor mutators](blazor.md) with bUnit tests cover the components, and `--il` covers the IL.
+Mutate the C# instead: the [Blazor mutators](blazor.md) with bUnit tests cover the components, and `--il` covers the IL. Tests can also run inside WebAssembly: see [platforms.md](platforms.md#tests-that-run-inside-webassembly).

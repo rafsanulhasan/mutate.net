@@ -51,6 +51,9 @@ internal sealed record CliHost
     /// <summary>Builds a test project and returns its assembly.</summary>
     public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Action<string>?, Task<string>> BuildTests { get; init; } = TestProjects.BuildAsync;
 
+    /// <summary>Reads the target frameworks of a test project.</summary>
+    public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<TestProjectFrameworks>> TestFrameworks { get; init; } = TestProjects.FrameworksAsync;
+
     /// <summary>Builds a solution.</summary>
     public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Action<string>?, Task<(int ExitCode, string Output)>> BuildSolution { get; init; } = TestProjects.BuildSolutionAsync;
 

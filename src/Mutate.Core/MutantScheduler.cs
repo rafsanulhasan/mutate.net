@@ -222,6 +222,33 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
 
     /// <summary>True when a budget left mutants untested, so the score covers only part of the code.</summary>
     public bool Incomplete => Untested > 0;
+
+    /// <summary>What several runs, one after another, did together; null when none tested anything.</summary>
+    public static SchedulerResult? Combine(IReadOnlyList<SchedulerResult> results)
+    {
+        ArgumentNullException.ThrowIfNull(results);
+        return results.Count == 0 ? null : new SchedulerResult(
+            results.Sum(r => r.Tests),
+            TimeSpan.FromTicks(results.Sum(r => r.CoverageTime.Ticks)),
+            TimeSpan.FromTicks(results.Sum(r => r.MutantTime.Ticks)),
+            results.Sum(r => r.Tested),
+            results.Sum(r => r.Reused),
+            results.Sum(r => r.OutOfScope))
+        {
+            StaticTested = results.Sum(r => r.StaticTested),
+            StaticTime = TimeSpan.FromTicks(results.Sum(r => r.StaticTime.Ticks)),
+            StaticIgnored = results.Sum(r => r.StaticIgnored),
+            ConfirmedKills = results.Sum(r => r.ConfirmedKills),
+            FlakyTests = [.. results.SelectMany(r => r.FlakyTests).Distinct(StringComparer.Ordinal)],
+            RetestedKills = results.Sum(r => r.RetestedKills),
+            UnconfirmedKills = results.Sum(r => r.UnconfirmedKills),
+            UncheckedKills = results.Sum(r => r.UncheckedKills),
+            ConfirmTime = TimeSpan.FromTicks(results.Sum(r => r.ConfirmTime.Ticks)),
+            Untested = results.Sum(r => r.Untested),
+            IncompleteReason = results.Any(r => r.Incomplete) ? string.Join(" ", results.Select(r => r.IncompleteReason).OfType<string>().Distinct(StringComparer.Ordinal)) : null,
+            Concurrency = results.Max(r => r.Concurrency),
+        };
+    }
 }
 
 /// <summary>Thrown when tests fail with no mutant active: mutation results would mean nothing.</summary>
