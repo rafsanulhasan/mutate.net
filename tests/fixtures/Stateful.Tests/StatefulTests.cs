@@ -14,6 +14,18 @@ public class SwedenTests
     public void Swedish_vat() => Assert.Equal(25, Rates.Vat("SE"));
 }
 
+public class PriceTests
+{
+    [Fact]
+    public void A_pear_costs_400() => Assert.Equal(400, Prices.Of("pear"));
+}
+
+public class SamePriceTests
+{
+    [Fact]
+    public void A_pear_costs_the_same_again() => Assert.Equal(400, Prices.Of("pear"));
+}
+
 public class TicketTests
 {
     // Holds only the first time in a process.
