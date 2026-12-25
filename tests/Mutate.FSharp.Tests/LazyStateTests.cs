@@ -134,6 +134,7 @@ public sealed class LazyStateTests
     [InlineData("lock (if isNull table || b > 3 then table <- load ()\n          gate) (fun () -> ())", "b > 3", true)]
     // The function is given first, or the other one is used.
     [InlineData("Option.defaultWith (fun () ->\n        cached <- Some \"x\"\n        \"y\") cached |> ignore", "Option.defaultWith (fun () ->\n        cached <- Some \"x\"\n        \"y\") cached |> ignore", true)]
+    [InlineData("string (Option.defaultWith (fun () ->\n        cached <- Some \"x\"\n        \"y\") cached) |> ignore", "string (Option.defaultWith (fun () ->\n        cached <- Some \"x\"\n        \"y\") cached) |> ignore", true)]
     [InlineData("cached |> Option.orElseWith (fun () ->\n        cached <- Some \"x\"\n        cached) |> ignore", "cached |> Option.orElseWith (fun () ->\n        cached <- Some \"x\"\n        cached) |> ignore", true)]
     [InlineData("Store.kept |> Option.defaultWith (fun () ->\n        Store.kept <- Some \"x\"\n        \"y\") |> ignore", "Store.kept |> Option.defaultWith (fun () ->\n        Store.kept <- Some \"x\"\n        \"y\") |> ignore", true)]
     [InlineData("cached |> Option.map (fun x ->\n        cached <- Some \"x\"\n        x) |> ignore", "cached |> Option.map (fun x ->\n        cached <- Some \"x\"\n        x) |> ignore", false)]
