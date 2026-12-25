@@ -273,7 +273,7 @@ internal static class TestSuggestions
 
         string root = RepositoryRoot(sourceRoot);
         string sourcePath = Path.GetFullPath(Path.Combine(sourceRoot, file));
-        string[] names = [.. new HashSet<string>(DeclaredNames(ReadOrEmpty(sourcePath)), StringComparer.Ordinal) { stem }];
+        string[] names = [.. new HashSet<string>(DeclaredNames(ReadableFile.Text(sourcePath) ?? ""), StringComparer.Ordinal) { stem }];
         string[] extensions = extension switch
         {
             ".js" or ".mjs" or ".cjs" or ".jsx" or ".ts" or ".mts" or ".cts" or ".tsx" => [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"],
@@ -292,17 +292,7 @@ internal static class TestSuggestions
                 continue;
             }
 
-            string content;
-            try
-            {
-                if (new FileInfo(candidate).Length > 512 * 1024)
-                {
-                    continue;
-                }
-
-                content = File.ReadAllText(candidate);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            if (new FileInfo(candidate) is not { Exists: true, Length: <= 512 * 1024 } || ReadableFile.Text(candidate) is not { } content)
             {
                 continue;
             }
@@ -330,18 +320,6 @@ internal static class TestSuggestions
 
     /// <summary>Type and module names a source file declares (class, struct, record, interface, enum, type, module, object, trait, impl).</summary>
     internal static IEnumerable<string> DeclaredNames(string source) => s_declaration.Matches(source).Select(m => m.Groups[1].Value);
-
-    private static string ReadOrEmpty(string path)
-    {
-        try
-        {
-            return File.ReadAllText(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return "";
-        }
-    }
 
     private static readonly System.Text.RegularExpressions.Regex s_declaration = new(
         @"\b(?:class|struct|record|interface|enum|type|module|object|trait|impl)\s+([A-Z][A-Za-z0-9_]{2,})",

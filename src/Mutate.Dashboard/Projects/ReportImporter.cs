@@ -137,14 +137,11 @@ internal sealed class ReportImporter(IReportStore store, DashboardOptions option
                     continue;
                 }
 
-                try
+                // Else it is shown without its source.
+                if (ReadableFile.Text(path) is { } text)
                 {
-                    files[file.Path] = File.ReadAllText(path);
-                    left -= files[file.Path].Length;
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    // Shown without its source.
+                    files[file.Path] = text;
+                    left -= text.Length;
                 }
             }
         }

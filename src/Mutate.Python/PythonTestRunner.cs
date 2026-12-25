@@ -492,17 +492,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// A hash of a test file's text, so a cached verdict is reused only while the file that declares the test is
     /// unchanged (as for JavaScript); null when it cannot be read, which makes the mutant run again.
     /// </summary>
-    private static string? Fingerprint(string file)
-    {
-        try
-        {
-            return ResultCache.HashText(File.ReadAllText(file));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+    private static string? Fingerprint(string file) => ReadableFile.Text(file) is { } text ? ResultCache.HashText(text) : null;
 
     private static string Tail(string text)
     {

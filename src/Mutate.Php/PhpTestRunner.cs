@@ -344,15 +344,5 @@ public sealed class PhpTestRunner : ITestRunner
 
     private static int Count(JsonElement value) => value.TryGetInt32(out int count) ? count : int.MaxValue;
 
-    private static string? Fingerprint(string file)
-    {
-        try
-        {
-            return ResultCache.HashText(File.ReadAllText(file));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
+    private static string? Fingerprint(string file) => ReadableFile.Text(file) is { } text ? ResultCache.HashText(text) : null;
 }

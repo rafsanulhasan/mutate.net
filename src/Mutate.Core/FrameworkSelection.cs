@@ -75,17 +75,7 @@ public static class TargetFrameworks
 
         return false;
 
-        static bool Names(string file)
-        {
-            try
-            {
-                return File.Exists(file) && XDocument.Load(file).Descendants().Any(e => e.Name.LocalName == ListProperty);
-            }
-            catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-            {
-                return false;
-            }
-        }
+        static bool Names(string file) => ReadableFile.Xml(file)?.Descendants().Any(e => e.Name.LocalName == ListProperty) == true;
     }
 
     /// <summary>

@@ -168,41 +168,24 @@ public static class TestProjects
     /// <summary>The full paths of the projects a project file references, or none when it cannot be read.</summary>
     public static IReadOnlyList<string> References(string projectPath)
     {
-        try
-        {
-            XDocument document = XDocument.Load(projectPath);
-            string directory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
-            return [.. document.Descendants()
-                .Where(e => e.Name.LocalName == "ProjectReference")
-                .Select(e => e.Attribute("Include")?.Value)
-                .OfType<string>()
-                .Select(include => Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar))))];
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        string directory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
+        return [.. (ReadableFile.Xml(projectPath)?.Descendants() ?? [])
+            .Where(e => e.Name.LocalName == "ProjectReference")
+            .Select(e => e.Attribute("Include")?.Value)
+            .OfType<string>()
+            .Select(include => Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar))))];
     }
 
     /// <summary>
     /// True when a project file looks like a test project: IsTestProject is set, or it references a test SDK or framework
     /// package. Stryker.NET is run from the test project's folder, so this tells mutate.net it was started there too.
     /// </summary>
-    public static bool IsTestProject(string projectPath)
-    {
-        try
-        {
-            XDocument document = XDocument.Load(projectPath);
-            return document.Descendants().Any(e =>
+    public static bool IsTestProject(string projectPath) =>
+        ReadableFile.Xml(projectPath)?.Root is { } root
+        && (root.Descendants().Any(e =>
                 (e.Name.LocalName == "IsTestProject" && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase))
                 || (e.Name.LocalName == "PackageReference" && e.Attribute("Include")?.Value is { } package && IsTestPackage(package)))
-                || document.Root?.Attribute("Sdk")?.Value is { } sdk && sdk.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+            || root.Attribute("Sdk")?.Value.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase) == true);
 
     /// <summary>
     /// True when a project in a solution should be treated as a test project and not mutated: it looks like one to
@@ -217,17 +200,9 @@ public static class TestProjects
             return true;
         }
 
-        try
-        {
-            XDocument document = XDocument.Load(projectPath);
-            return document.Descendants().Any(e =>
-                e.Name.LocalName is "IsTestingPlatformApplication" or "EnableMSTestRunner" or "UseMicrosoftTestingPlatformRunner" or "EnableNUnitRunner" or "TestingPlatformDotnetTestSupport"
-                && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return ReadableFile.Xml(projectPath)?.Descendants().Any(e =>
+            e.Name.LocalName is "IsTestingPlatformApplication" or "EnableMSTestRunner" or "UseMicrosoftTestingPlatformRunner" or "EnableNUnitRunner" or "TestingPlatformDotnetTestSupport"
+            && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase)) == true;
     }
 
     /// <summary>

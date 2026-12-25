@@ -92,6 +92,21 @@ checks in tests that were there), so those ran on Linux only.
 What differs between systems is passed in through `src/Mutate.Core/Platform.cs` where possible, so both answers are tested on every
 system. The tests that need the real system are skipped on the others.
 
+## Code that no test reaches
+
+The tests aim at every line, branch and method of `src`. What is left falls into these groups. "Reached" is about the container that
+the figures come from: Linux, .NET 11, run as root.
+
+| Code | Why no test reaches it |
+| --- | --- |
+| `Mutate.Dashboard.Client/Program.cs` | The start of the program in the browser. The browser tests run it, but there it is WebAssembly, and .NET's coverage tools do not count that. |
+| `Mutate.Dashboard/Service/WindowsSignInManager.cs`: the registry and the running programs; `KeyFolder.cs`, `Program.cs` (event log): the Windows side | Runs on Windows only. What decides anything is outside these lines and tested with stand-ins. |
+| `Mutate.Python/PythonTestRunner.cs`: a pipe that breaks with an `IOException`; every `OperatingSystem.IsWindows() ? … : …` | The other side of a choice between systems. |
+| `Mutate.Core/NativeBinaries.cs` and the `UnauthorizedAccessException` side of other `catch … when` filters | Files the user may not open: root may open all. `StrykerImportTests` has such a test, which needs an ordinary user. |
+| `Mutate.JavaScript/TestServerProcess.cs`: a server that ends between the check and the write | A race of microseconds. |
+| The closing brace after an `await foreach` or `await using` that ends only by an exception (`LiveHub`, `ProjectWorker`, `ArchitectureTestRunner`) | The compiler puts a counter there, and the loop ends only when the program is stopped. |
+| Branches without a decision in the source | The compiler makes them: the search tree of a `switch` over strings, the filter of a `catch … when` (one way for each kind of exception), `?.` on something that is never null, and the state machine of an `await`. |
+
 ## Repeat it
 
 From the root of the repository, one project at a time (two runs at once slow each other down until mutants time out):
