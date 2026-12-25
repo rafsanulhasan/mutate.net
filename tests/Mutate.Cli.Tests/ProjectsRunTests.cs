@@ -331,6 +331,22 @@ public sealed class ProjectsRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_dashboard_sees_the_projects_one_after_another()
+    {
+        var dashboard = new FakeDashboard();
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, Http = () => new HttpClient(new NoNetwork()) };
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+        _cli.Write("other/web/package.json", """{ "name": "other" }""");
+
+        (int exit, _, _) = await RunAsync("--project", "web", "--project", "other/web", "--time-budget", "1h", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
+
+        Assert.Equal(CliApp.Success, exit);
+        LiveRunUpdate last = dashboard.Sent.OfType<LiveRunUpdate>().Last();
+        Assert.Equal((4, 4), (last.Done, last.ToTest));
+        Assert.Equal([1, 2, 3, 4], dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).Select(r => r.Id).Order());
+    }
+
+    [Fact]
     public async Task Projects_in_folders_of_one_name_get_folders_of_their_own()
     {
         _cli.Write("other/web/package.json", """{ "name": "other" }""");

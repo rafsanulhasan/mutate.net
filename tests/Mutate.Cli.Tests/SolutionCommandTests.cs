@@ -587,6 +587,22 @@ public sealed class SolutionCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task A_dashboard_sees_the_whole_solution_live()
+    {
+        var dashboard = new FakeDashboard();
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, Http = () => new HttpClient(new NoNetwork()) };
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+
+        (int exit, string output, _) = await RunAsync("--timings", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("build tests", output[output.IndexOf("Phase timings", StringComparison.Ordinal)..], StringComparison.Ordinal);
+        LiveRunUpdate last = dashboard.Sent.OfType<LiveRunUpdate>().Last();
+        Assert.Equal((4, 4, 3, 1), (last.Done, last.ToTest, last.Counts.Killed, last.Counts.Survived));
+        Assert.Equal([1, 2, 3, 4], dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).Select(r => r.Id).Order());
+    }
+
+    [Fact]
     public async Task Since_leaves_out_what_did_not_change()
     {
         (int exit, _, string error) = await RunAsync("--since", "main");
