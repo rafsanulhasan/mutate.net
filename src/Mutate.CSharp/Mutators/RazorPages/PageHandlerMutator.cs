@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using MutateNet.CSharp.Mutators.Strong;
 using MutateNet.Core;
 using MutateNet.CSharp.Mutators.Playwright;
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
@@ -61,17 +62,9 @@ internal sealed class PageHandlerMutator : IMutator
 
     private static ExpressionSyntax? RouteValues(InvocationExpressionSyntax invocation, IMethodSymbol method)
     {
-        for (int i = 0; i < invocation.ArgumentList.Arguments.Count; i++)
-        {
-            ArgumentSyntax argument = invocation.ArgumentList.Arguments[i];
-            string parameter = argument.NameColon?.Name.Identifier.ValueText ?? method.Parameters[i].Name;
-            if (parameter == "routeValues")
-            {
-                return argument.Expression is LiteralExpressionSyntax ? null : argument.Expression;
-            }
-        }
-
-        return null;
+        SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
+        return arguments.Where((_, i) => ArgumentMapping.Parameter(method, arguments, i)?.Name == "routeValues")
+            .Select(a => a.Expression).SingleOrDefault(e => e is not LiteralExpressionSyntax);
     }
 
     private static bool IsPage(INamedTypeSymbol type) =>

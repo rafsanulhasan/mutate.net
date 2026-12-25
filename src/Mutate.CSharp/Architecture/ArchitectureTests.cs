@@ -24,21 +24,10 @@ public sealed class ArchitectureTests
     public bool Contains(string fullyQualifiedName)
     {
         ArgumentNullException.ThrowIfNull(fullyQualifiedName);
-        if (_methods.Contains(Normalize(fullyQualifiedName)))
-        {
-            return true;
-        }
 
         // An F# test can have a ( in its own name, so any of them can start the arguments.
-        for (int arguments = fullyQualifiedName.IndexOf('('); arguments >= 0; arguments = fullyQualifiedName.IndexOf('(', arguments + 1))
-        {
-            if (_methods.Contains(Normalize(fullyQualifiedName[..arguments])))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return Enumerable.Range(1, fullyQualifiedName.Length)
+            .Any(end => (end == fullyQualifiedName.Length || fullyQualifiedName[end] == '(') && _methods.Contains(Normalize(fullyQualifiedName[..end])));
     }
 
     /// <summary>Reads a built test assembly. One that cannot be read has no architecture tests.</summary>
@@ -60,7 +49,7 @@ public sealed class ArchitectureTests
         scope?.Name is { } name && (name.StartsWith("NetArchTest", StringComparison.Ordinal) || name.StartsWith("ArchUnitNET", StringComparison.Ordinal));
 
     // Nested types are Outer/Inner in Cecil, Outer+Inner in reflection.
-    private static string Normalize(string name) => name.Replace('/', '.').Replace('+', '.');
+    private static string Normalize(string name) => string.Join('.', name.Split(['/', '+']));
 
     private static HashSet<string> FindMethods(ModuleDefinition module)
     {
@@ -166,8 +155,8 @@ public sealed class ArchitectureTests
                         if (Definition(call.DeclaringType) is { } owner)
                         {
                             MethodReference element = call.GetElementMethod();
-                            used.UnionWith(owner.Methods.Where(m => m.Name == element.Name && m.Parameters.Count == element.Parameters.Count));
-                            used.UnionWith(owner.Methods.Where(m => m.IsConstructor && m.IsStatic));
+                            used.UnionWith(owner.Methods.Where(m =>
+                                (m.Name == element.Name && m.Parameters.Count == element.Parameters.Count) || (m.IsConstructor && m.IsStatic)));
                         }
 
                         break;

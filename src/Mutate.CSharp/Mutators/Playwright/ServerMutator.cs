@@ -47,8 +47,8 @@ internal sealed class ServerMutator : IMutator
             SimpleNameSyntax simple => simple.Identifier.ValueText,
             _ => null,
         };
-        bool isSuccess = name is not null && s_successes.Contains(name);
-        bool isError = name is not null && s_errors.Contains(name);
+        bool isSuccess = s_successes.Contains(name!);
+        bool isError = s_errors.Contains(name!);
         if ((!isSuccess && !isError && name is not ("NavigateTo" or "Redirect" or "LocalRedirect" or "RequireAuthorization"))
             || model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method)
         {
@@ -118,10 +118,10 @@ internal sealed class ServerMutator : IMutator
         SyntaxNode value = expression;
         while (value.Parent is ParenthesizedExpressionSyntax or SwitchExpressionArmSyntax
             || (value.Parent is ConditionalExpressionSyntax conditional && conditional.Condition != value)
-            || (value.Parent is SwitchExpressionSyntax && value is SwitchExpressionArmSyntax)
+            || value is SwitchExpressionArmSyntax
             || value.Parent is BinaryExpressionSyntax { RawKind: (int)SyntaxKind.CoalesceExpression })
         {
-            value = value.Parent;
+            value = value.Parent!;
         }
 
         if (value.Parent is null || Property.PropertyMutator.Returned(value.Parent, model, cancellationToken) is not { } returned)

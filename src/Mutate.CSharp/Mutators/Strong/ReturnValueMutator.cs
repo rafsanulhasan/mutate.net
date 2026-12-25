@@ -93,11 +93,9 @@ internal sealed class ReturnValueMutator : IMutator
     {
         PropertyDeclarationSyntax or IndexerDeclarationSyntax => true,
         AccessorDeclarationSyntax accessor => accessor.IsKind(SyntaxKind.GetAccessorDeclaration),
-        MethodDeclarationSyntax or LocalFunctionStatementSyntax or OperatorDeclarationSyntax or ConversionOperatorDeclarationSyntax =>
-            model.GetDeclaredSymbol(arrow.Parent, cancellationToken) is IMethodSymbol method && !method.ReturnsVoid && !method.ReturnsByRef
+        _ => model.GetDeclaredSymbol(arrow.Parent!, cancellationToken) is IMethodSymbol method && !method.ReturnsVoid && !method.ReturnsByRef
                 && !method.ReturnsByRefReadonly
                 && !(method.IsAsync && method.ReturnType is INamedTypeSymbol { IsGenericType: false }),
-        _ => false,
     };
 
     /// <summary>
@@ -155,11 +153,10 @@ internal sealed class ReturnValueMutator : IMutator
     private static TypeSyntax TypeName(ITypeSymbol type) => ParseTypeName(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat
         .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier)));
 
-    /// <summary>True for types that cannot be written in source: anonymous types, pointers and anything built from them.</summary>
+    /// <summary>True for types that cannot be written in source: anonymous types and anything built from them.</summary>
     private static bool ContainsUnnamable(ITypeSymbol type) => type switch
     {
         { IsAnonymousType: true } => true,
-        IPointerTypeSymbol or IFunctionPointerTypeSymbol or IDynamicTypeSymbol => true,
         IArrayTypeSymbol array => ContainsUnnamable(array.ElementType),
         INamedTypeSymbol named => named.TypeArguments.Any(ContainsUnnamable),
         _ => false,

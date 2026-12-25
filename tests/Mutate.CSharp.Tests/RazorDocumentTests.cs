@@ -204,4 +204,18 @@ public sealed class RazorDocumentTests
     [Fact]
     public void A_missing_file_has_no_document() =>
         Assert.Null(RazorDocument.Open(Tree("class T;"), Path, _ => null, TestContext.Current.CancellationToken));
+
+    [Theory]
+    [InlineData("<p>a</p>", "__builder.OpenElement(0, \"p\");", "<p@0")]
+    [InlineData("<x.p>a</x.p><p>", "__builder.OpenElement(0, \"p\");", "<p@12")]
+    [InlineData("<p.Row>a</p.Row>", "__builder.OpenComponent<global::App.p.Row>(0);", "")]
+    [InlineData("<Row>a</Row>", "__builder.OpenComponent<global::App.Row>(0);", "")]
+    public void Only_elements_are_elements(string razor, string call, string expected)
+    {
+        SyntaxTree tree = Tree("class T { void M() { " + call + " } }");
+        RazorDocument document = Open(razor, tree);
+
+        string.Join("; ", tree.GetRoot(TestContext.Current.CancellationToken).DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Select(document.Call).Where(c => c.Kind == RenderCallKind.Element).Select(c => $"{document.Text.ToString(c.Span)}@{c.Span.Start}")).ShouldBe(expected);
+    }
 }

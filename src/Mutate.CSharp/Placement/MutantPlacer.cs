@@ -83,7 +83,7 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     /// the reads of static fields in <paramref name="reads"/> as coverage of the fields' mutants.
     /// </summary>
     public static SyntaxNode Place(SyntaxNode root, IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> sites, IReadOnlyDictionary<SyntaxNode, FieldMutants> reads) =>
-        sites.Count + reads.Count == 0 ? root : new MutantPlacer(sites, reads).Visit(root)!;
+        new MutantPlacer(sites, reads).Visit(root)!;
 
     public override SyntaxNode? Visit(SyntaxNode? node)
     {

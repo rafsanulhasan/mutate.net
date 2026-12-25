@@ -26,7 +26,7 @@ internal sealed class OptionalArgumentMutator : IMutator
     {
         ArgumentListSyntax? list = node is InvocationExpressionSyntax call ? call.ArgumentList : ((ObjectCreationExpressionSyntax)node).ArgumentList;
 
-        if (list is not { Arguments.Count: > 0 } || model.GetSymbolInfo(node, cancellationToken).Symbol is not IMethodSymbol method)
+        if (list is null || model.GetSymbolInfo(node, cancellationToken).Symbol is not IMethodSymbol method)
         {
             return;
         }

@@ -41,7 +41,7 @@ internal static class ReactiveTypes
     /// <summary>True when the method belongs to <paramref name="space"/> or a namespace inside it.</summary>
     public static bool IsIn(IMethodSymbol method, string space)
     {
-        string name = method.ContainingNamespace?.ToDisplayString() ?? "";
+        string name = method.ContainingNamespace.ToDisplayString();
         return name == space || (name.StartsWith(space, StringComparison.Ordinal) && name[space.Length] == '.');
     }
 

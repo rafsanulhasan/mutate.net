@@ -138,8 +138,10 @@ public sealed class ReactiveMutantListTests
             public void Later(IDisposable one) { one.DisposeWith(all); }
             public void Fail(IObserver<int> o, Subject<int> s, Exception e) { o.OnError(e); s.OnError(e); }
             public void Arrow(IObserver<int> o, Exception e) => o.OnError(e);
+            public void Own(Sink o, Exception e) { o.OnError(e); }
             public IDisposable Pass(IObserver<int> o) => a.Subscribe(o.OnNext, e => o.OnError(e));
         }
+        public class Sink : IDisposable, IObserver<int> { public void Dispose() { } public void OnNext(int value) { } public void OnError(Exception error) { } public void OnCompleted() { } }
         """,
         """
         rx.drop-error-handler: a.Subscribe(log, e => log(-1)) => a.Subscribe(log)
@@ -149,6 +151,7 @@ public sealed class ReactiveMutantListTests
         rx.leak-subscription: a.Subscribe(log).DisposeWith(all) => a.Subscribe(log)
         rx.error-to-completed: o.OnError(e) => o.OnCompleted()
         rx.error-to-completed: s.OnError(e) => s.OnCompleted()
+        rx.error-to-completed: o.OnError(e) => o.OnCompleted()
         rx.drop-error-handler: a.Subscribe(o.OnNext, e => o.OnError(e)) => a.Subscribe(o.OnNext)
         """);
 
@@ -161,7 +164,11 @@ public sealed class ReactiveMutantListTests
             public System.Collections.Generic.IEnumerable<int> Some() => System.Linq.Enumerable.Where(a, x => x > 0);
             public Query Other() => q.Where(1).Merge(q);
             public void Fail(Exception e) { q.OnError(e); }
+            public IDisposable Listen() => new Bus().Subscribe(1, e => { });
+            public IObservable<int> Mine(IObservable<int> b) => b.Throttle(2).SelectMany(3);
         }
+        public class Bus { public IDisposable Subscribe(int a, Action<Exception> onError) => null!; public IDisposable Subscribe(int a) => null!; }
+        public static class Own { public static IObservable<int> Throttle(this IObservable<int> a, int n) => a; public static IObservable<int> Sample(this IObservable<int> a, int n) => a; public static IObservable<int> SelectMany(this IObservable<int> a, int n) => a; }
         """,
         "");
 
@@ -226,19 +233,25 @@ public sealed class ReactiveMutantListTests
             public interface IReactiveObject;
             public interface IViewFor;
             public interface IReactiveBinding : IDisposable;
+            public class PlainCommand;
             public class ReactiveCommand
             {
+                public static PlainCommand Create(Func<int> execute) => new();
+                public static ReactiveCommand Create(Func<int> execute, IObservable<bool> canExecute) => new();
                 public static ReactiveCommand Create(Action execute, IObservable<bool>? canExecute = null, object? scheduler = null) => new();
                 public static ReactiveCommand CreateFromList(params IObservable<bool>[] canExecute) => new();
             }
             public static class Extensions
             {
                 public static T RaiseAndSetIfChanged<T>(this IReactiveObject o, ref T field, T value, string? name = null) => field = value;
+                public static T RaiseAndSetIfChanged<T>(this IReactiveObject o, T value, string name) => value;
+                public static T RaiseAndSetIfChanged<T>(this IReactiveObject o, T value, ref T field) => field = value;
                 public static IObservable<T> WhenAnyValue<S, T>(this S o, Func<S, T> property) => null!;
                 public static IDisposable SuppressChangeNotifications(this IReactiveObject o) => null!;
                 public static IDisposable DelayChangeNotifications(this IReactiveObject o) => null!;
                 public static IReactiveBinding Bind(this IViewFor view, object? model, Func<int> from, Func<int> to) => null!;
                 public static IReactiveBinding Bind(this IViewFor view, object? model, Func<int> from, Func<int> to, Func<int, int> there, Func<int, int> back) => null!;
+                public static IReactiveBinding Bind(this IViewFor view, object? model, string from, string to) => null!;
                 public static IReactiveBinding OneWayBind(this IViewFor view, object? model, Func<int> from, Func<int> to, Func<int, int>? there = null) => null!;
             }
         }
@@ -253,12 +266,14 @@ public sealed class ReactiveMutantListTests
             private int _count;
             public int Count { get => _count; set => this.RaiseAndSetIfChanged(ref _count, value); }
             public int Set(int value) { this.RaiseAndSetIfChanged(ref _count, value); return this.RaiseAndSetIfChanged(ref _count, value + 1); }
+            public int Unlike(int value) => this.RaiseAndSetIfChanged(value, "Count") + this.RaiseAndSetIfChanged(value, ref _count);
             public IObservable<int> Counts() => this.WhenAnyValue(m => m.Count);
             public void Quiet() { using (this.SuppressChangeNotifications()) using (this.DelayChangeNotifications()) _count = 1; }
             public ReactiveCommand Last(IObservable<bool> can) => ReactiveCommand.Create(() => { }, can);
             public ReactiveCommand Between(IObservable<bool> can, object scheduler) => ReactiveCommand.Create(() => { }, can, scheduler);
             public ReactiveCommand Named(IObservable<bool> can, object scheduler) => ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: can);
             public ReactiveCommand Always() => ReactiveCommand.Create(() => { }, null);
+            public ReactiveCommand Typed(IObservable<bool> can) => ReactiveCommand.Create(() => 1, can);
             public ReactiveCommand Without() => ReactiveCommand.Create(() => { });
             public Func<int> Other(Func<int>[] calls) { calls[0](); return Create(1); }
             private static Func<int> Create(int canExecute) => () => canExecute;
@@ -280,6 +295,7 @@ public sealed class ReactiveMutantListTests
         reactiveui.negate-can-execute: ReactiveCommand.Create(() => { }, can, scheduler) => ReactiveCommand.Create(() => { }, global::System.Reactive.Linq.Observable.Select(can, static can => !can), scheduler)
         reactiveui.drop-can-execute: ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: can) => ReactiveCommand.Create(() => { }, scheduler: scheduler)
         reactiveui.negate-can-execute: ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: can) => ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: global::System.Reactive.Linq.Observable.Select(can, static can => !can))
+        reactiveui.negate-can-execute: ReactiveCommand.Create(() => 1, can) => ReactiveCommand.Create(() => 1, global::System.Reactive.Linq.Observable.Select(can, static can => !can))
         """,
         libraries: [typeof(System.Reactive.Linq.Observable)]);
 
@@ -297,6 +313,7 @@ public sealed class ReactiveMutantListTests
             public void Exact(Action<IReactiveBinding, int> d) { d(this.Bind(model, () => 1, Zero), 2); }
             public IDisposable Returned() => this.Bind(model, () => 1, Zero);
             public IDisposable Kept() { IDisposable one = this.Bind(model, () => 1, Zero); return one; }
+            public void NoOther() { this.Bind(model, "a", "b"); }
             public void NotOurs(Other other) { other.Bind(1, 2, 3); }
         }
         public class Other { public void Bind(int a, int b, int c) { } }
@@ -335,5 +352,34 @@ public sealed class ReactiveMutantListTests
         [],
         """
         rx.take-to-skip: a.Where(x => x != 0).Take(3) => a.Where(x => x != 0).Skip(3)
+        """);
+
+    /// <summary>ReactiveUI's own streams, without System.Reactive.</summary>
+    [Fact]
+    public void ReactiveUI_on_its_own_primitives() => MutantList.Check(
+        ReactiveUI + """
+        namespace ReactiveUI.Primitives.Disposables { public static class Scope { public static IDisposable Empty => null!; } }
+        namespace ReactiveUI.Primitives
+        {
+            public static class LinqExtensions
+            {
+                public static IObservable<T> Take<T>(this IObservable<T> source, int count) => source;
+                public static IObservable<T> Skip<T>(this IObservable<T> source, int count) => source;
+            }
+            public static class Held { public static IDisposable DisposeWith(this IDisposable one, object all) => one; }
+        }
+        public class Model : IReactiveObject
+        {
+            public int Count => 1;
+            public IObservable<int> Counts() => this.WhenAnyValue(m => m.Count);
+            public IDisposable Quiet() => ReactiveUI.Primitives.Held.DisposeWith(this.SuppressChangeNotifications(), 1);
+        }
+        """,
+        ["rx.", "reactiveui."],
+        [],
+        """
+        reactiveui.no-initial-value: this.WhenAnyValue(m => m.Count) => global::ReactiveUI.Primitives.LinqExtensions.Skip(this.WhenAnyValue(m => m.Count), 1)
+        reactiveui.only-initial-value: this.WhenAnyValue(m => m.Count) => global::ReactiveUI.Primitives.LinqExtensions.Take(this.WhenAnyValue(m => m.Count), 1)
+        reactiveui.remove-suppress: this.SuppressChangeNotifications() => global::ReactiveUI.Primitives.Disposables.Scope.Empty
         """);
 }

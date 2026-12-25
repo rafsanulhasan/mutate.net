@@ -106,6 +106,6 @@ internal sealed class PlaywrightApiMutator : IMutator
             output.Add(new(original, replacement.WithoutTrivia(), descriptor.Id, descriptor.Description));
     }
 
-    private static bool IsPlaywright(INamedTypeSymbol? type, string? name = null) =>
-        type is not null && (name is null || type.Name == name) && type.ContainingNamespace.ToDisplayString() == Namespace;
+    private static bool IsPlaywright(INamedTypeSymbol type, string? name = null) =>
+        (name is null || type.Name == name) && type.ContainingNamespace.ToDisplayString() == Namespace;
 }

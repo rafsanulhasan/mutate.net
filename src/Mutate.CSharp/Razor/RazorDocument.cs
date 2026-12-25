@@ -220,7 +220,7 @@ internal sealed partial class RazorDocument
             }
 
             SeparatedSyntaxList<ArgumentSyntax> arguments = invocation.ArgumentList.Arguments;
-            (int Tag, bool IsComponent) element = open.Count > 0 ? open.Peek() : (-1, false);
+            (int Tag, bool IsComponent) element = open.Count > 0 ? open.Peek() : (-1, default);
             switch (access.Name.Identifier.ValueText)
             {
                 case "OpenElement" or "OpenComponent":
@@ -228,13 +228,13 @@ internal sealed partial class RazorDocument
                     string? name = access.Name is GenericNameSyntax { TypeArgumentList.Arguments: [var type] }
                         ? SimpleName(type)
                         : Literal(arguments, 1);
-                    int tag = name is null ? -1 : Find($@"<(?:[\w.]+\.)?{Regex.Escape(name)}(?![\w-])", cursor)?.Start ?? -1;
+                    int tag = name is null ? -1 : Find($@"<{(component ? @"(?:[\w.]+\.)?" : "")}{Regex.Escape(name)}(?![\w-])", cursor)?.Start ?? -1;
                     if (tag >= 0)
                     {
                         cursor = tag + 1;
-                        if (!component && Text[tag + 1] == name![0])
+                        if (!component)
                         {
-                            Add(RenderCallKind.Element, new TextSpan(tag, 1 + name.Length));
+                            Add(RenderCallKind.Element, new TextSpan(tag, 1 + name!.Length));
                         }
                     }
 
@@ -317,9 +317,10 @@ internal sealed partial class RazorDocument
             {
                 string component = OpeningTag().Match(Source, element.Tag).Value;
                 int end = Find($"</{Regex.Escape(component[1..])}>", element.Tag)?.Start ?? Text.Length;
-                TextSpan span = Literal(arguments, 1) is { } fragment && Find($"<{Regex.Escape(fragment)}(?![\\w-])", element.Tag) is { } tag && tag.Start < end
-                    ? tag
-                    : new TextSpan(element.Tag, component.Length);
+                TextSpan span = Literal(arguments, 1) is { } fragment
+                    && new Regex($"<{Regex.Escape(fragment)}(?![\\w-])", RegexOptions.CultureInvariant).Match(Source, element.Tag, end - element.Tag) is { Success: true } tag
+                        ? new TextSpan(tag.Index, tag.Length)
+                        : new TextSpan(element.Tag, component.Length);
                 add(RenderCallKind.ChildContent, span);
             }
 
@@ -401,7 +402,7 @@ internal sealed partial class RazorDocument
     private bool StaysInTag(int tag, int position)
     {
         char quote = '\0';
-        for (int i = tag + 1; i < position; i++)
+        for (int i = tag + 1; i != position; i++)
         {
             char c = Text[i];
             if (quote != '\0')

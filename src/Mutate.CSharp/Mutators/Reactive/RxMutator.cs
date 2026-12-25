@@ -147,5 +147,8 @@ internal sealed class RxMutator : IMutator
         || method.ContainingType.ToDisplayString() == "System.ObservableExtensions";
 
     private static bool IsObserver(INamedTypeSymbol type) =>
-        type.AllInterfaces.Prepend(type).Any(i => i is { Name: "IObserver", Arity: 1, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } });
+        IsObserverInterface(type) || type.AllInterfaces.Any(IsObserverInterface);
+
+    private static bool IsObserverInterface(INamedTypeSymbol type) =>
+        type is { Name: "IObserver", Arity: 1, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
 }

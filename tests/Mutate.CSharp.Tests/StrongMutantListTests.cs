@@ -319,6 +319,7 @@ public sealed class StrongMutantListTests
             public object Boxed(object o) => o;
             public dynamic Dynamic() => dyn;
             public unsafe int* Pointer(int* p) => p;
+            public unsafe int*[] Pointers(int*[] p) => p;
             public ref int ByRef() => ref _n;
             public ref readonly int ByRefReadonly() => ref _n;
             public int Literal() => 5;
@@ -379,6 +380,7 @@ public sealed class StrongMutantListTests
         return.default: next => default(global::C<TItem>? )
         return.default: item => default(TItem? )
         return.default: (_n, s) => default((int _n, string s))
+        return.default: p => default(int*)
         return.empty-collection: new List<int> { } => new global::System.Collections.Generic.List<int>()
         return.empty-collection: new List<int>() { 1 } => new global::System.Collections.Generic.List<int>()
         return.empty-collection: new(list) => new global::System.Collections.Generic.List<int>()

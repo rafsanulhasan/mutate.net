@@ -21,7 +21,7 @@ internal sealed class AlgebraMutator : IMutator
     private static readonly HashSet<string> s_symmetric = new(StringComparer.Ordinal)
     {
         "Min", "Max", "MinMagnitude", "MaxMagnitude", "BigMul", "Equals", "ReferenceEquals", "SequenceEqual", "SetEquals", "Combine", "Swap", "Hypot",
-        "GreatestCommonDivisor", "Gcd", "GCD", "Lcm", "LCM",
+        "GreatestCommonDivisor", "Gcd", "GCD", "Lcm", "LCM", "AreEquivalent",
     };
 
     public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [s_arguments, s_operands, s_compare];

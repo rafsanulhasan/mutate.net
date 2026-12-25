@@ -15,16 +15,16 @@ internal sealed class AssemblyModel
     public ModuleDefinition Module { get; }
 
     /// <summary>The hand-written looking top-level types: no compiler-generated ones.</summary>
-    public IReadOnlyList<TypeDefinition> Types { get; private set; } = [];
+    public IReadOnlyList<TypeDefinition> Types { get; private set; } = null!;
 
     /// <summary>Other projects of the solution whose assembly is in the test output, that neither use this one nor are used by it.</summary>
-    public IReadOnlyList<ModuleDefinition> Siblings { get; private set; } = [];
+    public IReadOnlyList<ModuleDefinition> Siblings { get; private set; } = null!;
 
     /// <summary>Projects of the solution that use this one, directly or not. Test projects are left out.</summary>
-    public IReadOnlyList<ModuleDefinition> Dependents { get; private set; } = [];
+    public IReadOnlyList<ModuleDefinition> Dependents { get; private set; } = null!;
 
     /// <summary>Package assemblies that other projects of the solution use and this one does not.</summary>
-    public IReadOnlyList<ModuleDefinition> Packages { get; private set; } = [];
+    public IReadOnlyList<ModuleDefinition> Packages { get; private set; } = null!;
 
     /// <summary>
     /// Reads the assembly at <paramref name="assemblyPath"/> and those beside it. <paramref name="testApplications"/> are the
