@@ -1909,7 +1909,7 @@ public static class CliApp
             new LiveRunStart(Guid.NewGuid().ToString("N"), target.Project, target.Version, target.Module, Version, startedAt),
             host.LiveConnection(target.BaseUrl, apiKey.Trim(), how),
             message => error.WriteLine($"warning: {message}"),
-            TimeSpan.FromMilliseconds(250));
+            LiveTimes.Default);
     }
 
     /// <summary>

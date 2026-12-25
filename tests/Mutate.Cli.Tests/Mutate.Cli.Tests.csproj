@@ -8,6 +8,8 @@
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <!-- For a small server that SignalRLiveConnection connects to. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="CsCheck" />
     <PackageReference Include="NSubstitute" />
     <PackageReference Include="Shouldly" />
@@ -18,8 +20,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\ShouldSucceed.cs" Link="ShouldSucceed.cs" />
-    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
-    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
   </ItemGroup>
   <ItemGroup>

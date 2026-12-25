@@ -33,6 +33,25 @@ internal sealed class FakeDashboard
 
     public bool Hangs { get; set; }
 
+    /// <summary>Whether the connection is there before anyone asks for it.</summary>
+    public bool IsConnected { set => _connected = value; }
+
+    /// <summary>Waits for something that was sent.</summary>
+    public async Task<object> GetAsync(Func<object, bool> wanted)
+    {
+        for (int i = 0; i < 1000; i++)
+        {
+            if (Sent.FirstOrDefault(wanted) is { } message)
+            {
+                return message;
+            }
+
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        throw new TimeoutException("The dashboard did not get it. It got: " + string.Join('\n', Sent));
+    }
+
     public ILiveConnection Connect(string dashboard, string apiKey, LiveTransport transport)
     {
         Connected = (dashboard, apiKey, transport.ToString());

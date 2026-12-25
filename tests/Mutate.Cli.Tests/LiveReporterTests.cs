@@ -19,8 +19,96 @@ public sealed class LiveReporterTests : IDisposable
 
     public void Dispose() => _cli.Dispose();
 
-    private LiveReporter Reporter() =>
-        new(new LiveRunStart("1", "app", "main", null, "1", DateTimeOffset.UnixEpoch), _dashboard.Connection, _warnings.Enqueue, TimeSpan.Zero);
+    private static readonly TimeSpan s_never = TimeSpan.FromHours(1);
+
+    private LiveReporter Reporter(TimeSpan? interval = null, TimeSpan? retry = null, TimeSpan? lastWords = null) =>
+        new(new LiveRunStart("1", "app", "main", null, "1", DateTimeOffset.UnixEpoch), _dashboard.Connection, _warnings.Enqueue,
+            new LiveTimes(interval ?? TimeSpan.Zero, retry ?? TimeSpan.FromSeconds(5), lastWords ?? TimeSpan.FromSeconds(30)));
+
+    [Fact]
+    public void It_waits_a_quarter_of_a_second_between_updates_and_five_for_a_dashboard_that_is_away() =>
+        LiveTimes.Default.ShouldBe(new LiveTimes(Interval: TimeSpan.FromSeconds(0.25), Retry: TimeSpan.FromSeconds(5), LastWords: TimeSpan.FromSeconds(5)));
+
+    [Fact]
+    public async Task What_it_is_told_reaches_the_dashboard_while_the_run_goes_on()
+    {
+        // Connected already: the run begins with a start all the same.
+        _dashboard.IsConnected = true;
+        LiveReporter reporter = Reporter();
+        (await _dashboard.GetAsync(m => m is LiveRunUpdate)).ShouldBeOfType<LiveRunUpdate>().Phase.ShouldBe("starting");
+
+        reporter.Phase("testing");
+        await _dashboard.GetAsync(m => m is LiveRunUpdate { Phase: "testing" });
+        reporter.Mutants([Mutant(1, MutantStatus.Killed)]);
+        await _dashboard.GetAsync(m => m is LiveRunUpdate { Counts.Killed: 1 });
+        reporter.Report(new SchedulerProgress(1, 1, Mutant(1, MutantStatus.Killed)));
+        await _dashboard.GetAsync(m => m is LiveRunUpdate { Results.Count: 1 });
+        reporter.NextPart(1);
+        reporter.Mutants([Mutant(1, MutantStatus.Survived)]);
+        await _dashboard.GetAsync(m => m is LiveRunUpdate { Counts: { Killed: 1, Survived: 1 } });
+        await Should.NotThrowAsync(() => reporter.EndAsync(2));
+        await Should.NotThrowAsync(() => reporter.DisposeAsync().AsTask());
+
+        Assert.Multiple(
+            () => _dashboard.Sent.First().ShouldBeOfType<LiveRunStart>(),
+            () => _dashboard.Sent.OfType<LiveRunStart>().Count().ShouldBe(1),
+            () => _dashboard.Sent.OfType<LiveRunEnd>().ShouldBe([new LiveRunEnd("1", 2)]),
+            () => _warnings.ShouldBeEmpty());
+        await _dashboard.Connection.DidNotReceive().ConnectAsync(Arg.Any<CancellationToken>());
+        // Once, although it ended the run already.
+        await _dashboard.Connection.Received(1).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task News_wait_for_the_interval_or_the_end_of_the_run()
+    {
+        LiveReporter reporter = Reporter(interval: s_never);
+        await _dashboard.GetAsync(m => m is LiveRunUpdate);
+        reporter.Phase("testing");
+        await Task.Delay(200, TestContext.Current.CancellationToken);
+        int before = _dashboard.Sent.Count;
+
+        await Should.NotThrowAsync(() => reporter.EndAsync(0));
+
+        Assert.Multiple(
+            () => before.ShouldBe(2),
+            () => _dashboard.Sent.OfType<LiveRunUpdate>().Select(u => u.Phase).ShouldBe(["starting", "testing"]),
+            () => _dashboard.Sent.Last().ShouldBe(new LiveRunEnd("1", 0)));
+        await _dashboard.Connection.Received(1).ConnectAsync(Arg.Any<CancellationToken>());
+    }
+
+    /// <summary>Also a call that was cancelled, such as one that took too long.</summary>
+    [Fact]
+    public async Task It_tries_again_after_a_while_and_warns_once()
+    {
+        _dashboard.Fail = n => n < 3 ? new OperationCanceledException("late") : null;
+        LiveReporter reporter = Reporter(retry: TimeSpan.FromMilliseconds(100));
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        await _dashboard.GetAsync(m => m is LiveRunUpdate);
+        TimeSpan elapsed = System.Diagnostics.Stopwatch.GetElapsedTime(start);
+        await Should.NotThrowAsync(() => reporter.EndAsync(0));
+
+        Assert.Multiple(
+            () => elapsed.ShouldBeGreaterThan(TimeSpan.FromMilliseconds(250)),
+            () => _warnings.ShouldHaveSingleItem().ShouldBe("the dashboard does not get live results, trying again every 0 seconds: late"));
+        await _dashboard.Connection.Received(4).ConnectAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task At_the_end_it_tries_once_more_only()
+    {
+        _dashboard.Fail = _ => new IOException("away");
+        LiveReporter reporter = Reporter(retry: s_never);
+        await _dashboard.Failed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
+        await Should.NotThrowAsync(() => reporter.EndAsync(0).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+
+        Assert.Multiple(
+            () => _warnings.ShouldHaveSingleItem().ShouldBe("the dashboard does not get live results, trying again every 3600 seconds: away"),
+            () => _dashboard.Sent.ShouldBeEmpty());
+        await _dashboard.Connection.Received(2).ConnectAsync(Arg.Any<CancellationToken>());
+    }
 
     [Fact]
     public async Task It_says_what_happens_and_leaves_nothing_out()
@@ -42,7 +130,7 @@ public sealed class LiveReporterTests : IDisposable
             () => _dashboard.Sent.Last().ShouldBe(new LiveRunEnd("1", 3)),
             () => updates.SelectMany(u => u.Results).Select(r => r.Id).ShouldBe(Enumerable.Range(1, 250)),
             () => updates.ShouldAllBe(u => u.Results.Count <= LiveRun.MaxResults),
-            () => (updates[^1].Done, updates[^1].ToTest, updates[^1].Counts.Killed, updates[^1].Counts.Survived, updates[^1].Phase.Length).ShouldBe((250, 250, 200, 50, 301)),
+            () => (updates[^1].Done, updates[^1].ToTest, updates[^1].Counts.Killed, updates[^1].Counts.Survived, updates[^1].Phase).ShouldBe((250, 250, 200, 50, new string('x', 300) + "…")),
             () => _warnings.ShouldBeEmpty());
         await _dashboard.Connection.Received(1).DisposeAsync();
     }
@@ -97,10 +185,15 @@ public sealed class LiveReporterTests : IDisposable
     public async Task A_dashboard_that_hangs_holds_the_run_up_for_seconds_only()
     {
         _dashboard.Hangs = true;
-        LiveReporter reporter = Reporter();
-        reporter.Phase("testing");
+        LiveReporter reporter = Reporter(lastWords: TimeSpan.FromSeconds(0.2));
+        await Task.Delay(100, TestContext.Current.CancellationToken);
+
         await Should.NotThrowAsync(() => reporter.EndAsync(0).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
-        _dashboard.Sent.ShouldBeEmpty();
+
+        Assert.Multiple(
+            () => _dashboard.Sent.ShouldBeEmpty(),
+            () => _warnings.ShouldBeEmpty());
+        await _dashboard.Connection.Received(1).DisposeAsync();
     }
 
     [Theory]
