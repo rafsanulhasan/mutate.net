@@ -72,6 +72,76 @@ public sealed class PlaywrightMutantListTests
         playwright.api.skip-action: row.ClickAsync() => global::System.Threading.Tasks.Task.CompletedTask
         """);
 
+    private static string[] Mutants(string source) =>
+        [.. MutantList.Of(TestCompiler.Mutate(TestCompiler.Compile(source), new CSharpMutationOptions { Filter = new() { IncludeMutators = ["playwright.*"] } }), "playwright.")];
+
+    [Theory]
+    [InlineData("BlurAsync")]
+    [InlineData("CheckAsync")]
+    [InlineData("ClearAsync")]
+    [InlineData("ClickAsync")]
+    [InlineData("DblClickAsync")]
+    [InlineData("DispatchEventAsync")]
+    [InlineData("DownAsync")]
+    [InlineData("DragAndDropAsync")]
+    [InlineData("DragToAsync")]
+    [InlineData("FillAsync")]
+    [InlineData("FocusAsync")]
+    [InlineData("HoverAsync")]
+    [InlineData("InsertTextAsync")]
+    [InlineData("MoveAsync")]
+    [InlineData("PressAsync")]
+    [InlineData("PressSequentiallyAsync")]
+    [InlineData("ScrollIntoViewIfNeededAsync")]
+    [InlineData("SelectTextAsync")]
+    [InlineData("SetCheckedAsync")]
+    [InlineData("SetInputFilesAsync")]
+    [InlineData("TapAsync")]
+    [InlineData("TypeAsync")]
+    [InlineData("UncheckAsync")]
+    [InlineData("UpAsync")]
+    [InlineData("WheelAsync")]
+    public void Every_action_is_skipped_when_its_task_is_passed_on(string action)
+    {
+        string Source(string result, string @namespace) =>
+            $"namespace {@namespace} {{ public interface IPage {{ System.Threading.Tasks.{result} {action}(); }} }} class T(global::{@namespace}.IPage p) {{ System.Threading.Tasks.Task M() => p.{action}(); }}";
+        string expected = $"playwright.api.skip-action: p.{action}() => global::System.Threading.Tasks.Task.CompletedTask";
+
+        Assert.Multiple(
+            () => Mutants(Source("Task", "Microsoft.Playwright")).ShouldContain(expected),
+            () => Mutants(Source("Task<int>", "Microsoft.Playwright")).ShouldNotContain(expected),
+            () => Mutants(Source("Task", "Other")).ShouldBeEmpty());
+    }
+
+    /// <summary>Methods and properties of Playwright that have the name of something they are not.</summary>
+    [Fact]
+    public void Look_alikes_of_Playwright() => MutantList.Check(
+        """
+        using System.Threading.Tasks;
+        using Microsoft.Playwright;
+        namespace Microsoft.Playwright
+        {
+            public interface IPages { int First { get; } Task ToFrontAsync(); Task CheckAsync(int times); Task UncheckAsync(int times); Task IsHiddenAsync(); Task IsVisibleAsync(); }
+            public interface IPageAssertions { IPageAssertions Not { get; } Task ToBe(); Task OrBeAsync(); }
+        }
+        class T(IPages pages, IPageAssertions assertions)
+        {
+            int First() => pages.First;
+            Task Front() => pages.ToFrontAsync();
+            Task Named() => assertions.ToBe();
+            Task Or() => assertions.OrBeAsync();
+            Task Times() => pages.CheckAsync(2);
+            Task State() => pages.IsHiddenAsync();
+        }
+        """,
+        ["playwright."],
+        ["playwright.*"],
+        """
+        playwright.api.opposite-action: pages.CheckAsync(2) => pages.UncheckAsync(2)
+        playwright.api.skip-action: pages.CheckAsync(2) => global::System.Threading.Tasks.Task.CompletedTask
+        playwright.api.opposite-state: pages.IsHiddenAsync() => pages.IsVisibleAsync()
+        """);
+
     private const string AspNet = """
         namespace Microsoft.AspNetCore.Http
         {
@@ -166,6 +236,67 @@ public sealed class PlaywrightMutantListTests
         playwright.server.allow-anonymous: endpoint.WithName("x").RequireAuthorization() => endpoint.WithName("x")
         playwright.server.allow-anonymous: endpoint.RequireAuthorization() => endpoint
         """);
+
+    /// <summary>Every answer by its name, from minimal APIs and from each class of MVC that has it.</summary>
+    [Theory]
+    [InlineData("Accepted", true)]
+    [InlineData("Content", true)]
+    [InlineData("Created", true)]
+    [InlineData("File", true)]
+    [InlineData("Json", true)]
+    [InlineData("NoContent", true)]
+    [InlineData("Ok", true)]
+    [InlineData("Page", true)]
+    [InlineData("PartialView", true)]
+    [InlineData("Stream", true)]
+    [InlineData("Text", true)]
+    [InlineData("View", true)]
+    [InlineData("BadRequest", false)]
+    [InlineData("Conflict", false)]
+    [InlineData("Forbid", false)]
+    [InlineData("InternalServerError", false)]
+    [InlineData("NotFound", false)]
+    [InlineData("Problem", false)]
+    [InlineData("Unauthorized", false)]
+    [InlineData("UnprocessableEntity", false)]
+    [InlineData("ValidationProblem", false)]
+    [InlineData("StatusCode", null)]
+    public void Every_answer(string name, bool? success)
+    {
+        const string http = "Microsoft.AspNetCore.Http", mvc = "Microsoft.AspNetCore.Mvc", pages = mvc + ".RazorPages";
+        string Minimal(string @namespace, string type) =>
+            $"namespace Microsoft.AspNetCore.Http {{ public interface IResult; }} namespace {@namespace} {{ public static class {type} {{ public static {http}.IResult {name}() => null!; }} }} "
+            + $"class T {{ {http}.IResult M() => global::{@namespace}.{type}.{name}(); }}";
+        string Mvc(string @namespace, string type) =>
+            $"namespace {mvc} {{ public interface IActionResult; public class ActionResult : IActionResult; }} namespace {@namespace} {{ public class {type} {{ protected {mvc}.ActionResult {name}() => new(); }} }} "
+            + $"class T : global::{@namespace}.{type} {{ {mvc}.IActionResult M() => {name}(); }}";
+        string id = success == true ? "playwright.server.fail-response: " : "playwright.server.hide-error: ";
+        bool Found(string source) => Mutants(source).Any(m => m.StartsWith(id, StringComparison.Ordinal));
+
+        Assert.Multiple(
+            () => Found(Minimal(http, "Results")).ShouldBe(success is not null),
+            () => Found(Mvc(mvc, "ControllerBase")).ShouldBe(success is not null),
+            () => Found(Mvc(mvc, "Controller")).ShouldBe(success is not null),
+            () => Found(Mvc(pages, "PageModel")).ShouldBe(success is not null),
+            () => Found(Mvc(pages, "PageBase")).ShouldBe(success is not null),
+            () => Found(Minimal(http, "Others")).ShouldBeFalse(),
+            () => Found(Minimal("Others", "Results")).ShouldBeFalse(),
+            () => Found(Mvc(mvc, "PageModel")).ShouldBeFalse(),
+            () => Found(Mvc("Others", "PageModel")).ShouldBeFalse());
+    }
+
+    /// <summary>What decides which answer it is, is not an answer.</summary>
+    [Fact]
+    public void What_a_switch_looks_at_is_not_an_answer() => MutantList.Check(
+        AspNet + "\n" + """
+        public class Orders : Microsoft.AspNetCore.Mvc.Controller
+        {
+            public Microsoft.AspNetCore.Mvc.IActionResult Get() => View() switch { { } view => view, _ => NotFound() };
+        }
+        """,
+        ["playwright."],
+        ["playwright.*"],
+        "playwright.server.hide-error: NotFound() => (global::Microsoft.AspNetCore.Mvc.ActionResult)new global::Microsoft.AspNetCore.Mvc.StatusCodeResult(200)");
 
     [Fact]
     public void Server_and_page_mutators_wait_for_Playwright_tests() => MutantList.Check(
