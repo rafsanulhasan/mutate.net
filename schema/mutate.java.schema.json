@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.java.schema.json",
+  "title": "mutate.java.json",
+  "description": "The settings of mutate.net for Java. They win over those of a mutate.json beside this file, and command-line options over them.",
+  "allowTrailingCommas": true,
+  "allowComments": true,
+  "allOf": [
+    {
+      "$ref": "mutate.schema.json#/definitions/java"
+    }
+  ]
+}
