@@ -8,6 +8,7 @@
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\ShouldSucceed.cs" Link="ShouldSucceed.cs" />
     <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
   </ItemGroup>
   <ItemGroup>

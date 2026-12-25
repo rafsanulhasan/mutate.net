@@ -166,6 +166,7 @@ public sealed class CppTestRunnerTests : IDisposable
         Assert.Equal((MutantStatus.Timeout, null, TimeSpan.FromSeconds(0.3)), (late.Status, late.KillingTestId, late.Duration));
         Assert.Equal((MutantStatus.Timeout, null, TimeSpan.Zero), (none.Status, none.KillingTestId, none.Duration));
         Assert.Equal(before, _program.Starts.Count);
+        runner.ProcessesStarted.ShouldBe(3);
     }
 
     [Fact]
@@ -192,6 +193,125 @@ public sealed class CppTestRunnerTests : IDisposable
         _program.Answer(new FakeAnswer { ExitCode = 1 });
         Assert.Null((await RunAsync(runner, ["all > Money.Adds", "all > Money.Sums"])).KillingTestId);
     }
+
+    [Theory]
+    [InlineData("a test that failed before one that passed", "[ RUN      ] S.A\n[  FAILED  ] S.A (0 ms)\n[ RUN      ] S.B\n[       OK ] S.B (0 ms)\n", "all > S.A")]
+    [InlineData("a crash after a failure", "[ RUN      ] S.A\n[  FAILED  ] S.A (0 ms)\n[ RUN      ] S.B\n", "all > S.B")]
+    [InlineData("a test nobody asked for", "[ RUN      ] S.C\n", null)]
+    public async Task The_last_test_that_began_and_did_not_pass_is_the_killer(string what, string output, string? killer)
+    {
+        _program.Answer(Lists("S.\n  A\n  B\n"), new FakeAnswer());
+        (CppTestRunner runner, _) = await CoverAsync(Google("all"));
+        _program.Answer(new FakeAnswer { ExitCode = 1, Output = output });
+
+        MutantRunResult result = await ShouldSucceed.NotThrowAsync(() => RunAsync(runner, ["all > S.A", "all > S.B"]));
+
+        (result.Status, result.KillingTestId).ShouldBe((MutantStatus.Killed, killer), what);
+    }
+
+    [Fact]
+    public async Task What_the_first_tests_took_is_taken_from_the_limit()
+    {
+        (CppTestRunner runner, _) = await CoverAsync(Plain("one", "one"), Plain("two", "two"));
+        _program.Answer(new FakeAnswer { WhenArgument = "one", DelayMilliseconds = 3_000 }, new FakeAnswer { DelayMilliseconds = 9_000 });
+
+        MutantRunResult result = await ShouldSucceed.NotThrowAsync(() => RunAsync(runner, ["one", "two"], TimeSpan.FromSeconds(9)));
+
+        result.Status.ShouldBe(MutantStatus.Timeout);
+    }
+
+    [Fact]
+    public async Task Each_program_says_for_itself_whether_its_tests_run_together()
+    {
+        _program.Answer(Lists("S.\n  A\n  B\n"), new FakeAnswer());
+        (CppTestRunner runner, _) = await CoverAsync(Google("first", arguments: "-1"), Google("second", arguments: "-2"));
+        int before = _program.Calls.Count;
+
+        await Should.NotThrowAsync(() => RunAsync(runner, ["first > S.A", "first > S.B", "second > S.A", "second > S.B"]));
+
+        _program.Calls.Skip(before).Select(c => string.Join(' ', c.Arguments)).ShouldBe(["-1 --gtest_fail_fast --gtest_filter=S.A:S.B", "-2 --gtest_fail_fast --gtest_filter=S.A:S.B"]);
+    }
+
+    [Fact]
+    public async Task Tests_with_other_variables_run_in_a_process_of_their_own()
+    {
+        _program.Answer(new FakeAnswer());
+        CTest With(string name, string value) => Google(name, arguments: "--gtest_filter=" + name) with { Environment = new Dictionary<string, string?> { ["A"] = value } };
+        (CppTestRunner runner, _) = await CoverAsync(With("S.A", "1"), With("S.B", "2"));
+        int before = _program.Calls.Count;
+
+        await Should.NotThrowAsync(() => RunAsync(runner, ["S.A", "S.B"]));
+
+        _program.Calls.Skip(before).Select(c => c.Variables["A"]).ShouldBe(["1", "2"]);
+    }
+
+    [Fact]
+    public async Task The_last_filter_counts_as_in_GoogleTest()
+    {
+        _program.Answer(new FakeAnswer());
+
+        (_, CoverageResult coverage) = await CoverAsync(Google("twice", arguments: ["--gtest_filter=S.A", "--gtest_filter=S.B"]));
+
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.TestId).ShouldBe(["twice > S.B"]),
+            () => _program.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["--gtest_filter=S.B"]));
+    }
+
+    private async Task<string[]> OnceAsync(params CTest[] tests)
+    {
+        var runner = new CppTestRunner(Options(tests));
+        await Should.NotThrowAsync(() => runner.RunOnceAsync(TestContext.Current.CancellationToken));
+        return [.. _program.Calls.Select(c => string.Join(' ', c.Arguments)).Where(a => a != "--gtest_list_tests")];
+    }
+
+    [Fact]
+    public async Task Without_mutants_every_program_runs_once() =>
+        (await OnceAsync(Plain("one", "one"), Plain("two", "two"))).ShouldBe(["one", "two"]);
+
+    [Theory]
+    [InlineData("S.\n  A\n  B\n", 1, "--gtest_filter=S.A:S.B")]
+    [InlineData("S.\n  A\n  B\n", 139, "--gtest_filter=S.A:S.B | --gtest_filter=S.A | --gtest_filter=S.B")]
+    [InlineData("S.\n  A\n", 139, "--gtest_filter=S.A")]
+    public async Task Only_after_a_crash_the_tests_run_one_by_one(string list, int exitCode, string expected)
+    {
+        _program.Answer(Lists(list), new FakeAnswer { ExitCode = exitCode });
+
+        string.Join(" | ", await OnceAsync(Google("all"))).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task A_program_that_cannot_start_fails_the_run()
+    {
+        var runner = new CppTestRunner(Options([new CTest { Name = "gone", Command = [Path.Combine(_root, "gone")], Directory = _root }]));
+
+        await Should.ThrowAsync<InvalidOperationException>(() => runner.RunOnceAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("gtest_list_tests", "gtest")]
+    [InlineData("list_tests GTEST_", "gtest")]
+    [InlineData("GTEST_ list_tests", "gtest")]
+    [InlineData("fail_fast gtest_list_tests", "gtest-fast")]
+    [InlineData("fail_fast", "")]
+    [InlineData(null, "")]
+    public void The_kind_of_a_program_is_read_from_its_bytes(string? words, string expected)
+    {
+        string program = Path.Combine(_root, "bytes");
+        if (words is not null)
+        {
+            File.WriteAllText(program, words);
+        }
+
+        CppTestRunner.GoogleTestKind(program).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("S.\n  A\n  B  # GetParam() = 1\nT/0.  # TypeParam = int\n  C\n", "S.A S.B T/0.C")]
+    [InlineData("  X\nS.\n  A\n", "S.A")]
+    [InlineData("Running main() from gtest_main.cc\n  X\nword\n  Y\nTwo words.\n  Z\nS.\n  A\n", "S.A")]
+    [InlineData("S.\n  DISABLED_A\n  B\n", "S.B")]
+    public void A_list_of_tests_is_read(string output, string expected) =>
+        string.Join(' ', CppTestRunner.ReadTestList(output)).ShouldBe(expected);
 
     [Theory]
     [InlineData("gtest_list_tests", false, "--gtest_filter=S.A:S.B")]
@@ -288,7 +408,8 @@ public sealed class CppTestRunnerTests : IDisposable
     [Fact]
     public async Task Long_filters_are_split_over_processes()
     {
-        string[] names = [.. Enumerable.Range(0, 3).Select(i => new string((char)('a' + i), 9_990))];
+        // Two of them, with the suite's name, are as long as a filter may be.
+        string[] names = [.. Enumerable.Range(0, 3).Select(i => new string((char)('a' + i), 9_998))];
         _program.Answer(Lists("S.\n" + string.Concat(names.Select(n => $"  {n}\n"))), new FakeAnswer());
         (CppTestRunner runner, CoverageResult coverage) = await CoverAsync(Google("all"));
         int before = _program.Calls.Count;
@@ -302,12 +423,24 @@ public sealed class CppTestRunnerTests : IDisposable
     [Theory]
     [InlineData("Category=slow", "one")]
     [InlineData("FullyQualifiedName=two", "two")]
+    [InlineData("Name=two", "two")]
     public async Task A_filter_selects_tests(string filter, string expected)
     {
         await using var runner = new CppTestRunner(Options([Plain("one") with { Labels = ["slow"] }, Plain("two")], filter));
 
         Assert.Equal([expected], (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests.Select(t => t.TestId));
         Assert.Single(_program.Calls);
+    }
+
+    [Fact]
+    public async Task A_GoogleTest_test_is_selected_by_its_own_name()
+    {
+        _program.Answer(Lists("S.\n  A\n  B\n"), new FakeAnswer());
+        await using var runner = new CppTestRunner(Options([Google("all")], "FullyQualifiedName=S.B"));
+
+        CoverageResult coverage = await ShouldSucceed.NotThrowAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+
+        coverage.Tests.Select(t => t.TestId).ShouldBe(["all > S.B"]);
     }
 
     [Fact]

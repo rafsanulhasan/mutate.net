@@ -17,6 +17,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\ShouldSucceed.cs" Link="ShouldSucceed.cs" />
     <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
     <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />

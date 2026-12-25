@@ -176,7 +176,8 @@ public sealed partial class CppTestRunner : ITestRunner
             return [new TestProgram(test, null, null)];
         }
 
-        string? given = test.Command.FirstOrDefault(a => a.StartsWith(FilterArgument, StringComparison.Ordinal))?[FilterArgument.Length..];
+        // GoogleTest takes the last filter it is given.
+        string? given = test.Command.LastOrDefault(a => a.StartsWith(FilterArgument, StringComparison.Ordinal))?[FilterArgument.Length..];
         CTest plain = test with { Command = [.. test.Command.Where(a => !a.StartsWith(FilterArgument, StringComparison.Ordinal))] };
         string group = string.Join('\0', [.. plain.Command, plain.Directory, .. plain.Environment.Select(e => $"{e.Key}={e.Value}")]);
         if (given is not null && !given.AsSpan().ContainsAny("*?:-"))
@@ -191,7 +192,7 @@ public sealed partial class CppTestRunner : ITestRunner
     }
 
     /// <summary><c>gtest</c> for a GoogleTest program, <c>gtest-fast</c> when it can stop at the first failure, else empty.</summary>
-    private static string GoogleTestKind(string program)
+    internal static string GoogleTestKind(string program)
     {
         if (!File.Exists(program))
         {

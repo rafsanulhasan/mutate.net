@@ -14,6 +14,7 @@ if (args is ["fake-child"])
 string folder = AppContext.BaseDirectory;
 var call = new FakeCall
 {
+    Program = Path.GetFileNameWithoutExtension(Environment.ProcessPath) ?? "",
     Arguments = args,
     Directory = Environment.CurrentDirectory,
     Started = DateTime.UtcNow,

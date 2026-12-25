@@ -80,6 +80,9 @@ public sealed class FakeReply
 /// <summary>One start of a fake program.</summary>
 public sealed class FakeCall
 {
+    /// <summary>The name it was started by, to tell the tools of <see cref="FakeCommand.Tools"/> apart.</summary>
+    public string Program { get; set; } = "";
+
     public string[] Arguments { get; set; } = [];
 
     public string Directory { get; set; } = "";

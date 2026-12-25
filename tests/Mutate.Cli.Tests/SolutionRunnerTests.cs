@@ -25,7 +25,7 @@ public sealed class SolutionRunnerTests
         await using var composite = new CompositeTestRunner([runner]);
         await runner.RunCoveragePassAsync(Token);
 
-        IReadOnlyCollection<int> doubtful = await Should.NotThrowAsync(() => composite.FindDoubtfulVerdictsAsync(Token));
+        IReadOnlyCollection<int> doubtful = await ShouldSucceed.NotThrowAsync(() => composite.FindDoubtfulVerdictsAsync(Token));
 
         doubtful.ShouldBe([3, 7]);
     }
@@ -50,7 +50,7 @@ public sealed class SolutionRunnerTests
         await using SolutionRun.IsolatedRunner runner = Runner();
         _tests.RunCoveragePassAsync(Token).Returns<CoverageResult>(_ => throw new IOException("the pipe is broken"));
 
-        CoverageResult coverage = await Should.NotThrowAsync(() => runner.RunCoveragePassAsync(Token));
+        CoverageResult coverage = await ShouldSucceed.NotThrowAsync(() => runner.RunCoveragePassAsync(Token));
 
         Assert.Multiple(
             () => runner.Failure.ShouldBe("the pipe is broken"),
@@ -70,15 +70,15 @@ public sealed class SolutionRunnerTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData(5L)]
-    public async Task Mutants_go_to_the_test_project_with_and_without_a_hit_limit(long? hitLimit)
+    [InlineData(5)]
+    public async Task Mutants_go_to_the_test_project_with_and_without_a_hit_limit(int? hitLimit)
     {
         await using SolutionRun.IsolatedRunner runner = Runner();
         string[] tests = ["t"];
         _tests.RunMutantAsync(1, tests, s_timeout, false, Token).Returns(new MutantRunResult(MutantStatus.Killed, "without", TimeSpan.Zero));
         _tests.RunMutantAsync(1, tests, s_timeout, false, 5, Token).Returns(new MutantRunResult(MutantStatus.Killed, "with", TimeSpan.Zero));
 
-        MutantRunResult result = await Should.NotThrowAsync(() => hitLimit is { } limit
+        MutantRunResult result = await ShouldSucceed.NotThrowAsync(() => hitLimit is { } limit
             ? runner.RunMutantAsync(1, tests, s_timeout, freshHost: false, limit, Token)
             : runner.RunMutantAsync(1, tests, s_timeout, freshHost: false, Token));
 

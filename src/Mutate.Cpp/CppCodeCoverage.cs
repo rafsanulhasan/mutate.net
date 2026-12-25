@@ -147,7 +147,7 @@ public static partial class CppCodeCoverage
         // gcov reads only the files of its own version: g++-13 has gcov-13 next to it.
         string major = (await AskAsync("-dumpversion").ConfigureAwait(false) ?? "").Split('.')[0];
         Match name = GccName().Match(Path.GetFileNameWithoutExtension(compiler) is { } plain && OperatingSystem.IsWindows() ? plain : Path.GetFileName(compiler));
-        string prefix = name.Success ? name.Groups["prefix"].Value : "";
+        string prefix = name.Groups["prefix"].Value;
         string folder = Path.GetDirectoryName(compiler)!;
         return new[] { $"{prefix}gcov-{major}", $"{prefix}gcov", $"gcov-{major}", "gcov" }
             .Select(n => Path.Combine(folder, Platform.Executable(n, OperatingSystem.IsWindows())))
@@ -179,7 +179,6 @@ public static partial class CppCodeCoverage
         {
             if (Function().Match(line) is { Success: true } function)
             {
-                Close();
                 if (!function.Groups["name"].Value.StartsWith("_GLOBAL_", StringComparison.Ordinal) && !function.Groups["name"].Value.Contains("__static_initialization_and_destruction", StringComparison.Ordinal))
                 {
                     functions.Add(function.Groups["count"].Value != "0");
@@ -200,21 +199,18 @@ public static partial class CppCodeCoverage
                         string path = Path.GetRelativePath(sandbox, Path.GetFullPath(code.Groups["text"].Value["Source:".Length..], build)).Replace('\\', '/');
                         file = files.Contains(path) ? path : null;
                     }
-
-                    functions.Clear();
-                    continue;
                 }
-
-                string count = code.Groups["count"].Value;
-                // Before the brace that ends a block, exceptions destroy its variables; nobody wrote that.
-                bool cleanup = count == "=====" && code.Groups["text"].Value.Trim() == "}";
-                if (file is not null && count != "-" && !cleanup)
+                else if (file is not null)
                 {
-                    coverage.AddLine(file, number, char.IsAsciiDigit(count[0]) && count.TrimEnd('*') != "0");
-                }
+                    string count = code.Groups["count"].Value;
+                    // Before the brace that ends a block, exceptions destroy its variables; nobody wrote that.
+                    bool cleanup = count == "=====" && code.Groups["text"].Value.Trim() == "}";
+                    if (count != "-" && !cleanup)
+                    {
+                        // gcov writes ##### for a line that never ran.
+                        coverage.AddLine(file, number, char.IsAsciiDigit(count[0]));
+                    }
 
-                if (file is not null)
-                {
                     foreach (bool ran in functions)
                     {
                         coverage.AddMethod(file, number.ToString(CultureInfo.InvariantCulture), ran);

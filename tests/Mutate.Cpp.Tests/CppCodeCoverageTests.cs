@@ -73,6 +73,7 @@ public sealed class CppCodeCoverageTests : IDisposable
     [Theory]
     [InlineData("MSVC", "/vs/cl.exe", CppCodeCoverage.NoCounters)]
     [InlineData("Clang", "/llvm/clang-cl.exe", "Coverage is measured with GCC and Clang, and this project is built with clang-cl.exe.")]
+    [InlineData("Clang", "/llvm/x64-clang-cl.exe", "Coverage is measured with GCC and Clang, and this project is built with x64-clang-cl.exe.")]
     [InlineData("Intel", "/intel/icc", "Coverage is measured with GCC and Clang, and this project is built with icc.")]
     public async Task Other_compilers_have_no_figures(string id, string path, string note)
     {
@@ -123,7 +124,8 @@ public sealed class CppCodeCoverageTests : IDisposable
     [Fact]
     public async Task Libraries_of_the_first_build_are_used_again()
     {
-        string library = Path.Combine(Output, "cpp", "build", "_deps", "json-src");
+        string library = Path.Combine(Output, "cpp", "build", "_deps", "json-src"), second = Path.Combine(Path.GetDirectoryName(library)!, "zip-src");
+        Directory.CreateDirectory(second);
         Directory.CreateDirectory(library);
         Directory.CreateDirectory(Path.Combine(Path.GetDirectoryName(library)!, "json-build"));
         Compiler("MSVC", "cl");
@@ -131,7 +133,7 @@ public sealed class CppCodeCoverageTests : IDisposable
         await NoteAsync();
 
         Assert.Equal(
-            [$"-DFETCHCONTENT_SOURCE_DIR_JSON={library.Replace('\\', '/')}"],
+            [$"-DFETCHCONTENT_SOURCE_DIR_JSON={library.Replace('\\', '/')}", $"-DFETCHCONTENT_SOURCE_DIR_ZIP={second.Replace('\\', '/')}"],
             Assert.Single(_tools.Calls).Arguments.Where(a => a.Contains("FETCHCONTENT", StringComparison.Ordinal)));
     }
 
@@ -161,6 +163,9 @@ public sealed class CppCodeCoverageTests : IDisposable
     [InlineData("g++-13", "gcov-13", "13")]
     [InlineData("c++", "gcov-14", "14.1")]
     [InlineData("gcc", "gcov", "14.1")]
+    [InlineData("arm-gcc", "gcov-14", "14.1")]
+    [InlineData("arm-gcc", "gcov", "14.1")]
+    [InlineData("the-compiler", "gcov", "14.1")]
     public async Task Gcov_reads_what_GCC_counted(string gcc, string gcov, string version)
     {
         string note = await PlaceAsync("build", "a.gcno"), old = await PlaceAsync(Path.Combine("build", "sub"), "a.gcda"), left = await PlaceAsync("src", "left.c"), count = await PlaceAsync("counts", "old.profraw");
@@ -188,10 +193,110 @@ public sealed class CppCodeCoverageTests : IDisposable
         Assert.Contains($"-DCMAKE_PROJECT_INCLUDE={Path.Combine(Work, "mutate_net_coverage.cmake").Replace('\\', '/')}", configured.Arguments);
     }
 
+    [Theory]
+    [InlineData(0, "gcov-13")]
+    [InlineData(1, "gcov")]
+    public async Task The_gcov_of_the_compilers_version_comes_first(int exitCode, string expected)
+    {
+        await PlaceAsync("build", "a.gcno");
+        string gcc = Tool("gcc");
+        Tool("gcov-13");
+        Tool("gcov");
+        Compiler(
+            "GNU",
+            gcc,
+            new FakeAnswer { WhenArgument = "-dumpversion", Output = "13\n", ExitCode = exitCode },
+            new FakeAnswer { WhenArgument = "-b", Output = "        -:    0:Source:../src/a.c\n        1:    1:x\n" });
+
+        await Should.NotThrowAsync(() => ReportAsync(MutationFilter.All));
+
+        _tools.Calls.Single(c => c.Arguments.Contains("-t")).Program.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Every_note_of_GCC_is_read()
+    {
+        int count = Math.Max(2, Environment.ProcessorCount);
+        string[] notes = new string[count];
+        for (int i = 0; i < count; i++)
+        {
+            notes[i] = await PlaceAsync("build", $"n{i:000}.gcno");
+        }
+
+        Tool("gcov");
+        static string Text(int line) => $"        -:    0:Source:../src/a.c\n        1:    {line}:x\n";
+        Compiler(
+            "GNU",
+            Tool("gcc"),
+            [new FakeAnswer { WhenArgument = "-dumpversion", Output = "13\n" }, .. notes.Select((n, i) => new FakeAnswer { WhenArgument = n, Output = Text(i + 1) })]);
+
+        ReportCoverage report = await ShouldSucceed.NotThrowAsync(() => ReportAsync(MutationFilter.All));
+
+        FakeCall[] reads = [.. _tools.Calls.Where(c => c.Arguments.Contains("-t"))];
+        int each = count / Environment.ProcessorCount + 1;
+        Assert.Multiple(
+            () => reads.SelectMany(c => c.Arguments.Skip(3)).Order(StringComparer.Ordinal).ShouldBe(notes),
+            () => reads.Length.ShouldBe((count + each - 1) / each),
+            () => report.Lines.ShouldBe(new CoverageFigure(reads.Length, reads.Length)));
+    }
+
+    [Fact]
+    public async Task A_relative_output_folder_is_made_whole()
+    {
+        Compiler("MSVC", "cl");
+
+        CodeCoverage coverage = await ShouldSucceed.NotThrowAsync(() => CppCodeCoverage.MeasureAsync(
+            new CppLanguageModule(new CppEngine(new TreeEngine(_core.FilePath), _tools.FilePath) { Variable = _ => null }),
+            Project,
+            MutationFilter.All,
+            null,
+            Path.GetRelativePath(Environment.CurrentDirectory, Output),
+            TestContext.Current.CancellationToken));
+
+        IReadOnlyList<string> arguments = _tools.Calls.ShouldHaveSingleItem().Arguments;
+        Assert.Multiple(
+            () => coverage.ToReport().Note.ShouldBe(CppCodeCoverage.NoCounters),
+            () => arguments.ShouldContain(Build),
+            () => arguments.ShouldContain(Sandbox));
+    }
+
+    /// <summary>What gcov writes, with the figures it stands for.</summary>
+    [Theory]
+    [InlineData("a line that ran in part", "        4*:    2:f();", "1/1 0/0 0/0")]
+    [InlineData("code of a macro", "    =====:    2:f();", "0/1 0/0 0/0")]
+    [InlineData("the end of a block", "    =====:    2: }", "0/0 0/0 0/0")]
+    [InlineData("no code", "        -:    2:// text", "0/0 0/0 0/0")]
+    [InlineData("a function that ran", "function f called 2 returned 100% blocks executed 100%|        2:    2:f", "1/1 0/0 1/1")]
+    [InlineData("a function that did not", "function f called 0 returned 0% blocks executed 0%|    #####:    2:f", "0/1 0/0 0/1")]
+    [InlineData("functions of the compiler", "function _GLOBAL__sub_I_f called 1 returned 100% blocks|function _Z41__static_initialization_and_destruction_0v called 1 returned 100% blocks|        1:    2:f", "1/1 0/0 0/0")]
+    [InlineData("a function of the file before", "function f called 1 returned 100% blocks|        -:    0:Source:../src/a.c|        1:    2:f", "1/1 0/0 0/0")]
+    [InlineData("a decision", "        1:    2:if|branch  0 taken 1 (fallthrough)|branch  1 taken 0", "1/1 1/2 0/0")]
+    [InlineData("a decision that nothing reached", "    #####:    2:if|branch  0 never executed (fallthrough)|branch  1 never executed", "0/1 0/2 0/0")]
+    [InlineData("a call that can throw", "        1:    2:f();|branch  0 taken 1 (fallthrough)|branch  1 taken 0 (throw)", "1/1 0/0 0/0")]
+    [InlineData("a call, then a decision", "        1:    2:f() ? a : b|branch  0 taken 1|branch  1 taken 0 (throw)|branch  2 taken 1|branch  3 taken 0", "1/1 1/2 0/0")]
+    [InlineData("a throw first, then a decision", "        1:    2:f() ? a : b|branch  0 taken 0 (throw)|branch  1 taken 1|branch  2 taken 1|branch  3 taken 0", "1/1 1/2 0/0")]
+    [InlineData("a throw alone", "        1:    2:f();|branch  0 taken 1 (throw)", "1/1 0/0 0/0")]
+    [InlineData("a branch before any line", "branch  0 taken 1|        1:    2:f();", "1/1 0/0 0/0")]
+    public void The_text_of_gcov_is_read(string what, string text, string expected)
+    {
+        var coverage = new CodeCoverage();
+
+        Should.NotThrow(() => CppCodeCoverage.ReadGcov(
+            ("        -:    0:Source:../src/a.c|" + text).Replace("|", "\r\n", StringComparison.Ordinal), Build, Sandbox, new HashSet<string> { "a.c" }, coverage));
+
+        ReportCoverage report = coverage.ToReport();
+        static string Of(CoverageFigure? figure) => figure is null ? "0/0" : $"{figure.Covered}/{figure.Total}";
+        $"{Of(report.Lines)} {Of(report.Branches)} {Of(report.Methods)}".ShouldBe(expected, what);
+    }
+
+    [Fact]
+    public void Text_that_gcov_does_not_write_is_an_error() =>
+        Should.Throw<OverflowException>(() => CppCodeCoverage.ReadGcov("        1:99999999999:x", Build, Sandbox, new HashSet<string>(), new CodeCoverage()));
+
     [Fact]
     public async Task Llvm_cov_reads_what_Clang_counted()
     {
-        string own = await PlaceAsync("build", "a.o", "x__llvm_covmap"), cov = Tool("llvm-cov");
+        string own = await PlaceAsync("build", "a.o", "__llvm_covmap"), cov = Tool("llvm-cov");
         // An object of a library has no counters, and other files are no objects.
         await PlaceAsync("build", "library.o", "x");
         await PlaceAsync("build", "a.old", "x__llvm_covmap");
@@ -209,6 +314,7 @@ public sealed class CppCodeCoverageTests : IDisposable
         ReportCoverage report = await ReportAsync(MutationFilter.All);
 
         Assert.Equal("lines 50.0% (1/2) · branches 50.0% (1/2) · methods 100.0% (1/1)", report.Text());
+        Assert.Contains(_tools.Calls, c => c.Arguments.Contains("--skip-functions"));
         Assert.Equal(["a.c"], report.Files!.Select(f => f.Path));
         Assert.Equal([$"\"--object\" \"{own.Replace('\\', '/')}\""], await File.ReadAllLinesAsync(Path.Combine(Work, "programs.txt"), TestContext.Current.CancellationToken));
         Assert.Equal([counts], await File.ReadAllLinesAsync(Path.Combine(Work, "counts.txt"), TestContext.Current.CancellationToken));
