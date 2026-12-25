@@ -290,8 +290,8 @@ public sealed class MtpHostTests : IDisposable
         var context = new CallersContext();
         MtpHost host = await context.CheckAsync(() => MtpHost.StartAsync(Application, NewPage(), null, Token));
 
-        Assert.Equal(10, (await context.CheckAsync(() => host.DiscoverAsync(Token))).Count);
-        Assert.True((await context.CheckAsync(() => host.RunAsync(["a-fails", "waits-for-cancel"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly);
+        (await context.CheckAsync(() => host.DiscoverAsync(Token))).Count.ShouldBe(10);
+        (await context.CheckAsync(() => host.RunAsync(["a-fails", "waits-for-cancel"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly.ShouldBeTrue();
         await context.CheckAsync(() => host.DisposeAsync().AsTask());
     }
 
@@ -310,7 +310,7 @@ public sealed class MtpHostTests : IDisposable
 
         IReadOnlyList<DiscoveredTest>[] tests = await new CallersContext().CheckAsync(() => Task.WhenAll(host.DiscoverAsync(Token), host.DiscoverAsync(Token)));
 
-        Assert.All(tests, t => Assert.Equal(10, t.Count));
+        Assert.All(tests, t => t.Count.ShouldBe(10));
     }
 
     [Fact]
@@ -318,7 +318,7 @@ public sealed class MtpHostTests : IDisposable
     {
         await using TestHost host = await new CallersContext().CheckAsync(() => new TestPlatforms().StartMtpAsync(Application, NewPage(), null, Token));
 
-        Assert.Equal(Application, host.TestApplication);
+        host.TestApplication.ShouldBe(Application);
     }
 
     [Fact]
@@ -328,24 +328,24 @@ public sealed class MtpHostTests : IDisposable
         string file = XunitClassSelection.FileFor(page.Path);
         await using MtpHost host = await MtpHost.StartAsync(Application, page, null, Token);
         await host.RunAsync(["b-passes"], stopAtFirstFailure: false, s_long, Token);
-        Assert.False(File.Exists(file));
+        File.Exists(file).ShouldBeFalse();
 
         var classes = new XunitClassSelection();
         classes.Learn([new DiscoveredTest("b-passes", "b") { ClassName = "Shop.B" }, new DiscoveredTest("c-passes", "c") { ClassName = "Shop.C" }]);
         host.Classes = classes;
         await host.RunAsync(["c-passes", "b-passes"], stopAtFirstFailure: false, s_long, Token);
-        Assert.Equal("Shop.B\nShop.C", await File.ReadAllTextAsync(file, Token));
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("Shop.B\nShop.C");
 
         // The same again is not written again.
         await File.WriteAllTextAsync(file, "as it was", Token);
         await host.RunAsync(["b-passes", "c-passes"], stopAtFirstFailure: false, s_long, Token);
-        Assert.Equal("as it was", await File.ReadAllTextAsync(file, Token));
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("as it was");
 
         await host.RunAsync(["b-passes", "skipped"], stopAtFirstFailure: false, s_long, Token);
-        Assert.Equal("", await File.ReadAllTextAsync(file, Token));
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("");
         await host.RunAsync(["b-passes"], stopAtFirstFailure: false, s_long, Token);
-        Assert.Equal("Shop.B", await File.ReadAllTextAsync(file, Token));
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("Shop.B");
         await host.DiscoverAsync(Token);
-        Assert.Equal("", await File.ReadAllTextAsync(file, Token));
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("");
     }
 }

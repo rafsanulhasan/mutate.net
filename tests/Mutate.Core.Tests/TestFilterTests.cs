@@ -91,9 +91,10 @@ public sealed class TestFilterTests
     {
         TestFilter both = TestFilter.Parse("Category=Fast|Category=Slow").CombineWith(TestFilter.Parse("Name~Prints"));
 
-        Assert.Equal("(Category=Fast|Category=Slow)&(Name~Prints)", both.Expression);
-        Assert.Equal(["Prints_an_invoice"], s_all.Where(both.Matches).Select(t => t.MethodName!));
-        Assert.Equal(["Prints_an_invoice"], Selected(both.Expression));
-        Assert.Throws<ArgumentNullException>("other", () => both.CombineWith(null!));
+        Assert.Multiple(
+            () => both.Expression.ShouldBe("(Category=Fast|Category=Slow)&(Name~Prints)"),
+            () => s_all.Where(both.Matches).Select(t => t.MethodName!).ShouldBe(["Prints_an_invoice"]),
+            () => Selected(both.Expression).ShouldBe(["Prints_an_invoice"]),
+            () => Should.Throw<ArgumentNullException>(() => both.CombineWith(null!)).ParamName.ShouldBe("other"));
     }
 }

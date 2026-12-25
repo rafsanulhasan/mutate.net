@@ -55,7 +55,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         await runner.RunCoveragePassAsync(Token);
 
-        Assert.Equal((1, "0 assemblies"), (timings["precompile"]!.Count, timings["precompile"]!.Note));
+        (timings["precompile"]!.Count, timings["precompile"]!.Note).ShouldBe((1, "0 assemblies"));
     }
 
     [Fact]
@@ -1358,8 +1358,9 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         CoverageResult coverage = await context.CheckAsync(() => runner.RunCoveragePassAsync(Token));
 
-        Assert.Equal(["t1", "t2", "t3", "t4", "t5"], coverage.Tests.Select(t => t.TestId));
-        Assert.Equal(2, runner.HostsStarted);
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.TestId).ShouldBe(["t1", "t2", "t3", "t4", "t5"]),
+            () => runner.HostsStarted.ShouldBe(2));
     }
 
     [Fact]
@@ -1375,7 +1376,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         CoverageResult coverage = await context.CheckAsync(() => runner.RunCoveragePassAsync(Token));
 
-        Assert.All(coverage.Tests, t => Assert.False(t.Repeatable));
+        Assert.All(coverage.Tests, t => t.Repeatable.ShouldBeFalse());
     }
 
     [Theory]
@@ -1393,7 +1394,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             runner.RunMutantAsync(2, ["a", "b"], s_long, freshHost, Token),
             runner.RunMutantAsync(3, ["a", "b"], s_long, freshHost, Token)));
 
-        Assert.Equal([MutantStatus.Killed, MutantStatus.Killed, MutantStatus.Survived], results.Select(r => r.Status));
+        results.Select(r => r.Status).ShouldBe([MutantStatus.Killed, MutantStatus.Killed, MutantStatus.Survived]);
     }
 
     [Fact]
@@ -1405,11 +1406,11 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         await context.CheckAsync(() => runner.WarmUpAsync(Token));
         // An idle host takes the mutant at once, so the run is the first that this waits for.
-        Assert.Equal(MutantStatus.Killed, (await context.CheckAsync(() => runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, Token))).Status);
-        Assert.Empty(await context.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token)));
+        (await context.CheckAsync(() => runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, Token))).Status.ShouldBe(MutantStatus.Killed);
+        (await context.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token))).ShouldBeEmpty();
         await context.CheckAsync(() => runner.DisposeAsync().AsTask());
 
-        Assert.All(platforms.Hosts, h => Assert.True(h.Disposed));
+        Assert.All(platforms.Hosts, h => h.Disposed.ShouldBeTrue());
     }
 
     [Fact]
@@ -1420,9 +1421,9 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         await using MtpTestRunner runner = NewRunner(Options(), platforms);
         await runner.RunMutantAsync(2, ["a"], s_long, freshHost: false, Token);
         await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, Token);
-        Assert.Single(platforms.Hosts).Context = context;
+        platforms.Hosts.ShouldHaveSingleItem().Context = context;
 
-        Assert.Equal([1, 2], await context.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token)));
+        (await context.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token))).ShouldBe([1, 2]);
     }
 
     [Fact]
@@ -1436,7 +1437,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         await context.ThrowsAsync<HostFailedException>(() => runner.RunCoveragePassAsync(Token));
 
-        Assert.True(platforms.Hosts[0].Disposed);
+        platforms.Hosts[0].Disposed.ShouldBeTrue();
     }
 
     [Fact]
@@ -1448,7 +1449,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         await context.ThrowsAsync<OperationCanceledException>(() => runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, new CancellationToken(true)));
 
-        Assert.True(platforms.Hosts.Single().Disposed);
+        platforms.Hosts.Single().Disposed.ShouldBeTrue();
     }
 
     [Fact]
@@ -1460,7 +1461,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         await context.CheckAsync(() => runner.WarmUpAsync(Token));
 
-        Assert.True(runner.UsesVsTest);
+        runner.UsesVsTest.ShouldBeTrue();
     }
 
     [Theory]
@@ -1480,10 +1481,11 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
 
         // Where the counts vary anyway, chance may have reached it.
-        Assert.Equal(vary ? [] : [3], coverage.ProcessStateMutantIds);
-        Assert.All(coverage.Tests, t => Assert.Equal(vary ? [1] : [1, 3], t.CoveredMutantIds));
-        Assert.Equal(vary ? [1] : [1, 2], coverage.Tests[0].HitCounts!);
-        Assert.Null(coverage.Tests[1].HitCounts);
+        Assert.Multiple(
+            () => coverage.ProcessStateMutantIds.ShouldBe(vary ? [] : [3]),
+            () => Assert.All(coverage.Tests, t => t.CoveredMutantIds.ShouldBe(vary ? [1] : [1, 3])),
+            () => coverage.Tests[0].HitCounts!.ShouldBe(vary ? [1] : [1, 2]),
+            () => coverage.Tests[1].HitCounts.ShouldBeNull());
     }
 
     [Fact]
@@ -1499,7 +1501,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
 
-        Assert.Empty(coverage.ProcessStateMutantIds);
-        Assert.Equal([1], Assert.Single(coverage.Tests).CoveredMutantIds);
+        Assert.Multiple(
+            () => coverage.ProcessStateMutantIds.ShouldBeEmpty(),
+            () => coverage.Tests.ShouldHaveSingleItem().CoveredMutantIds.ShouldBe([1]));
     }
 }

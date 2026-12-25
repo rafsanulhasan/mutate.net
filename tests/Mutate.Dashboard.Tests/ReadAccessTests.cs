@@ -355,7 +355,7 @@ public sealed class ReadAccessTests
         // The page tries again after 0, 2, 4, 6, 8 and 10 seconds, and a busy machine needs seconds for each try.
         await back.Task.WaitAsync(TimeSpan.FromMinutes(2), Token);
         dashboard.Services.GetRequiredService<LiveRuns>().Start(new LiveRunStart("1", "app", "main", null, "1.0.0", DateTimeOffset.UtcNow), "a");
-        Assert.Equal("app", (await news.Task.WaitAsync(TimeSpan.FromMinutes(1), Token)).View.Run.Project);
+        (await news.Task.WaitAsync(TimeSpan.FromMinutes(1), Token)).View.Run.Project.ShouldBe("app");
     }
 
     [Theory]
@@ -380,16 +380,16 @@ public sealed class ReadAccessTests
 
         if (leaves)
         {
-            Assert.Equal(("sign-in?return=%2Fbase%2Fprojects%2Fa%252Fb%3Fversion%3Dmain", true), await browser.Went.Task);
-            Assert.False(response.IsCompleted);
+            (await browser.Went.Task).ShouldBe(("sign-in?return=%2Fbase%2Fprojects%2Fa%252Fb%3Fversion%3Dmain", true));
+            response.IsCompleted.ShouldBeFalse();
             await Should.ThrowAsync<ObjectDisposedException>(() => content.ReadAsStringAsync(Token)); // the answer is let go of
             await leaving.CancelAsync();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response);
+            await Should.ThrowAsync<OperationCanceledException>(() => response);
         }
         else
         {
-            Assert.Same(answer, await response);
-            Assert.False(browser.Went.Task.IsCompleted);
+            (await response).ShouldBeSameAs(answer);
+            browser.Went.Task.IsCompleted.ShouldBeFalse();
         }
     }
 }

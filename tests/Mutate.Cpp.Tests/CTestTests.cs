@@ -59,9 +59,10 @@ public sealed class CTestTests
             ["P=b", "S=x", "GONE=1"],
             ["P=path_list_prepend:a", "P=path_list_append:c", "S=string_append:y", "S=string_prepend:w", "GONE=unset:", "N=set:n:m", "L=cmake_list_append:1", "L=cmake_list_append:2", "L=cmake_list_prepend:0", "L=cmake_list_prepend:", "L=reset", "NEW=path_list_prepend"]);
 
-        Assert.Equal($"a{separator}b{separator}c", environment["P"]);
-        Assert.Equal(("wxy", null, "n:m", "0;1;2"), (environment["S"], environment["GONE"], environment["N"], environment["L"]));
-        Assert.Equal("", environment["NEW"]);
+        Assert.Multiple(
+            () => environment["P"].ShouldBe($"a{separator}b{separator}c"),
+            () => (environment["S"], environment["GONE"], environment["N"], environment["L"]).ShouldBe(("wxy", null, "n:m", "0;1;2")),
+            () => environment["NEW"].ShouldBe(""));
     }
 
     [Fact]
@@ -103,14 +104,12 @@ public sealed class CTestTests
             /p/f.s:20: Error: junk
             """;
 
-        Assert.Equal(
-            [
+        CppLanguageModule.ReadErrors(Output, "/p").ShouldBe([
                 new SourceError("f.s", 9, 0, "Info: macro invoked from here"),
                 new SourceError("f.s", 3, 0, "no such instruction: `subqx'"),
                 new SourceError("f.s", 12, 0, "no such instruction: `subqx'"),
                 new SourceError("f.s", 20, 0, "junk"),
-            ],
-            CppLanguageModule.ReadErrors(Output, "/p"));
+            ]);
     }
 
     [Fact]

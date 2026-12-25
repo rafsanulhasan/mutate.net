@@ -89,17 +89,20 @@ public sealed class RunSettingsOptionTests : IDisposable
     public async Task A_file_that_cannot_be_used_stops_the_run()
     {
         (int exit, _, string error) = await RunAsync("--runsettings", "gone.runsettings");
-        Assert.Equal((CliApp.UsageError, "The .runsettings file ~/gone.runsettings does not exist. (--runsettings, or \"runSettings\" in mutate.json)\n"), (exit, error));
-        Assert.Empty(_cli.BuiltTests);
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((CliApp.UsageError, "The .runsettings file ~/gone.runsettings does not exist. (--runsettings, or \"runSettings\" in mutate.json)\n")),
+            () => _cli.BuiltTests.ShouldBeEmpty());
 
         (exit, _, error) = await RunAsync("--runsettings", "a\0b");
-        Assert.Equal(CliApp.UsageError, exit);
-        Assert.EndsWith(" (--runsettings, or \"runSettings\" in mutate.json)\n", error, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.UsageError),
+            () => error.ShouldEndWith(" (--runsettings, or \"runSettings\" in mutate.json)\n", Case.Sensitive));
 
         ProjectNames("gone.runsettings");
         (exit, _, error) = await RunAsync();
-        Assert.Equal((CliApp.Failure, "Shop.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist. Pass another with --runsettings, or --runsettings none to run without it.\n"), (exit, error));
-        Assert.Empty(_cli.RunnerOptions);
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((CliApp.Failure, "Shop.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist. Pass another with --runsettings, or --runsettings none to run without it.\n")),
+            () => _cli.RunnerOptions.ShouldBeEmpty());
     }
 
     [Fact]
@@ -107,8 +110,9 @@ public sealed class RunSettingsOptionTests : IDisposable
     {
         (int exit, _, string error) = await RunAsync("--test-project", "none/**");
 
-        Assert.Equal((CliApp.UsageError, "No test project matches 'none/**'.\n"), (exit, error));
-        Assert.Empty(_cli.BuiltTests);
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((CliApp.UsageError, "No test project matches 'none/**'.\n")),
+            () => _cli.BuiltTests.ShouldBeEmpty());
     }
 
     [Fact]

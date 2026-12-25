@@ -28,26 +28,25 @@ public sealed class JavaEngineTests : IDisposable
         string home = Touch("home", "bin", name);
         string path = Touch("path", name);
         _variables["PATH"] = Path.Combine(_root, "path");
-        Assert.Equal(path, Locate().JavaPath);
+        Locate().JavaPath.ShouldBe(path);
         _variables["JAVA_HOME"] = "";
-        Assert.Equal(path, Locate().JavaPath);
+        Locate().JavaPath.ShouldBe(path);
         _variables["JAVA_HOME"] = Path.Combine(_root, "nothing");
-        Assert.Equal(path, Locate().JavaPath);
+        Locate().JavaPath.ShouldBe(path);
         _variables["JAVA_HOME"] = Path.Combine(_root, "home");
-        Assert.Equal(home, Locate().JavaPath);
+        Locate().JavaPath.ShouldBe(home);
         _variables["MUTATE_JAVA"] = "";
-        Assert.Equal(home, Locate().JavaPath);
+        Locate().JavaPath.ShouldBe(home);
         _variables["MUTATE_JAVA"] = own;
 
         JavaEngine engine = Locate();
 
-        Assert.Equal((own, "core"), (engine.JavaPath, engine.Core.CorePath));
-        Assert.Equal(own, engine.Variable("MUTATE_JAVA"));
+        Assert.Multiple(
+            () => (engine.JavaPath, engine.Core.CorePath).ShouldBe((own, "core")),
+            () => engine.Variable("MUTATE_JAVA").ShouldBe(own));
     }
 
     [Fact]
     public void Without_Java_the_message_says_what_to_do() =>
-        Assert.Equal(
-            "Java was not found. Install a JDK (11 or later) and set JAVA_HOME, put java on the PATH, or set MUTATE_JAVA.",
-            Assert.Throws<InvalidOperationException>(Locate).Message);
+        Should.Throw<InvalidOperationException>(Locate).Message.ShouldBe("Java was not found. Install a JDK (11 or later) and set JAVA_HOME, put java on the PATH, or set MUTATE_JAVA.");
 }

@@ -53,10 +53,9 @@ public sealed class PythonCodeCoverageTests : IDisposable
         Directory.CreateDirectory(project);
         await File.WriteAllTextAsync(Path.Combine(project, "pyproject.toml"), "", TestContext.Current.CancellationToken);
 
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => PythonCodeCoverage.MeasureAsync(new PythonEngine(core.FilePath, python.FilePath), Path.Combine(project, "pyproject.toml"), MutationFilter.All, Path.Combine(_root, "work"), TestContext.Current.CancellationToken));
+        InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(() => PythonCodeCoverage.MeasureAsync(new PythonEngine(core.FilePath, python.FilePath), Path.Combine(project, "pyproject.toml"), MutationFilter.All, Path.Combine(_root, "work"), TestContext.Current.CancellationToken));
 
-        Assert.Equal("pytest gave no figures (exit code 4): bad option", error.Message);
+        error.Message.ShouldBe("pytest gave no figures (exit code 4): bad option");
     }
 
     [Fact]
@@ -74,22 +73,24 @@ public sealed class PythonCodeCoverageTests : IDisposable
         CodeCoverage coverage = await new CallersContext().CheckAsync(() => PythonCodeCoverage.MeasureAsync(
             new PythonEngine(core.FilePath, python.FilePath), project, new MutationFilter { IncludeFiles = ["*.py"], ExcludeMutators = ["string.*"] }, work, TestContext.Current.CancellationToken));
 
-        Assert.Equal("lines 50.0% (1/2)", coverage.ToReport().Text()[..17]);
-        Assert.Equal(["files", "--root", project, "--mutate", "*.py"], Assert.Single(core.Calls).Arguments);
-        Assert.Equal("""["shop.py"]""", (await File.ReadAllTextAsync(files, TestContext.Current.CancellationToken)).Trim());
-        Assert.True(File.Exists(Path.Combine(copy, "shop.py")));
-        string plugin = Path.GetFileNameWithoutExtension(Assert.Single(Directory.GetFiles(runtime)));
-        Assert.Equal(["-c", "import sys; sys.exit(not hasattr(sys, 'monitoring'))"], python.Calls[0].Arguments);
+        Assert.Multiple(
+            () => coverage.ToReport().Text()[..17].ShouldBe("lines 50.0% (1/2)"),
+            () => core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["files", "--root", project, "--mutate", "*.py"]));
+        (await File.ReadAllTextAsync(files, TestContext.Current.CancellationToken)).Trim().ShouldBe("""["shop.py"]""");
+        File.Exists(Path.Combine(copy, "shop.py")).ShouldBeTrue();
+        string plugin = Path.GetFileNameWithoutExtension(Directory.GetFiles(runtime).ShouldHaveSingleItem());
+        python.Calls[0].Arguments.ShouldBe(["-c", "import sys; sys.exit(not hasattr(sys, 'monitoring'))"]);
         FakeCall tests = python.Calls[1];
-        Assert.Equal(["-m", "pytest", "-p", plugin, "-p", "no:cacheprovider", "-q", "--no-header"], tests.Arguments);
-        Assert.Equal((copy, files, result), (tests.Variables["MUTATE_ROOT"], tests.Variables["MUTATE_FILES"], tests.Variables["MUTATE_RESULT"]));
-        Assert.StartsWith(runtime, tests.Variables["PYTHONPATH"], StringComparison.Ordinal);
+        Assert.Multiple(
+            () => tests.Arguments.ShouldBe(["-m", "pytest", "-p", plugin, "-p", "no:cacheprovider", "-q", "--no-header"]),
+            () => (tests.Variables["MUTATE_ROOT"], tests.Variables["MUTATE_FILES"], tests.Variables["MUTATE_RESULT"]).ShouldBe((copy, files, result)),
+            () => tests.Variables["PYTHONPATH"].ShouldStartWith(runtime, Case.Sensitive));
     }
 
     [Fact]
     public async Task Arguments_are_required()
     {
-        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => PythonCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => PythonCodeCoverage.MeasureAsync(new PythonEngine("", ""), "", null!, "", TestContext.Current.CancellationToken));
+        (await Should.ThrowAsync<ArgumentNullException>(() => PythonCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("engine");
+        (await Should.ThrowAsync<ArgumentNullException>(() => PythonCodeCoverage.MeasureAsync(new PythonEngine("", ""), "", null!, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("filter");
     }
 }

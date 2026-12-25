@@ -230,7 +230,7 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
     public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, CancellationToken cancellationToken)
     {
         Settings.Add(settings);
-        Assert.Same(VsTestCases ??= testCases, testCases);
+        testCases.ShouldBeSameAs(VsTestCases ??= testCases);
         Task<TestHost> start = Start("vstest", testApplication, page, _ => false);
         return Context?.Later(start).Unwrap() ?? start;
     }

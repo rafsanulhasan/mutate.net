@@ -58,7 +58,7 @@ public sealed class InterceptorTests
     public void Every_copy_of_an_intercepted_call_is_intercepted()
     {
         CSharpMutationResult result = TestCompiler.Mutate(Compile("Shout"), new CSharpMutationOptions());
-        Assert.DoesNotContain(result.Mutants, m => m.Status == MutantStatus.CompileError);
+        result.Mutants.ShouldNotContain(m => m.Status == MutantStatus.CompileError);
         using MutatedAssembly assembly = TestCompiler.Load(result);
         string Of(int mutant)
         {
@@ -66,10 +66,11 @@ public sealed class InterceptorTests
             return (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Of")!.Invoke(null, [" Ann ", true])!;
         }
 
-        Assert.Equal("Ann!!", Of(0));
-        Assert.Equal("!!", Of(Assert.Single(result.Mutants, m => m.MutatorId == "string.trim-to-empty").Id));
-        Assert.Equal("Ann!", (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Plain")!.Invoke(null, ["Ann"])!);
-        Assert.Equal("Ann!!!", (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Maybe")!.Invoke(null, ["Ann"])!);
+        Assert.Multiple(
+            () => Of(0).ShouldBe("Ann!!"),
+            () => Of(result.Mutants.Where(m => m.MutatorId == "string.trim-to-empty").ShouldHaveSingleItem().Id).ShouldBe("!!"),
+            () => ((string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Plain")!.Invoke(null, ["Ann"])!).ShouldBe("Ann!"),
+            () => ((string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Maybe")!.Invoke(null, ["Ann"])!).ShouldBe("Ann!!!"));
     }
 
     [Theory]
@@ -82,7 +83,7 @@ public sealed class InterceptorTests
         SyntaxTree generated = compilation.SyntaxTrees[1];
         string text = directive + generated.ToString()
             .Replace("[global::System.Runtime.CompilerServices.InterceptsLocationAttribute", attribute, StringComparison.Ordinal);
-        Assert.Contains(attribute, text, StringComparison.Ordinal);
+        text.ShouldContain(attribute, Case.Sensitive);
         compilation = compilation.ReplaceSyntaxTree(generated, generated.WithChangedText(Microsoft.CodeAnalysis.Text.SourceText.From(text, System.Text.Encoding.UTF8)))
             .AddSyntaxTrees(CSharpSyntaxTree.ParseText(
                 "public static class Other { public static bool Far(int a) => a is < 1 or > 9; }",
@@ -90,10 +91,11 @@ public sealed class InterceptorTests
 
         CSharpMutationResult result = TestCompiler.Mutate(compilation, new CSharpMutationOptions());
 
-        Assert.Empty(result.UnresolvedErrors);
-        Assert.Equal(["CS8518"], result.Mutants.Where(m => m.Status == MutantStatus.CompileError).Select(m => m.StatusReason![..6]));
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => result.Mutants.Where(m => m.Status == MutantStatus.CompileError).Select(m => m.StatusReason![..6]).ShouldBe(["CS8518"]));
         using MutatedAssembly assembly = TestCompiler.Load(result);
-        Assert.Equal("Ann!!", (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Of")!.Invoke(null, ["Ann", true])!);
+        ((string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Of")!.Invoke(null, ["Ann", true])!).ShouldBe("Ann!!");
     }
 
     [Fact]
@@ -105,8 +107,9 @@ public sealed class InterceptorTests
 
         CSharpMutationResult result = TestCompiler.Mutate(compilation, new CSharpMutationOptions());
 
-        Assert.Equal(["CS0246"], result.UnresolvedErrors.Select(e => e.Id));
-        Assert.DoesNotContain(result.Mutants, m => m.Status == MutantStatus.CompileError);
+        Assert.Multiple(
+            () => result.UnresolvedErrors.Select(e => e.Id).ShouldBe(["CS0246"]),
+            () => result.Mutants.ShouldNotContain(m => m.Status == MutantStatus.CompileError));
     }
 
     [Fact]

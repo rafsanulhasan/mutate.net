@@ -28,10 +28,11 @@ public sealed class CodeCoverageTests
     {
         CoverageFigure one = new(1, 2), two = new(3, 5);
 
-        Assert.Equal(new CoverageFigure(4, 7), CoverageFigure.Sum([one, two]));
-        Assert.Equal(one, CoverageFigure.Sum([one, null]));
-        Assert.Equal(two, CoverageFigure.Sum([null, two]));
-        Assert.Null(CoverageFigure.Sum([null, null]));
+        Assert.Multiple(
+            () => CoverageFigure.Sum([one, two]).ShouldBe(new CoverageFigure(4, 7)),
+            () => CoverageFigure.Sum([one, null]).ShouldBe(one),
+            () => CoverageFigure.Sum([null, two]).ShouldBe(two),
+            () => CoverageFigure.Sum([null, null]).ShouldBeNull());
     }
 
     [Fact]
@@ -80,7 +81,7 @@ public sealed class CodeCoverageTests
         Assert.Equal("One. Two.", report.Note);
         Assert.Equal(["a.cs", "b.cs"], report.Files!.Select(f => f.Path));
         Assert.Equal(["3"], report.Files![0].UncoveredLines);
-        Assert.Equal(["2"], report.Files[0].PartlyCoveredLines);
+        Assert.Equal(["2"], report.Files![0].PartlyCoveredLines);
     }
 
     [Fact]
@@ -193,12 +194,14 @@ public sealed class CodeCoverageTests
             "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "rust", [Sample.Mutant(1, MutantStatus.Killed)])], coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = partial });
 
         string html = ReportFormats.Html(report, (_, _) => null);
-        Assert.Contains("1 of 2 covered", html, StringComparison.Ordinal);
-        Assert.Contains("not measured", html, StringComparison.Ordinal);
-        Assert.Contains("they check. Half of it.</p>", html, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => html.ShouldContain("1 of 2 covered", Case.Sensitive),
+            () => html.ShouldContain("not measured", Case.Sensitive),
+            () => html.ShouldContain("they check. Half of it.</p>", Case.Sensitive));
         string pdf = PdfTests.Pdf(report);
-        Assert.Contains("Code coverage: lines 50.0%", pdf, StringComparison.Ordinal);
-        Assert.Contains("Half of it.", pdf, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => pdf.ShouldContain("Code coverage: lines 50.0%", Case.Sensitive),
+            () => pdf.ShouldContain("Half of it.", Case.Sensitive));
     }
 
     [Fact]
@@ -234,12 +237,13 @@ public sealed class CodeCoverageTests
 
         ReportCoverage report = CodeCoverage.Parse(Json).ToReport();
 
-        Assert.Equal("lines 75.0% (3/4) · branches 66.7% (2/3) · methods 66.7% (2/3)", report.Text());
-        Assert.Null(report.Note);
-        Assert.Equal(["a.go", "c.go"], report.Files!.Select(f => f.Path));
-        Assert.Equal(["4"], report.Files![0].UncoveredLines);
-        Assert.Equal(["3"], report.Files[0].PartlyCoveredLines);
-        Assert.Equal(["c.go"], CodeCoverage.Parse(Json, new HashSet<string> { "c.go", "d.go" }).ToReport().Files!.Select(f => f.Path));
+        Assert.Multiple(
+            () => report.Text().ShouldBe("lines 75.0% (3/4) · branches 66.7% (2/3) · methods 66.7% (2/3)"),
+            () => report.Note.ShouldBeNull(),
+            () => report.Files!.Select(f => f.Path).ShouldBe(["a.go", "c.go"]),
+            () => report.Files![0].UncoveredLines.ShouldBe(["4"]),
+            () => report.Files![0].PartlyCoveredLines.ShouldBe(["3"]),
+            () => CodeCoverage.Parse(Json, new HashSet<string> { "c.go", "d.go" }).ToReport().Files!.Select(f => f.Path).ShouldBe(["c.go"]));
     }
 
     [Fact]
@@ -262,6 +266,6 @@ public sealed class CodeCoverageTests
         MutationReport report = MutationReport.Create(
             "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "go", [Sample.Mutant(1, MutantStatus.Killed)])], coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = CodeCoverage.Parse(files) });
 
-        Assert.Equal(gap, ToonReport.Create(report).Contains("coverageGaps", StringComparison.Ordinal));
+        ToonReport.Create(report).Contains("coverageGaps", StringComparison.Ordinal).ShouldBe(gap);
     }
 }

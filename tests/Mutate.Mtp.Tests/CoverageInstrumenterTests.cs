@@ -497,7 +497,7 @@ public sealed class CoverageInstrumenterTests : IDisposable
 
         File.WriteAllBytes(assembly, bytes);
 
-        Assert.Equal("Shop.dll is not a pure .NET assembly.", new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed));
+        new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed).ShouldBe("Shop.dll is not a pure .NET assembly.");
     }
 
     [Fact]

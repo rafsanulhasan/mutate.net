@@ -54,16 +54,19 @@ public sealed class PhpCodeCoverageTests : IDisposable
 
         ReportCoverage report = (await new CallersContext().CheckAsync(() => MeasureAsync())).ToReport();
 
-        Assert.Equal((new CoverageFigure(1, 2), note), (report.Lines, report.Note));
-        Assert.Equal(["src/a.php"], report.Files!.Select(f => f.Path));
-        Assert.Equal(2, _php.Calls.Count);
+        Assert.Multiple(
+            () => (report.Lines, report.Note).ShouldBe((new CoverageFigure(1, 2), note)),
+            () => report.Files!.Select(f => f.Path).ShouldBe(["src/a.php"]),
+            () => _php.Calls.Count.ShouldBe(2));
         FakeCall run = _php.Calls[1];
-        Assert.Equal([.. options, .. driver == "pcov" ? ["pcov.directory=" + Copy] : Array.Empty<string>(), Script, "measure", Request, Path.Combine(Work, "coverage.json")], run.Arguments);
-        Assert.Equal(("lib/autoload.php", "coverage"), (run.Variables["MUTATE_AUTOLOAD"], run.Variables["XDEBUG_MODE"]));
-        Assert.EndsWith(Path.Combine("runtime", "ini"), run.Variables["PHP_INI_SCAN_DIR"], StringComparison.Ordinal);
-        Assert.Equal($$"""{"tests":null,"sources":["src"],"branches":{{branches}}}""", await File.ReadAllTextAsync(Request, TestContext.Current.CancellationToken));
-        Assert.True(File.Exists(Path.Combine(Copy, "src", "a.php")));
-        Assert.Equal(["files", "--language", "php", "--root", Project, "--source", "src", "--mutate", "src/**"], Assert.Single(_core.Calls).Arguments);
+        Assert.Multiple(
+            () => run.Arguments.ShouldBe([.. options, .. driver == "pcov" ? ["pcov.directory=" + Copy] : Array.Empty<string>(), Script, "measure", Request, Path.Combine(Work, "coverage.json")]),
+            () => (run.Variables["MUTATE_AUTOLOAD"], run.Variables["XDEBUG_MODE"]).ShouldBe(("lib/autoload.php", "coverage")),
+            () => run.Variables["PHP_INI_SCAN_DIR"].ShouldEndWith(Path.Combine("runtime", "ini"), Case.Sensitive));
+        (await File.ReadAllTextAsync(Request, TestContext.Current.CancellationToken)).ShouldBe($$"""{"tests":null,"sources":["src"],"branches":{{branches}}}""");
+        Assert.Multiple(
+            () => File.Exists(Path.Combine(Copy, "src", "a.php")).ShouldBeTrue(),
+            () => _core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["files", "--language", "php", "--root", Project, "--source", "src", "--mutate", "src/**"]));
     }
 
     [Theory]
@@ -75,16 +78,17 @@ public sealed class PhpCodeCoverageTests : IDisposable
 
         await MeasureAsync(filter);
 
-        Assert.Equal(["coverage", Path.Combine(Work, "tests.json")], _php.Calls[1].Arguments[1..]);
-        Assert.Equal("off", _php.Calls[1].Variables["XDEBUG_MODE"]);
-        Assert.True(Directory.Exists(Path.Combine(Work, "hits")));
-        Assert.StartsWith("""{"tests":["Shop\\Tests\\CartTest::testAdds"],""", await File.ReadAllTextAsync(Request, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Multiple(
+            () => _php.Calls[1].Arguments[1..].ShouldBe(["coverage", Path.Combine(Work, "tests.json")]),
+            () => _php.Calls[1].Variables["XDEBUG_MODE"].ShouldBe("off"),
+            () => Directory.Exists(Path.Combine(Work, "hits")).ShouldBeTrue());
+        (await File.ReadAllTextAsync(Request, TestContext.Current.CancellationToken)).ShouldStartWith("""{"tests":["Shop\\Tests\\CartTest::testAdds"],""", Case.Sensitive);
     }
 
     [Fact]
     public async Task Arguments_are_required()
     {
-        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => PhpCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, null, "", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => PhpCodeCoverage.MeasureAsync(new PhpEngine(new TreeEngine(""), ""), "", null!, null, "", TestContext.Current.CancellationToken));
+        (await Should.ThrowAsync<ArgumentNullException>(() => PhpCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, null, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("engine");
+        (await Should.ThrowAsync<ArgumentNullException>(() => PhpCodeCoverage.MeasureAsync(new PhpEngine(new TreeEngine(""), ""), "", null!, null, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("filter");
     }
 }

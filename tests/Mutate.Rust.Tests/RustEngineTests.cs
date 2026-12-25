@@ -139,6 +139,6 @@ public sealed class RustEngineTests : IDisposable
     {
         using var core = new FakeCommand(new FakeAnswer { Output = "answer" });
 
-        Assert.Equal("answer", await new CallersContext().CheckAsync(() => new RustEngine(core.FilePath, "cargo").RunCoreAsync(["one"], TestContext.Current.CancellationToken)));
+        (await new CallersContext().CheckAsync(() => new RustEngine(core.FilePath, "cargo").RunCoreAsync(["one"], TestContext.Current.CancellationToken))).ShouldBe("answer");
     }
 }

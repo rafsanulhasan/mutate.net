@@ -204,8 +204,8 @@ public sealed class ProjectWorkerTests : IDisposable
             File.SetAttributes(file, FileAttributes.ReadOnly);
         }
 
-        Should.NotThrow(() => ProjectWorker.DeleteFolder(Path.Combine(_folder, "copy")));
-
-        Directory.Exists(Path.Combine(_folder, "copy")).ShouldBeFalse();
+        Assert.Multiple(
+            () => Should.NotThrow(() => ProjectWorker.DeleteFolder(Path.Combine(_folder, "copy"))),
+            () => Directory.Exists(Path.Combine(_folder, "copy")).ShouldBeFalse());
     }
 }

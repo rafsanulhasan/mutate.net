@@ -80,12 +80,12 @@ public sealed class RustCodeCoverageTests : IDisposable
 
         if (error is null)
         {
-            Assert.Equal("No test of the package ran.", (await measuring).ToReport().Note);
-            Assert.True(File.Exists(Path.Combine(_root, "work", "src", RustLanguageModule.ProjectFileName)));
+            (await measuring).ToReport().Note.ShouldBe("No test of the package ran.");
+            File.Exists(Path.Combine(_root, "work", "src", RustLanguageModule.ProjectFileName)).ShouldBeTrue();
         }
         else
         {
-            Assert.Equal(error, (await Assert.ThrowsAsync<InvalidOperationException>(() => measuring)).Message);
+            (await Should.ThrowAsync<InvalidOperationException>(() => measuring)).Message.ShouldBe(error);
         }
     }
 
@@ -118,22 +118,23 @@ public sealed class RustCodeCoverageTests : IDisposable
             name => name == "RUSTFLAGS" ? flags : "other",
             TestContext.Current.CancellationToken))).ToReport();
 
-        Assert.Equal(RustCodeCoverage.NoBranches, report.Note);
-        Assert.Equal("lines 50.0% (1/2) · branches not measured · methods 100.0% (1/1)", report.Text());
+        Assert.Multiple(
+            () => report.Note.ShouldBe(RustCodeCoverage.NoBranches),
+            () => report.Text().ShouldBe("lines 50.0% (1/2) · branches not measured · methods 100.0% (1/1)"));
 
         string[] tests = ["test", "--tests", "--manifest-path", Path.Combine(copy, RustLanguageModule.ProjectFileName)];
         IReadOnlyList<FakeCall> calls = cargo.Calls;
-        Assert.Equal(
-            [["--print", "target-libdir"], ["metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest], [.. tests, "--no-run", "--message-format=json"], [.. tests, "--no-fail-fast"]],
-            calls.Select(c => c.Arguments));
-        Assert.All(calls.Skip(1), c => Assert.Equal((expectedFlags, target, "0", "0"), (c.Variables["RUSTFLAGS"], c.Variables["CARGO_TARGET_DIR"], c.Variables["CARGO_PROFILE_DEV_DEBUG"], c.Variables["CARGO_PROFILE_TEST_DEBUG"])));
-        // What build scripts and macros count goes elsewhere.
-        Assert.Equal([Path.Combine(work, "build", "%m.profraw"), Path.Combine(work, "counts", "%p-%m.profraw")], calls.Skip(2).Select(c => c.Variables["LLVM_PROFILE_FILE"]));
-        Assert.Equal([Path.Combine(work, "counts", "%p-%m.profraw")], await File.ReadAllLinesAsync(Path.Combine(work, "counts.txt"), TestContext.Current.CancellationToken));
-        Assert.Equal(["\"--object\" \"/t/shop-1\""], await File.ReadAllLinesAsync(Path.Combine(work, "programs.txt"), TestContext.Current.CancellationToken));
+        Assert.Multiple(
+            () => calls.Select(c => c.Arguments).ShouldBe([["--print", "target-libdir"], ["metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest], [.. tests, "--no-run", "--message-format=json"], [.. tests, "--no-fail-fast"]]),
+            () => Assert.All(calls.Skip(1), c => (c.Variables["RUSTFLAGS"], c.Variables["CARGO_TARGET_DIR"], c.Variables["CARGO_PROFILE_DEV_DEBUG"], c.Variables["CARGO_PROFILE_TEST_DEBUG"]).ShouldBe((expectedFlags, target, "0", "0"))),
+            // What build scripts and macros count goes elsewhere.
+            () => calls.Skip(2).Select(c => c.Variables["LLVM_PROFILE_FILE"]).ShouldBe([Path.Combine(work, "build", "%m.profraw"), Path.Combine(work, "counts", "%p-%m.profraw")]));
+        (await File.ReadAllLinesAsync(Path.Combine(work, "counts.txt"), TestContext.Current.CancellationToken)).ShouldBe([Path.Combine(work, "counts", "%p-%m.profraw")]);
+        (await File.ReadAllLinesAsync(Path.Combine(work, "programs.txt"), TestContext.Current.CancellationToken)).ShouldBe(["\"--object\" \"/t/shop-1\""]);
         // Without branches it is asked once.
-        Assert.Single(llvm.Calls, c => c.Arguments.Contains("export"));
-        Assert.Equal(["files", "--root", package, "--mutate", "src/**"], Assert.Single(core.Calls).Arguments);
+        Assert.Multiple(
+            () => llvm.Calls.Where(c => c.Arguments.Contains("export")).ShouldHaveSingleItem(),
+            () => core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["files", "--root", package, "--mutate", "src/**"]));
     }
 
     [Theory]
@@ -149,15 +150,15 @@ public sealed class RustCodeCoverageTests : IDisposable
             new FakeAnswer { Output = JsonSerializer.Serialize(new { workspace_root = Path.GetDirectoryName(manifest), packages = new[] { new { name = "shop", manifest_path = manifest, targets = Array.Empty<string>() } } }) });
         using FakeCommand llvm = FakeCommand.Tools(Path.Combine(_root, "toolchain", "bin"), ["llvm-cov"]);
 
-        Assert.Equal(message, (await Assert.ThrowsAsync<InvalidOperationException>(() => RustCodeCoverage.MeasureAsync(
-            new RustEngine("core", cargo.FilePath), manifest, MutationFilter.All, Path.Combine(_root, "work"), _root, TestContext.Current.CancellationToken))).Message);
+        (await Should.ThrowAsync<InvalidOperationException>(() => RustCodeCoverage.MeasureAsync(
+            new RustEngine("core", cargo.FilePath), manifest, MutationFilter.All, Path.Combine(_root, "work"), _root, TestContext.Current.CancellationToken))).Message.ShouldBe(message);
     }
 
     [Fact]
     public async Task Arguments_are_required()
     {
-        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => RustCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", "", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => RustCodeCoverage.MeasureAsync(new RustEngine("", ""), "", null!, "", "", TestContext.Current.CancellationToken));
+        (await Should.ThrowAsync<ArgumentNullException>(() => RustCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("engine");
+        (await Should.ThrowAsync<ArgumentNullException>(() => RustCodeCoverage.MeasureAsync(new RustEngine("", ""), "", null!, "", "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("filter");
     }
 
     [Theory]
@@ -171,20 +172,18 @@ public sealed class RustCodeCoverageTests : IDisposable
 
         ReportCoverage report = RustCodeCoverage.Read(new LlvmCoverage.Export($"SF:/ws/a.rs\nDA:1,1\nDA:{line},1\nend_of_record\n", null), "/ws", files).ToReport();
 
-        Assert.Equal((1 + counted, RustCodeCoverage.NoBranches, null), (report.Lines!.Total, report.Note, report.Branches));
+        (report.Lines!.Total, report.Note, report.Branches).ShouldBe((1 + counted, RustCodeCoverage.NoBranches, null));
     }
 
     [Fact]
-    public void Every_program_of_a_build_is_measured() => Assert.Equal(
-        ["/t/a", "/t/b"],
-        CargoOutput.Programs("""
+    public void Every_program_of_a_build_is_measured() => CargoOutput.Programs("""
             warning: noise }
             {"reason":"compiler-artifact","executable":"/t/a"}
               {"reason":"compiler-artifact","executable":null}
             {"reason":"build-finished"}
             {"executable":"/t/b"}
 
-            """));
+            """).ShouldBe(["/t/a", "/t/b"]);
 
     [Fact]
     public void Code_of_tests_is_left_out()

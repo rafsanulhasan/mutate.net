@@ -38,7 +38,7 @@ public sealed class AssemblyInstrumenterTests : IDisposable
     [InlineData("a.MAC", true)]
     [InlineData("a.c", false)]
     [InlineData("s", false)]
-    public void Code_is_told_by_its_extension(string file, bool expected) => Assert.Equal(expected, AssemblyInstrumenter.IsCode(file));
+    public void Code_is_told_by_its_extension(string file, bool expected) => AssemblyInstrumenter.IsCode(file).ShouldBe(expected);
 
     [Fact]
     public void Takes_the_projects_own_files_in_order()
@@ -59,12 +59,13 @@ public sealed class AssemblyInstrumenterTests : IDisposable
 
         TreeOutput output = Instrument(firstId: 5);
 
-        Assert.Equal(["a.s", "b.sx", "src/E.S", "src/d.nasm", "src/deep/c.asm", "src/mine.s"], output.Mutants.Select(m => m.FilePath));
-        Assert.Equal([5, 6, 7, 8, 9, 10], output.Mutants.Select(m => m.Id));
-        Assert.Equal(output.Mutants.Select(m => m.FilePath), output.Placed.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(output.Placed.Keys.Order(StringComparer.Ordinal), Directory.EnumerateFiles(Output, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Output, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
-        Assert.Empty(output.Warnings);
-        Assert.Empty(output.Errors);
+        Assert.Multiple(
+            () => output.Mutants.Select(m => m.FilePath).ShouldBe(["a.s", "b.sx", "src/E.S", "src/d.nasm", "src/deep/c.asm", "src/mine.s"]),
+            () => output.Mutants.Select(m => m.Id).ShouldBe([5, 6, 7, 8, 9, 10]),
+            () => output.Placed.Keys.Order(StringComparer.Ordinal).ShouldBe(output.Mutants.Select(m => m.FilePath)),
+            () => Directory.EnumerateFiles(Output, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(Output, f).Replace('\\', '/')).Order(StringComparer.Ordinal).ShouldBe(output.Placed.Keys.Order(StringComparer.Ordinal)),
+            () => output.Warnings.ShouldBeEmpty(),
+            () => output.Errors.ShouldBeEmpty());
     }
 
     [Fact]
@@ -75,10 +76,11 @@ public sealed class AssemblyInstrumenterTests : IDisposable
         Write("b/c.s");
         Write("d/d.s");
 
-        Assert.Equal(["a.s", "b/b.s"], Instrument(new MutationFilter { IncludeFiles = ["a.s", "b/*"], ExcludeFiles = ["d/*", "b/c.s"], ExcludeMutators = ["asm.neg-removal"] }).Mutants.Select(m => m.FilePath));
+        Instrument(new MutationFilter { IncludeFiles = ["a.s", "b/*"], ExcludeFiles = ["d/*", "b/c.s"], ExcludeMutators = ["asm.neg-removal"] }).Mutants.Select(m => m.FilePath).ShouldBe(["a.s", "b/b.s"]);
         TreeOutput none = Instrument(new MutationFilter { ExcludeMutators = ["asm.*"] });
-        Assert.Empty(none.Mutants);
-        Assert.Empty(none.Placed);
+        Assert.Multiple(
+            () => none.Mutants.ShouldBeEmpty(),
+            () => none.Placed.ShouldBeEmpty());
     }
 
     [Fact]
@@ -91,12 +93,13 @@ public sealed class AssemblyInstrumenterTests : IDisposable
 
         TreeOutput output = Instrument();
 
-        Assert.Equal(["a.s is not UTF-8 text and is not mutated.", "b.asm is written for Microsoft's assembler and is not mutated: mutate.net knows the GNU assembler and NASM."], output.Warnings);
-        Mutant mutant = Assert.Single(output.Mutants);
-        Assert.Equal(("d.s", 1), (mutant.FilePath, mutant.Id));
-        Assert.Equal(["d.s"], output.Placed.Keys);
-        Assert.StartsWith("f:", File.ReadAllText(Path.Combine(Output, "d.s")), StringComparison.Ordinal);
-        Assert.Equal((byte)'f', File.ReadAllBytes(Path.Combine(Output, "d.s"))[0]);
+        output.Warnings.ShouldBe(["a.s is not UTF-8 text and is not mutated.", "b.asm is written for Microsoft's assembler and is not mutated: mutate.net knows the GNU assembler and NASM."]);
+        Mutant mutant = output.Mutants.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => (mutant.FilePath, mutant.Id).ShouldBe(("d.s", 1)),
+            () => output.Placed.Keys.ShouldBe(["d.s"]),
+            () => File.ReadAllText(Path.Combine(Output, "d.s")).ShouldStartWith("f:", Case.Sensitive),
+            () => File.ReadAllBytes(Path.Combine(Output, "d.s"))[0].ShouldBe((byte)'f'));
     }
 
     [Theory]
@@ -113,12 +116,14 @@ public sealed class AssemblyInstrumenterTests : IDisposable
 
         TreeOutput output = Instrument(processor: processor);
 
-        Assert.Equal(arm ? ["b.s"] : ["a.asm", "b.s"], output.Mutants.Select(m => m.FilePath));
-        Assert.Empty(output.Warnings);
+        Assert.Multiple(
+            () => output.Mutants.Select(m => m.FilePath).ShouldBe(arm ? ["b.s"] : ["a.asm", "b.s"]),
+            () => output.Warnings.ShouldBeEmpty());
 
         TreeOutput windows = Instrument(processor: "AMD64", format: ObjectFormat.Coff);
-        Assert.Equal(["a.asm"], windows.Mutants.Select(m => m.FilePath));
-        Assert.Equal(["b.s is not mutated: on Windows, mutate.net knows NASM only."], windows.Warnings);
+        Assert.Multiple(
+            () => windows.Mutants.Select(m => m.FilePath).ShouldBe(["a.asm"]),
+            () => windows.Warnings.ShouldBe(["b.s is not mutated: on Windows, mutate.net knows NASM only."]));
     }
 
     [Fact]
@@ -127,7 +132,7 @@ public sealed class AssemblyInstrumenterTests : IDisposable
         Write("a.s");
         Write("b.asm", "section .text\nf: add eax, 1\n");
 
-        Assert.Equal(["b.asm"], Instrument(format: ObjectFormat.Coff).Mutants.Select(m => m.FilePath));
+        Instrument(format: ObjectFormat.Coff).Mutants.Select(m => m.FilePath).ShouldBe(["b.asm"]);
     }
 
     [Fact]
@@ -137,15 +142,17 @@ public sealed class AssemblyInstrumenterTests : IDisposable
 
         TreeOutput output = Instrument(processor: "riscv64");
 
-        Assert.Empty(output.Mutants);
-        Assert.Empty(output.Errors);
-        Assert.Empty(output.Warnings);
-        Assert.Empty(output.Placed);
+        Assert.Multiple(
+            () => output.Mutants.ShouldBeEmpty(),
+            () => output.Errors.ShouldBeEmpty(),
+            () => output.Warnings.ShouldBeEmpty(),
+            () => output.Placed.ShouldBeEmpty());
 
         Write("a.s");
         TreeOutput unknown = Instrument(processor: "riscv64");
-        Assert.Equal(["Assembly code for riscv64 is not mutated: mutate.net knows x86-64 and AArch64."], unknown.Warnings);
-        Assert.Empty(unknown.Errors);
+        Assert.Multiple(
+            () => unknown.Warnings.ShouldBe(["Assembly code for riscv64 is not mutated: mutate.net knows x86-64 and AArch64."]),
+            () => unknown.Errors.ShouldBeEmpty());
     }
 
     [Fact]
@@ -156,7 +163,7 @@ public sealed class AssemblyInstrumenterTests : IDisposable
         Write("b.s", Text);
         Write("c.sx", Text);
 
-        Assert.Equal([("a.S", "negl %eax"), ("b.s", "addl $1, %eax"), ("b.s", "negl %eax"), ("c.sx", "negl %eax")], Instrument().Mutants.Select(m => (m.FilePath, m.OriginalText)));
+        Instrument().Mutants.Select(m => (m.FilePath, m.OriginalText)).ShouldBe([("a.S", "negl %eax"), ("b.s", "addl $1, %eax"), ("b.s", "negl %eax"), ("c.sx", "negl %eax")]);
     }
 
     [Fact]
@@ -166,12 +173,10 @@ public sealed class AssemblyInstrumenterTests : IDisposable
 
         TreeOutput output = Instrument();
 
-        Assert.Equal(
-            [
+        output.Mutants.Select(m => (m.Id, m.MutatorId, m.Description, m.Location, m.OriginalText, m.ReplacementText, m.Status)).ShouldBe([
                 (1, "asm.add-to-sub", "Replace an addition with a subtraction (x64 add, Arm64 fadd, vectors too)", new SourceLocation(2, 2, 2, 15, 4, 13), "addl $1, %eax", "subl $1, %eax", MutantStatus.Pending),
                 (2, "asm.neg-removal", "Remove a negation", new SourceLocation(3, 6, 3, 15, 23, 9), "negl %eax", "nop", MutantStatus.Pending),
-            ],
-            output.Mutants.Select(m => (m.Id, m.MutatorId, m.Description, m.Location, m.OriginalText, m.ReplacementText, m.Status)));
+            ]);
     }
 
     [Fact]
@@ -181,9 +186,10 @@ public sealed class AssemblyInstrumenterTests : IDisposable
 
         TreeOutput output = Instrument(skip: 1);
 
-        Assert.Equal([1, 2], output.Mutants.Select(m => m.Id));
-        Assert.Equal([2], output.Placed["a.s"].Select(p => p.Id));
-        Assert.DoesNotContain("subl", File.ReadAllText(Path.Combine(Output, "a.s")), StringComparison.Ordinal);
+        Assert.Multiple(
+            () => output.Mutants.Select(m => m.Id).ShouldBe([1, 2]),
+            () => output.Placed["a.s"].Select(p => p.Id).ShouldBe([2]),
+            () => File.ReadAllText(Path.Combine(Output, "a.s")).ShouldNotContain("subl", Case.Sensitive));
     }
 
     [Fact]
@@ -197,27 +203,27 @@ public sealed class AssemblyInstrumenterTests : IDisposable
         File.SetLastWriteTimeUtc(written, before);
 
         Instrument();
-        Assert.Equal(before, File.GetLastWriteTimeUtc(written));
+        File.GetLastWriteTimeUtc(written).ShouldBe(before);
 
         File.WriteAllText(written, "old");
         Instrument();
-        Assert.Equal(text, File.ReadAllText(written));
+        File.ReadAllText(written).ShouldBe(text);
     }
 
     [Fact]
     public void A_key_depends_on_the_function_and_on_the_code_outside_of_functions()
     {
         MutantKey[] keys = Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n addl $1, %eax\n");
-        Assert.Equal(4, keys.Distinct().Count());
-
-        // Code in front of the function, and in another one, changes nothing.
-        Assert.Equal(keys[3], Keys("one: first:\n nop\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n addl $1, %eax\n")[3]);
-        Assert.Equal(keys[..3], Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n nop\n addl $1, %eax\n")[..3]);
-        // A macro can stand for anything; so can the name of the function, its other labels and its code.
-        Assert.NotEqual(keys[3], Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\n.macro m\n nop\n.endm\ntwo:\n addl $1, %eax\n")[3]);
-        Assert.NotEqual(keys[0], Keys("other: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n addl $1, %eax\n")[0]);
-        Assert.NotEqual(keys[0], Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L2:\n negl %eax\ntwo:\n addl $1, %eax\n")[0]);
-        Assert.NotEqual(keys[0], Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %ebx\ntwo:\n addl $1, %eax\n")[0]);
+        Assert.Multiple(
+            () => keys.Distinct().Count().ShouldBe(4),
+            // Code in front of the function, and in another one, changes nothing.
+            () => Keys("one: first:\n nop\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n addl $1, %eax\n")[3].ShouldBe(keys[3]),
+            () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n nop\n addl $1, %eax\n")[..3].ShouldBe(keys[..3]),
+            // A macro can stand for anything; so can the name of the function, its other labels and its code.
+            () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\n.macro m\n nop\n.endm\ntwo:\n addl $1, %eax\n")[3].ShouldNotBe(keys[3]),
+            () => Keys("other: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n addl $1, %eax\n")[0].ShouldNotBe(keys[0]),
+            () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L2:\n negl %eax\ntwo:\n addl $1, %eax\n")[0].ShouldNotBe(keys[0]),
+            () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %ebx\ntwo:\n addl $1, %eax\n")[0].ShouldNotBe(keys[0]));
 
         MutantKey[] Keys(string text)
         {
@@ -242,12 +248,11 @@ public sealed class AssemblyInstrumenterTests : IDisposable
 
         (IReadOnlyList<Mutant> kept, IReadOnlyList<string> unused) = AssemblyInstrumenter.KeepAssembled(mutants, build);
 
-        Assert.Equal(["c.s"], unused);
-        Assert.Equal([1, 2, 12, 3, 4, 6, 7], kept.Select(m => m.Id));
-        Assert.Equal(
-            [MutantStatus.Pending, MutantStatus.Ignored, MutantStatus.Pending, MutantStatus.CompileError, MutantStatus.Pending, MutantStatus.CompileError, MutantStatus.Ignored],
-            kept.Select(m => m.Status));
-        Assert.Equal([null, "This build does not assemble the code: an #if or %if leaves it out."], kept.Take(2).Select(m => m.StatusReason));
+        Assert.Multiple(
+            () => unused.ShouldBe(["c.s"]),
+            () => kept.Select(m => m.Id).ShouldBe([1, 2, 12, 3, 4, 6, 7]),
+            () => kept.Select(m => m.Status).ShouldBe([MutantStatus.Pending, MutantStatus.Ignored, MutantStatus.Pending, MutantStatus.CompileError, MutantStatus.Pending, MutantStatus.CompileError, MutantStatus.Ignored]),
+            () => kept.Take(2).Select(m => m.StatusReason).ShouldBe([null, "This build does not assemble the code: an #if or %if leaves it out."]));
     }
 
     [Fact]
@@ -255,16 +260,18 @@ public sealed class AssemblyInstrumenterTests : IDisposable
     {
         (IReadOnlyList<Mutant> kept, IReadOnlyList<string> unused) = AssemblyInstrumenter.KeepAssembled([], Path.Combine(_root, "missing"));
 
-        Assert.Empty(kept);
-        Assert.Empty(unused);
+        Assert.Multiple(
+            () => kept.ShouldBeEmpty(),
+            () => unused.ShouldBeEmpty());
     }
 
     [Fact]
     public void Nothing_runs_without_its_arguments()
     {
-        Assert.Throws<ArgumentNullException>("what", () => AssemblyInstrumenter.Instrument(null!, 1, new HashSet<int>()));
-        Assert.Throws<ArgumentNullException>("skip", () => AssemblyInstrumenter.Instrument(new AssemblyInstrumentation(_root, _root, MutationFilter.All, "x64", ObjectFormat.Elf), 1, null!));
-        Assert.Throws<ArgumentNullException>("mutants", () => AssemblyInstrumenter.KeepAssembled(null!, _root));
+        Assert.Multiple(
+            () => Should.Throw<ArgumentNullException>(() => AssemblyInstrumenter.Instrument(null!, 1, new HashSet<int>())).ParamName.ShouldBe("what"),
+            () => Should.Throw<ArgumentNullException>(() => AssemblyInstrumenter.Instrument(new AssemblyInstrumentation(_root, _root, MutationFilter.All, "x64", ObjectFormat.Elf), 1, null!)).ParamName.ShouldBe("skip"),
+            () => Should.Throw<ArgumentNullException>(() => AssemblyInstrumenter.KeepAssembled(null!, _root)).ParamName.ShouldBe("mutants"));
     }
 
     private static Mutant Mutant(int id, string file, MutantStatus status = MutantStatus.Pending) => new()

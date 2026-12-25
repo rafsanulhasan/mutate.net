@@ -161,6 +161,6 @@ public sealed class GoEngineTests : IDisposable
     {
         using var core = new FakeCommand(new FakeAnswer { Output = "answer" });
 
-        Assert.Equal("answer", await new CallersContext().CheckAsync(() => new GoEngine(core.FilePath, "go").RunCoreAsync(["one"], _root, TestContext.Current.CancellationToken)));
+        (await new CallersContext().CheckAsync(() => new GoEngine(core.FilePath, "go").RunCoreAsync(["one"], _root, TestContext.Current.CancellationToken))).ShouldBe("answer");
     }
 }

@@ -56,9 +56,9 @@ public sealed class CppTestRunnerTests : IDisposable
     [Fact]
     public void Options_are_required_and_have_defaults()
     {
-        Assert.Throws<ArgumentNullException>("options", () => new CppTestRunner(null!));
+        Should.Throw<ArgumentNullException>(() => new CppTestRunner(null!)).ParamName.ShouldBe("options");
         var options = new CppTestRunnerOptions { Setup = new CppTestSetup([], 0, ""), CoverageDirectory = "" };
-        Assert.Equal((Environment.ProcessorCount, TimeSpan.FromMinutes(10), null), (options.Concurrency, options.CoverageTimeout, options.TestFilter));
+        (options.Concurrency, options.CoverageTimeout, options.TestFilter).ShouldBe((Environment.ProcessorCount, TimeSpan.FromMinutes(10), null));
     }
 
     [Fact]
@@ -74,22 +74,24 @@ public sealed class CppTestRunnerTests : IDisposable
 
         CoverageResult coverage = await new CallersContext().CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
 
-        Assert.Equal([("one", "one", true), ("two", "two", false), ("three", "three", true)], coverage.Tests.Select(t => (t.TestId, t.DisplayName, t.Passed)));
-        Assert.Equal([3, 5], coverage.Tests[0].CoveredMutantIds);
-        Assert.Equal([4, 1], coverage.Tests[0].HitCounts!);
-        Assert.Empty(coverage.Tests[1].CoveredMutantIds);
-        Assert.All(coverage.Tests, t => Assert.Equal("hash", t.Fingerprint));
-        Assert.All(coverage.Tests, t => Assert.InRange(t.Duration, TimeSpan.FromTicks(1), s_long));
-        Assert.Empty(coverage.StaticMutantIds);
-        Assert.Equal(3, runner.ProcessesStarted);
-        Assert.False(Directory.Exists(Path.Combine(Coverage, "old")));
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => (t.TestId, t.DisplayName, t.Passed)).ShouldBe([("one", "one", true), ("two", "two", false), ("three", "three", true)]),
+            () => coverage.Tests[0].CoveredMutantIds.ShouldBe([3, 5]),
+            () => coverage.Tests[0].HitCounts!.ShouldBe([4, 1]),
+            () => coverage.Tests[1].CoveredMutantIds.ShouldBeEmpty(),
+            () => Assert.All(coverage.Tests, t => t.Fingerprint.ShouldBe("hash")),
+            () => Assert.All(coverage.Tests, t => t.Duration.ShouldBeInRange(TimeSpan.FromTicks(1), s_long)),
+            () => coverage.StaticMutantIds.ShouldBeEmpty(),
+            () => runner.ProcessesStarted.ShouldBe(3),
+            () => Directory.Exists(Path.Combine(Coverage, "old")).ShouldBeFalse());
 
         FakeCall call = _program.Calls[1];
-        Assert.Equal(["two"], call.Arguments);
-        Assert.Equal((Path.Combine(Coverage, "1.txt"), "7", "x"), (call.Variables["MUTATE_COVERAGE"], call.Variables["MUTATE_COUNT"], call.Variables["OWN"]));
-        Assert.False(call.Variables.ContainsKey("MUTATE_ACTIVE"));
-        Assert.False(call.Variables.ContainsKey("MUTATE_HIT_LIMIT"));
-        Assert.Equal(Path.GetFileName(_root), Path.GetFileName(call.Directory));
+        Assert.Multiple(
+            () => call.Arguments.ShouldBe(["two"]),
+            () => (call.Variables["MUTATE_COVERAGE"], call.Variables["MUTATE_COUNT"], call.Variables["OWN"]).ShouldBe((Path.Combine(Coverage, "1.txt"), "7", "x")),
+            () => call.Variables.ContainsKey("MUTATE_ACTIVE").ShouldBeFalse(),
+            () => call.Variables.ContainsKey("MUTATE_HIT_LIMIT").ShouldBeFalse(),
+            () => Path.GetFileName(call.Directory).ShouldBe(Path.GetFileName(_root)));
     }
 
     [Fact]
@@ -98,7 +100,7 @@ public sealed class CppTestRunnerTests : IDisposable
         _program.Answer(new FakeAnswer { DelayMilliseconds = 60_000 });
         await using var runner = new CppTestRunner(Options([Plain("hangs") with { WillFail = true }], coverageTimeout: TimeSpan.FromSeconds(0.3)));
 
-        Assert.False(Assert.Single((await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests).Passed);
+        (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests.ShouldHaveSingleItem().Passed.ShouldBeFalse();
     }
 
     [Theory]
@@ -112,7 +114,7 @@ public sealed class CppTestRunnerTests : IDisposable
         await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 
         IReadOnlyList<FakeCall> calls = _program.Calls;
-        Assert.Equal(expected == 1, calls.Max(c => calls.Count(o => o.Started <= c.Started && c.Started < o.Ended)) == 1);
+        (calls.Max(c => calls.Count(o => o.Started <= c.Started && c.Started < o.Ended)) == 1).ShouldBe(expected == 1);
     }
 
     [Fact]
@@ -124,18 +126,21 @@ public sealed class CppTestRunnerTests : IDisposable
 
         MutantRunResult killed = await new CallersContext().CheckAsync(() => RunAsync(runner, ["one", "two", "three"], hitLimit: 9));
 
-        Assert.Equal((MutantStatus.Killed, "two"), (killed.Status, killed.KillingTestId));
-        Assert.InRange(killed.Duration, TimeSpan.FromTicks(1), s_long);
+        Assert.Multiple(
+            () => (killed.Status, killed.KillingTestId).ShouldBe((MutantStatus.Killed, "two")),
+            () => killed.Duration.ShouldBeInRange(TimeSpan.FromTicks(1), s_long));
         FakeCall[] calls = [.. _program.Calls.Skip(before)];
-        Assert.Equal(["one", "two"], calls.Select(c => c.Arguments[0]));
-        Assert.Equal(("3", "9"), (calls[0].Variables["MUTATE_ACTIVE"], calls[0].Variables["MUTATE_HIT_LIMIT"]));
-        Assert.False(calls[0].Variables.ContainsKey("MUTATE_COVERAGE"));
-        Assert.False(calls[0].Variables.ContainsKey("MUTATE_COUNT"));
+        Assert.Multiple(
+            () => calls.Select(c => c.Arguments[0]).ShouldBe(["one", "two"]),
+            () => (calls[0].Variables["MUTATE_ACTIVE"], calls[0].Variables["MUTATE_HIT_LIMIT"]).ShouldBe(("3", "9")),
+            () => calls[0].Variables.ContainsKey("MUTATE_COVERAGE").ShouldBeFalse(),
+            () => calls[0].Variables.ContainsKey("MUTATE_COUNT").ShouldBeFalse());
 
         MutantRunResult survived = await runner.RunMutantAsync(3, ["one", "three"], s_long, freshHost: true, TestContext.Current.CancellationToken);
-        Assert.Equal((MutantStatus.Survived, null), (survived.Status, survived.KillingTestId));
-        Assert.InRange(survived.Duration, TimeSpan.FromTicks(1), s_long);
-        Assert.False(_program.Calls[^1].Variables.ContainsKey("MUTATE_HIT_LIMIT"));
+        Assert.Multiple(
+            () => (survived.Status, survived.KillingTestId).ShouldBe((MutantStatus.Survived, null)),
+            () => survived.Duration.ShouldBeInRange(TimeSpan.FromTicks(1), s_long),
+            () => _program.Calls[^1].Variables.ContainsKey("MUTATE_HIT_LIMIT").ShouldBeFalse());
     }
 
     [Theory]
@@ -150,7 +155,7 @@ public sealed class CppTestRunnerTests : IDisposable
 
         MutantRunResult result = await RunAsync(runner, ["one"], hitLimit: hitLimit);
 
-        Assert.Equal((status, status == MutantStatus.HitLimit ? MutantRunResult.HitLimitReason(5) : null), (result.Status, result.Reason));
+        (result.Status, result.Reason).ShouldBe((status, status == MutantStatus.HitLimit ? MutantRunResult.HitLimitReason(5) : null));
     }
 
     [Fact]
@@ -163,10 +168,11 @@ public sealed class CppTestRunnerTests : IDisposable
         int before = _program.Starts.Count;
         MutantRunResult none = await RunAsync(runner, ["two"], TimeSpan.Zero);
 
-        Assert.Equal((MutantStatus.Timeout, null, TimeSpan.FromSeconds(0.3)), (late.Status, late.KillingTestId, late.Duration));
-        Assert.Equal((MutantStatus.Timeout, null, TimeSpan.Zero), (none.Status, none.KillingTestId, none.Duration));
-        Assert.Equal(before, _program.Starts.Count);
-        runner.ProcessesStarted.ShouldBe(3);
+        Assert.Multiple(
+            () => (late.Status, late.KillingTestId, late.Duration).ShouldBe((MutantStatus.Timeout, null, TimeSpan.FromSeconds(0.3))),
+            () => (none.Status, none.KillingTestId, none.Duration).ShouldBe((MutantStatus.Timeout, null, TimeSpan.Zero)),
+            () => _program.Starts.Count.ShouldBe(before),
+            () => runner.ProcessesStarted.ShouldBe(3));
     }
 
     [Fact]
@@ -175,23 +181,23 @@ public sealed class CppTestRunnerTests : IDisposable
         _program.Answer(Lists("Money.\n  Adds\n  Sums\n  Ends\n"), new FakeAnswer());
         (CppTestRunner runner, CoverageResult coverage) = await CoverAsync(Google("all", arguments: "-v"));
 
-        Assert.Equal(["all > Money.Adds", "all > Money.Sums", "all > Money.Ends"], coverage.Tests.Select(t => t.TestId));
-        // The list, three tests alone and one run of them together.
-        Assert.Equal(
-            ["-v --gtest_list_tests", "-v --gtest_filter=Money.Adds", "-v --gtest_filter=Money.Sums", "-v --gtest_filter=Money.Ends", "-v --gtest_filter=Money.Adds:Money.Sums:Money.Ends"],
-            _program.Calls.Select(c => string.Join(' ', c.Arguments)));
-        Assert.False(_program.Calls[^1].Variables.ContainsKey("MUTATE_COVERAGE"));
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.TestId).ShouldBe(["all > Money.Adds", "all > Money.Sums", "all > Money.Ends"]),
+            // The list, three tests alone and one run of them together.
+            () => _program.Calls.Select(c => string.Join(' ', c.Arguments)).ShouldBe(["-v --gtest_list_tests", "-v --gtest_filter=Money.Adds", "-v --gtest_filter=Money.Sums", "-v --gtest_filter=Money.Ends", "-v --gtest_filter=Money.Adds:Money.Sums:Money.Ends"]),
+            () => _program.Calls[^1].Variables.ContainsKey("MUTATE_COVERAGE").ShouldBeFalse());
 
         _program.Answer(new FakeAnswer { ExitCode = 1, Output = "[ RUN      ] Money.Adds\n[       OK ] Money.Adds (0 ms)\n[ RUN      ] Money.Sums\n[  FAILED  ] Money.Sums (0 ms)\n" });
         MutantRunResult killed = await RunAsync(runner, ["all > Money.Adds", "all > Money.Sums"]);
 
-        Assert.Equal((MutantStatus.Killed, "all > Money.Sums"), (killed.Status, killed.KillingTestId));
-        Assert.Equal(["-v", "--gtest_fail_fast", "--gtest_filter=Money.Adds:Money.Sums"], _program.Calls[^1].Arguments);
-        Assert.Equal("all > Money.Ends", (await RunAsync(runner, ["all > Money.Ends"])).KillingTestId);
-        Assert.Equal(["-v", "--gtest_filter=Money.Ends"], _program.Calls[^1].Arguments);
+        Assert.Multiple(
+            () => (killed.Status, killed.KillingTestId).ShouldBe((MutantStatus.Killed, "all > Money.Sums")),
+            () => _program.Calls[^1].Arguments.ShouldBe(["-v", "--gtest_fail_fast", "--gtest_filter=Money.Adds:Money.Sums"]));
+        (await RunAsync(runner, ["all > Money.Ends"])).KillingTestId.ShouldBe("all > Money.Ends");
+        _program.Calls[^1].Arguments.ShouldBe(["-v", "--gtest_filter=Money.Ends"]);
 
         _program.Answer(new FakeAnswer { ExitCode = 1 });
-        Assert.Null((await RunAsync(runner, ["all > Money.Adds", "all > Money.Sums"])).KillingTestId);
+        (await RunAsync(runner, ["all > Money.Adds", "all > Money.Sums"])).KillingTestId.ShouldBeNull();
     }
 
     [Theory]
@@ -323,9 +329,9 @@ public sealed class CppTestRunnerTests : IDisposable
         _program.Answer(Lists("S.\n  A\n  B\n"), new FakeAnswer());
         (CppTestRunner runner, CoverageResult coverage) = await CoverAsync(Google("all", words));
 
-        Assert.Equal(plain ? ["all"] : ["all > S.A", "all > S.B"], coverage.Tests.Select(t => t.TestId));
+        coverage.Tests.Select(t => t.TestId).ShouldBe(plain ? ["all"] : ["all > S.A", "all > S.B"]);
         await RunAsync(runner, [.. coverage.Tests.Select(t => t.TestId)]);
-        Assert.Equal(arguments, string.Join(' ', _program.Calls[^1].Arguments));
+        string.Join(' ', _program.Calls[^1].Arguments).ShouldBe(arguments);
     }
 
     [Fact]
@@ -335,10 +341,10 @@ public sealed class CppTestRunnerTests : IDisposable
         (CppTestRunner runner, CoverageResult coverage) = await CoverAsync(Google("all"));
         int before = _program.Calls.Count;
 
-        Assert.All(coverage.Tests, t => Assert.True(t.Passed));
-        Assert.Equal(MutantStatus.Survived, (await RunAsync(runner, ["all > S.A", "all > S.B"])).Status);
+        Assert.All(coverage.Tests, t => t.Passed.ShouldBeTrue());
+        (await RunAsync(runner, ["all > S.A", "all > S.B"])).Status.ShouldBe(MutantStatus.Survived);
 
-        Assert.Equal(["--gtest_filter=S.A", "--gtest_filter=S.B"], _program.Calls.Skip(before).Select(c => c.Arguments.Single()));
+        _program.Calls.Skip(before).Select(c => c.Arguments.Single()).ShouldBe(["--gtest_filter=S.A", "--gtest_filter=S.B"]);
     }
 
     [Fact]
@@ -350,7 +356,7 @@ public sealed class CppTestRunnerTests : IDisposable
 
         await RunAsync(runner, ["all > S.A", "all > S.B"]);
 
-        Assert.Equal(["--gtest_filter=S.B"], _program.Calls[^1].Arguments);
+        _program.Calls[^1].Arguments.ShouldBe(["--gtest_filter=S.B"]);
     }
 
     [Fact]
@@ -362,11 +368,11 @@ public sealed class CppTestRunnerTests : IDisposable
         CTest elsewhere = Google("S.C", arguments: ["--gtest_filter=S.C", "-v"]) with { Environment = new Dictionary<string, string?> { ["A"] = "1" } };
         (CppTestRunner runner, CoverageResult coverage) = await CoverAsync(a, b, elsewhere);
 
-        Assert.Equal(["S.A", "x.S.B", "S.C"], coverage.Tests.Select(t => t.TestId));
+        coverage.Tests.Select(t => t.TestId).ShouldBe(["S.A", "x.S.B", "S.C"]);
         int before = _program.Calls.Count;
         await RunAsync(runner, ["S.A", "x.S.B", "S.C"]);
 
-        Assert.Equal(["-v --gtest_fail_fast --gtest_filter=S.A:S.B", "-v --gtest_filter=S.C"], _program.Calls.Skip(before).Select(c => string.Join(' ', c.Arguments)));
+        _program.Calls.Skip(before).Select(c => string.Join(' ', c.Arguments)).ShouldBe(["-v --gtest_fail_fast --gtest_filter=S.A:S.B", "-v --gtest_filter=S.C"]);
     }
 
     [Fact]
@@ -376,10 +382,11 @@ public sealed class CppTestRunnerTests : IDisposable
 
         (_, CoverageResult coverage) = await CoverAsync(Google("some", arguments: ["--gtest_filter=S.*"]));
 
-        Assert.Equal(["some > S.A"], coverage.Tests.Select(t => t.TestId));
-        Assert.Equal(["--gtest_list_tests", "--gtest_filter=S.*"], _program.Calls[0].Arguments);
-        Assert.Equal(["--gtest_filter=S.A"], _program.Calls[1].Arguments);
-        Assert.Equal(2, _program.Calls.Count);
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.TestId).ShouldBe(["some > S.A"]),
+            () => _program.Calls[0].Arguments.ShouldBe(["--gtest_list_tests", "--gtest_filter=S.*"]),
+            () => _program.Calls[1].Arguments.ShouldBe(["--gtest_filter=S.A"]),
+            () => _program.Calls.Count.ShouldBe(2));
     }
 
     [Theory]
@@ -391,8 +398,9 @@ public sealed class CppTestRunnerTests : IDisposable
 
         (_, CoverageResult coverage) = await CoverAsync(Google("all", arguments: ["--gtest_filter=S*"]));
 
-        Assert.Equal(["all"], coverage.Tests.Select(t => t.TestId));
-        Assert.Equal(["--gtest_filter=S*"], _program.Calls[^1].Arguments);
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.TestId).ShouldBe(["all"]),
+            () => _program.Calls[^1].Arguments.ShouldBe(["--gtest_filter=S*"]));
     }
 
     [Fact]
@@ -402,7 +410,7 @@ public sealed class CppTestRunnerTests : IDisposable
 
         (_, CoverageResult coverage) = await CoverAsync(Google("all") with { WillFail = true });
 
-        Assert.Equal([("all", true)], coverage.Tests.Select(t => (t.TestId, t.Passed)));
+        coverage.Tests.Select(t => (t.TestId, t.Passed)).ShouldBe([("all", true)]);
     }
 
     [Fact]
@@ -414,10 +422,11 @@ public sealed class CppTestRunnerTests : IDisposable
         (CppTestRunner runner, CoverageResult coverage) = await CoverAsync(Google("all"));
         int before = _program.Calls.Count;
 
-        Assert.Equal(MutantStatus.Survived, (await RunAsync(runner, [.. coverage.Tests.Select(t => t.TestId)])).Status);
+        (await RunAsync(runner, [.. coverage.Tests.Select(t => t.TestId)])).Status.ShouldBe(MutantStatus.Survived);
 
-        Assert.Equal([$"--gtest_filter=S.{names[0]}:S.{names[1]}", $"--gtest_filter=S.{names[2]}"], _program.Calls.Skip(before).Select(c => c.Arguments[^1]));
-        Assert.Equal(6, before);
+        Assert.Multiple(
+            () => _program.Calls.Skip(before).Select(c => c.Arguments[^1]).ShouldBe([$"--gtest_filter=S.{names[0]}:S.{names[1]}", $"--gtest_filter=S.{names[2]}"]),
+            () => before.ShouldBe(6));
     }
 
     [Theory]
@@ -428,8 +437,8 @@ public sealed class CppTestRunnerTests : IDisposable
     {
         await using var runner = new CppTestRunner(Options([Plain("one") with { Labels = ["slow"] }, Plain("two")], filter));
 
-        Assert.Equal([expected], (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests.Select(t => t.TestId));
-        Assert.Single(_program.Calls);
+        (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests.Select(t => t.TestId).ShouldBe([expected]);
+        _program.Calls.ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -448,7 +457,7 @@ public sealed class CppTestRunnerTests : IDisposable
     {
         await using var runner = new CppTestRunner(Options([Plain("one"), Plain("two")], "Category=none"));
 
-        Assert.Equal(2, (await Assert.ThrowsAsync<NoTestsSelectedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken))).Discovered);
+        (await Should.ThrowAsync<NoTestsSelectedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken))).Discovered.ShouldBe(2);
     }
 
     [Fact]
@@ -456,7 +465,7 @@ public sealed class CppTestRunnerTests : IDisposable
     {
         await using var runner = new CppTestRunner(Options([]));
 
-        await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => RunAsync(runner, null!));
+        (await Should.ThrowAsync<ArgumentNullException>(() => RunAsync(runner, null!))).ParamName.ShouldBe("testIds");
     }
 
     [Fact]
@@ -464,6 +473,6 @@ public sealed class CppTestRunnerTests : IDisposable
     {
         await using var runner = new CppTestRunner(Options([new CTest { Name = "gone", Command = [Path.Combine(_root, "gone")], Directory = _root }]));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        await Should.ThrowAsync<InvalidOperationException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
     }
 }

@@ -26,7 +26,7 @@ public sealed class CallersContextTests : IDisposable
 
         Checkout found = await _context.CheckAsync(() => new GitClient([], git.FilePath).UpdateAsync("https://host/a", "", _folder, Token));
 
-        Assert.Equal("main", found.Version);
+        found.Version.ShouldBe("main");
     }
 
     [Fact]
@@ -39,7 +39,7 @@ public sealed class CallersContextTests : IDisposable
         RunOutcome outcome = await _context.CheckAsync(() =>
             dashboard.App.Services.GetRequiredService<MutationRunner>().RunAsync(source, "main", _folder, Path.Combine(_folder, "out"), Token));
 
-        Assert.Equal(("The run wrote no report.", "tested"), (outcome.Error, outcome.Log));
+        (outcome.Error, outcome.Log).ShouldBe(("The run wrote no report.", "tested"));
     }
 
     [Fact]
@@ -48,13 +48,13 @@ public sealed class CallersContextTests : IDisposable
         await File.WriteAllBytesAsync(Path.Combine(_folder, ReportImporter.FileName), ReportUploadDocument.ToUtf8Bytes(TestDashboard.Report(1, 1), null), Token);
         await using TestDashboard dashboard = await TestDashboard.StartAsync();
 
-        Assert.Equal((1, null), await _context.CheckAsync(() =>
-            dashboard.App.Services.GetRequiredService<ReportImporter>().ImportAllAsync("app", "main", _folder, _folder, Token)));
+        (await _context.CheckAsync(() =>
+            dashboard.App.Services.GetRequiredService<ReportImporter>().ImportAllAsync("app", "main", _folder, _folder, Token))).ShouldBe((1, null));
     }
 
     [Fact]
     public async Task The_health_check() =>
-        Assert.Equal(1, await _context.CheckAsync(() => new DashboardProgram(TextWriter.Null, TextWriter.Null, false, (_, _) => { }).RunAsync(["--health-check"], "1")));
+        (await _context.CheckAsync(() => new DashboardProgram(TextWriter.Null, TextWriter.Null, false, (_, _) => { }).RunAsync(["--health-check"], "1"))).ShouldBe(1);
 
     [Fact]
     public async Task The_pages_data_on_the_server()
@@ -63,9 +63,9 @@ public sealed class CallersContextTests : IDisposable
         await dashboard.UploadAsync("app/main", TestDashboard.Report(1, 1));
         ServerDashboardData data = dashboard.App.Services.GetRequiredService<ServerDashboardData>();
 
-        Assert.Single((await _context.CheckAsync(data.HomeAsync)).Projects);
-        Assert.Equal("main", (await _context.CheckAsync(() => data.ProjectAsync("app", null))).Selected);
-        Assert.Equal(50, (await _context.CheckAsync(() => data.ReportAsync("app", "main", null)))!.Score);
+        (await _context.CheckAsync(data.HomeAsync)).Projects.ShouldHaveSingleItem();
+        (await _context.CheckAsync(() => data.ProjectAsync("app", null))).Selected.ShouldBe("main");
+        (await _context.CheckAsync(() => data.ReportAsync("app", "main", null)))!.Score.ShouldBe(50);
     }
 
     [Fact]
@@ -88,7 +88,7 @@ public sealed class CallersContextTests : IDisposable
 
         await _context.CheckAsync(() => runs.DisconnectedAsync("a"));
 
-        Assert.Equal(LiveState.Lost, runs.Get("1")!.View.State);
+        runs.Get("1")!.View.State.ShouldBe(LiveState.Lost);
     }
 
     [Fact]

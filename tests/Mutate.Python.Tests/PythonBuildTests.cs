@@ -353,6 +353,6 @@ public sealed class PythonBuildTests : IDisposable
         Python(new FakeAnswer { Output = Errors() });
         _core.Answer(new FakeAnswer { Output = Json() });
 
-        Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors);
+        (await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors.ShouldBeEmpty();
     }
 }

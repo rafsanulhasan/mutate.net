@@ -133,7 +133,8 @@ public sealed class StrykerReportTests
     {
         StrykerReport report = Create(("repo/one.proj", [.. extensions.Select(e => "a" + e)]));
 
-        Assert.All(report.Files.Values, f => Assert.Equal(language, f.Language));
-        Assert.Equal(extensions.Length, report.Files.Count);
+        Assert.Multiple(
+            () => Assert.All(report.Files.Values, f => f.Language.ShouldBe(language)),
+            () => report.Files.Count.ShouldBe(extensions.Length));
     }
 }

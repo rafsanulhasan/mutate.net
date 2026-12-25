@@ -73,23 +73,20 @@ public sealed class JavaCodeCoverageTests : IDisposable
     {
         _java.Answer(Runs(), Reports());
 
-        Assert.Equal(new CoverageFigure(1, 1), (await new CallersContext().CheckAsync(() => MeasureAsync())).ToReport().Lines);
+        (await new CallersContext().CheckAsync(() => MeasureAsync())).ToReport().Lines.ShouldBe(new CoverageFigure(1, 1));
 
-        Assert.Equal(2, _java.Calls.Count);
+        _java.Calls.Count.ShouldBe(2);
         string classpath = Path.Combine(Work, "classpath.args");
-        Assert.Equal(
-            [
+        _java.Calls[0].Arguments.ShouldBe([
                 $"-javaagent:{Path.Combine(Work, "jacocoagent.jar")}=destfile={Counts},excludes=mutatenet.*:MutateRunner*",
                 "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-ea", $"-Dbasedir={_root}", "@" + classpath,
                 "MutateRunner", "once", "", "pattern", Classes,
-            ],
-            _java.Calls[0].Arguments);
-        Assert.Equal("-cp\n\"a.jar\"\n", await File.ReadAllTextAsync(classpath, TestContext.Current.CancellationToken));
-        Assert.Equal(
-            ["-cp", string.Join(Path.PathSeparator, Jars), "org.jacoco.cli.internal.Main", "report", Counts, "--classfiles", Classes, "--xml", Path.Combine(Work, "jacoco.xml")],
-            _java.Calls[1].Arguments);
-        Assert.Equal(["files", "--language", "java", "--root", _root, "--source", "src"], Assert.Single(_core.Calls).Arguments);
-        Assert.Equal("the agent", await File.ReadAllTextAsync(Path.Combine(Work, "jacocoagent.jar"), TestContext.Current.CancellationToken));
+            ]);
+        (await File.ReadAllTextAsync(classpath, TestContext.Current.CancellationToken)).ShouldBe("-cp\n\"a.jar\"\n");
+        Assert.Multiple(
+            () => _java.Calls[1].Arguments.ShouldBe(["-cp", string.Join(Path.PathSeparator, Jars), "org.jacoco.cli.internal.Main", "report", Counts, "--classfiles", Classes, "--xml", Path.Combine(Work, "jacoco.xml")]),
+            () => _core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["files", "--language", "java", "--root", _root, "--source", "src"]));
+        (await File.ReadAllTextAsync(Path.Combine(Work, "jacocoagent.jar"), TestContext.Current.CancellationToken)).ShouldBe("the agent");
     }
 
     [Fact]
@@ -99,26 +96,27 @@ public sealed class JavaCodeCoverageTests : IDisposable
 
         await MeasureAsync("Name~adds&Category=fast", preview: true);
 
-        Assert.All(_java.Calls.Take(2), c => Assert.Contains("--enable-preview", c.Arguments));
+        Assert.All(_java.Calls.Take(2), c => c.Arguments.ShouldContain("--enable-preview"));
         string chosen = Path.Combine(Work, "tests.txt");
-        Assert.Equal(["MutateRunner", "list", Path.Combine(Work, "all-tests.txt"), "pattern", Classes], _java.Calls[0].Arguments[^5..]);
-        Assert.Equal(["MutateRunner", "once", chosen, "pattern", Classes], _java.Calls[1].Arguments[^5..]);
-        Assert.Equal(["id-a"], await File.ReadAllLinesAsync(chosen, TestContext.Current.CancellationToken));
+        Assert.Multiple(
+            () => _java.Calls[0].Arguments[^5..].ShouldBe(["MutateRunner", "list", Path.Combine(Work, "all-tests.txt"), "pattern", Classes]),
+            () => _java.Calls[1].Arguments[^5..].ShouldBe(["MutateRunner", "once", chosen, "pattern", Classes]));
+        (await File.ReadAllLinesAsync(chosen, TestContext.Current.CancellationToken)).ShouldBe(["id-a"]);
     }
 
     [Fact]
     public async Task What_failed_is_named()
     {
         _java.Answer(Runs(counts: false));
-        Assert.Equal("the tests gave no figures (exit code 1): a test failed", await ErrorAsync(null));
+        (await ErrorAsync(null)).ShouldBe("the tests gave no figures (exit code 1): a test failed");
 
         _java.Answer(Lists(exitCode: 1));
-        Assert.Equal("Listing the tests failed: no list", await ErrorAsync("Name~adds"));
+        (await ErrorAsync("Name~adds")).ShouldBe("Listing the tests failed: no list");
 
         _java.Answer(Runs(), Reports(exitCode: 1));
-        Assert.Equal("JaCoCo's report failed: bad counts", await ErrorAsync(null));
+        (await ErrorAsync(null)).ShouldBe("JaCoCo's report failed: bad counts");
 
-        async Task<string> ErrorAsync(string? filter) => (await Assert.ThrowsAsync<InvalidOperationException>(() => MeasureAsync(filter))).Message;
+        async Task<string> ErrorAsync(string? filter) => (await Should.ThrowAsync<InvalidOperationException>(() => MeasureAsync(filter))).Message;
     }
 
     [Fact]
@@ -128,8 +126,8 @@ public sealed class JavaCodeCoverageTests : IDisposable
         var setup = new JavaCoverageSetup("", [], [], []);
         var tests = new JavaTestSetup("", [], [], [], "", 0, false);
         CancellationToken token = TestContext.Current.CancellationToken;
-        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => JavaCodeCoverage.MeasureAsync(null!, setup, tests, MutationFilter.All, null, Work, Tools, token));
-        await Assert.ThrowsAsync<ArgumentNullException>("setup", () => JavaCodeCoverage.MeasureAsync(engine, null!, tests, MutationFilter.All, null, Work, Tools, token));
-        await Assert.ThrowsAsync<ArgumentNullException>("tests", () => JavaCodeCoverage.MeasureAsync(engine, setup, null!, MutationFilter.All, null, Work, Tools, token));
+        (await Should.ThrowAsync<ArgumentNullException>(() => JavaCodeCoverage.MeasureAsync(null!, setup, tests, MutationFilter.All, null, Work, Tools, token))).ParamName.ShouldBe("engine");
+        (await Should.ThrowAsync<ArgumentNullException>(() => JavaCodeCoverage.MeasureAsync(engine, null!, tests, MutationFilter.All, null, Work, Tools, token))).ParamName.ShouldBe("setup");
+        (await Should.ThrowAsync<ArgumentNullException>(() => JavaCodeCoverage.MeasureAsync(engine, setup, null!, MutationFilter.All, null, Work, Tools, token))).ParamName.ShouldBe("tests");
     }
 }

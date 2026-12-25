@@ -17,23 +17,23 @@ public sealed class PhpEngineTests : IDisposable
 
         PhpEngine engine = PhpEngine.Locate(() => core, name => name == "MUTATE_PHP" ? php : null);
 
-        Assert.Same(core, engine.Core);
-        Assert.Equal(php, engine.PhpPath);
+        Assert.Multiple(
+            () => engine.Core.ShouldBeSameAs(core),
+            () => engine.PhpPath.ShouldBe(php));
     }
 
     [Fact]
     public void Without_php_the_message_says_what_to_do() =>
-        Assert.Equal(
-            "PHP was not found. Put php on the PATH, or set MUTATE_PHP.",
-            Assert.Throws<InvalidOperationException>(() => PhpEngine.Locate(() => new TreeEngine("core"), _ => null)).Message);
+        Should.Throw<InvalidOperationException>(() => PhpEngine.Locate(() => new TreeEngine("core"), _ => null)).Message.ShouldBe("PHP was not found. Put php on the PATH, or set MUTATE_PHP.");
 
     [Fact]
     public void Every_php_process_loads_the_switch_and_starts_without_a_mutant()
     {
         Dictionary<string, string?> environment = PhpEngine.ProcessEnvironment("runtime");
 
-        Assert.Equal(Environment.GetEnvironmentVariable("PHP_INI_SCAN_DIR") + Path.PathSeparator + Path.Combine("runtime", "ini"), environment["PHP_INI_SCAN_DIR"]);
-        Assert.Equal("off", environment["XDEBUG_MODE"]);
-        Assert.Equal(["MUTATE_ACTIVE", "MUTATE_COVERAGE_DIR", "MUTATE_HIT_LIMIT", "MUTATE_MAIN"], environment.Where(v => v.Value is null).Select(v => v.Key).Order(StringComparer.Ordinal));
+        Assert.Multiple(
+            () => environment["PHP_INI_SCAN_DIR"].ShouldBe(Environment.GetEnvironmentVariable("PHP_INI_SCAN_DIR") + Path.PathSeparator + Path.Combine("runtime", "ini")),
+            () => environment["XDEBUG_MODE"].ShouldBe("off"),
+            () => environment.Where(v => v.Value is null).Select(v => v.Key).Order(StringComparer.Ordinal).ShouldBe(["MUTATE_ACTIVE", "MUTATE_COVERAGE_DIR", "MUTATE_HIT_LIMIT", "MUTATE_MAIN"]));
     }
 }

@@ -72,28 +72,27 @@ public sealed class PhpBuildTests : IDisposable
 
         Directory.CreateDirectory(Path.Combine(Sandbox, "old"));
         PhpLanguageModule module = Create();
-        Assert.Equal((null, null, "vendor/autoload.php", "php"), (module.SandboxDirectory, module.RuntimeDirectory, module.AutoloadFile, module.Language));
+        (module.SandboxDirectory, module.RuntimeDirectory, module.AutoloadFile, module.Language).ShouldBe((null, null, "vendor/autoload.php", "php"));
 
         MutationBuildResult result = await new CallersContext().CheckAsync(() => BuildAsync(module, Path.Combine(Project, project), new MutationFilter { ExcludeFiles = ["x.php"] }));
 
-        Assert.Empty(result.Errors);
-        Assert.Equal(("my/shop", Manifest, "php", Sandbox), (result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath));
-        Assert.Equal([1, 2], result.Mutants.Select(m => m.Id));
-        Assert.Equal(["passed over"], result.Warnings);
-        Assert.Equal(["copy", "analyze", "compile"], result.Timings.Phases.Select(p => p.Key));
-        Assert.Equal((Sandbox, Runtime, "vendor/autoload.php"), (module.SandboxDirectory, module.RuntimeDirectory, module.AutoloadFile));
-        Assert.Equal(["kept", "src", "vendor"], Directory.GetDirectories(Sandbox).Select(d => Path.GetFileName(d)).Order(StringComparer.Ordinal));
-        Assert.Equal(["mutate_check.php", "mutate_phpunit.php", "mutate_runtime.php"], Directory.GetFiles(Runtime, "*.php").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal));
-        Assert.Equal($"auto_prepend_file=\"{Path.Combine(Runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\n", File.ReadAllText(Path.Combine(Runtime, "ini", "mutate.ini")));
-
-        Assert.Equal(
-            ["instrument", "--language", "php", "--root", Project, "--out", Sandbox, "--source", "src", "--mutate", "!x.php", "--skip", ""],
-            Assert.Single(_core.Calls).Arguments);
-        FakeCall check = Assert.Single(_php.Calls);
-        Assert.Equal([Path.Combine(Runtime, "mutate_check.php"), Path.Combine(Runtime, "files.txt")], check.Arguments);
-        Assert.Equal(["src/a.php"], File.ReadAllLines(Path.Combine(Runtime, "files.txt")));
-        Assert.EndsWith(Path.Combine(Runtime, "ini"), check.Variables["PHP_INI_SCAN_DIR"], StringComparison.Ordinal);
-        Assert.EndsWith(Path.Combine("php", "src"), check.Directory, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => (result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath).ShouldBe(("my/shop", Manifest, "php", Sandbox)),
+            () => result.Mutants.Select(m => m.Id).ShouldBe([1, 2]),
+            () => result.Warnings.ShouldBe(["passed over"]),
+            () => result.Timings.Phases.Select(p => p.Key).ShouldBe(["copy", "analyze", "compile"]),
+            () => (module.SandboxDirectory, module.RuntimeDirectory, module.AutoloadFile).ShouldBe((Sandbox, Runtime, "vendor/autoload.php")),
+            () => Directory.GetDirectories(Sandbox).Select(d => Path.GetFileName(d)).Order(StringComparer.Ordinal).ShouldBe(["kept", "src", "vendor"]),
+            () => Directory.GetFiles(Runtime, "*.php").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ShouldBe(["mutate_check.php", "mutate_phpunit.php", "mutate_runtime.php"]),
+            () => File.ReadAllText(Path.Combine(Runtime, "ini", "mutate.ini")).ShouldBe($"auto_prepend_file=\"{Path.Combine(Runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\n"),
+            () => _core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["instrument", "--language", "php", "--root", Project, "--out", Sandbox, "--source", "src", "--mutate", "!x.php", "--skip", ""]));
+        FakeCall check = _php.Calls.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => check.Arguments.ShouldBe([Path.Combine(Runtime, "mutate_check.php"), Path.Combine(Runtime, "files.txt")]),
+            () => File.ReadAllLines(Path.Combine(Runtime, "files.txt")).ShouldBe(["src/a.php"]),
+            () => check.Variables["PHP_INI_SCAN_DIR"].ShouldEndWith(Path.Combine(Runtime, "ini"), Case.Sensitive),
+            () => check.Directory.ShouldEndWith(Path.Combine("php", "src"), Case.Sensitive));
     }
 
     [Fact]
@@ -105,9 +104,10 @@ public sealed class PhpBuildTests : IDisposable
 
         MutationBuildResult result = await BuildAsync();
 
-        Assert.Empty(result.Errors);
-        Assert.Equal([(MutantStatus.CompileError, "unexpected token"), (MutantStatus.Pending, null)], result.Mutants.Select(m => (m.Status, m.StatusReason)));
-        Assert.Equal("1", _core.Calls[1].Arguments[^1]);
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.Mutants.Select(m => (m.Status, m.StatusReason)).ShouldBe([(MutantStatus.CompileError, "unexpected token"), (MutantStatus.Pending, null)]),
+            () => _core.Calls[1].Arguments[^1].ShouldBe("1"));
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class PhpBuildTests : IDisposable
     {
         _php.Answer(new FakeAnswer { ExitCode = 255, Error = "no ", Output = "luck" });
 
-        Assert.Equal(["The mutated project does not compile, and the errors are not in a mutant:", "no luck"], (await BuildAsync()).Errors);
+        (await BuildAsync()).Errors.ShouldBe(["The mutated project does not compile, and the errors are not in a mutant:", "no luck"]);
     }
 
     [Fact]
@@ -123,8 +123,8 @@ public sealed class PhpBuildTests : IDisposable
     {
         _core.Answer(new FakeAnswer { Output = Json(placed: []) });
 
-        Assert.Empty((await BuildAsync()).Errors);
-        Assert.Empty(_php.Calls);
+        (await BuildAsync()).Errors.ShouldBeEmpty();
+        _php.Calls.ShouldBeEmpty();
     }
 
     [Fact]
@@ -136,8 +136,9 @@ public sealed class PhpBuildTests : IDisposable
 
         MutationBuildResult result = await BuildAsync(module);
 
-        Assert.Equal("shop", result.ProjectName);
-        Assert.Equal("lib/autoload.php", module.AutoloadFile);
+        Assert.Multiple(
+            () => result.ProjectName.ShouldBe("shop"),
+            () => module.AutoloadFile.ShouldBe("lib/autoload.php"));
     }
 
     [Fact]
@@ -153,15 +154,17 @@ public sealed class PhpBuildTests : IDisposable
         await FailsAsync("PHPUnit is not installed in this project. Add it with 'composer require --dev phpunit/phpunit'.");
         File.WriteAllText(Manifest, "{");
         MutationBuildResult broken = await BuildAsync();
-        Assert.StartsWith(Manifest + ": ", Assert.Single(broken.Errors), StringComparison.Ordinal);
-        Assert.Empty(_core.Calls);
+        Assert.Multiple(
+            () => broken.Errors.ShouldHaveSingleItem().ShouldStartWith(Manifest + ": ", Case.Sensitive),
+            () => _core.Calls.ShouldBeEmpty());
 
         async Task FailsAsync(string error)
         {
             MutationBuildResult result = await BuildAsync();
-            Assert.Equal([error], result.Errors);
-            Assert.Equal(("shop", Manifest, "php"), (result.ProjectName, result.ProjectPath, result.Language));
-            Assert.Empty(result.Timings.Phases);
+            Assert.Multiple(
+                () => result.Errors.ShouldBe([error]),
+                () => (result.ProjectName, result.ProjectPath, result.Language).ShouldBe(("shop", Manifest, "php")),
+                () => result.Timings.Phases.ShouldBeEmpty());
         }
     }
 
@@ -170,29 +173,32 @@ public sealed class PhpBuildTests : IDisposable
     {
         PhpLanguageModule module = Create();
         _core.Answer(new FakeAnswer { Output = Json(errors: ["cannot read a.php"]) });
-        Assert.Equal(["cannot read a.php"], (await BuildAsync(module)).Errors);
+        (await BuildAsync(module)).Errors.ShouldBe(["cannot read a.php"]);
 
         _core.Answer(new FakeAnswer { ExitCode = 1, Error = "broken" });
         MutationBuildResult result = await BuildAsync(module);
 
-        Assert.Equal(["mutate-tree-core failed: broken"], result.Errors);
-        Assert.Equal(["copy"], result.Timings.Phases.Select(p => p.Key));
-        Assert.Null(module.SandboxDirectory);
+        Assert.Multiple(
+            () => result.Errors.ShouldBe(["mutate-tree-core failed: broken"]),
+            () => result.Timings.Phases.Select(p => p.Key).ShouldBe(["copy"]),
+            () => module.SandboxDirectory.ShouldBeNull());
     }
 
     [Fact]
     public void Projects_mutators_and_arguments()
     {
-        Assert.True(PhpLanguageModule.IsProject(Path.Combine("x", "Composer.JSON")));
-        Assert.False(PhpLanguageModule.IsProject("package.json"));
+        Assert.Multiple(
+            () => PhpLanguageModule.IsProject(Path.Combine("x", "Composer.JSON")).ShouldBeTrue(),
+            () => PhpLanguageModule.IsProject("package.json").ShouldBeFalse());
         _core.Answer(new FakeAnswer { Output = "arith.plus-to-minus\t+ to -\n" });
         PhpLanguageModule module = Create();
-        Assert.Equal(["arith.plus-to-minus"], module.Mutators.Select(m => m.Id));
-        Assert.Same(module.Mutators, module.Mutators);
-        Assert.Equal("php", Assert.Single(_core.Calls).Arguments[^1]);
+        Assert.Multiple(
+            () => module.Mutators.Select(m => m.Id).ShouldBe(["arith.plus-to-minus"]),
+            () => module.Mutators.ShouldBeSameAs(module.Mutators),
+            () => _core.Calls.ShouldHaveSingleItem().Arguments[^1].ShouldBe("php"));
     }
 
     [Fact]
-    public Task A_request_is_required() =>
-        Assert.ThrowsAsync<ArgumentNullException>("request", () => Create().BuildAsync(null!, TestContext.Current.CancellationToken));
+    public async Task A_request_is_required() =>
+        (await Should.ThrowAsync<ArgumentNullException>(() => Create().BuildAsync(null!, TestContext.Current.CancellationToken))).ParamName.ShouldBe("request");
 }

@@ -155,6 +155,6 @@ public sealed class PythonEngineTests : IDisposable
     {
         using var core = new FakeCommand(new FakeAnswer { Output = "answer" });
 
-        Assert.Equal("answer", await new CallersContext().CheckAsync(() => new PythonEngine(core.FilePath, "python").RunCoreAsync(["one"], _root, TestContext.Current.CancellationToken)));
+        (await new CallersContext().CheckAsync(() => new PythonEngine(core.FilePath, "python").RunCoreAsync(["one"], _root, TestContext.Current.CancellationToken))).ShouldBe("answer");
     }
 }

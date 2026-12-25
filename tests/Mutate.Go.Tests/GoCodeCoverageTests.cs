@@ -72,20 +72,22 @@ public sealed class GoCodeCoverageTests : IDisposable
         ReportCoverage report = (await new CallersContext().CheckAsync(() => GoCodeCoverage.MeasureAsync(
             new GoEngine(core.FilePath, go.FilePath), project, new MutationFilter { IncludeFiles = ["*.go"], ExcludeMutators = ["string.*"] }, Work, TestContext.Current.CancellationToken))).ToReport();
 
-        Assert.StartsWith("lines 50.0% (1/2) · branches not measured", report.Text(), StringComparison.Ordinal);
-        Assert.Equal(GoCodeCoverage.NoBranches, report.Note);
-        FakeCall tests = Assert.Single(go.Calls);
-        Assert.Equal(["test", "-vet=off", "-count=1", "-covermode=set", "-coverpkg=./...", $"-coverprofile={profile}", "./..."], tests.Arguments);
-        Assert.Equal("off", tests.Variables["GOWORK"]);
+        Assert.Multiple(
+            () => report.Text().ShouldStartWith("lines 50.0% (1/2) · branches not measured", Case.Sensitive),
+            () => report.Note.ShouldBe(GoCodeCoverage.NoBranches));
+        FakeCall tests = go.Calls.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => tests.Arguments.ShouldBe(["test", "-vet=off", "-count=1", "-covermode=set", "-coverpkg=./...", $"-coverprofile={profile}", "./..."]),
+            () => tests.Variables["GOWORK"].ShouldBe("off"));
         // The copy still finds the module next to the project.
-        Assert.Equal($"module a\nreplace b => {Path.Combine(_root, "b").Replace('\\', '/')}\n", await File.ReadAllTextAsync(Path.Combine(Work, "src", "go.mod"), TestContext.Current.CancellationToken));
-        Assert.Equal(["coverage", "--root", project, "--profile", profile, "--mutate", "*.go"], Assert.Single(core.Calls).Arguments);
+        (await File.ReadAllTextAsync(Path.Combine(Work, "src", "go.mod"), TestContext.Current.CancellationToken)).ShouldBe($"module a\nreplace b => {Path.Combine(_root, "b").Replace('\\', '/')}\n");
+        core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["coverage", "--root", project, "--profile", profile, "--mutate", "*.go"]);
     }
 
     [Fact]
     public async Task Arguments_are_required()
     {
-        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => GoCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => GoCodeCoverage.MeasureAsync(new GoEngine("", ""), "", null!, "", TestContext.Current.CancellationToken));
+        (await Should.ThrowAsync<ArgumentNullException>(() => GoCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("engine");
+        (await Should.ThrowAsync<ArgumentNullException>(() => GoCodeCoverage.MeasureAsync(new GoEngine("", ""), "", null!, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("filter");
     }
 }

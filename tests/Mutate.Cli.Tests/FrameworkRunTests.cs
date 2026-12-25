@@ -61,8 +61,9 @@ public sealed class FrameworkRunTests : IDisposable
 
         (_, string output, _) = await RunAsync("--framework", "net10.0", "-t", "tests/*");
 
-        Assert.Contains("Old.Tests has none of the frameworks asked for (net10.0); it runs for its own, net9.0.\n", output, StringComparison.Ordinal);
-        Assert.Equal([("Old.Tests", null), ("Shop.Tests", "net10.0")], _cli.BuiltTests.Select(b => (Path.GetFileNameWithoutExtension(b.Project), b.Properties.GetValueOrDefault("TargetFramework"))).Order());
+        Assert.Multiple(
+            () => output.ShouldContain("Old.Tests has none of the frameworks asked for (net10.0); it runs for its own, net9.0.\n", Case.Sensitive),
+            () => _cli.BuiltTests.Select(b => (Path.GetFileNameWithoutExtension(b.Project), b.Properties.GetValueOrDefault("TargetFramework"))).Order().ShouldBe([("Old.Tests", null), ("Shop.Tests", "net10.0")]));
     }
 
     [Theory]
@@ -81,7 +82,7 @@ public sealed class FrameworkRunTests : IDisposable
             File.Copy(type.Assembly.Location, _cli.PathOf(folder, assembly));
         }
 
-        Assert.Equal(groups, FrameworkRun.ByFramework(applications, a => a, _cli.Write("src/Shop/Shop.csproj", project)).Count);
+        FrameworkRun.ByFramework(applications, a => a, _cli.Write("src/Shop/Shop.csproj", project)).Count.ShouldBe(groups);
     }
 
     [Fact]
@@ -103,9 +104,10 @@ public sealed class FrameworkRunTests : IDisposable
 
         (int exit, string output, string error) = await RunAsync("--framework", "all");
 
-        Assert.Equal((CliApp.Success, ""), (exit, error));
-        Assert.Equal(2, _cli.Module.Requests.Count);
-        Assert.Contains("Shop", output, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((CliApp.Success, "")),
+            () => _cli.Module.Requests.Count.ShouldBe(2),
+            () => output.ShouldContain("Shop", Case.Sensitive));
     }
 
     [Fact]
@@ -123,8 +125,9 @@ public sealed class FrameworkRunTests : IDisposable
 
         (int exit, string output, string error) = await RunAsync();
 
-        Assert.True(exit == CliApp.Success, output + error);
-        Assert.Equal(2, _cli.Module.Requests.Count);
+        Assert.Multiple(
+            () => (exit == CliApp.Success).ShouldBeTrue(output + error),
+            () => _cli.Module.Requests.Count.ShouldBe(2));
     }
 
     [Fact]
@@ -170,9 +173,9 @@ public sealed class FrameworkRunTests : IDisposable
         b.Status = second;
         (a.TargetFramework, b.TargetFramework) = ("net11.0", "net10.0");
 
-        Mutant merged = Assert.Single(FrameworkRun.Merge([[a], [b]]));
+        Mutant merged = FrameworkRun.Merge([[a], [b]]).ShouldHaveSingleItem();
 
-        Assert.Equal((expected, reason), (merged.Status, merged.StatusReason));
+        (merged.Status, merged.StatusReason).ShouldBe((expected, reason));
     }
 }
 

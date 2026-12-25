@@ -471,8 +471,9 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
             runner.RunMutantAsync(1, ["a", "b"], s_long, freshHost: false, Token),
             runner.RunMutantAsync(2, ["a", "b"], s_long, freshHost: false, Token)));
 
-        Assert.Equal(["a", "b"], coverage.Tests.Select(t => t.TestId));
-        Assert.Equal([MutantStatus.Survived, MutantStatus.Killed, MutantStatus.Survived], results.Select(r => r.Status));
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.TestId).ShouldBe(["a", "b"]),
+            () => results.Select(r => r.Status).ShouldBe([MutantStatus.Survived, MutantStatus.Killed, MutantStatus.Survived]));
     }
 
     [Fact]
@@ -482,8 +483,8 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         var platforms = new FakePlatforms(Rule("a", 1)) { Context = context, IsVsTest = true };
         await using ArchitectureTestRunner runner = NewRunner(platforms);
 
-        Assert.Single((await context.CheckAsync(() => runner.RunCoveragePassAsync(Token))).Tests);
-        Assert.Equal(["vstest Shop.Tests.dll"], platforms.Starts);
+        (await context.CheckAsync(() => runner.RunCoveragePassAsync(Token))).Tests.ShouldHaveSingleItem();
+        platforms.Starts.ShouldBe(["vstest Shop.Tests.dll"]);
     }
 
     [Fact]
@@ -494,6 +495,6 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
 
         await context.CheckAsync(() => ArchitectureTestRunner.RetryAsync(() => ++writes < 3 ? Task.FromException(new IOException()) : context.Later(), () => context.Later()));
 
-        Assert.Equal(3, writes);
+        writes.ShouldBe(3);
     }
 }

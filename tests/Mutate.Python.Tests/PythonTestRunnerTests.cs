@@ -253,8 +253,9 @@ public sealed class PythonTestRunnerTests : IDisposable
 
         MutantRunResult result = await RunAsync(runner, tests: tests, timeout: TimeSpan.FromSeconds(0.2), freshHost: true);
 
-        Assert.Equal(MutantStatus.Timeout, result.Status);
-        Assert.Equal(seconds, result.Duration.TotalSeconds, 5);
+        Assert.Multiple(
+            () => result.Status.ShouldBe(MutantStatus.Timeout),
+            () => result.Duration.TotalSeconds.ShouldBe(seconds, 0.000005));
     }
 
     [Fact]

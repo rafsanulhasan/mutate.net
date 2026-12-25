@@ -22,22 +22,24 @@ public sealed class TestWorkerTests
         });
         TestWorker worker = Start(program, "--serve", "x");
 
-        Assert.Equal("ready @@mutate ü", await worker.ReadAsync(Token));
-        Assert.True(await worker.SendAsync("run é", Token));
-        Assert.Equal("passed", await worker.ReadAsync(Token));
+        (await worker.ReadAsync(Token)).ShouldBe("ready @@mutate ü");
+        (await worker.SendAsync("run é", Token)).ShouldBeTrue();
+        (await worker.ReadAsync(Token)).ShouldBe("passed");
         await worker.StopAsync();
 
-        Assert.Contains("starting", worker.Log, StringComparison.Ordinal);
-        Assert.Contains("noise", worker.Log, StringComparison.Ordinal);
-        Assert.Contains("a warning", worker.Log, StringComparison.Ordinal);
-        Assert.DoesNotContain("passed", worker.Log, StringComparison.Ordinal);
-        Assert.Equal(["run é"], program.Inputs);
-        FakeCall call = Assert.Single(program.Starts);
-        Assert.Equal(["--serve", "x"], call.Arguments);
-        Assert.Equal(Path.GetFullPath(Path.GetTempPath()).TrimEnd('/', '\\'), Path.GetFullPath(call.Directory).TrimEnd('/', '\\'));
-        Assert.Equal("ö", call.Variables["MUTATE_ä"]);
-        Assert.False(call.Variables.ContainsKey("HOME"));
-        Assert.True(await FakeCommand.EndsAsync(call.ProcessId));
+        Assert.Multiple(
+            () => worker.Log.ShouldContain("starting", Case.Sensitive),
+            () => worker.Log.ShouldContain("noise", Case.Sensitive),
+            () => worker.Log.ShouldContain("a warning", Case.Sensitive),
+            () => worker.Log.ShouldNotContain("passed", Case.Sensitive),
+            () => program.Inputs.ShouldBe(["run é"]));
+        FakeCall call = program.Starts.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => call.Arguments.ShouldBe(["--serve", "x"]),
+            () => Path.GetFullPath(call.Directory).TrimEnd('/', '\\').ShouldBe(Path.GetFullPath(Path.GetTempPath()).TrimEnd('/', '\\')),
+            () => call.Variables["MUTATE_ä"].ShouldBe("ö"),
+            () => call.Variables.ContainsKey("HOME").ShouldBeFalse());
+        (await FakeCommand.EndsAsync(call.ProcessId)).ShouldBeTrue();
     }
 
     [Fact]
@@ -46,17 +48,17 @@ public sealed class TestWorkerTests
         using var program = new FakeCommand(new FakeAnswer { Output = "bye\n" });
         TestWorker worker = Start(program);
 
-        Assert.Null(await worker.ReadAsync(Token));
-        Assert.True(await FakeCommand.EndsAsync(Assert.Single(program.Starts).ProcessId));
+        (await worker.ReadAsync(Token)).ShouldBeNull();
+        (await FakeCommand.EndsAsync(program.Starts.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
         bool sent = true;
         for (int i = 0; i < 100 && sent; i++)
         {
             sent = await worker.SendAsync(new string('x', 70_000), Token);
         }
 
-        Assert.False(sent);
+        sent.ShouldBeFalse();
         await worker.StopAsync();
-        Assert.Equal("bye", worker.Log.Trim());
+        worker.Log.Trim().ShouldBe("bye");
     }
 
     [Fact]
@@ -65,20 +67,21 @@ public sealed class TestWorkerTests
         using var program = new FakeCommand(new FakeAnswer { StartsChild = true, Output = "@@mutate up\n", Replies = [new FakeReply()] });
         TestWorker worker = Start(program);
         await worker.ReadAsync(Token);
-        int child = Assert.Single(program.Starts).ChildId!.Value;
+        int child = program.Starts.ShouldHaveSingleItem().ChildId!.Value;
 
         await worker.StopAsync();
 
-        Assert.True(await FakeCommand.EndsAsync(child));
+        (await FakeCommand.EndsAsync(child)).ShouldBeTrue();
     }
 
     [Fact]
     public void A_program_that_does_not_start_is_named()
     {
-        TreeRunFailedException error = Assert.Throws<TreeRunFailedException>(() => TestWorker.Start("no-such-program", [], Path.GetTempPath(), new Dictionary<string, string?>()));
+        TreeRunFailedException error = Should.Throw<TreeRunFailedException>(() => TestWorker.Start("no-such-program", [], Path.GetTempPath(), new Dictionary<string, string?>()));
 
-        Assert.StartsWith("Could not start no-such-program: ", error.Message, StringComparison.Ordinal);
-        Assert.Throws<ArgumentNullException>("environment", () => TestWorker.Start("x", [], "", null!));
+        Assert.Multiple(
+            () => error.Message.ShouldStartWith("Could not start no-such-program: ", Case.Sensitive),
+            () => Should.Throw<ArgumentNullException>(() => TestWorker.Start("x", [], "", null!)).ParamName.ShouldBe("environment"));
     }
 
     [Fact]
@@ -94,7 +97,7 @@ public sealed class TestWorkerTests
         });
 
         await worker!.SendAsync("go", Token);
-        Assert.Equal("yes", await caller.CheckAsync(() => worker.ReadAsync(Token)));
+        (await caller.CheckAsync(() => worker.ReadAsync(Token))).ShouldBe("yes");
         await caller.CheckAsync(worker.StopAsync);
     }
 }

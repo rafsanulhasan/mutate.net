@@ -185,27 +185,29 @@ public sealed class PrecompilerTests : IDisposable
         // A clock of its own: the times of the files are from it, not from the machine.
         var time = new SettableTime(DateTimeOffset.UtcNow.AddDays(-30));
 
-        Assert.Equal(0, New(time: time).Compile(Application));
-        Assert.Empty(File.ReadAllText(Assert.Single(Directory.GetFiles(Path.Combine(Cache, "crossgen2"), "*.failed"))));
+        Assert.Multiple(
+            () => New(time: time).Compile(Application).ShouldBe(0),
+            () => File.ReadAllText(Directory.GetFiles(Path.Combine(Cache, "crossgen2"), "*.failed").ShouldHaveSingleItem()).ShouldBeEmpty());
 
-        FakeCall restore = Assert.Single(_dotnet.Calls, c => c.Arguments[0] == "restore");
-        Assert.Equal(
-            ["-nologo", "-v:q", "-p:RestorePackagesPath=" + Path.Combine(Cache, "crossgen2"), "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false", "-p:ImportDirectoryPackagesProps=false"],
-            restore.Arguments[2..]);
-        Assert.Contains($"""<PackageDownload Include="{Package}" Version="[10.0.2]" />""", File.ReadAllText(restore.Arguments[1]), StringComparison.Ordinal);
+        FakeCall restore = _dotnet.Calls.Where(c => c.Arguments[0] == "restore").ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => restore.Arguments[2..].ShouldBe(["-nologo", "-v:q", "-p:RestorePackagesPath=" + Path.Combine(Cache, "crossgen2"), "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false", "-p:ImportDirectoryPackagesProps=false"]),
+            () => File.ReadAllText(restore.Arguments[1]).ShouldContain($"""<PackageDownload Include="{Package}" Version="[10.0.2]" />""", Case.Sensitive));
 
         // Not tried again the same day, but the next.
         time.Now += TimeSpan.FromHours(23);
-        Assert.Equal(0, New(time: time).Compile(Application));
-        Assert.Single(_dotnet.Calls, c => c.Arguments[0] == "restore");
+        Assert.Multiple(
+            () => New(time: time).Compile(Application).ShouldBe(0),
+            () => _dotnet.Calls.Where(c => c.Arguments[0] == "restore").ShouldHaveSingleItem());
         time.Now += TimeSpan.FromHours(2);
         Install(Path.Combine(Cache, "crossgen2"));
         File.Delete(Path.Combine(Cache, "crossgen2", Package, "10.0.2", ".nupkg.metadata"));
-        Assert.Equal(0, New(time: time).Compile(Application));
-        Assert.Equal(2, _dotnet.Calls.Count(c => c.Arguments[0] == "restore"));
+        Assert.Multiple(
+            () => New(time: time).Compile(Application).ShouldBe(0),
+            () => _dotnet.Calls.Count(c => c.Arguments[0] == "restore").ShouldBe(2));
 
         File.WriteAllText(Path.Combine(Cache, "crossgen2", Package, "10.0.2", ".nupkg.metadata"), "{}");
-        Assert.Equal(2, New(time: time).Compile(Application));
+        New(time: time).Compile(Application).ShouldBe(2);
     }
 
     [Theory]
@@ -228,9 +230,7 @@ public sealed class PrecompilerTests : IDisposable
     {
         (string, string, string) places = Precompiler.Defaults(name => name == "NUGET_PACKAGES" ? packages : "other", f => f == Environment.SpecialFolder.LocalApplicationData ? "/local" : "/home");
 
-        Assert.Equal(
-            (Path.Combine("/local", "mutate.net", "precompiled"), "dotnet", packages is "/nuget" ? "/nuget" : Path.Combine("/home", ".nuget", "packages")),
-            places);
+        places.ShouldBe((Path.Combine("/local", "mutate.net", "precompiled"), "dotnet", packages is "/nuget" ? "/nuget" : Path.Combine("/home", ".nuget", "packages")));
     }
 
     [Fact]
@@ -340,9 +340,9 @@ public sealed class PrecompilerTests : IDisposable
     {
         using var slow = new FakeCommand(new FakeAnswer { StartsChild = true, DelayMilliseconds = 60_000 });
 
-        Assert.Equal((-1, ""), Precompiler.Run(slow.FilePath, [], TimeSpan.FromSeconds(5)));
+        Precompiler.Run(slow.FilePath, [], TimeSpan.FromSeconds(5)).ShouldBe((-1, ""));
 
-        Assert.True(await FakeCommand.EndsAsync(Assert.Single(slow.Starts).ProcessId));
+        (await FakeCommand.EndsAsync(slow.Starts.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
     }
 
     private sealed class SettableTime(DateTimeOffset now) : TimeProvider
@@ -362,8 +362,8 @@ public sealed class PrecompilerTests : IDisposable
         File.WriteAllBytes(Path.Combine(Output, "Shop.dll"), shop);
         var time = new SettableTime(new DateTimeOffset(2040, 1, 1, 0, 0, 0, TimeSpan.Zero));
 
-        Assert.Equal(2, New(time: time).Compile(Application));
-
-        Assert.All(Directory.GetFiles(Cache, "*.dll"), f => Assert.Equal(time.Now.UtcDateTime, File.GetLastWriteTimeUtc(f)));
+        Assert.Multiple(
+            () => New(time: time).Compile(Application).ShouldBe(2),
+            () => Assert.All(Directory.GetFiles(Cache, "*.dll"), f => File.GetLastWriteTimeUtc(f).ShouldBe(time.Now.UtcDateTime)));
     }
 }

@@ -54,15 +54,15 @@ public sealed class JavaScriptCodeCoverageTests : IDisposable
     [Fact]
     public async Task The_figures_are_those_the_engine_wrote()
     {
-        await Assert.ThrowsAsync<ArgumentNullException>("options", () => JavaScriptCodeCoverage.MeasureAsync(null!, _root, TestContext.Current.CancellationToken));
+        (await Should.ThrowAsync<ArgumentNullException>(() => JavaScriptCodeCoverage.MeasureAsync(null!, _root, TestContext.Current.CancellationToken))).ParamName.ShouldBe("options");
         using var node = new FakeCommand(new FakeAnswer { ExitCode = 1, FileArgument = "--out", FileText = """{ "files": { "a.js": { "lines": [[1, 1], [2, 0]] } } }""" });
         string work = Path.Combine(_root, "new", "work");
         var options = new JavaScriptTestRunnerOptions { Engine = new NodeEngine(node.FilePath, "cli.mjs"), ProjectDirectory = _root };
 
         CodeCoverage coverage = await new CallersContext().CheckAsync(() => JavaScriptCodeCoverage.MeasureAsync(options, work, TestContext.Current.CancellationToken));
 
-        Assert.Equal(new CoverageFigure(1, 2), coverage.ToReport().Lines);
-        FakeCall call = Assert.Single(node.Calls);
-        Assert.Equal(("1", "0"), (call.Variables["NO_COLOR"], call.Variables["FORCE_COLOR"]));
+        coverage.ToReport().Lines.ShouldBe(new CoverageFigure(1, 2));
+        FakeCall call = node.Calls.ShouldHaveSingleItem();
+        (call.Variables["NO_COLOR"], call.Variables["FORCE_COLOR"]).ShouldBe(("1", "0"));
     }
 }

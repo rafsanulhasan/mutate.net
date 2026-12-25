@@ -201,10 +201,10 @@ public sealed class TestHostTests : IDisposable
         await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token));
         host.Context = context;
 
-        Assert.False((await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly);
-        Assert.True((await context.CheckAsync(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly);
-        Assert.False((await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(TimeSpan.FromMinutes(1), [0, 9, 9, 9]), Token))).StoppedEarly);
-        Assert.True((await context.CheckAsync(() => host.RunAsync(["b"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(TimeSpan.FromMinutes(1), [0, 9, 9, 9]), Token))).StoppedEarly);
+        (await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly.ShouldBeFalse();
+        (await context.CheckAsync(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly.ShouldBeTrue();
+        (await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(TimeSpan.FromMinutes(1), [0, 9, 9, 9]), Token))).StoppedEarly.ShouldBeFalse();
+        (await context.CheckAsync(() => host.RunAsync(["b"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(TimeSpan.FromMinutes(1), [0, 9, 9, 9]), Token))).StoppedEarly.ShouldBeTrue();
     }
 
     [Fact]
@@ -217,7 +217,7 @@ public sealed class TestHostTests : IDisposable
             host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token),
             host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token)));
 
-        Assert.All(runs, r => Assert.Single(r.Tests));
+        Assert.All(runs, r => r.Tests.ShouldHaveSingleItem());
     }
 
     [Fact]
@@ -230,6 +230,6 @@ public sealed class TestHostTests : IDisposable
 
         await context.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(50), Token));
 
-        Assert.True(host.Killed);
+        host.Killed.ShouldBeTrue();
     }
 }

@@ -158,8 +158,9 @@ public sealed class TargetFrameworkTests : IDisposable
 
         (IReadOnlyList<string> frameworks, string assembly) = await TargetFrameworks.ReadAsync(dotnet.FilePath, Write("Shop.csproj", "<Project />"), new Dictionary<string, string>(), Token);
 
-        Assert.Equal(expected, string.Join(';', frameworks));
-        Assert.Equal("Shop", assembly);
+        Assert.Multiple(
+            () => string.Join(';', frameworks).ShouldBe(expected),
+            () => assembly.ShouldBe("Shop"));
     }
 
     [Fact]
@@ -173,25 +174,27 @@ public sealed class TargetFrameworkTests : IDisposable
             Microsoft.NETCore.App odd [/dotnet/shared/Microsoft.NETCore.App]
             """ });
 
-        Assert.Equal([new Version(10, 0, 16), new Version(11, 0, 0)], await TargetFrameworks.RuntimesAsync(dotnet.FilePath, Token));
-        Assert.Equal(["--list-runtimes"], Assert.Single(dotnet.Calls).Arguments);
+        (await TargetFrameworks.RuntimesAsync(dotnet.FilePath, Token)).ShouldBe([new Version(10, 0, 16), new Version(11, 0, 0)]);
+        dotnet.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["--list-runtimes"]);
     }
 
     [Fact]
     public void One_framework_is_taken_as_it_is_even_when_unknown()
     {
-        Assert.Equal("odd", new FrameworkSelection { Preferred = "net9.0" }.Pick("Shop", ["odd"]));
-        Assert.Null(TargetFrameworks.Find(["net10.0", "net11.0"], (string?)null));
-        Assert.Equal("NET11.0", TargetFrameworks.Find(["NET11.0", "net11.0"], "net11.0")); // the first of equals
-        Assert.True(TargetFramework.TryParse("net11.0", out TargetFramework? framework));
-        Assert.Equal("net11.0-android36.0", TargetFrameworks.Find(["odd", "net11.0-android36.0", "net11.0-android"], framework with { Platform = "android", PlatformVersion = new Version(36, 0) }));
+        Assert.Multiple(
+            () => new FrameworkSelection { Preferred = "net9.0" }.Pick("Shop", ["odd"]).ShouldBe("odd"),
+            () => TargetFrameworks.Find(["net10.0", "net11.0"], (string?)null).ShouldBeNull(),
+            () => TargetFrameworks.Find(["NET11.0", "net11.0"], "net11.0").ShouldBe("NET11.0")); // the first of equals
+        TargetFramework.TryParse("net11.0", out TargetFramework? framework).ShouldBeTrue();
+        TargetFrameworks.Find(["odd", "net11.0-android36.0", "net11.0-android"], framework with { Platform = "android", PlatformVersion = new Version(36, 0) }).ShouldBe("net11.0-android36.0");
     }
 
     [Fact]
     public void A_framework_is_found_by_what_it_means()
     {
-        Assert.Equal("net11.0-windows10.0.19041.0", TargetFrameworks.Find(["net10.0", "net11.0-windows10.0.19041.0"], "net11.0-windows10.0.19041"));
-        Assert.Null(TargetFrameworks.Find(["net10.0", "odd"], "net11.0"));
+        Assert.Multiple(
+            () => TargetFrameworks.Find(["net10.0", "net11.0-windows10.0.19041.0"], "net11.0-windows10.0.19041").ShouldBe("net11.0-windows10.0.19041.0"),
+            () => TargetFrameworks.Find(["net10.0", "odd"], "net11.0").ShouldBeNull());
     }
 
     [Fact]
@@ -199,7 +202,7 @@ public sealed class TargetFrameworkTests : IDisposable
     {
         Write("Directory.Build.targets", "<Project><PropertyGroup><TargetFrameworks>net10.0;net11.0</TargetFrameworks></PropertyGroup></Project>");
 
-        Assert.True(TargetFrameworks.MayBeSeveral(Write("src/Shop/Shop.csproj", "<Project />")));
+        TargetFrameworks.MayBeSeveral(Write("src/Shop/Shop.csproj", "<Project />")).ShouldBeTrue();
     }
 
     [Theory]
@@ -209,28 +212,29 @@ public sealed class TargetFrameworkTests : IDisposable
     [InlineData("net11.0-a-b1", "net11.0-a-b1.0")]
     public void Odd_names_keep_their_parts(string name, string written)
     {
-        Assert.True(TargetFramework.TryParse(name, out TargetFramework? framework));
-        Assert.Equal(written, framework.ToString() is var text && framework.Platform.Length == 0 && framework.PlatformVersion is not null ? $"net{framework.Version}-{framework.PlatformVersion}" : text);
+        TargetFramework.TryParse(name, out TargetFramework? framework).ShouldBeTrue();
+        (framework.ToString() is var text && framework.Platform.Length == 0 && framework.PlatformVersion is not null ? $"net{framework.Version}-{framework.PlatformVersion}" : text).ShouldBe(written);
     }
 
     [Fact]
     public void Arguments_are_needed()
     {
         TargetFramework framework = new(FrameworkKind.Net, new Version(11, 0));
-        Assert.Throws<ArgumentNullException>("frameworks", () => FrameworkSelection.Default.Pick("Shop", null!));
-        Assert.Throws<ArgumentNullException>("list", () => TargetFrameworks.Split(null!));
-        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Find(null!, "net11.0"));
-        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Find(null!, framework));
-        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Newest(null!));
-        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Runnable(null!, [], windows: false));
-        Assert.Throws<ArgumentNullException>("framework", () => TargetFrameworks.CanRun(null!, windows: false));
-        Assert.Throws<ArgumentNullException>("framework", () => TargetFrameworks.Installed(null!, []));
-        Assert.Throws<ArgumentNullException>("built", () => framework.Matches(null!));
+        Assert.Multiple(
+            () => Should.Throw<ArgumentNullException>(() => FrameworkSelection.Default.Pick("Shop", null!)).ParamName.ShouldBe("frameworks"),
+            () => Should.Throw<ArgumentNullException>(() => TargetFrameworks.Split(null!)).ParamName.ShouldBe("list"),
+            () => Should.Throw<ArgumentNullException>(() => TargetFrameworks.Find(null!, "net11.0")).ParamName.ShouldBe("frameworks"),
+            () => Should.Throw<ArgumentNullException>(() => TargetFrameworks.Find(null!, framework)).ParamName.ShouldBe("frameworks"),
+            () => Should.Throw<ArgumentNullException>(() => TargetFrameworks.Newest(null!)).ParamName.ShouldBe("frameworks"),
+            () => Should.Throw<ArgumentNullException>(() => TargetFrameworks.Runnable(null!, [], windows: false)).ParamName.ShouldBe("frameworks"),
+            () => Should.Throw<ArgumentNullException>(() => TargetFrameworks.CanRun(null!, windows: false)).ParamName.ShouldBe("framework"),
+            () => Should.Throw<ArgumentNullException>(() => TargetFrameworks.Installed(null!, [])).ParamName.ShouldBe("framework"),
+            () => Should.Throw<ArgumentNullException>(() => framework.Matches(null!)).ParamName.ShouldBe("built"));
     }
 
     [Fact]
     public async Task The_properties_are_needed() =>
-        await Assert.ThrowsAsync<ArgumentNullException>("properties", () => TargetFrameworks.ReadAsync("dotnet", "Shop.csproj", null!, Token));
+        (await Should.ThrowAsync<ArgumentNullException>(() => TargetFrameworks.ReadAsync("dotnet", "Shop.csproj", null!, Token))).ParamName.ShouldBe("properties");
 
     [Theory]
     [InlineData(".NETFramework,Version=v4.8", null, "net48")]
@@ -259,6 +263,6 @@ public sealed class TargetFrameworkTests : IDisposable
         string path = Path.Combine(_root, "Shop.dll");
         assembly.Save(path);
 
-        Assert.Equal(expected, TargetFramework.OfAssembly(path)?.ToString());
+        (TargetFramework.OfAssembly(path)?.ToString()).ShouldBe(expected);
     }
 }

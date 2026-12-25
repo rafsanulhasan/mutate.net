@@ -119,9 +119,9 @@ public sealed class InputsCacheTests : IDisposable
         CancellationToken token = TestContext.Current.CancellationToken;
         await new CallersContext().CheckAsync(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Saved" }, token));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Stopped" }, new CancellationToken(canceled: true)));
+        await Should.ThrowAsync<OperationCanceledException>(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Stopped" }, new CancellationToken(canceled: true)));
 
-        Assert.Equal("Saved", (await new CallersContext().CheckAsync(() => InputsCache.TryReadAsync(_project, "", "", token)))!.ProjectName);
+        (await new CallersContext().CheckAsync(() => InputsCache.TryReadAsync(_project, "", "", token)))!.ProjectName.ShouldBe("Saved");
     }
 
     [Fact]
@@ -132,10 +132,11 @@ public sealed class InputsCacheTests : IDisposable
 
         CompilationInputs inputs = (await InputsCache.TryReadAsync(_project, "", "", TestContext.Current.CancellationToken))!;
 
-        Assert.Equal(("", ""), (inputs.ProjectName, inputs.AssemblyName));
-        Assert.Empty(inputs.PreprocessorSymbols);
-        Assert.Empty(inputs.GeneratorTypes);
-        Assert.Empty(inputs.TargetFrameworks);
+        Assert.Multiple(
+            () => (inputs.ProjectName, inputs.AssemblyName).ShouldBe(("", "")),
+            () => inputs.PreprocessorSymbols.ShouldBeEmpty(),
+            () => inputs.GeneratorTypes.ShouldBeEmpty(),
+            () => inputs.TargetFrameworks.ShouldBeEmpty());
     }
 
     [Fact]

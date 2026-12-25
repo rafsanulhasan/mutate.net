@@ -100,7 +100,7 @@ public sealed class ToonTests
     [InlineData("a: \"\\", "line 1: \\\0 is not a valid escape in \"\\ (write \\\\ for a backslash).")]
     [InlineData("a: \"\\u0041", "line 1: the closing quote is missing in \"\\u0041.")]
     public void An_error_says_where_and_what(string toon, string message) =>
-        Assert.Equal(message, Assert.Throws<FormatException>(() => Toon.Decode(toon)).Message);
+        Should.Throw<FormatException>(() => Toon.Decode(toon)).Message.ShouldBe(message);
 
     [Theory]
     [InlineData("1e-6", "0.000001")]
@@ -126,8 +126,8 @@ public sealed class ToonTests
     [InlineData("a[2]: ,b", """{"a":["","b"]}""")]
     [InlineData("a[1]{b,c}:\n  ,x:y", """{"a":[{"b":"","c":"x:y"}]}""")]
     [InlineData("a:\nb: 1", """{"a":{},"b":1}""")]
-    public void Edges_of_a_line_are_read(string toon, string json) => Assert.Equal(json, Toon.Decode(toon)!.ToJsonString());
+    public void Edges_of_a_line_are_read(string toon, string json) => Toon.Decode(toon)!.ToJsonString().ShouldBe(json);
 
     [Fact]
-    public void A_text_is_needed() => Assert.Throws<ArgumentNullException>("text", () => Toon.Decode(null!));
+    public void A_text_is_needed() => Should.Throw<ArgumentNullException>(() => Toon.Decode(null!)).ParamName.ShouldBe("text");
 }

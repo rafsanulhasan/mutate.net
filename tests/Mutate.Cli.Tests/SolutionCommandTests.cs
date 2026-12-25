@@ -269,11 +269,11 @@ public sealed class SolutionCommandTests : IDisposable
     [Fact]
     public async Task Test_projects_and_frameworks_that_are_not_there_are_usage_errors()
     {
-        Assert.Equal((2, "", "No test project matches 'none/**'.\n"), await RunAsync("--test-project", "none/**"));
+        (await RunAsync("--test-project", "none/**")).ShouldBe((2, "", "No test project matches 'none/**'.\n"));
 
         _cli.Host = _cli.Host with { TestFrameworks = (_, _, _) => Task.FromResult(new TestProjectFrameworks(["net11.0"], ["net11.0"], ["net11.0"])) };
-        Assert.Equal((2, "", "--framework net8.0: no test project targets it (Bills.Tests targets net11.0; Shop.Tests targets net11.0).\n"), await RunAsync("--framework", "net8.0"));
-        Assert.Empty(_cli.Module.Requests);
+        (await RunAsync("--framework", "net8.0")).ShouldBe((2, "", "--framework net8.0: no test project targets it (Bills.Tests targets net11.0; Shop.Tests targets net11.0).\n"));
+        _cli.Module.Requests.ShouldBeEmpty();
     }
 
     [Fact]
@@ -283,9 +283,10 @@ public sealed class SolutionCommandTests : IDisposable
 
         (int exit, _, string error) = await RunAsync();
 
-        Assert.Equal(1, exit);
-        Assert.StartsWith("Bills.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist.", error, StringComparison.Ordinal);
-        Assert.Equal("Shop", Path.GetFileNameWithoutExtension(Assert.Single(_cli.Module.Requests).ProjectPath));
+        Assert.Multiple(
+            () => exit.ShouldBe(1),
+            () => error.ShouldStartWith("Bills.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist.", Case.Sensitive),
+            () => Path.GetFileNameWithoutExtension(_cli.Module.Requests.ShouldHaveSingleItem().ProjectPath).ShouldBe("Shop"));
     }
 
     [Fact]
@@ -298,9 +299,10 @@ public sealed class SolutionCommandTests : IDisposable
 
         (int exit, string output, _) = await RunAsync("--no-test");
 
-        Assert.Equal(0, exit);
-        Assert.Contains("skipped Tax.fsproj: This install of mutate.net has no F# support (component 'fsharp'). Add fsharp.\n", output, StringComparison.Ordinal);
-        Assert.Equal("Shop", Path.GetFileNameWithoutExtension(Assert.Single(_cli.Module.Requests).ProjectPath));
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => output.ShouldContain("skipped Tax.fsproj: This install of mutate.net has no F# support (component 'fsharp'). Add fsharp.\n", Case.Sensitive),
+            () => Path.GetFileNameWithoutExtension(_cli.Module.Requests.ShouldHaveSingleItem().ProjectPath).ShouldBe("Shop"));
     }
 
     [Fact]

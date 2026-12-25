@@ -166,9 +166,7 @@ public sealed class CompiledEngineTests : IDisposable
     [Fact]
     public void Each_kind_has_its_names()
     {
-        Assert.Equal(
-            [("wasm", "WebAssembly", "WebAssembly module"), ("native", "machine code", "Program"), ("llvm", "LLVM IR", "Program")],
-            CompiledKind.All.Select(k => (k.Component, k.Title, k.File)));
+        CompiledKind.All.Select(k => (k.Component, k.Title, k.File)).ShouldBe([("wasm", "WebAssembly", "WebAssembly module"), ("native", "machine code", "Program"), ("llvm", "LLVM IR", "Program")]);
     }
 
     [Fact]
@@ -181,7 +179,8 @@ public sealed class CompiledEngineTests : IDisposable
         File.SetLastWriteTimeUtc(first, now);
         File.SetLastWriteTimeUtc(second, now);
 
-        Assert.Equal([others[0], first, others[1]], CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x", "*.wasm")));
-        Assert.Empty(CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x")));
+        Assert.Multiple(
+            () => CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x", "*.wasm")).ShouldBe([others[0], first, others[1]]),
+            () => CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x")).ShouldBeEmpty());
     }
 }

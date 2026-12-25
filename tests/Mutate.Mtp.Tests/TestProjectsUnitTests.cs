@@ -254,9 +254,9 @@ public sealed class TestProjectsUnitTests : IDisposable
             """);
         using var dotnet = new FakeCommand(new FakeAnswer { Output = output });
 
-        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", s_release, null, Token));
+        InvalidOperationException ex = await Should.ThrowAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", s_release, null, Token));
 
-        Assert.StartsWith("a.csproj targets net11.0-android36.0, whose tests do not run", ex.Message, StringComparison.Ordinal);
+        ex.Message.ShouldStartWith("a.csproj targets net11.0-android36.0, whose tests do not run", Case.Sensitive);
     }
 
     [Fact]
@@ -398,11 +398,11 @@ public sealed class TestProjectsUnitTests : IDisposable
 
         // Of a project whose file names its frameworks, and of one whose file does not.
         string named = Write("named.csproj", "<PropertyGroup><TargetFrameworks>net10.0;net11.0</TargetFrameworks></PropertyGroup>");
-        Assert.Equal(output, await context.CheckAsync(() => TestProjects.BuildAsync(dotnet.FilePath, named, s_release, null, Token)));
-        Assert.Equal(output, await context.CheckAsync(() => TestProjects.BuildAsync(dotnet.FilePath, Write("a.csproj"), s_release, null, Token)));
+        (await context.CheckAsync(() => TestProjects.BuildAsync(dotnet.FilePath, named, s_release, null, Token))).ShouldBe(output);
+        (await context.CheckAsync(() => TestProjects.BuildAsync(dotnet.FilePath, Write("a.csproj"), s_release, null, Token))).ShouldBe(output);
         using var plain = new FakeCommand(new FakeAnswer { Output = output });
-        Assert.Equal((0, output), await context.CheckAsync(() => TestProjects.BuildSolutionAsync(plain.FilePath, "a.slnx", s_release, null, Token)));
-        Assert.Equal(output, await context.CheckAsync(() => TestProjects.BuiltTargetPathAsync(plain.FilePath, "a.csproj", s_release, Token)));
+        (await context.CheckAsync(() => TestProjects.BuildSolutionAsync(plain.FilePath, "a.slnx", s_release, null, Token))).ShouldBe((0, output));
+        (await context.CheckAsync(() => TestProjects.BuiltTargetPathAsync(plain.FilePath, "a.csproj", s_release, Token))).ShouldBe(output);
         await context.CheckAsync(() => TestProjects.RunSettingsAsync(plain.FilePath, "a.csproj", s_release, Token));
     }
 
@@ -421,35 +421,32 @@ public sealed class TestProjectsUnitTests : IDisposable
         Environment.SetEnvironmentVariable(WasmTestApplication.NodeVariable, node.FilePath);
         try
         {
-            Assert.Equal($"Publishing a.csproj for WebAssembly failed (exit code 1):{Environment.NewLine}no room", await ErrorAsync());
-            Assert.Equal($"Publishing a.csproj for WebAssembly failed (exit code 0):{Environment.NewLine}nothing written", await ErrorAsync());
-            Assert.Equal(output, await new CallersContext().CheckAsync(BuildAsync));
-            Assert.Equal(
-                $"a.csproj is compiled to WebAssembly, and mutate.net runs such tests with Node.js: '{node.FilePath} --version' failed (exit code 3). Install Node.js, or set MUTATE_NODE to its path.",
-                await ErrorAsync());
+            (await ErrorAsync()).ShouldBe($"Publishing a.csproj for WebAssembly failed (exit code 1):{Environment.NewLine}no room");
+            (await ErrorAsync()).ShouldBe($"Publishing a.csproj for WebAssembly failed (exit code 0):{Environment.NewLine}nothing written");
+            (await new CallersContext().CheckAsync(BuildAsync)).ShouldBe(output);
+            (await ErrorAsync()).ShouldBe($"a.csproj is compiled to WebAssembly, and mutate.net runs such tests with Node.js: '{node.FilePath} --version' failed (exit code 3). Install Node.js, or set MUTATE_NODE to its path.");
         }
         finally
         {
             Environment.SetEnvironmentVariable(WasmTestApplication.NodeVariable, null);
         }
 
-        Assert.All(node.Calls, c => Assert.Equal(["--version"], c.Arguments));
-        Assert.Equal(script, WasmTestApplication.DotnetScript(output));
-        Assert.Equal(
-            ["publish", "a.csproj", "-nologo", "-v:q", "-p:Configuration=Release", "-p:PublishTrimmed=false", "-p:RunAOTCompilation=", "-p:WasmEnableWebcil=false", "-p:WasmFingerprintAssets=false",
-                "-p:WasmFingerprintDotnetJs=false", "-p:CompressionEnabled=false", $"-p:PublishDir={Path.Combine(_root, "bin", "mutate-wasm")}{Path.DirectorySeparatorChar}"],
-            dotnet.Calls.Last(c => c.Arguments[0] == "publish").Arguments);
-        Assert.Equal(["publish", "a", "-nologo", "-v:q", "-f", "net11.0-browser", "-p:A=b"], WasmTestApplication.PublishArguments("a", output, "net11.0-browser", ["-p:A=b"]).Take(7));
+        Assert.Multiple(
+            () => Assert.All(node.Calls, c => c.Arguments.ShouldBe(["--version"])),
+            () => WasmTestApplication.DotnetScript(output).ShouldBe(script),
+            () => dotnet.Calls.Last(c => c.Arguments[0] == "publish").Arguments.ShouldBe(["publish", "a.csproj", "-nologo", "-v:q", "-p:Configuration=Release", "-p:PublishTrimmed=false", "-p:RunAOTCompilation=", "-p:WasmEnableWebcil=false", "-p:WasmFingerprintAssets=false",
+                    "-p:WasmFingerprintDotnetJs=false", "-p:CompressionEnabled=false", $"-p:PublishDir={Path.Combine(_root, "bin", "mutate-wasm")}{Path.DirectorySeparatorChar}"]),
+            () => WasmTestApplication.PublishArguments("a", output, "net11.0-browser", ["-p:A=b"]).Take(7).ShouldBe(["publish", "a", "-nologo", "-v:q", "-f", "net11.0-browser", "-p:A=b"]));
 
         Task<string> BuildAsync() => TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", s_release, null, Token);
 
-        async Task<string> ErrorAsync() => (await Assert.ThrowsAsync<InvalidOperationException>(BuildAsync)).Message;
+        async Task<string> ErrorAsync() => (await Should.ThrowAsync<InvalidOperationException>(BuildAsync)).Message;
     }
 
     [Fact]
     public async Task A_Node_that_is_not_there_is_a_problem()
     {
-        Assert.NotEmpty((await WasmTestApplication.NodeProblemAsync(PathOf("no-node"), Token))!);
-        Assert.Throws<ArgumentNullException>("variable", () => WasmTestApplication.Node(null!));
+        (await WasmTestApplication.NodeProblemAsync(PathOf("no-node"), Token))!.ShouldNotBeEmpty();
+        Should.Throw<ArgumentNullException>(() => WasmTestApplication.Node(null!)).ParamName.ShouldBe("variable");
     }
 }

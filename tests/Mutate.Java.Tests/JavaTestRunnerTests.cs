@@ -70,9 +70,9 @@ public sealed class JavaTestRunnerTests : IDisposable
     [Fact]
     public void Options_are_required_and_allow_half_an_hour()
     {
-        Assert.Throws<ArgumentNullException>("options", () => new JavaTestRunner(null!));
+        Should.Throw<ArgumentNullException>(() => new JavaTestRunner(null!)).ParamName.ShouldBe("options");
         JavaTestRunnerOptions options = Options();
-        Assert.Equal(TimeSpan.FromMinutes(30), new JavaTestRunnerOptions { Engine = options.Engine, Setup = options.Setup, WorkDirectory = "" }.StartTimeout);
+        new JavaTestRunnerOptions { Engine = options.Engine, Setup = options.Setup, WorkDirectory = "" }.StartTimeout.ShouldBe(TimeSpan.FromMinutes(30));
     }
 
     [Theory]
@@ -86,28 +86,29 @@ public sealed class JavaTestRunnerTests : IDisposable
 
         CoverageResult coverage = await new CallersContext().CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
 
-        Assert.Equal([("id-a", "adds()"), ("id-b", "sums(int)"), ("id-c", "ends()")], coverage.Tests.Select(t => (t.TestId, t.DisplayName)));
-        Assert.Equal([(true, true), (false, false), (true, true)], coverage.Tests.Select(t => (t.Passed, t.Repeatable)));
-        Assert.Equal([0.25, 0.5, 1], coverage.Tests.Select(t => t.Duration.TotalSeconds));
-        Assert.Equal([3, 5], coverage.Tests[0].CoveredMutantIds);
-        Assert.Equal([4, 1], coverage.Tests[0].HitCounts!);
-        // A nested class is in its outer class's file.
-        Assert.Equal([Source, Source, null], coverage.Tests.Select(t => t.SourceFile));
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => (t.TestId, t.DisplayName)).ShouldBe([("id-a", "adds()"), ("id-b", "sums(int)"), ("id-c", "ends()")]),
+            () => coverage.Tests.Select(t => (t.Passed, t.Repeatable)).ShouldBe([(true, true), (false, false), (true, true)]),
+            () => coverage.Tests.Select(t => t.Duration.TotalSeconds).ShouldBe([0.25, 0.5, 1]),
+            () => coverage.Tests[0].CoveredMutantIds.ShouldBe([3, 5]),
+            () => coverage.Tests[0].HitCounts!.ShouldBe([4, 1]),
+            // A nested class is in its outer class's file.
+            () => coverage.Tests.Select(t => t.SourceFile).ShouldBe([Source, Source, null]));
         string hash = ResultCache.HashText("class CartTest {}");
-        Assert.Equal([hash, hash, null], coverage.Tests.Select(t => t.Fingerprint));
-        Assert.Equal([8, 9], coverage.StaticMutantIds);
-        Assert.Equal([6, 1], coverage.StaticHitCounts!);
-        Assert.Equal([3, 5], coverage.ProcessStateMutantIds);
-        Assert.Equal(["id-a", "id-b", "id-c"], File.ReadAllLines(Path.Combine(Work, "tests.txt")));
-        Assert.Equal($"-cp\n\"a.jar{Path.PathSeparator}b\\\\\\\"c\"\n", File.ReadAllText(Path.Combine(Work, "classpath.args")));
-        FakeCall call = Assert.Single(_java.Calls);
-        Assert.Equal(
-            [
-                "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-ea", $"-Dbasedir={_root}", .. preview ? (string[])["--enable-preview"] : [], "@" + Path.Combine(Work, "classpath.args"), "MutateRunner",
-                "coverage", Path.Combine(Work, "coverage.txt"), "12", "pattern", Classes,
-            ],
-            call.Arguments);
-        Assert.Equal(Path.GetFileName(_root), Path.GetFileName(call.Directory));
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.Fingerprint).ShouldBe([hash, hash, null]),
+            () => coverage.StaticMutantIds.ShouldBe([8, 9]),
+            () => coverage.StaticHitCounts!.ShouldBe([6, 1]),
+            () => coverage.ProcessStateMutantIds.ShouldBe([3, 5]),
+            () => File.ReadAllLines(Path.Combine(Work, "tests.txt")).ShouldBe(["id-a", "id-b", "id-c"]),
+            () => File.ReadAllText(Path.Combine(Work, "classpath.args")).ShouldBe($"-cp\n\"a.jar{Path.PathSeparator}b\\\\\\\"c\"\n"));
+        FakeCall call = _java.Calls.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => call.Arguments.ShouldBe([
+                    "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-ea", $"-Dbasedir={_root}", .. preview ? (string[])["--enable-preview"] : [], "@" + Path.Combine(Work, "classpath.args"), "MutateRunner",
+                    "coverage", Path.Combine(Work, "coverage.txt"), "12", "pattern", Classes,
+                ]),
+            () => Path.GetFileName(call.Directory).ShouldBe(Path.GetFileName(_root)));
     }
 
     [Theory]
@@ -119,7 +120,7 @@ public sealed class JavaTestRunnerTests : IDisposable
         File.Move(Source, source);
         await using var runner = new JavaTestRunner(Options());
 
-        Assert.Equal(source, (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests[0].SourceFile);
+        (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests[0].SourceFile.ShouldBe(source);
     }
 
     [Fact]
@@ -128,17 +129,13 @@ public sealed class JavaTestRunnerTests : IDisposable
         Directory.CreateDirectory(Work);
         File.WriteAllText(Path.Combine(Work, "coverage.txt"), Lines);
         _java.Answer(new FakeAnswer { ExitCode = 3, Output = "no ", Error = "class" });
-        Assert.Equal("The JUnit Platform could not run the tests (exit code 3): no class", (await Assert.ThrowsAsync<TreeRunFailedException>(() => CoveredAsync())).Message);
+        (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync())).Message.ShouldBe("The JUnit Platform could not run the tests (exit code 3): no class");
 
         _java.Answer(new FakeAnswer { DelayMilliseconds = 60_000 });
-        Assert.Equal(
-            "The tests did not finish within 0 minutes.",
-            (await Assert.ThrowsAsync<TreeRunFailedException>(() => CoveredAsync(Options(startTimeout: TimeSpan.FromSeconds(0.3))))).Message);
+        (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync(Options(startTimeout: TimeSpan.FromSeconds(0.3))))).Message.ShouldBe("The tests did not finish within 0 minutes.");
 
         _java.Answer(Covers(string.Join('\n', Enumerable.Range(1, 11).Select(i => $"broken\tClass{i}\tmore"))));
-        Assert.Equal(
-            "Tests fail without a mutant, outside any test method. " + string.Join(Environment.NewLine, Enumerable.Range(1, 10).Select(i => $"Class{i}")),
-            (await Assert.ThrowsAsync<TreeRunFailedException>(() => CoveredAsync())).Message);
+        (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync())).Message.ShouldBe("Tests fail without a mutant, outside any test method. " + string.Join(Environment.NewLine, Enumerable.Range(1, 10).Select(i => $"Class{i}")));
     }
 
     [Theory]
@@ -150,13 +147,13 @@ public sealed class JavaTestRunnerTests : IDisposable
     {
         await using var runner = new JavaTestRunner(Options(filter));
 
-        Assert.Equal(expected, string.Join(' ', (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests.Select(t => t.TestId)));
-        Assert.Equal(expected.Split(' '), File.ReadAllLines(Path.Combine(Work, "tests.txt")));
+        string.Join(' ', (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests.Select(t => t.TestId)).ShouldBe(expected);
+        File.ReadAllLines(Path.Combine(Work, "tests.txt")).ShouldBe(expected.Split(' '));
     }
 
     [Fact]
     public async Task A_filter_without_a_match_is_an_error() =>
-        Assert.Equal(3, (await Assert.ThrowsAsync<NoTestsSelectedException>(() => CoveredAsync(Options("Category=none")))).Discovered);
+        (await Should.ThrowAsync<NoTestsSelectedException>(() => CoveredAsync(Options("Category=none")))).Discovered.ShouldBe(3);
 
     [Fact]
     public async Task A_warm_JVM_runs_one_mutant_after_another()
@@ -169,13 +166,14 @@ public sealed class JavaTestRunnerTests : IDisposable
         MutantRunResult limited = await RunAsync(runner, 5, hitLimit: 40);
         MutantRunResult survived = await RunAsync(runner, 6);
 
-        Assert.Equal((MutantStatus.Killed, "id-b"), (killed.Status, killed.KillingTestId));
-        Assert.InRange(killed.Duration, TimeSpan.FromTicks(1), s_long);
-        Assert.Equal((MutantStatus.Killed, null), (outside.Status, outside.KillingTestId));
-        Assert.Equal((MutantStatus.HitLimit, MutantRunResult.HitLimitReason(40)), (limited.Status, limited.Reason));
-        Assert.Equal((MutantStatus.Survived, null), (survived.Status, survived.KillingTestId));
-        Assert.Equal(["3 0 2,1", "4 0 0", "5 40 0", "6 0 0"], _java.Inputs);
-        Assert.Equal(["MutateRunner", "serve", Path.Combine(Work, "tests.txt")], Assert.Single(Workers).Arguments[^3..]);
+        Assert.Multiple(
+            () => (killed.Status, killed.KillingTestId).ShouldBe((MutantStatus.Killed, "id-b")),
+            () => killed.Duration.ShouldBeInRange(TimeSpan.FromTicks(1), s_long),
+            () => (outside.Status, outside.KillingTestId).ShouldBe((MutantStatus.Killed, null)),
+            () => (limited.Status, limited.Reason).ShouldBe((MutantStatus.HitLimit, MutantRunResult.HitLimitReason(40))),
+            () => (survived.Status, survived.KillingTestId).ShouldBe((MutantStatus.Survived, null)),
+            () => _java.Inputs.ShouldBe(["3 0 2,1", "4 0 0", "5 40 0", "6 0 0"]),
+            () => Workers.ShouldHaveSingleItem().Arguments[^3..].ShouldBe(["MutateRunner", "serve", Path.Combine(Work, "tests.txt")]));
     }
 
     [Fact]
@@ -184,8 +182,8 @@ public sealed class JavaTestRunnerTests : IDisposable
         Java(Says("killed 0"));
         await using JavaTestRunner runner = await CoveredAsync();
 
-        Assert.Equal("id-a", (await runner.RunMutantAsync(3, ["id-a"], s_long, freshHost: false, TestContext.Current.CancellationToken)).KillingTestId);
-        Assert.Equal(["3 0 0"], _java.Inputs);
+        (await runner.RunMutantAsync(3, ["id-a"], s_long, freshHost: false, TestContext.Current.CancellationToken)).KillingTestId.ShouldBe("id-a");
+        _java.Inputs.ShouldBe(["3 0 0"]);
     }
 
     [Fact]
@@ -194,11 +192,11 @@ public sealed class JavaTestRunnerTests : IDisposable
         await using JavaTestRunner runner = await CoveredAsync();
 
         await RunAsync(runner);
-        Assert.Equal(MutantStatus.Survived, (await RunAsync(runner, freshHost: true)).Status);
+        (await RunAsync(runner, freshHost: true)).Status.ShouldBe(MutantStatus.Survived);
         await RunAsync(runner);
 
-        Assert.Equal(2, Workers.Length);
-        Assert.True(await FakeCommand.EndsAsync(Workers[1].ProcessId));
+        Workers.Length.ShouldBe(2);
+        (await FakeCommand.EndsAsync(Workers[1].ProcessId)).ShouldBeTrue();
     }
 
     [Fact]
@@ -209,9 +207,9 @@ public sealed class JavaTestRunnerTests : IDisposable
 
         MutantRunResult killed = await RunAsync(runner);
 
-        Assert.Equal((MutantStatus.Killed, null), (killed.Status, killed.KillingTestId));
-        Assert.Equal(MutantStatus.Survived, (await RunAsync(runner, 4)).Status);
-        Assert.Equal(2, Workers.Length);
+        (killed.Status, killed.KillingTestId).ShouldBe((MutantStatus.Killed, null));
+        (await RunAsync(runner, 4)).Status.ShouldBe(MutantStatus.Survived);
+        Workers.Length.ShouldBe(2);
     }
 
     [Fact]
@@ -222,11 +220,11 @@ public sealed class JavaTestRunnerTests : IDisposable
 
         MutantRunResult result = await RunAsync(runner, timeout: TimeSpan.FromSeconds(0.3));
 
-        Assert.Equal((MutantStatus.Timeout, null, TimeSpan.FromSeconds(0.3)), (result.Status, result.KillingTestId, result.Duration));
-        Assert.True(await FakeCommand.EndsAsync(Assert.Single(Workers).ProcessId));
+        (result.Status, result.KillingTestId, result.Duration).ShouldBe((MutantStatus.Timeout, null, TimeSpan.FromSeconds(0.3)));
+        (await FakeCommand.EndsAsync(Workers.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
 
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(1.5));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => runner.RunMutantAsync(3, ["id-a"], s_long, freshHost: false, cancellation.Token));
+        await Should.ThrowAsync<OperationCanceledException>(() => runner.RunMutantAsync(3, ["id-a"], s_long, freshHost: false, cancellation.Token));
     }
 
     [Fact]
@@ -234,12 +232,12 @@ public sealed class JavaTestRunnerTests : IDisposable
     {
         _java.Answer(Covers(), new FakeAnswer { Output = "no memory\n", ExitCode = 1 });
         await using JavaTestRunner runner = await CoveredAsync();
-        Assert.Equal("A JVM for the tests did not start: no memory", (await Assert.ThrowsAsync<TreeRunFailedException>(() => RunAsync(runner))).Message);
+        (await Should.ThrowAsync<TreeRunFailedException>(() => RunAsync(runner))).Message.ShouldBe("A JVM for the tests did not start: no memory");
 
         _java.Answer(Covers(), new FakeAnswer { Output = "slow\n", DelayMilliseconds = 60_000 });
         await using JavaTestRunner hurried = await CoveredAsync(Options(startTimeout: TimeSpan.FromSeconds(2)));
-        Assert.Equal("A JVM for the tests did not start: slow", (await Assert.ThrowsAsync<TreeRunFailedException>(() => RunAsync(hurried))).Message);
-        Assert.True(await FakeCommand.EndsAsync(Workers[^1].ProcessId));
+        (await Should.ThrowAsync<TreeRunFailedException>(() => RunAsync(hurried))).Message.ShouldBe("A JVM for the tests did not start: slow");
+        (await FakeCommand.EndsAsync(Workers[^1].ProcessId)).ShouldBeTrue();
     }
 
     [Fact]
@@ -250,7 +248,7 @@ public sealed class JavaTestRunnerTests : IDisposable
 
         await new CallersContext().CheckAsync(async () => await runner.DisposeAsync().ConfigureAwait(false));
 
-        Assert.True(await FakeCommand.EndsAsync(Assert.Single(Workers).ProcessId));
+        (await FakeCommand.EndsAsync(Workers.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
     }
 
     [Fact]
@@ -258,11 +256,12 @@ public sealed class JavaTestRunnerTests : IDisposable
     {
         await using var runner = new JavaTestRunner(Options());
 
-        await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => RunNullAsync(runner));
+        (await Should.ThrowAsync<ArgumentNullException>(() => RunNullAsync(runner))).ParamName.ShouldBe("testIds");
         MutantRunResult result = await runner.RunMutantAsync(1, [], s_long, freshHost: false, TestContext.Current.CancellationToken);
 
-        Assert.Equal((MutantStatus.Survived, null, TimeSpan.Zero), (result.Status, result.KillingTestId, result.Duration));
-        Assert.Empty(_java.Starts);
+        Assert.Multiple(
+            () => (result.Status, result.KillingTestId, result.Duration).ShouldBe((MutantStatus.Survived, null, TimeSpan.Zero)),
+            () => _java.Starts.ShouldBeEmpty());
 
         static Task RunNullAsync(JavaTestRunner runner) => runner.RunMutantAsync(1, null!, s_long, freshHost: false, TestContext.Current.CancellationToken);
     }

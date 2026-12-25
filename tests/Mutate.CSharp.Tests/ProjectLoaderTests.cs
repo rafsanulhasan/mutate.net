@@ -52,7 +52,7 @@ public sealed class ProjectLoaderTests : IDisposable
         using Process dotnet = Process.Start(new ProcessStartInfo("dotnet", [verb, App]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
         string output = dotnet.StandardOutput.ReadToEnd() + dotnet.StandardError.ReadToEnd();
         dotnet.WaitForExit();
-        Assert.True(dotnet.ExitCode == 0, output);
+        (dotnet.ExitCode == 0).ShouldBeTrue(output);
     }
 
     private void Write(string path, string text)
@@ -84,30 +84,33 @@ public sealed class ProjectLoaderTests : IDisposable
         Microsoft.CodeAnalysis.MSBuild.MSBuildWorkspace workspace = session.Workspace(properties);
         LoadedProject library = await new CallersContext().CheckAsync(() => ProjectLoader.LoadAsync(Library, properties, useCache: true, session, Token));
 
-        Assert.Equal(("App", App, "App.Built", false), (app.Name, app.ProjectPath, app.AssemblyName, app.FromCache));
-        Assert.EndsWith("App.Built.dll", app.OutputPath, StringComparison.Ordinal);
-        Assert.Empty(app.Warnings);
-        Assert.Empty(app.Compilation.GetDiagnostics(Token).Where(d => d.Severity == DiagnosticSeverity.Error));
-        Assert.NotEmpty(app.Compilation.GetTypeByMetadataName("A")!.GetMembers("Foo"));
-        Assert.EndsWith("RegexGenerator.g.cs", Assert.Single(app.GeneratorOutput), StringComparison.Ordinal);
-        Assert.Contains(app.GeneratorOutput.Single(), app.Compilation.SyntaxTrees.Select(t => t.FilePath));
-        Assert.Superset(new HashSet<string> { "FOO", "DESIGN_true", "ANALYZERS_maybe" }, Symbols(app));
-        // The library came with the app: it is not opened twice.
-        Assert.Equal(("Library", false), (library.Name, library.FromCache));
-        Assert.Same(workspace, session.Workspace(properties));
-        Assert.Equal(["App", "Library"], workspace.CurrentSolution.Projects.Select(p => p.Name).Order());
+        Assert.Multiple(
+            () => (app.Name, app.ProjectPath, app.AssemblyName, app.FromCache).ShouldBe(("App", App, "App.Built", false)),
+            () => app.OutputPath.ShouldEndWith("App.Built.dll", Case.Sensitive),
+            () => app.Warnings.ShouldBeEmpty(),
+            () => app.Compilation.GetDiagnostics(Token).Where(d => d.Severity == DiagnosticSeverity.Error).ShouldBeEmpty(),
+            () => app.Compilation.GetTypeByMetadataName("A")!.GetMembers("Foo").ShouldNotBeEmpty(),
+            () => app.GeneratorOutput.ShouldHaveSingleItem().ShouldEndWith("RegexGenerator.g.cs", Case.Sensitive),
+            () => app.Compilation.SyntaxTrees.Select(t => t.FilePath).ShouldContain(app.GeneratorOutput.Single()),
+            () => new[] { "FOO", "DESIGN_true", "ANALYZERS_maybe" }.ShouldBeSubsetOf(Symbols(app)),
+            // The library came with the app: it is not opened twice.
+            () => (library.Name, library.FromCache).ShouldBe(("Library", false)),
+            () => session.Workspace(properties).ShouldBeSameAs(workspace),
+            () => workspace.CurrentSolution.Projects.Select(p => p.Name).Order().ShouldBe(["App", "Library"]));
 
         session.Dispose();
-        Assert.Empty(workspace.CurrentSolution.Projects);
+        workspace.CurrentSolution.Projects.ShouldBeEmpty();
 
         LoadedProject again = await ProjectLoader.LoadAsync(App, properties, useCache: true, Token);
-        Assert.True(again.FromCache);
-        Assert.EndsWith("RegexGenerator.g.cs", Assert.Single(again.GeneratorOutput), StringComparison.Ordinal);
-        Assert.False((await ProjectLoader.LoadAsync(App, properties, useCache: false, Token)).FromCache);
+        Assert.Multiple(
+            () => again.FromCache.ShouldBeTrue(),
+            () => again.GeneratorOutput.ShouldHaveSingleItem().ShouldEndWith("RegexGenerator.g.cs", Case.Sensitive));
+        (await ProjectLoader.LoadAsync(App, properties, useCache: false, Token)).FromCache.ShouldBeFalse();
         LoadedProject plain = await ProjectLoader.LoadAsync(App, properties: null, useCache: true, Token);
-        Assert.False(plain.FromCache); // saved with other properties
-        Assert.Empty(plain.Compilation.GetTypeByMetadataName("A")!.GetMembers("Foo"));
-        Assert.Superset(new HashSet<string> { "DESIGN_true", "ANALYZERS_false" }, Symbols(plain));
+        Assert.Multiple(
+            () => plain.FromCache.ShouldBeFalse(), // saved with other properties
+            () => plain.Compilation.GetTypeByMetadataName("A")!.GetMembers("Foo").ShouldBeEmpty(),
+            () => new[] { "DESIGN_true", "ANALYZERS_false" }.ShouldBeSubsetOf(Symbols(plain)));
     }
 
     private static HashSet<string> Symbols(LoadedProject project) =>
@@ -147,25 +150,28 @@ public sealed class ProjectLoaderTests : IDisposable
         LoadedProject ten = await LoadAsync("net10.0");
         LoadedProject browser = await LoadAsync("net11.0-browser");
 
-        Assert.Equal((false, "net10.0", false, "net11.0-browser"), (ten.FromCache, ten.TargetFramework, browser.FromCache, browser.TargetFramework));
-        Assert.Null(ten.Compilation.GetTypeByMetadataName("InBrowser"));
-        Assert.NotNull(browser.Compilation.GetTypeByMetadataName("InBrowser"));
-        Assert.Contains(Path.Combine("net10.0", "Library.dll"), ten.OutputPath!, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => (ten.FromCache, ten.TargetFramework, browser.FromCache, browser.TargetFramework).ShouldBe((false, "net10.0", false, "net11.0-browser")),
+            () => ten.Compilation.GetTypeByMetadataName("InBrowser").ShouldBeNull());
+        browser.Compilation.GetTypeByMetadataName("InBrowser").ShouldNotBeNull();
+        ten.OutputPath!.ShouldContain(Path.Combine("net10.0", "Library.dll"), Case.Sensitive);
 
         ten = await LoadAsync("net10.0");
         browser = await LoadAsync("net11.0-browser");
-        Assert.Equal((true, "net10.0", true, "net11.0-browser"), (ten.FromCache, ten.TargetFramework, browser.FromCache, browser.TargetFramework));
-        Assert.Equal(["net10.0", "net11.0", "net11.0-browser"], ten.TargetFrameworks);
-        Assert.Contains("NET10_0", Symbols(ten));
-        Assert.Contains("BROWSER", Symbols(browser));
+        Assert.Multiple(
+            () => (ten.FromCache, ten.TargetFramework, browser.FromCache, browser.TargetFramework).ShouldBe((true, "net10.0", true, "net11.0-browser")),
+            () => ten.TargetFrameworks.ShouldBe(["net10.0", "net11.0", "net11.0-browser"]),
+            () => Symbols(ten).ShouldContain("NET10_0"),
+            () => Symbols(browser).ShouldContain("BROWSER"));
 
         var module = new CSharpLanguageModule();
         MutationBuildResult built = await module.BuildAsync(new MutationBuildRequest(Library, Path.Combine(_root, "out"), MutationFilter.All) { Frameworks = new FrameworkSelection { Preferred = "net10.0" } }, Token);
-        built.TargetFramework.ShouldBe("net10.0");
-        built.OtherTargetFrameworks.ShouldBe(["net11.0", "net11.0-browser"]);
+        Assert.Multiple(
+            () => built.TargetFramework.ShouldBe("net10.0"),
+            () => built.OtherTargetFrameworks.ShouldBe(["net11.0", "net11.0-browser"]));
 
         ProjectLoader.InvalidateCache(Library);
-        Assert.False((await LoadAsync("net10.0")).FromCache);
+        (await LoadAsync("net10.0")).FromCache.ShouldBeFalse();
     }
 
     [Fact]
@@ -188,26 +194,29 @@ public sealed class ProjectLoaderTests : IDisposable
         var request = new MutationBuildRequest(App, Path.Combine(_root, "out"), MutationFilter.All);
         var module = new CSharpLanguageModule();
         MutationBuildResult first = await module.BuildAsync(request, Token);
-        Assert.Empty(first.Errors);
-        Assert.Equal("load (msbuild)", first.Timings!.Phases[0].Key);
+        Assert.Multiple(
+            () => first.Errors.ShouldBeEmpty(),
+            () => first.Timings!.Phases[0].Key.ShouldBe("load (msbuild)"));
         MutationBuildResult second = await module.BuildAsync(request, Token);
-        Assert.True(second.LoadedFromCache);
-        Assert.Equal("load (cache)", second.Timings!.Phases[0].Key);
+        Assert.Multiple(
+            () => second.LoadedFromCache.ShouldBeTrue(),
+            () => second.Timings!.Phases[0].Key.ShouldBe("load (cache)"));
 
         File.AppendAllText(Path.Combine(_root, "App", "A.cs"), "class Broken { int X() => \"\"; }");
         MutationBuildResult result = await new CallersContext().CheckAsync(() => module.BuildAsync(request, Token));
 
-        Assert.False(result.LoadedFromCache);
-        Assert.Null(result.ArtifactPath);
-        Assert.Contains("CS0029", Assert.Single(result.Errors), StringComparison.Ordinal);
+        Assert.Multiple(
+            () => result.LoadedFromCache.ShouldBeFalse(),
+            () => result.ArtifactPath.ShouldBeNull(),
+            () => result.Errors.ShouldHaveSingleItem().ShouldContain("CS0029", Case.Sensitive));
     }
 
     [Fact]
     public async Task Only_csharp_projects_load()
     {
         Write("Basic/Basic.vbproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
-        NotSupportedException exception = await Assert.ThrowsAsync<NotSupportedException>(() => ProjectLoader.LoadAsync(Path.Combine(_root, "Basic", "Basic.vbproj"), null, useCache: true, Token));
-        Assert.Equal("Basic is a Visual Basic project; only C# is supported.", exception.Message);
+        NotSupportedException exception = await Should.ThrowAsync<NotSupportedException>(() => ProjectLoader.LoadAsync(Path.Combine(_root, "Basic", "Basic.vbproj"), null, useCache: true, Token));
+        exception.Message.ShouldBe("Basic is a Visual Basic project; only C# is supported.");
         await new CallersContext().ThrowsAsync<NotSupportedException>(() => ProjectLoader.LoadAsync(Path.Combine(_root, "Basic", "Basic.vbproj"), null, useCache: false, Token));
     }
 }

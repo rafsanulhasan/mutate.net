@@ -111,7 +111,7 @@ public sealed class ResultCacheTests : IDisposable
         string path = Path.Combine(_directory, "held.json");
         using var held = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
 
-        Assert.Equal(0, (await ResultCache.LoadAsync(path, TestContext.Current.CancellationToken)).Count);
+        (await ResultCache.LoadAsync(path, TestContext.Current.CancellationToken)).Count.ShouldBe(0);
     }
 
     private static Mutant At(int id, ulong key, string file, MutantStatus status = MutantStatus.Pending)

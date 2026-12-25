@@ -66,8 +66,8 @@ public sealed class CppCodeCoverageTests : IDisposable
     {
         _core.Answer(new FakeAnswer { Output = "[]" });
 
-        Assert.Equal(CppCodeCoverage.Assembly, await NoteAsync(project));
-        Assert.Empty(_tools.Calls);
+        (await NoteAsync(project)).ShouldBe(CppCodeCoverage.Assembly);
+        _tools.Calls.ShouldBeEmpty();
     }
 
     [Theory]
@@ -79,8 +79,8 @@ public sealed class CppCodeCoverageTests : IDisposable
     {
         Compiler(id, path);
 
-        Assert.Equal(note, await NoteAsync());
-        Assert.DoesNotContain(_tools.Calls, c => c.Arguments.Contains("--build"));
+        (await NoteAsync()).ShouldBe(note);
+        _tools.Calls.ShouldNotContain(c => c.Arguments.Contains("--build"));
     }
 
     [Theory]
@@ -97,7 +97,7 @@ public sealed class CppCodeCoverageTests : IDisposable
             new FakeAnswer { WhenArgument = "-dumpversion", Output = answer, ExitCode = exitCode },
             new FakeAnswer { WhenArgument = "-print-prog-name=llvm-cov", Output = answer, ExitCode = exitCode });
 
-        Assert.Equal($"The {reader} that belongs to {compiler} was not found.", await NoteAsync());
+        (await NoteAsync()).ShouldBe($"The {reader} that belongs to {compiler} was not found.");
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public sealed class CppCodeCoverageTests : IDisposable
     {
         Compiler("Clang", Tool("clang"), new FakeAnswer { WhenArgument = "-print-prog-name=llvm-cov", Output = Tool("llvm-cov") });
 
-        Assert.Equal("No test wrote coverage counts.", await NoteAsync());
+        (await NoteAsync()).ShouldBe("No test wrote coverage counts.");
     }
 
     [Theory]
@@ -118,7 +118,7 @@ public sealed class CppCodeCoverageTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(Build, "a.gcno"), "", TestContext.Current.CancellationToken);
         Compiler("GNU", gcc, new FakeAnswer { WhenArgument = argument, Error = "broken", ExitCode = 1 }, new FakeAnswer { WhenArgument = "-dumpversion", Output = "13.2.0\n" });
 
-        Assert.Equal(message, (await Assert.ThrowsAsync<InvalidOperationException>(() => NoteAsync())).Message);
+        (await Should.ThrowAsync<InvalidOperationException>(() => NoteAsync())).Message.ShouldBe(message);
     }
 
     [Fact]
@@ -132,9 +132,7 @@ public sealed class CppCodeCoverageTests : IDisposable
 
         await NoteAsync();
 
-        Assert.Equal(
-            [$"-DFETCHCONTENT_SOURCE_DIR_JSON={library.Replace('\\', '/')}", $"-DFETCHCONTENT_SOURCE_DIR_ZIP={second.Replace('\\', '/')}"],
-            Assert.Single(_tools.Calls).Arguments.Where(a => a.Contains("FETCHCONTENT", StringComparison.Ordinal)));
+        _tools.Calls.ShouldHaveSingleItem().Arguments.Where(a => a.Contains("FETCHCONTENT", StringComparison.Ordinal)).ShouldBe([$"-DFETCHCONTENT_SOURCE_DIR_JSON={library.Replace('\\', '/')}", $"-DFETCHCONTENT_SOURCE_DIR_ZIP={second.Replace('\\', '/')}"]);
     }
 
     private string Work => Path.Combine(Output, "cpp", "code-coverage");
@@ -179,18 +177,20 @@ public sealed class CppCodeCoverageTests : IDisposable
 
         ReportCoverage report = await ReportAsync(new MutationFilter { IncludeFiles = ["*.c"] });
 
-        Assert.Equal((new CoverageFigure(1, 2), new CoverageFigure(1, 1)), (report.Lines, report.Methods));
-        Assert.Equal(["files", "--language", "cpp", "--root", Project, "--mutate", "*.c"], Assert.Single(_core.Calls).Arguments);
-        FakeCall read = Assert.Single(_tools.Calls, c => c.Arguments.Contains("-t"));
-        Assert.Equal(["-b", "-c", "-t", note], read.Arguments);
-        Assert.Equal("C", read.Variables["LC_ALL"]);
-        Assert.Equal("build", Path.GetFileName(read.Directory));
-        // Counts and files of the run before are gone.
-        Assert.False(File.Exists(old) || File.Exists(left) || File.Exists(count));
-        Assert.True(File.Exists(Path.Combine(Sandbox, "CMakeLists.txt")));
-        Assert.True(File.Exists(Path.Combine(Work, "mutate_net_coverage.cmake")));
-        FakeCall configured = Assert.Single(_tools.Calls, c => c.Arguments.Contains("-S"));
-        Assert.Contains($"-DCMAKE_PROJECT_INCLUDE={Path.Combine(Work, "mutate_net_coverage.cmake").Replace('\\', '/')}", configured.Arguments);
+        Assert.Multiple(
+            () => (report.Lines, report.Methods).ShouldBe((new CoverageFigure(1, 2), new CoverageFigure(1, 1))),
+            () => _core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["files", "--language", "cpp", "--root", Project, "--mutate", "*.c"]));
+        FakeCall read = _tools.Calls.Where(c => c.Arguments.Contains("-t")).ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => read.Arguments.ShouldBe(["-b", "-c", "-t", note]),
+            () => read.Variables["LC_ALL"].ShouldBe("C"),
+            () => Path.GetFileName(read.Directory).ShouldBe("build"),
+            // Counts and files of the run before are gone.
+            () => (File.Exists(old) || File.Exists(left) || File.Exists(count)).ShouldBeFalse(),
+            () => File.Exists(Path.Combine(Sandbox, "CMakeLists.txt")).ShouldBeTrue(),
+            () => File.Exists(Path.Combine(Work, "mutate_net_coverage.cmake")).ShouldBeTrue());
+        FakeCall configured = _tools.Calls.Where(c => c.Arguments.Contains("-S")).ShouldHaveSingleItem();
+        configured.Arguments.ShouldContain($"-DCMAKE_PROJECT_INCLUDE={Path.Combine(Work, "mutate_net_coverage.cmake").Replace('\\', '/')}");
     }
 
     [Theory]
@@ -313,12 +313,13 @@ public sealed class CppCodeCoverageTests : IDisposable
 
         ReportCoverage report = await ReportAsync(MutationFilter.All);
 
-        Assert.Equal("lines 50.0% (1/2) · branches 50.0% (1/2) · methods 100.0% (1/1)", report.Text());
-        Assert.Contains(_tools.Calls, c => c.Arguments.Contains("--skip-functions"));
-        Assert.Equal(["a.c"], report.Files!.Select(f => f.Path));
-        Assert.Equal([$"\"--object\" \"{own.Replace('\\', '/')}\""], await File.ReadAllLinesAsync(Path.Combine(Work, "programs.txt"), TestContext.Current.CancellationToken));
-        Assert.Equal([counts], await File.ReadAllLinesAsync(Path.Combine(Work, "counts.txt"), TestContext.Current.CancellationToken));
-        Assert.Equal(counts, Assert.Single(_tools.Calls, c => c.Arguments.Contains("--run")).Variables["LLVM_PROFILE_FILE"]);
+        Assert.Multiple(
+            () => report.Text().ShouldBe("lines 50.0% (1/2) · branches 50.0% (1/2) · methods 100.0% (1/1)"),
+            () => _tools.Calls.ShouldContain(c => c.Arguments.Contains("--skip-functions")),
+            () => report.Files!.Select(f => f.Path).ShouldBe(["a.c"]));
+        (await File.ReadAllLinesAsync(Path.Combine(Work, "programs.txt"), TestContext.Current.CancellationToken)).ShouldBe([$"\"--object\" \"{own.Replace('\\', '/')}\""]);
+        (await File.ReadAllLinesAsync(Path.Combine(Work, "counts.txt"), TestContext.Current.CancellationToken)).ShouldBe([counts]);
+        _tools.Calls.Where(c => c.Arguments.Contains("--run")).ShouldHaveSingleItem().Variables["LLVM_PROFILE_FILE"].ShouldBe(counts);
     }
 
     [Fact]
@@ -328,7 +329,7 @@ public sealed class CppCodeCoverageTests : IDisposable
         Tool("gcov");
         Compiler("GNU", gcc);
 
-        await Assert.ThrowsAsync<NoTestsSelectedException>(() => CppCodeCoverage.MeasureAsync(
+        await Should.ThrowAsync<NoTestsSelectedException>(() => CppCodeCoverage.MeasureAsync(
             new CppLanguageModule(new CppEngine(new TreeEngine(_core.FilePath), _tools.FilePath) { Variable = _ => null }), Project, MutationFilter.All, TestFilter.Parse("Name=none"), Output, TestContext.Current.CancellationToken));
     }
 
@@ -336,7 +337,7 @@ public sealed class CppCodeCoverageTests : IDisposable
     public async Task Arguments_are_required()
     {
         var module = new CppLanguageModule(new CppEngine(new TreeEngine(""), ""));
-        await Assert.ThrowsAsync<ArgumentNullException>("module", () => CppCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, null, "", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => CppCodeCoverage.MeasureAsync(module, "", null!, null, "", TestContext.Current.CancellationToken));
+        (await Should.ThrowAsync<ArgumentNullException>(() => CppCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, null, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("module");
+        (await Should.ThrowAsync<ArgumentNullException>(() => CppCodeCoverage.MeasureAsync(module, "", null!, null, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("filter");
     }
 }

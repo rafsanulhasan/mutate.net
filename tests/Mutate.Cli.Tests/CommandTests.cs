@@ -127,10 +127,11 @@ public sealed class CommandTests : IDisposable
         (_, string cpp, _) = await _box.RunAsync("list-mutators", "--language", "cpp");
         (_, string assembly, _) = await _box.RunAsync("list-mutators", "--language", "asm");
 
-        Assert.Contains("rel.lt-to-le", cpp, StringComparison.Ordinal);
-        Assert.DoesNotContain("asm.", cpp, StringComparison.Ordinal);
-        Assert.Contains("asm.", assembly, StringComparison.Ordinal);
-        Assert.DoesNotContain("rel.lt-to-le", assembly, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => cpp.ShouldContain("rel.lt-to-le", Case.Sensitive),
+            () => cpp.ShouldNotContain("asm.", Case.Sensitive),
+            () => assembly.ShouldContain("asm.", Case.Sensitive),
+            () => assembly.ShouldNotContain("rel.lt-to-le", Case.Sensitive));
     }
 
     [Fact]

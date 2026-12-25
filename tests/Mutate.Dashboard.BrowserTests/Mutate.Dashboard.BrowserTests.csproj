@@ -19,6 +19,8 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
+    <Compile Include="..\Mutate.Dashboard.Tests\ContextStore.cs" />
     <Compile Include="..\Mutate.Dashboard.Tests\TestDashboard.cs" />
     <Compile Include="..\Mutate.Dashboard.Tests\ListeningDashboard.cs" />
   </ItemGroup>
@@ -26,5 +28,6 @@
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Dashboard\Mutate.Dashboard.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Cli\Mutate.Cli.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
   </ItemGroup>
 </Project>

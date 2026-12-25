@@ -103,7 +103,7 @@ public sealed class CompiledBuildTests : IDisposable
     {
         _core.Answer(new FakeAnswer { Output = Answer(1) });
 
-        Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"])))).Errors);
+        (await new CallersContext().CheckAsync(() => BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"])))).Errors.ShouldBeEmpty();
     }
 
     [Fact]
@@ -111,19 +111,21 @@ public sealed class CompiledBuildTests : IDisposable
     {
         var engine = new CompiledEngine(CompiledKind.Wasm, _core.FilePath);
         var module = new CompiledLanguageModule(engine, ["a.wasm"]);
-        Assert.Equal(["a.wasm"], module.Modules);
-        Assert.Empty(module.MutatedModules);
-        Assert.Empty(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Llvm, _core.FilePath), ["cargo build"]).Modules);
-        await Assert.ThrowsAsync<ArgumentNullException>("request", () => module.BuildAsync(null!, TestContext.Current.CancellationToken));
+        Assert.Multiple(
+            () => module.Modules.ShouldBe(["a.wasm"]),
+            () => module.MutatedModules.ShouldBeEmpty(),
+            () => new CompiledLanguageModule(new CompiledEngine(CompiledKind.Llvm, _core.FilePath), ["cargo build"]).Modules.ShouldBeEmpty());
+        (await Should.ThrowAsync<ArgumentNullException>(() => module.BuildAsync(null!, TestContext.Current.CancellationToken))).ParamName.ShouldBe("request");
 
         _core.Answer(new FakeAnswer { Output = Answer(1) });
         MutationBuildResult built = await BuildAsync(module);
-        Assert.Contains("instrument", built.Timings!.Phases.Select(p => p.Key));
+        built.Timings!.Phases.Select(p => p.Key).ShouldContain("instrument");
 
         _core.Answer(new FakeAnswer { Error = "no", ExitCode = 2 });
         MutationBuildResult failed = await BuildAsync(module);
-        Assert.Empty(failed.Mutants);
-        Assert.Empty(failed.Warnings);
+        Assert.Multiple(
+            () => failed.Mutants.ShouldBeEmpty(),
+            () => failed.Warnings.ShouldBeEmpty());
     }
 
     [Fact]
@@ -132,9 +134,9 @@ public sealed class CompiledBuildTests : IDisposable
         _core.Answer(new FakeAnswer { Output = Answer(1) });
         var module = new CompiledLanguageModule(new CompiledEngine(CompiledKind.Llvm, _core.FilePath), ["make"]);
 
-        Assert.Empty((await BuildAsync(module)).Errors);
+        (await BuildAsync(module)).Errors.ShouldBeEmpty();
 
-        Assert.Equal(["--build", "make"], Assert.Single(_core.Calls).Arguments.TakeLast(2));
+        _core.Calls.ShouldHaveSingleItem().Arguments.TakeLast(2).ShouldBe(["--build", "make"]);
     }
 
     [Fact]
@@ -143,7 +145,8 @@ public sealed class CompiledBuildTests : IDisposable
         _core.Answer(new FakeAnswer { WhenArgument = "list-mutators", Output = "wasm.arith.add-to-sub\ta + to -\n" });
         var module = new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), []);
 
-        Assert.Same(module.Mutators, module.Mutators);
-        Assert.Single(_core.Calls);
+        Assert.Multiple(
+            () => module.Mutators.ShouldBeSameAs(module.Mutators),
+            () => _core.Calls.ShouldHaveSingleItem());
     }
 }

@@ -181,8 +181,9 @@ public sealed class LanguageRunTests : IDisposable
 
         (int exit, string output, _) = await _cli.RunAsync("--runsettings", "a.runsettings");
 
-        Assert.Equal(0, exit);
-        Assert.Contains("note: --runsettings applies to C# and F# projects only.\n", output, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => output.ShouldContain("note: --runsettings applies to C# and F# projects only.\n", Case.Sensitive));
     }
 
     [Fact]

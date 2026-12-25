@@ -158,37 +158,41 @@ public sealed class TreeBuildTests : IDisposable
     [Fact]
     public void An_error_past_a_line_or_a_file_is_the_whole_members()
     {
-        Assert.Equal([4], Blamed(new SourceError("a.c", 3, 1, "x"))); // the last line, up to the end of the text
-        Assert.Equal([1, 2, 3, 4], Blamed(new SourceError("a.c", 5, 1, "x"))); // there is no such line
-        Assert.Equal([3], Blamed(new SourceError("a.c", 2, 2, "x"))); // behind the member before it
-        Assert.Equal([1, 2, 3], Blamed(new SourceError("a.c", 1, 1, "x"), new SourceError("a.c", 2, 1, "x")));
+        Assert.Multiple(
+            () => Blamed(new SourceError("a.c", 3, 1, "x")).ShouldBe([4]), // the last line, up to the end of the text
+            () => Blamed(new SourceError("a.c", 5, 1, "x")).ShouldBe([1, 2, 3, 4]), // there is no such line
+            () => Blamed(new SourceError("a.c", 2, 2, "x")).ShouldBe([3]), // behind the member before it
+            () => Blamed(new SourceError("a.c", 1, 1, "x"), new SourceError("a.c", 2, 1, "x")).ShouldBe([1, 2, 3]));
     }
 
     [Fact]
     public void Errors_elsewhere_do_not_hide_the_one_in_a_mutant()
     {
-        Assert.Equal([1], Blamed(new SourceError("c.c", 1, 1, "x"), new SourceError("a.c", 9, 1, "x"), new SourceError("a.c", 1, 4, "x")));
+        Blamed(new SourceError("c.c", 1, 1, "x"), new SourceError("a.c", 9, 1, "x"), new SourceError("a.c", 1, 4, "x")).ShouldBe([1]);
         Dictionary<int, string> blamed = TreeBuild.Blame([new SourceError("a.c", 1, 6, "near"), new SourceError("a.c", 1, 1, "far")], Output(), _root);
-        Assert.Equal(("near", "near"), (blamed[1], blamed[2]));
-        Assert.Equal("a.c: far", TreeBuild.Blame([new SourceError("a.c", 1, 1, "far")], Output(), _root)[1]);
-        Assert.Equal("c.c: lost", TreeBuild.Blame([new SourceError("c.c", 1, 1, "lost")], Output(), _root)[4]);
+        Assert.Multiple(
+            () => (blamed[1], blamed[2]).ShouldBe(("near", "near")),
+            () => TreeBuild.Blame([new SourceError("a.c", 1, 1, "far")], Output(), _root)[1].ShouldBe("a.c: far"),
+            () => TreeBuild.Blame([new SourceError("c.c", 1, 1, "lost")], Output(), _root)[4].ShouldBe("c.c: lost"));
     }
 
     [Fact]
     public void Without_a_column_only_the_mutants_on_the_line_go()
     {
-        Assert.Equal([1, 2], Blamed(new SourceError("a.c", 1, 0, "x")));
-        Assert.Equal([4], Blamed(new SourceError("a.c", 3, 0, "x")));
+        Assert.Multiple(
+            () => Blamed(new SourceError("a.c", 1, 0, "x")).ShouldBe([1, 2]),
+            () => Blamed(new SourceError("a.c", 3, 0, "x")).ShouldBe([4]));
     }
 
     [Fact]
     public void The_words_of_every_error_line_name_the_constant()
     {
-        Assert.Equal([4], Blamed(new SourceError("b.c", 1, 0, "A Constant is needed"), new SourceError("", 1, 0, "constant"), new SourceError("b.c", 0, 0, "constant"), new SourceError("b.c", 9, 0, "constant"), new SourceError("no.c", 1, 0, "constant")));
+        Blamed(new SourceError("b.c", 1, 0, "A Constant is needed"), new SourceError("", 1, 0, "constant"), new SourceError("b.c", 0, 0, "constant"), new SourceError("b.c", 9, 0, "constant"), new SourceError("no.c", 1, 0, "constant")).ShouldBe([4]);
         Dictionary<int, string> first = TreeBuild.Blame([new SourceError("b.c", 1, 0, "constant one"), new SourceError("b.c", 1, 0, "constant two")], Output(), _root);
-        Assert.Equal("b.c: constant one", first[4]);
-        // No name on the line is one of a value: every value set once may be it.
-        Assert.Equal([4, 5], Blamed(new SourceError("", 0, 0, "constant")));
+        Assert.Multiple(
+            () => first[4].ShouldBe("b.c: constant one"),
+            // No name on the line is one of a value: every value set once may be it.
+            () => Blamed(new SourceError("", 0, 0, "constant")).ShouldBe([4, 5]));
     }
 
     [Theory]
@@ -220,7 +224,7 @@ public sealed class TreeBuildTests : IDisposable
             ["v.c"] = [new(1, 0..0, 0..0, 0..(line - 1)), new(2, 0..0, 0..0, line..(line + line - 1))],
         });
 
-        Assert.Equal([2], TreeBuild.Blame([new SourceError("use.c", 1, 0, "constant")], output, _root).Keys);
+        TreeBuild.Blame([new SourceError("use.c", 1, 0, "constant")], output, _root).Keys.ShouldBe([2]);
     }
 
     [Fact]
@@ -243,11 +247,12 @@ public sealed class TreeBuildTests : IDisposable
             timings,
             TestContext.Current.CancellationToken));
 
-        Assert.Same(output, built);
-        Assert.Equal(["", "3"], skips);
-        Assert.Equal(["analyze", "compile", "analyze 2", "compile 2"], timings.Phases.Select(p => p.Key));
-        Assert.Equal([3], built.Mutants.Where(m => m.Status == MutantStatus.CompileError).Select(m => m.Id));
-        Assert.Equal((0, ""), (CompileOutcome.Success.Errors.Count, CompileOutcome.Success.Output));
+        Assert.Multiple(
+            () => built.ShouldBeSameAs(output),
+            () => skips.ShouldBe(["", "3"]),
+            () => timings.Phases.Select(p => p.Key).ShouldBe(["analyze", "compile", "analyze 2", "compile 2"]),
+            () => built.Mutants.Where(m => m.Status == MutantStatus.CompileError).Select(m => m.Id).ShouldBe([3]),
+            () => (CompileOutcome.Success.Errors.Count, CompileOutcome.Success.Output).ShouldBe((0, "")));
     }
 
     [Fact]
@@ -264,18 +269,16 @@ public sealed class TreeBuildTests : IDisposable
             },
             new PhaseTimings(), TestContext.Current.CancellationToken);
 
-        Assert.Equal(["The mutated project does not compile, and the errors are not in a mutant:", "a.c:1:4: again"], (await Run(() => [new SourceError("a.c", 1, 4, "again")])).Errors);
-        Assert.Equal(25, builds);
+        (await Run(() => [new SourceError("a.c", 1, 4, "again")])).Errors.ShouldBe(["The mutated project does not compile, and the errors are not in a mutant:", "a.c:1:4: again"]);
+        builds.ShouldBe(25);
 
         output = output with { Mutants = [], Placed = new Dictionary<string, IReadOnlyList<PlacedMutant>>() };
-        Assert.Equal(
-            Enumerable.Range(1, 10).Select(i => $"x.c:{i}:1: no"),
-            (await Run(() => [.. Enumerable.Range(1, 12).Select(i => new SourceError("x.c", i, 1, "no"))])).Errors.Skip(1));
-        Assert.Equal(26, builds);
+        (await Run(() => [.. Enumerable.Range(1, 12).Select(i => new SourceError("x.c", i, 1, "no"))])).Errors.Skip(1).ShouldBe(Enumerable.Range(1, 10).Select(i => $"x.c:{i}:1: no"));
+        builds.ShouldBe(26);
 
         output = output with { Errors = ["cannot read a.c"] };
-        Assert.Equal(["cannot read a.c"], (await Run(() => [])).Errors);
-        Assert.Equal(26, builds);
+        (await Run(() => [])).Errors.ShouldBe(["cannot read a.c"]);
+        builds.ShouldBe(26);
     }
 
     [Fact]
@@ -284,17 +287,18 @@ public sealed class TreeBuildTests : IDisposable
         CancellationToken token = TestContext.Current.CancellationToken;
         Func<TreeOutput, CancellationToken, Task<CompileOutcome>> compile = (_, _) => Task.FromResult(CompileOutcome.Success);
         Func<IReadOnlyCollection<int>, CancellationToken, Task<TreeOutput>> instrument = (_, _) => Task.FromResult(Output());
-        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => TreeBuild.RunAsync(null!, new TreeInstrumentation("c", _root, _root, [], MutationFilter.All), compile, new PhaseTimings(), token));
-        await Assert.ThrowsAsync<ArgumentNullException>("what", () => TreeBuild.RunAsync(new TreeEngine("x"), null!, compile, new PhaseTimings(), token));
-        await Assert.ThrowsAsync<ArgumentNullException>("instrument", () => TreeBuild.RunAsync((Func<IReadOnlyCollection<int>, CancellationToken, Task<TreeOutput>>)null!, _root, compile, new PhaseTimings(), token));
-        await Assert.ThrowsAsync<ArgumentNullException>("compile", () => TreeBuild.RunAsync(instrument, _root, null!, new PhaseTimings(), token));
-        await Assert.ThrowsAsync<ArgumentNullException>("timings", () => TreeBuild.RunAsync(instrument, _root, compile, null!, token));
-        Assert.Throws<ArgumentNullException>("text", () => TreeBuild.Tail(null!));
-        Assert.Throws<ArgumentNullException>("without", () => TreeBuild.Copy(_root, _root, _root, null!));
+        (await Should.ThrowAsync<ArgumentNullException>(() => TreeBuild.RunAsync(null!, new TreeInstrumentation("c", _root, _root, [], MutationFilter.All), compile, new PhaseTimings(), token))).ParamName.ShouldBe("engine");
+        (await Should.ThrowAsync<ArgumentNullException>(() => TreeBuild.RunAsync(new TreeEngine("x"), null!, compile, new PhaseTimings(), token))).ParamName.ShouldBe("what");
+        (await Should.ThrowAsync<ArgumentNullException>(() => TreeBuild.RunAsync((Func<IReadOnlyCollection<int>, CancellationToken, Task<TreeOutput>>)null!, _root, compile, new PhaseTimings(), token))).ParamName.ShouldBe("instrument");
+        (await Should.ThrowAsync<ArgumentNullException>(() => TreeBuild.RunAsync(instrument, _root, null!, new PhaseTimings(), token))).ParamName.ShouldBe("compile");
+        (await Should.ThrowAsync<ArgumentNullException>(() => TreeBuild.RunAsync(instrument, _root, compile, null!, token))).ParamName.ShouldBe("timings");
+        Assert.Multiple(
+            () => Should.Throw<ArgumentNullException>(() => TreeBuild.Tail(null!)).ParamName.ShouldBe("text"),
+            () => Should.Throw<ArgumentNullException>(() => TreeBuild.Copy(_root, _root, _root, null!)).ParamName.ShouldBe("without"));
     }
 
     [Fact]
-    public void Output_of_3000_characters_is_shown_whole() => Assert.Equal(new string('a', 3000), TreeBuild.Tail(new string('a', 3000)));
+    public void Output_of_3000_characters_is_shown_whole() => TreeBuild.Tail(new string('a', 3000)).ShouldBe(new string('a', 3000));
 
     [Fact]
     public void A_copy_follows_links_and_leaves_out_broken_ones()
@@ -313,8 +317,9 @@ public sealed class TreeBuildTests : IDisposable
 
         TreeBuild.Copy(from, to, Path.Combine(from, "out"), new HashSet<string>());
 
-        Assert.Equal(["a.txt", "link-to-link.txt", "link.txt"], Directory.GetFiles(to).Select(Path.GetFileName).Order(StringComparer.Ordinal));
-        Assert.All(Directory.GetFiles(to), f => Assert.Equal("new", File.ReadAllText(f)));
+        Assert.Multiple(
+            () => Directory.GetFiles(to).Select(Path.GetFileName).Order(StringComparer.Ordinal).ShouldBe(["a.txt", "link-to-link.txt", "link.txt"]),
+            () => Assert.All(Directory.GetFiles(to), f => File.ReadAllText(f).ShouldBe("new")));
     }
 
     [Fact]
@@ -322,8 +327,9 @@ public sealed class TreeBuildTests : IDisposable
     {
         MutationBuildResult failed = TreeBuild.Failed("php", Path.Combine(_root, "shop", "composer.json"), new PhaseTimings(), ["why"]);
 
-        Assert.Equal(("shop", "php", 0), (failed.ProjectName, failed.Language, failed.Mutants.Count));
-        Assert.Equal(["why"], failed.Errors);
+        Assert.Multiple(
+            () => (failed.ProjectName, failed.Language, failed.Mutants.Count).ShouldBe(("shop", "php", 0)),
+            () => failed.Errors.ShouldBe(["why"]));
     }
 
     private static TreeEngine Engine()

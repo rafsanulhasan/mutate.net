@@ -37,5 +37,5 @@ public sealed class OutsidePathsTests : IDisposable
     }
 
     [Fact]
-    public void A_pattern_is_needed() => Assert.Throws<ArgumentNullException>("pattern", () => OutsidePaths.MakeAbsolute("a", "b", "c", null!));
+    public void A_pattern_is_needed() => Should.Throw<ArgumentNullException>(() => OutsidePaths.MakeAbsolute("a", "b", "c", null!)).ParamName.ShouldBe("pattern");
 }

@@ -115,7 +115,7 @@ public sealed class LiveReporterTests : IDisposable
         using (System.Net.Sockets.TcpClient client = await listener.AcceptTcpClientAsync(TestContext.Current.CancellationToken))
         {
             System.Net.Sockets.NetworkStream stream = client.GetStream();
-            Assert.NotEqual(0, await stream.ReadAsync(new byte[4096], TestContext.Current.CancellationToken));
+            (await stream.ReadAsync(new byte[4096], TestContext.Current.CancellationToken)).ShouldNotBe(0);
             await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 {(int)answer} No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), TestContext.Current.CancellationToken);
             Exception failed = await Should.ThrowAsync<Exception>(() => connecting);
 

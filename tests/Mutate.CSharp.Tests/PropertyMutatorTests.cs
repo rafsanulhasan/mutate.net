@@ -178,27 +178,26 @@ public sealed class PropertyMutatorTests : PropertySample
         using MutatedAssembly without = TestCompiler.Load(TestCompiler.Mutate(Source));
         using MutatedAssembly with = TestCompiler.Load(Result);
 
-        Assert.Null(without.Assembly.GetType("MutateNet.Runtime.PropertyMutants"));
-        Assert.NotNull(with.Assembly.GetType("MutateNet.Runtime.PropertyMutants"));
+        without.Assembly.GetType("MutateNet.Runtime.PropertyMutants").ShouldBeNull();
+        with.Assembly.GetType("MutateNet.Runtime.PropertyMutants").ShouldNotBeNull();
     }
 
     [Fact]
     public void Every_mutator_finds_its_code_and_compiles_without_rollback()
     {
-        Assert.Empty(Result.UnresolvedErrors);
-        Assert.Equal(0, Result.RollbackRounds);
-        Assert.Equal(
-            [
-                "property.algebra.reverse-compare", "property.algebra.swap-arguments", "property.algebra.swap-operands",
-                "property.equality.identity-hash", "property.equality.ignore-member", "property.equality.reference-equals",
-                "property.metamorphic.swap-statements",
-                "property.parallel.check-then-act", "property.parallel.interlocked-to-plain", "property.parallel.remove-lock",
-                "property.performance.slow-down",
-                "property.regression.midpoint-rounding", "property.regression.remove-rounding", "property.regression.single-precision",
-                "property.specification.wrong-state",
-                "property.stateful.keep-first-value", "property.stateful.other-end",
-            ],
-            Result.Mutants.Select(m => m.MutatorId).Where(id => id.StartsWith("property.", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal));
+        Assert.Multiple(
+            () => Result.UnresolvedErrors.ShouldBeEmpty(),
+            () => Result.RollbackRounds.ShouldBe(0),
+            () => Result.Mutants.Select(m => m.MutatorId).Where(id => id.StartsWith("property.", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal).ShouldBe([
+                    "property.algebra.reverse-compare", "property.algebra.swap-arguments", "property.algebra.swap-operands",
+                    "property.equality.identity-hash", "property.equality.ignore-member", "property.equality.reference-equals",
+                    "property.metamorphic.swap-statements",
+                    "property.parallel.check-then-act", "property.parallel.interlocked-to-plain", "property.parallel.remove-lock",
+                    "property.performance.slow-down",
+                    "property.regression.midpoint-rounding", "property.regression.remove-rounding", "property.regression.single-precision",
+                    "property.specification.wrong-state",
+                    "property.stateful.keep-first-value", "property.stateful.other-end",
+                ]));
     }
 
     [Fact]
@@ -260,16 +259,17 @@ public sealed class PropertyMutatorTests : PropertySample
         bool Equal(object x, object y) => (bool)pair.GetMethod("Equals", [pair])!.Invoke(x, [y])!;
 
         assembly.Activate(Of("equality.identity-hash").Single().Id);
-        Assert.NotEqual(New(1, 2).GetHashCode(), New(1, 2).GetHashCode());
+        New(1, 2).GetHashCode().ShouldNotBe(New(1, 2).GetHashCode());
         assembly.Activate(Of("equality.reference-equals", "A == other.A").Single().Id);
-        Assert.False(Equal(New(1, 2), New(1, 2)));
+        Equal(New(1, 2), New(1, 2)).ShouldBeFalse();
         assembly.Activate(Of("equality.ignore-member", "B == other.B").Single().Id);
-        Assert.True(Equal(New(1, 2), New(1, 9)));
+        Equal(New(1, 2), New(1, 9)).ShouldBeTrue();
         assembly.Activate(0);
-        Assert.False(Equal(New(1, 2), New(1, 9)));
-        Assert.True(Equal(New(1, 2), New(1, 2)));
-        // The null check is no member.
-        Assert.Equal(2, Of("equality.ignore-member").Length);
+        Assert.Multiple(
+            () => Equal(New(1, 2), New(1, 9)).ShouldBeFalse(),
+            () => Equal(New(1, 2), New(1, 2)).ShouldBeTrue(),
+            // The null check is no member.
+            () => Of("equality.ignore-member").Length.ShouldBe(2));
     }
 
     [Fact]
@@ -299,13 +299,13 @@ public sealed class PropertyMutatorTests : PropertySample
             Mutant dictionary = Of("parallel.check-then-act").Single();
             // Every time on a machine with a core to spare. On a busy one the other thread sometimes comes too late.
             int Failures(Func<bool> fails) => Enumerable.Range(0, 20).Count(_ => fails());
-            Assert.InRange(Failures(() => (int)Call(interlocked, "Count", 2)! < 2), 10, 20);
-            Assert.InRange(Failures(() => (int)Call(unlocked, "Locked", 2)! > 0), 10, 20);
-            Assert.InRange(Failures(() => (int)Call(dictionary, "Made", 2)! < 2), 10, 20);
-
-            Assert.Equal(2, Call(null, "Count", 2));
-            Assert.Equal(0, Call(null, "Locked", 2));
-            Assert.Equal(2, Call(null, "Made", 2));
+            Assert.Multiple(
+                () => Failures(() => (int)Call(interlocked, "Count", 2)! < 2).ShouldBeInRange(10, 20),
+                () => Failures(() => (int)Call(unlocked, "Locked", 2)! > 0).ShouldBeInRange(10, 20),
+                () => Failures(() => (int)Call(dictionary, "Made", 2)! < 2).ShouldBeInRange(10, 20),
+                () => Call(null, "Count", 2).ShouldBe(2),
+                () => Call(null, "Locked", 2).ShouldBe(0),
+                () => Call(null, "Made", 2).ShouldBe(2));
         }
 
         [Fact]
@@ -317,11 +317,11 @@ public sealed class PropertyMutatorTests : PropertySample
             TimeSpan Fastest(int mutant) => Enumerable.Range(0, 5).Min(_ =>
             {
                 long start = Stopwatch.GetTimestamp();
-                Assert.Equal(704_982_704, assembly.Call(mutant, "Sample.P", "Loop", 100_000));
+                assembly.Call(mutant, "Sample.P", "Loop", 100_000).ShouldBe(704_982_704);
                 return Stopwatch.GetElapsedTime(start);
             });
 
-            Assert.True(Fastest(slow.Id) > Fastest(0) * 3);
+            (Fastest(slow.Id) > Fastest(0) * 3).ShouldBeTrue();
         }
     }
 }

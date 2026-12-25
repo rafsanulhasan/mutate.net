@@ -288,5 +288,5 @@ public sealed class AssemblyListTests
     [InlineData("_TEXT segment", false, true)]
     [InlineData("includelib a.lib", false, true)]
     [InlineData(".code\n.text", false, false)]
-    public void One_line_can_tell_the_assembler(string text, bool nasm, bool masm) => Assert.Equal((nasm, masm), (AssemblySyntax.IsNasm(text), AssemblySyntax.IsMasm(text)));
+    public void One_line_can_tell_the_assembler(string text, bool nasm, bool masm) => (AssemblySyntax.IsNasm(text), AssemblySyntax.IsMasm(text)).ShouldBe((nasm, masm));
 }

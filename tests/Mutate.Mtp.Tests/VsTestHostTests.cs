@@ -666,9 +666,9 @@ public sealed class VsTestHostTests
         };
         VsTestHost host = await context.CheckAsync(() => fake.StartAsync(Token));
 
-        Assert.Single(await context.CheckAsync(() => host.DiscoverAsync(Token)));
-        Assert.Single((await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: false, s_long, Token))).Tests);
-        Assert.Single((await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token))).Tests);
+        (await context.CheckAsync(() => host.DiscoverAsync(Token))).ShouldHaveSingleItem();
+        (await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: false, s_long, Token))).Tests.ShouldHaveSingleItem();
+        (await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token))).Tests.ShouldHaveSingleItem();
         // The second waits for the first.
         await context.CheckAsync(() => Task.WhenAll(host.DiscoverAsync(Token), host.DiscoverAsync(Token)));
         await context.CheckAsync(() => host.DisposeAsync().AsTask());

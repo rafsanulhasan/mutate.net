@@ -79,8 +79,9 @@ public sealed class AssemblyPlacerTests
         byte[] bytes = Encoding.UTF8.GetBytes(placed.Text);
         Assert.All(placed.Placed.Zip(mutants), p =>
         {
-            Assert.Equal(p.Second.Item1, p.First.Id);
-            Assert.StartsWith("\t", Encoding.UTF8.GetString(bytes[p.First.Site]), StringComparison.Ordinal);
+            Assert.Multiple(
+                () => p.First.Id.ShouldBe(p.Second.Item1),
+                () => Encoding.UTF8.GetString(bytes[p.First.Site]).ShouldStartWith("\t", Case.Sensitive));
         });
         string ranges = string.Concat(placed.Placed.Select(p => $"{p.Id}: code {p.Code} [{Encoding.UTF8.GetString(bytes[p.Code]).ReplaceLineEndings("\\n")}] site {p.Site} member {p.Member} [{First(bytes[p.Member])}]\n"));
         Approved.Matches($"placed-{name}.txt", placed.Text + "\n=== places\n" + ranges);
@@ -95,8 +96,9 @@ public sealed class AssemblyPlacerTests
 
         PlacedFile placed = AssemblyPlacer.Place(Att, AssemblySyntax.Read(Att, target), [], target);
 
-        Assert.Equal(Att, placed.Text);
-        Assert.Empty(placed.Placed);
+        Assert.Multiple(
+            () => placed.Text.ShouldBe(Att),
+            () => placed.Placed.ShouldBeEmpty());
     }
 
     [Theory]
@@ -107,5 +109,5 @@ public sealed class AssemblyPlacerTests
     [InlineData(".f", ObjectFormat.Elf, false)]
     [InlineData("1", ObjectFormat.Elf, false)]
     public void A_function_is_told_by_its_label(string label, ObjectFormat format, bool expected) =>
-        Assert.Equal(expected, AssemblyPlacer.IsFunction(label, new AssemblyTarget(Processor.X64, format, Nasm: false, Preprocessed: false)));
+        AssemblyPlacer.IsFunction(label, new AssemblyTarget(Processor.X64, format, Nasm: false, Preprocessed: false)).ShouldBe(expected);
 }

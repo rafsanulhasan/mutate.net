@@ -194,12 +194,12 @@ public sealed class PageTests : BunitContext
     public void The_list_of_live_runs_follows_the_news()
     {
         IRenderedComponent<LiveRunsPage> page = At<LiveRunsPage>("live");
-        Assert.StartsWith("Nothing runs right now.", page.Find(".empty").TextContent, StringComparison.Ordinal);
+        page.Find(".empty").TextContent.ShouldStartWith("Nothing runs right now.", Case.Sensitive);
 
         _data.Tell(new LiveRunNews(Run(), []));
 
-        page.WaitForAssertion(() => Assert.Equal("live/1", page.Find("a.live").GetAttribute("href")));
-        Assert.Empty(page.FindAll(".empty"));
+        page.WaitForAssertion(() => page.Find("a.live").GetAttribute("href").ShouldBe("live/1"));
+        page.FindAll(".empty").ShouldBeEmpty();
     }
 
     [Fact]
@@ -211,8 +211,9 @@ public sealed class PageTests : BunitContext
         // A report does not change with the news of a run.
         _data.Tell(new LiveRunNews(Run(), []));
 
-        Assert.Equal(["app", "all", "core", "a/b"], page.FindAll("nav a").Skip(1).Take(4).Select(a => a.TextContent));
-        Assert.Equal("core", page.Find("nav a.on").TextContent);
+        Assert.Multiple(
+            () => page.FindAll("nav a").Skip(1).Take(4).Select(a => a.TextContent).ShouldBe(["app", "all", "core", "a/b"]),
+            () => page.Find("nav a.on").TextContent.ShouldBe("core"));
     }
 
     [Fact]
@@ -222,15 +223,15 @@ public sealed class PageTests : BunitContext
         IRenderedComponent<ProjectPage> page = At<ProjectPage>("projects/app");
 
         _data.Tell(new LiveRunNews(Run(project: "other"), []));
-        Assert.Empty(page.FindAll("a.live"));
+        page.FindAll("a.live").ShouldBeEmpty();
         _data.Tell(new LiveRunNews(Run(), []));
-        page.WaitForAssertion(() => Assert.Single(page.FindAll("a.live")));
+        page.WaitForAssertion(() => page.FindAll("a.live").ShouldHaveSingleItem());
 
         // The run has ended: its report is there now.
         _data.Project = new ProjectData(s_info, [new VersionSummary("main", "", 90, 10, 3, s_now)], "main", [], Added(), []);
         _data.Tell(new LiveRunNews(Run(LiveState.Ended, exitCode: 0), []));
-        page.WaitForAssertion(() => Assert.Contains("reports/app/main", page.Markup, StringComparison.Ordinal));
-        Assert.Empty(page.FindAll("a.live"));
+        page.WaitForAssertion(() => page.Markup.ShouldContain("reports/app/main", Case.Sensitive));
+        page.FindAll("a.live").ShouldBeEmpty();
     }
 
     [Fact]
@@ -238,13 +239,13 @@ public sealed class PageTests : BunitContext
     {
         _data.Home = new HomeData(s_info, [], [Added("checking")], []);
         IRenderedComponent<HomePage> page = At<HomePage>("");
-        Assert.Equal("checking", page.Find(".tag.busy").TextContent);
+        page.Find(".tag.busy").TextContent.ShouldBe("checking");
 
         // The dashboard is away for a moment, and then done.
         _data.HomeFails = 1;
         _data.Home = new HomeData(s_info, [], [Added()], []);
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".tag.busy")), TimeSpan.FromSeconds(20));
-        Assert.Equal(0, _data.HomeFails);
+        page.WaitForAssertion(() => page.FindAll(".tag.busy").ShouldBeEmpty(), TimeSpan.FromSeconds(20));
+        _data.HomeFails.ShouldBe(0);
     }
 
     [Fact]
@@ -255,7 +256,7 @@ public sealed class PageTests : BunitContext
 
         _data.Project = new ProjectData(s_info, [], null, [], Added(), []);
 
-        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".tag.busy")), TimeSpan.FromSeconds(20));
+        page.WaitForAssertion(() => page.FindAll(".tag.busy").ShouldBeEmpty(), TimeSpan.FromSeconds(20));
     }
 
     [Fact]
@@ -263,12 +264,12 @@ public sealed class PageTests : BunitContext
     {
         _data.Live = new LiveRunDetails(Run(), []);
         IRenderedComponent<LiveRunPage> page = At<LiveRunPage>("live/1", p => p.Add(x => x.Id, "1"));
-        Assert.Equal(("1", 0), (_data.Watched, _data.Unwatched));
+        (_data.Watched, _data.Unwatched).ShouldBe(("1", 0));
 
         Services.GetRequiredService<NavigationManager>().NavigateTo("live/2");
         page.Render(p => p.Add(x => x.Id, "2"));
 
-        page.WaitForAssertion(() => Assert.Equal(("2", 1), (_data.Watched, _data.Unwatched)));
+        page.WaitForAssertion(() => (_data.Watched, _data.Unwatched).ShouldBe(("2", 1)));
     }
 
     [Fact]
@@ -277,7 +278,7 @@ public sealed class PageTests : BunitContext
         _data.Watching = Task.FromException(new HttpRequestException("gone"));
         _data.Home = new HomeData(s_info, [], [], [Run()]);
 
-        Assert.Single(At<HomePage>("").FindAll("a.live"));
+        At<HomePage>("").FindAll("a.live").ShouldHaveSingleItem();
     }
 
     [Fact]
@@ -288,7 +289,7 @@ public sealed class PageTests : BunitContext
         At<HomePage>("");
 
         await DisposeComponentsAsync();
-        Assert.Equal(0, _data.Unwatched);
+        _data.Unwatched.ShouldBe(0);
         watching.SetResult();
 
         await _data.FirstUnwatched.Task.WaitAsync(TimeSpan.FromSeconds(20), Xunit.TestContext.Current.CancellationToken);
@@ -302,11 +303,11 @@ public sealed class PageTests : BunitContext
         IRenderedComponent<LiveRunPage> page = At<LiveRunPage>("live/1", p => p.Add(x => x.Id, "1"));
         string[] Shown() => [.. page.FindAll(".verdict").Select(v => v.TextContent)];
 
-        Assert.Equal(["Runtime error", "Compile error", "No coverage", "Timeout", "Survived", "Killed"], Shown());
+        Shown().ShouldBe(["Runtime error", "Compile error", "No coverage", "Timeout", "Survived", "Killed"]);
         page.FindAll(".tabs button")[1].Click();
-        Assert.Equal(["Survived"], Shown());
+        Shown().ShouldBe(["Survived"]);
         page.FindAll(".tabs button")[0].Click();
-        Assert.Equal(6, Shown().Length);
+        Shown().Length.ShouldBe(6);
     }
 
     [Fact]
@@ -314,8 +315,9 @@ public sealed class PageTests : BunitContext
     {
         _data.Project = new ProjectData(s_info, [], null, [], Added() with { RunAt = s_now, RunError = "no tests", RunLog = "a log", Repository = false }, []);
         IRenderedComponent<ProjectPage> page = At<ProjectPage>("projects/app");
-        Assert.Contains("without a report", page.Markup, StringComparison.Ordinal);
-        Assert.Equal(("no tests", "a log"), (page.Find(".problem").TextContent, page.Find("details pre").TextContent));
+        Assert.Multiple(
+            () => page.Markup.ShouldContain("without a report", Case.Sensitive),
+            () => (page.Find(".problem").TextContent, page.Find("details pre").TextContent).ShouldBe(("no tests", "a log")));
         IElement Button(string text) => page.FindAll("button").Single(b => b.TextContent.StartsWith(text, StringComparison.Ordinal));
 
         Button("Remove…").Click();
@@ -324,11 +326,12 @@ public sealed class PageTests : BunitContext
         _data.Answer = new ActionResult(401, null, "Wrong key.");
         Button("Remove, keep").Click();
 
-        Assert.Equal("Wrong key.", page.Find("[role=alert]").TextContent);
-        Assert.Equal(ProjectAction.Remove, Assert.Single(_data.Acted).Action);
-        Assert.EndsWith("/projects/app", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => page.Find("[role=alert]").TextContent.ShouldBe("Wrong key."),
+            () => _data.Acted.ShouldHaveSingleItem().Action.ShouldBe(ProjectAction.Remove),
+            () => Services.GetRequiredService<NavigationManager>().Uri.ShouldEndWith("/projects/app", Case.Sensitive));
         _data.Project = _data.Project with { Added = Added() with { RunAt = s_now } };
-        Assert.Contains("with a report", At<ProjectPage>("projects/app").Markup, StringComparison.Ordinal);
+        At<ProjectPage>("projects/app").Markup.ShouldContain("with a report", Case.Sensitive);
     }
 
     [Fact]
@@ -337,11 +340,12 @@ public sealed class PageTests : BunitContext
         IRenderedComponent<AddPage> page = At<AddPage>("add");
 
         page.FindAll("input[type=radio]")[1].Change("on");
-        Assert.Empty(page.FindAll("#address"));
+        page.FindAll("#address").ShouldBeEmpty();
         page.FindAll("input[type=radio]")[0].Change("on");
 
-        Assert.Single(page.FindAll("#address"));
-        Assert.Empty(page.FindAll("#folder"));
+        Assert.Multiple(
+            () => page.FindAll("#address").ShouldHaveSingleItem(),
+            () => page.FindAll("#folder").ShouldBeEmpty());
     }
 
     [Fact]
@@ -349,13 +353,14 @@ public sealed class PageTests : BunitContext
     {
         _data.Project = new ProjectData(s_info, [], null, [], Added() with { Branch = "release/1", Directory = "src/App", Reports = 1, Commit = null }, []);
         string text = At<ProjectPage>("projects/app").Find("dl").TextContent;
-        Assert.Contains("https://github.com/acme/app · release/1 · src/App", text, StringComparison.Ordinal);
-        Assert.Contains("2026-12-24 05:06 UTC, 1 report there", text, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => text.ShouldContain("https://github.com/acme/app · release/1 · src/App", Case.Sensitive),
+            () => text.ShouldContain("2026-12-24 05:06 UTC, 1 report there", Case.Sensitive));
 
         _data.Project = _data.Project with { Added = Added() with { CheckedAt = null, Commit = "0123" } };
-        Assert.Contains("not yet", At<ProjectPage>("projects/app").Find("dl").TextContent, StringComparison.Ordinal);
+        At<ProjectPage>("projects/app").Find("dl").TextContent.ShouldContain("not yet", Case.Sensitive);
         _data.Project = _data.Project with { Added = Added() with { Commit = "0123" } };
-        Assert.Contains("UTC at 0123, 0 reports there", At<ProjectPage>("projects/app").Find("dl").TextContent, StringComparison.Ordinal);
+        At<ProjectPage>("projects/app").Find("dl").TextContent.ShouldContain("UTC at 0123, 0 reports there", Case.Sensitive);
     }
 
     [Fact]
@@ -366,14 +371,15 @@ public sealed class PageTests : BunitContext
         _data.Home = new HomeData(s_info, [], [], [view]);
         _data.Live = new LiveRunDetails(view, []);
 
-        Assert.Equal("app main (core)", At<HomePage>("").Find("a.live .title").TextContent);
+        At<HomePage>("").Find("a.live .title").TextContent.ShouldBe("app main (core)");
         IRenderedComponent<LiveRunPage> page = At<LiveRunPage>("live/1", p => p.Add(x => x.Id, "1"));
-        Assert.Equal("app main (core)", page.Find("h1").TextContent);
-        Assert.Equal("Running", page.Find(".live-line .muted").TextContent.Trim());
-        Assert.Equal("0", page.Find("[role=progressbar]").GetAttribute("aria-valuenow"));
-        Assert.Equal("No mutant tested yet.", page.Find(".empty").TextContent);
+        Assert.Multiple(
+            () => page.Find("h1").TextContent.ShouldBe("app main (core)"),
+            () => page.Find(".live-line .muted").TextContent.Trim().ShouldBe("Running"),
+            () => page.Find("[role=progressbar]").GetAttribute("aria-valuenow").ShouldBe("0"),
+            () => page.Find(".empty").TextContent.ShouldBe("No mutant tested yet."));
         page.FindAll(".tabs button")[1].Click();
-        Assert.Equal("None so far.", page.Find(".empty").TextContent);
+        page.Find(".empty").TextContent.ShouldBe("None so far.");
     }
 
     [Fact]
@@ -384,14 +390,14 @@ public sealed class PageTests : BunitContext
 
         await Task.Delay(TimeSpan.FromSeconds(2.5), Xunit.TestContext.Current.CancellationToken);
 
-        Assert.Empty(page.FindAll("a.live"));
+        page.FindAll("a.live").ShouldBeEmpty();
     }
 
     [Theory]
     [InlineData("reports/app/main?module=a", "reports/", "app/main")]
     [InlineData("Reports/app#top", "reports/", "app")]
     [InlineData("projects/app", "reports/", "")]
-    public void The_rest_of_an_address_is_what_comes_after_the_page(string address, string page, string rest) => Assert.Equal(rest, Links.Rest(address, page));
+    public void The_rest_of_an_address_is_what_comes_after_the_page(string address, string page, string rest) => Links.Rest(address, page).ShouldBe(rest);
 
     [Theory]
     [InlineData(LiveState.Waiting, null, "Lost the connection, waiting for it to come back")]

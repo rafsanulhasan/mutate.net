@@ -306,7 +306,7 @@ public sealed class StaticInitializationTests
                 public static void M() { {{statement}} var x = s_f; }
             }
             """, allowUnsafe: true), new CSharpMutationOptions());
-        Assert.Empty(result.UnresolvedErrors);
+        result.UnresolvedErrors.ShouldBeEmpty();
         return result.Mutants.Where(m => m.OriginalText == "1 + 2").Select(m => m.CoveredByReads).Distinct().ShouldHaveSingleItem();
     }
 
@@ -357,22 +357,23 @@ public sealed class StaticInitializationTests
             }
             """);
         Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == "1 + 2")];
-        Assert.NotEmpty(mutants);
-        Assert.All(mutants, m => Assert.True(m is { Static: true, CoveredByReads: true }));
-        Assert.All(result.Mutants.Where(m => !m.Static), m => Assert.False(m.CoveredByReads));
+        Assert.Multiple(
+            () => mutants.ShouldNotBeEmpty(),
+            () => Assert.All(mutants, m => (m is { Static: true, CoveredByReads: true }).ShouldBeTrue()),
+            () => Assert.All(result.Mutants.Where(m => !m.Static), m => m.CoveredByReads.ShouldBeFalse()));
         using MutatedAssembly assembly = TestCompiler.Load(result);
 
-        Assert.Subset(Reached("Nested"), mutants.Select(m => m.Id).ToHashSet());
-        Assert.Empty(Reached("Other").Intersect(mutants.Select(m => m.Id)));
-        Assert.Subset(Reached("Limit"), mutants.Select(m => m.Id).ToHashSet());
-        Assert.Subset(Reached("Qualified", 1), mutants.Select(m => m.Id).ToHashSet());
-
-        Assert.All(result.Mutants.Where(m => m.OriginalText == "3 + 4"), m => Assert.True(m.CoveredByReads));
+        Assert.Multiple(
+            () => mutants.Select(m => m.Id).ShouldBeSubsetOf(Reached("Nested")),
+            () => Reached("Other").Intersect(mutants.Select(m => m.Id)).ShouldBeEmpty(),
+            () => mutants.Select(m => m.Id).ShouldBeSubsetOf(Reached("Limit")),
+            () => mutants.Select(m => m.Id).ShouldBeSubsetOf(Reached("Qualified", 1)),
+            () => Assert.All(result.Mutants.Where(m => m.OriginalText == "3 + 4"), m => m.CoveredByReads.ShouldBeTrue()));
 
         // The initializer runs with the mutant that is active then.
         using MutatedAssembly fresh = TestCompiler.Load(result);
         Mutant minus = mutants.Single(m => m.ReplacementText == "1 - 2");
-        Assert.Equal(2, fresh.Call(minus.Id, "C", "Limit"));
+        fresh.Call(minus.Id, "C", "Limit").ShouldBe(2);
 
         HashSet<int> Reached(string method, params object?[] arguments)
         {
@@ -403,8 +404,9 @@ public sealed class StaticInitializationTests
             }
             """);
 
-        Assert.Contains(result.Mutants, m => m.OriginalText == "1 + 2");
-        Assert.All(result.Mutants, m => Assert.False(m.CoveredByReads));
+        Assert.Multiple(
+            () => result.Mutants.ShouldContain(m => m.OriginalText == "1 + 2"),
+            () => Assert.All(result.Mutants, m => m.CoveredByReads.ShouldBeFalse()));
         TestCompiler.Load(result).Dispose();
     }
 
@@ -426,18 +428,21 @@ public sealed class StaticInitializationTests
             }
             """);
 
-        Assert.Empty(result.UnresolvedErrors);
-        Assert.DoesNotContain(result.Mutants, m => m.Status == MutantStatus.CompileError);
-        Assert.Contains(result.Mutants, m => m.OriginalText == "1 + 2");
-        Assert.All(result.Mutants.Where(m => m.OriginalText == "1 + 2"), m => Assert.True(m is { Static: true, CoveredByReads: false }));
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => result.Mutants.ShouldNotContain(m => m.Status == MutantStatus.CompileError),
+            () => result.Mutants.ShouldContain(m => m.OriginalText == "1 + 2"),
+            () => Assert.All(result.Mutants.Where(m => m.OriginalText == "1 + 2"), m => (m is { Static: true, CoveredByReads: false }).ShouldBeTrue()));
         // The other field keeps its record.
         Mutant[] others = [.. result.Mutants.Where(m => m.OriginalText == "4 + 5")];
-        Assert.NotEmpty(others);
-        Assert.All(others, m => Assert.True(m.CoveredByReads));
+        Assert.Multiple(
+            () => others.ShouldNotBeEmpty(),
+            () => Assert.All(others, m => m.CoveredByReads.ShouldBeTrue()));
         using MutatedAssembly assembly = TestCompiler.Load(result);
         assembly.StartCoverage();
-        Assert.Equal((6, 3, 9), (assembly.Call(0, "C", "First", 2), assembly.Call(0, "C", "Second"), assembly.Call(0, "C", "Other")));
-        Assert.Subset(assembly.StopCoverage().ToHashSet(), others.Select(m => m.Id).ToHashSet());
+        Assert.Multiple(
+            () => (assembly.Call(0, "C", "First", 2), assembly.Call(0, "C", "Second"), assembly.Call(0, "C", "Other")).ShouldBe((6, 3, 9)),
+            () => others.Select(m => m.Id).ShouldBeSubsetOf(assembly.StopCoverage().ToHashSet()));
     }
 
     [Fact]

@@ -550,5 +550,5 @@ public sealed class StrongMutantListTests
 
     [Fact]
     public void Only_numbers_have_a_next_literal() =>
-        Assert.Equal(("2", null, null), (ConstantMutator.MakeLiteral(1, null)?.ToString(), ConstantMutator.MakeLiteral("1", 2), ConstantMutator.MakeLiteral(int.MaxValue, null)));
+        ((ConstantMutator.MakeLiteral(1, null)?.ToString(), ConstantMutator.MakeLiteral("1", 2), ConstantMutator.MakeLiteral(int.MaxValue, null))).ShouldBe(("2", null, null));
 }

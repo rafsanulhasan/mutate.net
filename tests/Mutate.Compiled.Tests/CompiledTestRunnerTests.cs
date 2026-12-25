@@ -173,7 +173,7 @@ public sealed class CompiledTestRunnerTests : IDisposable
 
         MutantRunResult result = await runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromMilliseconds(timeout), freshHost: false, TestContext.Current.CancellationToken);
 
-        Assert.Equal((MutantStatus.Killed, "0:a"), (result.Status, result.KillingTestId));
+        (result.Status, result.KillingTestId).ShouldBe((MutantStatus.Killed, "0:a"));
     }
 
     [Fact]
@@ -184,7 +184,7 @@ public sealed class CompiledTestRunnerTests : IDisposable
 
         MutantRunResult result = await runner.RunMutantAsync(7, ["0:a", "0:b"], TimeSpan.FromMilliseconds(700), freshHost: false, TestContext.Current.CancellationToken);
 
-        Assert.Equal((MutantStatus.Killed, "0:b"), (result.Status, result.KillingTestId));
+        (result.Status, result.KillingTestId).ShouldBe((MutantStatus.Killed, "0:b"));
     }
 
     [Fact]
@@ -196,7 +196,7 @@ public sealed class CompiledTestRunnerTests : IDisposable
 
         MutantRunResult result = await runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromMilliseconds(600), freshHost: false, TestContext.Current.CancellationToken);
 
-        Assert.Equal((MutantStatus.Timeout, TimeSpan.FromMilliseconds(600)), (result.Status, result.Duration));
+        (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromMilliseconds(600)));
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class CompiledTestRunnerTests : IDisposable
         MutantRunResult[] results = await context.CheckAsync(() => Task.WhenAll(Enumerable.Range(0, 20).Select(
             _ => runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromSeconds(5), freshHost: false, TestContext.Current.CancellationToken))));
 
-        Assert.All(results, r => Assert.Equal(MutantStatus.Survived, r.Status));
+        Assert.All(results, r => r.Status.ShouldBe(MutantStatus.Survived));
     }
 
     [Fact]
@@ -217,19 +217,19 @@ public sealed class CompiledTestRunnerTests : IDisposable
     {
         CompiledTestRunner runner = Create(List("a"), Coverage("a"));
         await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
-        using var engine = System.Diagnostics.Process.GetProcessById(Assert.Single(_core.Starts).ProcessId);
+        using var engine = System.Diagnostics.Process.GetProcessById(_core.Starts.ShouldHaveSingleItem().ProcessId);
 
         await runner.DisposeAsync();
         await runner.DisposeAsync();
 
-        Assert.True(engine.WaitForExit(30_000));
+        engine.WaitForExit(30_000).ShouldBeTrue();
     }
 
     [Fact]
     public async Task Nothing_runs_without_options_or_tests()
     {
-        Assert.Throws<ArgumentNullException>("options", () => new CompiledTestRunner(null!));
+        Should.Throw<ArgumentNullException>(() => new CompiledTestRunner(null!)).ParamName.ShouldBe("options");
         await using CompiledTestRunner runner = Create();
-        await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => runner.RunMutantAsync(1, null!, TimeSpan.Zero, freshHost: false, TestContext.Current.CancellationToken));
+        (await Should.ThrowAsync<ArgumentNullException>(() => runner.RunMutantAsync(1, null!, TimeSpan.Zero, freshHost: false, TestContext.Current.CancellationToken))).ParamName.ShouldBe("testIds");
     }
 }

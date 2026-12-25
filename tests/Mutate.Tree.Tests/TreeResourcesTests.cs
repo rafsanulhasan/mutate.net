@@ -17,22 +17,22 @@ public sealed class TreeResourcesTests : IDisposable
         string folder = Path.Combine(_root, "new", "folder");
         string path = Path.Combine(folder, "one.txt");
         await TreeResources.WriteAsync(GetType().Assembly, ["one.txt", "two.txt"], folder, Token);
-        Assert.Equal(("first\n", "second\n"), (await File.ReadAllTextAsync(path, Token), await File.ReadAllTextAsync(Path.Combine(folder, "two.txt"), Token)));
+        (await File.ReadAllTextAsync(path, Token), await File.ReadAllTextAsync(Path.Combine(folder, "two.txt"), Token)).ShouldBe(("first\n", "second\n"));
 
         // An unchanged file keeps its time, so a build does not start over.
         var old = new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc);
         File.SetLastWriteTimeUtc(path, old);
         await File.WriteAllTextAsync(Path.Combine(folder, "two.txt"), "changed", Token);
         await TreeResources.WriteAsync(GetType().Assembly, ["one.txt", "two.txt"], folder, Token);
-        Assert.Equal((old, "second\n"), (File.GetLastWriteTimeUtc(path), await File.ReadAllTextAsync(Path.Combine(folder, "two.txt"), Token)));
+        (File.GetLastWriteTimeUtc(path), await File.ReadAllTextAsync(Path.Combine(folder, "two.txt"), Token)).ShouldBe((old, "second\n"));
     }
 
     [Fact]
     public async Task What_is_missing_is_named()
     {
-        Assert.Equal("The resource three.txt is missing.", (await Assert.ThrowsAsync<InvalidOperationException>(() => TreeResources.WriteAsync(GetType().Assembly, ["three.txt"], _root, Token))).Message);
-        await Assert.ThrowsAsync<ArgumentNullException>("assembly", () => TreeResources.WriteAsync(null!, [], _root, Token));
-        await Assert.ThrowsAsync<ArgumentNullException>("names", () => TreeResources.WriteAsync(GetType().Assembly, null!, _root, Token));
+        (await Should.ThrowAsync<InvalidOperationException>(() => TreeResources.WriteAsync(GetType().Assembly, ["three.txt"], _root, Token))).Message.ShouldBe("The resource three.txt is missing.");
+        (await Should.ThrowAsync<ArgumentNullException>(() => TreeResources.WriteAsync(null!, [], _root, Token))).ParamName.ShouldBe("assembly");
+        (await Should.ThrowAsync<ArgumentNullException>(() => TreeResources.WriteAsync(GetType().Assembly, null!, _root, Token))).ParamName.ShouldBe("names");
     }
 
     [Fact]

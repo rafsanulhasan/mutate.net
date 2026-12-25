@@ -48,8 +48,9 @@ public sealed class PageBaseTests : BunitContext
         page.Render();
         Navigation.NavigateTo("#top");
         page.Render();
-        page.Instance.Loads.ShouldBe(2);
-        _feed.ReceivedCalls().Count().ShouldBe(1);
+        Assert.Multiple(
+            () => page.Instance.Loads.ShouldBe(2),
+            () => _feed.ReceivedCalls().Count().ShouldBe(1));
 
         Navigation.NavigateTo("other?a=1");
         page.Render();
@@ -118,8 +119,9 @@ public sealed class PageBaseTests : BunitContext
 
         page.Instance.Loading.SetResult();
         await reading;
-        page.Instance.News.ShouldBe(1);
-        page.RenderCount.ShouldBeGreaterThan(rendered);
+        Assert.Multiple(
+            () => page.Instance.News.ShouldBe(1),
+            () => page.RenderCount.ShouldBeGreaterThan(rendered));
 
         await Tell(new LiveRunNews(Run(), []));
         page.Instance.News.ShouldBe(2);
@@ -187,8 +189,9 @@ public sealed class PageBaseTests : BunitContext
             GC.WaitForPendingFinalizers();
         }
 
-        Finalizing.Disposed.ShouldBe(0);
-        Finalizing.Count.ShouldBe(finalized + 1);
+        Assert.Multiple(
+            () => Finalizing.Disposed.ShouldBe(0),
+            () => Finalizing.Count.ShouldBe(finalized + 1));
     }
 
     [Fact]
@@ -196,14 +199,16 @@ public sealed class PageBaseTests : BunitContext
     {
         IRenderedComponent<HomePage> page = Render<HomePage>();
         await Tell(new LiveRunNews(Run(), []));
-        page.FindAll("a.live").Count.ShouldBe(1);
-        _data.ReceivedCalls().Count().ShouldBe(2);
+        Assert.Multiple(
+            () => page.FindAll("a.live").Count.ShouldBe(1),
+            () => _data.ReceivedCalls().Count().ShouldBe(2));
 
         _data.HomeAsync().Returns(s_empty with { Projects = [new ProjectSummary("app", 1, 1, s_now, "main", "", 75)] });
         await Tell(new LiveRunNews(Run(LiveState.Ended), []));
 
-        page.Find("table a").TextContent.ShouldBe("app");
-        _data.ReceivedCalls().Count().ShouldBe(3);
+        Assert.Multiple(
+            () => page.Find("table a").TextContent.ShouldBe("app"),
+            () => _data.ReceivedCalls().Count().ShouldBe(3));
     }
 
     [Theory]
@@ -259,8 +264,9 @@ public sealed class PageBaseTests : BunitContext
         _data.ProjectAsync("app", null).Returns(new ProjectData(s_info, [], null, [], null, []));
         await page.InvokeAsync(LastWatch<Func<Task>>(2));
 
-        page.FindAll("h1").ShouldBeEmpty();
-        notFound.ShouldBe(1);
+        Assert.Multiple(
+            () => page.FindAll("h1").ShouldBeEmpty(),
+            () => notFound.ShouldBe(1));
     }
 
     [Theory]
@@ -274,8 +280,9 @@ public sealed class PageBaseTests : BunitContext
 
         Render<DynamicComponent>(p => p.Add(x => x.Type, type));
 
-        notFound.ShouldBe(1);
-        _data.ReceivedCalls().ShouldBeEmpty();
+        Assert.Multiple(
+            () => notFound.ShouldBe(1),
+            () => _data.ReceivedCalls().ShouldBeEmpty());
     }
 
     [Fact]
@@ -311,8 +318,9 @@ public sealed class PageBaseTests : BunitContext
 
         _data.LiveRunAsync("1").Returns((LiveRunDetails?)null);
         await page.InvokeAsync(LastWatch<Func<Task>>(2));
-        page.FindAll("h1").Count.ShouldBe(1);
-        notFound.ShouldBe(2);
+        Assert.Multiple(
+            () => page.FindAll("h1").Count.ShouldBe(1),
+            () => notFound.ShouldBe(2));
         await _data.Received(1).HomeAsync(); // the settings are asked for once
     }
 

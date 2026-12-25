@@ -316,7 +316,7 @@ public sealed class ProjectsRunTests : IDisposable
 
         (int exit, _, string error) = await RunAsync(["--no-test", "--project", "src/Shop", "--project", "web", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
 
-        Assert.Equal((CliApp.UsageError, message + "\n"), (exit, error));
+        (exit, error).ShouldBe((CliApp.UsageError, message + "\n"));
     }
 
     [Fact]
@@ -326,8 +326,8 @@ public sealed class ProjectsRunTests : IDisposable
 
         (int exit, _, string error) = await RunAsync("--no-test", "--project", "src/Shop", "--project", "web");
 
-        Assert.Equal((CliApp.Failure, "Something nobody thought of.\n1 of 2 project(s) failed; the report has the others' results.\n"), (exit, error));
-        Assert.Equal([("Shop", "Something nobody thought of."), ("shop", "")], (await ReportAsync()).Projects.Select(p => (p.Name, string.Join('|', p.Errors))));
+        (exit, error).ShouldBe((CliApp.Failure, "Something nobody thought of.\n1 of 2 project(s) failed; the report has the others' results.\n"));
+        (await ReportAsync()).Projects.Select(p => (p.Name, string.Join('|', p.Errors))).ShouldBe([("Shop", "Something nobody thought of."), ("shop", "")]);
     }
 
     [Fact]
@@ -354,8 +354,9 @@ public sealed class ProjectsRunTests : IDisposable
 
         (int exit, _, _) = await RunAsync("--no-test", "--time-budget", "60", "--project", "web", "--project", "other/web");
 
-        Assert.Equal(CliApp.Success, exit);
-        Assert.Equal(["web", "web-2"], Directory.GetDirectories(_cli.PathOf(".mutate", "projects")).Select(Path.GetFileName).Order());
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.Success),
+            () => Directory.GetDirectories(_cli.PathOf(".mutate", "projects")).Select(Path.GetFileName).Order().ShouldBe(["web", "web-2"]));
     }
 
     [Fact]
@@ -369,7 +370,7 @@ public sealed class ProjectsRunTests : IDisposable
         both.Write("b");
         both.WriteLine("c");
 
-        Assert.Equal(("abc" + Environment.NewLine, "abc" + Environment.NewLine, first.Encoding), (first.ToString(), second.ToString(), both.Encoding));
+        (first.ToString(), second.ToString(), both.Encoding).ShouldBe(("abc" + Environment.NewLine, "abc" + Environment.NewLine, first.Encoding));
     }
 
     [Theory]

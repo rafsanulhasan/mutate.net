@@ -176,12 +176,12 @@ public sealed class RazorPagesMutantListTests
     public void A_page_that_changed_since_the_build_has_no_mutants_at_a_wrong_place()
     {
         const string page = "@page\n<p>Something else</p>\n";
-        Assert.Empty(Lines(Mutate(page, new MutationFilter { IncludeMutators = ["razorpages.*"] }), page));
+        Lines(Mutate(page, new MutationFilter { IncludeMutators = ["razorpages.*"] }), page).ShouldBeEmpty();
 
         // It ends inside a tag.
         string whole = Resource("Orders.cshtml.txt");
         string half = whole[..(whole.IndexOf("asp-page-handler", StringComparison.Ordinal) - 1)];
-        Assert.DoesNotContain(Lines(Mutate(half, new MutationFilter { IncludeMutators = ["razorpages.*"] }), half), l => l.Contains("asp-", StringComparison.Ordinal));
+        Lines(Mutate(half, new MutationFilter { IncludeMutators = ["razorpages.*"] }), half).ShouldNotContain(l => l.Contains("asp-", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -230,7 +230,7 @@ public sealed class RazorPagesMutantListTests
     public void Text_and_plain_attributes_are_found(string pieces, string expected)
     {
         var state = new HtmlState();
-        Assert.Equal(expected, string.Join('|', pieces.Split('¦').SelectMany(piece => state.Read(piece).Select(p => piece.Substring(p.Start, p.Length)))));
+        string.Join('|', pieces.Split('¦').SelectMany(piece => state.Read(piece).Select(p => piece.Substring(p.Start, p.Length)))).ShouldBe(expected);
     }
 
     [Fact]
@@ -293,9 +293,10 @@ public sealed class RazorPagesMutantListTests
         CSharpMutationResult result = TestCompiler.Mutate(
             TestCompiler.Compile([(source, "Edit.cs")], references: s_aspNetCore.Value), new CSharpMutationOptions { Filter = MutationFilter.All });
 
-        Assert.Empty(result.UnresolvedErrors);
-        Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.Mutants
-            .Where(m => m.MutatorId.StartsWith("razorpages.", StringComparison.Ordinal)).Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")));
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => string.Join('\n', result.Mutants
+                .Where(m => m.MutatorId.StartsWith("razorpages.", StringComparison.Ordinal)).Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")).ShouldBe(expected.ReplaceLineEndings("\n")));
     }
 
     [Fact]

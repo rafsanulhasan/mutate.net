@@ -96,30 +96,32 @@ public sealed class CppBuildTests : IDisposable
         File.WriteAllText(Path.Combine(Project, "build-debug", "CMakeCache.txt"), "");
         Directory.CreateDirectory(Path.Combine(Sandbox, "old"));
         CppLanguageModule module = Create();
-        Assert.Equal(("cpp", null), (module.Language, module.Tests));
+        (module.Language, module.Tests).ShouldBe(("cpp", null));
 
         MutationBuildResult result = await new CallersContext().CheckAsync(() => BuildAsync(module, Path.Combine(Project, project), new MutationFilter { ExcludeFiles = ["x.c"] }));
 
-        Assert.Empty(result.Errors);
-        Assert.Equal(("the-shop", Manifest, "c", Build), (result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath));
-        Assert.Equal([1, 2], result.Mutants.Select(m => m.Id));
-        Assert.Equal(["passed over"], result.Warnings);
-        Assert.Equal(["copy", "configure", "analyze", "compile"], result.Timings.Phases.Select(p => p.Key));
-        Assert.Equal(["kept"], Directory.GetDirectories(Sandbox).Select(d => Path.GetFileName(d)));
-        Assert.Equal("c", module.Language);
-        Assert.Equal(2, module.Tests!.MutantCount);
-        Assert.Equal(("t", Build), (Assert.Single(module.Tests.Tests).Name, module.Tests.Tests[0].Directory));
-        Assert.Equal(["instrument", "--language", "c", "--root", Project, "--out", Sandbox, "--mutate", "!x.c", "--skip", ""], Assert.Single(_core.Calls).Arguments);
-        Assert.Equal(["a.c"], File.ReadAllLines(Path.Combine(Work, "instrumented.txt")));
-        Assert.Equal(["mutate_net.cmake", "mutate_net_switch.inc"], Directory.GetFiles(Path.Combine(Work, "cmake")).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal));
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => (result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath).ShouldBe(("the-shop", Manifest, "c", Build)),
+            () => result.Mutants.Select(m => m.Id).ShouldBe([1, 2]),
+            () => result.Warnings.ShouldBe(["passed over"]),
+            () => result.Timings.Phases.Select(p => p.Key).ShouldBe(["copy", "configure", "analyze", "compile"]),
+            () => Directory.GetDirectories(Sandbox).Select(d => Path.GetFileName(d)).ShouldBe(["kept"]),
+            () => module.Language.ShouldBe("c"),
+            () => module.Tests!.MutantCount.ShouldBe(2),
+            () => (module.Tests!.Tests.ShouldHaveSingleItem().Name, module.Tests.Tests[0].Directory).ShouldBe(("t", Build)),
+            () => _core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["instrument", "--language", "c", "--root", Project, "--out", Sandbox, "--mutate", "!x.c", "--skip", ""]),
+            () => File.ReadAllLines(Path.Combine(Work, "instrumented.txt")).ShouldBe(["a.c"]),
+            () => Directory.GetFiles(Path.Combine(Work, "cmake")).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ShouldBe(["mutate_net.cmake", "mutate_net_switch.inc"]));
 
         IReadOnlyList<FakeCall> calls = _cmake.Calls;
-        Assert.Equal(["-S", Sandbox, "-B", Build, "-DCMAKE_BUILD_TYPE=Debug", $"-DCMAKE_PROJECT_INCLUDE={Path.Combine(Work, "cmake", "mutate_net.cmake").Replace('\\', '/')}"], calls[0].Arguments);
-        Assert.Equal("src", Path.GetFileName(calls[0].Directory));
-        Assert.Equal(["--build", Build, "--config", "Debug", "--parallel", $"{Environment.ProcessorCount}"], calls[1].Arguments);
-        Assert.Equal(("C", "1033", "build"), (calls[1].Variables["LC_ALL"], calls[1].Variables["VSLANG"], Path.GetFileName(calls[1].Directory)));
-        Assert.Equal(["--show-only=json-v1", "-C", "Debug"], calls[2].Arguments);
-        Assert.Equal(3, calls.Count);
+        Assert.Multiple(
+            () => calls[0].Arguments.ShouldBe(["-S", Sandbox, "-B", Build, "-DCMAKE_BUILD_TYPE=Debug", $"-DCMAKE_PROJECT_INCLUDE={Path.Combine(Work, "cmake", "mutate_net.cmake").Replace('\\', '/')}"]),
+            () => Path.GetFileName(calls[0].Directory).ShouldBe("src"),
+            () => calls[1].Arguments.ShouldBe(["--build", Build, "--config", "Debug", "--parallel", $"{Environment.ProcessorCount}"]),
+            () => (calls[1].Variables["LC_ALL"], calls[1].Variables["VSLANG"], Path.GetFileName(calls[1].Directory)).ShouldBe(("C", "1033", "build")),
+            () => calls[2].Arguments.ShouldBe(["--show-only=json-v1", "-C", "Debug"]),
+            () => calls.Count.ShouldBe(3));
     }
 
     [Fact]
@@ -128,16 +130,16 @@ public sealed class CppBuildTests : IDisposable
         CppLanguageModule module = Create();
         await BuildAsync(module);
         string first = module.Tests!.Fingerprint;
-        Assert.Equal(ResultCache.HashText("CMakeLists.txt\0project(x)\n\0test.c\0int main() {}\n\0"), first);
+        first.ShouldBe(ResultCache.HashText("CMakeLists.txt\0project(x)\n\0test.c\0int main() {}\n\0"));
 
         File.WriteAllText(Path.Combine(Project, "a.c"), "int g() { return 5; }\nint h() {}\n\n\n");
         File.WriteAllText(Path.Combine(Project, "test.c"), "int main() {}\r\n");
         await BuildAsync(module);
-        Assert.Equal(first, module.Tests!.Fingerprint);
+        module.Tests!.Fingerprint.ShouldBe(first);
 
         File.WriteAllText(Path.Combine(Project, "test.c"), "int main() { f(); }\n");
         await BuildAsync(module);
-        Assert.NotEqual(first, module.Tests!.Fingerprint);
+        module.Tests!.Fingerprint.ShouldNotBe(first);
     }
 
     [Theory]
@@ -150,7 +152,7 @@ public sealed class CppBuildTests : IDisposable
     {
         File.WriteAllText(Path.Combine(Project, file), "\n");
 
-        Assert.Equal(language, (await BuildAsync()).Language);
+        (await BuildAsync()).Language.ShouldBe(language);
     }
 
     [Theory]
@@ -162,7 +164,7 @@ public sealed class CppBuildTests : IDisposable
 
         await BuildAsync();
 
-        Assert.EndsWith(arguments, string.Join(' ', _cmake.Calls[1].Arguments), StringComparison.Ordinal);
+        string.Join(' ', _cmake.Calls[1].Arguments).ShouldEndWith(arguments, Case.Sensitive);
     }
 
     [Fact]
@@ -173,8 +175,9 @@ public sealed class CppBuildTests : IDisposable
 
         MutationBuildResult result = await BuildAsync();
 
-        Assert.Empty(result.Errors);
-        Assert.Equal([(MutantStatus.CompileError, "bad"), (MutantStatus.Pending, null)], result.Mutants.Select(m => (m.Status, m.StatusReason)));
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.Mutants.Select(m => (m.Status, m.StatusReason)).ShouldBe([(MutantStatus.CompileError, "bad"), (MutantStatus.Pending, null)]));
     }
 
     [Fact]
@@ -182,7 +185,7 @@ public sealed class CppBuildTests : IDisposable
     {
         CMake(new FakeAnswer { WhenArgument = "--build", ExitCode = 1, Output = "no ", Error = "linker" });
 
-        Assert.Equal(["The mutated project does not compile, and the errors are not in a mutant:", "no linker"], (await BuildAsync()).Errors);
+        (await BuildAsync()).Errors.ShouldBe(["The mutated project does not compile, and the errors are not in a mutant:", "no linker"]);
     }
 
     [Fact]
@@ -190,18 +193,19 @@ public sealed class CppBuildTests : IDisposable
     {
         CMake(new FakeAnswer { WhenArgument = "-S", ExitCode = 1, Output = "CMake ", Error = "Error" });
         MutationBuildResult result = await BuildAsync();
-        Assert.Equal([$"CMake could not configure the project:{Environment.NewLine}CMake Error"], result.Errors);
-        Assert.Equal(("shop", Manifest), (result.ProjectName, result.ProjectPath));
-        Assert.Single(Configured);
+        Assert.Multiple(
+            () => result.Errors.ShouldBe([$"CMake could not configure the project:{Environment.NewLine}CMake Error"]),
+            () => (result.ProjectName, result.ProjectPath).ShouldBe(("shop", Manifest)),
+            () => Configured.ShouldHaveSingleItem());
 
         CMake(new FakeAnswer { WhenArgument = "--show-only=json-v1", ExitCode = 1, Output = "out", Error = "err " });
-        Assert.Equal(["CTest could not list the tests: err out"], (await BuildAsync()).Errors);
+        (await BuildAsync()).Errors.ShouldBe(["CTest could not list the tests: err out"]);
 
         CMake(Lists("""{"tests":[]}"""));
-        Assert.StartsWith("CTest finds no tests in this project. It needs enable_testing()", Assert.Single((await BuildAsync()).Errors), StringComparison.Ordinal);
+        (await BuildAsync()).Errors.ShouldHaveSingleItem().ShouldStartWith("CTest finds no tests in this project. It needs enable_testing()", Case.Sensitive);
 
         _core.Answer(new FakeAnswer { Output = Json(errors: ["cannot read a.c"]) });
-        Assert.Equal(["cannot read a.c"], (await BuildAsync()).Errors);
+        (await BuildAsync()).Errors.ShouldBe(["cannot read a.c"]);
     }
 
     [Theory]
@@ -211,7 +215,7 @@ public sealed class CppBuildTests : IDisposable
     {
         CMake(name is null ? new FakeAnswer { WhenArgument = "-S", FilePath = Cache, FileText = "Y=CMAKE_PROJECT_NAME:STATIC=no\n" } : Configures(name));
 
-        Assert.Equal("shop", (await BuildAsync()).ProjectName);
+        (await BuildAsync()).ProjectName.ShouldBe("shop");
     }
 
     [Theory]
@@ -226,8 +230,9 @@ public sealed class CppBuildTests : IDisposable
         await BuildAsync(Create(new() { ["TESTS"] = "ON" }));
 
         string arguments = string.Join(' ', Configured[0].Arguments);
-        Assert.Equal(used, arguments.Contains(" -G Ninja ", StringComparison.Ordinal));
-        Assert.EndsWith(" -DTESTS=ON", arguments, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => arguments.Contains(" -G Ninja ", StringComparison.Ordinal).ShouldBe(used),
+            () => arguments.ShouldEndWith(" -DTESTS=ON", Case.Sensitive));
     }
 
     [Fact]
@@ -236,15 +241,15 @@ public sealed class CppBuildTests : IDisposable
         string kept = Path.Combine(Build, "kept.o");
         Dictionary<string, string> variables = new() { ["B"] = "2", ["A"] = "1" };
         await BuildAsync(Create(variables));
-        Assert.Equal("A=1\nB=2\n", File.ReadAllText(Path.Combine(Build, "mutate-net-variables.txt")));
+        File.ReadAllText(Path.Combine(Build, "mutate-net-variables.txt")).ShouldBe("A=1\nB=2\n");
         File.WriteAllText(kept, "");
 
         await BuildAsync(Create(variables));
-        Assert.True(File.Exists(kept));
+        File.Exists(kept).ShouldBeTrue();
 
         CMake(new FakeAnswer { WhenArgument = "-S", FilePath = Path.Combine(Build, "CMakeFiles", "x"), ExitCode = 1 });
-        Assert.NotEmpty((await BuildAsync(Create())).Errors);
-        Assert.False(File.Exists(kept));
+        (await BuildAsync(Create())).Errors.ShouldNotBeEmpty();
+        File.Exists(kept).ShouldBeFalse();
     }
 
     [Fact]
@@ -256,7 +261,7 @@ public sealed class CppBuildTests : IDisposable
 
         await BuildAsync();
 
-        Assert.True(File.Exists(kept));
+        File.Exists(kept).ShouldBeTrue();
     }
 
     [Fact]
@@ -266,10 +271,11 @@ public sealed class CppBuildTests : IDisposable
         File.WriteAllText(Path.Combine(Build, "kept.o"), "");
         CMake(new FakeAnswer { WhenArgument = "-S", ExitCode = 1, Times = 1 }, new FakeAnswer { WhenArgument = "-S", ExitCode = 1, Error = "again", FilePath = Path.Combine(Build, "x"), });
 
-        Assert.EndsWith("again", Assert.Single((await BuildAsync()).Errors), StringComparison.Ordinal);
+        (await BuildAsync()).Errors.ShouldHaveSingleItem().ShouldEndWith("again", Case.Sensitive);
 
-        Assert.Equal(2, Configured.Length);
-        Assert.False(File.Exists(Path.Combine(Build, "kept.o")));
+        Assert.Multiple(
+            () => Configured.Length.ShouldBe(2),
+            () => File.Exists(Path.Combine(Build, "kept.o")).ShouldBeFalse());
     }
 
     [Fact]
@@ -285,8 +291,9 @@ public sealed class CppBuildTests : IDisposable
 
         await BuildAsync();
 
-        Assert.Equal(old, File.GetLastWriteTimeUtc(Path.Combine(Sandbox, "a.c")));
-        Assert.InRange(File.GetLastWriteTimeUtc(Path.Combine(Sandbox, "test.c")), DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(1));
+        Assert.Multiple(
+            () => File.GetLastWriteTimeUtc(Path.Combine(Sandbox, "a.c")).ShouldBe(old),
+            () => File.GetLastWriteTimeUtc(Path.Combine(Sandbox, "test.c")).ShouldBeInRange(DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(1)));
     }
 
     [Theory]
@@ -301,15 +308,16 @@ public sealed class CppBuildTests : IDisposable
         Directory.CreateDirectory(what.OutputDirectory);
         File.Copy(Path.Combine(Project, "f.s"), Path.Combine(what.OutputDirectory, "f.s"));
         TreeOutput expected = AssemblyInstrumenter.Instrument(what, 3, new HashSet<int>());
-        Assert.NotEmpty(expected.Mutants);
+        expected.Mutants.ShouldNotBeEmpty();
 
         MutationBuildResult result = await BuildAsync();
 
         // Nothing was really built, so no object has them; they are named.
-        Assert.Equal(["passed over", .. expected.Warnings, "Not mutated, because the build does not use it: f.s"], result.Warnings);
-        Assert.Equal([1, 2], result.Mutants.Select(m => m.Id));
-        Assert.Equal(File.ReadAllText(Path.Combine(what.OutputDirectory, "f.s")), File.ReadAllText(Path.Combine(Sandbox, "f.s")));
-        Assert.Equal(["a.c", "f.s"], File.ReadAllLines(Path.Combine(Work, "instrumented.txt")));
+        Assert.Multiple(
+            () => result.Warnings.ShouldBe(["passed over", .. expected.Warnings, "Not mutated, because the build does not use it: f.s"]),
+            () => result.Mutants.Select(m => m.Id).ShouldBe([1, 2]),
+            () => File.ReadAllText(Path.Combine(Sandbox, "f.s")).ShouldBe(File.ReadAllText(Path.Combine(what.OutputDirectory, "f.s"))),
+            () => File.ReadAllLines(Path.Combine(Work, "instrumented.txt")).ShouldBe(["a.c", "f.s"]));
     }
 
     [Fact]
@@ -324,25 +332,28 @@ public sealed class CppBuildTests : IDisposable
 
         MutationBuildResult result = await BuildAsync(module);
 
-        Assert.Empty(result.Errors);
-        Assert.Contains(result.Mutants, m => m.Id == 1);
-        Assert.All(result.Mutants, m => Assert.Equal("f.s", m.FilePath));
-        Assert.Equal(("assembly", "assembly"), (result.Language, module.Language));
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.Mutants.ShouldContain(m => m.Id == 1),
+            () => Assert.All(result.Mutants, m => m.FilePath.ShouldBe("f.s")),
+            () => (result.Language, module.Language).ShouldBe(("assembly", "assembly")));
     }
 
     [Fact]
     public void Projects_and_mutators()
     {
-        Assert.True(CppLanguageModule.IsProject(Path.Combine("x", "cmakelists.TXT")));
-        Assert.False(CppLanguageModule.IsProject("Makefile"));
+        Assert.Multiple(
+            () => CppLanguageModule.IsProject(Path.Combine("x", "cmakelists.TXT")).ShouldBeTrue(),
+            () => CppLanguageModule.IsProject("Makefile").ShouldBeFalse());
         _core.Answer(new FakeAnswer { Output = "arith.plus-to-minus\t+ to -\n" });
         CppLanguageModule module = Create();
-        Assert.Equal(["arith.plus-to-minus", .. AssemblyMutators.All.Select(m => m.Id)], module.Mutators.Select(m => m.Id));
-        Assert.Same(module.Mutators, module.Mutators);
-        Assert.Equal("cpp", Assert.Single(_core.Calls).Arguments[^1]);
+        Assert.Multiple(
+            () => module.Mutators.Select(m => m.Id).ShouldBe(["arith.plus-to-minus", .. AssemblyMutators.All.Select(m => m.Id)]),
+            () => module.Mutators.ShouldBeSameAs(module.Mutators),
+            () => _core.Calls.ShouldHaveSingleItem().Arguments[^1].ShouldBe("cpp"));
     }
 
     [Fact]
-    public Task A_request_is_required() =>
-        Assert.ThrowsAsync<ArgumentNullException>("request", () => Create().BuildAsync(null!, TestContext.Current.CancellationToken));
+    public async Task A_request_is_required() =>
+        (await Should.ThrowAsync<ArgumentNullException>(() => Create().BuildAsync(null!, TestContext.Current.CancellationToken))).ParamName.ShouldBe("request");
 }

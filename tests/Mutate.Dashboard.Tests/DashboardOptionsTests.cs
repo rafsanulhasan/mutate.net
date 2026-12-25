@@ -57,7 +57,7 @@ public sealed class DashboardOptionsTests
             ("Projects:GitCredentials:0:Url", " https://git.acme.example "), ("Projects:GitCredentials:0:Token", " secret "),
             ("Projects:GitCredentials:1:Url", "http://other.example/team"), ("Projects:GitCredentials:1:Token", "b"), ("Projects:GitCredentials:1:UserName", " me "));
 
-        Assert.Equal([new("https://git.acme.example/", "x-token-auth", "secret"), new("http://other.example/team", "me", "b")], options.GitCredentials);
+        options.GitCredentials.ShouldBe([new("https://git.acme.example/", "x-token-auth", "secret"), new("http://other.example/team", "me", "b")]);
     }
 
     [Theory]
@@ -67,7 +67,7 @@ public sealed class DashboardOptionsTests
     [InlineData("ssh://git.example", "a", "Dashboard:Projects:GitCredentials:0:Url must be an http or https address without a user, such as https://github.com.")]
     [InlineData("https://me@git.example", "a", "Dashboard:Projects:GitCredentials:0:Url must be an http or https address without a user, such as https://github.com.")]
     public void Git_credentials_that_cannot_be_used_are_an_error(string? url, string token, string message) =>
-        Assert.Equal(message, Assert.Throws<InvalidOperationException>(() => Read(("Projects:GitCredentials:0:Url", url), ("Projects:GitCredentials:0:Token", token))).Message);
+        Should.Throw<InvalidOperationException>(() => Read(("Projects:GitCredentials:0:Url", url), ("Projects:GitCredentials:0:Token", token))).Message.ShouldBe(message);
 
     [Fact]
     public void A_configuration_is_needed() => Assert.Equal("configuration", Assert.Throws<ArgumentNullException>(() => DashboardOptions.From(null!)).ParamName);

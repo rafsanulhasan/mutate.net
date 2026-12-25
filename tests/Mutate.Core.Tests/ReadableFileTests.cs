@@ -13,8 +13,9 @@ public sealed class ReadableFileTests : IDisposable
         string path = Path.Combine(_root, "a.xml");
         File.WriteAllText(path, "<a b=\"1\" />");
 
-        Assert.Equal("<a b=\"1\" />", ReadableFile.Text(path));
-        Assert.Equal("1", ReadableFile.Xml(path)!.Root!.Attribute("b")!.Value);
+        Assert.Multiple(
+            () => ReadableFile.Text(path).ShouldBe("<a b=\"1\" />"),
+            () => ReadableFile.Xml(path)!.Root!.Attribute("b")!.Value.ShouldBe("1"));
     }
 
     [Fact]
@@ -23,7 +24,7 @@ public sealed class ReadableFileTests : IDisposable
         string path = Path.Combine(_root, "a.xml");
         File.WriteAllBytes(path, System.Text.Encoding.Latin1.GetBytes("<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><a>é</a>"));
 
-        Assert.Equal("é", ReadableFile.Xml(path)!.Root!.Value);
+        ReadableFile.Xml(path)!.Root!.Value.ShouldBe("é");
     }
 
     [Theory]
@@ -31,8 +32,9 @@ public sealed class ReadableFileTests : IDisposable
     [InlineData("")]
     public void What_cannot_be_read_is_null(string name)
     {
-        Assert.Null(ReadableFile.Text(Path.Combine(_root, name)));
-        Assert.Null(ReadableFile.Xml(Path.Combine(_root, name)));
+        Assert.Multiple(
+            () => ReadableFile.Text(Path.Combine(_root, name)).ShouldBeNull(),
+            () => ReadableFile.Xml(Path.Combine(_root, name)).ShouldBeNull());
     }
 
     [Fact]
@@ -41,6 +43,6 @@ public sealed class ReadableFileTests : IDisposable
         string path = Path.Combine(_root, "a.xml");
         File.WriteAllText(path, "<a>");
 
-        Assert.Null(ReadableFile.Xml(path));
+        ReadableFile.Xml(path).ShouldBeNull();
     }
 }

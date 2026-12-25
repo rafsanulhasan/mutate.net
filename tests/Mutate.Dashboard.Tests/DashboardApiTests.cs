@@ -207,22 +207,25 @@ public sealed class DashboardApiTests
         (await dashboard.Client.SendAsync(request, Token)).EnsureSuccessStatusCode();
 
         string home = await dashboard.Client.GetStringAsync("/", Token);
-        Assert.Contains("github.com/acme/app", home, StringComparison.Ordinal);
-        Assert.Contains("75.0%", home, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => home.ShouldContain("github.com/acme/app", Case.Sensitive),
+            () => home.ShouldContain("75.0%", Case.Sensitive));
 
         string project = await dashboard.Client.GetStringAsync("/projects/github.com%2Facme%2Fapp", Token);
-        Assert.Contains("<svg class=\"chart\"", project, StringComparison.Ordinal);
-        Assert.Contains("api/badges/github.com%2Facme%2Fapp/main", project, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => project.ShouldContain("<svg class=\"chart\"", Case.Sensitive),
+            () => project.ShouldContain("api/badges/github.com%2Facme%2Fapp/main", Case.Sensitive));
 
         string page = await dashboard.Client.GetStringAsync("/reports/github.com%2Facme%2Fapp/main", Token);
-        Assert.Contains("src=\"report-html/github.com%2Facme%2Fapp/main\"", page, StringComparison.Ordinal);
+        page.ShouldContain("src=\"report-html/github.com%2Facme%2Fapp/main\"", Case.Sensitive);
         string report = await dashboard.Client.GetStringAsync("/report-html/github.com%2Facme%2Fapp/main", Token);
-        Assert.Equal(HttpStatusCode.BadRequest, (await dashboard.GetAsync("/report-html/app")).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await dashboard.GetAsync("/report-html/app/none")).Status);
-        Assert.Contains("Mutation report", report, StringComparison.Ordinal);
-        Assert.Contains("int Add(int a, int b) =&gt; a + b;", report, StringComparison.Ordinal);
+        (await dashboard.GetAsync("/report-html/app")).Status.ShouldBe(HttpStatusCode.BadRequest);
+        (await dashboard.GetAsync("/report-html/app/none")).Status.ShouldBe(HttpStatusCode.NotFound);
+        Assert.Multiple(
+            () => report.ShouldContain("Mutation report", Case.Sensitive),
+            () => report.ShouldContain("int Add(int a, int b) =&gt; a + b;", Case.Sensitive));
 
         using HttpResponseMessage missing = await dashboard.Client.GetAsync("/reports/github.com%2Facme%2Fapp/nope", Token);
-        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        missing.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

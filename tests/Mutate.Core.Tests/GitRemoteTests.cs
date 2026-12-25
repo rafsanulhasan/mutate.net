@@ -18,8 +18,8 @@ public sealed class GitRemoteTests
     [InlineData(":owner/repo", null)]
     [InlineData("../repo", null)]
     [InlineData("", null)]
-    public void A_repository_has_one_name(string remote, string? expected) => Assert.Equal(expected, GitRemote.Normalize(remote));
+    public void A_repository_has_one_name(string remote, string? expected) => GitRemote.Normalize(remote).ShouldBe(expected);
 
     [Fact]
-    public void An_address_is_needed() => Assert.Throws<ArgumentNullException>("remote", () => GitRemote.Normalize(null!));
+    public void An_address_is_needed() => Should.Throw<ArgumentNullException>(() => GitRemote.Normalize(null!)).ParamName.ShouldBe("remote");
 }

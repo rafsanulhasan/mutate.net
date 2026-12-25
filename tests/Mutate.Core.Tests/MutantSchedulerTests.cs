@@ -409,7 +409,7 @@ public sealed class MutantSchedulerTests
 
         await MutantScheduler.RunAsync([mutant], new FakeRunner(new CoverageResult([test], []), []), new SchedulerOptions { Cache = cache }, null, TestContext.Current.CancellationToken);
 
-        Assert.Equal(reused, mutant.Reused);
+        mutant.Reused.ShouldBe(reused);
     }
 
     [Fact]

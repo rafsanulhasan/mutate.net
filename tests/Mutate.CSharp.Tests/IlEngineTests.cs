@@ -352,9 +352,9 @@ public sealed class IlEngineTests
     {
         using var pe = new MemoryStream();
         using var pdb = new MemoryStream();
-        Assert.True(TestCompiler.Compile(source).Emit(pe, pdb, options: new(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.PortablePdb), cancellationToken: TestContext.Current.CancellationToken).Success);
+        TestCompiler.Compile(source).Emit(pe, pdb, options: new(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.PortablePdb), cancellationToken: TestContext.Current.CancellationToken).Success.ShouldBeTrue();
 
-        var exception = Assert.Throws<InvalidOperationException>(() => IlMutationEngine.Rewrite(
+        var exception = Should.Throw<InvalidOperationException>(() => IlMutationEngine.Rewrite(
             pe.ToArray(),
             pdb.ToArray(),
             new IlRewriteRequest

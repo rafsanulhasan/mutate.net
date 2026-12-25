@@ -33,8 +33,9 @@ public sealed class CallersContextTests
 
         SchedulerResult result = await caller.CheckAsync(() => MutantScheduler.RunAsync(mutants, new SlowRunner(caller, "t", status), new SchedulerOptions { Concurrency = 1, ConfirmKills = 1 }, null, Token));
 
-        Assert.Equal(2, result.Tested);
-        Assert.All(mutants, m => Assert.Equal(status, m.Status));
+        Assert.Multiple(
+            () => result.Tested.ShouldBe(2),
+            () => Assert.All(mutants, m => m.Status.ShouldBe(status)));
     }
 
     [Theory]
@@ -50,8 +51,9 @@ public sealed class CallersContextTests
         IReadOnlyCollection<int> doubtful = await caller.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token));
         await caller.CheckAsync(() => runner.DisposeAsync().AsTask());
 
-        Assert.Equal((2 * projects, MutantStatus.Survived), (coverage.Tests.Count, run.Status));
-        Assert.Contains(1, doubtful);
+        Assert.Multiple(
+            () => (coverage.Tests.Count, run.Status).ShouldBe((2 * projects, MutantStatus.Survived)),
+            () => doubtful.ShouldContain(1));
     }
 
     [Fact]
@@ -62,7 +64,7 @@ public sealed class CallersContextTests
 
         ProcessResult result = await caller.CheckAsync(() => ProcessRunner.RunAsync(program.FilePath, [], Path.GetTempPath(), null, null, Token));
 
-        Assert.Equal("done", result.Output.Trim());
+        result.Output.Trim().ShouldBe("done");
     }
 
     [Fact]
@@ -71,8 +73,8 @@ public sealed class CallersContextTests
         using var dotnet = new FakeCommand(new FakeAnswer { Output = "Microsoft.NETCore.App 11.0.1 [x]", DelayMilliseconds = 50 });
         var caller = new CallersContext();
 
-        Assert.Single(await caller.CheckAsync(() => TargetFrameworks.RuntimesAsync(dotnet.FilePath, Token)));
-        Assert.Empty((await caller.CheckAsync(() => TargetFrameworks.ReadAsync(dotnet.FilePath, Path.Combine(Path.GetTempPath(), "Shop.csproj"), new Dictionary<string, string>(), Token))).Frameworks);
+        (await caller.CheckAsync(() => TargetFrameworks.RuntimesAsync(dotnet.FilePath, Token))).ShouldHaveSingleItem();
+        (await caller.CheckAsync(() => TargetFrameworks.ReadAsync(dotnet.FilePath, Path.Combine(Path.GetTempPath(), "Shop.csproj"), new Dictionary<string, string>(), Token))).Frameworks.ShouldBeEmpty();
     }
 
     /// <summary>A report that comes in slowly, as over a network.</summary>
@@ -91,6 +93,6 @@ public sealed class CallersContextTests
 
         MutationReport? report = await caller.CheckAsync(() => MutationReport.ReadAsync(stream, Token));
 
-        Assert.Equal(Sample.Full().Score, report!.Score);
+        report!.Score.ShouldBe(Sample.Full().Score);
     }
 }

@@ -318,8 +318,9 @@ public sealed class RazorMutantListTests
             TestCompiler.Compile([(Blazor.Replace("public void SetKey(", "public void AddComponentRenderMode(object value) { } public void SetKey(", StringComparison.Ordinal), "Blazor.g.cs"), (generated, "Razor/Pages/Orders_razor.g.cs")]),
             new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = ["playwright.*", "blazor.*"] }, ReadRazorFile = path => path == "/app/Pages/Orders.razor" ? SourceText.From(razor) : null });
 
-        Assert.Empty(result.UnresolvedErrors);
-        Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.Mutants.Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")));
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => string.Join('\n', result.Mutants.Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")).ShouldBe(expected.ReplaceLineEndings("\n")));
     }
 
     [Fact]
@@ -329,14 +330,15 @@ public sealed class RazorMutantListTests
         try
         {
             File.WriteAllText(path, "<p>é</p>", System.Text.Encoding.Unicode);
-            Assert.Equal("<p>é</p>", MutateNet.CSharp.Razor.RazorDocument.ReadFile(path)!.ToString());
+            MutateNet.CSharp.Razor.RazorDocument.ReadFile(path)!.ToString().ShouldBe("<p>é</p>");
         }
         finally
         {
             File.Delete(path);
         }
 
-        Assert.Null(MutateNet.CSharp.Razor.RazorDocument.ReadFile(path));
-        Assert.Null(MutateNet.CSharp.Razor.RazorDocument.ReadFile(Path.GetTempPath())); // a folder: no access
+        Assert.Multiple(
+            () => MutateNet.CSharp.Razor.RazorDocument.ReadFile(path).ShouldBeNull(),
+            () => MutateNet.CSharp.Razor.RazorDocument.ReadFile(Path.GetTempPath()).ShouldBeNull()); // a folder: no access
     }
 }

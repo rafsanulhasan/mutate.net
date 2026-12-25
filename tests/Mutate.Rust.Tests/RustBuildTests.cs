@@ -335,7 +335,7 @@ public sealed class RustBuildTests : IDisposable
     {
         _core.Answer(new FakeAnswer { Output = Json() });
 
-        Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors);
+        (await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors.ShouldBeEmpty();
     }
 
     [Fact]
@@ -347,6 +347,6 @@ public sealed class RustBuildTests : IDisposable
         await BuildAsync(Create());
 
         string far = Path.Combine(_root, "far").Replace('\\', '/');
-        Assert.Equal($"[package]\n[dependencies]\nnear = {{ path = \"../near\" }}\nfar = {{ path = \"{far}\" }}\n", File.ReadAllText(Path.Combine(Package, "Cargo.toml")));
+        File.ReadAllText(Path.Combine(Package, "Cargo.toml")).ShouldBe($"[package]\n[dependencies]\nnear = {{ path = \"../near\" }}\nfar = {{ path = \"{far}\" }}\n");
     }
 }

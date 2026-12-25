@@ -276,7 +276,7 @@ public sealed class GoBuildTests : IDisposable
     {
         _core.Answer(new FakeAnswer { Output = Json() });
 
-        Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors);
+        (await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors.ShouldBeEmpty();
     }
 
     [Fact]
@@ -288,6 +288,6 @@ public sealed class GoBuildTests : IDisposable
         await BuildAsync(Create());
 
         string far = Path.Combine(_root, "far").Replace('\\', '/');
-        Assert.Equal($"module shop\n\nreplace example.com/near => ./near\n\nreplace example.com/far => {far}\n", File.ReadAllText(Path.Combine(Sandbox, "go.mod")));
+        File.ReadAllText(Path.Combine(Sandbox, "go.mod")).ShouldBe($"module shop\n\nreplace example.com/near => ./near\n\nreplace example.com/far => {far}\n");
     }
 }

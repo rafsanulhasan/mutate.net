@@ -261,7 +261,7 @@ public sealed class TestSuggestionTests : IDisposable
 
         await RunAsync();
 
-        Assert.Equal((4, 6), (most, _prompts.Count));
+        (most, _prompts.Count).ShouldBe((4, 6));
     }
 
     [Theory]
@@ -719,7 +719,7 @@ public sealed class TestSuggestionTests : IDisposable
     {
         var suggestion = new TestSuggestion(Row(Mutant(1), language), "test", "", "x", null);
 
-        Assert.EndsWith($"\n\n```{info}\nx\n```\n", TestSuggestions.Markdown([suggestion], "m", dryRun: false, _box.Root).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        TestSuggestions.Markdown([suggestion], "m", dryRun: false, _box.Root).ReplaceLineEndings("\n").ShouldEndWith($"\n\n```{info}\nx\n```\n", Case.Sensitive);
     }
 
     [Fact]

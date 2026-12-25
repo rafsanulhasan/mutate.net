@@ -104,7 +104,7 @@ public sealed class ProcessRunnerTests
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
         ProcessRunner.Stop(process);
         ProcessRunner.Stop(new System.Diagnostics.Process()); // never started
-        Assert.Throws<ArgumentNullException>("process", () => ProcessRunner.Stop(null!));
+        Should.Throw<ArgumentNullException>(() => ProcessRunner.Stop(null!)).ParamName.ShouldBe("process");
     }
 }
 
@@ -173,7 +173,7 @@ public sealed class NativeBinariesTests : IDisposable
         File.Delete(path);
         File.CreateSymbolicLink(path, "/proc/version");
 
-        Assert.Equal(path, NativeBinaries.Bundled("go", "engine", _root));
+        NativeBinaries.Bundled("go", "engine", _root).ShouldBe(path);
     }
 
     [Fact]

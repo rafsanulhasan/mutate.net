@@ -48,7 +48,8 @@ public sealed class ToolPathTests : IDisposable
     [Fact]
     public void Without_a_path_there_is_no_program()
     {
-        Assert.Null(ToolPath.Find("tool", null, _ => null));
-        Assert.Throws<ArgumentNullException>("variable", () => ToolPath.Find("tool", null, null!));
+        Assert.Multiple(
+            () => ToolPath.Find("tool", null, _ => null).ShouldBeNull(),
+            () => Should.Throw<ArgumentNullException>(() => ToolPath.Find("tool", null, null!)).ParamName.ShouldBe("variable"));
     }
 }

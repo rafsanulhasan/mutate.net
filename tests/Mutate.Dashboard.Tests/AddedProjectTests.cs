@@ -158,8 +158,8 @@ public sealed class AddedProjectTests : IDisposable
         await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
         AddedProject added = await dashboard.SettledAsync("app");
 
-        Assert.Equal((null, 1, Git(_folder, "rev-parse", "HEAD")), (added.Error, added.Reports, added.Commit));
-        Assert.Contains("class One;", (await dashboard.GetAsync("/api/reports/app/trunk")).Text, StringComparison.Ordinal);
+        (added.Error, added.Reports, added.Commit).ShouldBe((null, 1, Git(_folder, "rev-parse", "HEAD")));
+        (await dashboard.GetAsync("/api/reports/app/trunk")).Text.ShouldContain("class One;", Case.Sensitive);
 
         Write("Calc.cs", "class Two;");
         WriteReport("mutate-report.json", TestDashboard.Report(1, 0, "Calc.csproj"), DateTimeOffset.UtcNow.AddSeconds(1));
@@ -167,15 +167,15 @@ public sealed class AddedProjectTests : IDisposable
         await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
         added = await dashboard.SettledAsync("app");
 
-        Assert.Equal(Git(_folder, "rev-parse", "HEAD"), added.Commit);
-        Assert.Contains("class Two;", (await dashboard.GetAsync("/api/reports/app/trunk")).Text, StringComparison.Ordinal);
+        added.Commit.ShouldBe(Git(_folder, "rev-parse", "HEAD"));
+        (await dashboard.GetAsync("/api/reports/app/trunk")).Text.ShouldContain("class Two;", Case.Sensitive);
 
         // Removed with its copy, but not its reports.
         string data = Path.Combine(Path.GetDirectoryName(dashboard.Database)!, "projects");
-        Assert.Single(Directory.GetDirectories(data));
-        Assert.Equal(200, (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app")).Status);
-        Assert.Empty(Directory.GetDirectories(data));
-        Assert.Equal(HttpStatusCode.OK, (await dashboard.GetAsync("/api/reports/app/trunk")).Status);
+        Directory.GetDirectories(data).ShouldHaveSingleItem();
+        (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app")).Status.ShouldBe(200);
+        Directory.GetDirectories(data).ShouldBeEmpty();
+        (await dashboard.GetAsync("/api/reports/app/trunk")).Status.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -315,9 +315,10 @@ public sealed class AddedProjectTests : IDisposable
         await AddFolderAsync(dashboard);
         AddedProject added = await dashboard.SettledAsync("app");
 
-        Assert.Equal(0, added.Reports);
-        Assert.Contains("a/mutate-report.json: it is larger than 3000 bytes.", added.Error, StringComparison.Ordinal);
-        Assert.Contains("b/mutate-report.json: it cannot be read: ", added.Error, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => added.Reports.ShouldBe(0),
+            () => added.Error!.ShouldContain("a/mutate-report.json: it is larger than 3000 bytes.", Case.Sensitive),
+            () => added.Error!.ShouldContain("b/mutate-report.json: it cannot be read: ", Case.Sensitive));
     }
 
     [Fact]
@@ -332,8 +333,8 @@ public sealed class AddedProjectTests : IDisposable
         await AddFolderAsync(dashboard);
 
         AddedProject added = await dashboard.SettledAsync("app");
-        Assert.Equal((1, null), (added.Reports, added.Error));
-        Assert.DoesNotContain("// the source", (await dashboard.GetAsync("/api/reports/app/local")).Text, StringComparison.Ordinal);
+        (added.Reports, added.Error).ShouldBe((1, null));
+        (await dashboard.GetAsync("/api/reports/app/local")).Text.ShouldNotContain("// the source", Case.Sensitive);
     }
 
     [Fact]
@@ -341,7 +342,7 @@ public sealed class AddedProjectTests : IDisposable
     {
         await using TestDashboard dashboard = await TestDashboard.StartAsync();
 
-        Assert.Equal((0, null), await dashboard.App.Services.GetRequiredService<ReportImporter>().ImportAllAsync("app", "main", _folder, Path.Combine(_folder, "gone"), Token));
+        (await dashboard.App.Services.GetRequiredService<ReportImporter>().ImportAllAsync("app", "main", _folder, Path.Combine(_folder, "gone"), Token)).ShouldBe((0, null));
     }
 
     [Theory]
@@ -357,7 +358,7 @@ public sealed class AddedProjectTests : IDisposable
 
         await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
 
-        Assert.Equal(message.Replace("*", folder, StringComparison.Ordinal), (await dashboard.SettledAsync("app")).Error);
+        (await dashboard.SettledAsync("app")).Error.ShouldBe(message.Replace("*", folder, StringComparison.Ordinal));
     }
 
     [Fact]
@@ -369,8 +370,8 @@ public sealed class AddedProjectTests : IDisposable
         await dashboard.ActAsync(HttpMethod.Post, "/api/checks/bad");
         await AddFolderAsync(dashboard);
 
-        Assert.Null((await dashboard.SettledAsync("app")).Error);
-        Assert.Contains(dashboard.Logged, l => l.StartsWith("Error: ", StringComparison.Ordinal) && l.Contains("bad", StringComparison.Ordinal));
+        (await dashboard.SettledAsync("app")).Error.ShouldBeNull();
+        dashboard.Logged.ShouldContain(l => l.StartsWith("Error: ", StringComparison.Ordinal) && l.Contains("bad", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -382,8 +383,9 @@ public sealed class AddedProjectTests : IDisposable
 
         ActionResult result = await dashboard.ActAsync(HttpMethod.Post, "/api/sources", project);
 
-        Assert.Equal((400, null), (result.Status, result.Project));
-        Assert.NotEmpty(result.Error!);
+        Assert.Multiple(
+            () => (result.Status, result.Project).ShouldBe((400, null)),
+            () => result.Error!.ShouldNotBeEmpty());
     }
 
     [Fact]
@@ -398,10 +400,11 @@ public sealed class AddedProjectTests : IDisposable
         ActionResult check = await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
         ActionResult remove = await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app");
 
-        Assert.Equal((409, 409), (check.Status, remove.Status));
-        Assert.Matches(@"^app is busy \((waiting to run|running mutation tests)\)\. Try again when that is done\.$", remove.Error);
+        Assert.Multiple(
+            () => (check.Status, remove.Status).ShouldBe((409, 409)),
+            () => remove.Error!.ShouldMatch(@"^app is busy \((waiting to run|running mutation tests)\)\. Try again when that is done\.$"));
         await dashboard.SettledAsync("app");
-        Assert.Equal(200, (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app")).Status);
+        (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app")).Status.ShouldBe(200);
     }
 
     [Fact]
@@ -413,10 +416,10 @@ public sealed class AddedProjectTests : IDisposable
         await dashboard.SettledAsync("app");
         await dashboard.UploadAsync("other/main", TestDashboard.Report(1, 0));
 
-        Assert.Equal(200, (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app?reports=true")).Status);
+        (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app?reports=true")).Status.ShouldBe(200);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await dashboard.GetAsync("/api/reports/app/local")).Status);
-        Assert.Equal(HttpStatusCode.OK, (await dashboard.GetAsync("/api/reports/other/main")).Status);
+        (await dashboard.GetAsync("/api/reports/app/local")).Status.ShouldBe(HttpStatusCode.NotFound);
+        (await dashboard.GetAsync("/api/reports/other/main")).Status.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -433,7 +436,7 @@ public sealed class AddedProjectTests : IDisposable
             await Task.Delay(50, Token);
         }
 
-        Assert.Equal(HttpStatusCode.OK, (await dashboard.GetAsync("/api/reports/app/local")).Status);
+        (await dashboard.GetAsync("/api/reports/app/local")).Status.ShouldBe(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -453,7 +456,7 @@ public sealed class AddedProjectTests : IDisposable
             await Task.Delay(50, Token);
         }
 
-        Assert.Equal(1, projects.Get("app")!.State.Reports);
+        projects.Get("app")!.State.Reports.ShouldBe(1);
     }
 
     [Fact]
@@ -469,22 +472,22 @@ public sealed class AddedProjectTests : IDisposable
         var git = new GitClient([], protocols: "file");
         Checkout made = await git.UpdateAsync(new Uri(first).AbsoluteUri, "", copy, Token);
         await File.WriteAllTextAsync(Path.Combine(copy, "built.txt"), "", Token);
-        Assert.Equal(made, await git.UpdateAsync(new Uri(first).AbsoluteUri, "", copy, Token));
+        (await git.UpdateAsync(new Uri(first).AbsoluteUri, "", copy, Token)).ShouldBe(made);
         // Nothing was fetched or cleaned.
-        Assert.True(File.Exists(Path.Combine(copy, "built.txt")));
+        File.Exists(Path.Combine(copy, "built.txt")).ShouldBeTrue();
 
-        Assert.Equal(new Checkout(Git(second, "rev-parse", "HEAD"), "trunk"), await git.UpdateAsync(new Uri(second).AbsoluteUri, "", copy, Token));
-        Assert.Equal("sha256", Git(copy, "rev-parse", "--show-object-format"));
+        (await git.UpdateAsync(new Uri(second).AbsoluteUri, "", copy, Token)).ShouldBe(new Checkout(Git(second, "rev-parse", "HEAD"), "trunk"));
+        Git(copy, "rev-parse", "--show-object-format").ShouldBe("sha256");
     }
 
     [Fact]
     public void A_version_that_cannot_be_read_is_local()
     {
         Write(".git/HEAD", "ref: refs/heads/main");
-        Assert.Equal("main", FolderVersion.Of(_folder));
+        FolderVersion.Of(_folder).ShouldBe("main");
 
         using FileStream held = File.Open(Path.Combine(_folder, ".git", "HEAD"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
-        Assert.Equal("local", FolderVersion.Of(_folder));
+        FolderVersion.Of(_folder).ShouldBe("local");
     }
 
     [Fact]
@@ -493,11 +496,12 @@ public sealed class AddedProjectTests : IDisposable
         await using TestDashboard dashboard = await TestDashboard.StartAsync();
         MutationRunner runner = dashboard.App.Services.GetRequiredService<MutationRunner>();
 
-        InvalidOperationException off = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        InvalidOperationException off = await Should.ThrowAsync<InvalidOperationException>(() =>
             runner.RunAsync(new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", DateTimeOffset.UtcNow), "main", _folder, Path.Combine(_folder, "out"), Token));
 
-        Assert.Equal("Runs are off.", off.Message);
-        Assert.False(Directory.Exists(Path.Combine(_folder, "out")));
+        Assert.Multiple(
+            () => off.Message.ShouldBe("Runs are off."),
+            () => Directory.Exists(Path.Combine(_folder, "out")).ShouldBeFalse());
     }
 
     [Fact]
@@ -510,8 +514,8 @@ public sealed class AddedProjectTests : IDisposable
             new FakeAnswer { WhenArgument = "--show-object-format", Output = "sha1" },
             new FakeAnswer { WhenArgument = "--verify", Output = commit + "\n" });
 
-        Assert.Equal(new Checkout(commit, commit), await new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", copy, Token));
-        Assert.Equal(3, git.Calls.Count);
+        (await new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", copy, Token)).ShouldBe(new Checkout(commit, commit));
+        git.Calls.Count.ShouldBe(3);
     }
 
     [Fact]
@@ -524,8 +528,9 @@ public sealed class AddedProjectTests : IDisposable
 
         Checkout checkout = await new GitClient([], protocols: "file").UpdateAsync(new Uri(_folder).AbsoluteUri, "", copy, Token);
 
-        Assert.Equal(new Checkout(Git(_folder, "rev-parse", "HEAD"), "trunk"), checkout);
-        Assert.Equal(checkout.Commit, Git(copy, "rev-parse", "HEAD"));
+        Assert.Multiple(
+            () => checkout.ShouldBe(new Checkout(Git(_folder, "rev-parse", "HEAD"), "trunk")),
+            () => Git(copy, "rev-parse", "HEAD").ShouldBe(checkout.Commit));
     }
 
     [Theory]
@@ -536,10 +541,11 @@ public sealed class AddedProjectTests : IDisposable
     {
         using var git = new FakeCommand(new FakeAnswer { Error = says + "\n", ExitCode = 128 });
 
-        ProjectException failed = await Assert.ThrowsAsync<ProjectException>(() => new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", _folder, Token));
+        ProjectException failed = await Should.ThrowAsync<ProjectException>(() => new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", _folder, Token));
 
-        Assert.StartsWith($"git ls-remote failed: {says}", failed.Message, StringComparison.Ordinal);
-        Assert.Equal(signIn, failed.Message.Contains("put a token in the dashboard's settings", StringComparison.Ordinal));
+        Assert.Multiple(
+            () => failed.Message.ShouldStartWith($"git ls-remote failed: {says}", Case.Sensitive),
+            () => failed.Message.Contains("put a token in the dashboard's settings", StringComparison.Ordinal).ShouldBe(signIn));
     }
 
     [Theory]
@@ -549,9 +555,9 @@ public sealed class AddedProjectTests : IDisposable
     {
         using var git = new FakeCommand(new FakeAnswer { Error = new string('x', length), ExitCode = 1 });
 
-        ProjectException failed = await Assert.ThrowsAsync<ProjectException>(() => new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", _folder, Token));
+        ProjectException failed = await Should.ThrowAsync<ProjectException>(() => new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", _folder, Token));
 
-        Assert.Equal($"git ls-remote failed: {new string('x', 1000)}{end}", failed.Message);
+        failed.Message.ShouldBe($"git ls-remote failed: {new string('x', 1000)}{end}");
     }
 
     [Fact]
@@ -560,9 +566,9 @@ public sealed class AddedProjectTests : IDisposable
         using var git = new FakeCommand(new FakeAnswer { DelayMilliseconds = 60_000 });
         var client = new GitClient([], git.FilePath) { LookLimit = TimeSpan.FromMinutes(0.01) };
 
-        ProjectException failed = await Assert.ThrowsAsync<ProjectException>(() => client.UpdateAsync("https://host/app", "", _folder, Token));
+        ProjectException failed = await Should.ThrowAsync<ProjectException>(() => client.UpdateAsync("https://host/app", "", _folder, Token));
 
-        Assert.Equal($"git ls-remote took longer than {0.01} minutes.", failed.Message);
+        failed.Message.ShouldBe($"git ls-remote took longer than {0.01} minutes.");
     }
 
     [Theory]
@@ -576,7 +582,7 @@ public sealed class AddedProjectTests : IDisposable
 
         RunOutcome outcome = await runner.RunAsync(new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", DateTimeOffset.UtcNow), "main", _folder, Path.Combine(_folder, "out"), Token);
 
-        Assert.Equal(start + new string('x', 19_999) + "!", outcome.Log);
+        outcome.Log.ShouldBe(start + new string('x', 19_999) + "!");
     }
 
     [Fact]
@@ -585,10 +591,11 @@ public sealed class AddedProjectTests : IDisposable
         await using TestDashboard dashboard = await TestDashboard.StartAsync();
         string[][] commands = [.. dashboard.App.Services.GetRequiredService<MutationRunner>().Commands()];
 
-        Assert.All(commands, c => Assert.Single(c));
-        Assert.Equal(["dotnet-mutate", "mutate"], commands.Take(2).Select(c => c[0]));
-        Assert.EndsWith(Path.Combine(".dotnet", "tools", "dotnet-mutate"), commands[2][0], StringComparison.Ordinal);
-        Assert.Equal(3, commands.Length);
+        Assert.Multiple(
+            () => Assert.All(commands, c => c.ShouldHaveSingleItem()),
+            () => commands.Take(2).Select(c => c[0]).ShouldBe(["dotnet-mutate", "mutate"]),
+            () => commands[2][0].ShouldEndWith(Path.Combine(".dotnet", "tools", "dotnet-mutate"), Case.Sensitive),
+            () => commands.Length.ShouldBe(3));
     }
 
     [Theory]
@@ -598,18 +605,18 @@ public sealed class AddedProjectTests : IDisposable
     {
         Write(".git/HEAD", head);
 
-        Assert.Equal(ReportPath.IsValidName("a//b") && head.Length > 0 ? "a//b" : "local", FolderVersion.Of(_folder));
+        FolderVersion.Of(_folder).ShouldBe(ReportPath.IsValidName("a//b") && head.Length > 0 ? "a//b" : "local");
     }
 
     [Fact]
     public async Task Copies_and_output_can_be_kept_elsewhere()
     {
         await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Projects:Data", _folder));
-        Assert.Equal(_folder, dashboard.App.Services.GetRequiredService<DashboardOptions>().ProjectData);
+        dashboard.App.Services.GetRequiredService<DashboardOptions>().ProjectData.ShouldBe(_folder);
         await using TestDashboard beside = await TestDashboard.StartAsync();
-        Assert.Equal(Path.Combine(Path.GetDirectoryName(beside.Database)!, "projects"), beside.App.Services.GetRequiredService<DashboardOptions>().ProjectData);
+        beside.App.Services.GetRequiredService<DashboardOptions>().ProjectData.ShouldBe(Path.Combine(Path.GetDirectoryName(beside.Database)!, "projects"));
 
-        Assert.Equal(400, (await dashboard.ActAsync(HttpMethod.Post, "/api/sources", "null")).Status);
+        (await dashboard.ActAsync(HttpMethod.Post, "/api/sources", "null")).Status.ShouldBe(400);
     }
 
     [Fact]
@@ -617,8 +624,9 @@ public sealed class AddedProjectTests : IDisposable
     {
         Write("src/App/App.csproj", "");
 
-        Assert.Equal(Path.Combine(_folder, "src", "App"), ReportImporter.ProjectFolder(_folder, "/home//ci/src/App/App.csproj"));
-        Assert.Null(ReportImporter.ProjectFolder(_folder, "/home/ci/Other.csproj/"));
+        Assert.Multiple(
+            () => ReportImporter.ProjectFolder(_folder, "/home//ci/src/App/App.csproj").ShouldBe(Path.Combine(_folder, "src", "App")),
+            () => ReportImporter.ProjectFolder(_folder, "/home/ci/Other.csproj/").ShouldBeNull());
     }
 
     [Fact]
@@ -628,7 +636,7 @@ public sealed class AddedProjectTests : IDisposable
 
         ProjectWorker.DeleteFolder(gone);
 
-        Assert.False(Directory.Exists(gone));
+        Directory.Exists(gone).ShouldBeFalse();
     }
 
     /// <summary>A clock whose timers are due soon.</summary>

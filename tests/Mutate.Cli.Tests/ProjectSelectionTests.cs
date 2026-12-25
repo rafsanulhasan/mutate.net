@@ -166,9 +166,9 @@ public sealed class ProjectSelectionTests : IDisposable
 
         ConfigFiles files = await ConfigFiles.ReadAsync(_cli.Root, null, TestContext.Current.CancellationToken);
 
-        Assert.True(files.NamesSeveralProjects);
+        files.NamesSeveralProjects.ShouldBeTrue();
         ProjectSelection? selection = ProjectSelection.ReadSettings(files, out string? error);
-        Assert.Equal(expected, error?.Replace(_cli.Root, "~", StringComparison.Ordinal).Replace('\\', '/') ?? Show(selection!));
+        (error?.Replace(_cli.Root, "~", StringComparison.Ordinal).Replace('\\', '/') ?? Show(selection!)).ShouldBe(expected);
     }
 
     [Theory]
@@ -199,8 +199,8 @@ public sealed class ProjectSelectionTests : IDisposable
 
         (int exit, _, string error) = await _cli.RunAsync("--language", "fsharp", "--project", "both/*", "--no-test", "--reporter", "json");
 
-        Assert.Equal((CliApp.Success, ""), (exit, error));
-        Assert.Equal(["both/F.fsproj"], (await ReadReportAsync()).Projects.Select(p => Path.GetRelativePath(_cli.Root, p.Path).Replace('\\', '/')));
+        (exit, error).ShouldBe((CliApp.Success, ""));
+        (await ReadReportAsync()).Projects.Select(p => Path.GetRelativePath(_cli.Root, p.Path).Replace('\\', '/')).ShouldBe(["both/F.fsproj"]);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ public sealed class ProjectSelectionTests : IDisposable
         WriteLanguages();
         _cli.Write("mutate.json", """{ "projects": ["nowhere", "web"] }""");
 
-        Assert.Equal((CliApp.UsageError, "", "Project not found: ~/nowhere\n"), await _cli.RunAsync());
+        (await _cli.RunAsync()).ShouldBe((CliApp.UsageError, "", "Project not found: ~/nowhere\n"));
     }
 
     private async Task<MutationReport> ReadReportAsync()

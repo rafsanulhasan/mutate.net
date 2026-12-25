@@ -78,7 +78,7 @@ public sealed class LiveTests
         runs.Update(Update([.. Enumerable.Range(1, 20_002).Select(i => Result(i, "Survived"))]), "a");
 
         IReadOnlyList<LiveResult> kept = runs.Get("1")!.Results;
-        Assert.Equal((20_000, 3, 20_002), (kept.Count, kept[0].Id, kept[^1].Id));
+        (kept.Count, kept[0].Id, kept[^1].Id).ShouldBe((20_000, 3, 20_002));
     }
 
     [Fact]
@@ -89,17 +89,17 @@ public sealed class LiveTests
         for (int i = 0; i < 51; i++)
         {
             clock.Now = s_now.AddSeconds(i);
-            Assert.True(runs.Start(Start($"{i}", minute: i), "a"));
+            runs.Start(Start($"{i}", minute: i), "a").ShouldBeTrue();
             runs.End(new LiveRunEnd($"{i}", 0), "a");
         }
 
         // The first is one too many.
-        Assert.Equal(Enumerable.Range(1, 50).Reverse().Select(i => $"{i}"), runs.List().Select(r => r.Run.Id));
+        runs.List().Select(r => r.Run.Id).ShouldBe(Enumerable.Range(1, 50).Reverse().Select(i => $"{i}"));
         clock.Now = s_now.AddSeconds(49) + TimeSpan.FromHours(1);
-        Assert.Equal(["50", "49"], runs.List().Select(r => r.Run.Id));
+        runs.List().Select(r => r.Run.Id).ShouldBe(["50", "49"]);
         runs.Start(Start("new"), "a");
         clock.Now = s_now.AddDays(1);
-        Assert.Equal(["new"], runs.List().Select(r => r.Run.Id));
+        runs.List().Select(r => r.Run.Id).ShouldBe(["new"]);
     }
 
     [Fact]
@@ -116,8 +116,8 @@ public sealed class LiveTests
         await run.StartAsync(Token);
         await run.InvokeAsync(LiveRun.Start, Start("last"), Token);
 
-        HubException refused = await Assert.ThrowsAsync<HubException>(() => run.InvokeAsync(LiveRun.Start, Start("more"), Token));
-        Assert.EndsWith("too many runs at once.", refused.Message, StringComparison.Ordinal);
+        HubException refused = await Should.ThrowAsync<HubException>(() => run.InvokeAsync(LiveRun.Start, Start("more"), Token));
+        refused.Message.ShouldEndWith("too many runs at once.", Case.Sensitive);
     }
 
     [Fact]
@@ -138,7 +138,7 @@ public sealed class LiveTests
         runs.Update(Update(Result(1)), "a");
 
         // The second run is not the one it watches.
-        Assert.Equal([Result(1)], (await news.Reader.ReadAsync(Token)).Results);
+        (await news.Reader.ReadAsync(Token)).Results.ShouldBe([Result(1)]);
     }
 
     private sealed class Still : TimeProvider

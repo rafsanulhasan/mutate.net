@@ -10,8 +10,9 @@ public sealed class CountsTests
 
         MutationScore score = counts.ToScore();
 
-        Assert.Equal((1, 2, 3, 4, 5, 6, 7, 8, 9), (score.Killed, score.Survived, score.Timeout, score.HitLimit, score.NoCoverage, score.CompileError, score.RuntimeError, score.Ignored, score.Pending));
-        Assert.Equal(counts, LiveCounts.From(score));
+        Assert.Multiple(
+            () => (score.Killed, score.Survived, score.Timeout, score.HitLimit, score.NoCoverage, score.CompileError, score.RuntimeError, score.Ignored, score.Pending).ShouldBe((1, 2, 3, 4, 5, 6, 7, 8, 9)),
+            () => LiveCounts.From(score).ShouldBe(counts));
     }
 
     [Fact]
@@ -32,11 +33,12 @@ public sealed class CountsTests
 
         SchedulerResult all = SchedulerResult.Combine([Result(1, "Out of time."), Result(2, "Too many."), Result(4, "Out of time.")])!;
 
-        Assert.Equal((7, 7, 7, 7, 7, 7), (all.StaticTested, all.StaticIgnored, all.RetestedKills, all.UnconfirmedKills, all.UncheckedKills, all.Untested));
-        Assert.Equal((TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(7)), (all.StaticTime, all.ConfirmTime));
-        Assert.Equal("Out of time. Too many.", all.IncompleteReason);
-        Assert.Null(SchedulerResult.Combine([Result(1, null)])!.IncompleteReason);
-        Assert.Throws<ArgumentNullException>("results", () => SchedulerResult.Combine(null!));
+        Assert.Multiple(
+            () => (all.StaticTested, all.StaticIgnored, all.RetestedKills, all.UnconfirmedKills, all.UncheckedKills, all.Untested).ShouldBe((7, 7, 7, 7, 7, 7)),
+            () => (all.StaticTime, all.ConfirmTime).ShouldBe((TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(7))),
+            () => all.IncompleteReason.ShouldBe("Out of time. Too many."),
+            () => SchedulerResult.Combine([Result(1, null)])!.IncompleteReason.ShouldBeNull(),
+            () => Should.Throw<ArgumentNullException>(() => SchedulerResult.Combine(null!)).ParamName.ShouldBe("results"));
     }
 
     [Fact]
@@ -48,13 +50,14 @@ public sealed class CountsTests
         MutationReport all = MutationReport.Combine([Report(2, "Out of time.", ["a", "b"]), Report(3, "Too many.", null), Report(0, null, ["b", "c"])], Sample.Start, Sample.Start, new MutationThresholds(80, 60, 0));
         MutationReport complete = MutationReport.Combine([Report(0, null, null)], Sample.Start, Sample.Start, new MutationThresholds(80, 60, 0));
 
-        Assert.Equal((5, true, "Out of time. Too many.", 6), (all.EquivalentFiltered, all.Incomplete, all.IncompleteReason, all.Untested));
-        Assert.Equal(["a", "b", "c"], all.FlakyTests!);
-        Assert.Equal((false, null, null, null), (complete.Incomplete, complete.IncompleteReason, complete.Untested, complete.FlakyTests));
-        Assert.Throws<ArgumentNullException>("reports", () => MutationReport.Combine(null!, default, default, new MutationThresholds(80, 60, 0)));
+        Assert.Multiple(
+            () => (all.EquivalentFiltered, all.Incomplete, all.IncompleteReason, all.Untested).ShouldBe((5, true, "Out of time. Too many.", 6)),
+            () => all.FlakyTests!.ShouldBe(["a", "b", "c"]),
+            () => (complete.Incomplete, complete.IncompleteReason, complete.Untested, complete.FlakyTests).ShouldBe((false, null, null, null)),
+            () => Should.Throw<ArgumentNullException>(() => MutationReport.Combine(null!, default, default, new MutationThresholds(80, 60, 0))).ParamName.ShouldBe("reports"));
     }
 
     [Fact]
     public void A_build_has_no_other_frameworks_unless_it_says_so() =>
-        Assert.Empty(new MutationBuildResult { ProjectName = "a", ProjectPath = "a", Language = "a", Mutants = [], Timings = new PhaseTimings() }.OtherTargetFrameworks);
+        new MutationBuildResult { ProjectName = "a", ProjectPath = "a", Language = "a", Mutants = [], Timings = new PhaseTimings() }.OtherTargetFrameworks.ShouldBeEmpty();
 }

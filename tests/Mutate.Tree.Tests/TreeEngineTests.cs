@@ -27,8 +27,9 @@ public sealed class TreeEngineTests : IDisposable
     {
         string own = Touch("own", s_name);
 
-        Assert.Equal(own, TreeEngine.Locate(v => v == "MUTATE_TREE_CORE" ? Path.Combine(_root, "x", "..", "own", s_name) : null, _root).CorePath);
-        Assert.Equal($"MUTATE_TREE_CORE points to {own}x, which does not exist.", Assert.Throws<InvalidOperationException>(() => TreeEngine.Locate(_ => own + "x", _root)).Message);
+        Assert.Multiple(
+            () => TreeEngine.Locate(v => v == "MUTATE_TREE_CORE" ? Path.Combine(_root, "x", "..", "own", s_name) : null, _root).CorePath.ShouldBe(own),
+            () => Should.Throw<InvalidOperationException>(() => TreeEngine.Locate(_ => own + "x", _root)).Message.ShouldBe($"MUTATE_TREE_CORE points to {own}x, which does not exist."));
     }
 
     [Fact]
@@ -36,15 +37,13 @@ public sealed class TreeEngineTests : IDisposable
     {
         string tool = Path.Combine(_root, "src", "bin");
         Directory.CreateDirectory(tool);
-        Assert.Equal(
-            "The engine for Java, C, C++ and PHP (mutate-tree-core) was not found. Build rust/mutate-tree-core, or set MUTATE_TREE_CORE.",
-            Assert.Throws<InvalidOperationException>(() => TreeEngine.Locate(_ => "", tool)).Message);
+        Should.Throw<InvalidOperationException>(() => TreeEngine.Locate(_ => "", tool)).Message.ShouldBe("The engine for Java, C, C++ and PHP (mutate-tree-core) was not found. Build rust/mutate-tree-core, or set MUTATE_TREE_CORE.");
 
         string built = Touch("rust", "mutate-tree-core", "target", "release", s_name);
-        Assert.Equal(built, TreeEngine.Locate(_ => null, tool).CorePath);
+        TreeEngine.Locate(_ => null, tool).CorePath.ShouldBe(built);
 
         string bundled = Touch("src", "bin", "tree", "native", RuntimeInformation.RuntimeIdentifier, s_name);
-        Assert.Equal(bundled, TreeEngine.Locate(_ => null, tool).CorePath);
+        TreeEngine.Locate(_ => null, tool).CorePath.ShouldBe(bundled);
     }
 
     [Fact]
@@ -52,10 +51,9 @@ public sealed class TreeEngineTests : IDisposable
     {
         using var core = new FakeCommand(new FakeAnswer { Output = "arith.plus-to-minus\ta + b\tto a - b\r\n\n rel.lt-to-le\ta < b \n" });
 
-        Assert.Equal(
-            [new MutatorDescriptor("arith.plus-to-minus", "arith", "a + b\tto a - b"), new MutatorDescriptor("rel.lt-to-le", "rel", "a < b")],
-            new TreeEngine(core.FilePath).Mutators("php"));
-        Assert.Equal(["list-mutators", "--language", "php"], Assert.Single(core.Calls).Arguments);
+        Assert.Multiple(
+            () => new TreeEngine(core.FilePath).Mutators("php").ShouldBe([new MutatorDescriptor("arith.plus-to-minus", "arith", "a + b\tto a - b"), new MutatorDescriptor("rel.lt-to-le", "rel", "a < b")]),
+            () => core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["list-mutators", "--language", "php"]));
     }
 
     private TreeInstrumentation What(MutationFilter? filter = null) => new("c", _root, Path.Combine(_root, "out"), ["a.c", "b.c"], filter ?? MutationFilter.All);
@@ -75,17 +73,17 @@ public sealed class TreeEngineTests : IDisposable
 
         TreeOutput output = await caller.CheckAsync(() => new TreeEngine(core.FilePath).InstrumentAsync(What(filter), [3, 4], Token));
 
-        FakeCall call = Assert.Single(core.Calls);
-        Assert.Equal(
-            ["instrument", "--language", "c", "--root", _root, "--out", Path.Combine(_root, "out"), "--source", "a.c", "--source", "b.c", "--mutate", "src/**", "--mutate", "!old/**", "--exclude-mutator", "rel.*", "--skip", "3,4"],
-            call.Arguments);
-        Assert.Equal(_root, call.Directory);
-        Assert.Equal(["no"], output.Errors);
-        Assert.Equal(["hm", "so"], output.Warnings);
-        Assert.Equal(new PlacedMutant(7, 1..2, 3..4, 5..6), Assert.Single(output.Placed["a.c"]));
-        Mutant mutant = Assert.Single(output.Mutants);
-        Assert.Equal((7, "arith.plus-to-minus", "+ to -", "a.c", "a + b", "a - b", true), (mutant.Id, mutant.MutatorId, mutant.Description, mutant.FilePath, mutant.OriginalText, mutant.ReplacementText, mutant.RunsOncePerProcess));
-        Assert.Equal(new SourceLocation(1, 2, 3, 4, 5, 6), mutant.Location);
+        FakeCall call = core.Calls.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => call.Arguments.ShouldBe(["instrument", "--language", "c", "--root", _root, "--out", Path.Combine(_root, "out"), "--source", "a.c", "--source", "b.c", "--mutate", "src/**", "--mutate", "!old/**", "--exclude-mutator", "rel.*", "--skip", "3,4"]),
+            () => call.Directory.ShouldBe(_root),
+            () => output.Errors.ShouldBe(["no"]),
+            () => output.Warnings.ShouldBe(["hm", "so"]),
+            () => output.Placed["a.c"].ShouldHaveSingleItem().ShouldBe(new PlacedMutant(7, 1..2, 3..4, 5..6)));
+        Mutant mutant = output.Mutants.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => (mutant.Id, mutant.MutatorId, mutant.Description, mutant.FilePath, mutant.OriginalText, mutant.ReplacementText, mutant.RunsOncePerProcess).ShouldBe((7, "arith.plus-to-minus", "+ to -", "a.c", "a + b", "a - b", true)),
+            () => mutant.Location.ShouldBe(new SourceLocation(1, 2, 3, 4, 5, 6)));
     }
 
     [Fact]
@@ -94,7 +92,7 @@ public sealed class TreeEngineTests : IDisposable
         using var core = new FakeCommand(new FakeAnswer { Error = " bad syntax \n", ExitCode = 2 });
         var engine = new TreeEngine(core.FilePath);
 
-        Assert.Equal("mutate-tree-core failed: bad syntax", (await Assert.ThrowsAsync<InvalidOperationException>(() => engine.InstrumentAsync(What(), [], Token))).Message);
-        await Assert.ThrowsAsync<ArgumentNullException>("what", () => engine.InstrumentAsync(null!, [], Token));
+        (await Should.ThrowAsync<InvalidOperationException>(() => engine.InstrumentAsync(What(), [], Token))).Message.ShouldBe("mutate-tree-core failed: bad syntax");
+        (await Should.ThrowAsync<ArgumentNullException>(() => engine.InstrumentAsync(null!, [], Token))).ParamName.ShouldBe("what");
     }
 }

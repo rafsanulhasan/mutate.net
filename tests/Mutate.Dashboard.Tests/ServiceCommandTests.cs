@@ -158,7 +158,7 @@ public sealed class ServiceCommandTests : IDisposable
     {
         var manager = new FakeManager(_root) { State = (ServiceState)state };
 
-        Assert.Equal(expected, ServiceCommand.Run(["status"], manager.Mock, allowed: false, null, TextWriter.Null, TextWriter.Null));
+        ServiceCommand.Run(["status"], manager.Mock, allowed: false, null, TextWriter.Null, TextWriter.Null).ShouldBe(expected);
     }
 
     [Fact]
@@ -166,9 +166,10 @@ public sealed class ServiceCommandTests : IDisposable
     {
         var manager = new FakeManager(_root);
 
-        Assert.Equal(1, ServiceCommand.Run(["install"], manager.Mock, allowed: false, "/opt/mutate-dashboard", TextWriter.Null, TextWriter.Null));
-        Assert.Equal(1, ServiceCommand.Run(["install"], manager.Mock, allowed: true, null, TextWriter.Null, TextWriter.Null));
-        Assert.Empty(manager.Calls);
+        Assert.Multiple(
+            () => ServiceCommand.Run(["install"], manager.Mock, allowed: false, "/opt/mutate-dashboard", TextWriter.Null, TextWriter.Null).ShouldBe(1),
+            () => ServiceCommand.Run(["install"], manager.Mock, allowed: true, null, TextWriter.Null, TextWriter.Null).ShouldBe(1),
+            () => manager.Calls.ShouldBeEmpty());
     }
 
     [Theory]
@@ -192,18 +193,19 @@ public sealed class ServiceCommandTests : IDisposable
         var runner = new FakeRunner();
         var manager = new SystemdServiceManager(runner.Mock, _root);
         ServiceSettings.Write(manager.Paths, null);
-        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
+        manager.GetState().ShouldBe(ServiceState.NotInstalled);
 
         manager.Install("/opt/my 100% tools/mutate-dashboard");
 
         string unit = File.ReadAllText(Path.Combine(_root, "etc/systemd/system/mutate-dashboard.service"));
-        Assert.Contains($"ExecStart=\"/opt/my 100%% tools/mutate-dashboard\" --settings \"{manager.Paths.SettingsFile.Replace("\\", "\\\\", StringComparison.Ordinal)}\"", unit, StringComparison.Ordinal);
-        Assert.Contains("User=mutate-dashboard", unit, StringComparison.Ordinal);
-        Assert.Equal(["systemctl daemon-reload", "systemctl enable --quiet mutate-dashboard.service"], runner.Calls[^2..]);
-        Assert.Equal(ServiceState.Running, manager.GetState());
+        Assert.Multiple(
+            () => unit.ShouldContain($"ExecStart=\"/opt/my 100%% tools/mutate-dashboard\" --settings \"{manager.Paths.SettingsFile.Replace("\\", "\\\\", StringComparison.Ordinal)}\"", Case.Sensitive),
+            () => unit.ShouldContain("User=mutate-dashboard", Case.Sensitive),
+            () => runner.Calls[^2..].ShouldBe(["systemctl daemon-reload", "systemctl enable --quiet mutate-dashboard.service"]),
+            () => manager.GetState().ShouldBe(ServiceState.Running));
 
         manager.Uninstall();
-        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
+        manager.GetState().ShouldBe(ServiceState.NotInstalled);
     }
 
     [Fact]
@@ -219,12 +221,14 @@ public sealed class ServiceCommandTests : IDisposable
         using var reader = System.Xml.XmlReader.Create(Path.Combine(_root, "Library/LaunchDaemons/net.mutate.dashboard.plist"),
             new System.Xml.XmlReaderSettings { DtdProcessing = System.Xml.DtdProcessing.Ignore });
         XElement plist = XDocument.Load(reader).Root!;
-        Assert.Equal(["/opt/R&D/mutate-dashboard", "--settings", manager.Paths.SettingsFile], plist.Descendants("array").Single().Elements().Select(e => e.Value));
-        Assert.Equal(ServiceState.Running, manager.GetState());
+        Assert.Multiple(
+            () => plist.Descendants("array").Single().Elements().Select(e => e.Value).ShouldBe(["/opt/R&D/mutate-dashboard", "--settings", manager.Paths.SettingsFile]),
+            () => manager.GetState().ShouldBe(ServiceState.Running));
 
         manager.Start();
-        Assert.Equal("launchctl bootout system/net.mutate.dashboard", runner.Calls[^2]);
-        Assert.StartsWith("launchctl bootstrap system ", runner.Calls[^1], StringComparison.Ordinal);
+        Assert.Multiple(
+            () => runner.Calls[^2].ShouldBe("launchctl bootout system/net.mutate.dashboard"),
+            () => runner.Calls[^1].ShouldStartWith("launchctl bootstrap system ", Case.Sensitive));
     }
 
     [Fact]
@@ -233,16 +237,16 @@ public sealed class ServiceCommandTests : IDisposable
         var runner = new FakeRunner { Answers = { ["sc.exe query mutate-dashboard"] = (1060, "") } };
         var manager = new WindowsServiceManager(runner.Mock, NoEvents, _root);
         string program = Path.Combine(_root, "Program Files", "mutate-dashboard.exe");
-        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
+        manager.GetState().ShouldBe(ServiceState.NotInstalled);
 
         manager.Install(program);
 
-        Assert.Contains($"sc.exe create mutate-dashboard binPath= \"{program}\" --settings \"{manager.Paths.SettingsFile}\" obj= NT SERVICE\\mutate-dashboard start= delayed-auto DisplayName= mutate.net dashboard", runner.Calls);
+        runner.Calls.ShouldContain($"sc.exe create mutate-dashboard binPath= \"{program}\" --settings \"{manager.Paths.SettingsFile}\" obj= NT SERVICE\\mutate-dashboard start= delayed-auto DisplayName= mutate.net dashboard");
 
         runner.Answers["sc.exe query mutate-dashboard"] = (0, Query(4, "RUNNING"));
-        Assert.Equal(ServiceState.Running, manager.GetState());
+        manager.GetState().ShouldBe(ServiceState.Running);
         manager.Install(program);
-        Assert.Contains(runner.Calls, c => c.StartsWith("sc.exe config mutate-dashboard ", StringComparison.Ordinal));
+        runner.Calls.ShouldContain(c => c.StartsWith("sc.exe config mutate-dashboard ", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -251,8 +255,9 @@ public sealed class ServiceCommandTests : IDisposable
         var runner = new FakeRunner { Answers = { ["sc.exe query mutate-dashboard"] = (0, Query(1, "STOPPED")) } };
         var manager = new WindowsServiceManager(runner.Mock, NoEvents, _root) { Sleep = _ => { } };
 
-        Assert.Contains("did not start", Assert.Throws<ServiceException>(manager.Start).Message, StringComparison.Ordinal);
-        Assert.Equal(["sc.exe start mutate-dashboard", "sc.exe query mutate-dashboard"], runner.Calls);
+        Assert.Multiple(
+            () => Should.Throw<ServiceException>(manager.Start).Message.ShouldContain("did not start", Case.Sensitive),
+            () => runner.Calls.ShouldBe(["sc.exe start mutate-dashboard", "sc.exe query mutate-dashboard"]));
         manager.Stop();
     }
 
@@ -263,7 +268,7 @@ public sealed class ServiceCommandTests : IDisposable
         var runner = new FakeRunner { Query = () => (0, Query(states.Dequeue(), "STATE")) };
         var manager = new WindowsServiceManager(runner.Mock, NoEvents, _root) { Sleep = _ => { }, SettleTime = TimeSpan.FromMinutes(1) };
 
-        Assert.Contains("did not start", Assert.Throws<ServiceException>(manager.Start).Message, StringComparison.Ordinal);
+        Should.Throw<ServiceException>(manager.Start).Message.ShouldContain("did not start", Case.Sensitive);
     }
 
     [Fact]
@@ -291,15 +296,16 @@ public sealed class ServiceCommandTests : IDisposable
             }
             """;
         File.WriteAllText(paths.SettingsFile, edited);
-        Assert.Null(ServiceSettings.Write(paths, null));
-        Assert.Equal(edited, File.ReadAllText(paths.SettingsFile));
-        Assert.Equal("http://b", ServiceSettings.ReadUrls(paths));
+        Assert.Multiple(
+            () => ServiceSettings.Write(paths, null).ShouldBeNull(),
+            () => File.ReadAllText(paths.SettingsFile).ShouldBe(edited),
+            () => ServiceSettings.ReadUrls(paths).ShouldBe("http://b"));
 
         File.WriteAllText(paths.SettingsFile, "{}");
-        Assert.Null(ServiceSettings.ReadUrls(paths));
+        ServiceSettings.ReadUrls(paths).ShouldBeNull();
 
         File.WriteAllText(paths.SettingsFile, "[]");
-        Assert.Equal($"{paths.SettingsFile} is not a JSON object.", Assert.Throws<System.Text.Json.JsonException>(() => ServiceSettings.ReadUrls(paths)).Message);
+        Should.Throw<System.Text.Json.JsonException>(() => ServiceSettings.ReadUrls(paths)).Message.ShouldBe($"{paths.SettingsFile} is not a JSON object.");
     }
 
     [Fact]
@@ -357,12 +363,12 @@ public sealed class ServiceCommandTests : IDisposable
     {
         using var error = new StringWriter();
 
-        Assert.Equal(1, ServiceCommand.Run(["stop"], new FakeManager(_root).Mock, allowed: false, "/opt/mutate-dashboard", TextWriter.Null, error));
-        Assert.Equal(1, ServiceCommand.Run(["install"], new FakeManager(_root).Mock, allowed: true, null, TextWriter.Null, error));
-
-        Assert.Equal(Text(
-            "'service stop' needs administrator rights: use an elevated terminal on Windows, or sudo. Add --user to do it for your own account, without them.",
-            "Install the service from the published mutate-dashboard program, not through 'dotnet run' or 'dotnet mutate-dashboard.dll'."), error.ToString());
+        Assert.Multiple(
+            () => ServiceCommand.Run(["stop"], new FakeManager(_root).Mock, allowed: false, "/opt/mutate-dashboard", TextWriter.Null, error).ShouldBe(1),
+            () => ServiceCommand.Run(["install"], new FakeManager(_root).Mock, allowed: true, null, TextWriter.Null, error).ShouldBe(1),
+            () => error.ToString().ShouldBe(Text(
+                "'service stop' needs administrator rights: use an elevated terminal on Windows, or sudo. Add --user to do it for your own account, without them.",
+                "Install the service from the published mutate-dashboard program, not through 'dotnet run' or 'dotnet mutate-dashboard.dll'.")));
     }
 
     [Theory]

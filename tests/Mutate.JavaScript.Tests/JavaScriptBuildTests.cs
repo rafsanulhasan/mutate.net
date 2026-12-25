@@ -183,5 +183,5 @@ public sealed class JavaScriptBuildTests : IDisposable
 
     [Fact]
     public async Task A_build_does_not_come_back_to_the_callers_context() =>
-        Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors);
+        (await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors.ShouldBeEmpty();
 }
