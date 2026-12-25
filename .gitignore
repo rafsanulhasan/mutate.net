@@ -17,6 +17,8 @@ x86/
 [Ww][Ii][Nn]32/
 [Aa][Rr][Mm]/
 [Aa][Rr][Mm]64/
+# Assembly sources, not build output.
+!tests/fixtures/assembly-calculator/src/*/
 bld/
 [Bb]in/
 [Oo]bj/
