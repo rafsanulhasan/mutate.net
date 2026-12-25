@@ -30,6 +30,9 @@ public sealed class PhpTestRunnerOptions
 
     /// <summary>The limit for the coverage pass and for the start of a worker.</summary>
     public TimeSpan StartTimeout { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>How much longer than a run's time limit a worker gets: it stops its fork at the limit itself, so this is for a worker that hangs.</summary>
+    internal TimeSpan Grace { get; init; } = TimeSpan.FromSeconds(10);
 }
 
 /// <summary>
@@ -66,6 +69,7 @@ public sealed class PhpTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         string result = Path.Combine(_options.RuntimeDirectory, "coverage.json");
         string hits = Path.Combine(_options.RuntimeDirectory, "hits");
         File.Delete(result);
@@ -78,7 +82,7 @@ public sealed class PhpTestRunner : ITestRunner
         Dictionary<string, string?> environment = ProcessEnvironment();
         environment["MUTATE_COVERAGE_DIR"] = hits;
         environment["MUTATE_MAIN"] = "1";
-        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PhpPath, [_script, "coverage", result], _options.SandboxDirectory, environment, _options.StartTimeout, cancellationToken).ConfigureAwait(false);
+        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PhpPath, [_script, "coverage", result], _options.SandboxDirectory, environment, _options.StartTimeout, cancellationToken);
         if (!File.Exists(result))
         {
             throw new TreeRunFailedException(run.TimedOut
@@ -86,25 +90,20 @@ public sealed class PhpTestRunner : ITestRunner
                 : $"PHPUnit could not run the tests (exit code {run.ExitCode}): {TreeBuild.Tail(run.Output + run.Error)}");
         }
 
-        using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(result, cancellationToken).ConfigureAwait(false));
+        using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(result, cancellationToken));
         JsonElement root = document.RootElement;
         _strict = root.GetProperty("exit").GetInt32() == 0;
-        await File.WriteAllTextAsync(_classes, root.GetProperty("loaded").GetRawText(), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(_classes, root.GetProperty("loaded").GetRawText(), cancellationToken);
         Dictionary<string, Dictionary<int, int>> ofClass = Properties(root.GetProperty("classes")).ToDictionary(c => c.Name, c => Counts(c.Value), StringComparer.Ordinal);
-        var fingerprints = new Dictionary<string, string?>(StringComparer.Ordinal);
+        JsonProperty[] found = Properties(root.GetProperty("tests"));
+        Dictionary<string, string?> fingerprints = found.Select(FileOf).Distinct(StringComparer.Ordinal).ToDictionary(f => f, Fingerprint, StringComparer.Ordinal);
         var tests = new List<TestCoverage>();
-        foreach (JsonProperty test in Properties(root.GetProperty("tests")))
+        foreach (JsonProperty test in found)
         {
             _needs[test.Name] = [.. test.Value.GetProperty("needs").EnumerateArray().Select(n => n.GetString()!)];
             if (_options.TestFilter is { } filter && !filter.Matches(InfoOf(test)))
             {
                 continue;
-            }
-
-            string file = test.Value.GetProperty("file").GetString()!;
-            if (!fingerprints.TryGetValue(file, out string? fingerprint))
-            {
-                fingerprints[file] = fingerprint = Fingerprint(file);
             }
 
             // What setUpBeforeClass reached counts for every test of the class: each run of one of them runs it again.
@@ -120,8 +119,8 @@ public sealed class PhpTestRunner : ITestRunner
                 test.Value.GetProperty("passed").GetBoolean(),
                 TimeSpan.FromSeconds(test.Value.GetProperty("duration").GetDouble()),
                 [.. counts.Keys],
-                fingerprint,
-                file,
+                fingerprints[FileOf(test)],
+                FileOf(test),
                 [.. counts.Values]));
         }
 
@@ -133,8 +132,10 @@ public sealed class PhpTestRunner : ITestRunner
         _testCount = _needs.Count;
         Dictionary<int, int> statics = Counts(root.GetProperty("static"));
         _static.UnionWith(statics.Keys);
-        TimeSpan overhead = await ChooseAsync(tests, cancellationToken).ConfigureAwait(false);
+        TimeSpan overhead = await ChooseAsync(tests, cancellationToken);
         return new CoverageResult(tests, [.. statics.Keys], [.. statics.Values]) { RunOverhead = overhead };
+
+        static string FileOf(JsonProperty test) => test.Value.GetProperty("file").GetString()!;
     }
 
     /// <summary>What a test filter sees of a test.</summary>
@@ -162,24 +163,25 @@ public sealed class PhpTestRunner : ITestRunner
         if (!_options.NoFork)
         {
             ProcessResult can = await ProcessRunner.RunAsync(
-                _options.Engine.PhpPath, ["-r", "exit(function_exists('pcntl_fork') && function_exists('posix_setsid') ? 0 : 3);"], _options.SandboxDirectory, ProcessEnvironment(), TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
+                _options.Engine.PhpPath, ["-r", "exit(function_exists('pcntl_fork') && function_exists('posix_setsid') ? 0 : 3);"], _options.SandboxDirectory, ProcessEnvironment(), TimeSpan.FromMinutes(1), cancellationToken);
             if (can.ExitCode == 0)
             {
                 Forks = true;
-                MutantRunResult forked = await RunMutantAsync(0, [probe.TestId], TimeSpan.FromMinutes(1), freshHost: false, cancellationToken).ConfigureAwait(false);
+                MutantRunResult forked = await ProbeAsync();
                 if (forked.Status == MutantStatus.Survived)
                 {
-                    return Beyond(forked, probe);
+                    return Beyond(forked);
                 }
 
                 Forks = false;
             }
         }
 
-        MutantRunResult alone = await RunMutantAsync(0, [probe.TestId], TimeSpan.FromMinutes(1), freshHost: true, cancellationToken).ConfigureAwait(false);
-        return Beyond(alone, probe);
+        return Beyond(await ProbeAsync());
 
-        static TimeSpan Beyond(MutantRunResult run, TestCoverage probe) => run.Duration > probe.Duration ? run.Duration - probe.Duration : TimeSpan.Zero;
+        Task<MutantRunResult> ProbeAsync() => RunMutantAsync(0, [probe.TestId], TimeSpan.FromMinutes(1), freshHost: false, cancellationToken);
+
+        TimeSpan Beyond(MutantRunResult run) => TimeSpan.FromTicks(Math.Max(0, (run.Duration - probe.Duration).Ticks));
     }
 
     /// <inheritdoc />
@@ -190,6 +192,7 @@ public sealed class PhpTestRunner : ITestRunner
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
         if (testIds.Count == 0)
         {
             return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
@@ -206,8 +209,8 @@ public sealed class PhpTestRunner : ITestRunner
         });
         long start = Stopwatch.GetTimestamp();
         string? answer = freshHost || !Forks || _static.Contains(mutantId)
-            ? await RunAloneAsync(request, timeout, cancellationToken).ConfigureAwait(false)
-            : await RunForkedAsync(request, timeout, cancellationToken).ConfigureAwait(false);
+            ? await RunAloneAsync(request, timeout, cancellationToken)
+            : await RunForkedAsync(request, timeout, cancellationToken);
         TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
         if (answer is null)
         {
@@ -238,7 +241,7 @@ public sealed class PhpTestRunner : ITestRunner
             }
         }
 
-        return all.Count == testIds.Count ? testIds : [.. all];
+        return [.. all];
     }
 
     private const string TimedOut = """{"status":"timeout"}""";
@@ -250,9 +253,9 @@ public sealed class PhpTestRunner : ITestRunner
         File.Delete(output);
         try
         {
-            await File.WriteAllTextAsync(input, request, cancellationToken).ConfigureAwait(false);
-            ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PhpPath, [_script, "once", input, output], _options.SandboxDirectory, ProcessEnvironment(), timeout, cancellationToken).ConfigureAwait(false);
-            return File.Exists(output) ? await File.ReadAllTextAsync(output, cancellationToken).ConfigureAwait(false) : run.TimedOut ? TimedOut : null;
+            await File.WriteAllTextAsync(input, request, cancellationToken);
+            ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PhpPath, [_script, "once", input, output], _options.SandboxDirectory, ProcessEnvironment(), timeout, cancellationToken);
+            return File.Exists(output) ? await File.ReadAllTextAsync(output, cancellationToken) : run.TimedOut ? TimedOut : null;
         }
         finally
         {
@@ -263,14 +266,13 @@ public sealed class PhpTestRunner : ITestRunner
 
     private async Task<string?> RunForkedAsync(string request, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        TestWorker worker = _idle.TryTake(out TestWorker? idle) ? idle : await StartWorkerAsync(cancellationToken).ConfigureAwait(false);
+        TestWorker worker = _idle.TryTake(out TestWorker? idle) ? idle : await StartWorkerAsync(cancellationToken);
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        // The worker stops its fork at the time limit itself; this is for a worker that hangs.
-        limit.CancelAfter(timeout + TimeSpan.FromSeconds(10));
+        limit.CancelAfter(timeout + _options.Grace);
         string? answer = null;
         try
         {
-            answer = await worker.SendAsync(request, limit.Token).ConfigureAwait(false) ? await worker.ReadAsync(limit.Token).ConfigureAwait(false) : null;
+            answer = await worker.SendAsync(request, limit.Token) ? await worker.ReadAsync(limit.Token) : null;
             return answer;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -281,7 +283,7 @@ public sealed class PhpTestRunner : ITestRunner
         {
             if (answer is null)
             {
-                await worker.StopAsync().ConfigureAwait(false);
+                await worker.StopAsync();
             }
             else
             {
@@ -301,7 +303,7 @@ public sealed class PhpTestRunner : ITestRunner
         string? ready = null;
         try
         {
-            ready = await worker.ReadAsync(limit.Token).ConfigureAwait(false);
+            ready = await worker.ReadAsync(limit.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -310,7 +312,7 @@ public sealed class PhpTestRunner : ITestRunner
 
         if (ready is null)
         {
-            await worker.StopAsync().ConfigureAwait(false);
+            await worker.StopAsync();
             throw new TreeRunFailedException($"A PHPUnit worker did not start: {TreeBuild.Tail(worker.Log)}");
         }
 

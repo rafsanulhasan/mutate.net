@@ -25,32 +25,32 @@ internal sealed class GitClient(IReadOnlyList<GitCredential> credentials, string
     {
         Directory.CreateDirectory(folder);
         string[] wanted = branch.Length == 0 ? ["HEAD"] : [$"refs/heads/{branch}", $"refs/tags/{branch}"];
-        string listed = await GitAsync(folder, LookLimit, cancellationToken, ["ls-remote", "--symref", "--", address, .. wanted]).ConfigureAwait(false);
+        string listed = await GitAsync(folder, LookLimit, cancellationToken, ["ls-remote", "--symref", "--", address, .. wanted]);
         (string commit, string reference, string version) = Newest(listed, branch)
             ?? throw new ProjectException(branch.Length == 0 ? "The repository has no commits." : $"The repository has no branch or tag '{branch}'.");
 
         // A copy has the hash of its repository, SHA-1 or SHA-256, for good. A repository moved to the other needs a new one.
         string format = commit.Length == 64 ? "sha256" : "sha1";
         string own = Path.Combine(folder, ".git");
-        if (Directory.Exists(own) && (await RunAsync(folder, LookLimit, cancellationToken, "rev-parse", "--show-object-format").ConfigureAwait(false)).Output.Trim() != format)
+        if (Directory.Exists(own) && (await RunAsync(folder, LookLimit, cancellationToken, "rev-parse", "--show-object-format")).Output.Trim() != format)
         {
             ProjectWorker.DeleteFolder(own);
         }
 
         if (!Directory.Exists(own))
         {
-            await GitAsync(folder, LookLimit, cancellationToken, "init", "--quiet", "--template=", "--object-format=" + format).ConfigureAwait(false);
+            await GitAsync(folder, LookLimit, cancellationToken, "init", "--quiet", "--template=", "--object-format=" + format);
         }
-        else if (await HeadAsync(folder, cancellationToken).ConfigureAwait(false) == commit)
+        else if (await HeadAsync(folder, cancellationToken) == commit)
         {
             return new Checkout(commit, version);
         }
 
-        await GitAsync(folder, s_fetchLimit, cancellationToken, "fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", address, reference).ConfigureAwait(false);
-        await GitAsync(folder, s_fetchLimit, cancellationToken, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD").ConfigureAwait(false);
+        await GitAsync(folder, s_fetchLimit, cancellationToken, "fetch", "--quiet", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", address, reference);
+        await GitAsync(folder, s_fetchLimit, cancellationToken, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD");
         // Not the ignored files: what a run built stays, so that the next one builds less.
-        await GitAsync(folder, s_fetchLimit, cancellationToken, "clean", "--quiet", "-ffd").ConfigureAwait(false);
-        return new Checkout((await HeadAsync(folder, cancellationToken).ConfigureAwait(false))!, version);
+        await GitAsync(folder, s_fetchLimit, cancellationToken, "clean", "--quiet", "-ffd");
+        return new Checkout((await HeadAsync(folder, cancellationToken))!, version);
     }
 
     // Lines are "ref: refs/heads/main<tab>HEAD" and "<commit><tab><ref>". A branch wins over a tag of the same name.
@@ -76,13 +76,13 @@ internal sealed class GitClient(IReadOnlyList<GitCredential> credentials, string
 
     private async Task<string?> HeadAsync(string folder, CancellationToken cancellationToken)
     {
-        ProcessResult result = await RunAsync(folder, LookLimit, cancellationToken, "rev-parse", "--verify", "--quiet", "HEAD").ConfigureAwait(false);
+        ProcessResult result = await RunAsync(folder, LookLimit, cancellationToken, "rev-parse", "--verify", "--quiet", "HEAD");
         return result.ExitCode == 0 ? result.Output.Trim() : null;
     }
 
     private async Task<string> GitAsync(string folder, TimeSpan limit, CancellationToken cancellationToken, params string[] arguments)
     {
-        ProcessResult result = await RunAsync(folder, limit, cancellationToken, arguments).ConfigureAwait(false);
+        ProcessResult result = await RunAsync(folder, limit, cancellationToken, arguments);
         return result.TimedOut ? throw new ProjectException($"git {arguments[0]} took longer than {limit.TotalMinutes} minutes.")
             : result.ExitCode == 0 ? result.Output
             : throw new ProjectException($"git {arguments[0]} failed: {Shorten(result.Error.Trim())}{(NeedsSignIn(result.Error) ? "\nThere is no such repository, or it is private. For a private one, put a token in the dashboard's settings, under Projects:GitCredentials." : "")}");
@@ -92,7 +92,7 @@ internal sealed class GitClient(IReadOnlyList<GitCredential> credentials, string
     {
         try
         {
-            return await ProcessRunner.RunAsync(command, arguments, folder, Variables(), limit, cancellationToken).ConfigureAwait(false);
+            return await ProcessRunner.RunAsync(command, arguments, folder, Variables(), limit, cancellationToken);
         }
         catch (InvalidOperationException)
         {

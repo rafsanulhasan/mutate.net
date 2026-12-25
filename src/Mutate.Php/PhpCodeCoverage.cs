@@ -27,23 +27,24 @@ public static class PhpCodeCoverage
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(filter);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(PhpLanguageModule.IsProject(project) ? project : Path.Combine(project, PhpLanguageModule.ProjectFileName));
         string root = Path.GetDirectoryName(manifest)!;
         ProcessResult asked = await ProcessRunner.RunAsync(
-            engine.PhpPath, ["-r", "echo extension_loaded('xdebug') && version_compare(phpversion('xdebug'), '3.0', '>=') ? 'xdebug' : (extension_loaded('pcov') ? 'pcov' : '');"], root, null, null, cancellationToken).ConfigureAwait(false);
+            engine.PhpPath, ["-r", "echo extension_loaded('xdebug') && version_compare(phpversion('xdebug'), '3.0', '>=') ? 'xdebug' : (extension_loaded('pcov') ? 'pcov' : '');"], root, null, null, cancellationToken);
         string driver = asked.Output.Trim();
         if (driver is not ("xdebug" or "pcov"))
         {
             return CodeCoverage.NotMeasured(NoDriver);
         }
 
-        var composer = ComposerProject.Read(await File.ReadAllTextAsync(manifest, cancellationToken).ConfigureAwait(false));
+        var composer = ComposerProject.Read(await File.ReadAllTextAsync(manifest, cancellationToken));
         IReadOnlyList<string> sources = composer.Sources(root);
         Task<IReadOnlyList<string>> files = engine.Core.FilesAsync("php", root, sources, filter, cancellationToken);
         string copy = Path.Combine(work, "src");
         string runtime = Path.Combine(work, "runtime");
         TreeBuild.Copy(root, copy, Path.GetFullPath(work), PhpLanguageModule.NotCopied);
-        await PhpLanguageModule.WriteRuntimeAsync(runtime, cancellationToken).ConfigureAwait(false);
+        await PhpLanguageModule.WriteRuntimeAsync(runtime, cancellationToken);
         string script = Path.Combine(runtime, "mutate_phpunit.php");
         Dictionary<string, string?> environment = PhpEngine.ProcessEnvironment(runtime);
         environment["MUTATE_AUTOLOAD"] = composer.VendorDirectory + "/autoload.php";
@@ -54,17 +55,17 @@ public static class PhpCodeCoverage
             string list = Path.Combine(work, "tests.json");
             string hits = Path.Combine(work, "hits");
             Directory.CreateDirectory(hits);
-            ProcessResult listed = await RunAsync([], "coverage", list).ConfigureAwait(false);
-            using JsonDocument all = JsonDocument.Parse(await ReadAsync(list, listed).ConfigureAwait(false));
+            ProcessResult listed = await RunAsync([], "coverage", list);
+            using JsonDocument all = JsonDocument.Parse(await ReadAsync(list, listed));
             tests = [.. PhpTestRunner.Properties(all.RootElement.GetProperty("tests")).Where(t => testFilter.Matches(PhpTestRunner.InfoOf(t))).Select(t => t.Name)];
         }
 
         string request = Path.Combine(work, "request.json");
         string result = Path.Combine(work, "coverage.json");
-        await File.WriteAllTextAsync(request, JsonSerializer.Serialize(new { tests, sources, branches = driver == "xdebug" }), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(request, JsonSerializer.Serialize(new { tests, sources, branches = driver == "xdebug" }), cancellationToken);
         environment["XDEBUG_MODE"] = "coverage";
-        ProcessResult run = await RunAsync(driver == "pcov" ? ["-d", "pcov.enabled=1", "-d", "pcov.directory=" + copy] : ["-d", "pcov.enabled=0"], "measure", request, result).ConfigureAwait(false);
-        var coverage = CodeCoverage.Parse(await ReadAsync(result, run).ConfigureAwait(false), (await files.ConfigureAwait(false)).ToHashSet());
+        ProcessResult run = await RunAsync(driver == "pcov" ? ["-d", "pcov.enabled=1", "-d", "pcov.directory=" + copy] : ["-d", "pcov.enabled=0"], "measure", request, result);
+        var coverage = CodeCoverage.Parse(await ReadAsync(result, run), (await files).ToHashSet());
         if (driver == "pcov")
         {
             coverage.AddNote(NoBranches);
@@ -80,7 +81,7 @@ public static class PhpCodeCoverage
             null,
             cancellationToken);
         async Task<string> ReadAsync(string file, ProcessResult from) => File.Exists(file)
-            ? await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false)
+            ? await File.ReadAllTextAsync(file, cancellationToken)
             : throw new InvalidOperationException($"PHPUnit gave no coverage (exit code {from.ExitCode}): {TreeBuild.Tail(from.Output + from.Error)}");
     }
 }

@@ -124,10 +124,10 @@ internal static class TestSuggestions
                     return;
                 }
 
-                await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                await gate.WaitAsync(cancellationToken);
                 try
                 {
-                    string reply = await suggester.SuggestAsync(prompts[i], cancellationToken).ConfigureAwait(false);
+                    string reply = await suggester.SuggestAsync(prompts[i], cancellationToken);
                     results[i] = Parse(rows[i], reply, testFiles[i]);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -138,11 +138,11 @@ internal static class TestSuggestions
                 {
                     gate.Release();
                 }
-            })).ConfigureAwait(false);
+            }));
         }
 
         Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-        await File.WriteAllTextAsync(outputPath, Markdown(results, answering, dryRun, host.CurrentDirectory), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(outputPath, Markdown(results, answering, dryRun, host.CurrentDirectory), cancellationToken);
 
         int proposed = results.Count(r => r.Verdict == "test");
         int equivalent = results.Count(r => r.Verdict == "equivalent");

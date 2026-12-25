@@ -85,19 +85,13 @@ internal sealed class RxMutator : IMutator
             {
                 Add(Source(shared.Expression), ReactiveOperators.RemoveShare);
             }
-
-            return;
         }
 
         if (name == "SelectMany")
         {
-            if (isExtension && arguments.Count == 1)
-            {
-                InvocationExpressionSyntax select = InvocationExpression(access.WithName(IdentifierName("Select")), invocation.ArgumentList);
-                Add(InvocationExpression(MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, select.WithoutTrailingTrivia(), IdentifierName("Switch"))), ReactiveOperators.Flatten);
-            }
-
-            return;
+            // Where Select has no such overload, the type check leaves it out.
+            InvocationExpressionSyntax select = InvocationExpression(access.WithName(IdentifierName("Select")), invocation.ArgumentList);
+            Add(InvocationExpression(MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, select.WithoutTrailingTrivia(), IdentifierName("Switch"))), ReactiveOperators.Flatten);
         }
 
         foreach ((string to, MutatorDescriptor descriptor) in s_swapsByName[name])

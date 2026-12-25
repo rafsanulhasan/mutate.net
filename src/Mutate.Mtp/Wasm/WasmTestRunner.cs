@@ -39,14 +39,15 @@ public sealed class WasmTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         Directory.CreateDirectory(_options.WorkingDirectory);
         using (Stream script = typeof(WasmTestRunner).Assembly.GetManifestResourceStream(ScriptName)!)
         using (FileStream file = File.Create(_script))
         {
-            await script.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
+            await script.CopyToAsync(file, cancellationToken);
         }
 
-        (WasmOutcome? outcome, ProcessResult process) = await RunAsync(mutantId: 0, hitLimit: 0, coverage: true, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+        (WasmOutcome? outcome, ProcessResult process) = await RunAsync(mutantId: 0, hitLimit: 0, coverage: true, _options.CoverageTimeout, cancellationToken);
         string[] names = outcome is null ? [] : [.. outcome.Running.Concat(outcome.Failed).Distinct(StringComparer.Ordinal)];
         if (outcome is null || outcome.Crash is not null || names.Length == 0 || (outcome.ExitCode != 0 && outcome.Failed.Count == 0))
         {
@@ -116,6 +117,7 @@ public sealed class WasmTestRunner : ITestRunner
 
     private async Task<(WasmOutcome? Outcome, ProcessResult Process)> RunAsync(int mutantId, int hitLimit, bool coverage, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         string name = Interlocked.Increment(ref _runs).ToString(CultureInfo.InvariantCulture);
         string requestPath = Path.Combine(_options.WorkingDirectory, name + ".request.json");
         string outcomePath = Path.Combine(_options.WorkingDirectory, name + ".outcome.json");
@@ -137,13 +139,13 @@ public sealed class WasmTestRunner : ITestRunner
                 ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1",
             },
             new[] { _options.MutatedAssemblyPath }.OfType<string>().Concat(_options.MutatedAssemblyPaths).ToDictionary(p => Path.GetFileName(p), Path.GetFullPath, StringComparer.Ordinal));
-        await File.WriteAllTextAsync(requestPath, JsonSerializer.Serialize(request, WasmJsonContext.Default.WasmRequest), cancellationToken).ConfigureAwait(false);
-        ProcessResult process = await ProcessRunner.RunAsync(_node, [_script, requestPath, outcomePath], _options.WorkingDirectory, null, timeout, cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(requestPath, JsonSerializer.Serialize(request, WasmJsonContext.Default.WasmRequest), cancellationToken);
+        ProcessResult process = await ProcessRunner.RunAsync(_node, [_script, requestPath, outcomePath], _options.WorkingDirectory, null, timeout, cancellationToken);
         WasmOutcome? outcome = null;
         if (!process.TimedOut && File.Exists(outcomePath))
         {
             using FileStream stream = File.OpenRead(outcomePath);
-            outcome = await JsonSerializer.DeserializeAsync(stream, WasmJsonContext.Default.WasmOutcome, cancellationToken).ConfigureAwait(false);
+            outcome = await JsonSerializer.DeserializeAsync(stream, WasmJsonContext.Default.WasmOutcome, cancellationToken);
         }
 
         if (!_options.KeepWorkingDirectory)

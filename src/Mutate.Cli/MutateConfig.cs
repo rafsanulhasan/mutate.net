@@ -284,7 +284,7 @@ public sealed class MutateConfig
 
     /// <summary>Reads one config file, JSON or TOON, without the parts for single languages (<see cref="ConfigFiles"/> reads those).</summary>
     public static async Task<MutateConfig> ReadAsync(string path, CancellationToken cancellationToken) =>
-        (await ConfigFiles.ReadObjectAsync(path, cancellationToken).ConfigureAwait(false)).Deserialize(CliJsonContext.Default.MutateConfig)!;
+        (await ConfigFiles.ReadObjectAsync(path, cancellationToken)).Deserialize(CliJsonContext.Default.MutateConfig)!;
 
     /// <summary>Writes a config file, in TOON when its name ends in .toon. Empty lists are left out: they would replace those of a more general file.</summary>
     public async Task WriteAsync(string path, CancellationToken cancellationToken)
@@ -296,7 +296,7 @@ public sealed class MutateConfig
         }
 
         string text = ConfigFiles.IsToon(path) ? Toon.Encode(settings) + "\n" : settings.ToJsonString(CliJsonContext.Default.Options);
-        await File.WriteAllTextAsync(path, text, cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(path, text, cancellationToken);
     }
 }
 

@@ -316,6 +316,9 @@ public sealed class StrongMutantListTests
             public TItem Generic() => item;
             public (int A, string B) Tuple() => (_n, s);
             public object Anonymous() => new { A = 1 };
+            public object AnonymousArray() => new[] { new { A = 1 } };
+            public object AnonymousTuple() => (new { A = 1 }, 2);
+            public object AnonymousList() => System.Linq.Enumerable.ToList(new[] { new { A = 1 } });
             public object Boxed(object o) => o;
             public dynamic Dynamic() => dyn;
             public unsafe int* Pointer(int* p) => p;

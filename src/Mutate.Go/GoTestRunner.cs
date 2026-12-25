@@ -48,11 +48,12 @@ public sealed partial class GoTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         var work = new List<(int Binary, string Name, string File)>();
         for (int b = 0; b < _options.Binaries.Count; b++)
         {
             GoTestBinary binary = _options.Binaries[b];
-            ProcessResult list = await RunAsync(binary, ["-test.list", "."], null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+            ProcessResult list = await RunAsync(binary, ["-test.list", "."], null, null, _options.CoverageTimeout, cancellationToken);
             if (list.ExitCode != 0)
             {
                 throw new GoRunFailedException($"{binary.ImportPath}: could not list its tests: {(list.Error + list.Output).Trim()}");
@@ -77,13 +78,13 @@ public sealed partial class GoTestRunner : ITestRunner
         using var gate = new SemaphoreSlim(_options.Concurrency);
         Task<TestCoverage>[] runs = [.. work.Select(async w =>
         {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await gate.WaitAsync(cancellationToken);
             try
             {
                 GoTestBinary binary = _options.Binaries[w.Binary];
-                ProcessResult run = await RunAsync(binary, ["-test.run", $"^{w.Name}$", "-test.count", "1"], null, w.File, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+                ProcessResult run = await RunAsync(binary, ["-test.run", $"^{w.Name}$", "-test.count", "1"], null, w.File, _options.CoverageTimeout, cancellationToken);
                 Dictionary<int, long> hits = File.Exists(w.File)
-                    ? ReadCoverage(await File.ReadAllLinesAsync(w.File, cancellationToken).ConfigureAwait(false))
+                    ? ReadCoverage(await File.ReadAllLinesAsync(w.File, cancellationToken))
                     : [];
                 string id = $"{w.Binary}:{w.Name}";
                 return new TestCoverage(
@@ -100,7 +101,7 @@ public sealed partial class GoTestRunner : ITestRunner
                 gate.Release();
             }
         })];
-        TestCoverage[] tests = await Task.WhenAll(runs).ConfigureAwait(false);
+        TestCoverage[] tests = await Task.WhenAll(runs);
         foreach ((int binary, string name, _) in work)
         {
             _tests[$"{binary}:{name}"] = (binary, name);

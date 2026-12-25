@@ -240,10 +240,10 @@ public sealed class TreeBuildTests : IDisposable
             (skip, _) =>
             {
                 skips.Add(string.Join(',', skip));
-                return caller.Later(output);
+                return CallersContext.Unfinished(output);
             },
             _root,
-            (_, _) => caller.Later(++builds == 1 ? new CompileOutcome(false, [new SourceError("a.c", 2, 4, "bad")], "") : CompileOutcome.Success),
+            (_, _) => CallersContext.Unfinished(++builds == 1 ? new CompileOutcome(false, [new SourceError("a.c", 2, 4, "bad")], "") : CompileOutcome.Success),
             timings,
             TestContext.Current.CancellationToken));
 

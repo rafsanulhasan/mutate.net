@@ -46,10 +46,11 @@ public static class ProjectLoader
     public static async Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, ProjectLoadSession? session, FrameworkSelection selection, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(selection);
+        await OffContext.Leave();
         string fullPath = Path.GetFullPath(projectPath);
         string fingerprint = InputsCache.Fingerprint(fullPath, properties);
         string sourceSet = InputsCache.SourceSetHash(fullPath);
-        if (useCache && await InputsCache.TryReadAsync(fullPath, fingerprint, sourceSet, selection, cancellationToken).ConfigureAwait(false) is { } cached)
+        if (useCache && await InputsCache.TryReadAsync(fullPath, fingerprint, sourceSet, selection, cancellationToken) is { } cached)
         {
             CSharpCompilation rebuilt = InputsCache.Rebuild(cached, cancellationToken);
             var written = new HashSet<string>(cached.Sources, StringComparer.Ordinal);
@@ -62,7 +63,7 @@ public static class ProjectLoader
             };
         }
 
-        return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, session, selection, cancellationToken).ConfigureAwait(false);
+        return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, session, selection, cancellationToken);
     }
 
     /// <summary>Forgets the cached inputs of a project.</summary>
@@ -98,15 +99,15 @@ public static class ProjectLoader
         Project[] builds = BuildsOf(workspace.CurrentSolution, fullPath);
         if (builds.Length == 0)
         {
-            await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken);
             builds = BuildsOf(workspace.CurrentSolution, fullPath);
         }
 
         string[] frameworks = [.. builds.Select(FrameworkOf).OfType<string>()];
-        string? framework = frameworks.Length > 0 ? selection.Pick(builds[0].AssemblyName, frameworks) : null;
+        string? framework = selection.Pick(builds[0].AssemblyName, frameworks);
         Project project = builds[Array.FindIndex(builds, p => FrameworkOf(p) == framework)];
 
-        return await CompileAsync(project, fullPath, fingerprint, sourceSet, frameworks, framework, warnings, cancellationToken).ConfigureAwait(false);
+        return await CompileAsync(project, fullPath, fingerprint, sourceSet, frameworks, framework, warnings, cancellationToken);
     }
 
     /// <summary>With several target frameworks the workspace holds the project once for each, named "Shop(net11.0)".</summary>
@@ -129,20 +130,18 @@ public static class ProjectLoader
             throw new NotSupportedException($"{project.Name} is a {project.Language} project; only C# is supported.");
         }
 
-        var compilation = (CSharpCompilation)(await project.GetCompilationAsync(cancellationToken).ConfigureAwait(false))!;
+        var compilation = (CSharpCompilation)(await project.GetCompilationAsync(cancellationToken))!;
         try
         {
-            CompilationInputs inputs = await InputsCache.CaptureAsync(project, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false);
-            inputs.TargetFrameworks = [.. frameworks];
-            inputs.TargetFramework = framework;
-            await InputsCache.WriteAsync(fullPath, inputs, cancellationToken).ConfigureAwait(false);
+            CompilationInputs inputs = await InputsCache.CaptureAsync(project, fingerprint, sourceSet, frameworks, framework, cancellationToken);
+            await InputsCache.WriteAsync(fullPath, inputs, cancellationToken);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             warnings.Enqueue($"Could not save the project inputs cache: {exception.Message}");
         }
 
-        IEnumerable<SourceGeneratedDocument> generated = await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false);
+        IEnumerable<SourceGeneratedDocument> generated = await project.GetSourceGeneratedDocumentsAsync(cancellationToken);
         return new LoadedProject(
             NameOf(project),
             fullPath,

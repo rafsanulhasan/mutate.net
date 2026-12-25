@@ -74,12 +74,13 @@ public static partial class TreeBuild
         ArgumentNullException.ThrowIfNull(instrument);
         ArgumentNullException.ThrowIfNull(compile);
         ArgumentNullException.ThrowIfNull(timings);
+        await OffContext.Leave();
         var skipped = new Dictionary<int, string>();
         for (int build = 1; ; build++)
         {
             long start = Stopwatch.GetTimestamp();
             ResourceUse before = ResourceUse.Now();
-            TreeOutput output = await instrument(skipped.Keys, cancellationToken).ConfigureAwait(false);
+            TreeOutput output = await instrument(skipped.Keys, cancellationToken);
             timings.Add(build == 1 ? "analyze" : $"analyze {build}", Stopwatch.GetElapsedTime(start), ResourceUse.Now() - before);
             if (output.Errors.Count > 0)
             {
@@ -89,7 +90,7 @@ public static partial class TreeBuild
             CompileOutcome outcome;
             using (timings.Measure(build == 1 ? "compile" : $"compile {build}"))
             {
-                outcome = await compile(output, cancellationToken).ConfigureAwait(false);
+                outcome = await compile(output, cancellationToken);
             }
 
             if (outcome.Succeeded)

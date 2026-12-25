@@ -92,7 +92,7 @@ internal sealed class LiveRuns(TimeProvider time)
             return;
         }
 
-        await Task.Delay(Patience, time).ConfigureAwait(false);
+        await Task.Delay(Patience, time);
         Move(connection, LiveState.Waiting, LiveState.Lost);
     }
 

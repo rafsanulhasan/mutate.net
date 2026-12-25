@@ -43,11 +43,12 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <summary>Starts a process and waits until its test runner is ready.</summary>
     public static async Task<TestServerProcess> StartAsync(NodeEngine engine, string root, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         Process process = NodeEngine.StartProcess(engine.StartInfo(root, ["test", .. arguments]));
         var server = new TestServerProcess(process, root);
         try
         {
-            JsonElement ready = await server.ReadAnswerAsync(0, timeout, cancellationToken).ConfigureAwait(false);
+            JsonElement ready = await server.ReadAnswerAsync(0, timeout, cancellationToken);
             if (ready.TryGetProperty("error", out JsonElement error))
             {
                 throw new TestServerFailedException($"The test runner did not start: {error.GetString()}");
@@ -59,7 +60,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         }
         catch
         {
-            await server.DisposeAsync().ConfigureAwait(false);
+            await server.DisposeAsync();
             throw;
         }
     }
@@ -67,6 +68,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <summary>Sends a request (its <c>id</c> is added) and returns the answer.</summary>
     public async Task<JsonElement> SendAsync(Action<Utf8JsonWriter> writeFields, TimeSpan timeout, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         int id = ++_nextId;
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -79,14 +81,14 @@ internal sealed class TestServerProcess : IAsyncDisposable
 
         try
         {
-            await _process.StandardInput.WriteLineAsync(Encoding.UTF8.GetString(buffer.ToArray()).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await _process.StandardInput.WriteLineAsync(Encoding.UTF8.GetString(buffer.ToArray()).AsMemory(), cancellationToken);
         }
         catch (IOException)
         {
             // The process has ended: reading its answer says how.
         }
 
-        JsonElement answer = await ReadAnswerAsync(id, timeout, cancellationToken).ConfigureAwait(false);
+        JsonElement answer = await ReadAnswerAsync(id, timeout, cancellationToken);
         return answer.TryGetProperty("error", out JsonElement error)
             ? throw new TestServerFailedException($"mutate-js: {error.GetString()}")
             : answer;
@@ -98,7 +100,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         limit.CancelAfter(timeout);
         try
         {
-            while (await _process.StandardOutput.ReadLineAsync(limit.Token).ConfigureAwait(false) is { } line)
+            while (await _process.StandardOutput.ReadLineAsync(limit.Token) is { } line)
             {
                 if (line.StartsWith(Mark, StringComparison.Ordinal)
                     && JsonSerializer.Deserialize<JsonElement>(line[Mark.Length..]) is var answer
@@ -108,7 +110,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
                 }
             }
 
-            await _process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            await _process.WaitForExitAsync(limit.Token);
             throw new TestServerFailedException($"The test runner exited with code {_process.ExitCode} before answering. {_stderr}".Trim());
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -124,6 +126,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        await OffContext.Leave();
         // The runner disposes a process that failed at once, and every process at its end.
         if (Interlocked.Increment(ref _disposals) > 1)
         {
@@ -133,7 +136,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         using Process process = _process;
         try
         {
-            await process.StandardInput.WriteLineAsync("{\"id\":-1,\"cmd\":\"exit\"}").ConfigureAwait(false);
+            await process.StandardInput.WriteLineAsync("{\"id\":-1,\"cmd\":\"exit\"}");
         }
         catch (IOException)
         {
@@ -143,7 +146,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try
         {
-            await process.WaitForExitAsync(wait.Token).ConfigureAwait(false);
+            await process.WaitForExitAsync(wait.Token);
         }
         catch (OperationCanceledException)
         {

@@ -1,3 +1,4 @@
+using MutateNet.Core;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
@@ -88,7 +89,7 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
                     return;
                 }
 
-                await Task.Delay(interval, time, stoppingToken).ConfigureAwait(false);
+                await Task.Delay(interval, time, stoppingToken);
             }
         }
         catch (OperationCanceledException)
@@ -100,14 +101,14 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
     {
         try
         {
-            await foreach (string project in queue.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+            await foreach (string project in queue.ReadAllAsync(stoppingToken))
             {
                 try
                 {
                     if (projects.Get(project) is { } tracked)
                     {
                         _activity[project] = new Doing(activity);
-                        await work(tracked.Source, stoppingToken).ConfigureAwait(false);
+                        await work(tracked.Source, stoppingToken);
                     }
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -131,9 +132,9 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
         int found = 0;
         try
         {
-            Place place = await PrepareAsync(source, cancellationToken).ConfigureAwait(false);
+            Place place = await PrepareAsync(source, cancellationToken);
             commit = place.Commit;
-            (found, error) = await importer.ImportAllAsync(source.Project, place.Version, place.Root, place.Directory, cancellationToken).ConfigureAwait(false);
+            (found, error) = await importer.ImportAllAsync(source.Project, place.Version, place.Root, place.Directory, cancellationToken);
         }
         catch (Exception ex) when (ex is ProjectException or IOException or UnauthorizedAccessException)
         {
@@ -149,14 +150,14 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
         string? error;
         try
         {
-            Place place = await PrepareAsync(source, cancellationToken).ConfigureAwait(false);
+            Place place = await PrepareAsync(source, cancellationToken);
             LogRun(logger, source.Project, place.Version);
-            RunOutcome outcome = await runner.RunAsync(source, place.Version, place.Directory, Path.Combine(DataFolder(source), "output"), cancellationToken).ConfigureAwait(false);
+            RunOutcome outcome = await runner.RunAsync(source, place.Version, place.Directory, Path.Combine(DataFolder(source), "output"), cancellationToken);
             (log, error) = (outcome.Log, outcome.Error);
             if (outcome.Report is { } report)
             {
                 // It has uploaded the report itself, unless it could not reach the dashboard or is too old to know how.
-                await importer.ImportAsync(source.Project, place.Version, "", place.Root, report, cancellationToken).ConfigureAwait(false);
+                await importer.ImportAsync(source.Project, place.Version, "", place.Root, report, cancellationToken);
             }
         }
         catch (Exception ex) when (ex is ProjectException or IOException or UnauthorizedAccessException)
@@ -177,7 +178,7 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
         if (source.Kind == ProjectKind.Repository)
         {
             root = Path.Combine(DataFolder(source), "repository");
-            (commit, version) = await git.UpdateAsync(source.Location, source.Branch, root, cancellationToken).ConfigureAwait(false);
+            (commit, version) = await git.UpdateAsync(source.Location, source.Branch, root, cancellationToken);
         }
         else
         {

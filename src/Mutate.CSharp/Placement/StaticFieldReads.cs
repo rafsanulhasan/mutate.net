@@ -27,7 +27,7 @@ internal static class StaticFieldReads
     /// <summary>The field that a mutated node initializes, when it is private, static and read-only and the node runs with the initializer; otherwise null.</summary>
     public static VariableDeclaratorSyntax? InitializedField(SyntaxNode node)
     {
-        SyntaxNode? member = node.Ancestors().FirstOrDefault(a => a is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax);
+        SyntaxNode? member = node.Parent!.FirstAncestorOrSelf<SyntaxNode>(a => a is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax);
         return member is FieldDeclarationSyntax field
             && field.Modifiers.Any(SyntaxKind.StaticKeyword)
             && field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword)
@@ -62,12 +62,8 @@ internal static class StaticFieldReads
             model = compilation.GetSemanticModel(part.SyntaxTree);
             foreach (IdentifierNameSyntax name in part.GetSyntax(cancellationToken).DescendantNodes().OfType<IdentifierNameSyntax>())
             {
-                if (name.Identifier.ValueText != field.Name)
-                {
-                    continue;
-                }
-
-                if (!SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(name, cancellationToken).Symbol?.OriginalDefinition, field.OriginalDefinition))
+                if (name.Identifier.ValueText != field.Name
+                    || !SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(name, cancellationToken).Symbol?.OriginalDefinition, field.OriginalDefinition))
                 {
                     continue;
                 }
@@ -94,7 +90,7 @@ internal static class StaticFieldReads
         && read.Parent is not (RefExpressionSyntax or ArgumentSyntax { RefKindKeyword.RawKind: not 0 })
         && !read.Parent.IsKind(SyntaxKind.AddressOfExpression)
         && read.Ancestors().OfType<StatementSyntax>().FirstOrDefault() is not FixedStatementSyntax
-        && model.GetTypeInfo(read, cancellationToken).Type is { IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Dynamic or TypeKind.Error) };
+        && model.GetTypeInfo(read, cancellationToken).Type is { IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Dynamic) };
 
     /// <summary>True when running the initializer changes nothing else: all it calls is in the <c>System</c> namespaces. A lambda runs later, for the tests that read the field.</summary>
     private static bool OnlyMakesAValue(ExpressionSyntax initializer, SemanticModel model, CancellationToken cancellationToken)

@@ -1,3 +1,4 @@
+using MutateNet.Core;
 namespace MutateNet.Dashboard;
 
 /// <summary>What the pages read and ask for, straight from the database. The API for pages in a browser answers with it too.</summary>
@@ -10,23 +11,23 @@ internal sealed partial class ServerDashboardData(
 
     public async Task<HomeData> HomeAsync() => new(
         Info,
-        await reports.ListProjectsAsync(CancellationToken.None).ConfigureAwait(false),
+        await reports.ListProjectsAsync(CancellationToken.None),
         [.. projects.List().Select(Show)],
         live.List());
 
     public async Task<ProjectData> ProjectAsync(string project, string? version)
     {
-        IReadOnlyList<VersionSummary> versions = await reports.ListVersionsAsync(project, CancellationToken.None).ConfigureAwait(false);
+        IReadOnlyList<VersionSummary> versions = await reports.ListVersionsAsync(project, CancellationToken.None);
         string? selected = versions.Any(v => v.Version == version) ? version : versions.Count > 0 ? versions[0].Version : null;
         return new ProjectData(
             Info, versions, selected,
-            selected is null ? [] : await reports.GetHistoryAsync(project, selected, null, HistoryLimit, CancellationToken.None).ConfigureAwait(false),
+            selected is null ? [] : await reports.GetHistoryAsync(project, selected, null, HistoryLimit, CancellationToken.None),
             projects.Get(project) is { } added ? Show(added) : null,
             [.. live.List().Where(r => r.Run.Project == project)]);
     }
 
     public async Task<ReportData?> ReportAsync(string project, string version, string? module) =>
-        await queries.LatestAsync(project, version, module is { Length: > 0 } ? module : null, CancellationToken.None).ConfigureAwait(false) is { } latest
+        await queries.LatestAsync(project, version, module is { Length: > 0 } ? module : null, CancellationToken.None) is { } latest
             ? new ReportData(latest.UploadedAt, latest.Score.Score, latest.Modules)
             : null;
 

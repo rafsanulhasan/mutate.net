@@ -34,7 +34,7 @@ internal sealed class ReportImporter(IReportStore store, DashboardOptions option
             string module = Path.GetRelativePath(directory, folder).Replace('\\', '/');
             try
             {
-                await ImportAsync(project, version, module == "." ? "" : module, root, file, cancellationToken).ConfigureAwait(false);
+                await ImportAsync(project, version, module == "." ? "" : module, root, file, cancellationToken);
                 found++;
             }
             catch (ProjectException ex)
@@ -58,7 +58,7 @@ internal sealed class ReportImporter(IReportStore store, DashboardOptions option
                 throw new ProjectException($"it is larger than {options.MaxReportBytes} bytes.");
             }
 
-            report = ReportUploadDocument.Read(await File.ReadAllBytesAsync(file, cancellationToken).ConfigureAwait(false)).Report;
+            report = ReportUploadDocument.Read(await File.ReadAllBytesAsync(file, cancellationToken)).Report;
         }
         catch (JsonException ex)
         {
@@ -75,14 +75,14 @@ internal sealed class ReportImporter(IReportStore store, DashboardOptions option
             throw new ProjectException($"it ended at {report.EndedAt:u}, which is still to come.");
         }
 
-        IReadOnlyList<ScorePoint> latest = await store.GetHistoryAsync(project, version, module, 1, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<ScorePoint> latest = await store.GetHistoryAsync(project, version, module, 1, cancellationToken);
         if (latest.Count > 0 && latest[0].UploadedAt.ToUnixTimeMilliseconds() >= report.EndedAt.ToUnixTimeMilliseconds())
         {
             return false;
         }
 
         string json = System.Text.Encoding.UTF8.GetString(ReportUploadDocument.ToUtf8Bytes(report, Sources(report, root)));
-        await store.SaveAsync(new ReportUpload(project, version, module, report.EndedAt, report.Score, report.ToolVersion, json), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(new ReportUpload(project, version, module, report.EndedAt, report.Score, report.ToolVersion, json), cancellationToken);
         return true;
     }
 

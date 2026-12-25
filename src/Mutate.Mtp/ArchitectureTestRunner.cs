@@ -104,18 +104,19 @@ public sealed class ArchitectureTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         if (_variants.Count == 0)
         {
             return new CoverageResult([], []);
         }
 
-        Slot slot = await RentAsync(cancellationToken).ConfigureAwait(false);
+        Slot slot = await RentAsync(cancellationToken);
         try
         {
-            TestHost host = await StartHostAsync(slot, cancellationToken).ConfigureAwait(false);
-            await using (host.ConfigureAwait(false))
+            TestHost host = await StartHostAsync(slot, cancellationToken);
+            await using (host)
             {
-                IReadOnlyList<DiscoveredTest> discovered = await host.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+                IReadOnlyList<DiscoveredTest> discovered = await host.DiscoverAsync(cancellationToken);
                 slot.Ids = Keys(discovered);
                 _keys = slot.Ids.ToDictionary(p => p.Value, p => p.Key, StringComparer.Ordinal);
                 DiscoveredTest[] selected = [.. discovered
@@ -126,7 +127,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
                     return new CoverageResult([], []);
                 }
 
-                HostRunResult run = await host.RunAsync([.. selected.Select(t => t.Id)], stopAtFirstFailure: false, _options.BaselineTimeout, cancellationToken).ConfigureAwait(false);
+                HostRunResult run = await host.RunAsync([.. selected.Select(t => t.Id)], stopAtFirstFailure: false, _options.BaselineTimeout, cancellationToken);
                 Dictionary<string, TestResult> results = run.Tests.ToDictionary(t => t.Id, StringComparer.Ordinal);
                 int[] ids = [.. _variants.Keys.Order()];
                 return new CoverageResult([.. selected.Select(t =>
@@ -149,22 +150,23 @@ public sealed class ArchitectureTestRunner : ITestRunner
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
         IAssemblyVariants? variants = _variants.GetValueOrDefault(mutantId);
         if (variants is null && mutantId != 0)
         {
             return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
         }
 
-        Slot slot = await RentAsync(cancellationToken).ConfigureAwait(false);
+        Slot slot = await RentAsync(cancellationToken);
         try
         {
             if (variants is not null)
             {
                 (byte[] assembly, byte[]? symbols) = variants.Create(mutantId, Path.Combine(_outputDirectory, variants.AssemblyFileName));
-                await PutAsync(slot, variants.AssemblyFileName, assembly, symbols, cancellationToken).ConfigureAwait(false);
+                await PutAsync(slot, variants.AssemblyFileName, assembly, symbols, cancellationToken);
             }
 
-            return await RunAsync(slot, testIds, timeout, cancellationToken).ConfigureAwait(false);
+            return await RunAsync(slot, testIds, timeout, cancellationToken);
         }
         finally
         {
@@ -172,8 +174,8 @@ public sealed class ArchitectureTestRunner : ITestRunner
             {
                 string original = Path.Combine(_outputDirectory, variants.AssemblyFileName);
                 string pdb = Path.ChangeExtension(original, ".pdb");
-                await PutAsync(slot, variants.AssemblyFileName, await File.ReadAllBytesAsync(original, CancellationToken.None).ConfigureAwait(false),
-                    File.Exists(pdb) ? await File.ReadAllBytesAsync(pdb, CancellationToken.None).ConfigureAwait(false) : null, CancellationToken.None).ConfigureAwait(false);
+                await PutAsync(slot, variants.AssemblyFileName, await File.ReadAllBytesAsync(original, CancellationToken.None),
+                    File.Exists(pdb) ? await File.ReadAllBytesAsync(pdb, CancellationToken.None) : null, CancellationToken.None);
             }
 
             _idle.Writer.TryWrite(slot);
@@ -196,12 +198,12 @@ public sealed class ArchitectureTestRunner : ITestRunner
     {
         try
         {
-            TestHost host = await StartHostAsync(slot, cancellationToken).ConfigureAwait(false);
-            await using (host.ConfigureAwait(false))
+            TestHost host = await StartHostAsync(slot, cancellationToken);
+            await using (host)
             {
-                slot.Ids ??= Keys(await host.DiscoverAsync(cancellationToken).ConfigureAwait(false));
+                slot.Ids ??= Keys(await host.DiscoverAsync(cancellationToken));
                 Dictionary<string, string> asked = testIds.ToDictionary(id => slot.Ids[_keys[id]], id => id, StringComparer.Ordinal);
-                HostRunResult run = await host.RunAsync(asked.Keys, stopAtFirstFailure: true, timeout, cancellationToken).ConfigureAwait(false);
+                HostRunResult run = await host.RunAsync(asked.Keys, stopAtFirstFailure: true, timeout, cancellationToken);
                 TestResult[] failures = [.. run.Tests.Where(t => t.Outcome == TestOutcome.Failed).OrderBy(t => _keys[asked[t.Id]], StringComparer.Ordinal)];
                 if (failures.FirstOrDefault(f => !IsLoadFailure(f.Message)) is { } failure)
                 {
@@ -254,7 +256,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
         int number = Interlocked.Increment(ref _slots);
         if (number > Math.Max(1, _options.Concurrency))
         {
-            return await _idle.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+            return await _idle.Reader.ReadAsync(cancellationToken);
         }
 
         var slot = new Slot(Path.Combine(_options.WorkingDirectory, number.ToString(CultureInfo.InvariantCulture)));
@@ -274,7 +276,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
         {
             try
             {
-                return await _platforms.StartMtpAsync(slot.Application!, NewPage(), _options.RunSettings, cancellationToken).ConfigureAwait(false);
+                return await _platforms.StartMtpAsync(slot.Application!, NewPage(), _options.RunSettings, cancellationToken);
             }
             catch (HostFailedException) when (_platforms.HasVsTestHost(slot.Application!))
             {
@@ -282,7 +284,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
             }
         }
 
-        return await _platforms.StartVsTestAsync(slot.Application!, NewPage(), slot.VsTestCases, _options.RunSettings, cancellationToken).ConfigureAwait(false);
+        return await _platforms.StartVsTestAsync(slot.Application!, NewPage(), slot.VsTestCases, _options.RunSettings, cancellationToken);
     }
 
     private static async Task PutAsync(Slot slot, string fileName, byte[] assembly, byte[]? symbols, CancellationToken cancellationToken)
@@ -290,12 +292,12 @@ public sealed class ArchitectureTestRunner : ITestRunner
         string path = Path.Combine(Path.GetDirectoryName(slot.Application!)!, fileName);
         await RetryAsync(async () =>
         {
-            await File.WriteAllBytesAsync(path, assembly, cancellationToken).ConfigureAwait(false);
+            await File.WriteAllBytesAsync(path, assembly, cancellationToken);
             if (symbols is not null)
             {
-                await File.WriteAllBytesAsync(Path.ChangeExtension(path, ".pdb"), symbols, cancellationToken).ConfigureAwait(false);
+                await File.WriteAllBytesAsync(Path.ChangeExtension(path, ".pdb"), symbols, cancellationToken);
             }
-        }, () => Task.Delay(100, cancellationToken)).ConfigureAwait(false);
+        }, () => Task.Delay(100, cancellationToken));
     }
 
     /// <summary>
@@ -304,16 +306,17 @@ public sealed class ArchitectureTestRunner : ITestRunner
     /// </summary>
     internal static async Task RetryAsync(Func<Task> write, Func<Task> wait)
     {
+        await OffContext.Leave();
         for (int attempt = 0; ; attempt++)
         {
             try
             {
-                await write().ConfigureAwait(false);
+                await write();
                 return;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < 20)
             {
-                await wait().ConfigureAwait(false);
+                await wait();
             }
         }
     }

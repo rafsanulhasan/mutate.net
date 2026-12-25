@@ -91,6 +91,11 @@ public sealed class RazorDocumentTests
     public void A_component_is_found_by_the_last_part_of_its_name(string type) =>
         Calls("<Row Title=\"x\" />", $"__builder.OpenComponent<{type}>(0); __builder.AddComponentParameter(1, \"Title\", \"x\"); ").ShouldHaveSingleItem().ShouldBe("Parameter: Title=\"x\"@5");
 
+    [Fact]
+    public void A_component_is_found_when_the_file_gives_its_namespace() =>
+        Calls("<App.Row Title=\"x\" />", "__builder.OpenComponent<global::App.Row>(0); __builder.AddComponentParameter(1, \"Title\", \"x\"); ")
+            .ShouldHaveSingleItem().ShouldBe("Parameter: Title=\"x\"@9");
+
     [Theory]
     [InlineData("<q class=\"x\">", "__builder.OpenElement(0, \"p\"); ")]
     [InlineData("<p class=\"x\">", "__builder.OpenElement(0, name); ")]

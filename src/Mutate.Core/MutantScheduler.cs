@@ -278,9 +278,10 @@ public static class MutantScheduler
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(options);
 
+        await OffContext.Leave();
         long start = options.Clock.GetTimestamp();
         ResourceUse before = ResourceUse.Now();
-        CoverageResult coverage = await runner.RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(cancellationToken);
         TimeSpan coverageTime = options.Clock.GetElapsedTime(start);
         ResourceUse coverageUse = ResourceUse.Now() - before;
 
@@ -306,13 +307,13 @@ public static class MutantScheduler
         var killers = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
         int concurrency = AutoConcurrency(options.Concurrency, options.MaxConcurrency, coverage.HostCpuUtilization);
         progress?.Report(new SchedulerProgress(0, jobs.Count, null) { Concurrency = concurrency, HostCpuUtilization = coverage.HostCpuUtilization });
-        await RunJobsAsync(jobs, rerun: false).ConfigureAwait(false);
-        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(cancellationToken).ConfigureAwait(false);
+        await RunJobsAsync(jobs, rerun: false);
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(cancellationToken);
         // Already counted as done, so the progress stays at the total.
-        await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true).ConfigureAwait(false);
+        await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true);
 
         Confirmation confirmation = options.ConfirmKills > 0
-            ? await ConfirmKillsAsync(jobs, killers, runner, coverage, tests, options, cancellationToken).ConfigureAwait(false)
+            ? await ConfirmKillsAsync(jobs, killers, runner, coverage, tests, options, cancellationToken)
             : default;
 
         Job[] statics = [.. jobs.Where(j => j.Mutant.Static && j.Mutant.Status != MutantStatus.Ignored)];
@@ -347,22 +348,22 @@ public static class MutantScheduler
             {
                 await Parallel.ForEachAsync(batch, new ParallelOptions { MaxDegreeOfParallelism = most, CancellationToken = cancellationToken }, async (job, token) =>
                 {
-                    await free.WaitAsync(token).ConfigureAwait(false);
+                    await free.WaitAsync(token);
                     try
                     {
-                        await TestAsync(job, rerun, token).ConfigureAwait(false);
+                        await TestAsync(job, rerun, token);
                     }
                     finally
                     {
                         Interlocked.Decrement(ref left);
                         free.Release();
                     }
-                }).ConfigureAwait(false);
+                });
             }
             finally
             {
-                await finished.CancelAsync().ConfigureAwait(false);
-                await adding.ConfigureAwait(false);
+                await finished.CancelAsync();
+                await adding;
             }
         }
 
@@ -405,7 +406,7 @@ public static class MutantScheduler
                 return;
             }
 
-            (MutantRunResult result, TimeSpan limit) = await RunJobAsync(job, runner, coverage.RunOverhead, options, token).ConfigureAwait(false);
+            (MutantRunResult result, TimeSpan limit) = await RunJobAsync(job, runner, coverage.RunOverhead, options, token);
             if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
             {
                 killers[job.Mutant.Id] = killerId;
@@ -531,7 +532,7 @@ public static class MutantScheduler
             options.TimeLimit(Sum(ids.Select(tests.GetValueOrDefault).OfType<TestCoverage>()) + coverage.RunOverhead, hitLimited);
 
         string[] killingTests = [.. killed.Select(j => killers[j.Mutant.Id]).Distinct(StringComparer.Ordinal)];
-        (IReadOnlySet<string> flaky, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, killingTests, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken).ConfigureAwait(false);
+        (IReadOnlySet<string> flaky, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, killingTests, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken);
         int confirmed = 0;
         int retested = 0;
         int unconfirmed = 0;
@@ -564,7 +565,7 @@ public static class MutantScheduler
                 continue;
             }
 
-            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
+            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken);
             string? reason = again.Status == MutantStatus.Killed
                 ? null
                 : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.";

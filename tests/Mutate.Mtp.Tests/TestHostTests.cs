@@ -199,7 +199,7 @@ public sealed class TestHostTests : IDisposable
         await using FakeHost host = NewHost(new FakeTest("a"), FakeTest.Kills("b", 0));
         // A run that ends at once: what is awaited after it is the first to take time.
         await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token));
-        host.Context = context;
+        host.EndsLater = true;
 
         (await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly.ShouldBeFalse();
         (await context.CheckAsync(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly.ShouldBeTrue();
@@ -226,7 +226,7 @@ public sealed class TestHostTests : IDisposable
         var context = new CallersContext();
         await using FakeHost host = NewHost(new FakeTest("a"));
         host.BeforeRun = _ => Task.Delay(Timeout.Infinite, Token);
-        host.Disposing = context;
+        host.DisposesLater = true;
 
         await context.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(50), Token));
 

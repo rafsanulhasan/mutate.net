@@ -461,7 +461,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
     public async Task Nothing_comes_back_to_the_callers_context()
     {
         var context = new CallersContext();
-        var platforms = new FakePlatforms(Rule("a", 1), Rule("b", 5)) { Context = context };
+        var platforms = new FakePlatforms(Rule("a", 1), Rule("b", 5)) { EndsLater = true };
         await using ArchitectureTestRunner runner = NewRunner(platforms, [new Variants("Shop.dll", [2, 1], symbols: true)], concurrency: 2);
 
         // Two at once, each with a sandbox of its own; the second one starts without the ids of its tests.
@@ -480,7 +480,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
     public async Task Nothing_of_a_vstest_host_comes_back_to_the_callers_context()
     {
         var context = new CallersContext();
-        var platforms = new FakePlatforms(Rule("a", 1)) { Context = context, IsVsTest = true };
+        var platforms = new FakePlatforms(Rule("a", 1)) { EndsLater = true, IsVsTest = true };
         await using ArchitectureTestRunner runner = NewRunner(platforms);
 
         (await context.CheckAsync(() => runner.RunCoveragePassAsync(Token))).Tests.ShouldHaveSingleItem();
@@ -493,7 +493,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         var context = new CallersContext();
         int writes = 0;
 
-        await context.CheckAsync(() => ArchitectureTestRunner.RetryAsync(() => ++writes < 3 ? Task.FromException(new IOException()) : context.Later(), () => context.Later()));
+        await context.CheckAsync(() => ArchitectureTestRunner.RetryAsync(() => ++writes < 3 ? Task.FromException(new IOException()) : CallersContext.Unfinished(true), () => CallersContext.Unfinished(true)));
 
         writes.ShouldBe(3);
     }

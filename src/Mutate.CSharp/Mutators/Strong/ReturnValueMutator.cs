@@ -41,7 +41,7 @@ internal sealed class ReturnValueMutator : IMutator
 
         if (value is null or RefExpressionSyntax or LiteralExpressionSyntax or DefaultExpressionSyntax or ThrowExpressionSyntax
             or CollectionExpressionSyntax || IsEmptyAlready(value) || Assigns(value)
-            || model.GetTypeInfo(value, cancellationToken).Type is not { } type || type is IErrorTypeSymbol || ContainsUnnamable(type))
+            || model.GetTypeInfo(value, cancellationToken).Type is not { } type || type is IErrorTypeSymbol)
         {
             return;
         }
@@ -150,15 +150,7 @@ internal sealed class ReturnValueMutator : IMutator
             ParseName("global::System.Array"),
             GenericName(Identifier("Empty"), TypeArgumentList(SingletonSeparatedList(TypeName(element))))));
 
+    /// <summary>An anonymous type, or one built from it, has no name in source: what this gives for it does not pass the type check.</summary>
     private static TypeSyntax TypeName(ITypeSymbol type) => ParseTypeName(type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat
         .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier)));
-
-    /// <summary>True for types that cannot be written in source: anonymous types and anything built from them.</summary>
-    private static bool ContainsUnnamable(ITypeSymbol type) => type switch
-    {
-        { IsAnonymousType: true } => true,
-        IArrayTypeSymbol array => ContainsUnnamable(array.ElementType),
-        INamedTypeSymbol named => named.TypeArguments.Any(ContainsUnnamable),
-        _ => false,
-    };
 }

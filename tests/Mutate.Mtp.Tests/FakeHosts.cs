@@ -39,11 +39,11 @@ internal sealed class FakeHost : TestHost
 
     public override int ProcessId { get; }
 
-    /// <summary>When set, everything this host does ends a moment later, seen on this context.</summary>
-    public CallersContext? Context { get; set; }
+    /// <summary>When set, everything this host does ends a moment later.</summary>
+    public bool EndsLater { get; set; }
 
-    /// <summary>When set, this host takes a moment to end, seen on this context; what it does before that ends at once.</summary>
-    public CallersContext? Disposing { get; set; }
+    /// <summary>When set, this host takes a moment to end; what it does before that ends at once.</summary>
+    public bool DisposesLater { get; set; }
 
     public bool Killed { get; private set; }
 
@@ -90,7 +90,7 @@ internal sealed class FakeHost : TestHost
     public override Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
     {
         Task<IReadOnlyList<DiscoveredTest>> discovery = FindTestsAsync();
-        return Context?.Later(discovery).Unwrap() ?? discovery;
+        return EndsLater ? CallersContext.Unfinished(discovery).Unwrap() : discovery;
     }
 
     private async Task<IReadOnlyList<DiscoveredTest>> FindTestsAsync()
@@ -103,7 +103,7 @@ internal sealed class FakeHost : TestHost
     private protected override Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
     {
         Task running = RunTestsAsync(run, testIds, stopAtFirstFailure, cancellationToken);
-        return Context?.Later(running).Unwrap() ?? running;
+        return EndsLater ? CallersContext.Unfinished(running).Unwrap() : running;
     }
 
     private async Task RunTestsAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
@@ -130,7 +130,7 @@ internal sealed class FakeHost : TestHost
     private protected override Task StopRunAsync(Task run, CancellationToken cancellationToken)
     {
         Task stopping = StopAsync();
-        return Context?.Later(stopping).Unwrap() ?? stopping;
+        return EndsLater ? CallersContext.Unfinished(stopping).Unwrap() : stopping;
     }
 
     private async Task StopAsync()
@@ -167,7 +167,7 @@ internal sealed class FakeHost : TestHost
         _view.Dispose();
         _file.Dispose();
         Page.Dispose();
-        return (Disposing ?? Context) is { } context ? new ValueTask(context.Later()) : ValueTask.CompletedTask;
+        return EndsLater || DisposesLater ? new ValueTask(CallersContext.Unfinished(true)) : ValueTask.CompletedTask;
     }
 }
 
@@ -181,8 +181,8 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
     /// <summary>What was asked for: the platform and the application.</summary>
     public List<string> Starts { get; } = [];
 
-    /// <summary>When set, the starts and what the hosts do end a moment later, seen on this context.</summary>
-    public CallersContext? Context { get; set; }
+    /// <summary>When set, the starts and what the hosts do end a moment later.</summary>
+    public bool EndsLater { get; set; }
 
     public bool IsVsTest { get; set; }
 
@@ -218,7 +218,7 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
     {
         Settings.Add(settings);
         Task<TestHost> start = StartAfterAsync(testApplication, page);
-        return Context?.Later(start).Unwrap() ?? start;
+        return EndsLater ? CallersContext.Unfinished(start).Unwrap() : start;
     }
 
     private async Task<TestHost> StartAfterAsync(string testApplication, ControlPage page)
@@ -232,7 +232,7 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
         Settings.Add(settings);
         testCases.ShouldBeSameAs(VsTestCases ??= testCases);
         Task<TestHost> start = Start("vstest", testApplication, page, _ => false);
-        return Context?.Later(start).Unwrap() ?? start;
+        return EndsLater ? CallersContext.Unfinished(start).Unwrap() : start;
     }
 
     private Task<TestHost> Start(string platform, string testApplication, ControlPage page, Func<int, bool> fails)
@@ -246,7 +246,7 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
                 return Task.FromException<TestHost>(new HostFailedException("no start"));
             }
 
-            var host = new FakeHost(page, testApplication, processId: 100 + Hosts.Count + 1, tests) { Context = Context };
+            var host = new FakeHost(page, testApplication, processId: 100 + Hosts.Count + 1, tests) { EndsLater = EndsLater };
             Configure(host);
             Hosts.Add(host);
             return Task.FromResult<TestHost>(host);

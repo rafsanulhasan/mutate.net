@@ -42,6 +42,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(request.ProjectPath);
         if (!IsProject(manifest))
         {
@@ -59,7 +60,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             JavaProject project;
             using (timings.Measure("build"))
             {
-                project = await tool.BuildAsync(manifest, work, cancellationToken).ConfigureAwait(false);
+                project = await tool.BuildAsync(manifest, work, cancellationToken);
             }
 
             IReadOnlyList<string> platform;
@@ -67,17 +68,17 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             string harness = Path.Combine(work, "harness");
             using (timings.Measure("prepare"))
             {
-                platform = await tool.PlatformAsync(manifest, project, work, cancellationToken).ConfigureAwait(false);
+                platform = await tool.PlatformAsync(manifest, project, work, cancellationToken);
                 if (Bytecode != BytecodeMutationMode.Off)
                 {
-                    library = await tool.ResolveAsync(manifest, "bytecode", [JavaBytecode.Library], work, cancellationToken).ConfigureAwait(false);
+                    library = await tool.ResolveAsync(manifest, "bytecode", [JavaBytecode.Library], work, cancellationToken);
                 }
 
-                await TreeResources.WriteAsync(typeof(JavaLanguageModule).Assembly, ["Switch.java", "Bytecode.java", "MutateBytecode.java", "MutateCompiler.java", "MutateRunner.java"], harness, cancellationToken).ConfigureAwait(false);
+                await TreeResources.WriteAsync(typeof(JavaLanguageModule).Assembly, ["Switch.java", "Bytecode.java", "MutateBytecode.java", "MutateCompiler.java", "MutateRunner.java"], harness, cancellationToken);
                 compiler = TestWorker.Start(engine.JavaPath, ["-XX:+UseSerialGC", "-Duser.language=en", Path.Combine(harness, "MutateCompiler.java")], root, new Dictionary<string, string?>());
             }
 
-            int version = await compiler.ReadAsync(cancellationToken).ConfigureAwait(false) switch
+            int version = await compiler.ReadAsync(cancellationToken) switch
             {
                 { } ready when ready.StartsWith("ready ", StringComparison.Ordinal) => (int)double.Parse(ready["ready ".Length..], CultureInfo.InvariantCulture),
                 "none" => throw new InvalidOperationException($"{engine.JavaPath} belongs to a JRE, which has no compiler. Point JAVA_HOME or {JavaEngine.JavaVariable} at a JDK."),
@@ -115,7 +116,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
                     ],
                     token),
                 timings,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
             if (output.Errors.Count > 0)
             {
                 return TreeBuild.Failed(Language, manifest, timings, output.Errors);
@@ -127,7 +128,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
                 {
                     int first = output.Mutants.Select(m => m.Id).DefaultIfEmpty(0).Max() + 1;
                     (IReadOnlyList<Mutant> mutants, IReadOnlyList<string> warnings) = await new JavaBytecode(engine, Bytecode)
-                        .PlaceAsync(root, project, library, harness, classes, first, request.Filter, cancellationToken).ConfigureAwait(false);
+                        .PlaceAsync(root, project, library, harness, classes, first, request.Filter, cancellationToken);
                     output = output with { Mutants = [.. output.Mutants, .. mutants], Warnings = [.. output.Warnings, .. warnings] };
                 }
             }
@@ -136,7 +137,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             CoverageSetup = new JavaCoverageSetup(manifest, roots, project.Classes, [runner, .. project.TestClasspath, .. platform, classes]);
             string[] classpath = [runner, classes, .. project.TestClasspath, .. platform];
             CompileOutcome compiled = await CompileAsync(
-                compiler, harness, Path.Combine(harness, "compile.txt"), runner, ["-cp", string.Join(Path.PathSeparator, classpath), "-proc:none", "-nowarn", Path.Combine(harness, "MutateRunner.java")], cancellationToken).ConfigureAwait(false);
+                compiler, harness, Path.Combine(harness, "compile.txt"), runner, ["-cp", string.Join(Path.PathSeparator, classpath), "-proc:none", "-nowarn", Path.Combine(harness, "MutateRunner.java")], cancellationToken);
             if (!compiled.Succeeded)
             {
                 return TreeBuild.Failed(Language, manifest, timings, ["mutate.net's test runner does not compile against the project's JUnit:", .. compiled.Errors.Select(e => e.ToString())]);
@@ -166,7 +167,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
         {
             if (compiler is not null)
             {
-                await compiler.StopAsync().ConfigureAwait(false);
+                await compiler.StopAsync();
             }
         }
     }
@@ -207,13 +208,13 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
         }
 
         Directory.CreateDirectory(classes);
-        await File.WriteAllLinesAsync(request, ["-d", classes, .. arguments], cancellationToken).ConfigureAwait(false);
-        string? answer = await compiler.SendAsync(request, cancellationToken).ConfigureAwait(false) ? await compiler.ReadAsync(cancellationToken).ConfigureAwait(false) : null;
+        await File.WriteAllLinesAsync(request, ["-d", classes, .. arguments], cancellationToken);
+        string? answer = await compiler.SendAsync(request, cancellationToken) ? await compiler.ReadAsync(cancellationToken) : null;
         return answer switch
         {
             "ok" => CompileOutcome.Success,
             null => new CompileOutcome(false, [], $"The compiler stopped: {compiler.Log}"),
-            _ => new CompileOutcome(false, [.. (await File.ReadAllLinesAsync(answer, cancellationToken).ConfigureAwait(false)).Select(l => ParseError(l, root))], ""),
+            _ => new CompileOutcome(false, [.. (await File.ReadAllLinesAsync(answer, cancellationToken)).Select(l => ParseError(l, root))], ""),
         };
     }
 

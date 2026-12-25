@@ -358,6 +358,7 @@ public sealed class ReactiveMutantListTests
     [Fact]
     public void ReactiveUI_on_its_own_primitives() => MutantList.Check(
         ReactiveUI + """
+        namespace ReactiveUI { public static class Subscriptions { public static IDisposable Subscribe<T>(this IObservable<T> source, Action<T> onNext, Action<Exception>? onError = null) => null!; } }
         namespace ReactiveUI.Primitives.Disposables { public static class Scope { public static IDisposable Empty => null!; } }
         namespace ReactiveUI.Primitives
         {
@@ -368,9 +369,19 @@ public sealed class ReactiveMutantListTests
             }
             public static class Held { public static IDisposable DisposeWith(this IDisposable one, object all) => one; }
         }
+        namespace ReactiveUI.Primitives.Signals
+        {
+            public static class Signal
+            {
+                public static IObservable<T> Take<T>(IObservable<T> source, int count) => source;
+                public static IObservable<T> Skip<T>(IObservable<T> source, int count) => source;
+            }
+        }
         public class Model : IReactiveObject
         {
             public int Count => 1;
+            public IDisposable Handled(IObservable<int> source) => source.Subscribe(_ => { }, _ => { });
+            public IObservable<int> Last(IObservable<int> source) => ReactiveUI.Primitives.Signals.Signal.Take(source, 1);
             public IObservable<int> Counts() => this.WhenAnyValue(m => m.Count);
             public IDisposable Quiet() => ReactiveUI.Primitives.Held.DisposeWith(this.SuppressChangeNotifications(), 1);
         }
@@ -378,6 +389,8 @@ public sealed class ReactiveMutantListTests
         ["rx.", "reactiveui."],
         [],
         """
+        rx.drop-error-handler: source.Subscribe(_ => { }, _ => { }) => source.Subscribe(_ => { })
+        rx.take-to-skip: ReactiveUI.Primitives.Signals.Signal.Take(source, 1) => ReactiveUI.Primitives.Signals.Signal.Skip(source, 1)
         reactiveui.no-initial-value: this.WhenAnyValue(m => m.Count) => global::ReactiveUI.Primitives.LinqExtensions.Skip(this.WhenAnyValue(m => m.Count), 1)
         reactiveui.only-initial-value: this.WhenAnyValue(m => m.Count) => global::ReactiveUI.Primitives.LinqExtensions.Take(this.WhenAnyValue(m => m.Count), 1)
         reactiveui.remove-suppress: this.SuppressChangeNotifications() => global::ReactiveUI.Primitives.Disposables.Scope.Empty

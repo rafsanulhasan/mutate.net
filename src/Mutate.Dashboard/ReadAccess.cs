@@ -81,7 +81,7 @@ internal static class ReadAccessSetup
 
         app.MapPost("/sign-in", async (HttpContext context, ReadAccess access, ApiKeyValidator keys) =>
         {
-            IFormCollection? form = context.Request.HasFormContentType ? await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false) : null;
+            IFormCollection? form = context.Request.HasFormContentType ? await context.Request.ReadFormAsync(context.RequestAborted) : null;
             string? returnTo = form?["return"];
             string? key = form?["key"].ToString().Trim();
             if (!keys.ReadingNeedsKey)
@@ -95,7 +95,7 @@ internal static class ReadAccessSetup
             }
 
             var identity = new ClaimsIdentity([new Claim(ReadAccess.KeyClaim, ApiKeyValidator.Fingerprint(key!))], CookieAuthenticationDefaults.AuthenticationScheme);
-            await context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true }).ConfigureAwait(false);
+            await context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true });
             return GoTo(returnTo);
         }).AllowAnonymous();
 
@@ -103,7 +103,7 @@ internal static class ReadAccessSetup
         {
             if (!FromElsewhere(context.Request))
             {
-                await context.SignOutAsync().ConfigureAwait(false);
+                await context.SignOutAsync();
             }
 
             return GoTo(null);

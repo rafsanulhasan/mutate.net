@@ -445,16 +445,8 @@ internal sealed partial class RazorDocument
             : null;
 
     /// <summary>The first statement from <paramref name="from"/> that matches, or the last one of all.</summary>
-    private static int IndexOf(IReadOnlyList<StatementSyntax> statements, int from, Func<StatementSyntax, bool> matches)
-    {
-        int i = from;
-        while (i < statements.Count - 1 && !matches(statements[i]))
-        {
-            i++;
-        }
-
-        return i;
-    }
+    private static int IndexOf(IReadOnlyList<StatementSyntax> statements, int from, Func<StatementSyntax, bool> matches) =>
+        Math.Min(from + statements.Skip(from).TakeWhile(s => !matches(s)).Count(), statements.Count - 1);
 
     [GeneratedRegex(@"@\*[\s\S]*?\*@", RegexOptions.CultureInvariant)]
     private static partial Regex RazorComment();

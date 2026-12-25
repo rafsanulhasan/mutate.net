@@ -10,11 +10,11 @@ internal static class GitChanges
     /// <summary>Full paths of every changed file in the repository that contains <paramref name="directory"/>.</summary>
     public static async Task<HashSet<string>> SinceAsync(string directory, string gitRef, CancellationToken cancellationToken)
     {
-        string root = (await GitAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken).ConfigureAwait(false)).Trim();
+        string root = (await GitAsync(directory, ["rev-parse", "--show-toplevel"], cancellationToken)).Trim();
         // -z: git would otherwise put names with non-ASCII letters, quotes or tabs in quotes, with escapes.
         // Diffing the ref against the working tree covers commits since the ref and uncommitted edits alike.
-        string diff = await GitAsync(root, ["diff", "--name-only", "--no-renames", "-z", gitRef, "--"], cancellationToken).ConfigureAwait(false);
-        string untracked = await GitAsync(root, ["ls-files", "--others", "--exclude-standard", "-z"], cancellationToken).ConfigureAwait(false);
+        string diff = await GitAsync(root, ["diff", "--name-only", "--no-renames", "-z", gitRef, "--"], cancellationToken);
+        string untracked = await GitAsync(root, ["ls-files", "--others", "--exclude-standard", "-z"], cancellationToken);
         var files = new HashSet<string>(StringComparer.FromComparison(Platform.PathComparison(OperatingSystem.IsWindows())));
         foreach (string file in new[] { diff, untracked }.SelectMany(files => files.Split('\0', StringSplitOptions.RemoveEmptyEntries)))
         {
@@ -36,12 +36,12 @@ internal static class GitChanges
         using Process process = Process.Start(info)!; // null only for a file that the shell opens
         Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         Task<string> stderr = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        await process.WaitForExitAsync(cancellationToken);
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"git {string.Join(' ', info.ArgumentList)} failed: {(await stderr.ConfigureAwait(false)).Trim()}");
+            throw new InvalidOperationException($"git {string.Join(' ', info.ArgumentList)} failed: {(await stderr).Trim()}");
         }
 
-        return await stdout.ConfigureAwait(false);
+        return await stdout;
     }
 }

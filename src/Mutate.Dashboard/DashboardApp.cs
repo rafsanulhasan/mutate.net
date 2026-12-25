@@ -110,7 +110,7 @@ internal static partial class DashboardApp
         builder.Services.AddDataProtection().SetApplicationName("mutate-dashboard").AddKeyManagementOptions(o => o.XmlRepository = new KeyFolder(Path.Combine(data, "keys")));
 
         WebApplication app = builder.Build();
-        await app.Services.GetRequiredService<IReportStore>().InitializeAsync(CancellationToken.None).ConfigureAwait(false);
+        await app.Services.GetRequiredService<IReportStore>().InitializeAsync(CancellationToken.None);
         app.Services.GetRequiredService<ProjectStore>().Initialize();
         if (!keys.HasKeys)
         {
@@ -145,7 +145,7 @@ internal static partial class DashboardApp
                 return problem;
             }
 
-            LatestReport? latest = await queries.LatestAsync(path.Project, path.Version, module, cancellationToken).ConfigureAwait(false);
+            LatestReport? latest = await queries.LatestAsync(path.Project, path.Version, module, cancellationToken);
             return latest is null
                 ? Error(StatusCodes.Status404NotFound, $"No report for {path.Project} {path.Version}{(module is null ? "" : " module " + module)}.")
                 : Results.Text(latest.Json, "application/json", Encoding.UTF8);
@@ -159,16 +159,16 @@ internal static partial class DashboardApp
             }
 
             int limit = int.TryParse(context.Request.Query["limit"], out int l) && l > 0 ? Math.Min(l, 1000) : HistoryLimit;
-            IReadOnlyList<ScorePoint> history = await store.GetHistoryAsync(path.Project, path.Version, module, limit, cancellationToken).ConfigureAwait(false);
+            IReadOnlyList<ScorePoint> history = await store.GetHistoryAsync(path.Project, path.Version, module, limit, cancellationToken);
             return Results.Json(history, DashboardJsonContext.Default.IReadOnlyListScorePoint);
         });
 
         app.MapGet("/api/projects", async (IReportStore store, CancellationToken cancellationToken) =>
-            Results.Json(await store.ListProjectsAsync(cancellationToken).ConfigureAwait(false), DashboardJsonContext.Default.IReadOnlyListProjectSummary));
+            Results.Json(await store.ListProjectsAsync(cancellationToken), DashboardJsonContext.Default.IReadOnlyListProjectSummary));
 
         app.MapGet("/api/versions/{**path}", async (HttpContext context, IReportStore store, CancellationToken cancellationToken) =>
             ReportPath.TryParseProject(RawRest(context, "/api/versions/"), out string project)
-                ? Results.Json(await store.ListVersionsAsync(project, cancellationToken).ConfigureAwait(false), DashboardJsonContext.Default.IReadOnlyListVersionSummary)
+                ? Results.Json(await store.ListVersionsAsync(project, cancellationToken), DashboardJsonContext.Default.IReadOnlyListVersionSummary)
                 : Error(StatusCodes.Status400BadRequest, "Give a project: /api/versions/<project>."));
 
         RouteHandlerBuilder badges = app.MapGet("/api/badges/{**path}", async (HttpContext context, ReportQueries queries, DashboardOptions options, CancellationToken cancellationToken) =>
@@ -177,7 +177,7 @@ internal static partial class DashboardApp
             if (ReportPath.TryParse(RawRest(context, "/api/badges/"), out ReportPath path))
             {
                 string? module = NullIfEmpty(context.Request.Query["module"]);
-                MutationScore? found = await queries.ScoreAsync(path.Project, path.Version, module, cancellationToken).ConfigureAwait(false);
+                MutationScore? found = await queries.ScoreAsync(path.Project, path.Version, module, cancellationToken);
                 score = found?.Score;
             }
 
@@ -198,7 +198,7 @@ internal static partial class DashboardApp
                 return problem;
             }
 
-            LatestReport? latest = await queries.LatestAsync(path.Project, path.Version, module, cancellationToken).ConfigureAwait(false);
+            LatestReport? latest = await queries.LatestAsync(path.Project, path.Version, module, cancellationToken);
             return latest is null
                 ? Error(StatusCodes.Status404NotFound, $"No report for {path.Project} {path.Version}.")
                 : Results.Content(ReportHtml(latest), "text/html; charset=utf-8", Encoding.UTF8);
@@ -212,21 +212,21 @@ internal static partial class DashboardApp
     private static void MapProjects(WebApplication app)
     {
         app.MapGet("/api/sources", async (ServerDashboardData data) =>
-            Results.Json((await data.HomeAsync().ConfigureAwait(false)).Added, DashboardJsonContext.Default.IReadOnlyListAddedProject));
+            Results.Json((await data.HomeAsync()).Added, DashboardJsonContext.Default.IReadOnlyListAddedProject));
 
         app.MapPost("/api/sources", async (HttpContext context, ServerDashboardData data) =>
         {
             NewProject? project;
             try
             {
-                project = await JsonSerializer.DeserializeAsync(context.Request.Body, PagesJsonContext.Default.NewProject, context.RequestAborted).ConfigureAwait(false);
+                project = await JsonSerializer.DeserializeAsync(context.Request.Body, PagesJsonContext.Default.NewProject, context.RequestAborted);
             }
             catch (JsonException ex)
             {
                 return Answer(new ActionResult(StatusCodes.Status400BadRequest, null, "The body is not a project: " + ex.Message));
             }
 
-            return Answer(await data.AddAsync(Key(context), project ?? new NewProject(null, null, null, null, null, null)).ConfigureAwait(false));
+            return Answer(await data.AddAsync(Key(context), project ?? new NewProject(null, null, null, null, null, null)));
         });
 
         app.MapDelete("/api/sources/{**path}", (HttpContext context, ServerDashboardData data) =>
@@ -235,16 +235,16 @@ internal static partial class DashboardApp
         app.MapPost("/api/runs/{**path}", (HttpContext context, ServerDashboardData data) => ActAsync(context, data, "/api/runs/", ProjectAction.Run));
 
         app.MapGet("/api/live", async (ServerDashboardData data) =>
-            Results.Json(await data.LiveRunsAsync().ConfigureAwait(false), PagesJsonContext.Default.IReadOnlyListLiveRunView));
+            Results.Json(await data.LiveRunsAsync(), PagesJsonContext.Default.IReadOnlyListLiveRunView));
         app.MapGet("/api/live/{id}", async (string id, ServerDashboardData data) =>
-            await data.LiveRunAsync(id).ConfigureAwait(false) is { } run ? Results.Json(run, PagesJsonContext.Default.LiveRunDetails) : Error(StatusCodes.Status404NotFound, $"No live run {id}."));
+            await data.LiveRunAsync(id) is { } run ? Results.Json(run, PagesJsonContext.Default.LiveRunDetails) : Error(StatusCodes.Status404NotFound, $"No live run {id}."));
 
         RouteGroupBuilder pages = app.MapGroup("/" + HttpDashboardData.Root);
-        pages.MapGet("/home", async (ServerDashboardData data) => Results.Json(await data.HomeAsync().ConfigureAwait(false), PagesJsonContext.Default.HomeData));
+        pages.MapGet("/home", async (ServerDashboardData data) => Results.Json(await data.HomeAsync(), PagesJsonContext.Default.HomeData));
         pages.MapGet("/project", async (string project, string? version, ServerDashboardData data) =>
-            Results.Json(await data.ProjectAsync(project, version).ConfigureAwait(false), PagesJsonContext.Default.ProjectData));
+            Results.Json(await data.ProjectAsync(project, version), PagesJsonContext.Default.ProjectData));
         pages.MapGet("/report", async (string project, string version, string? module, ServerDashboardData data) =>
-            Results.Json(await data.ReportAsync(project, version, module).ConfigureAwait(false), PagesJsonContext.Default.ReportData!));
+            Results.Json(await data.ReportAsync(project, version, module), PagesJsonContext.Default.ReportData!));
         app.MapHub<LiveHub>("/" + LiveRun.HubPath, o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization(ReadAccess.HubPolicy);
     }
 
@@ -261,7 +261,7 @@ internal static partial class DashboardApp
 
     private static async Task<IResult> ActAsync(HttpContext context, ServerDashboardData data, string prefix, ProjectAction action) =>
         ReportPath.TryParseProject(RawRest(context, prefix), out string project)
-            ? Answer(await data.ActAsync(Key(context), project, action).ConfigureAwait(false))
+            ? Answer(await data.ActAsync(Key(context), project, action))
             : Answer(new ActionResult(StatusCodes.Status400BadRequest, null, $"Give a project: {prefix}<project>."));
 
     private static string Key(HttpContext context) => context.Request.Headers[ApiKeyHeader].ToString();
@@ -306,7 +306,7 @@ internal static partial class DashboardApp
         byte[]? body;
         try
         {
-            body = await ReadBodyAsync(context.Request.Body, options.MaxReportBytes, cancellationToken).ConfigureAwait(false);
+            body = await ReadBodyAsync(context.Request.Body, options.MaxReportBytes, cancellationToken);
         }
         catch (BadHttpRequestException ex) when (ex.StatusCode == StatusCodes.Status413PayloadTooLarge)
         {
@@ -329,7 +329,7 @@ internal static partial class DashboardApp
         }
 
         string json = Encoding.UTF8.GetString(body);
-        await store.SaveAsync(new ReportUpload(path.Project, path.Version, module ?? "", DateTimeOffset.UtcNow, report.Score, report.ToolVersion, json), cancellationToken).ConfigureAwait(false);
+        await store.SaveAsync(new ReportUpload(path.Project, path.Version, module ?? "", DateTimeOffset.UtcNow, report.Score, report.ToolVersion, json), cancellationToken);
         LogStored(logger, path.Project, path.Version, module ?? "", report.Score.Score);
 
         string href = $"{context.Request.Scheme}://{context.Request.Host}{context.Request.PathBase}/{Links.Report(path.Project, path.Version, module)}";
@@ -342,7 +342,7 @@ internal static partial class DashboardApp
         using var buffer = new MemoryStream();
         byte[] chunk = new byte[81920];
         int read;
-        while ((read = await body.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        while ((read = await body.ReadAsync(chunk, cancellationToken)) > 0)
         {
             if (buffer.Length + read > maxBytes)
             {

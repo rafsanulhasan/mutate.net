@@ -67,7 +67,7 @@ internal sealed class LazyStaticState
             case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
                 if (Filled(assignment) is not null)
                 {
-                    Add(assignment, []);
+                    Add(assignment);
                 }
 
                 break;
@@ -100,7 +100,7 @@ internal sealed class LazyStaticState
         {
             Add(whole, [condition.Span]);
         }
-        else if (filling.Length > 0)
+        else
         {
             AddWhenRead(whole, condition, filling);
         }
@@ -136,7 +136,7 @@ internal sealed class LazyStaticState
         }
     }
 
-    private void Add(SyntaxNode whole, IEnumerable<TextSpan> deciding)
+    private void Add(SyntaxNode whole, params IEnumerable<TextSpan> deciding)
     {
         SyntaxNode? function = whole.Ancestors().FirstOrDefault(a => a is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax);
         TextSpan? body = function switch

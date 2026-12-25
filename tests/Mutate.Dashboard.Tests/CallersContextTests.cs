@@ -1,72 +1,14 @@
 using System.Net;
 using System.Text;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.DependencyInjection;
-using MutateNet.Core;
 using MutateNet.Testing;
 
 namespace MutateNet.Dashboard.Tests;
 
-/// <summary>Nothing goes back to the context of its caller. <see cref="TestDashboard"/> checks what waits for the store.</summary>
-public sealed class CallersContextTests : IDisposable
+/// <summary>What the pages in the browser wait for does not go back to the context of its caller. The server has none.</summary>
+public sealed class CallersContextTests
 {
-    private static readonly DateTimeOffset s_now = new(2026, 12, 25, 0, 0, 0, TimeSpan.Zero);
-
     private readonly CallersContext _context = new();
-    private readonly string _folder = Directory.CreateTempSubdirectory("mutate-context-").FullName;
-
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
-    public void Dispose() => Directory.Delete(_folder, recursive: true);
-
-    [Fact]
-    public async Task Git()
-    {
-        using var git = new FakeCommand(new FakeAnswer { Output = "ref: refs/heads/main\tHEAD\n" + new string('a', 40) + "\tHEAD\n" });
-
-        Checkout found = await _context.CheckAsync(() => new GitClient([], git.FilePath).UpdateAsync("https://host/a", "", _folder, Token));
-
-        found.Version.ShouldBe("main");
-    }
-
-    [Fact]
-    public async Task A_run()
-    {
-        using var mutate = new FakeCommand(new FakeAnswer { Output = "tested" });
-        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Runs:Command", mutate.FilePath), ("Dashboard:Runs:Enabled", "true"));
-        var source = new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", s_now);
-
-        RunOutcome outcome = await _context.CheckAsync(() =>
-            dashboard.App.Services.GetRequiredService<MutationRunner>().RunAsync(source, "main", _folder, Path.Combine(_folder, "out"), Token));
-
-        (outcome.Error, outcome.Log).ShouldBe(("The run wrote no report.", "tested"));
-    }
-
-    [Fact]
-    public async Task Reports_in_a_folder()
-    {
-        await File.WriteAllBytesAsync(Path.Combine(_folder, ReportImporter.FileName), ReportUploadDocument.ToUtf8Bytes(TestDashboard.Report(1, 1), null), Token);
-        await using TestDashboard dashboard = await TestDashboard.StartAsync();
-
-        (await _context.CheckAsync(() =>
-            dashboard.App.Services.GetRequiredService<ReportImporter>().ImportAllAsync("app", "main", _folder, _folder, Token))).ShouldBe((1, null));
-    }
-
-    [Fact]
-    public async Task The_health_check() =>
-        (await _context.CheckAsync(() => new DashboardProgram(TextWriter.Null, TextWriter.Null, false, (_, _) => { }).RunAsync(["--health-check"], "1"))).ShouldBe(1);
-
-    [Fact]
-    public async Task The_pages_data_on_the_server()
-    {
-        await using TestDashboard dashboard = await TestDashboard.StartAsync();
-        await dashboard.UploadAsync("app/main", TestDashboard.Report(1, 1));
-        ServerDashboardData data = dashboard.App.Services.GetRequiredService<ServerDashboardData>();
-
-        (await _context.CheckAsync(data.HomeAsync)).Projects.ShouldHaveSingleItem();
-        (await _context.CheckAsync(() => data.ProjectAsync("app", null))).Selected.ShouldBe("main");
-        (await _context.CheckAsync(() => data.ReportAsync("app", "main", null)))!.Score.ShouldBe(50);
-    }
 
     [Fact]
     public async Task News_from_the_hub()
@@ -78,44 +20,6 @@ public sealed class CallersContextTests : IDisposable
         IAsyncDisposable watch = await _context.CheckAsync(() => feed.WatchAsync(null, _ => Task.CompletedTask, () => Task.CompletedTask));
 
         await _context.CheckAsync(() => watch.DisposeAsync().AsTask());
-    }
-
-    [Fact]
-    public async Task A_run_that_lost_its_connection()
-    {
-        var runs = new LiveRuns(new Clock(_context));
-        runs.Start(new LiveRunStart("1", "app", "main", null, "1.0.0", s_now), "a");
-
-        await _context.CheckAsync(() => runs.DisconnectedAsync("a"));
-
-        runs.Get("1")!.View.State.ShouldBe(LiveState.Lost);
-    }
-
-    [Fact]
-    public async Task News_on_the_server()
-    {
-        var runs = new LiveRuns(TimeProvider.System);
-        var news = new TaskCompletionSource();
-        int count = 0;
-        await using (await new ServerLiveFeed(runs).WatchAsync(null, News, () => Task.CompletedTask))
-        {
-            runs.Start(new LiveRunStart("1", "app", "main", null, "1.0.0", s_now), "a");
-            runs.Start(new LiveRunStart("2", "app", "main", null, "1.0.0", s_now), "a");
-            // The second comes when the first has been dealt with.
-            await news.Task.WaitAsync(TimeSpan.FromSeconds(20), Token);
-        }
-
-        await _context.CheckAsync(() => Task.CompletedTask);
-
-        Task News(LiveRunNews _)
-        {
-            if (++count == 2)
-            {
-                news.SetResult();
-            }
-
-            return _context.Later();
-        }
     }
 
     [Fact]
@@ -139,17 +43,6 @@ public sealed class CallersContextTests : IDisposable
         using var request = new HttpRequestMessage(HttpMethod.Get, "https://host/api/live");
 
         await _context.ThrowsAsync<OperationCanceledException>(() => http.SendAsync(request, leaving.Token));
-    }
-
-    /// <summary>A clock whose timers are due soon.</summary>
-    private sealed class Clock(CallersContext context) : TimeProvider
-    {
-        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-        {
-            ITimer timer = System.CreateTimer(callback, state, TimeSpan.FromMilliseconds(50), period);
-            context.Enter();
-            return timer;
-        }
     }
 
     /// <summary>Answers with a text, or that a sign-in is needed, after a moment.</summary>

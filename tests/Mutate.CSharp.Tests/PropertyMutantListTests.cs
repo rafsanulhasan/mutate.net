@@ -24,6 +24,7 @@ public sealed class PropertyMutantListTests
             private static int K(int a, int b) => a;
             private static int L(int[] a, params int[] b) => 1;
             private static int Combine(int a, int b) => a;
+            private static int AreEquivalent(int a, int b) => a;
             private static int N(string a, string b = "") => 1;
             private static int O(string a, int b, int c = 0) => 1;
             private static int Q(long a, long b) => 1;
@@ -35,7 +36,7 @@ public sealed class PropertyMutantListTests
                 [
                     a - b, a / b, a % b, a + b, a * b, s + t, s + a, s + s, a - a, a - l, m - n, a - b * 2, d / 2.0, (a + b) - a, -a - b, "x" + s,
                     a.CompareTo(b), a.CompareTo(a + b), s.CompareTo(t), m.CompareTo("x"), m.CompareTo(n), a.CompareTo(value: b), (a + b).CompareTo(a),
-                    F(a, b, s), G(s, a, b), H(a, b), I(a, b), J(ref a, b, 1), J2(b, a, ref a), K(a, a), K(b: a, a: b), K(a, b: b), L(xs, xs), Combine(a, b), Math.Max(a, b), Math.Pow(d, 2.0), N(s),
+                    F(a, b, s), G(s, a, b), H(a, b), I(a, b), J(ref a, b, 1), J2(b, a, ref a), K(a, a), K(b: a, a: b), K(a, b: b), L(xs, xs), Combine(a, b), AreEquivalent(a, b), Math.Max(a, b), Math.Pow(d, 2.0), N(s),
                     new Money(a, b), new Item(s, t), new MyException(s, t), string.Equals(s, t), BigInteger.GreatestCommonDivisor(a, b), f?.Invoke(a, b) ?? 0, f!(a, b), s.Replace("a", "b"), s?.Replace("a", "b") ?? "",
                     HashCode.Combine(a, b), object.ReferenceEquals(s, t), Math.Clamp(a, b, 3),
                 ];

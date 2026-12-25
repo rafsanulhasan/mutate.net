@@ -389,7 +389,7 @@ public static class MutationEngine
             if (diagnostic.Severity == DiagnosticSeverity.Error
                 && diagnostic.Location.SourceTree is { } tree
                 && placedIndex.ContainsKey(tree)
-                && tree.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan).AncestorsAndSelf().SingleOrDefault(IsMember) is { } member)
+                && MemberOf(tree.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan)) is { } member)
             {
                 fields.UnionWith(MutantPlacer.RecordedReads(member));
             }
@@ -401,7 +401,8 @@ public static class MutationEngine
         }
 
         bool Stopped(int id) => fields.Any(f => f.First <= id && id <= f.Last);
-        int[] changed = [.. Enumerable.Range(0, state.Targets.Length).Where(i => state.Reads[i].Values.Any(fields.Contains) || state.Placed[i].Any(p => state.CoveredByReads.Contains(p.Id) && Stopped(p.Id)))];
+        int[] stopped = [.. state.CoveredByReads.Where(Stopped)];
+        int[] changed = [.. Enumerable.Range(0, state.Targets.Length).Where(i => state.Reads[i].Values.Any(fields.Contains) || state.Placed[i].Any(p => stopped.Contains(p.Id)))];
         foreach (Dictionary<SyntaxNode, FieldMutants> reads in state.Reads)
         {
             foreach (SyntaxNode read in reads.Where(r => fields.Contains(r.Value)).Select(r => r.Key).ToArray())
@@ -410,7 +411,6 @@ public static class MutationEngine
             }
         }
 
-        int[] stopped = [.. state.CoveredByReads.Where(Stopped)];
         state.CoveredByReads.ExceptWith(stopped);
         foreach (int id in stopped)
         {
@@ -472,8 +472,7 @@ public static class MutationEngine
         {
             IlRewriteResult rewritten = IlMutationEngine.Rewrite(assembly, pdb, request, cancellationToken);
             state.Mutants.AddRange(rewritten.Mutants);
-            result.SourceTexts = rewritten.SourceTexts;
-            result.Warnings = rewritten.Warnings;
+            (result.SourceTexts, result.Warnings) = (rewritten.SourceTexts, rewritten.Warnings);
             return (rewritten.Assembly, rewritten.Pdb);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -572,7 +571,7 @@ public static class MutationEngine
             return mutants;
         }
 
-        if (node.AncestorsAndSelf().SingleOrDefault(IsMember) is not { } member)
+        if (MemberOf(node) is not { } member)
         {
             return [];
         }
@@ -619,12 +618,13 @@ public static class MutationEngine
         RollbackState state = result.State;
         SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], state.CoveredByReads, cancellationToken);
         SemanticModel model = result.Compilation.ReplaceSyntaxTree(state.PlacedTrees[treeIndex], single).GetSemanticModel(single);
-        SyntaxNode member = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).ElementAt(0).AncestorsAndSelf().SingleOrDefault(IsMember)!;
+        SyntaxNode[] sites = [.. single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)];
+        MemberDeclarationSyntax member = MemberOf(sites[0])!;
         return model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error);
     }
 
-    private static bool IsMember(SyntaxNode node) =>
-        node is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax;
+    private static MemberDeclarationSyntax? MemberOf(SyntaxNode node) =>
+        node.FirstAncestorOrSelf<MemberDeclarationSyntax>(m => m is not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
 
     private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation, bool needsFreshHost) =>
         new()

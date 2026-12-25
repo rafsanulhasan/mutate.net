@@ -126,13 +126,13 @@ internal sealed class ConfigFiles
         if (file is not null && LanguageOfFile(file) is { } only)
         {
             files.OnlyLanguage = only;
-            files._own[only] = await files.ReadFileAsync(file, only, cancellationToken).ConfigureAwait(false);
+            files._own[only] = await files.ReadFileAsync(file, only, cancellationToken);
             return files;
         }
 
         if (main is not null)
         {
-            JsonObject content = await files.ReadFileAsync(main, null, cancellationToken).ConfigureAwait(false);
+            JsonObject content = await files.ReadFileAsync(main, null, cancellationToken);
             if (content.Remove(LanguagesKey, out JsonNode? sections) && sections is not null)
             {
                 files.AddSections(Path.GetFileName(main), sections);
@@ -150,7 +150,7 @@ internal sealed class ConfigFiles
         {
             if (files.Find($"mutate.{name}") is { } own)
             {
-                JsonObject content = await files.ReadFileAsync(own, component, cancellationToken).ConfigureAwait(false);
+                JsonObject content = await files.ReadFileAsync(own, component, cancellationToken);
                 files._own[component] = files._own.TryGetValue(component, out JsonObject? section) ? Merge(section, content) : content;
             }
         }
@@ -318,7 +318,7 @@ internal sealed class ConfigFiles
     private async Task<JsonObject> ReadFileAsync(string path, string? component, CancellationToken cancellationToken)
     {
         string name = Path.GetFileName(path);
-        JsonObject content = await ReadObjectAsync(path, cancellationToken).ConfigureAwait(false);
+        JsonObject content = await ReadObjectAsync(path, cancellationToken);
         _files.Add(path);
         Check(content, component, name);
         return content;
@@ -330,7 +330,7 @@ internal sealed class ConfigFiles
         string name = Path.GetFileName(path);
         try
         {
-            string text = await File.ReadAllTextAsync(path, s_utf8, cancellationToken).ConfigureAwait(false);
+            string text = await File.ReadAllTextAsync(path, s_utf8, cancellationToken);
             JsonNode? node;
             if (IsToon(path))
             {

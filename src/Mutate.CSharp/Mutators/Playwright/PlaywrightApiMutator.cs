@@ -57,12 +57,8 @@ internal sealed class PlaywrightApiMutator : IMutator
             case InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } invocation:
                 string name = access.Name.Identifier.ValueText;
                 bool isAssertion = name.StartsWith("To", StringComparison.Ordinal) && name.EndsWith("Async", StringComparison.Ordinal);
-                if (!isAssertion && !s_opposites.ContainsKey(name) && !s_actions.Contains(name) && name is not ("Filter" or "And" or "Or"))
-                {
-                    break;
-                }
-
-                if (model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method || !IsPlaywright(method.ContainingType))
+                if (!isAssertion && !s_opposites.ContainsKey(name) && !s_actions.Contains(name) && name is not ("Filter" or "And" or "Or")
+                    || model.GetSymbolInfo(invocation, cancellationToken).Symbol is not IMethodSymbol method || !IsPlaywright(method.ContainingType))
                 {
                     break;
                 }

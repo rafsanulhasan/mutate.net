@@ -1,3 +1,4 @@
+using MutateNet.Core;
 using System.Reflection;
 
 namespace MutateNet.Tree;
@@ -10,15 +11,16 @@ public static class TreeResources
     {
         ArgumentNullException.ThrowIfNull(assembly);
         ArgumentNullException.ThrowIfNull(names);
+        await OffContext.Leave();
         Directory.CreateDirectory(directory);
         foreach (string name in names)
         {
             using var reader = new StreamReader(assembly.GetManifestResourceStream(name) ?? throw new InvalidOperationException($"The resource {name} is missing."));
-            string text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+            string text = await reader.ReadToEndAsync(cancellationToken);
             string path = Path.Combine(directory, name);
-            if (!File.Exists(path) || await File.ReadAllTextAsync(path, cancellationToken).ConfigureAwait(false) != text)
+            if (!File.Exists(path) || await File.ReadAllTextAsync(path, cancellationToken) != text)
             {
-                await File.WriteAllTextAsync(path, text, cancellationToken).ConfigureAwait(false);
+                await File.WriteAllTextAsync(path, text, cancellationToken);
             }
         }
     }

@@ -44,7 +44,7 @@ internal sealed class ClaudeTestSuggester(string model, AnthropicClient? client 
             Fallbacks = new Default(),
         };
 
-        BetaMessage response = await _client.Beta.Messages.Create(request, cancellationToken).ConfigureAwait(false);
+        BetaMessage response = await _client.Beta.Messages.Create(request, cancellationToken);
         if (response.StopReason?.Raw() == "refusal")
         {
             throw new TestSuggestionException("the model declined to answer");

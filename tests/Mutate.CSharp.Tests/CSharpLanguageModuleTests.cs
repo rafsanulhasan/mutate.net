@@ -60,7 +60,7 @@ public sealed class CSharpLanguageModuleTests : IDisposable
             metadataReferences: compilation.References));
         await InputsCache.WriteAsync(
             Project,
-            await InputsCache.CaptureAsync(solution.GetProject(id)!, InputsCache.Fingerprint(Project, properties), InputsCache.SourceSetHash(Project), token),
+            await InputsCache.CaptureAsync(solution.GetProject(id)!, InputsCache.Fingerprint(Project, properties), InputsCache.SourceSetHash(Project), [], null, token),
             token);
         if (sourceNow is not null)
         {

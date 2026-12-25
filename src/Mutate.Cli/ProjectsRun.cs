@@ -35,7 +35,7 @@ internal static class ProjectsRun
         run.Kind = "projects";
         run.Targets = [.. parts.SelectMany(p => p.Files)];
         run.Thresholds = options.Thresholds;
-        run.Live = await CliApp.StartLiveAsync(options.Live, commandLine, request.Config, request.BaseDirectory, request.StartedAt, error, host, cancellationToken).ConfigureAwait(false);
+        run.Live = await CliApp.StartLiveAsync(options.Live, commandLine, request.Config, request.BaseDirectory, request.StartedAt, error, host, cancellationToken);
 
         var reports = new List<MutationReport>();
         var results = new List<SchedulerResult>();
@@ -98,7 +98,7 @@ internal static class ProjectsRun
             int code = await RunPartAsync(
                 request with { CommandLine = ownLine, Config = config, Selection = part.Selection, Error = new TeeWriter(error, errors), Run = record },
                 run.Live,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
             codes.Add(code);
             foreach (string reason in record.Completion.Reasons)
             {
@@ -127,9 +127,9 @@ internal static class ProjectsRun
         string? Read(ReportProject project, string file) => readers[project.Path](project, file);
         run.Report = all;
         run.Testing = SchedulerResult.Combine(results);
-        run.ReportPaths = await CliApp.WriteReportsAsync(all, options.Reporters, options.OutputDirectory, options.Thresholds, Read, host.Variable, cancellationToken).ConfigureAwait(false);
+        run.ReportPaths = await CliApp.WriteReportsAsync(all, options.Reporters, options.OutputDirectory, options.Thresholds, Read, host.Variable, cancellationToken);
         WriteSummary(output, all, options.Thresholds, run, host.Time.GetElapsedTime(request.Start));
-        await CliApp.PublishAsync(all, options.Reporters, commandLine, request.Config, request.BaseDirectory, Read, output, error, host, cancellationToken).ConfigureAwait(false);
+        await CliApp.PublishAsync(all, options.Reporters, commandLine, request.Config, request.BaseDirectory, Read, output, error, host, cancellationToken);
 
         // A failure of any project first, then what the whole run says, then what a part's own thresholds say.
         if (codes.FirstOrDefault(c => c is CliApp.Failure or CliApp.UsageError) is not CliApp.Success and var failure)
@@ -147,7 +147,7 @@ internal static class ProjectsRun
         var steps = new StepReporter(request.Output, request.CommandLine.Has("--verbose"), request.Host.Time) { Live = live };
         try
         {
-            return await CliApp.RunSelectionAsync(request, steps, cancellationToken).ConfigureAwait(false);
+            return await CliApp.RunSelectionAsync(request, steps, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !DiskSpace.IsDiskFull(ex))
         {

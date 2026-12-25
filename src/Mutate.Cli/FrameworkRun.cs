@@ -41,7 +41,7 @@ internal static class FrameworkRun
             return ([.. testProjects.Select(t => new TestBuild(t))], null);
         }
 
-        TestProjectFrameworks[] frameworks = await Task.WhenAll(testProjects.Select(t => host.TestFrameworks(t, properties, cancellationToken))).ConfigureAwait(false);
+        TestProjectFrameworks[] frameworks = await Task.WhenAll(testProjects.Select(t => host.TestFrameworks(t, properties, cancellationToken)));
         bool all = asked.Contains(All, StringComparer.OrdinalIgnoreCase);
         foreach (string name in asked.Where(a => !string.Equals(a, All, StringComparison.OrdinalIgnoreCase)))
         {

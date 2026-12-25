@@ -112,7 +112,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     private async Task<bool> SupportsMonitoringAsync(CancellationToken cancellationToken)
     {
         ProcessResult result = await ProcessRunner.RunAsync(
-            _options.Engine.PythonPath, ["-c", "import sys; sys.exit(0 if hasattr(sys, 'monitoring') else 3)"], _options.SandboxDirectory, null, TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
+            _options.Engine.PythonPath, ["-c", "import sys; sys.exit(0 if hasattr(sys, 'monitoring') else 3)"], _options.SandboxDirectory, null, TimeSpan.FromMinutes(1), cancellationToken);
         return result.ExitCode == 0;
     }
 
@@ -125,10 +125,11 @@ public sealed partial class PythonTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         File.Delete(_options.CoverageFile);
         Dictionary<string, string?> environment = Environment();
         string directory = _options.SandboxDirectory;
-        if (_options.CoverageMode == PythonCoverageMode.Monitoring && await SupportsMonitoringAsync(cancellationToken).ConfigureAwait(false))
+        if (_options.CoverageMode == PythonCoverageMode.Monitoring && await SupportsMonitoringAsync(cancellationToken))
         {
             string plain = Path.Combine(Path.GetDirectoryName(_options.SandboxDirectory)!, "plain");
             if (Directory.Exists(plain))
@@ -150,13 +151,13 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         environment["MUTATE_COVERAGE"] = _options.CoverageFile;
         Interlocked.Increment(ref _processes);
-        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PythonPath, Pytest(), directory, environment, _options.StartTimeout, cancellationToken).ConfigureAwait(false);
+        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PythonPath, Pytest(), directory, environment, _options.StartTimeout, cancellationToken);
         if (!File.Exists(_options.CoverageFile) || run.ExitCode is not (0 or 1))
         {
             throw new PythonRunFailedException($"pytest could not run the tests (exit code {run.ExitCode}): {Tail(run.Output + run.Error)}");
         }
 
-        using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(_options.CoverageFile, cancellationToken).ConfigureAwait(false));
+        using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(_options.CoverageFile, cancellationToken));
         var tests = new List<TestCoverage>();
         JsonElement.ArrayEnumerator found = document.RootElement.GetProperty("tests").EnumerateArray();
         // One read for all tests of a file.
@@ -193,7 +194,7 @@ public sealed partial class PythonTestRunner : ITestRunner
                 _plain[test.TestId] = test.Duration;
             }
 
-            Dictionary<string, Dictionary<int, int>> calibrated = await CalibrateAsync(tests, cancellationToken).ConfigureAwait(false);
+            Dictionary<string, Dictionary<int, int>> calibrated = await CalibrateAsync(tests, cancellationToken);
 
             // Lines are not counted; the calibration run counted each test's switches on the instrumented code, as a
             // mutant run evaluates them. Mutants the lines list but no switch reached count 0 (the floor applies).
@@ -237,7 +238,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         List<TestCoverage> passing = [.. tests.Where(t => t.Passed).OrderByDescending(t => t.Duration)];
         string[][] chunks = [.. passing.Select((test, i) => (test.TestId, Worker: i % Math.Max(1, _options.Concurrency))).GroupBy(t => t.Worker, t => t.TestId, (_, ids) => ids.ToArray())];
         TimeSpan limit = CalibrationLimit(_options.CalibrationTimeout, passing.Sum(t => t.Duration.TotalSeconds));
-        JsonElement?[] replies = await Task.WhenAll(chunks.Select((chunk, i) => TimeAsync(chunk, countImport: i == 0))).ConfigureAwait(false);
+        JsonElement?[] replies = await Task.WhenAll(chunks.Select((chunk, i) => TimeAsync(chunk, countImport: i == 0)));
 
         var reached = new Dictionary<string, Dictionary<int, int>>(StringComparer.Ordinal);
         foreach (JsonElement reply in replies.OfType<JsonElement>())
@@ -260,9 +261,9 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         async Task<JsonElement?> TimeAsync(string[] chunk, bool countImport)
         {
-            Worker worker = await StartWorkerAsync(cancellationToken, countImport).ConfigureAwait(false);
+            Worker worker = await StartWorkerAsync(cancellationToken, countImport);
             string request = JsonSerializer.Serialize(new { mutant = -1, tests = chunk, times = true, counts = true });
-            return (await SendAsync(worker, request, limit, cancellationToken).ConfigureAwait(false)).Reply;
+            return (await SendAsync(worker, request, limit, cancellationToken)).Reply;
         }
     }
 
@@ -280,8 +281,8 @@ public sealed partial class PythonTestRunner : ITestRunner
         JsonElement? reply = null;
         try
         {
-            await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token).ConfigureAwait(false);
-            reply = await worker.ReadAsync(limit.Token).ConfigureAwait(false);
+            await worker.Process.StandardInput.WriteLineAsync(request.AsMemory(), limit.Token);
+            reply = await worker.ReadAsync(limit.Token);
             return (reply, false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -339,6 +340,7 @@ public sealed partial class PythonTestRunner : ITestRunner
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
         if (testIds.Count == 0)
         {
             return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
@@ -352,13 +354,13 @@ public sealed partial class PythonTestRunner : ITestRunner
         timeout = Scale(timeout, testIds);
         if (freshHost || _static.Contains(mutantId))
         {
-            return await RunFreshAsync(mutantId, testIds, timeout, hitLimit, cancellationToken).ConfigureAwait(false);
+            return await RunFreshAsync(mutantId, testIds, timeout, hitLimit, cancellationToken);
         }
 
-        Worker worker = _idle.TryTake(out Worker? idle) ? idle : await StartWorkerAsync(cancellationToken).ConfigureAwait(false);
+        Worker worker = _idle.TryTake(out Worker? idle) ? idle : await StartWorkerAsync(cancellationToken);
         long start = Stopwatch.GetTimestamp();
         string request = JsonSerializer.Serialize(new { mutant = mutantId, tests = testIds, hitLimit });
-        (JsonElement? reply, bool timedOut) = await SendAsync(worker, request, timeout, cancellationToken).ConfigureAwait(false);
+        (JsonElement? reply, bool timedOut) = await SendAsync(worker, request, timeout, cancellationToken);
         TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
         if (timedOut)
         {
@@ -394,7 +396,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         // Every test, or the long list of node ids would not fit a command line.
         IEnumerable<string> selection = testIds.Count >= _testCount || testIds.Sum(t => t.Length + 3) > 16_000 ? [] : testIds;
         Interlocked.Increment(ref _processes);
-        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PythonPath, Pytest(["-x", "-rfE", .. selection]), _options.SandboxDirectory, environment, timeout, cancellationToken).ConfigureAwait(false);
+        ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PythonPath, Pytest(["-x", "-rfE", .. selection]), _options.SandboxDirectory, environment, timeout, cancellationToken);
         if (run.TimedOut)
         {
             return new MutantRunResult(MutantStatus.Timeout, null, timeout);
@@ -452,7 +454,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         JsonElement? ready;
         try
         {
-            ready = await worker.ReadAsync(limit.Token).ConfigureAwait(false);
+            ready = await worker.ReadAsync(limit.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -462,7 +464,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         if (ready is not { } message)
         {
             worker.Stop();
-            OutputTail log = await worker.Log.WaitAsync(cancellationToken).ConfigureAwait(false);
+            OutputTail log = await worker.Log.WaitAsync(cancellationToken);
             throw new PythonRunFailedException($"A pytest worker did not start: {Tail(log.ToString())}");
         }
 

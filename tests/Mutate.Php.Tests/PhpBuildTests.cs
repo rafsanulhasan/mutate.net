@@ -151,7 +151,10 @@ public sealed class PhpBuildTests : IDisposable
         Directory.CreateDirectory(vendor);
         await FailsAsync($"{Path.Combine(vendor, "autoload.php")} does not exist. Run 'composer install' first.");
         File.WriteAllText(Path.Combine(vendor, "autoload.php"), "<?php");
-        await FailsAsync("PHPUnit is not installed in this project. Add it with 'composer require --dev phpunit/phpunit'.");
+        const string missing = "PHPUnit is not installed in this project. Add it with 'composer require --dev phpunit/phpunit'.";
+        await FailsAsync(missing);
+        Directory.CreateDirectory(Path.Combine(vendor, "phpunit", "php-code-coverage"));
+        await FailsAsync(missing);
         File.WriteAllText(Manifest, "{");
         MutationBuildResult broken = await BuildAsync();
         Assert.Multiple(

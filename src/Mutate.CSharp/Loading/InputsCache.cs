@@ -119,9 +119,8 @@ internal static class InputsCache
     {
         string path = CachePath(projectPath);
         string directory = Path.GetDirectoryName(path)!;
-        return Directory.Exists(directory)
-            ? Directory.EnumerateDirectories(directory).Append(directory).Select(d => Path.Combine(d, Path.GetFileName(path))).Where(File.Exists)
-            : [];
+        string[] directories = Directory.Exists(directory) ? [directory, .. Directory.EnumerateDirectories(directory)] : [];
+        return directories.Select(d => Path.Combine(d, Path.GetFileName(path))).Where(File.Exists);
     }
 
     private static async Task<CompilationInputs?> ReadFileAsync(string path, string fingerprint, string sourceSetHash, CancellationToken cancellationToken)
@@ -171,7 +170,7 @@ internal static class InputsCache
     }
 
     /// <summary>Captures the inputs of a project loaded by MSBuildWorkspace.</summary>
-    public static async Task<CompilationInputs> CaptureAsync(Project project, string fingerprint, string sourceSetHash, CancellationToken cancellationToken)
+    public static async Task<CompilationInputs> CaptureAsync(Project project, string fingerprint, string sourceSetHash, string[] frameworks, string? framework, CancellationToken cancellationToken)
     {
         var parse = (CSharpParseOptions)project.ParseOptions!;
         var options = (CSharpCompilationOptions)project.CompilationOptions!;
@@ -181,6 +180,8 @@ internal static class InputsCache
             SourceSetHash = sourceSetHash,
             ProjectName = ProjectLoader.NameOf(project),
             AssemblyName = project.AssemblyName,
+            TargetFrameworks = [.. frameworks],
+            TargetFramework = framework,
             OutputPath = project.OutputFilePath,
             LanguageVersion = (int)parse.SpecifiedLanguageVersion,
             PreprocessorSymbols = [.. parse.PreprocessorSymbolNames],

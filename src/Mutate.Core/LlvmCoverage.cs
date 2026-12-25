@@ -22,19 +22,20 @@ public static class LlvmCoverage
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(programs);
+        await OffContext.Leave();
         string merged = Path.Combine(work, "counts.profdata");
         string list = Path.Combine(work, "counts.txt");
         string arguments = Path.Combine(work, "programs.txt");
-        await File.WriteAllLinesAsync(list, counts, cancellationToken).ConfigureAwait(false);
-        await File.WriteAllLinesAsync(arguments, programs.Select(p => $"\"--object\" \"{p.Replace('\\', '/')}\""), cancellationToken).ConfigureAwait(false);
-        await RunAsync("llvm-profdata", "merge", "-sparse", "--failure-mode=all", $"--input-files={list}", "-o", merged).ConfigureAwait(false);
+        await File.WriteAllLinesAsync(list, counts, cancellationToken);
+        await File.WriteAllLinesAsync(arguments, programs.Select(p => $"\"--object\" \"{p.Replace('\\', '/')}\""), cancellationToken);
+        await RunAsync("llvm-profdata", "merge", "-sparse", "--failure-mode=all", $"--input-files={list}", "-o", merged);
         Task<string> lcov = RunAsync("llvm-cov", "export", "--format=lcov", $"--instr-profile={merged}", "@" + arguments);
-        string? json = branches ? await RunAsync("llvm-cov", "export", "--skip-functions", $"--instr-profile={merged}", "@" + arguments).ConfigureAwait(false) : null;
-        return new Export(await lcov.ConfigureAwait(false), json);
+        string? json = branches ? await RunAsync("llvm-cov", "export", "--skip-functions", $"--instr-profile={merged}", "@" + arguments) : null;
+        return new Export(await lcov, json);
 
         async Task<string> RunAsync(string tool, params string[] given)
         {
-            ProcessResult result = await ProcessRunner.RunAsync(Tool(tools, tool), given, work, null, null, cancellationToken).ConfigureAwait(false);
+            ProcessResult result = await ProcessRunner.RunAsync(Tool(tools, tool), given, work, null, null, cancellationToken);
             return result.ExitCode == 0 ? result.Output : throw new InvalidOperationException($"{tool} failed: {result.Error.Trim()}");
         }
     }

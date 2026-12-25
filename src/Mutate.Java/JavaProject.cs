@@ -49,10 +49,13 @@ internal sealed class JavaBuildTool(JavaEngine engine)
 
     /// <summary>Compiles the project and its tests; <paramref name="work"/> is a folder for the files this needs.</summary>
     /// <exception cref="InvalidOperationException">The build failed.</exception>
-    public async Task<JavaProject> BuildAsync(string manifest, string work, CancellationToken cancellationToken) =>
-        Path.GetFileName(manifest) == "pom.xml"
-            ? await MavenAsync(manifest, work, cancellationToken).ConfigureAwait(false)
-            : await GradleAsync(manifest, work, cancellationToken).ConfigureAwait(false);
+    public async Task<JavaProject> BuildAsync(string manifest, string work, CancellationToken cancellationToken)
+    {
+        await OffContext.Leave();
+        return Path.GetFileName(manifest) == "pom.xml"
+            ? await MavenAsync(manifest, work, cancellationToken)
+            : await GradleAsync(manifest, work, cancellationToken);
+    }
 
     private async Task<JavaProject> MavenAsync(string pom, string work, CancellationToken cancellationToken)
     {
@@ -68,10 +71,10 @@ internal sealed class JavaBuildTool(JavaEngine engine)
             ["-q", "-B", "-f", Path.Combine(root, "pom.xml"), .. one, "test-compile", "org.apache.maven.plugins:maven-dependency-plugin:build-classpath", $"-Dmdep.outputFile={classpath}"],
             root,
             null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         string target = Path.Combine(module, "target");
         string[] libraries = File.Exists(classpath)
-            ? (await File.ReadAllTextAsync(classpath, cancellationToken).ConfigureAwait(false)).Trim().Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+            ? (await File.ReadAllTextAsync(classpath, cancellationToken)).Trim().Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             : [];
         string classes = Path.Combine(target, "classes");
         string testClasses = Path.Combine(target, "test-classes");
@@ -122,7 +125,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
     {
         string module = Path.GetDirectoryName(script)!;
         string gradle = Program("gradle", "gradlew", module) ?? throw new InvalidOperationException("Gradle was not found. Put gradle on the PATH, or add the Gradle wrapper (gradlew) to the project.");
-        Dictionary<string, List<string>> info = await GradleInfoAsync(gradle, module, work, [], cancellationToken).ConfigureAwait(false);
+        Dictionary<string, List<string>> info = await GradleInfoAsync(gradle, module, work, [], cancellationToken);
         return new JavaProject
         {
             Name = info["name"][0],
@@ -139,7 +142,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
 
     private static async Task<Dictionary<string, List<string>>> GradleInfoAsync(string gradle, string module, string work, IReadOnlyList<string> artifacts, CancellationToken cancellationToken)
     {
-        await TreeResources.WriteAsync(typeof(JavaBuildTool).Assembly, ["mutate.init.gradle"], work, cancellationToken).ConfigureAwait(false);
+        await TreeResources.WriteAsync(typeof(JavaBuildTool).Assembly, ["mutate.init.gradle"], work, cancellationToken);
         string answer = Path.Combine(work, "gradle.txt");
         File.Delete(answer);
         await RunAsync(
@@ -147,9 +150,9 @@ internal sealed class JavaBuildTool(JavaEngine engine)
             ["-q", "--console=plain", "--no-configuration-cache", "--init-script", Path.Combine(work, "mutate.init.gradle"), "-p", module, "mutateNetInfo"],
             module,
             new Dictionary<string, string?> { ["MUTATE_PROJECT"] = module, ["MUTATE_INFO"] = answer, ["MUTATE_ARTIFACTS"] = string.Join(',', artifacts) },
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         return File.Exists(answer)
-            ? (await File.ReadAllLinesAsync(answer, cancellationToken).ConfigureAwait(false)).Select(l => l.Split('\t', 2)).GroupBy(l => l[0], l => l[1], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal)
+            ? (await File.ReadAllLinesAsync(answer, cancellationToken)).Select(l => l.Split('\t', 2)).GroupBy(l => l[0], l => l[1], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal)
             : throw new InvalidOperationException($"{module} is not a Java project: the Gradle plugin 'java' is not applied to it.");
     }
 
@@ -176,9 +179,10 @@ internal sealed class JavaBuildTool(JavaEngine engine)
     /// </summary>
     public async Task<IReadOnlyList<string>> ResolveAsync(string manifest, string name, IReadOnlyList<string> artifacts, string work, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         string known = Path.Combine(work, name + ".txt");
         string key = string.Join(',', artifacts);
-        if (File.Exists(known) && await File.ReadAllLinesAsync(known, cancellationToken).ConfigureAwait(false) is [string first, .. string[] jars] && first == key && jars.All(File.Exists))
+        if (File.Exists(known) && await File.ReadAllLinesAsync(known, cancellationToken) is [string first, .. string[] jars] && first == key && jars.All(File.Exists))
         {
             return jars;
         }
@@ -192,17 +196,17 @@ internal sealed class JavaBuildTool(JavaEngine engine)
             Directory.CreateDirectory(folder);
             File.Delete(classpath);
             string pom = Path.Combine(folder, "pom.xml");
-            await File.WriteAllTextAsync(pom, PlatformPom(artifacts), cancellationToken).ConfigureAwait(false);
+            await File.WriteAllTextAsync(pom, PlatformPom(artifacts), cancellationToken);
             string root = ReactorRoot(module);
-            await RunAsync(Program("mvn", "mvnw", root)!, ["-q", "-B", "-f", pom, "org.apache.maven.plugins:maven-dependency-plugin:build-classpath", $"-Dmdep.outputFile={classpath}"], root, null, cancellationToken).ConfigureAwait(false);
-            resolved = (await File.ReadAllTextAsync(classpath, cancellationToken).ConfigureAwait(false)).Trim().Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+            await RunAsync(Program("mvn", "mvnw", root)!, ["-q", "-B", "-f", pom, "org.apache.maven.plugins:maven-dependency-plugin:build-classpath", $"-Dmdep.outputFile={classpath}"], root, null, cancellationToken);
+            resolved = (await File.ReadAllTextAsync(classpath, cancellationToken)).Trim().Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         }
         else
         {
-            resolved = (await GradleInfoAsync(Program("gradle", "gradlew", module)!, module, work, artifacts, cancellationToken).ConfigureAwait(false)).GetValueOrDefault("extra", []);
+            resolved = (await GradleInfoAsync(Program("gradle", "gradlew", module)!, module, work, artifacts, cancellationToken)).GetValueOrDefault("extra", []);
         }
 
-        await File.WriteAllLinesAsync(known, [key, .. resolved], cancellationToken).ConfigureAwait(false);
+        await File.WriteAllLinesAsync(known, [key, .. resolved], cancellationToken);
         return resolved;
     }
 
@@ -307,7 +311,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
         // A wrapper checked out without its execute bit still runs with sh.
         bool script = !OperatingSystem.IsWindows() && Path.GetFileName(program) is "mvnw" or "gradlew";
         ProcessResult result = await ProcessRunner.RunAsync(
-            script ? "/bin/sh" : program, script ? [program, .. arguments] : arguments, directory, environment, null, cancellationToken).ConfigureAwait(false);
+            script ? "/bin/sh" : program, script ? [program, .. arguments] : arguments, directory, environment, null, cancellationToken);
         if (result.ExitCode != 0)
         {
             throw new InvalidOperationException(string.Create(

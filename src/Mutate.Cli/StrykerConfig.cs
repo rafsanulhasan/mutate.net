@@ -30,7 +30,7 @@ public static class StrykerConfig
         try
         {
             using FileStream stream = File.OpenRead(path);
-            using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken).ConfigureAwait(false);
+            using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken);
             return TryGet(document.RootElement, "stryker-config", out _);
         }
         catch (JsonException)
@@ -80,7 +80,7 @@ public static class StrykerConfig
         }
 
         using FileStream stream = File.OpenRead(fullPath);
-        using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken).ConfigureAwait(false);
+        using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken);
         string configDirectory = Path.GetDirectoryName(fullPath)!;
         string baseDirectory = basePath is null ? configDirectory : Path.GetFullPath(basePath);
         if (!Directory.Exists(baseDirectory))

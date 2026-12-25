@@ -67,7 +67,7 @@ public sealed class PhpTestRunnerTests : IDisposable
 
     private void Php(params FakeReply[] replies) => _php.Answer(Covers(Coverage()), CanFork(true), Serves(replies));
 
-    private PhpTestRunnerOptions Options(bool noFork = false, string? filter = null, TimeSpan? startTimeout = null) => new()
+    private PhpTestRunnerOptions Options(bool noFork = false, string? filter = null, TimeSpan? startTimeout = null, TimeSpan? grace = null) => new()
     {
         Engine = new PhpEngine(new TreeEngine("core"), _php.FilePath),
         SandboxDirectory = _root,
@@ -76,6 +76,7 @@ public sealed class PhpTestRunnerTests : IDisposable
         NoFork = noFork,
         TestFilter = filter is null ? null : TestFilter.Parse(filter),
         StartTimeout = startTimeout ?? s_long,
+        Grace = grace ?? s_long,
     };
 
     private async Task<PhpTestRunner> CoveredAsync(PhpTestRunnerOptions? options = null)
@@ -99,6 +100,7 @@ public sealed class PhpTestRunnerTests : IDisposable
         var options = new PhpTestRunnerOptions { Engine = Options().Engine, SandboxDirectory = "", RuntimeDirectory = "" };
         Assert.Multiple(
             () => (options.AutoloadFile, options.NoFork, options.TestFilter, options.StartTimeout).ShouldBe(("vendor/autoload.php", false, null, TimeSpan.FromMinutes(10))),
+            () => options.Grace.ShouldBe(TimeSpan.FromSeconds(10)),
             () => new PhpTestRunner(options).Forks.ShouldBeFalse());
     }
 
@@ -140,6 +142,7 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => coverage.RunOverhead.ShouldBeInRange(TimeSpan.FromTicks(1), s_long));
         FakeCall worker = Workers.ShouldHaveSingleItem();
         Assert.Multiple(
+            () => _php.Starts[1].Arguments.ShouldBe(["-r", "exit(function_exists('pcntl_fork') && function_exists('posix_setsid') ? 0 : 3);"]),
             () => worker.Arguments.ShouldBe([script, "serve", Path.Combine(Runtime, "classes.json")]),
             () => worker.Variables["TEST_TOKEN"].ShouldBe("1"),
             () => worker.Variables.ContainsKey("MUTATE_MAIN").ShouldBeFalse(),
@@ -151,6 +154,8 @@ public sealed class PhpTestRunnerTests : IDisposable
     [Fact]
     public async Task A_suite_that_does_not_run_or_end_is_an_error()
     {
+        // What the last run wrote is not taken for this one's.
+        File.WriteAllText(Path.Combine(Runtime, "coverage.json"), Coverage());
         _php.Answer(new FakeAnswer { ExitCode = 255, Output = "Fatal ", Error = "error" });
         (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync())).Message.ShouldBe("PHPUnit could not run the tests (exit code 255): Fatal error");
 
@@ -240,6 +245,37 @@ public sealed class PhpTestRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task A_worker_that_hangs_is_stopped_and_the_mutant_times_out()
+    {
+        Php(new FakeReply { DelayMilliseconds = 60_000 });
+        await using PhpTestRunner runner = await CoveredAsync(Options(grace: TimeSpan.FromSeconds(0.3)));
+
+        MutantRunResult result = await RunAsync(runner, timeout: TimeSpan.FromSeconds(0.2));
+
+        (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromSeconds(0.2)));
+        (await FakeCommand.EndsAsync(Workers.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_test_that_takes_longer_than_the_whole_run_has_no_overhead()
+    {
+        _php.Answer(Covers(Coverage().Replace("0.002", "200", StringComparison.Ordinal).Replace("0.5", "100", StringComparison.Ordinal)), CanFork(true), Serves());
+        await using var runner = new PhpTestRunner(Options());
+
+        (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).RunOverhead.ShouldBe(TimeSpan.Zero);
+    }
+
+    [Fact]
+    public async Task A_test_the_coverage_pass_did_not_see_needs_no_other()
+    {
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        Assert.Multiple(
+            () => runner.WithNeeded(["new"]).ShouldBe(["new"]),
+            () => runner.WithNeeded([Ends]).ShouldBe([Ends, Sums, Adds]));
+    }
+
+    [Fact]
     public async Task A_worker_that_does_not_start_shows_what_it_wrote()
     {
         _php.Answer(Covers(Coverage()), CanFork(true), new FakeAnswer { WhenArgument = "serve", Output = "no pcntl\n", ExitCode = 1 });
@@ -247,6 +283,7 @@ public sealed class PhpTestRunnerTests : IDisposable
 
         _php.Answer(Covers(Coverage()), CanFork(true), new FakeAnswer { WhenArgument = "serve", Output = "slow\n", DelayMilliseconds = 60_000 });
         (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync(Options(startTimeout: TimeSpan.FromSeconds(2))))).Message.ShouldBe("A PHPUnit worker did not start: slow");
+        (await FakeCommand.EndsAsync(Workers[^1].ProcessId)).ShouldBeTrue();
     }
 
     [Theory]
@@ -323,9 +360,18 @@ public sealed class PhpTestRunnerTests : IDisposable
         _php.Answer(Covers(Coverage()), CanFork(true), Serves(), Once(1, null, delay: 60_000));
         await using PhpTestRunner runner = await CoveredAsync();
 
-        MutantRunResult result = await RunAsync(runner, timeout: TimeSpan.FromSeconds(0.3), freshHost: true);
+        Task<MutantRunResult> running = RunAsync(runner, timeout: TimeSpan.FromSeconds(3), freshHost: true);
+        while (Alone.Length == 0 && !running.IsCompleted)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
 
-        (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromSeconds(0.3)));
+        string request = await File.ReadAllTextAsync(Path.Combine(Runtime, "run-1.request.json"), TestContext.Current.CancellationToken);
+        MutantRunResult result = await running;
+
+        Assert.Multiple(
+            () => request.ShouldBe(JsonSerializer.Serialize(new { mutant = 5, tests = new[] { Adds }, hitLimit = 0, timeout = 3.0, strict = true })),
+            () => (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromSeconds(3))));
     }
 
     [Fact]

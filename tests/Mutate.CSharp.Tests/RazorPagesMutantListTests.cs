@@ -272,6 +272,7 @@ public sealed class RazorPagesMutantListTests
             }
             public class Pager { public IActionResult Page() => null!; public IActionResult NotFound() => null!; public IActionResult Show() => Page(); }
             public class HomeController : Controller { public IActionResult Index() => NotFound(); }
+            public class Own : Mine.PageModel { public IActionResult OnGet() => NotFound(); }
             namespace Mine { public class PageModel { public Microsoft.AspNetCore.Mvc.IActionResult NotFound() => null!; } }
             """;
         const string expected = """

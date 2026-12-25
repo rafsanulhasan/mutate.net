@@ -455,7 +455,7 @@ internal static partial class ArchitectureEngine
         public (byte[] Assembly, byte[]? Symbols) Create(int mutantId, string assemblyPath)
         {
             string pdb = Path.ChangeExtension(assemblyPath, ".pdb");
-            byte[] symbols = File.Exists(pdb) ? File.ReadAllBytes(pdb) : [];
+            byte[]? symbols = File.Exists(pdb) ? File.ReadAllBytes(pdb) : null;
             using var resolver = new DefaultAssemblyResolver();
             resolver.AddSearchDirectory(Path.GetDirectoryName(assemblyPath));
             foreach (string directory in referenceDirectories)

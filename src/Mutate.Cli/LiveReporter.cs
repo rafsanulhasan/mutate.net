@@ -62,7 +62,7 @@ internal sealed class SignalRLiveConnection : ILiveConnection
     {
         try
         {
-            await _hub.StartAsync(cancellationToken).ConfigureAwait(false);
+            await _hub.StartAsync(cancellationToken);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
@@ -74,7 +74,7 @@ internal sealed class SignalRLiveConnection : ILiveConnection
     {
         try
         {
-            await _hub.InvokeAsync(method, message, cancellationToken).ConfigureAwait(false);
+            await _hub.InvokeAsync(method, message, cancellationToken);
         }
         catch (HubException ex)
         {
@@ -193,8 +193,8 @@ internal sealed class LiveReporter : IAsyncDisposable
 
         Wake();
         _stop.CancelAfter(s_lastWords);
-        await _loop.ConfigureAwait(false);
-        await _connection.DisposeAsync().ConfigureAwait(false);
+        await _loop;
+        await _connection.DisposeAsync();
         _stop.Dispose();
         _news.Dispose();
     }
@@ -204,7 +204,7 @@ internal sealed class LiveReporter : IAsyncDisposable
     {
         if (_exitCode is null)
         {
-            await EndAsync(CliApp.Failure).ConfigureAwait(false);
+            await EndAsync(CliApp.Failure);
         }
     }
 
@@ -227,18 +227,18 @@ internal sealed class LiveReporter : IAsyncDisposable
         {
             while (true)
             {
-                await _news.WaitAsync(_stop.Token).ConfigureAwait(false);
+                await _news.WaitAsync(_stop.Token);
                 try
                 {
                     if (!_connection.IsConnected)
                     {
                         started = false;
-                        await _connection.ConnectAsync(_stop.Token).ConfigureAwait(false);
+                        await _connection.ConnectAsync(_stop.Token);
                     }
 
                     if (!started)
                     {
-                        await _connection.SendAsync(LiveRun.Start, _start, _stop.Token).ConfigureAwait(false);
+                        await _connection.SendAsync(LiveRun.Start, _start, _stop.Token);
                         started = true;
                     }
 
@@ -246,7 +246,7 @@ internal sealed class LiveReporter : IAsyncDisposable
                     do
                     {
                         unsent ??= Next();
-                        await _connection.SendAsync(LiveRun.Update, unsent, _stop.Token).ConfigureAwait(false);
+                        await _connection.SendAsync(LiveRun.Update, unsent, _stop.Token);
                         unsent = null;
                         lock (_lock)
                         {
@@ -264,12 +264,12 @@ internal sealed class LiveReporter : IAsyncDisposable
                     if (exitCode is { } code)
                     {
                         // Something may have come in between the last update and the end: the counts are then the final ones.
-                        await _connection.SendAsync(LiveRun.Update, Next(), _stop.Token).ConfigureAwait(false);
-                        await _connection.SendAsync(LiveRun.End, new LiveRunEnd(_start.Id, code), _stop.Token).ConfigureAwait(false);
+                        await _connection.SendAsync(LiveRun.Update, Next(), _stop.Token);
+                        await _connection.SendAsync(LiveRun.End, new LiveRunEnd(_start.Id, code), _stop.Token);
                         return;
                     }
 
-                    await PauseAsync(_interval).ConfigureAwait(false);
+                    await PauseAsync(_interval);
                 }
                 catch (LiveRefusedException ex)
                 {
@@ -284,7 +284,7 @@ internal sealed class LiveReporter : IAsyncDisposable
                         _warn($"the dashboard does not get live results, trying again every {s_retry.TotalSeconds:0} seconds: {ex.Message}");
                     }
 
-                    await PauseAsync(s_retry).ConfigureAwait(false);
+                    await PauseAsync(s_retry);
                     Wake();
                 }
             }
@@ -309,7 +309,7 @@ internal sealed class LiveReporter : IAsyncDisposable
                 }
             }
 
-            await Task.Delay(TimeSpan.FromMilliseconds(Math.Clamp(until - Environment.TickCount64, 1, 50)), _stop.Token).ConfigureAwait(false);
+            await Task.Delay(TimeSpan.FromMilliseconds(Math.Clamp(until - Environment.TickCount64, 1, 50)), _stop.Token);
         }
     }
 

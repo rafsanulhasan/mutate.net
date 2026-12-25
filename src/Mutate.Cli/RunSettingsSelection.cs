@@ -75,7 +75,7 @@ internal sealed class RunSettingsSelection
     {
         RunSettings? settings = _given;
         if (settings is null && _named.TryGetValue(test, out Task<ProjectRunSettings>? named)
-            && (await named.ConfigureAwait(false)).For(testApplication) is { } file)
+            && (await named).For(testApplication) is { } file)
         {
             try
             {

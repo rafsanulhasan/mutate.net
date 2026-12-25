@@ -94,7 +94,7 @@ internal sealed class Interceptors
             return null;
         }
 
-        string? location = Attributes(tree, cancellationToken).FirstOrDefault(a => a.Attribute.Span.Contains(diagnostic.Location.SourceSpan)).Location;
+        string? location = Attributes(tree, cancellationToken).SingleOrDefault(a => a.Attribute.Span.Contains(diagnostic.Location.SourceSpan)).Location;
         return compilation.SyntaxTrees
             .SelectMany(source => Calls(compilation, source, cancellationToken).Where(c => c.Location.Data == location).Select(c => ((SyntaxTree, InvocationExpressionSyntax)?)(source, c.Call)))
             .SingleOrDefault();

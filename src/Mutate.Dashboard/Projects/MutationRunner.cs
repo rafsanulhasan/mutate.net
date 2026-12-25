@@ -36,7 +36,7 @@ internal sealed class MutationRunner(DashboardOptions options, ApiKeyValidator k
                 "run", .. CommandArguments.Split(source.Arguments)!, "--reporter", "json", "--output", output,
                 "--dashboard-project", source.Project, "--dashboard-version", version,
             ];
-            ProcessResult result = await StartAsync(arguments, directory, Variables(key), cancellationToken).ConfigureAwait(false);
+            ProcessResult result = await StartAsync(arguments, directory, Variables(key), cancellationToken);
             string log = Tail($"{result.Output}\n{result.Error}".Trim());
             return result.TimedOut ? new RunOutcome(null, $"The run was stopped after {options.RunTimeout.TotalMinutes:0} minutes (Runs:TimeoutMinutes).", log)
                 : result.ExitCode is not (0 or 3 or 4 or 5) ? new RunOutcome(null, $"The run failed with exit code {result.ExitCode}.", log)
@@ -55,7 +55,7 @@ internal sealed class MutationRunner(DashboardOptions options, ApiKeyValidator k
         {
             try
             {
-                return await ProcessRunner.RunAsync(command[0], [.. command[1..], .. arguments], directory, variables, options.RunTimeout, cancellationToken).ConfigureAwait(false);
+                return await ProcessRunner.RunAsync(command[0], [.. command[1..], .. arguments], directory, variables, options.RunTimeout, cancellationToken);
             }
             catch (InvalidOperationException)
             {

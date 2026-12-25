@@ -23,16 +23,27 @@ public sealed class PhpEngineTests : IDisposable
     }
 
     [Fact]
+    public void Php_is_found_on_the_path()
+    {
+        string php = Path.Combine(_root, OperatingSystem.IsWindows() ? "php.exe" : "php");
+        File.WriteAllText(php, "");
+
+        PhpEngine.Locate(() => new TreeEngine("core"), name => name == "PATH" ? _root : null).PhpPath.ShouldBe(php);
+    }
+
+    [Fact]
     public void Without_php_the_message_says_what_to_do() =>
         Should.Throw<InvalidOperationException>(() => PhpEngine.Locate(() => new TreeEngine("core"), _ => null)).Message.ShouldBe("PHP was not found. Put php on the PATH, or set MUTATE_PHP.");
 
     [Fact]
     public void Every_php_process_loads_the_switch_and_starts_without_a_mutant()
     {
-        Dictionary<string, string?> environment = PhpEngine.ProcessEnvironment("runtime");
+        Dictionary<string, string?> environment = PhpEngine.ProcessEnvironment("runtime", name => $"my {name}");
 
         Assert.Multiple(
-            () => environment["PHP_INI_SCAN_DIR"].ShouldBe(Environment.GetEnvironmentVariable("PHP_INI_SCAN_DIR") + Path.PathSeparator + Path.Combine("runtime", "ini")),
+            // On top of PHP's own.
+            () => PhpEngine.ProcessEnvironment("runtime").Keys.ShouldBe(environment.Keys),
+            () => environment["PHP_INI_SCAN_DIR"].ShouldBe("my PHP_INI_SCAN_DIR" + Path.PathSeparator + Path.Combine("runtime", "ini")),
             () => environment["XDEBUG_MODE"].ShouldBe("off"),
             () => environment.Where(v => v.Value is null).Select(v => v.Key).Order(StringComparer.Ordinal).ShouldBe(["MUTATE_ACTIVE", "MUTATE_COVERAGE_DIR", "MUTATE_HIT_LIMIT", "MUTATE_MAIN"]));
     }

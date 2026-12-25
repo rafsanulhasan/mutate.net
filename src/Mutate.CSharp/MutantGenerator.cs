@@ -259,10 +259,8 @@ internal static partial class MutantGenerator
 
                 if (candidate.MutatorId == Mutators.Store.DispatchMutator.SkipId)
                 {
-                    // In a lambda that returns a value (dynamic) or an expression body that does, there is no statement to skip.
-                    return PlacementGuards.CanDiscardValue(expression, model, cancellationToken)
-                        ? new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.SkipCall)
-                        : null;
+                    // Dispatch returns nothing, so the lambda or member it is the body of doesn't either.
+                    return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.SkipCall);
                 }
 
                 // void Post() => Interlocked.Increment(ref _posted); and set => this.RaiseAndSetIfChanged(ref _name, value); are

@@ -72,10 +72,10 @@ internal sealed class LiveBroadcast(LiveRuns runs, IHubContext<LiveHub> hub) : B
         runs.Changed += Enqueue;
         try
         {
-            await foreach (LiveRunNews news in queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+            await foreach (LiveRunNews news in queue.Reader.ReadAllAsync(stoppingToken))
             {
-                await hub.Clients.Group(LiveHub.Group(news.View.Run.Id)).SendAsync(LiveFeed.News, news, stoppingToken).ConfigureAwait(false);
-                await hub.Clients.Group(LiveHub.Group(null)).SendAsync(LiveFeed.News, news with { Results = [] }, stoppingToken).ConfigureAwait(false);
+                await hub.Clients.Group(LiveHub.Group(news.View.Run.Id)).SendAsync(LiveFeed.News, news, stoppingToken);
+                await hub.Clients.Group(LiveHub.Group(null)).SendAsync(LiveFeed.News, news with { Results = [] }, stoppingToken);
             }
         }
         catch (OperationCanceledException)
@@ -107,11 +107,11 @@ internal sealed class ServerLiveFeed(LiveRuns runs) : ILiveFeed
             runs.Changed += Enqueue;
             _ = Task.Run(async () =>
             {
-                await foreach (LiveRunNews news in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
+                await foreach (LiveRunNews news in _queue.Reader.ReadAllAsync())
                 {
                     try
                     {
-                        await onNews(news).ConfigureAwait(false);
+                        await onNews(news);
                     }
                     catch (ObjectDisposedException)
                     {

@@ -339,7 +339,7 @@ public sealed class InputsCacheTests : IDisposable
         Project project = CreateProject(workspace);
         var loaded = (CSharpCompilation)(await project.GetCompilationAsync(token))!;
 
-        await InputsCache.WriteAsync(_project, await InputsCache.CaptureAsync(project, "f", "s", token), token);
+        await InputsCache.WriteAsync(_project, await InputsCache.CaptureAsync(project, "f", "s", [], null, token), token);
         CompilationInputs inputs = (await InputsCache.TryReadAsync(_project, "f", "s", token))!;
         CSharpCompilation rebuilt = InputsCache.Rebuild(inputs, token);
 
@@ -386,7 +386,7 @@ public sealed class InputsCacheTests : IDisposable
         CancellationToken token = TestContext.Current.CancellationToken;
         using var workspace = new AdhocWorkspace();
         Project project = CreateProject(workspace);
-        CompilationInputs inputs = await InputsCache.CaptureAsync(project, InputsCache.Fingerprint(_project, null), InputsCache.SourceSetHash(_project), token);
+        CompilationInputs inputs = await InputsCache.CaptureAsync(project, InputsCache.Fingerprint(_project, null), InputsCache.SourceSetHash(_project), [], null, token);
         await InputsCache.WriteAsync(_project, inputs, token);
 
         LoadedProject loaded = await ProjectLoader.LoadAsync(_project, null, useCache: true, token);

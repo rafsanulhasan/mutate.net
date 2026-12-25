@@ -2,8 +2,9 @@ namespace MutateNet.Testing;
 
 /// <summary>
 /// Checks that library code never comes back to its caller's context. Work after an await only goes there when the task
-/// was still running, and only the code up to the first such await is on it. So a stand-in the library calls returns
-/// <see cref="Later{T}"/>, which is not finished yet and puts the context back in place for the code that awaits it.
+/// was still running and the code was on the context, so a stand-in the library calls returns a task that is not finished yet:
+/// <see cref="Unfinished{T}"/> for a method that leaves the context at its start (OffContext), <see cref="Later{T}"/> for one
+/// that has <c>ConfigureAwait(false)</c> at every await, which puts the context back in place for the next of them.
 /// </summary>
 internal sealed class CallersContext
 {
@@ -16,13 +17,14 @@ internal sealed class CallersContext
     public Task<T> Later<T>(T value)
     {
         Enter();
-        return End();
+        return Unfinished(value);
+    }
 
-        async Task<T> End()
-        {
-            await Task.Delay(15).ConfigureAwait(false);
-            return value;
-        }
+    /// <summary>A task that ends in a moment.</summary>
+    public static async Task<T> Unfinished<T>(T value)
+    {
+        await Task.Delay(15).ConfigureAwait(false);
+        return value;
     }
 
     /// <summary>A task that ends in a moment, seen on this context.</summary>

@@ -148,6 +148,15 @@ public sealed class MutationEngineTests
     }
 
     [Fact]
+    public void A_mutant_that_is_off_does_not_stop_the_next_one_of_its_mutator()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate("public static class C { public static int M(bool a) => a ? 1 : 2; }",
+            new MutationFilter { ExcludeMutators = ["conditional.to-true"] });
+
+        MutantList.Of(result, "conditional.").ShouldBe(["conditional.to-false: a => false", "conditional.negate: a => !(a)"]);
+    }
+
+    [Fact]
     public void The_symbols_and_the_assembly_are_both_written()
     {
         CSharpMutationResult result = MutationEngine.Mutate(

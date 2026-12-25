@@ -94,6 +94,7 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
     public async Task<(IReadOnlyList<Mutant> Mutants, IReadOnlyList<string> Warnings)> PlaceAsync(
         string module, JavaProject project, IReadOnlyList<string> libraries, string harness, string classes, int firstId, MutationFilter filter, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         string request = Path.Combine(harness, "bytecode.txt");
         string answer = Path.Combine(harness, "bytecode-mutants.txt");
         var files = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -112,20 +113,20 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
                     return $"source\t{s.Kind}\t{s.Path}\t{s.File}";
                 }),
             ],
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         ProcessResult result = await ProcessRunner.RunAsync(
             engine.JavaPath,
             ["-XX:+UseSerialGC", "-Duser.language=en", "-cp", string.Join(Path.PathSeparator, libraries), Path.Combine(harness, "MutateBytecode.java"), request],
             module,
             null,
             null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         if (result.ExitCode != 0)
         {
             throw new InvalidOperationException($"The compiled classes could not be mutated: {TreeBuild.Tail(result.Output + result.Error)}");
         }
 
-        string[][] lines = [.. (await File.ReadAllLinesAsync(answer, cancellationToken).ConfigureAwait(false)).Select(l => l.Split('\t'))];
+        string[][] lines = [.. (await File.ReadAllLinesAsync(answer, cancellationToken)).Select(l => l.Split('\t'))];
         var texts = new Dictionary<string, SourceText>(StringComparer.Ordinal);
         return (
             [.. lines.Where(l => l[0] != "warning").Select(l => Read(l, texts.TryGetValue(l[2], out SourceText? known) ? known : texts[l[2]] = new SourceText(File.ReadAllText(files[l[2]]))))],

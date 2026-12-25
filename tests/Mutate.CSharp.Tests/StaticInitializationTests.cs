@@ -307,6 +307,8 @@ public sealed class StaticInitializationTests
             }
             """, allowUnsafe: true), new CSharpMutationOptions());
         result.UnresolvedErrors.ShouldBeEmpty();
+        // A field that can't be read through a call is known before the compiler says so.
+        result.RollbackRounds.ShouldBe(0);
         return result.Mutants.Where(m => m.OriginalText == "1 + 2").Select(m => m.CoveredByReads).Distinct().ShouldHaveSingleItem();
     }
 
@@ -418,11 +420,14 @@ public sealed class StaticInitializationTests
             {
                 private static readonly (int A, int B) s_pair = (1 + 2, 3);
                 private static readonly int s_other = 4 + 5;
+                private static readonly (int A, int B) s_third = (6 + 7, 8);
 
                 // A part of a field has an address, a part of a call's result has none.
                 public static int First(int a) { ref readonly int first = ref s_pair.A; return first * a; }
 
                 public static int Second() => s_pair.B;
+
+                public static int Third() { ref readonly int first = ref s_third.A; return first; }
 
                 public static int Other() => s_other;
             }
@@ -432,7 +437,8 @@ public sealed class StaticInitializationTests
             () => result.UnresolvedErrors.ShouldBeEmpty(),
             () => result.Mutants.ShouldNotContain(m => m.Status == MutantStatus.CompileError),
             () => result.Mutants.ShouldContain(m => m.OriginalText == "1 + 2"),
-            () => Assert.All(result.Mutants.Where(m => m.OriginalText == "1 + 2"), m => (m is { Static: true, CoveredByReads: false }).ShouldBeTrue()));
+            () => result.Mutants.ShouldContain(m => m.OriginalText == "6 + 7"),
+            () => Assert.All(result.Mutants.Where(m => m.OriginalText is "1 + 2" or "6 + 7"), m => (m is { Static: true, CoveredByReads: false }).ShouldBeTrue()));
         // The other field keeps its record.
         Mutant[] others = [.. result.Mutants.Where(m => m.OriginalText == "4 + 5")];
         Assert.Multiple(

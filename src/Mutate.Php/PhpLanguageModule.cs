@@ -43,13 +43,14 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(IsProject(request.ProjectPath) ? request.ProjectPath : Path.Combine(request.ProjectPath, ProjectFileName));
         string root = Path.GetDirectoryName(manifest)!;
         var timings = new PhaseTimings();
         ComposerProject composer;
         try
         {
-            composer = ComposerProject.Read(await File.ReadAllTextAsync(manifest, cancellationToken).ConfigureAwait(false));
+            composer = ComposerProject.Read(await File.ReadAllTextAsync(manifest, cancellationToken));
         }
         catch (JsonException ex)
         {
@@ -83,7 +84,7 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
             }
 
             TreeBuild.Copy(root, sandbox, Path.GetFullPath(request.OutputDirectory), NotCopied);
-            await WriteRuntimeAsync(runtime, cancellationToken).ConfigureAwait(false);
+            await WriteRuntimeAsync(runtime, cancellationToken);
         }
 
         TreeOutput output;
@@ -94,7 +95,7 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
                 new TreeInstrumentation(Language, root, sandbox, composer.Sources(root), request.Filter),
                 (placed, token) => CheckAsync([.. placed.Placed.Keys], sandbox, runtime, token),
                 timings,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
         }
         catch (InvalidOperationException ex)
         {
@@ -124,12 +125,13 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
     /// <summary>Writes mutate.net's PHP files and the ini file that loads the switch.</summary>
     internal static async Task WriteRuntimeAsync(string runtime, CancellationToken cancellationToken)
     {
-        await TreeResources.WriteAsync(typeof(PhpLanguageModule).Assembly, ["mutate_runtime.php", "mutate_phpunit.php", "mutate_check.php"], runtime, cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        await TreeResources.WriteAsync(typeof(PhpLanguageModule).Assembly, ["mutate_runtime.php", "mutate_phpunit.php", "mutate_check.php"], runtime, cancellationToken);
         Directory.CreateDirectory(Path.Combine(runtime, "ini"));
         await File.WriteAllTextAsync(
             Path.Combine(runtime, "ini", "mutate.ini"),
             $"auto_prepend_file=\"{Path.Combine(runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\n",
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
     }
 
     /// <summary>Parses the instrumented files with PHP's own parser.</summary>
@@ -142,9 +144,9 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
 
         // The names go through a file: they can be too many for a command line.
         string list = Path.Combine(runtime, "files.txt");
-        await File.WriteAllLinesAsync(list, files, cancellationToken).ConfigureAwait(false);
+        await File.WriteAllLinesAsync(list, files, cancellationToken);
         ProcessResult result = await ProcessRunner.RunAsync(
-            engine.PhpPath, [Path.Combine(runtime, "mutate_check.php"), list], sandbox, PhpEngine.ProcessEnvironment(runtime), null, cancellationToken).ConfigureAwait(false);
+            engine.PhpPath, [Path.Combine(runtime, "mutate_check.php"), list], sandbox, PhpEngine.ProcessEnvironment(runtime), null, cancellationToken);
         if (result.ExitCode != 0)
         {
             return new CompileOutcome(false, [], result.Error + result.Output);
@@ -153,7 +155,7 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
         using JsonDocument document = JsonDocument.Parse(result.Output);
         SourceError[] errors = [.. document.RootElement.EnumerateArray().Select(e => new SourceError(
             e.GetProperty("file").GetString()!, e.GetProperty("line").GetInt32(), 0, e.GetProperty("message").GetString()!))];
-        return new CompileOutcome(errors.Length == 0, errors, "");
+        return new CompileOutcome(errors.Length == 0, errors, result.Output);
     }
 }
 

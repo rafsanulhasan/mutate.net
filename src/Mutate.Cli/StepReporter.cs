@@ -1,3 +1,4 @@
+using MutateNet.Core;
 using System.Diagnostics;
 using System.Globalization;
 
@@ -68,12 +69,12 @@ internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider
         Task heartbeat = HeartbeatAsync(label, start, stop.Token);
         try
         {
-            return await work().ConfigureAwait(false);
+            return await work();
         }
         finally
         {
-            await stop.CancelAsync().ConfigureAwait(false);
-            await heartbeat.ConfigureAwait(false);
+            await stop.CancelAsync();
+            await heartbeat;
             TimeSpan elapsed = _time.GetElapsedTime(start);
             if (Verbose || elapsed >= s_showDuration)
             {
@@ -89,7 +90,7 @@ internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider
         {
             while (true)
             {
-                await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
+                await timer.WaitForNextTickAsync(cancellationToken);
                 Line(string.Create(CultureInfo.InvariantCulture, $"  still {Lower(label)} ({_time.GetElapsedTime(start).TotalSeconds:F0} s)"));
             }
         }

@@ -57,10 +57,11 @@ public sealed class TestWorker
     /// <summary>Sends a request; false when the process has ended.</summary>
     public async Task<bool> SendAsync(string request, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         try
         {
-            await _process.StandardInput.WriteLineAsync(request.AsMemory(), cancellationToken).ConfigureAwait(false);
-            await _process.StandardInput.FlushAsync(cancellationToken).ConfigureAwait(false);
+            await _process.StandardInput.WriteLineAsync(request.AsMemory(), cancellationToken);
+            await _process.StandardInput.FlushAsync(cancellationToken);
             return true;
         }
         catch (IOException)
@@ -90,9 +91,10 @@ public sealed class TestWorker
     /// <summary>Kills the process with everything it started, and waits for the rest of its log.</summary>
     public async Task StopAsync()
     {
+        await OffContext.Leave();
         Kill();
-        await _errors.ConfigureAwait(false);
-        await _process.WaitForExitAsync().ConfigureAwait(false);
+        await _errors;
+        await _process.WaitForExitAsync();
         _process.Dispose();
     }
 

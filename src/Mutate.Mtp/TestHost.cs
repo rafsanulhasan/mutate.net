@@ -1,3 +1,4 @@
+using MutateNet.Core;
 using System.Diagnostics;
 
 namespace MutateNet.Mtp;
@@ -91,7 +92,8 @@ public abstract class TestHost : IAsyncDisposable
     internal async Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, LoopWatch? loopWatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
-        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        await Gate.WaitAsync(cancellationToken);
         var watch = Stopwatch.StartNew();
         var current = new HostRun(testIds, watch);
         Task failed = stopAtFirstFailure ? current.Failed : new TaskCompletionSource().Task;
@@ -105,26 +107,26 @@ public abstract class TestHost : IAsyncDisposable
             if (loopWatch is { } loops && loops.After < timeout)
             {
                 Task late = Task.Delay(loops.After, timer.Token);
-                finished = await Task.WhenAny(run, failed, late).ConfigureAwait(false);
+                finished = await Task.WhenAny(run, failed, late);
                 if (finished == late && late.IsCompletedSuccessfully)
                 {
                     Page.StartWatching(loops.HitLimits);
                 }
             }
 
-            finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
+            finished = await Task.WhenAny(run, failed, limit);
             while (finished == limit && limit.IsCompletedSuccessfully && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
             {
                 limit = Task.Delay(extra, timer.Token);
-                finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
+                finished = await Task.WhenAny(run, failed, limit);
             }
 
-            await timer.CancelAsync().ConfigureAwait(false);
+            await timer.CancelAsync();
             if (finished == limit)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 Observe(run);
-                await KillAsync().ConfigureAwait(false);
+                await KillAsync();
                 throw new HostTimeoutException(timeout);
             }
 
@@ -137,17 +139,17 @@ public abstract class TestHost : IAsyncDisposable
                 // Off first, so tests that are still running don't loop in the mutant or reach its hit limit.
                 Page.ActiveMutant = 0;
                 Task stop = StopRunAsync(run, cancellationToken);
-                if (loopWatch is { } left && await Task.WhenAny(stop, Task.Delay(s_stopsSoon, cancellationToken)).ConfigureAwait(false) != stop)
+                if (loopWatch is { } left && await Task.WhenAny(stop, Task.Delay(s_stopsSoon, cancellationToken)) != stop)
                 {
                     // A test that ran beside the failed one can be in a loop that the mutant made endless and that goes on without it.
                     Page.StartWatching(left.HitLimits);
                 }
 
-                await stop.ConfigureAwait(false);
+                await stop;
             }
             else
             {
-                await run.ConfigureAwait(false);
+                await run;
             }
 
             return new HostRunResult(current.Results, stopped, elapsed) { StopReason = stopReason };

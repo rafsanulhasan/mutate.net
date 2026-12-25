@@ -22,6 +22,7 @@ public static class ProcessRunner
         TimeSpan? timeout,
         CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         var info = new ProcessStartInfo(fileName)
         {
             WorkingDirectory = workingDirectory,
@@ -70,18 +71,18 @@ public static class ProcessRunner
             bool timedOut = false;
             try
             {
-                await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+                await process.WaitForExitAsync(limit.Token);
             }
             catch (OperationCanceledException)
             {
                 Stop(process);
                 cancellationToken.ThrowIfCancellationRequested();
                 timedOut = true;
-                await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+                await process.WaitForExitAsync(CancellationToken.None);
             }
 
-            string stdout = await output.ConfigureAwait(false);
-            string stderr = await error.ConfigureAwait(false);
+            string stdout = await output;
+            string stderr = await error;
             return new ProcessResult(timedOut ? -1 : process.ExitCode, stdout, stderr, timedOut, Stopwatch.GetElapsedTime(start));
         }
     }

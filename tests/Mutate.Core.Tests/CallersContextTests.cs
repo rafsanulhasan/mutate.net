@@ -8,19 +8,19 @@ public sealed class CallersContextTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     /// <summary>Test projects whose answers all take a moment.</summary>
-    private sealed class SlowRunner(CallersContext caller, string test, MutantStatus status) : ITestRunner
+    private sealed class SlowRunner(string test, MutantStatus status) : ITestRunner
     {
         public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>
-            caller.Later(new CoverageResult([new TestCoverage(test, test, Passed: true, TimeSpan.FromMilliseconds(1), [1, 2]), new TestCoverage(test + "2", test, Passed: true, TimeSpan.FromMilliseconds(1), [1, 2])], []));
+            CallersContext.Unfinished(new CoverageResult([new TestCoverage(test, test, Passed: true, TimeSpan.FromMilliseconds(1), [1, 2]), new TestCoverage(test + "2", test, Passed: true, TimeSpan.FromMilliseconds(1), [1, 2])], []));
 
         public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
-            caller.Later(mutantId < 1
+            CallersContext.Unfinished(mutantId < 1
                 ? new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero)
                 : new MutantRunResult(status, status == MutantStatus.Killed ? testIds[0] : null, TimeSpan.FromMilliseconds(1)));
 
-        public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) => caller.Later<IReadOnlyCollection<int>>([1]);
+        public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) => CallersContext.Unfinished<IReadOnlyCollection<int>>([1]);
 
-        public ValueTask DisposeAsync() => new(caller.Later());
+        public ValueTask DisposeAsync() => new(CallersContext.Unfinished(true));
     }
 
     [Theory]
@@ -31,7 +31,7 @@ public sealed class CallersContextTests
         var caller = new CallersContext();
         Mutant[] mutants = [Sample.Mutant(1, MutantStatus.Pending), Sample.Mutant(2, MutantStatus.Pending)];
 
-        SchedulerResult result = await caller.CheckAsync(() => MutantScheduler.RunAsync(mutants, new SlowRunner(caller, "t", status), new SchedulerOptions { Concurrency = 1, ConfirmKills = 1 }, null, Token));
+        SchedulerResult result = await caller.CheckAsync(() => MutantScheduler.RunAsync(mutants, new SlowRunner("t", status), new SchedulerOptions { Concurrency = 1, ConfirmKills = 1 }, null, Token));
 
         Assert.Multiple(
             () => result.Tested.ShouldBe(2),
@@ -44,7 +44,7 @@ public sealed class CallersContextTests
     public async Task Several_test_projects(int projects)
     {
         var caller = new CallersContext();
-        ITestRunner runner = new CompositeTestRunner([.. Enumerable.Range(0, projects).Select(i => new SlowRunner(caller, "t" + i, MutantStatus.Survived))]);
+        ITestRunner runner = new CompositeTestRunner([.. Enumerable.Range(0, projects).Select(i => new SlowRunner("t" + i, MutantStatus.Survived))]);
 
         CoverageResult coverage = await caller.CheckAsync(() => runner.RunCoveragePassAsync(Token));
         MutantRunResult run = await caller.CheckAsync(() => runner.RunMutantAsync(1, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(5), Token));
@@ -78,9 +78,9 @@ public sealed class CallersContextTests
     }
 
     /// <summary>A report that comes in slowly, as over a network.</summary>
-    private sealed class SlowStream(CallersContext caller, byte[] bytes) : MemoryStream(bytes)
+    private sealed class SlowStream(byte[] bytes) : MemoryStream(bytes)
     {
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(caller.Later(Read(buffer.Span)));
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(CallersContext.Unfinished(Read(buffer.Span)));
     }
 
     [Fact]
@@ -89,7 +89,7 @@ public sealed class CallersContextTests
         using var written = new MemoryStream();
         await Sample.Full().WriteAsync(written, Token);
         var caller = new CallersContext();
-        await using var stream = new SlowStream(caller, written.ToArray());
+        await using var stream = new SlowStream(written.ToArray());
 
         MutationReport? report = await caller.CheckAsync(() => MutationReport.ReadAsync(stream, Token));
 
