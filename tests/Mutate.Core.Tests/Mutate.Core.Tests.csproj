@@ -8,6 +8,9 @@
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- The encoder and decoder tests of the TOON specification (@toon-format/spec 4.4.0, MIT). -->
     <EmbeddedResource Include="ToonFixtures\*.json" LogicalName="ToonFixtures/%(Filename)" />
     <EmbeddedResource Include="ToonFixtures\decode\*.json" LogicalName="ToonDecodeFixtures/%(Filename)" />
@@ -22,5 +25,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Core\Mutate.Core.csproj" />
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
   </ItemGroup>
 </Project>

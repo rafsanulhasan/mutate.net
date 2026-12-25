@@ -85,4 +85,15 @@ public sealed class TestFilterTests
         Assert.Null(filter);
         Assert.Contains(problem, error, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Two_filters_select_what_both_select()
+    {
+        TestFilter both = TestFilter.Parse("Category=Fast|Category=Slow").CombineWith(TestFilter.Parse("Name~Prints"));
+
+        Assert.Equal("(Category=Fast|Category=Slow)&(Name~Prints)", both.Expression);
+        Assert.Equal(["Prints_an_invoice"], s_all.Where(both.Matches).Select(t => t.MethodName!));
+        Assert.Equal(["Prints_an_invoice"], Selected(both.Expression));
+        Assert.Throws<ArgumentNullException>("other", () => both.CombineWith(null!));
+    }
 }

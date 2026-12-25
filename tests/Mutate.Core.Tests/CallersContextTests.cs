@@ -1,0 +1,96 @@
+using MutateNet.Testing;
+
+namespace MutateNet.Core.Tests;
+
+/// <summary>Whoever calls the library, such as a desktop app, never gets its work back on the caller's own thread.</summary>
+public sealed class CallersContextTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    /// <summary>Test projects whose answers all take a moment.</summary>
+    private sealed class SlowRunner(CallersContext caller, string test, MutantStatus status) : ITestRunner
+    {
+        public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>
+            caller.Later(new CoverageResult([new TestCoverage(test, test, Passed: true, TimeSpan.FromMilliseconds(1), [1, 2]), new TestCoverage(test + "2", test, Passed: true, TimeSpan.FromMilliseconds(1), [1, 2])], []));
+
+        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
+            caller.Later(mutantId < 1
+                ? new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero)
+                : new MutantRunResult(status, status == MutantStatus.Killed ? testIds[0] : null, TimeSpan.FromMilliseconds(1)));
+
+        public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) => caller.Later<IReadOnlyCollection<int>>([1]);
+
+        public ValueTask DisposeAsync() => new(caller.Later());
+    }
+
+    [Theory]
+    [InlineData(MutantStatus.Killed)]
+    [InlineData(MutantStatus.Survived)]
+    public async Task Testing_mutants(MutantStatus status)
+    {
+        var caller = new CallersContext();
+        Mutant[] mutants = [Sample.Mutant(1, MutantStatus.Pending), Sample.Mutant(2, MutantStatus.Pending)];
+
+        SchedulerResult result = await caller.CheckAsync(() => MutantScheduler.RunAsync(mutants, new SlowRunner(caller, "t", status), new SchedulerOptions { Concurrency = 1, ConfirmKills = 1 }, null, Token));
+
+        Assert.Equal(2, result.Tested);
+        Assert.All(mutants, m => Assert.Equal(status, m.Status));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task Several_test_projects(int projects)
+    {
+        var caller = new CallersContext();
+        ITestRunner runner = new CompositeTestRunner([.. Enumerable.Range(0, projects).Select(i => new SlowRunner(caller, "t" + i, MutantStatus.Survived))]);
+
+        CoverageResult coverage = await caller.CheckAsync(() => runner.RunCoveragePassAsync(Token));
+        MutantRunResult run = await caller.CheckAsync(() => runner.RunMutantAsync(1, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(5), Token));
+        IReadOnlyCollection<int> doubtful = await caller.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token));
+        await caller.CheckAsync(() => runner.DisposeAsync().AsTask());
+
+        Assert.Equal((2 * projects, MutantStatus.Survived), (coverage.Tests.Count, run.Status));
+        Assert.Contains(1, doubtful);
+    }
+
+    [Fact]
+    public async Task Starting_a_program()
+    {
+        using var program = new FakeCommand(new FakeAnswer { Output = "done", DelayMilliseconds = 50 });
+        var caller = new CallersContext();
+
+        ProcessResult result = await caller.CheckAsync(() => ProcessRunner.RunAsync(program.FilePath, [], Path.GetTempPath(), null, null, Token));
+
+        Assert.Equal("done", result.Output.Trim());
+    }
+
+    [Fact]
+    public async Task Asking_dotnet_for_its_runtimes_and_a_projects_frameworks()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = "Microsoft.NETCore.App 11.0.1 [x]", DelayMilliseconds = 50 });
+        var caller = new CallersContext();
+
+        Assert.Single(await caller.CheckAsync(() => TargetFrameworks.RuntimesAsync(dotnet.FilePath, Token)));
+        Assert.Empty((await caller.CheckAsync(() => TargetFrameworks.ReadAsync(dotnet.FilePath, Path.Combine(Path.GetTempPath(), "Shop.csproj"), new Dictionary<string, string>(), Token))).Frameworks);
+    }
+
+    /// <summary>A report that comes in slowly, as over a network.</summary>
+    private sealed class SlowStream(CallersContext caller, byte[] bytes) : MemoryStream(bytes)
+    {
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => new(caller.Later(Read(buffer.Span)));
+    }
+
+    [Fact]
+    public async Task Reading_a_report()
+    {
+        using var written = new MemoryStream();
+        await Sample.Full().WriteAsync(written, Token);
+        var caller = new CallersContext();
+        await using var stream = new SlowStream(caller, written.ToArray());
+
+        MutationReport? report = await caller.CheckAsync(() => MutationReport.ReadAsync(stream, Token));
+
+        Assert.Equal(Sample.Full().Score, report!.Score);
+    }
+}

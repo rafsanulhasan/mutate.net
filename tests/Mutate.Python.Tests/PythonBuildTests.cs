@@ -346,4 +346,13 @@ public sealed class PythonBuildTests : IDisposable
     [Fact]
     public void A_missing_resource_is_an_error() =>
         Assert.Equal("The resource nope.py is missing.", Assert.Throws<InvalidOperationException>(() => PythonLanguageModule.Resource("nope.py")).Message);
+
+    [Fact]
+    public async Task A_build_does_not_come_back_to_the_callers_context()
+    {
+        Python(new FakeAnswer { Output = Errors() });
+        _core.Answer(new FakeAnswer { Output = Json() });
+
+        Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors);
+    }
 }

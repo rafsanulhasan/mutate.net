@@ -144,4 +144,15 @@ public sealed class CompiledTestRunnerTests : IDisposable
 
         await Create().DisposeAsync();
     }
+
+    [Fact]
+    public async Task Runs_do_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        CompiledTestRunner runner = Create(List("a"), Coverage("a"), Run("a", "passed"));
+
+        await context.CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        await context.CheckAsync(() => runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromSeconds(5), freshHost: false, TestContext.Current.CancellationToken));
+        await context.CheckAsync(async () => await runner.DisposeAsync().ConfigureAwait(false));
+    }
 }

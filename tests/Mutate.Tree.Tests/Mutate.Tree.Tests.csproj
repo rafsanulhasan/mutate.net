@@ -8,11 +8,17 @@
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Resources\*.txt" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="xunit.v3.mtp-v2" />
     <Using Include="Xunit" />
     <Compile Include="..\HandEdits.cs" Link="HandEdits.cs" />
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Tree\Mutate.Tree.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
   </ItemGroup>
 </Project>

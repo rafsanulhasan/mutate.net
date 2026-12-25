@@ -31,13 +31,19 @@ if (answer.StartsChild)
 }
 
 Save("start", JsonSerializer.Serialize(call));
-string? file = answer.FileVariable is { } variable ? Environment.GetEnvironmentVariable(variable)
+string? file = answer.FilePath is { } path ? path
+    : answer.FileVariable is { } variable ? Environment.GetEnvironmentVariable(variable)
     : answer.FileArgument is { } option && Array.IndexOf(args, option) is >= 0 and int at && at + 1 < args.Length ? args[at + 1]
     : answer.FolderArgument is { } folderOption && Array.IndexOf(args, folderOption) is >= 0 and int before && before + 1 < args.Length ? Path.Combine(args[before + 1], answer.FileName)
     : answer.FolderVariable is { } folderVariable && Environment.GetEnvironmentVariable(folderVariable) is { } target ? Path.Combine(target, "fake.txt")
     : null;
 if (file is not null)
 {
+    if (answer.FilePath is not null)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    }
+
     File.WriteAllText(file, answer.FileText);
 }
 
@@ -89,9 +95,9 @@ bool Applies(FakeAnswer answer, int index) =>
 void Save(string kind, string text)
 {
     // Written under another name first, so a test never reads half a file.
-    string path = Path.Combine(folder, $"{DateTime.UtcNow.Ticks:d20}-{Guid.NewGuid():n}.tmp");
-    File.WriteAllText(path, text);
-    File.Move(path, Path.ChangeExtension(path, kind));
+    string saved = Path.Combine(folder, $"{DateTime.UtcNow.Ticks:d20}-{Guid.NewGuid():n}.tmp");
+    File.WriteAllText(saved, text);
+    File.Move(saved, Path.ChangeExtension(saved, kind));
 }
 
 // Creating a file that must not exist yet is atomic, so calls that run at once never take the same turn.
@@ -101,9 +107,9 @@ string? Claim(string prefix, int times)
     {
         try
         {
-            string path = Path.Combine(folder, prefix + i);
-            new FileStream(path, FileMode.CreateNew).Dispose();
-            return path;
+            string turn = Path.Combine(folder, prefix + i);
+            new FileStream(turn, FileMode.CreateNew).Dispose();
+            return turn;
         }
         catch (IOException)
         {

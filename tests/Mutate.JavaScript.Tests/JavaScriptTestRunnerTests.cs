@@ -445,4 +445,21 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
 
         await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => runner.RunMutantAsync(1, null!, s_long, TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task Runs_do_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        Serve(Run(Survived, delay: 200));
+        var runner = new JavaScriptTestRunner(Options());
+
+        await context.CheckAsync(() => CoverAsync(runner));
+        // The second waits for the only process.
+        await context.CheckAsync(() => Task.WhenAll(RunAsync(runner), RunAsync(runner)));
+        await context.CheckAsync(async () => await runner.DisposeAsync().ConfigureAwait(false));
+
+        // The first run of this one starts its process.
+        await using var fresh = new JavaScriptTestRunner(Options());
+        await context.CheckAsync(() => RunAsync(fresh));
+    }
 }

@@ -168,10 +168,96 @@ public sealed class TargetFrameworkTests : IDisposable
             Microsoft.AspNetCore.App 9.0.1 [/dotnet/shared/Microsoft.AspNetCore.App]
             Microsoft.NETCore.App 10.0.16 [/dotnet/shared/Microsoft.NETCore.App]
             Microsoft.NETCore.App 11.0.0-rc.1.2345 [/dotnet/shared/Microsoft.NETCore.App]
+            Microsoft.NETCore.App
             Microsoft.NETCore.App odd [/dotnet/shared/Microsoft.NETCore.App]
             """ });
 
         Assert.Equal([new Version(10, 0, 16), new Version(11, 0, 0)], await TargetFrameworks.RuntimesAsync(dotnet.FilePath, Token));
         Assert.Equal(["--list-runtimes"], Assert.Single(dotnet.Calls).Arguments);
+    }
+
+    [Fact]
+    public void One_framework_is_taken_as_it_is_even_when_unknown()
+    {
+        Assert.Equal("odd", new FrameworkSelection { Preferred = "net9.0" }.Pick("Shop", ["odd"]));
+        Assert.Null(TargetFrameworks.Find(["net10.0", "net11.0"], (string?)null));
+        Assert.Equal("NET11.0", TargetFrameworks.Find(["NET11.0", "net11.0"], "net11.0")); // the first of equals
+        Assert.True(TargetFramework.TryParse("net11.0", out TargetFramework? framework));
+        Assert.Equal("net11.0-android36.0", TargetFrameworks.Find(["odd", "net11.0-android36.0", "net11.0-android"], framework with { Platform = "android", PlatformVersion = new Version(36, 0) }));
+    }
+
+    [Fact]
+    public void A_framework_is_found_by_what_it_means()
+    {
+        Assert.Equal("net11.0-windows10.0.19041.0", TargetFrameworks.Find(["net10.0", "net11.0-windows10.0.19041.0"], "net11.0-windows10.0.19041"));
+        Assert.Null(TargetFrameworks.Find(["net10.0", "odd"], "net11.0"));
+    }
+
+    [Fact]
+    public void A_targets_file_counts_too()
+    {
+        Write("Directory.Build.targets", "<Project><PropertyGroup><TargetFrameworks>net10.0;net11.0</TargetFrameworks></PropertyGroup></Project>");
+
+        Assert.True(TargetFrameworks.MayBeSeveral(Write("src/Shop/Shop.csproj", "<Project />")));
+    }
+
+    [Theory]
+    [InlineData("net5.0", "net5.0")]
+    [InlineData("netcoreapp5.0", "net5.0")]
+    [InlineData("net11.0-9.0", "net11.0-9.0")] // a platform that is only a number
+    [InlineData("net11.0-a-b1", "net11.0-a-b1.0")]
+    public void Odd_names_keep_their_parts(string name, string written)
+    {
+        Assert.True(TargetFramework.TryParse(name, out TargetFramework? framework));
+        Assert.Equal(written, framework.ToString() is var text && framework.Platform.Length == 0 && framework.PlatformVersion is not null ? $"net{framework.Version}-{framework.PlatformVersion}" : text);
+    }
+
+    [Fact]
+    public void Arguments_are_needed()
+    {
+        TargetFramework framework = new(FrameworkKind.Net, new Version(11, 0));
+        Assert.Throws<ArgumentNullException>("frameworks", () => FrameworkSelection.Default.Pick("Shop", null!));
+        Assert.Throws<ArgumentNullException>("list", () => TargetFrameworks.Split(null!));
+        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Find(null!, "net11.0"));
+        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Find(null!, framework));
+        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Newest(null!));
+        Assert.Throws<ArgumentNullException>("frameworks", () => TargetFrameworks.Runnable(null!, [], windows: false));
+        Assert.Throws<ArgumentNullException>("framework", () => TargetFrameworks.CanRun(null!, windows: false));
+        Assert.Throws<ArgumentNullException>("framework", () => TargetFrameworks.Installed(null!, []));
+        Assert.Throws<ArgumentNullException>("built", () => framework.Matches(null!));
+    }
+
+    [Fact]
+    public async Task The_properties_are_needed() =>
+        await Assert.ThrowsAsync<ArgumentNullException>("properties", () => TargetFrameworks.ReadAsync("dotnet", "Shop.csproj", null!, Token));
+
+    [Theory]
+    [InlineData(".NETFramework,Version=v4.8", null, "net48")]
+    [InlineData(".NETStandard,Version=v2.0", null, "netstandard2.0")]
+    [InlineData(".NETCoreApp,Version=v11.0", "Android36.0", "net11.0-android36.0")]
+    [InlineData(".NETCoreApp,Version=v11.0", "", "net11.0")]
+    [InlineData("Silverlight,Version=v5.0", null, null)]
+    [InlineData(null, "Android36.0", null)]
+    public void The_attributes_of_an_assembly_are_read(string? framework, string? platform, string? expected)
+    {
+        var assembly = new System.Reflection.Emit.PersistedAssemblyBuilder(new System.Reflection.AssemblyName("Shop"), typeof(object).Assembly);
+        assembly.DefineDynamicModule("Shop").DefineType("T").CreateType();
+        void Set(Type attribute, string value) =>
+            assembly.SetCustomAttribute(new System.Reflection.Emit.CustomAttributeBuilder(attribute.GetConstructor([typeof(string)])!, [value]));
+        Set(typeof(System.Reflection.AssemblyTitleAttribute), "Other"); // not one of the two
+        if (platform is not null)
+        {
+            Set(typeof(System.Runtime.Versioning.TargetPlatformAttribute), platform);
+        }
+
+        if (framework is not null)
+        {
+            Set(typeof(System.Runtime.Versioning.TargetFrameworkAttribute), framework);
+        }
+
+        string path = Path.Combine(_root, "Shop.dll");
+        assembly.Save(path);
+
+        Assert.Equal(expected, TargetFramework.OfAssembly(path)?.ToString());
     }
 }

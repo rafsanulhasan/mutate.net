@@ -24,6 +24,9 @@ public sealed class FakeAnswer
     /// <summary>How long it waits before it ends.</summary>
     public int DelayMilliseconds { get; set; }
 
+    /// <summary>A file to write <see cref="FileText"/> to; its folder is made if needed.</summary>
+    public string? FilePath { get; set; }
+
     /// <summary>The environment variable that names a file to write <see cref="FileText"/> to.</summary>
     public string? FileVariable { get; set; }
 

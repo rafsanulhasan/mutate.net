@@ -44,4 +44,11 @@ public sealed class ToolPathTests : IDisposable
         Assert.Equal(["mvn.exe", "mvn.cmd", "mvn.bat"], ToolPath.Names("mvn", windows: true));
         Assert.Equal(["mvn"], ToolPath.Names("mvn", windows: false));
     }
+
+    [Fact]
+    public void Without_a_path_there_is_no_program()
+    {
+        Assert.Null(ToolPath.Find("tool", null, _ => null));
+        Assert.Throws<ArgumentNullException>("variable", () => ToolPath.Find("tool", null, null!));
+    }
 }

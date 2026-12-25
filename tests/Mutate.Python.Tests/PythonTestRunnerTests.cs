@@ -58,7 +58,7 @@ public sealed class PythonTestRunnerTests : IDisposable
     private void Python(string coverage, params FakeReply[] replies) =>
         _python.Answer(new FakeAnswer { WhenArgument = "-c" }, Worker(replies), new FakeAnswer { WhenArgument = "-x" }, Covers(coverage, exitCode: 1));
 
-    private PythonTestRunnerOptions Options(PythonCoverageMode mode = PythonCoverageMode.Switch, int concurrency = 2) => new()
+    private PythonTestRunnerOptions Options(PythonCoverageMode mode = PythonCoverageMode.Switch, int concurrency = 2, double timeoutFactor = 2) => new()
     {
         Engine = new PythonEngine("core", _python.FilePath),
         SandboxDirectory = Sandbox,
@@ -66,7 +66,7 @@ public sealed class PythonTestRunnerTests : IDisposable
         CoverageFile = CoverageFile,
         CoverageMode = mode,
         Concurrency = concurrency,
-        TimeoutFactor = 2,
+        TimeoutFactor = timeoutFactor,
         ProjectRoot = Path.Combine(_root, "project"),
         MutantMapFile = Path.Combine(_root, "map.json"),
         CalibrationTimeout = s_long,
@@ -239,19 +239,19 @@ public sealed class PythonTestRunnerTests : IDisposable
     }
 
     [Theory]
-    [InlineData(new[] { TestA }, 1.8)] // 0.4 seconds more
-    [InlineData(new[] { TestA, TestC }, 7.8)] // and 3 more
-    [InlineData(new[] { TestB }, 1)] // faster with the switches
-    [InlineData(new[] { "tests/test_a.py::test_bad" }, 1 + (2 * 3 * ((5.0 / 1.75) - 1)))] // not timed: the average slowdown
-    [InlineData(new[] { "unknown" }, 1)]
+    [InlineData(new[] { TestA }, 0.24)] // a tenth of 0.4 seconds more
+    [InlineData(new[] { TestA, TestC }, 0.54)] // and of 3 more
+    [InlineData(new[] { TestB }, 0.2)] // faster with the switches
+    [InlineData(new[] { "tests/test_a.py::test_bad" }, 0.2 + (0.1 * 3 * ((5.0 / 1.75) - 1)))] // not timed: the average slowdown
+    [InlineData(new[] { "unknown" }, 0.2)]
     public async Task Time_limits_grow_by_what_the_switches_cost(string[] tests, double seconds)
     {
         FakeReply[] replies = UseMonitoring();
-        await using PythonTestRunner runner = await CoveredAsync(Options(PythonCoverageMode.Monitoring));
+        await using PythonTestRunner runner = await CoveredAsync(Options(PythonCoverageMode.Monitoring, timeoutFactor: 0.1));
         replies[^1].DelayMilliseconds = 60_000;
         _python.Answer(new FakeAnswer { DelayMilliseconds = 60_000 });
 
-        MutantRunResult result = await RunAsync(runner, tests: tests, timeout: TimeSpan.FromSeconds(1), freshHost: true);
+        MutantRunResult result = await RunAsync(runner, tests: tests, timeout: TimeSpan.FromSeconds(0.2), freshHost: true);
 
         Assert.Equal(MutantStatus.Timeout, result.Status);
         Assert.Equal(seconds, result.Duration.TotalSeconds, 5);
@@ -699,5 +699,25 @@ public sealed class PythonTestRunnerTests : IDisposable
         Assert.Equal(new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero), await RunAsync(runner, tests: []));
         Assert.Equal(0, runner.ProcessesStarted);
         await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => runner.RunMutantAsync(1, null!, s_long, freshHost: false, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(PythonCoverageMode.Switch)]
+    [InlineData(PythonCoverageMode.Monitoring)]
+    public async Task Runs_do_not_come_back_to_the_callers_context(PythonCoverageMode mode)
+    {
+        if (mode == PythonCoverageMode.Monitoring)
+        {
+            UseMonitoring();
+        }
+
+        var context = new CallersContext();
+        await using var runner = new PythonTestRunner(Options(mode));
+
+        await context.CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        // The first starts a worker, the second uses it, and the third has a process of its own.
+        await context.CheckAsync(() => RunAsync(runner));
+        await context.CheckAsync(() => RunAsync(runner));
+        await context.CheckAsync(() => RunAsync(runner, freshHost: true));
     }
 }

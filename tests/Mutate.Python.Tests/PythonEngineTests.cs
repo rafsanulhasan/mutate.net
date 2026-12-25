@@ -149,4 +149,12 @@ public sealed class PythonEngineTests : IDisposable
 
         Assert.Equal("mutate-py-core failed: no such project", error.Message);
     }
+
+    [Fact]
+    public async Task The_engine_does_not_come_back_to_the_callers_context()
+    {
+        using var core = new FakeCommand(new FakeAnswer { Output = "answer" });
+
+        Assert.Equal("answer", await new CallersContext().CheckAsync(() => new PythonEngine(core.FilePath, "python").RunCoreAsync(["one"], _root, TestContext.Current.CancellationToken)));
+    }
 }

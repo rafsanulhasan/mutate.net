@@ -13,6 +13,11 @@
     <Compile Include="..\HandEdits.cs" Link="HandEdits.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Cpp\Mutate.Cpp.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
   </ItemGroup>
 </Project>

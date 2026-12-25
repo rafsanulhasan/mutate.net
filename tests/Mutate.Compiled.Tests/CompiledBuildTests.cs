@@ -97,4 +97,12 @@ public sealed class CompiledBuildTests : IDisposable
         Assert.Equal(["mutate-native-core failed: shop: not for this system"], result.Errors);
         Assert.Equal(Path.Combine(_root, "out", "native"), Assert.Single(_core.Calls).Arguments[4]);
     }
+
+    [Fact]
+    public async Task A_build_does_not_come_back_to_the_callers_context()
+    {
+        _core.Answer(new FakeAnswer { Output = Answer(1) });
+
+        Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"])))).Errors);
+    }
 }

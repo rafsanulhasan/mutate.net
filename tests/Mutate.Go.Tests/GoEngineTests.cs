@@ -155,4 +155,12 @@ public sealed class GoEngineTests : IDisposable
         Assert.Equal(Path.GetFileName(_root), Path.GetFileName(call.Directory));
         Assert.Equal("off", call.Variables["GOWORK"]);
     }
+
+    [Fact]
+    public async Task The_engine_does_not_come_back_to_the_callers_context()
+    {
+        using var core = new FakeCommand(new FakeAnswer { Output = "answer" });
+
+        Assert.Equal("answer", await new CallersContext().CheckAsync(() => new GoEngine(core.FilePath, "go").RunCoreAsync(["one"], _root, TestContext.Current.CancellationToken)));
+    }
 }
