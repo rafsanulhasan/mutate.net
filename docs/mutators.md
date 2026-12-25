@@ -5,15 +5,15 @@ language but assembly; each language's own section lists what it has on top. A c
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
-| C# | 393 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
-| F# | 235 | 22 | [F#](#f) |
-| JavaScript and TypeScript | 85 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
-| Rust | 59 | 22 | [Rust](#rust) |
-| Go | 42 | 22 | [Go](#go) |
-| Python | 79 | 22 | [Python](#python) |
-| Java | 85 | 22 | [Java](#java), and [bytecode mutators](#java-bytecode-mutators) with `--bytecode` |
+| C# | 449 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
+| F# | 284 | 22 | [F#](#f) |
+| JavaScript and TypeScript | 130 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
+| Rust | 72 | 22 | [Rust](#rust) |
+| Go | 78 | 22 | [Go](#go) |
+| Python | 123 | 22 | [Python](#python) |
+| Java | 127 | 22 | [Java](#java), and [bytecode mutators](#java-bytecode-mutators) with `--bytecode` |
 | C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
-| PHP | 65 | 22 | [PHP](#php) |
+| PHP | 101 | 22 | [PHP](#php) |
 | Assembly | 26 | - | [Assembly](#assembly) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
 | Machine code | 26 | - | [Machine code](#machine-code), with `--native` |
@@ -21,13 +21,14 @@ language but assembly; each language's own section lists what it has on top. A c
 
 - `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
-- C#'s 393 are 286 for any project, 37 for compiled code (`il.*`), and five sets that wait for what they are made for:
+- C#'s 449 are 342 for any project, 37 for compiled code (`il.*`), and five sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 14 for Razor Pages and MVC views (`razorpages.*`,
   [razor-pages.md](razor-pages.md)), 17 for FsCheck and CsCheck tests (`property.*`,
   [property-testing.md](property-testing.md)), 13 for architecture tests (`arch.*`,
   [architecture-tests.md](architecture-tests.md)) and 9 for Playwright tests (`playwright.page.*` and `playwright.server.*`,
   [playwright.md](playwright.md)).
 - `store.*` are for Redux, Fluxor and other stores: [stores.md](stores.md).
+- `rx.*` and `reactiveui.*` are for Rx.NET, RxJS, ReactiveUI and other libraries of streams: [reactive.md](reactive.md).
 - **Profile** and **Level** say when a C# or F# mutator runs: `default` ones always, `strong` and `all` ones with
   `--mutator-profile` or `--include-mutator`; levels are for `--mutation-level`. See
   [mutator-profiles.md](mutator-profiles.md). The other languages run all of theirs.
@@ -260,6 +261,13 @@ The [Common Mutators](#common-mutators), and these.
 |  | `razorpages.skip-encoding` | @text → @Html.Raw(text), which lets HTML in the text through | strong | Advanced |
 |  | `razorpages.skip-redirect` | RedirectToPage("Index") → Page(): no redirect after a post | default | Standard |
 |  | `razorpages.skip-tag-helper` | render an element without its tag helper: \<input asp-for="Name"\> → \<input\> | default | Standard |
+| `reactiveui` | `reactiveui.bind-to-one-way` | this.Bind(...) → this.OneWayBind(...): the view model does not get what the user types | default | Standard |
+|  | `reactiveui.drop-can-execute` | ReactiveCommand.Create(run, canExecute) → ReactiveCommand.Create(run) | default | Standard |
+|  | `reactiveui.negate-can-execute` | ReactiveCommand.Create(run, canExecute) → ReactiveCommand.Create(run, !canExecute) | default | Standard |
+|  | `reactiveui.no-initial-value` | WhenAnyValue(...) → WhenAnyValue(...).Skip(1): the current value is not sent | default | Standard |
+|  | `reactiveui.only-initial-value` | WhenAnyValue(...) → WhenAnyValue(...).Take(1): later changes are not sent | default | Standard |
+|  | `reactiveui.remove-suppress` | SuppressChangeNotifications() and DelayChangeNotifications() → nothing is held back | default | Standard |
+|  | `reactiveui.skip-notification` | this.RaiseAndSetIfChanged(ref f, v) → f = v: PropertyChanged is not raised | default | Standard |
 | `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |
 |  | `regex.class-child-removal` | remove one member of a character class (\[abc\] → \[bc\]) | default | Advanced |
 |  | `regex.class-negation` | \[abc\] ↔ \[^abc\] | default | Advanced |
@@ -289,6 +297,44 @@ The [Common Mutators](#common-mutators), and these.
 | `return` | `return.default` | return x → return default(T) (0, false, null) | strong | Advanced |
 |  | `return.empty-collection` | return xs → return an empty array or collection | strong | Advanced |
 |  | `return.empty-string` | return s → return "" | strong | Advanced |
+| `rx` | `rx.all-to-any`, `rx.any-to-all` | All(p) ↔ Any(p) | default | Standard |
+|  | `rx.combine-latest-to-zip`, `rx.zip-to-combine-latest` | CombineLatest(a, b) ↔ Zip(a, b) | default | Standard |
+|  | `rx.concat-to-merge`, `rx.merge-to-concat` | Concat(a, b) ↔ Merge(a, b) | default | Standard |
+|  | `rx.debounce-to-throttle`, `rx.throttle-to-debounce` | Throttle(t) ↔ Sample(t): send while values keep coming | default | Standard |
+|  | `rx.drop-completed-handler` | Subscribe(onNext, onCompleted) → Subscribe(onNext) | default | Standard |
+|  | `rx.drop-error-handler` | Subscribe(onNext, onError) → Subscribe(onNext) | default | Standard |
+|  | `rx.error-to-completed` | OnError(e) → OnCompleted() | default | Standard |
+|  | `rx.first-to-last`, `rx.last-to-first` | FirstAsync() ↔ LastAsync() | default | Standard |
+|  | `rx.leak-subscription` | subscription.DisposeWith(d) → subscription: it is never disposed | default | Standard |
+|  | `rx.max-to-min`, `rx.min-to-max` | Max() ↔ Min() | default | Standard |
+|  | `rx.merge-to-switch` | Merge() → Switch(), SelectMany(f) → Select(f).Switch(): drop the older inner streams | default | Standard |
+|  | `rx.race-to-merge` | Amb(a, b) → Merge(a, b) | default | Standard |
+|  | `rx.reduce-to-scan`, `rx.scan-to-reduce` | Aggregate(f) ↔ Scan(f): every result on the way | default | Standard |
+|  | `rx.remove-append` | remove Append(x) | default | Standard |
+|  | `rx.remove-catch` | remove Catch(f) and OnErrorResumeNext(x) | default | Standard |
+|  | `rx.remove-debounce` | remove Throttle(t) | default | Standard |
+|  | `rx.remove-default-if-empty` | remove DefaultIfEmpty(x) | default | Standard |
+|  | `rx.remove-delay` | remove Delay(t) and DelaySubscription(t) | default | Standard |
+|  | `rx.remove-distinct` | remove Distinct() and DistinctUntilChanged() | default | Standard |
+|  | `rx.remove-filter` | remove Where(p) | default | Standard |
+|  | `rx.remove-finally` | remove Finally(f) | default | Standard |
+|  | `rx.remove-repeat` | remove Repeat(n) | default | Standard |
+|  | `rx.remove-retry` | remove Retry(n) | default | Standard |
+|  | `rx.remove-scheduler` | remove ObserveOn(s), SubscribeOn(s) and Synchronize() | strong | Advanced |
+|  | `rx.remove-share` | remove Publish().RefCount(), Replay().RefCount() and Share(): every subscriber starts the source again | default | Standard |
+|  | `rx.remove-start-with` | remove StartWith(x) and Prepend(x) | default | Standard |
+|  | `rx.remove-take` | remove Take(n) | default | Standard |
+|  | `rx.remove-take-until` | remove TakeUntil(other) | default | Standard |
+|  | `rx.remove-tap` | remove Do(f) | default | Standard |
+|  | `rx.remove-throttle` | remove Sample(t) | default | Standard |
+|  | `rx.remove-timeout` | remove Timeout(t) | default | Standard |
+|  | `rx.replay-to-publish` | Replay() → Publish(): late subscribers miss the earlier values | default | Standard |
+|  | `rx.skip-last-to-take-last`, `rx.take-last-to-skip-last` | SkipLast(n) ↔ TakeLast(n) | default | Standard |
+|  | `rx.skip-to-take`, `rx.take-to-skip` | Skip(n) ↔ Take(n) | default | Standard |
+|  | `rx.skip-until-to-take-until`, `rx.take-until-to-skip-until` | SkipUntil(other) ↔ TakeUntil(other) | default | Standard |
+|  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | SkipWhile(p) ↔ TakeWhile(p) | default | Standard |
+|  | `rx.switch-to-merge` | Switch() → Merge(): keep the older inner streams too | default | Standard |
+|  | `rx.with-latest-from-to-combine-latest` | a.WithLatestFrom(b) → a.CombineLatest(b): b sends values too | default | Standard |
 | `statement` | `statement.break-to-continue`, `statement.continue-to-break` | break ↔ continue | default | Standard |
 |  | `statement.remove-break` | remove break in a loop | default | Standard |
 |  | `statement.remove-continue` | remove continue | default | Standard |
@@ -495,6 +541,44 @@ alone is in [fsharp.md](fsharp.md).
 | `return` | `return.default` | the returned value → the default of its type (0, false, None) | strong | Advanced |
 |  | `return.empty-collection` | a returned list, array, seq, set, map or .NET collection → an empty one | strong | Advanced |
 |  | `return.empty-string` | a returned string → "" | strong | Advanced |
+| `rx` | `rx.all-to-any`, `rx.any-to-all` | All(p) ↔ Any(p) | default | Standard |
+|  | `rx.combine-latest-to-zip`, `rx.zip-to-combine-latest` | CombineLatest(a, b) ↔ Zip(a, b) | default | Standard |
+|  | `rx.concat-to-merge`, `rx.merge-to-concat` | Concat(a, b) ↔ Merge(a, b) | default | Standard |
+|  | `rx.debounce-to-throttle`, `rx.throttle-to-debounce` | Throttle(t) ↔ Sample(t): send while values keep coming | default | Standard |
+|  | `rx.drop-completed-handler` | Subscribe(onNext, onCompleted) → Subscribe(onNext) | default | Standard |
+|  | `rx.drop-error-handler` | Subscribe(onNext, onError) → Subscribe(onNext) | default | Standard |
+|  | `rx.error-to-completed` | OnError(e) → OnCompleted() | default | Standard |
+|  | `rx.first-to-last`, `rx.last-to-first` | FirstAsync() ↔ LastAsync() | default | Standard |
+|  | `rx.leak-subscription` | subscription.DisposeWith(d) → subscription: it is never disposed | default | Standard |
+|  | `rx.max-to-min`, `rx.min-to-max` | Max() ↔ Min() | default | Standard |
+|  | `rx.merge-to-switch` | Merge() → Switch(), SelectMany(f) → Select(f).Switch(): drop the older inner streams | default | Standard |
+|  | `rx.race-to-merge` | Amb(a, b) → Merge(a, b) | default | Standard |
+|  | `rx.reduce-to-scan`, `rx.scan-to-reduce` | Aggregate(f) ↔ Scan(f): every result on the way | default | Standard |
+|  | `rx.remove-append` | remove Append(x) | default | Standard |
+|  | `rx.remove-catch` | remove Catch(f) and OnErrorResumeNext(x) | default | Standard |
+|  | `rx.remove-debounce` | remove Throttle(t) | default | Standard |
+|  | `rx.remove-default-if-empty` | remove DefaultIfEmpty(x) | default | Standard |
+|  | `rx.remove-delay` | remove Delay(t) and DelaySubscription(t) | default | Standard |
+|  | `rx.remove-distinct` | remove Distinct() and DistinctUntilChanged() | default | Standard |
+|  | `rx.remove-filter` | remove Where(p) | default | Standard |
+|  | `rx.remove-finally` | remove Finally(f) | default | Standard |
+|  | `rx.remove-repeat` | remove Repeat(n) | default | Standard |
+|  | `rx.remove-retry` | remove Retry(n) | default | Standard |
+|  | `rx.remove-scheduler` | remove ObserveOn(s), SubscribeOn(s) and Synchronize() | strong | Advanced |
+|  | `rx.remove-share` | remove Publish().RefCount(), Replay().RefCount() and Share(): every subscriber starts the source again | default | Standard |
+|  | `rx.remove-start-with` | remove StartWith(x) and Prepend(x) | default | Standard |
+|  | `rx.remove-take` | remove Take(n) | default | Standard |
+|  | `rx.remove-take-until` | remove TakeUntil(other) | default | Standard |
+|  | `rx.remove-tap` | remove Do(f) | default | Standard |
+|  | `rx.remove-throttle` | remove Sample(t) | default | Standard |
+|  | `rx.remove-timeout` | remove Timeout(t) | default | Standard |
+|  | `rx.replay-to-publish` | Replay() → Publish(): late subscribers miss the earlier values | default | Standard |
+|  | `rx.skip-last-to-take-last`, `rx.take-last-to-skip-last` | SkipLast(n) ↔ TakeLast(n) | default | Standard |
+|  | `rx.skip-to-take`, `rx.take-to-skip` | Skip(n) ↔ Take(n) | default | Standard |
+|  | `rx.skip-until-to-take-until`, `rx.take-until-to-skip-until` | SkipUntil(other) ↔ TakeUntil(other) | default | Standard |
+|  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | SkipWhile(p) ↔ TakeWhile(p) | default | Standard |
+|  | `rx.switch-to-merge` | Switch() → Merge(): keep the older inner streams too | default | Standard |
+|  | `rx.with-latest-from-to-combine-latest` | a.WithLatestFrom(b) → a.CombineLatest(b): b sends values too | default | Standard |
 | `statement` | `statement.remove-expression` | remove an assignment, a do! or a call piped to ignore | default | Standard |
 |  | `statement.remove-throw` | remove a raise, failwith, invalidArg, invalidOp or nullArg in statement position | default | Standard |
 |  | `statement.remove-void-call` | remove a call that returns unit | default | Standard |
@@ -553,6 +637,7 @@ alone is in [fsharp.md](fsharp.md).
 | `arch.*` | Finding the source of a type uses Roslyn, which reads C# only. In a run over an F# project architecture tests are left out. |
 | `playwright.*` | Razor components, ASP.NET Core endpoints and Playwright calls are read from C# syntax. The shorter wait of `--playwright-timeout-ms` works for Playwright tests of an F# project too. |
 | `store.dispatch.skip` | `statement.remove-void-call` covers it: in F# the call in `fun () -> dispatcher.Dispatch action` is one it removes. |
+| `reactiveui.*` | ReactiveUI's view models are written with attributes and overloads made for C#, and its source generators run in C# projects only. The `rx.*` mutators work on the streams of an F# view model. |
 | `property.*` | Written for C# syntax. FsCheck tests of an F# project run, with the ordinary F# mutators. |
 
 ## JavaScript and TypeScript
@@ -598,6 +683,41 @@ The [Common Mutators](#common-mutators), and these.
 |  | `regex.unicode-negation` | \\p\{L\} → \\P\{L\} and back (u and v flags) |
 | `rel` | `rel.gt-to-le` | \> → \<= |
 |  | `rel.lt-to-ge` | \< → \>= |
+| `rx` | `rx.combine-latest-to-zip`, `rx.zip-to-combine-latest` | combineLatest(\[a, b\]) ↔ zip(\[a, b\]) |
+|  | `rx.concat-to-merge` | concat(a, b) → merge(a, b), concatMap(f) → mergeMap(f) |
+|  | `rx.debounce-to-throttle`, `rx.throttle-to-debounce` | debounceTime(t) ↔ throttleTime(t): send while values keep coming |
+|  | `rx.drop-completed-handler` | subscribe(\{ next, complete \}) → subscribe(\{ next \}) |
+|  | `rx.drop-error-handler` | subscribe(\{ next, error \}) → subscribe(\{ next \}) |
+|  | `rx.error-to-completed` | subject.error(e) → subject.complete() |
+|  | `rx.exhaust-to-merge` | exhaustMap(f) → mergeMap(f): do not skip values while an inner stream runs |
+|  | `rx.first-to-last`, `rx.last-to-first` | first() ↔ last() |
+|  | `rx.max-to-min`, `rx.min-to-max` | max() ↔ min() |
+|  | `rx.merge-to-concat` | merge(a, b) → concat(a, b), mergeMap(f) → concatMap(f) |
+|  | `rx.merge-to-switch`, `rx.switch-to-merge` | mergeMap(f) ↔ switchMap(f): drop the older inner streams |
+|  | `rx.race-to-merge` | race(a, b) → merge(a, b) |
+|  | `rx.reduce-to-scan`, `rx.scan-to-reduce` | reduce(f) ↔ scan(f): every result on the way |
+|  | `rx.remove-append` | remove endWith(x) |
+|  | `rx.remove-catch` | remove catchError(f) |
+|  | `rx.remove-debounce` | remove debounceTime(t) |
+|  | `rx.remove-default-if-empty` | remove defaultIfEmpty(x) |
+|  | `rx.remove-delay` | remove delay(t) |
+|  | `rx.remove-distinct` | remove distinct() and distinctUntilChanged() |
+|  | `rx.remove-filter` | remove filter(p) |
+|  | `rx.remove-finally` | remove finalize(f) |
+|  | `rx.remove-repeat` | remove repeat(n) |
+|  | `rx.remove-retry` | remove retry(n) |
+|  | `rx.remove-share` | remove share() and shareReplay(): every subscriber starts the source again |
+|  | `rx.remove-start-with` | remove startWith(x) |
+|  | `rx.remove-take` | remove take(n) |
+|  | `rx.remove-take-until` | remove takeUntil(other) and takeUntilDestroyed() |
+|  | `rx.remove-tap` | remove tap(f) |
+|  | `rx.remove-throttle` | remove throttleTime(t), auditTime(t) and sampleTime(t) |
+|  | `rx.remove-timeout` | remove timeout(t) |
+|  | `rx.replay-to-publish` | shareReplay() → share(): late subscribers miss the earlier values |
+|  | `rx.skip-last-to-take-last`, `rx.take-last-to-skip-last` | skipLast(n) ↔ takeLast(n) |
+|  | `rx.skip-to-take`, `rx.take-to-skip` | skip(n) ↔ take(n) |
+|  | `rx.skip-until-to-take-until`, `rx.take-until-to-skip-until` | skipUntil(other) ↔ takeUntil(other) |
+|  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | skipWhile(p) ↔ takeWhile(p) |
 | `statement` | `statement.call-removal` | remove a call statement |
 |  | `statement.expression-removal` | remove an assignment or increment statement |
 |  | `statement.jump-removal` | remove return;, throw, break or continue |
@@ -653,6 +773,19 @@ The [Common Mutators](#common-mutators), and these.
 | `rel` | `rel.gt-to-eq` | \> → == |
 |  | `rel.gt-to-lt`, `rel.lt-to-gt` | \> ↔ \< |
 |  | `rel.lt-to-eq` | \< → == |
+| `rx` | `rx.drop-completed-handler` | on\_complete(f) does nothing (rxrust) |
+|  | `rx.drop-error-handler` | on\_error(f) does nothing (rxrust) |
+|  | `rx.error-to-completed` | observer.error(e) → observer.complete() (rxrust) |
+|  | `rx.remove-debounce` | debounce(t) to a pause of zero (rxrust) |
+|  | `rx.remove-delay` | delay(t) to a delay of zero (rxrust) |
+|  | `rx.remove-filter` | filter(p) lets every value through |
+|  | `rx.remove-finally` | finalize(f) does nothing (rxrust) |
+|  | `rx.remove-retry` | retry(n) → retry(0) (rxrust) |
+|  | `rx.remove-skip` | skip(n) → skip(0) |
+|  | `rx.remove-start-with` | start\_with(vec!\[x\]) → start\_with(Vec::new()) (rxrust) |
+|  | `rx.remove-take` | take(n) → take(usize::MAX) |
+|  | `rx.remove-tap` | tap(f) and inspect(f) do nothing |
+|  | `rx.remove-throttle` | throttle\_time(t) to a time of zero (rxrust) |
 | `store.reducer` | `store.reducer.ignore-action` | a Yew or Yewdux reducer returns the state it was given |
 <!-- /mutators -->
 
@@ -675,6 +808,33 @@ The [Common Mutators](#common-mutators), and these.
 | `loop` | `loop.break-to-continue` | break → continue in a loop |
 | `rel` | `rel.gt-to-le` | \> → \<= |
 |  | `rel.lt-to-ge` | \< → \>= |
+| `rx` | `rx.combine-latest-to-zip`, `rx.zip-to-combine-latest` | CombineLatest2(a, b) ↔ Zip2(a, b) (ro) |
+|  | `rx.concat-to-merge`, `rx.merge-to-concat` | Concat(a, b) ↔ Merge(a, b) |
+|  | `rx.first-to-last`, `rx.last-to-first` | First() ↔ Last() |
+|  | `rx.max-to-min`, `rx.min-to-max` | Max() ↔ Min() |
+|  | `rx.race-to-merge` | Amb(a, b) and Race(a, b) → Merge(a, b) |
+|  | `rx.reduce-to-scan`, `rx.scan-to-reduce` | Reduce(f, seed) ↔ Scan(f, seed): every result on the way (ro) |
+|  | `rx.remove-append` | remove EndWith(x) (ro) |
+|  | `rx.remove-catch` | remove OnErrorReturn(f) and Catch(f) |
+|  | `rx.remove-debounce` | remove Debounce(t) (RxGo) |
+|  | `rx.remove-default-if-empty` | remove DefaultIfEmpty(x) |
+|  | `rx.remove-delay` | remove Delay(t) (ro) |
+|  | `rx.remove-distinct` | remove Distinct() and DistinctUntilChanged() |
+|  | `rx.remove-filter` | remove Filter(p) |
+|  | `rx.remove-finally` | remove TapOnFinalize(f) (ro) |
+|  | `rx.remove-repeat` | remove Repeat(n) |
+|  | `rx.remove-retry` | remove Retry(n) |
+|  | `rx.remove-share` | remove Share(): every subscriber starts the source again (ro) |
+|  | `rx.remove-start-with` | remove StartWith(x) |
+|  | `rx.remove-take` | remove Take(n) |
+|  | `rx.remove-take-until` | remove TakeUntil(other) |
+|  | `rx.remove-tap` | remove Tap(f) (ro) |
+|  | `rx.remove-throttle` | remove Sample(t) and ThrottleTime(t) |
+|  | `rx.remove-timeout` | remove Timeout(t) (ro) |
+|  | `rx.skip-last-to-take-last`, `rx.take-last-to-skip-last` | SkipLast(n) ↔ TakeLast(n) |
+|  | `rx.skip-to-take`, `rx.take-to-skip` | Skip(n) ↔ Take(n) |
+|  | `rx.skip-until-to-take-until`, `rx.take-until-to-skip-until` | SkipUntil(other) ↔ TakeUntil(other) (ro) |
+|  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | SkipWhile(p) ↔ TakeWhile(p) |
 | `store.effect` | `store.effect.drop-command` | a returned tea.Cmd → nil |
 | `store.reducer` | `store.reducer.ignore-action` | a case of a Bubble Tea Update returns the model it was given |
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
@@ -721,6 +881,39 @@ The [Common Mutators](#common-mutators), and these.
 | `number` | `number.increment` | a number to that number plus one |
 | `rel` | `rel.gt-to-le` | \> → \<= |
 |  | `rel.lt-to-ge` | \< → \>= |
+| `rx` | `rx.all-to-any`, `rx.any-to-all` | all(p) ↔ some(p) |
+|  | `rx.combine-latest-to-zip`, `rx.zip-to-combine-latest` | combine\_latest(a, b) ↔ zip(a, b) |
+|  | `rx.concat-to-merge` | concat(a, b) → merge(a, b), concat\_map(f) → flat\_map(f) |
+|  | `rx.debounce-to-throttle`, `rx.throttle-to-debounce` | debounce(t) ↔ throttle\_first(t): send while values keep coming |
+|  | `rx.error-to-completed` | observer.on\_error(e) → observer.on\_completed() |
+|  | `rx.first-to-last`, `rx.last-to-first` | first() ↔ last() |
+|  | `rx.max-to-min`, `rx.min-to-max` | max() ↔ min() |
+|  | `rx.merge-to-concat` | merge(a, b) → concat(a, b), flat\_map(f) → concat\_map(f) |
+|  | `rx.merge-to-switch`, `rx.switch-to-merge` | flat\_map(f) ↔ flat\_map\_latest(f): drop the older inner streams |
+|  | `rx.race-to-merge` | amb(a, b) → merge(a, b) |
+|  | `rx.reduce-to-scan`, `rx.scan-to-reduce` | reduce(f) ↔ scan(f): every result on the way |
+|  | `rx.remove-catch` | remove catch(f) |
+|  | `rx.remove-debounce` | remove debounce(t) |
+|  | `rx.remove-default-if-empty` | remove default\_if\_empty(x) |
+|  | `rx.remove-delay` | remove delay(t) |
+|  | `rx.remove-distinct` | remove distinct() and distinct\_until\_changed() |
+|  | `rx.remove-filter` | remove filter(p) |
+|  | `rx.remove-finally` | remove finally\_action(f) |
+|  | `rx.remove-repeat` | remove repeat(n) |
+|  | `rx.remove-retry` | remove retry(n) |
+|  | `rx.remove-share` | remove share(): every subscriber starts the source again |
+|  | `rx.remove-start-with` | remove start\_with(x) |
+|  | `rx.remove-take` | remove take(n) |
+|  | `rx.remove-take-until` | remove take\_until(other) |
+|  | `rx.remove-tap` | remove do\_action(f) |
+|  | `rx.remove-throttle` | remove throttle\_first(t) and sample(t) |
+|  | `rx.remove-timeout` | remove timeout(t) |
+|  | `rx.replay-to-publish` | replay() → publish(): late subscribers miss the earlier values |
+|  | `rx.skip-last-to-take-last`, `rx.take-last-to-skip-last` | skip\_last(n) ↔ take\_last(n) |
+|  | `rx.skip-to-take`, `rx.take-to-skip` | skip(n) ↔ take(n) |
+|  | `rx.skip-until-to-take-until`, `rx.take-until-to-skip-until` | skip\_until(other) ↔ take\_until(other) |
+|  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | skip\_while(p) ↔ take\_while(p) |
+|  | `rx.with-latest-from-to-combine-latest` | with\_latest\_from(b) → combine\_latest(b) |
 | `string` | `string.lower` | a string literal → lower case |
 |  | `string.upper` | a string literal → upper case |
 |  | `string.wrap` | "s" → "XXsXX" |
@@ -760,6 +953,40 @@ experimental ([java.md](java.md)).
 |  | `return.to-null` | return x → return null |
 |  | `return.to-true` | return x → return true |
 |  | `return.to-zero` | return x → return 0 |
+| `rx` | `rx.all-to-any`, `rx.any-to-all` | all(p) ↔ any(p) |
+|  | `rx.combine-latest-to-zip`, `rx.zip-to-combine-latest` | combineLatest(a, b, f) ↔ zip(a, b, f) |
+|  | `rx.concat-to-merge` | concat(a, b) → merge(a, b), concatMap(f) → flatMap(f) |
+|  | `rx.debounce-to-throttle`, `rx.throttle-to-debounce` | debounce(t, unit) ↔ throttleLast(t, unit): send while values keep coming (RxJava) |
+|  | `rx.drop-completed-handler` | subscribe(next, error, complete) → subscribe(next, error) |
+|  | `rx.drop-error-handler` | subscribe(next, error) → subscribe(next) |
+|  | `rx.error-to-completed` | observer.onError(e) → observer.onComplete() |
+|  | `rx.first-to-last` | first(x) → last(x), blockFirst() → blockLast() |
+|  | `rx.last-to-first` | last(x) → first(x), blockLast() → blockFirst() |
+|  | `rx.merge-to-concat` | merge(a, b) → concat(a, b), flatMap(f) → concatMap(f) |
+|  | `rx.merge-to-switch`, `rx.switch-to-merge` | flatMap(f) ↔ switchMap(f): drop the older inner streams |
+|  | `rx.race-to-merge` | ambWith(b) → mergeWith(b), Flux.firstWithSignal(a, b) → Flux.merge(a, b) |
+|  | `rx.remove-append` | remove concatWith(b) |
+|  | `rx.remove-catch` | remove onErrorReturn(f) and onErrorResume(f) |
+|  | `rx.remove-debounce` | remove debounce(t) |
+|  | `rx.remove-default-if-empty` | remove defaultIfEmpty(x) |
+|  | `rx.remove-delay` | remove delay(t) and delayElements(t) |
+|  | `rx.remove-distinct` | remove distinct() and distinctUntilChanged() |
+|  | `rx.remove-filter` | remove filter(p) |
+|  | `rx.remove-finally` | remove doFinally(f) |
+|  | `rx.remove-repeat` | remove repeat(n) |
+|  | `rx.remove-retry` | remove retry(n) |
+|  | `rx.remove-share` | remove share(): every subscriber starts the source again |
+|  | `rx.remove-start-with` | remove startWith(x) |
+|  | `rx.remove-take` | remove take(n) |
+|  | `rx.remove-take-until` | remove takeUntil(other) |
+|  | `rx.remove-tap` | remove doOnNext(f), doOnError(f) and the like |
+|  | `rx.remove-throttle` | remove throttleFirst(t), throttleLast(t) and sample(t) |
+|  | `rx.remove-timeout` | remove timeout(t) |
+|  | `rx.replay-to-publish` | replay() → publish(), cache() → share(): late subscribers miss the earlier values |
+|  | `rx.skip-last-to-take-last`, `rx.take-last-to-skip-last` | skipLast(n) ↔ takeLast(n) |
+|  | `rx.skip-to-take`, `rx.take-to-skip` | skip(n) ↔ take(n) |
+|  | `rx.skip-until-to-take-until`, `rx.take-until-to-skip-until` | skipUntil(other) ↔ takeUntil(other) |
+|  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | skipWhile(p) ↔ takeWhile(p) |
 | `statement` | `statement.call-removal` | remove a call statement |
 | `unary` | `unary.bitwise-not-removal` | \~x → x |
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
@@ -862,6 +1089,35 @@ Support for PHP is experimental ([php.md](php.md)).
 |  | `return.to-null` | return x → return null |
 |  | `return.to-true` | return x → return true |
 |  | `return.to-zero` | return x → return 0 |
+| `rx` | `rx.combine-latest-to-zip`, `rx.zip-to-combine-latest` | combineLatest(\[\$other\], f) ↔ zip(\[\$other\], f) |
+|  | `rx.concat-to-merge` | concat(\$other) → merge(\$other), concatMap(f) → flatMap(f) |
+|  | `rx.drop-completed-handler` | subscribe(next, error, complete) → subscribe(next, error) |
+|  | `rx.drop-error-handler` | subscribe(next, error) → subscribe(next) |
+|  | `rx.error-to-completed` | \$observer-\>onError(\$e) → \$observer-\>onCompleted() |
+|  | `rx.merge-to-concat` | merge(\$other) → concat(\$other), flatMap(f) → concatMap(f) |
+|  | `rx.merge-to-switch`, `rx.switch-to-merge` | flatMap(f) ↔ flatMapLatest(f): drop the older inner streams |
+|  | `rx.reduce-to-scan`, `rx.scan-to-reduce` | reduce(f) ↔ scan(f): every result on the way |
+|  | `rx.remove-catch` | remove catch(f) |
+|  | `rx.remove-debounce` | remove debounce(t) |
+|  | `rx.remove-default-if-empty` | remove defaultIfEmpty(x) |
+|  | `rx.remove-delay` | remove delay(t) |
+|  | `rx.remove-distinct` | remove distinct() and distinctUntilChanged() |
+|  | `rx.remove-filter` | remove filter(p) |
+|  | `rx.remove-finally` | remove finally(f) |
+|  | `rx.remove-repeat` | remove repeat(n) |
+|  | `rx.remove-retry` | remove retry(n) |
+|  | `rx.remove-share` | remove share(): every subscriber starts the source again |
+|  | `rx.remove-start-with` | remove startWith(x) |
+|  | `rx.remove-take` | remove take(n) |
+|  | `rx.remove-take-until` | remove takeUntil(other) |
+|  | `rx.remove-tap` | remove do(f) |
+|  | `rx.remove-throttle` | remove throttle(t) |
+|  | `rx.remove-timeout` | remove timeout(t) |
+|  | `rx.replay-to-publish` | shareReplay(n) → share(): late subscribers miss the earlier values |
+|  | `rx.skip-last-to-take-last`, `rx.take-last-to-skip-last` | skipLast(n) ↔ takeLast(n) |
+|  | `rx.skip-to-take`, `rx.take-to-skip` | skip(n) ↔ take(n) |
+|  | `rx.skip-until-to-take-until`, `rx.take-until-to-skip-until` | skipUntil(\$other) ↔ takeUntil(\$other) |
+|  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | skipWhile(p) ↔ takeWhile(p) |
 | `statement` | `statement.call-removal` | remove a call statement |
 |  | `statement.throw-removal` | remove a throw statement |
 | `unary` | `unary.bitwise-not-removal` | \~x → x |

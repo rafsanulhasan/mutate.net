@@ -204,6 +204,55 @@ public sealed class MutatorListTests
             linq.intersectby-to-unionby [linq, default] IntersectBy() → UnionBy()
             linq.prepend-to-append [linq, default] Prepend() → Append()
             linq.append-to-prepend [linq, default] Append() → Prepend()
+            rx.combine-latest-to-zip [rx, default] CombineLatest(a, b) → Zip(a, b)
+            rx.zip-to-combine-latest [rx, default] Zip(a, b) → CombineLatest(a, b)
+            rx.with-latest-from-to-combine-latest [rx, default] a.WithLatestFrom(b) → a.CombineLatest(b): b sends values too
+            rx.merge-to-concat [rx, default] Merge(a, b) → Concat(a, b)
+            rx.concat-to-merge [rx, default] Concat(a, b) → Merge(a, b)
+            rx.switch-to-merge [rx, default] Switch() → Merge(): keep the older inner streams too
+            rx.merge-to-switch [rx, default] Merge() → Switch(), SelectMany(f) → Select(f).Switch(): drop the older inner streams
+            rx.race-to-merge [rx, default] Amb(a, b) → Merge(a, b)
+            rx.take-to-skip [rx, default] Take(n) → Skip(n)
+            rx.skip-to-take [rx, default] Skip(n) → Take(n)
+            rx.take-while-to-skip-while [rx, default] TakeWhile(p) → SkipWhile(p)
+            rx.skip-while-to-take-while [rx, default] SkipWhile(p) → TakeWhile(p)
+            rx.take-until-to-skip-until [rx, default] TakeUntil(other) → SkipUntil(other)
+            rx.skip-until-to-take-until [rx, default] SkipUntil(other) → TakeUntil(other)
+            rx.take-last-to-skip-last [rx, default] TakeLast(n) → SkipLast(n)
+            rx.skip-last-to-take-last [rx, default] SkipLast(n) → TakeLast(n)
+            rx.debounce-to-throttle [rx, default] Throttle(t) → Sample(t): send while values keep coming
+            rx.throttle-to-debounce [rx, default] Sample(t) → Throttle(t): send only after a pause
+            rx.first-to-last [rx, default] FirstAsync() → LastAsync()
+            rx.last-to-first [rx, default] LastAsync() → FirstAsync()
+            rx.any-to-all [rx, default] Any(p) → All(p)
+            rx.all-to-any [rx, default] All(p) → Any(p)
+            rx.min-to-max [rx, default] Min() → Max()
+            rx.max-to-min [rx, default] Max() → Min()
+            rx.scan-to-reduce [rx, default] Scan(f) → Aggregate(f): only the last result
+            rx.reduce-to-scan [rx, default] Aggregate(f) → Scan(f): every result on the way
+            rx.replay-to-publish [rx, default] Replay() → Publish(): late subscribers miss the earlier values
+            rx.remove-filter [rx, default] remove Where(p)
+            rx.remove-distinct [rx, default] remove Distinct() and DistinctUntilChanged()
+            rx.remove-debounce [rx, default] remove Throttle(t)
+            rx.remove-throttle [rx, default] remove Sample(t)
+            rx.remove-delay [rx, default] remove Delay(t) and DelaySubscription(t)
+            rx.remove-start-with [rx, default] remove StartWith(x) and Prepend(x)
+            rx.remove-append [rx, default] remove Append(x)
+            rx.remove-default-if-empty [rx, default] remove DefaultIfEmpty(x)
+            rx.remove-catch [rx, default] remove Catch(f) and OnErrorResumeNext(x)
+            rx.remove-retry [rx, default] remove Retry(n)
+            rx.remove-repeat [rx, default] remove Repeat(n)
+            rx.remove-timeout [rx, default] remove Timeout(t)
+            rx.remove-tap [rx, default] remove Do(f)
+            rx.remove-finally [rx, default] remove Finally(f)
+            rx.remove-take [rx, default] remove Take(n)
+            rx.remove-take-until [rx, default] remove TakeUntil(other)
+            rx.remove-share [rx, default] remove Publish().RefCount(), Replay().RefCount() and Share(): every subscriber starts the source again
+            rx.remove-scheduler [rx, strong] remove ObserveOn(s), SubscribeOn(s) and Synchronize()
+            rx.drop-error-handler [rx, default] Subscribe(onNext, onError) → Subscribe(onNext)
+            rx.drop-completed-handler [rx, default] Subscribe(onNext, onCompleted) → Subscribe(onNext)
+            rx.error-to-completed [rx, default] OnError(e) → OnCompleted()
+            rx.leak-subscription [rx, default] subscription.DisposeWith(d) → subscription: it is never disposed
             store.reducer.ignore-action [store, default] a reducer or an Elmish update returns the state it was given
             store.reducer.drop-update [store, default] a reducer or an Elmish update keeps the old value of one field of the state
             store.effect.ignore-action [store, default] an effect does nothing: it returns Task.CompletedTask

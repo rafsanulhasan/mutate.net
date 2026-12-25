@@ -279,6 +279,13 @@ public sealed class MutatorCatalogListTests
         razorpages.skip-encoding (razorpages, Strong): @text → @Html.Raw(text), which lets HTML in the text through
         razorpages.skip-redirect (razorpages, Default): RedirectToPage("Index") → Page(): no redirect after a post
         razorpages.skip-tag-helper (razorpages, Default): render an element without its tag helper: <input asp-for="Name"> → <input>
+        reactiveui.bind-to-one-way (reactiveui, Default): this.Bind(...) → this.OneWayBind(...): the view model does not get what the user types
+        reactiveui.drop-can-execute (reactiveui, Default): ReactiveCommand.Create(run, canExecute) → ReactiveCommand.Create(run)
+        reactiveui.negate-can-execute (reactiveui, Default): ReactiveCommand.Create(run, canExecute) → ReactiveCommand.Create(run, !canExecute)
+        reactiveui.no-initial-value (reactiveui, Default): WhenAnyValue(...) → WhenAnyValue(...).Skip(1): the current value is not sent
+        reactiveui.only-initial-value (reactiveui, Default): WhenAnyValue(...) → WhenAnyValue(...).Take(1): later changes are not sent
+        reactiveui.remove-suppress (reactiveui, Default): SuppressChangeNotifications() and DelayChangeNotifications() → nothing is held back
+        reactiveui.skip-notification (reactiveui, Default): this.RaiseAndSetIfChanged(ref f, v) → f = v: PropertyChanged is not raised
         regex.anchor-removal (regex, Default): remove an anchor (^, $, \b, ...)
         regex.class-child-removal (regex, Default): remove one member of a character class ([abc] → [bc])
         regex.class-negation (regex, Default): [abc] ↔ [^abc]
@@ -316,6 +323,55 @@ public sealed class MutatorCatalogListTests
         return.default (return, Strong): return x → return default(T) (0, false, null)
         return.empty-collection (return, Strong): return xs → return an empty array or collection
         return.empty-string (return, Strong): return s → return ""
+        rx.all-to-any (rx, Default): All(p) → Any(p)
+        rx.any-to-all (rx, Default): Any(p) → All(p)
+        rx.combine-latest-to-zip (rx, Default): CombineLatest(a, b) → Zip(a, b)
+        rx.concat-to-merge (rx, Default): Concat(a, b) → Merge(a, b)
+        rx.debounce-to-throttle (rx, Default): Throttle(t) → Sample(t): send while values keep coming
+        rx.drop-completed-handler (rx, Default): Subscribe(onNext, onCompleted) → Subscribe(onNext)
+        rx.drop-error-handler (rx, Default): Subscribe(onNext, onError) → Subscribe(onNext)
+        rx.error-to-completed (rx, Default): OnError(e) → OnCompleted()
+        rx.first-to-last (rx, Default): FirstAsync() → LastAsync()
+        rx.last-to-first (rx, Default): LastAsync() → FirstAsync()
+        rx.leak-subscription (rx, Default): subscription.DisposeWith(d) → subscription: it is never disposed
+        rx.max-to-min (rx, Default): Max() → Min()
+        rx.merge-to-concat (rx, Default): Merge(a, b) → Concat(a, b)
+        rx.merge-to-switch (rx, Default): Merge() → Switch(), SelectMany(f) → Select(f).Switch(): drop the older inner streams
+        rx.min-to-max (rx, Default): Min() → Max()
+        rx.race-to-merge (rx, Default): Amb(a, b) → Merge(a, b)
+        rx.reduce-to-scan (rx, Default): Aggregate(f) → Scan(f): every result on the way
+        rx.remove-append (rx, Default): remove Append(x)
+        rx.remove-catch (rx, Default): remove Catch(f) and OnErrorResumeNext(x)
+        rx.remove-debounce (rx, Default): remove Throttle(t)
+        rx.remove-default-if-empty (rx, Default): remove DefaultIfEmpty(x)
+        rx.remove-delay (rx, Default): remove Delay(t) and DelaySubscription(t)
+        rx.remove-distinct (rx, Default): remove Distinct() and DistinctUntilChanged()
+        rx.remove-filter (rx, Default): remove Where(p)
+        rx.remove-finally (rx, Default): remove Finally(f)
+        rx.remove-repeat (rx, Default): remove Repeat(n)
+        rx.remove-retry (rx, Default): remove Retry(n)
+        rx.remove-scheduler (rx, Strong): remove ObserveOn(s), SubscribeOn(s) and Synchronize()
+        rx.remove-share (rx, Default): remove Publish().RefCount(), Replay().RefCount() and Share(): every subscriber starts the source again
+        rx.remove-start-with (rx, Default): remove StartWith(x) and Prepend(x)
+        rx.remove-take (rx, Default): remove Take(n)
+        rx.remove-take-until (rx, Default): remove TakeUntil(other)
+        rx.remove-tap (rx, Default): remove Do(f)
+        rx.remove-throttle (rx, Default): remove Sample(t)
+        rx.remove-timeout (rx, Default): remove Timeout(t)
+        rx.replay-to-publish (rx, Default): Replay() → Publish(): late subscribers miss the earlier values
+        rx.scan-to-reduce (rx, Default): Scan(f) → Aggregate(f): only the last result
+        rx.skip-last-to-take-last (rx, Default): SkipLast(n) → TakeLast(n)
+        rx.skip-to-take (rx, Default): Skip(n) → Take(n)
+        rx.skip-until-to-take-until (rx, Default): SkipUntil(other) → TakeUntil(other)
+        rx.skip-while-to-take-while (rx, Default): SkipWhile(p) → TakeWhile(p)
+        rx.switch-to-merge (rx, Default): Switch() → Merge(): keep the older inner streams too
+        rx.take-last-to-skip-last (rx, Default): TakeLast(n) → SkipLast(n)
+        rx.take-to-skip (rx, Default): Take(n) → Skip(n)
+        rx.take-until-to-skip-until (rx, Default): TakeUntil(other) → SkipUntil(other)
+        rx.take-while-to-skip-while (rx, Default): TakeWhile(p) → SkipWhile(p)
+        rx.throttle-to-debounce (rx, Default): Sample(t) → Throttle(t): send only after a pause
+        rx.with-latest-from-to-combine-latest (rx, Default): a.WithLatestFrom(b) → a.CombineLatest(b): b sends values too
+        rx.zip-to-combine-latest (rx, Default): Zip(a, b) → CombineLatest(a, b)
         statement.break-to-continue (statement, Default): break → continue
         statement.continue-to-break (statement, Default): continue → break
         statement.remove-break (statement, Default): remove break in a loop
