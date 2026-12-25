@@ -1,0 +1,14 @@
+@page "{id:int}"
+@model EditModel
+@{
+    ViewData["Title"] = "Edit";
+}
+<form method="post" asp-route-id="@Model.Input.Id">
+    <div asp-validation-summary="ModelOnly"></div>
+    <label asp-for="Input.Name"></label>
+    <input asp-for="Input.Name" class="@(Model.Input.Name.Length > 9 ? "wide" : null)" />
+    <span asp-validation-for="Input.Name"></span>
+    <input asp-for="Input.Price" />
+    <span asp-validation-for="Input.Price"></span>
+    <button>Save</button>
+</form>

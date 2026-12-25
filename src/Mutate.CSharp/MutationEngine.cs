@@ -130,7 +130,7 @@ public static class MutationEngine
         var fileFilter = new FileFilter(options.ProjectDirectory, options.Filter);
         SyntaxTree[] allTrees = [.. compilation.SyntaxTrees];
 
-        // Razor compiles a .razor file to a generated tree that maps back to it: those trees stand for the .razor files.
+        // Razor compiles a .razor or .cshtml file to a generated tree that maps back to it: those trees stand for the files.
         var razorByTree = new Dictionary<int, RazorDocument>();
         for (int i = 0; i < allTrees.Length && options.IlMutation != IlMutationMode.All; i++)
         {
@@ -535,6 +535,16 @@ public static class MutationEngine
         Dictionary<SyntaxNode, FieldMutants> reads, HashSet<int> coveredByReads, CancellationToken cancellationToken)
     {
         var sites = new Dictionary<SyntaxNode, List<PlacedMutation>>();
+        void Add(SyntaxNode site, PlacedMutation placed)
+        {
+            if (!sites.TryGetValue(site, out List<PlacedMutation>? list))
+            {
+                sites[site] = list = [];
+            }
+
+            list.Add(placed);
+        }
+
         foreach (var (id, mutation) in mutations)
         {
             if (excluded.Contains(id))
@@ -542,12 +552,11 @@ public static class MutationEngine
                 continue;
             }
 
-            if (!sites.TryGetValue(mutation.Site, out List<PlacedMutation>? list))
+            Add(mutation.Site, new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape, coveredByReads.Contains(id)));
+            foreach (SyntaxNode statement in mutation.AlsoRemoved ?? [])
             {
-                sites[mutation.Site] = list = [];
+                Add(statement, new PlacedMutation(id, SyntaxFactory.Block()));
             }
-
-            list.Add(new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape, coveredByReads.Contains(id)));
         }
 
         SyntaxNode root = MutantPlacer.Place(tree.GetRoot(cancellationToken), sites, reads);

@@ -90,6 +90,25 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         return [.. mutants.Select(m => $"{m.OriginalText} -> {m.ReplacementText}: {m.Status}")];
     }
 
+    [Theory]
+    [InlineData("s_table ??= Load();", "{\r\n}", "vat")]
+    [InlineData("s_prices.TryGetValue(item, out int known)", "!(s_prices.TryGetValue(item, out int known))", "pear")]
+    public async Task Only_a_fresh_process_shows_a_mutant_that_keeps_a_cache_from_being_filled(string original, string replacement, string tests)
+    {
+        await using MtpTestRunner runner = sample.NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        string[] covering = [.. coverage.Tests.Where(t => t.DisplayName.Contains(tests, StringComparison.Ordinal)).Select(t => t.TestId)];
+        int mutant = MutantOf(original, replacement);
+
+        MutantRunResult warm = await runner.RunMutantAsync(mutant, covering, TimeSpan.FromSeconds(30), freshHost: false, TestContext.Current.CancellationToken);
+        MutantRunResult fresh = await runner.RunMutantAsync(mutant, covering, TimeSpan.FromSeconds(30), freshHost: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, covering.Length);
+        Assert.Equal((MutantStatus.Survived, MutantStatus.Killed), (warm.Status, fresh.Status));
+        // So the engine asks for one.
+        Assert.True(sample.Mutants.Single(m => m.Id == mutant).NeedsFreshHost);
+    }
+
     [Fact]
     public async Task A_mutant_is_not_killed_by_the_state_an_earlier_mutant_left_behind()
     {

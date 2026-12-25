@@ -15,6 +15,7 @@ internal static class MutantKeys
     {
         var keys = new MutantKey[mutations.Count];
         var members = new Dictionary<SyntaxNode, MemberInfo>();
+        var seen = new Dictionary<MutantKey, int>();
         for (int i = 0; i < mutations.Count; i++)
         {
             SyntaxNode mutated = mutations[i].Mutated;
@@ -26,7 +27,7 @@ internal static class MutantKeys
 
             int firstToken = info.TokenIndexAt(mutated.SpanStart);
             int tokenCount = info.TokenIndexAt(mutated.Span.End) - firstToken;
-            keys[i] = MutantKeyBuilder.Create()
+            MutantKey key = MutantKeyBuilder.Create()
                 .Append(relativePath)
                 .Append(info.Path)
                 .Append(info.ContentHash.ToString())
@@ -34,6 +35,11 @@ internal static class MutantKeys
                 .Append(firstToken)
                 .Append(tokenCount)
                 .Build();
+
+            // One piece of static markup is one token, however many mutants change a part of it.
+            int same = seen.GetValueOrDefault(key);
+            seen[key] = same + 1;
+            keys[i] = same == 0 ? key : MutantKeyBuilder.Create().Append(key.ToString()).Append(same).Build();
         }
 
         return keys;

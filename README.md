@@ -247,6 +247,19 @@ cd samples/Bank/csharp
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Operations
 ```
 
+### Razor Pages and MVC views
+
+`.cshtml` files are mutated too, C# and markup, and tested by asking the page over HTTP (`WebApplicationFactory`). The
+`razorpages.*` mutators remove an `@expression`, a partial view, a section or a dynamic attribute, render an element without
+its tag helpers (a form loses its action, a link its address), and change how a page handler answers: no redirect after a post,
+the page instead of `NotFound()`. If your `mutate.json` lists only `**/*.cs`, add `**/*.cshtml`. See
+[docs/razor-pages.md](docs/razor-pages.md).
+
+```powershell
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.BackOffice -t tests/Bank.BackOffice.Tests
+```
+
 ### Choosing tests
 
 For C# and F#, `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -351,6 +364,20 @@ test, 2.1 s of test time`). `--ignore-static` (`"ignoreStatic": true`) skips the
 does: they become `Ignored` ("static mutant (--ignore-static)") and leave the score. See
 [docs/static-mutants.md](docs/static-mutants.md).
 
+### Several projects and test projects
+
+`--project` and `--test-project` can be repeated and take globs (`"projects"` and `"testProjects"` in `mutate.json`):
+
+```powershell
+dotnet mutate --project src/Orders --project src/Billing                      # their test projects are found
+dotnet mutate --project tests/Shop.Tests                                      # every project this test project references
+dotnet mutate --project src/Orders -t tests/Orders.UnitTests -t tests/Orders.IntegrationTests
+dotnet mutate --project "src/**/*.csproj" --project "!src/Legacy/**" --project web/package.json
+```
+
+Each test project runs once, for all the projects it references, and one report and one score cover everything, in any mix of
+languages. See [docs/several-projects.md](docs/several-projects.md).
+
 ### Solution-wide runs
 
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
@@ -361,7 +388,7 @@ dotnet mutate run --solution app.slnx --project-filter "src/**" --project-filter
 ```
 
 Run from a folder that holds one `.sln` or `.slnx` and no single project, `dotnet mutate` picks the solution by
-itself. Every C# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
+itself. Every C# and F# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
 in `.Tests` or `.Test`) is mutated, and each runs the test projects that reference it, directly or through another project.
 The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
 project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
@@ -420,7 +447,7 @@ which file wins and which files are read. Most settings at once:
   "mutationLevel": null,
   "includeMutators": ["return.*"],
   "msBuildProperties": { "Configuration": "Debug" },
-  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
+  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj", "tests/Integration/**/*.csproj"],
   "concurrency": 4,
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
@@ -626,7 +653,7 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 
 | Language | Mutators | Of them |
 | --- | ---: | --- |
-| C# | 372 | 237 by default, 42 opt-in, 37 for IL (`--il`), 17 for Blazor, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
+| C# | 386 | 237 by default, 42 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
 | F# | 228 | 189 by default, 39 opt-in |
 | JavaScript and TypeScript | 72 | |
 | Rust | 58 | |
@@ -679,6 +706,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Parallel tasks | `Task.WhenAll` ↔ `Task.WhenAny`; `Parallel.ForEach` and `Parallel.ForEachAsync` over the first item only, with their exceptions lost (`ForEachAsync`), or one item at a time (strong profile); [how to kill them](docs/parallel-tasks.md) |
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
+| Razor Pages, MVC views | remove `@expression`, `<partial>` or `asp-route-id="@Model.Id"`; `<form asp-page="Edit">` → `<form>`; `RedirectToPage("Index")` → `Page()`; `NotFound()` → `Page()` ([all of them](docs/razor-pages.md#the-mutators)) |
 | Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
@@ -1215,7 +1243,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See

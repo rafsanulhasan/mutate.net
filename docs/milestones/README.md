@@ -48,6 +48,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Java](../java.md), [C, C++](../c-and-cpp.md) and [PHP](../php.md) | Four more languages on the same core and the same command. Experimental. | done |
 | [Assembly](../assembly.md) | Hand-written GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental; tried on Linux only. | done |
 | [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
+| [Razor Pages and MVC views](../razor-pages.md) (C#) | `.cshtml` files are mutated, C# and markup, and so are the answers of page handlers. Tried on a new module of the Bank sample. | done |
 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
 | Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
@@ -57,6 +58,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Machine code mutation](../native.md) | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. | done: Linux and macOS on x64 and Arm64, Windows on x64; not tested on a Mac |
 | .NET runs faster than Mutato | Cheaper test requests, tests compiled ahead of time and more test processes ([what changed](../performance.md#what-mutato-shows)). Faster than Mutato on [four of six runs](../benchmarks.md#next-to-mutato), where preview7 was on one. | done; Mutato still leads on fast unit tests |
 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | Reports and live runs hold source code. With a read key set, every page, the API and live runs need a key or a sign-in. | done |
+| [Several projects and test projects in one run](../several-projects.md) | Repeatable `--project` and `--test-project` with globs, `"projects"` in the settings, F# in solution runs, and projects of different languages in one report. | done |
 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
 | [How to kill `ConfigureAwait` mutants](../configure-await.md) | xUnit tests that fail when the call is changed, by hand or by mutate.net. The mutants stay in the score, and only a test that checks the caller's context kills them. | done |
 | [Mutants of parallel tasks](../parallel-tasks.md) (C#, F#) | `Task.WhenAll` ↔ `Task.WhenAny`, and `Parallel.ForEach` and `Parallel.ForEachAsync` with the first item only, one at a time or with lost exceptions. | done |

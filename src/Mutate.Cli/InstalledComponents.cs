@@ -104,6 +104,10 @@ internal sealed class InstalledComponents(string directory)
         : FSharpLanguageModule.IsProject(project) ? "fsharp"
         : "csharp";
 
+    /// <summary>True for a project file of a language the tool mutates.</summary>
+    public static bool IsProject(string file) =>
+        file.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || ForProject(file) != "csharp";
+
     /// <summary>The component behind a <c>--language</c> value; null for a value no component has.</summary>
     public static string? ForLanguage(string? language) => language?.ToLowerInvariant() switch
     {

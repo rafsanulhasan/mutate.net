@@ -1,0 +1,31 @@
+@page "/backoffice/customers"
+@model Bank.BackOffice.Pages.Customers.IndexModel
+@{
+    ViewData["Title"] = "Customers";
+}
+<h1>Customers</h1>
+<form method="get" role="search">
+    <label asp-for="Search"></label>
+    <input asp-for="Search" />
+    <button>Search</button>
+</form>
+@if (Model.Customers.Count == 0)
+{
+    <p>No customer found.</p>
+}
+else
+{
+    <table>
+        <caption>@Model.Customers.Count of @Model.Total customers</caption>
+        <tbody>
+            @foreach (Customer customer in Model.Customers)
+            {
+                <tr>
+                    <td><a asp-page="Details" asp-route-id="@customer.Id">@customer.Name</a></td>
+                    <td>@customer.Segment</td>
+                    <td><partial name="_Risk" model="customer.Risk" /></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}

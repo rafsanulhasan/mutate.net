@@ -1,0 +1,23 @@
+@page "/backoffice/customers/{id:guid}"
+@model Bank.BackOffice.Pages.Customers.DetailsModel
+@{
+    ViewData["Title"] = Model.Customer.Name;
+}
+<h1>@Model.Customer.Name</h1>
+@if (Model.Message is not null)
+{
+    <p role="status">@Model.Message</p>
+}
+<p>@Model.Customer.Country, @Model.Customer.Segment, <partial name="_Risk" model="Model.Customer.Risk" /></p>
+<ul>
+    @foreach (AccountSummary account in Model.Accounts)
+    {
+        <li class="@(account.Balance < 0m ? "overdrawn" : null)">@account.Product @Amount(account.Balance) @account.Currency</li>
+    }
+</ul>
+<form method="post" asp-page-handler="Review" asp-route-id="@Model.Customer.Id">
+    <button>Review the risk</button>
+</form>
+@functions {
+    private static string Amount(decimal value) => value.ToString("N2", CultureInfo.InvariantCulture);
+}

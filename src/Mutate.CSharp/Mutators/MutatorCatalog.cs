@@ -3,6 +3,7 @@ using MutateNet.Core;
 using MutateNet.CSharp.Mutators.Blazor;
 using MutateNet.CSharp.Mutators.Playwright;
 using MutateNet.CSharp.Mutators.Property;
+using MutateNet.CSharp.Mutators.RazorPages;
 using MutateNet.CSharp.Mutators.Strong;
 
 namespace MutateNet.CSharp.Mutators;
@@ -91,6 +92,10 @@ internal sealed class MutatorCatalog
         // Blazor components: C# in any file, then the markup of .razor files.
         new ComponentMutator(),
         new RazorMarkupMutator(),
+
+        // Razor Pages: their handlers, then the markup of .cshtml files, MVC views included.
+        new PageHandlerMutator(),
+        new ViewMutator(),
 
         // Code that uses Playwright, then what its tests see of an app: on when the test projects use it (TestLibraryMutators).
         new PlaywrightApiMutator(),
