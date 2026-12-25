@@ -64,7 +64,7 @@ public sealed class GoCodeCoverageTests : IDisposable
     {
         string project = Path.Combine(_root, "shop"), profile = Path.Combine(Work, "profile.txt");
         Directory.CreateDirectory(project);
-        await File.WriteAllTextAsync(Path.Combine(project, "go.mod"), "module a\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(project, "go.mod"), "module a\nreplace b => ../b\n", TestContext.Current.CancellationToken);
         // Tests that fail have figures too.
         using var go = new FakeCommand(new FakeAnswer { FilePath = profile, FileText = "mode: set\n", ExitCode = 1 });
         using var core = new FakeCommand(new FakeAnswer { Output = """{ "branches": false, "files": { "a.go": { "lines": [[1, 1], [2, 0]] } } }""" });
@@ -77,7 +77,8 @@ public sealed class GoCodeCoverageTests : IDisposable
         FakeCall tests = Assert.Single(go.Calls);
         Assert.Equal(["test", "-vet=off", "-count=1", "-covermode=set", "-coverpkg=./...", $"-coverprofile={profile}", "./..."], tests.Arguments);
         Assert.Equal("off", tests.Variables["GOWORK"]);
-        Assert.Equal("module a\n", await File.ReadAllTextAsync(Path.Combine(Work, "src", "go.mod"), TestContext.Current.CancellationToken));
+        // The copy still finds the module next to the project.
+        Assert.Equal($"module a\nreplace b => {Path.Combine(_root, "b").Replace('\\', '/')}\n", await File.ReadAllTextAsync(Path.Combine(Work, "src", "go.mod"), TestContext.Current.CancellationToken));
         Assert.Equal(["coverage", "--root", project, "--profile", profile, "--mutate", "*.go"], Assert.Single(core.Calls).Arguments);
     }
 
