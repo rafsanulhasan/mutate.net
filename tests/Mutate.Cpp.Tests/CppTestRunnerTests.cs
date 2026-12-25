@@ -325,4 +325,12 @@ public sealed class CppTestRunnerTests : IDisposable
 
         await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => RunAsync(runner, null!));
     }
+
+    [Fact]
+    public async Task A_program_that_is_not_there_is_no_GoogleTest_program()
+    {
+        await using var runner = new CppTestRunner(Options([new CTest { Name = "gone", Command = [Path.Combine(_root, "gone")], Directory = _root }]));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+    }
 }

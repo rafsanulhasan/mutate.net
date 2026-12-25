@@ -6,6 +6,35 @@ namespace MutateNet.CSharp.Tests;
 public sealed class IlMutantListTests
 {
     [Fact]
+    public void Operators_that_take_the_place_of_a_division_or_a_shift() => MutantList.CheckIl(
+        """
+        public static class C
+        {
+            public static int Signed(int a, int b) => a / b;
+            public static uint Unsigned(uint a, uint b) => a / b;
+            public static int Rest(int a, int b) => a % b;
+            public static uint UnsignedRest(uint a, uint b) => a % b;
+            public static int Left(int a, int b) => a << b;
+            public static int Right(int a, int b) => a >> b;
+            public static uint UnsignedRight(uint a, int b) => a >> b;
+            public static int Xor(int a, int b) => a ^ b;
+            public static int And(int a, int b) => a & b;
+        }
+        """,
+        OptimizationLevel.Release,
+        """
+        3 il.arith.div-to-mul: / → * (IL div → mul)
+        4 il.arith.div-to-mul: / → * (IL div.un → mul)
+        5 il.arith.rem-to-mul: % → * (IL rem → mul)
+        6 il.arith.rem-to-mul: % → * (IL rem.un → mul)
+        7 il.bitwise.shl-to-shr: << → >> (IL shl → shr)
+        8 il.bitwise.shr-to-shl: >> → << (IL shr → shl)
+        9 il.bitwise.shr-to-shl: >>> → << (IL shr.un → shl)
+        10 il.bitwise.xor-to-and: ^ → & (IL xor → and)
+        11 il.bitwise.and-to-or: & → | (IL and → or)
+        """);
+
+    [Fact]
     public void Operators_and_branches_of_optimized_code() => MutantList.CheckIl(
         """
         public static class C

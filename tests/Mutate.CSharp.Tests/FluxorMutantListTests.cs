@@ -64,6 +64,7 @@ public sealed class FluxorMutantListTests
         {
             public State(bool isLoading, string[] items) { IsLoading = isLoading; Items = items; }
             public State() { Items = []; }
+            public State(int seconds, bool isLoading) { IsLoading = isLoading && seconds > 0; Items = []; }
             public bool IsLoading { get; init; }
             public string[] Items { get; init; }
             public int Total { get; init; }
@@ -79,6 +80,7 @@ public sealed class FluxorMutantListTests
         public static class Reducers
         {
             [ReducerMethod] public static State Initialize(State state, Load action) => new() { IsLoading = state.IsLoading, Total = 3, Items = [] };
+            [ReducerMethod] public static State Named(State state, Load action) => new State(1, true) { Total = 3 };
             [ReducerMethod] public static State OneChange(State state, Load action) => new(true, state.Items);
         }
         public class Plain { public State Reduce(State state, Load action) => new(true, []); }
@@ -96,6 +98,9 @@ public sealed class FluxorMutantListTests
         store.reducer.ignore-action: new() { IsLoading = state.IsLoading, Total = 3, Items = [] } => state
         store.reducer.drop-update: 3 => state.Total
         store.reducer.drop-update: [] => state.Items
+        store.reducer.ignore-action: new State(1, true) { Total = 3 } => state
+        store.reducer.drop-update: true => state.IsLoading
+        store.reducer.drop-update: 3 => state.Total
         store.reducer.ignore-action: new(true, state.Items) => state
         """);
 

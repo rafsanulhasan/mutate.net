@@ -216,4 +216,99 @@ public sealed class ReactiveMutantListTests
         include,
         expected,
         libraries: [typeof(System.Reactive.Linq.Observable)]);
+
+    // The shapes of ReactiveUI, without the package.
+    private const string ReactiveUI = """
+        using System;
+        using ReactiveUI;
+        namespace ReactiveUI
+        {
+            public interface IReactiveObject;
+            public interface IViewFor;
+            public interface IReactiveBinding : IDisposable;
+            public class ReactiveCommand
+            {
+                public static ReactiveCommand Create(Action execute, IObservable<bool>? canExecute = null, object? scheduler = null) => new();
+                public static ReactiveCommand CreateFromList(params IObservable<bool>[] canExecute) => new();
+            }
+            public static class Extensions
+            {
+                public static T RaiseAndSetIfChanged<T>(this IReactiveObject o, ref T field, T value, string? name = null) => field = value;
+                public static IObservable<T> WhenAnyValue<S, T>(this S o, Func<S, T> property) => null!;
+                public static IDisposable SuppressChangeNotifications(this IReactiveObject o) => null!;
+                public static IDisposable DelayChangeNotifications(this IReactiveObject o) => null!;
+                public static IReactiveBinding Bind(this IViewFor view, object? model, Func<int> from, Func<int> to) => null!;
+                public static IReactiveBinding Bind(this IViewFor view, object? model, Func<int> from, Func<int> to, Func<int, int> there, Func<int, int> back) => null!;
+                public static IReactiveBinding OneWayBind(this IViewFor view, object? model, Func<int> from, Func<int> to, Func<int, int>? there = null) => null!;
+            }
+        }
+
+        """;
+
+    [Fact]
+    public void View_models_and_commands_of_ReactiveUI() => MutantList.Check(
+        ReactiveUI + """
+        public class Model : IReactiveObject
+        {
+            private int _count;
+            public int Count { get => _count; set => this.RaiseAndSetIfChanged(ref _count, value); }
+            public int Set(int value) { this.RaiseAndSetIfChanged(ref _count, value); return this.RaiseAndSetIfChanged(ref _count, value + 1); }
+            public IObservable<int> Counts() => this.WhenAnyValue(m => m.Count);
+            public void Quiet() { using (this.SuppressChangeNotifications()) using (this.DelayChangeNotifications()) _count = 1; }
+            public ReactiveCommand Last(IObservable<bool> can) => ReactiveCommand.Create(() => { }, can);
+            public ReactiveCommand Between(IObservable<bool> can, object scheduler) => ReactiveCommand.Create(() => { }, can, scheduler);
+            public ReactiveCommand Named(IObservable<bool> can, object scheduler) => ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: can);
+            public ReactiveCommand Always() => ReactiveCommand.Create(() => { }, null);
+            public ReactiveCommand Without() => ReactiveCommand.Create(() => { });
+            public Func<int> Other(Func<int>[] calls) { calls[0](); return Create(1); }
+            private static Func<int> Create(int canExecute) => () => canExecute;
+        }
+        """,
+        ["reactiveui."],
+        [],
+        """
+        reactiveui.skip-notification: this.RaiseAndSetIfChanged(ref _count, value) => (_count = value)
+        reactiveui.skip-notification: this.RaiseAndSetIfChanged(ref _count, value) => _count = value
+        reactiveui.skip-notification: this.RaiseAndSetIfChanged(ref _count, value + 1) => (_count = value + 1)
+        reactiveui.no-initial-value: this.WhenAnyValue(m => m.Count) => global::System.Reactive.Linq.Observable.Skip(this.WhenAnyValue(m => m.Count), 1)
+        reactiveui.only-initial-value: this.WhenAnyValue(m => m.Count) => global::System.Reactive.Linq.Observable.Take(this.WhenAnyValue(m => m.Count), 1)
+        reactiveui.remove-suppress: this.SuppressChangeNotifications() => global::System.Reactive.Disposables.Disposable.Empty
+        reactiveui.remove-suppress: this.DelayChangeNotifications() => global::System.Reactive.Disposables.Disposable.Empty
+        reactiveui.drop-can-execute: ReactiveCommand.Create(() => { }, can) => ReactiveCommand.Create(() => { })
+        reactiveui.negate-can-execute: ReactiveCommand.Create(() => { }, can) => ReactiveCommand.Create(() => { }, global::System.Reactive.Linq.Observable.Select(can, static can => !can))
+        reactiveui.drop-can-execute: ReactiveCommand.Create(() => { }, can, scheduler) => ReactiveCommand.Create(() => { }, null, scheduler)
+        reactiveui.negate-can-execute: ReactiveCommand.Create(() => { }, can, scheduler) => ReactiveCommand.Create(() => { }, global::System.Reactive.Linq.Observable.Select(can, static can => !can), scheduler)
+        reactiveui.drop-can-execute: ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: can) => ReactiveCommand.Create(() => { }, scheduler: scheduler)
+        reactiveui.negate-can-execute: ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: can) => ReactiveCommand.Create(() => { }, scheduler: scheduler, canExecute: global::System.Reactive.Linq.Observable.Select(can, static can => !can))
+        """,
+        libraries: [typeof(System.Reactive.Linq.Observable)]);
+
+    [Fact]
+    public void Two_way_bindings_of_ReactiveUI() => MutantList.Check(
+        ReactiveUI + """
+        public static class Lists { public static T DisposeWith<T>(this T one, System.Collections.Generic.List<IDisposable> all) where T : IDisposable => one; }
+        public class View(object model, System.Collections.Generic.List<IDisposable> all) : IViewFor
+        {
+            private static int Zero() => 0;
+            public void Alone() { this.Bind(model, () => 1, Zero); }
+            public void Converted() { this.Bind(model, () => 1, Zero, a => a, b => b); }
+            public void Chained() { this.Bind(model, () => 1, Zero).DisposeWith(all); }
+            public void Handed(Action<IDisposable> d) { d(this.Bind(model, () => 1, Zero)); }
+            public void Exact(Action<IReactiveBinding, int> d) { d(this.Bind(model, () => 1, Zero), 2); }
+            public IDisposable Returned() => this.Bind(model, () => 1, Zero);
+            public IDisposable Kept() { IDisposable one = this.Bind(model, () => 1, Zero); return one; }
+            public void NotOurs(Other other) { other.Bind(1, 2, 3); }
+        }
+        public class Other { public void Bind(int a, int b, int c) { } }
+        """,
+        ["reactiveui."],
+        [],
+        """
+        reactiveui.bind-to-one-way: this.Bind(model, () => 1, Zero) => this.OneWayBind(model, () => 1, Zero)
+        reactiveui.bind-to-one-way: this.Bind(model, () => 1, Zero, a => a, b => b) => this.OneWayBind(model, () => 1, Zero, a => a)
+        reactiveui.bind-to-one-way: this.Bind(model, () => 1, Zero).DisposeWith(all) => this.OneWayBind(model, () => 1, Zero).DisposeWith(all)
+        reactiveui.bind-to-one-way: d(this.Bind(model, () => 1, Zero)) => d(this.OneWayBind(model, () => 1, Zero))
+        reactiveui.bind-to-one-way: d(this.Bind(model, () => 1, Zero), 2) => d(this.OneWayBind(model, () => 1, Zero), 2)
+        """,
+        libraries: [typeof(System.Reactive.Linq.Observable)]);
 }

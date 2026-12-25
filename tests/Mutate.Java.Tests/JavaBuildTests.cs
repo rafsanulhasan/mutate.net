@@ -229,6 +229,10 @@ public sealed class JavaBuildTests : IDisposable
         Assert.Equal([$"{wrapper} could not build the project and its tests (exit code 1):{Environment.NewLine}[ERROR] bad pom"], result.Errors);
         Assert.Equal(("shop", "java"), (result.ProjectName, result.Language));
 
+        File.WriteAllText(Path.Combine(Project, "pom.xml"), "<project>");
+        Assert.StartsWith($"{Path.Combine(Project, "pom.xml")}: ", Assert.Single((await BuildAsync()).Errors), StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(Project, "pom.xml"), "<project></project>");
+
         File.Delete(Path.Combine(Project, wrapper));
         Assert.Equal(["Maven was not found. Put mvn on the PATH, or add the Maven wrapper (mvnw) to the project."], (await BuildAsync()).Errors);
         File.Delete(Path.Combine(Project, "pom.xml"));

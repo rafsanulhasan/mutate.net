@@ -32,8 +32,7 @@ internal sealed class ConditionMutator : IMutator
             WhileStatementSyntax s => s.Condition,
             DoStatementSyntax s => s.Condition,
             ForStatementSyntax s => s.Condition,
-            ConditionalExpressionSyntax e => e.Condition,
-            _ => null,
+            _ => ((ConditionalExpressionSyntax)node).Condition,
         };
 
         if (condition is null || condition is LiteralExpressionSyntax

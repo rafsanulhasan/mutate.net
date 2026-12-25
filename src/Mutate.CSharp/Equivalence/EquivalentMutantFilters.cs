@@ -68,11 +68,8 @@ internal static class EquivalentMutantFilters
                 : null;
         }
 
-        if (candidate.Original is not ExpressionSyntax original || candidate.Replacement is not ExpressionSyntax replacement)
-        {
-            return null;
-        }
-
+        var original = (ExpressionSyntax)candidate.Original;
+        var replacement = (ExpressionSyntax)candidate.Replacement;
         MutatorDescriptor? rule = candidate.MutatorId switch
         {
             "arith.mul-to-div" or "arith.div-to-mul" or "arith.plus-to-minus" or "arith.minus-to-plus" => s_arithmetic,

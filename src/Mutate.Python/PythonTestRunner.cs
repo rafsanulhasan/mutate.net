@@ -556,17 +556,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         }
 
         /// <summary>Kills the process and everything it started; nothing happens when it ended already.</summary>
-        public void Stop()
-        {
-            try
-            {
-                Process.Kill(entireProcessTree: true);
-            }
-            catch (InvalidOperationException)
-            {
-                // Already gone.
-            }
-        }
+        public void Stop() => ProcessRunner.Stop(Process);
     }
 }
 

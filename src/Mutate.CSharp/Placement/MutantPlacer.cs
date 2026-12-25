@@ -111,9 +111,8 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
                 InvocationExpression(s_discardMethod, ArgumentList(SingletonSeparatedList(Argument(PlaceExpression(expression, mutations)))))
                     .WithTriviaFrom(expression),
             ExpressionSyntax expression when mutations[0].Shape != MutationShape.Replace => PlaceInPlace(expression, mutations),
-            ExpressionSyntax expression => PlaceExpression(expression, mutations),
-            _ => visited,
-        } as SyntaxNode;
+            _ => PlaceExpression((ExpressionSyntax)visited!, mutations),
+        };
     }
 
     private static InvocationExpressionSyntax IsActive(int id) => InvocationExpression(s_isMethod, ArgumentList(SingletonSeparatedList(Number(id))));

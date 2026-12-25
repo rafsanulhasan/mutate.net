@@ -119,17 +119,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
     }
 
     /// <summary>Kills the process and everything it started.</summary>
-    public void Kill()
-    {
-        try
-        {
-            _process.Kill(entireProcessTree: true);
-        }
-        catch (InvalidOperationException)
-        {
-            // Already gone.
-        }
-    }
+    public void Kill() => ProcessRunner.Stop(_process);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

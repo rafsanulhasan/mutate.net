@@ -29,15 +29,13 @@ internal static class ReactiveTypes
     public static bool IsOperator(IMethodSymbol method)
     {
         // The operators of a C# 14 extension block sit in a type nested in the static class.
-        for (INamedTypeSymbol? type = method.ContainingType; type is not null; type = type.ContainingType)
+        INamedTypeSymbol? type = method.ContainingType;
+        while (type?.ContainingType is { } outer)
         {
-            if (type.ContainingType is null)
-            {
-                return s_operators.Contains(type.ToDisplayString());
-            }
+            type = outer;
         }
 
-        return false;
+        return type is not null && s_operators.Contains(type.ToDisplayString());
     }
 
     /// <summary>True when the method belongs to <paramref name="space"/> or a namespace inside it.</summary>

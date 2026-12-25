@@ -85,6 +85,13 @@ public sealed class RazorDocumentTests
     }
 
     [Theory]
+    [InlineData("global::Row")]
+    [InlineData("App.Row")]
+    [InlineData("Row")]
+    public void A_component_is_found_by_the_last_part_of_its_name(string type) =>
+        Assert.Equal("Parameter: Title=\"x\"@5", Assert.Single(Calls("<Row Title=\"x\" />", $"__builder.OpenComponent<{type}>(0); __builder.AddComponentParameter(1, \"Title\", \"x\"); ")));
+
+    [Theory]
     [InlineData("<q class=\"x\">", "__builder.OpenElement(0, \"p\"); ")]
     [InlineData("<p class=\"x\">", "__builder.OpenElement(0, name); ")]
     [InlineData("<p class=\"x\">", "__builder.OpenComponent<int[]>(0); ")]

@@ -86,15 +86,17 @@ public static class ProcessRunner
         }
     }
 
-    private static void Stop(Process process)
+    /// <summary>Kills a process and everything it started; nothing happens when it has exited or was disposed of already.</summary>
+    public static void Stop(Process process)
     {
+        ArgumentNullException.ThrowIfNull(process);
         try
         {
             process.Kill(entireProcessTree: true);
         }
         catch (InvalidOperationException)
         {
-            // It has already exited.
+            // There is no process any more.
         }
     }
 }

@@ -425,6 +425,7 @@ internal static class IlMutators
         _ => unsigned ? OpCodes.Bge_Un : OpCodes.Bge,
     };
 
+    /// <summary>The instruction for a code that a mutant puts in or a comparison has.</summary>
     private static OpCode OpCodeOf(Code code) => code switch
     {
         Code.Add => OpCodes.Add,
@@ -434,24 +435,17 @@ internal static class IlMutators
         Code.Sub_Ovf => OpCodes.Sub_Ovf,
         Code.Sub_Ovf_Un => OpCodes.Sub_Ovf_Un,
         Code.Mul => OpCodes.Mul,
-        Code.Mul_Ovf => OpCodes.Mul_Ovf,
-        Code.Mul_Ovf_Un => OpCodes.Mul_Ovf_Un,
         Code.Div => OpCodes.Div,
         Code.Div_Un => OpCodes.Div_Un,
-        Code.Rem => OpCodes.Rem,
-        Code.Rem_Un => OpCodes.Rem_Un,
         Code.And => OpCodes.And,
         Code.Or => OpCodes.Or,
-        Code.Xor => OpCodes.Xor,
         Code.Shl => OpCodes.Shl,
         Code.Shr => OpCodes.Shr,
-        Code.Shr_Un => OpCodes.Shr_Un,
         Code.Ceq => OpCodes.Ceq,
         Code.Cgt => OpCodes.Cgt,
         Code.Cgt_Un => OpCodes.Cgt_Un,
         Code.Clt => OpCodes.Clt,
-        Code.Clt_Un => OpCodes.Clt_Un,
-        _ => throw new ArgumentOutOfRangeException(nameof(code), code, null),
+        _ => OpCodes.Clt_Un,
     };
 
     private static string Name(Relation relation) => relation.ToString().ToLowerInvariant();

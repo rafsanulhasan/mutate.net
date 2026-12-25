@@ -1,3 +1,5 @@
+using MutateNet.CSharp.Mutators.Strong;
+
 namespace MutateNet.CSharp.Tests;
 
 /// <summary>What the opt-in mutators of the strong and all profiles make of every form they handle, and of the forms they leave alone.</summary>
@@ -543,4 +545,8 @@ public sealed class StrongMutantListTests
         eq.eq-to-gt: n == 1 => n > 1
         eq.eq-to-ge: n == 1 => n >= 1
         """);
+
+    [Fact]
+    public void Only_numbers_have_a_next_literal() =>
+        Assert.Equal(("2", null, null), (ConstantMutator.MakeLiteral(1, null)?.ToString(), ConstantMutator.MakeLiteral("1", 2), ConstantMutator.MakeLiteral(int.MaxValue, null)));
 }

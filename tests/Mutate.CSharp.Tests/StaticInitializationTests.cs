@@ -129,6 +129,10 @@ public sealed class StaticInitializationTests
     // The code that adds the entry: the coverage pass sees that it runs once.
     [InlineData("if (!s_cache.TryGetValue(a, out var v)) { v = Load() + (b + 5); s_cache[a] = v; }", "b + 5", false)]
     [InlineData("s_concurrent.GetOrAdd(a, k => Load() + (b + 5));", "b + 5", false)]
+    // The collection inside something else, and code in a local function.
+    [InlineData("if (!s_cache!.ContainsKey(a) || b > 3) { ((Dictionary<int, string>)(s_cache!))[a] = Load(); }", "b > 3", true)]
+    [InlineData("if (!s_state.Items.Contains(a) || b > 3) { (s_state!).Items.Add(a); }", "b > 3", true)]
+    [InlineData("string Get() { if (!s_cache.ContainsKey(a) || b > 3) { s_cache[a] = Load(); } return s_cache[a]; } Get();", "b > 3", true)]
     // Not shared, another collection, or nothing added.
     [InlineData("var own = new Dictionary<int, string>(); if (!own.ContainsKey(a) || b > 3) { own[a] = Load(); }", "b > 3", false)]
     [InlineData("if (!m_cache.ContainsKey(a) || b > 3) { m_cache[a] = Load(); }", "b > 3", false)]
@@ -212,6 +216,10 @@ public sealed class StaticInitializationTests
 
                 public static int Qualified(int a) => a < C.s_limit ? 1 : 0;
 
+                public static int Nested() => Inner.Limit();
+
+                private static class Inner { public static int Limit() => s_limit; }
+
                 public static int Other() => 4;
             }
             """);
@@ -221,6 +229,7 @@ public sealed class StaticInitializationTests
         Assert.All(result.Mutants.Where(m => !m.Static), m => Assert.False(m.CoveredByReads));
         using MutatedAssembly assembly = TestCompiler.Load(result);
 
+        Assert.Subset(Reached("Nested"), mutants.Select(m => m.Id).ToHashSet());
         Assert.Empty(Reached("Other").Intersect(mutants.Select(m => m.Id)));
         Assert.Subset(Reached("Limit"), mutants.Select(m => m.Id).ToHashSet());
         Assert.Subset(Reached("Qualified", 1), mutants.Select(m => m.Id).ToHashSet());
@@ -245,6 +254,7 @@ public sealed class StaticInitializationTests
     [InlineData("private static readonly int s_f = 1 + 2; static C() { }", "")] // its failure shows in every use of the type
     [InlineData("private static readonly int s_f = Count(1 + 2); private static int s_n; private static int Count(int n) => s_n += n;", "")] // does more
     [InlineData("private static readonly int s_f = 1 + 2; public static readonly int Twice = s_f * 2;", "")] // read by an initializer
+    [InlineData("private static int s_n; private static readonly int s_f = s_n++ + (1 + 2);", "")] // changes something else
     [InlineData("private static readonly int s_f = 1 + 2;", "ref readonly int r = ref s_f;")] // read through a reference
     [InlineData("private static readonly int s_f = 1 + 2;", "System.Linq.Expressions.Expression<System.Func<int>> e = () => s_f;")]
     public void Every_test_runs_when_the_readers_of_a_field_are_not_all_known(string members, string statement)
@@ -261,5 +271,37 @@ public sealed class StaticInitializationTests
         Assert.Contains(result.Mutants, m => m.OriginalText == "1 + 2");
         Assert.All(result.Mutants, m => Assert.False(m.CoveredByReads));
         TestCompiler.Load(result).Dispose();
+    }
+
+    [Fact]
+    public void A_read_that_does_not_compile_when_it_is_recorded_is_left_as_it_was()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate("""
+            public static class C
+            {
+                private static readonly (int A, int B) s_pair = (1 + 2, 3);
+                private static readonly int s_other = 4 + 5;
+
+                // A part of a field has an address, a part of a call's result has none.
+                public static int First(int a) { ref readonly int first = ref s_pair.A; return first * a; }
+
+                public static int Second() => s_pair.B;
+
+                public static int Other() => s_other;
+            }
+            """);
+
+        Assert.Empty(result.UnresolvedErrors);
+        Assert.DoesNotContain(result.Mutants, m => m.Status == MutantStatus.CompileError);
+        Assert.Contains(result.Mutants, m => m.OriginalText == "1 + 2");
+        Assert.All(result.Mutants.Where(m => m.OriginalText == "1 + 2"), m => Assert.True(m is { Static: true, CoveredByReads: false }));
+        // The other field keeps its record.
+        Mutant[] others = [.. result.Mutants.Where(m => m.OriginalText == "4 + 5")];
+        Assert.NotEmpty(others);
+        Assert.All(others, m => Assert.True(m.CoveredByReads));
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+        assembly.StartCoverage();
+        Assert.Equal((6, 3, 9), (assembly.Call(0, "C", "First", 2), assembly.Call(0, "C", "Second"), assembly.Call(0, "C", "Other")));
+        Assert.Subset(assembly.StopCoverage().ToHashSet(), others.Select(m => m.Id).ToHashSet());
     }
 }

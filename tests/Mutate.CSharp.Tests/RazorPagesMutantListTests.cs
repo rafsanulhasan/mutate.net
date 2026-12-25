@@ -177,6 +177,11 @@ public sealed class RazorPagesMutantListTests
     {
         const string page = "@page\n<p>Something else</p>\n";
         Assert.Empty(Lines(Mutate(page, new MutationFilter { IncludeMutators = ["razorpages.*"] }), page));
+
+        // It ends inside a tag.
+        string whole = Resource("Orders.cshtml.txt");
+        string half = whole[..(whole.IndexOf("asp-page-handler", StringComparison.Ordinal) - 1)];
+        Assert.DoesNotContain(Lines(Mutate(half, new MutationFilter { IncludeMutators = ["razorpages.*"] }), half), l => l.Contains("asp-", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -208,6 +213,9 @@ public sealed class RazorPagesMutantListTests
     [InlineData("<p¦ id=\"i\">t¦</p>u", "id=\"i\"|t|u")]
     [InlineData("<!-- a¦ b --> c", "c")]
     [InlineData("<script>a = ¦;</script>b", "b")]
+    [InlineData("<p data-id=\"a¦b¦c\" id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<p data-id=¦\"a\" id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<p data-id=¦'a>' id=\"i\">t", "id=\"i\"|t")]
     public void Text_and_plain_attributes_are_found(string pieces, string expected)
     {
         var state = new HtmlState();

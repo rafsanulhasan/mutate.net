@@ -233,7 +233,12 @@ public sealed class InputsCacheTests : IDisposable
             public sealed class Foldered : IIncrementalGenerator
             {
                 public void Initialize(IncrementalGeneratorInitializationContext context) =>
-                    context.RegisterSourceOutput(context.CompilationProvider, (output, _) => output.AddSource("Pages/Shared/Foldered.g.cs", "public static class Foldered;"));
+                    context.RegisterSourceOutput(context.CompilationProvider.Combine(context.AnalyzerConfigOptionsProvider), (output, input) =>
+                    {
+                        // A source file has options too.
+                        bool isDescribed = input.Right.GetOptions(input.Left.SyntaxTrees.First()).TryGetValue("described_as", out _);
+                        output.AddSource("Pages/Shared/Foldered.g.cs", isDescribed ? "" : "public static class Foldered;");
+                    });
             }
 
             [Generator]

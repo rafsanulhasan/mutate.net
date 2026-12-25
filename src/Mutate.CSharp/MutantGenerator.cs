@@ -246,7 +246,8 @@ internal static partial class MutantGenerator
                 return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description, false,
                     candidate.MutatorId == Mutators.Property.PerformanceMutator.SlowId ? MutationShape.Slow : MutationShape.Replace);
 
-            case ExpressionSyntax expression:
+            default:
+                var expression = (ExpressionSyntax)candidate.Original;
                 // The part of a conditional access after ?. (.Any() in xs?.Any()) has no receiver of its own: it can
                 // be neither bound on its own nor wrapped in a conditional.
                 if (HasDetachedBinding(expression))
@@ -286,9 +287,6 @@ internal static partial class MutantGenerator
                 return PlacementGuards.CanPlaceAsExpression(expression, model, cancellationToken)
                     ? new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false)
                     : null;
-
-            default:
-                return null;
         }
     }
 

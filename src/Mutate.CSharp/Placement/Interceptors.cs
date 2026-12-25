@@ -109,22 +109,10 @@ internal sealed class Interceptors
             return null;
         }
 
-        foreach ((AttributeSyntax attribute, string location) in Attributes(tree, cancellationToken))
-        {
-            if (attribute.Span.Contains(diagnostic.Location.SourceSpan))
-            {
-                foreach (SyntaxTree source in compilation.SyntaxTrees)
-                {
-                    InvocationExpressionSyntax? call = Calls(compilation, source, cancellationToken).FirstOrDefault(c => c.Location.Data == location).Call;
-                    if (call is not null)
-                    {
-                        return (source, call);
-                    }
-                }
-            }
-        }
-
-        return null;
+        string? location = Attributes(tree, cancellationToken).FirstOrDefault(a => a.Attribute.Span.Contains(diagnostic.Location.SourceSpan)).Location;
+        return compilation.SyntaxTrees
+            .SelectMany(source => Calls(compilation, source, cancellationToken).Where(c => c.Location.Data == location).Select(c => ((SyntaxTree, InvocationExpressionSyntax)?)(source, c.Call)))
+            .FirstOrDefault();
     }
 
     private static IEnumerable<(string Original, InterceptableLocation Location, InvocationExpressionSyntax Call)> Calls(CSharpCompilation compilation, SyntaxTree tree, CancellationToken cancellationToken)
@@ -150,8 +138,7 @@ internal sealed class Interceptors
     {
         MemberAccessExpressionSyntax access => access.Name.Identifier,
         MemberBindingExpressionSyntax binding => binding.Name.Identifier,
-        SimpleNameSyntax name => name.Identifier,
-        _ => null,
+        _ => (call.Expression as SimpleNameSyntax)?.Identifier,
     };
 
     private static IEnumerable<(AttributeSyntax Attribute, string Location)> Attributes(SyntaxTree tree, CancellationToken cancellationToken)
@@ -175,8 +162,7 @@ internal sealed class Interceptors
     {
         QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
         AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
-        SimpleNameSyntax simple => simple.Identifier.ValueText,
-        _ => "",
+        _ => ((SimpleNameSyntax)name).Identifier.ValueText,
     };
 
     private static AttributeSyntax At(AttributeSyntax attribute, string location) =>

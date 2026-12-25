@@ -57,10 +57,11 @@ public sealed class CTestTests
         string separator = Path.PathSeparator.ToString();
         IReadOnlyDictionary<string, string?> environment = CTest.ReadEnvironment(
             ["P=b", "S=x", "GONE=1"],
-            ["P=path_list_prepend:a", "P=path_list_append:c", "S=string_append:y", "S=string_prepend:w", "GONE=unset:", "N=set:n:m", "L=cmake_list_append:1", "L=cmake_list_append:2"]);
+            ["P=path_list_prepend:a", "P=path_list_append:c", "S=string_append:y", "S=string_prepend:w", "GONE=unset:", "N=set:n:m", "L=cmake_list_append:1", "L=cmake_list_append:2", "L=cmake_list_prepend:0", "L=cmake_list_prepend:", "L=reset", "NEW=path_list_prepend"]);
 
         Assert.Equal($"a{separator}b{separator}c", environment["P"]);
-        Assert.Equal(("wxy", null, "n:m", "1;2"), (environment["S"], environment["GONE"], environment["N"], environment["L"]));
+        Assert.Equal(("wxy", null, "n:m", "0;1;2"), (environment["S"], environment["GONE"], environment["N"], environment["L"]));
+        Assert.Equal("", environment["NEW"]);
     }
 
     [Fact]

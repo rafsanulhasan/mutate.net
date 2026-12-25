@@ -182,8 +182,7 @@ internal sealed class LazyStaticState
         AssignmentExpressionSyntax { Left: ElementAccessExpressionSyntax entry } => Collection(entry.Expression),
         AssignmentExpressionSyntax assignment => Shared(assignment.Left),
         InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax member } => Collection(member.Expression),
-        ArgumentSyntax argument => Shared(argument.Expression),
-        _ => null,
+        _ => Shared(((ArgumentSyntax)node).Expression),
     };
 
     private bool FillsItself(InvocationExpressionSyntax call)

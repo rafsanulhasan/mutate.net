@@ -454,15 +454,13 @@ internal sealed partial class RazorDocument
     /// <summary>The first statement from <paramref name="from"/> that matches, or the last one of all.</summary>
     private static int IndexOf(IReadOnlyList<StatementSyntax> statements, int from, Func<StatementSyntax, bool> matches)
     {
-        for (int i = from; i < statements.Count; i++)
+        int i = from;
+        while (i < statements.Count - 1 && !matches(statements[i]))
         {
-            if (matches(statements[i]))
-            {
-                return i;
-            }
+            i++;
         }
 
-        return statements.Count - 1;
+        return i;
     }
 
     [GeneratedRegex(@"@\*[\s\S]*?\*@", RegexOptions.CultureInvariant)]

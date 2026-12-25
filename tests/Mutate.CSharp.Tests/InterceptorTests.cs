@@ -16,6 +16,7 @@ public sealed class InterceptorTests
         {
             public static string Of(string name, bool loud) => loud ? name.Trim().Shout(2) : name;
             public static string Plain(string name) => name.Shout();
+        public static string? Maybe(string? name) => name?.Shout(3);
             public static void Listen(IObservable<string> names, Action<string> show, Action<Exception> fail) { names.Subscribe(show, fail); }
         }
         """;
@@ -29,7 +30,8 @@ public sealed class InterceptorTests
         SyntaxTree tree = compilation.SyntaxTrees[0];
         SemanticModel model = compilation.GetSemanticModel(tree);
         string Locations(string name) => string.Concat(tree.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>()
-            .Where(i => i.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.ValueText == name)
+            .Where(i => i.Expression is MemberAccessExpressionSyntax access && access.Name.Identifier.ValueText == name
+                || i.Expression is MemberBindingExpressionSyntax binding && binding.Name.Identifier.ValueText == name)
             .Select(i => model.GetInterceptableLocation(i)!.GetInterceptsLocationAttributeSyntax() + "\n"));
 
         return compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText($$"""
@@ -67,6 +69,7 @@ public sealed class InterceptorTests
         Assert.Equal("Ann!!", Of(0));
         Assert.Equal("!!", Of(Assert.Single(result.Mutants, m => m.MutatorId == "string.trim-to-empty").Id));
         Assert.Equal("Ann!", (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Plain")!.Invoke(null, ["Ann"])!);
+        Assert.Equal("Ann!!!", (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Maybe")!.Invoke(null, ["Ann"])!);
     }
 
     [Fact]

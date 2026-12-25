@@ -96,17 +96,7 @@ public sealed class TestWorker
         _process.Dispose();
     }
 
-    private void Kill()
-    {
-        try
-        {
-            _process.Kill(entireProcessTree: true);
-        }
-        catch (InvalidOperationException)
-        {
-            // Already gone.
-        }
-    }
+    private void Kill() => ProcessRunner.Stop(_process);
 
     private async Task ReadErrorsAsync()
     {

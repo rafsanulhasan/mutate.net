@@ -95,6 +95,17 @@ public sealed class ProcessRunnerTests
         Win32Exception cause = Assert.IsType<Win32Exception>(error.InnerException);
         Assert.Equal($"Could not start {missing}: {cause.Message}", error.Message);
     }
+
+    [Fact]
+    public async Task Stopping_a_process_that_is_gone_does_nothing()
+    {
+        using var program = new FakeCommand(new FakeAnswer());
+        using var process = System.Diagnostics.Process.Start(program.FilePath);
+        await process.WaitForExitAsync(TestContext.Current.CancellationToken);
+        ProcessRunner.Stop(process);
+        ProcessRunner.Stop(new System.Diagnostics.Process()); // never started
+        Assert.Throws<ArgumentNullException>("process", () => ProcessRunner.Stop(null!));
+    }
 }
 
 public sealed class NativeBinariesTests : IDisposable
@@ -152,6 +163,17 @@ public sealed class NativeBinariesTests : IDisposable
 
         Assert.Equal(Read | UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute, File.GetUnixFileMode(path));
 #pragma warning restore CA1416
+    }
+
+    [Fact]
+    public void An_engine_whose_mode_cannot_change_is_given_as_it_is()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Uses a file that not even root can change");
+        string path = Engine();
+        File.Delete(path);
+        File.CreateSymbolicLink(path, "/proc/version");
+
+        Assert.Equal(path, NativeBinaries.Bundled("go", "engine", _root));
     }
 
     [Fact]

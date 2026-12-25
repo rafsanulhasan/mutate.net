@@ -307,15 +307,7 @@ public sealed class CompiledTestRunner : ITestRunner
         if (_process is { } process)
         {
             _process = null;
-            try
-            {
-                process.Kill(); // it holds nothing worth an orderly end, and a test may still run
-            }
-            catch (InvalidOperationException)
-            {
-                // It has ended already.
-            }
-
+            ProcessRunner.Stop(process); // it holds nothing worth an orderly end, and a test may still run
             await _reading.ConfigureAwait(false);
             process.Dispose();
         }
