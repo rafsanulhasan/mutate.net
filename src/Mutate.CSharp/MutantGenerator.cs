@@ -104,22 +104,12 @@ internal static partial class MutantGenerator
                     }
 
                     // Most mutators replace the node they were called for; a few (conditions, bodies) replace a part of it.
-                    Placeability placeability;
-                    if (candidate.Original == node)
+                    Placeability placeability = candidate.Original == node
+                        ? placeable ??= GetPlaceability(node, model, cancellationToken)
+                        : GetPlaceability(candidate.Original, model, cancellationToken);
+                    if (placeability == Placeability.No)
                     {
-                        placeability = placeable ??= GetPlaceability(node, model, cancellationToken);
-                        if (placeability == Placeability.No)
-                        {
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        placeability = GetPlaceability(candidate.Original, model, cancellationToken);
-                        if (placeability == Placeability.No)
-                        {
-                            continue;
-                        }
+                        continue;
                     }
 
                     if (candidate.AlsoRemoved is { } others && others.Any(PlacementGuards.DeclaresVariables))
@@ -366,7 +356,7 @@ internal static partial class MutantGenerator
     }
 
     internal static bool IsSuppressed(Dictionary<int, string[]?> suppressions, SyntaxTree tree, SyntaxNode node, string mutatorId) =>
-        suppressions.Count > 0 && IsSuppressed(suppressions, tree.GetLineSpan(node.Span).StartLinePosition.Line, mutatorId);
+        IsSuppressed(suppressions, tree.GetLineSpan(node.Span).StartLinePosition.Line, mutatorId);
 
     private static bool IsSuppressed(Dictionary<int, string[]?> suppressions, int line, string mutatorId) =>
         suppressions.TryGetValue(line, out string[]? patterns)

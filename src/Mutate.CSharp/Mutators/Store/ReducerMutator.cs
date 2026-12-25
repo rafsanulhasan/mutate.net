@@ -104,11 +104,11 @@ internal sealed class ReducerMutator : IMutator
             }
         }
 
-        foreach (ExpressionSyntax initializer in creation.Initializer?.Expressions ?? [])
+        if (creation.Initializer is { } initializer)
         {
-            if (initializer is AssignmentExpressionSyntax { Left: IdentifierNameSyntax member, Right: var value })
+            foreach (AssignmentExpressionSyntax set in initializer.Expressions.OfType<AssignmentExpressionSyntax>())
             {
-                Add(value, member.Identifier.ValueText, model.GetTypeInfo(member, cancellationToken).Type);
+                Add(set.Right, set.Left.ToString(), model.GetTypeInfo(set.Left, cancellationToken).Type);
             }
         }
 
@@ -121,7 +121,7 @@ internal sealed class ReducerMutator : IMutator
         void Add(ExpressionSyntax value, string? name, ITypeSymbol? type)
         {
             IPropertySymbol? property = Members(state.Type).OfType<IPropertySymbol>().FirstOrDefault(p =>
-                !p.IsStatic && !p.IsIndexer && p.GetMethod is not null && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)
+                !p.IsStatic && p.GetMethod is not null && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)
                 && SymbolEqualityComparer.Default.Equals(p.Type, type) && model.IsAccessible(value.SpanStart, p));
             if (property is null)
             {
