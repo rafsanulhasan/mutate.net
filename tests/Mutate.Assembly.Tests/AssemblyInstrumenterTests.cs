@@ -75,6 +75,7 @@ public sealed class AssemblyInstrumenterTests : IDisposable
         Write("b/b.s");
         Write("b/c.s");
         Write("d/d.s");
+        Write("e/e.s");
 
         Instrument(new MutationFilter { IncludeFiles = ["a.s", "b/*"], ExcludeFiles = ["d/*", "b/c.s"], ExcludeMutators = ["asm.neg-removal"] }).Mutants.Select(m => m.FilePath).ShouldBe(["a.s", "b/b.s"]);
         TreeOutput none = Instrument(new MutationFilter { ExcludeMutators = ["asm.*"] });
@@ -219,11 +220,14 @@ public sealed class AssemblyInstrumenterTests : IDisposable
             // Code in front of the function, and in another one, changes nothing.
             () => Keys("one: first:\n nop\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n addl $1, %eax\n")[3].ShouldBe(keys[3]),
             () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n nop\n addl $1, %eax\n")[..3].ShouldBe(keys[..3]),
+            () => Macro("nop").ShouldNotBe(Macro("ret")),
             // A macro can stand for anything; so can the name of the function, its other labels and its code.
             () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\n.macro m\n nop\n.endm\ntwo:\n addl $1, %eax\n")[3].ShouldNotBe(keys[3]),
             () => Keys("other: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %eax\ntwo:\n addl $1, %eax\n")[0].ShouldNotBe(keys[0]),
             () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L2:\n negl %eax\ntwo:\n addl $1, %eax\n")[0].ShouldNotBe(keys[0]),
             () => Keys("one: first:\n addl $1, %eax\n addl $1, %eax\n.L1:\n negl %ebx\ntwo:\n addl $1, %eax\n")[0].ShouldNotBe(keys[0]));
+
+        MutantKey Macro(string body) => Keys($".macro m\n {body}\n.endm\ntwo:\n addl $1, %eax\n").ShouldHaveSingleItem();
 
         MutantKey[] Keys(string text)
         {

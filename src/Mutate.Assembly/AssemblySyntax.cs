@@ -103,18 +103,10 @@ internal static partial class AssemblySyntax
                 start += label.Length;
             }
 
-            while (start < to && char.IsWhiteSpace(text[start]))
-            {
-                start++;
-            }
-
-            int end = to;
-            while (end > start && char.IsWhiteSpace(text[end - 1]))
-            {
-                end--;
-            }
-
-            string code = text[start..end];
+            string code = text[start..to].TrimStart();
+            start = to - code.Length;
+            code = code.TrimEnd();
+            int end = start + code.Length;
             string first = FirstWord().Match(code).Value.ToLowerInvariant();
             bool opens = target.Nasm ? first is "%macro" or "%imacro" or "%rmacro" or "%irmacro" or "%rep" : first is ".macro" or ".rept" or ".irp" or ".irpc" or ".rep";
             bool closes = target.Nasm ? first is "%endmacro" or "%endm" or "%endrep" : first is ".endm" or ".endmacro" or ".endr";
@@ -163,11 +155,7 @@ internal static partial class AssemblySyntax
         int at = 0;
         while (FirstWord().Match(code[at..]).Value is { Length: > 0 } word && s_prefixes.Contains(word.ToLowerInvariant()) && at + word.Length < code.Length)
         {
-            at += word.Length;
-            while (at < code.Length && char.IsWhiteSpace(code[at]))
-            {
-                at++;
-            }
+            at = code.Length - code[(at + word.Length)..].TrimStart().Length;
         }
 
         string mnemonic = FirstWord().Match(code[at..]).Value;
@@ -232,10 +220,9 @@ internal static partial class AssemblySyntax
                 i = EndOfLine(text, first, target.Preprocessed);
                 if (target.Preprocessed)
                 {
-                    yield return (first, i, false);
+                    yield return (first, i, plain);
                 }
 
-                i++;
                 continue;
             }
 
@@ -266,8 +253,8 @@ internal static partial class AssemblySyntax
                 else if (c == '/' && next == '*' && !target.Nasm)
                 {
                     int close = text.IndexOf("*/", i + 2, StringComparison.Ordinal);
-                    int after = close < 0 ? text.Length : close + 2;
-                    if (string.IsNullOrWhiteSpace(text[start..i]))
+                    int after = close == -1 ? text.Length : close + 2;
+                    if (text.AsSpan(start, i - start).IsWhiteSpace())
                     {
                         start = after;
                     }
@@ -294,10 +281,10 @@ internal static partial class AssemblySyntax
                 }
             }
 
-            end = end < 0 ? Math.Min(i, text.Length) : end;
+            end = end == -1 ? Math.Min(i, text.Length) : end;
             lineStart = i >= text.Length || text[i] == '\n';
             i++;
-            if (!string.IsNullOrWhiteSpace(text[Math.Min(start, end)..end]))
+            if (!text.AsSpan(Math.Min(start, end)..end).IsWhiteSpace())
             {
                 yield return (start, end, plain);
             }
@@ -321,7 +308,7 @@ internal static partial class AssemblySyntax
         while (true)
         {
             end = text.IndexOf('\n', end);
-            if (end < 0)
+            if (end == -1)
             {
                 return text.Length;
             }
@@ -353,7 +340,7 @@ internal static partial class AssemblySyntax
             }
         }
 
-        return text.Length - 1;
+        return text.Length;
     }
 
     private static Regex Label(AssemblyTarget target) => target.Nasm ? NasmLabel() : GnuLabel();

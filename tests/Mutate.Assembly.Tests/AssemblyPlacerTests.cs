@@ -37,7 +37,7 @@ public sealed class AssemblyPlacerTests
         	section .text
         f:	add eax, 1 ; more
         	jne short .next
-        	jmp short .next
+        	jmp short   .next
         	loopne f
         .next:	mov [rdi], eax
         	[section .text.other exec]
@@ -88,6 +88,13 @@ public sealed class AssemblyPlacerTests
 
         static string First(byte[] member) => Encoding.UTF8.GetString(member).Split('\n')[0];
     }
+
+    [Theory]
+    [InlineData("lock incl (%rdi)", "lock ", "incl")]
+    [InlineData("nop", "lock ", "nop")]
+    [InlineData("nop lock ", "lock ", "nop")]
+    [InlineData("RET", "", "ret")]
+    public void The_name_of_an_instruction_comes_after_its_prefix(string text, string prefix, string expected) => AssemblyPlacer.FirstWord(text, prefix).ShouldBe(expected);
 
     [Fact]
     public void A_file_without_mutants_stays_as_it_is()
