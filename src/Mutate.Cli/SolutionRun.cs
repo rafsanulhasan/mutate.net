@@ -50,7 +50,7 @@ internal static class SolutionRun
         public string? Solution => Selection.Solution;
 
         /// <summary>The folder that --project-filter's paths start from, and that git and the dashboard look at.</summary>
-        public string Directory => Path.GetDirectoryName(Solution ?? Selection.Dotnet[0])!;
+        public string Directory => Selection.Folder;
 
         /// <summary>What the run's lines call its projects.</summary>
         public string Name => Solution is null ? "the projects given" : Path.GetFileName(Solution);

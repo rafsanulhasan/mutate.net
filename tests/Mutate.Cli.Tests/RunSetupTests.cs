@@ -260,6 +260,24 @@ public sealed class RunSetupTests : IDisposable
         Assert.Equal(8, Assert.Single(_cli.RunnerOptions).Concurrency);
     }
 
+    [Theory]
+    [InlineData("", false)]
+    [InlineData("""<PackageReference Include="Microsoft.Playwright" />""", true)]
+    public async Task FSharp_tests_with_a_browser_get_longer(string reference, bool longer)
+    {
+        _cli.Write("src/Shop/Shop.fsproj", "<Project />");
+        _cli.Write("tests/Shop.Tests/Shop.Tests.fsproj", $"""<Project><ItemGroup><ProjectReference Include="../../src/Shop/Shop.fsproj" />{reference}</ItemGroup></Project>""");
+
+        (int exit, string output, _) = await _cli.RunAsync("--project", "src/Shop/Shop.fsproj", "--no-result-cache");
+
+        TimeSpan limit = CliApp.ParseRunOptions(CommandLine.Parse([]), new MutateConfig(), _cli.Root, out _)!.ForRun(false, null, null, null, new RunCompletion(), browserTests: true).TimeoutBase;
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.Success),
+            () => output.ShouldNotContain("tests found"),
+            () => _cli.RunnerOptions.ShouldHaveSingleItem().HitCountsVary.ShouldBe(longer),
+            () => _cli.Runner.Runs.ShouldAllBe(r => r.Timeout >= limit == longer));
+    }
+
     [Fact]
     public async Task An_empty_config_sets_nothing()
     {

@@ -420,7 +420,7 @@ public static class CliApp
         try
         {
             string? jsEngine = commandLine.Value("--js-engine")?.ToLowerInvariant();
-            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, [], []).Mutators;
+            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, Array.Empty<string>(), Array.Empty<string>()).Mutators;
         }
         catch (InvalidOperationException ex)
         {
@@ -865,7 +865,7 @@ public static class CliApp
         run.Target = several.Solution;
         run.Targets = several.Dotnet;
         run.Thresholds = solutionOptions.Thresholds;
-        foreach (string needed in several.Dotnet.Count == 0 ? ["csharp"] : several.Dotnet.Select(InstalledComponents.ForProject).Distinct())
+        foreach (string needed in several.Dotnet.Count == 0 ? ["csharp"] : several.Dotnet.Select(InstalledComponents.ForProject))
         {
             if (host.Components.MissingMessage(needed) is { } missingLanguage)
             {
@@ -874,7 +874,7 @@ public static class CliApp
             }
         }
 
-        steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(several.Solution ?? several.Dotnet[0])!, startedAt, error, host, cancellationToken);
+        steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, several.Folder, startedAt, error, host, cancellationToken);
         return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configNames, baseDirectory, several, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host, FSharpFilter = fsharpOptions.Filter, FSharpConfig = fsharpConfig }, cancellationToken);
     }
 
@@ -914,16 +914,16 @@ public static class CliApp
             if (isCommand)
             {
                 compiledFiles = [paths[^1]];
-                continue;
             }
-
-            if (paths.FirstOrDefault(p => CompiledFiles.Find(kind, p).Count == 0) is { } missingFile)
+            else if (paths.FirstOrDefault(p => CompiledFiles.Find(kind, p).Count == 0) is { } missingFile)
             {
                 error.WriteLine($"{kind.File} not found: {missingFile}");
                 return UsageError;
             }
-
-            compiledFiles = [.. paths.SelectMany(p => CompiledFiles.Find(kind, p)).Distinct(StringComparer.Ordinal)];
+            else
+            {
+                compiledFiles = [.. paths.SelectMany(p => CompiledFiles.Find(kind, p)).Distinct(StringComparer.Ordinal)];
+            }
         }
 
         // A solution run: --solution, "solution" in the config, --project naming a solution, or nothing given and the
@@ -936,14 +936,13 @@ public static class CliApp
         string? project = selection is not null ? selection.Projects[0]
             : commandLine.Value("--project") is { } p ? host.FullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
-            : compiled is not null ? here
-            : FindProject(here, language);
-        if (project is not null && Directory.Exists(project))
+            : here;
+        if (Directory.Exists(project))
         {
             // Compiled files need no project file, only the folder of their sources.
             project = FindProject(project, language) ?? (compiled is not null ? Path.Combine(project, compiled == CompiledKind.Llvm ? "build" : Path.GetFileName(compiledFiles[0])) : null);
         }
-        else if (project is not null && !File.Exists(project))
+        else if (!File.Exists(project))
         {
             error.WriteLine($"Project not found: {project}");
             return UsageError;
@@ -1160,7 +1159,7 @@ public static class CliApp
             return await RunSeveralAsync(request, new ProjectSelection(null, [project], impliedTestProjects), steps, cancellationToken);
         }
 
-        if (runOptions.Precompiler is { } precompiler)
+        if (dotnet && runOptions.Precompiler is { } precompiler)
         {
             // Goes on while the mutants are placed; the runner waits for whatever it needs of it.
             _ = host.Precompile(precompiler, testApplications, [Path.GetFileNameWithoutExtension(project)]);
@@ -1448,12 +1447,12 @@ public static class CliApp
 
         if (reporters.Contains("dashboard"))
         {
-            DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+            (string? url, string? project, string? version, string? module) = DashboardOptions(commandLine, config);
             await UploadToDashboardAsync(
-                commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
-                commandLine.Value("--dashboard-project") ?? dashboard.Project,
-                commandLine.Value("--dashboard-version") ?? dashboard.Version,
-                commandLine.Value("--dashboard-module") ?? dashboard.Module,
+                url,
+                project,
+                version,
+                module,
                 directory,
                 report,
                 output,
@@ -1464,6 +1463,17 @@ public static class CliApp
         }
     }
 
+    /// <summary>The dashboard that the options or the config name.</summary>
+    private static (string? Url, string? Project, string? Version, string? Module) DashboardOptions(CommandLine commandLine, MutateConfig config)
+    {
+        DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+        return (
+            commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
+            commandLine.Value("--dashboard-project") ?? dashboard.Project,
+            commandLine.Value("--dashboard-version") ?? dashboard.Version,
+            commandLine.Value("--dashboard-module") ?? dashboard.Module);
+    }
+
     private static readonly string[] s_razorExtensions = [".razor", ".cshtml"];
 
     /// <summary>
@@ -1471,10 +1481,8 @@ public static class CliApp
     /// which a <c>**/*.cs</c> glob would leave out.
     /// </summary>
     internal static string[] RazorExtensions(string project) =>
-        Path.GetDirectoryName(Path.GetFullPath(project)) is { } directory
-            ? [.. s_razorExtensions.Where(extension =>
-                Directory.EnumerateFiles(directory, "*" + extension, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Any())]
-            : [];
+        [.. s_razorExtensions.Where(extension =>
+            Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(project))!, "*" + extension, new EnumerationOptions { RecurseSubdirectories = true }).Any())];
 
     /// <summary>How many times <c>--confirm-kills</c> runs the killing tests on the original code unless told otherwise.</summary>
     internal const int DefaultConfirmRuns = 2;
@@ -1896,13 +1904,9 @@ public static class CliApp
             return null;
         }
 
-        DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+        (string? url, string? project, string? version, string? module) = DashboardOptions(commandLine, config);
         (DashboardTarget? target, _) = await DashboardReporter.ResolveAsync(
-            commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
-            commandLine.Value("--dashboard-project") ?? dashboard.Project,
-            commandLine.Value("--dashboard-version") ?? dashboard.Version,
-            commandLine.Value("--dashboard-module") ?? dashboard.Module,
-            host.Variable, DashboardReporter.GitIn(directory), cancellationToken);
+            url, project, version, module, host.Variable, DashboardReporter.GitIn(directory), cancellationToken);
         string? apiKey = host.Variable(DashboardReporter.ApiKeyVariable);
         if (target is null || string.IsNullOrWhiteSpace(apiKey))
         {

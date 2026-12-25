@@ -118,14 +118,17 @@ public sealed class CommandTests : IDisposable
     public async Task List_mutators_says_why_a_language_has_none(string language, int exit, string message) =>
         Assert.Equal((exit, "", message + "\n"), await _box.RunAsync("list-mutators", "--language", language));
 
-    [Fact]
-    public async Task List_mutators_keeps_those_of_cpp_and_assembly_apart()
+    [Theory]
+    [InlineData("assembly")]
+    [InlineData("ASM")]
+    [InlineData("nasm")]
+    public async Task List_mutators_keeps_those_of_cpp_and_assembly_apart(string language)
     {
         using var core = new FakeCommand(new FakeAnswer { Output = "rel.lt-to-le\t< to <=\n" });
         _box.Host = _box.Host with { Cpp = () => new CppEngine(new TreeEngine(core.FilePath), "cmake") };
 
         (_, string cpp, _) = await _box.RunAsync("list-mutators", "--language", "cpp");
-        (_, string assembly, _) = await _box.RunAsync("list-mutators", "--language", "asm");
+        (_, string assembly, _) = await _box.RunAsync("list-mutators", "--language", language);
 
         Assert.Multiple(
             () => cpp.ShouldContain("rel.lt-to-le", Case.Sensitive),
@@ -222,6 +225,35 @@ public sealed class CommandTests : IDisposable
         Assert.Equal("""["**/*.cs"]""", JsonSerializer.Serialize(config.GetProperty("mutate"), JsonSerializerOptions.Web).Replace("\\u002B", "+", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("**/*.cs", "src/Shop/Shop.csproj")]
+    [InlineData(null, "src/Shop/Shop.csproj", "src/Tax/Tax.fsproj")]
+    [InlineData(null, "src/*/*.csproj")]
+    public async Task Init_names_one_project_as_such_and_several_as_a_list(string? mutate, params string[] projects)
+    {
+        // Not the one in the folder.
+        _box.Write("Here.csproj");
+        _box.Write("src/Shop/Shop.csproj");
+
+        (await _box.RunAsync(["init", .. projects.SelectMany(p => (string[])["--project", p])])).Exit.ShouldBe(CliApp.Success);
+
+        JsonElement config = JsonElement.Parse(_box.Read("mutate.json"));
+        string[] listed = config.TryGetProperty("projects", out JsonElement list) ? [.. list.EnumerateArray().Select(p => p.GetString()!.Replace('\\', '/'))] : [];
+        string? single = config.TryGetProperty("project", out JsonElement one) ? one.GetString()!.Replace('\\', '/') : null;
+        Assert.Multiple(
+            () => listed.ShouldBe(mutate is null ? projects : []),
+            () => single.ShouldBe(mutate is null ? null : projects[0]),
+            () => (config.TryGetProperty("mutate", out JsonElement globs) ? globs[0].GetString() : null).ShouldBe(mutate));
+    }
+
+    [Fact]
+    public async Task Init_knows_what_FSharp_mutates_without_a_project()
+    {
+        (await _box.RunAsync("init", "--language", "fsharp")).Exit.ShouldBe(CliApp.Success);
+
+        JsonElement.Parse(_box.Read("mutate.fsharp.json")).GetProperty("mutate")[0].GetString().ShouldBe("**/*.fs");
+    }
+
     [Fact]
     public async Task Init_overwrites_only_when_forced()
     {
@@ -277,6 +309,14 @@ public sealed class CommandTests : IDisposable
         Assert.Equal((1, "", "~/mutate.toon already exists. Delete it first: mutate.net reads the JSON or the TOON file, not both.\n"), await _box.RunAsync("init", "--force"));
     }
 
+    [Fact]
+    public async Task Init_writes_no_toon_next_to_a_json()
+    {
+        _box.Write("mutate.json", "{}");
+
+        (await _box.RunAsync("init", "--config", "mutate.toon")).ShouldBe((1, "", "~/mutate.json already exists. Delete it first: mutate.net reads the JSON or the TOON file, not both.\n"));
+    }
+
     private const string Stryker = """{ "stryker-config": { "project": "Shop.csproj" } }""";
 
     [Fact]
@@ -294,6 +334,22 @@ public sealed class CommandTests : IDisposable
             """.ReplaceLineEndings("\n"), ""), (exit, output, error));
         Assert.Equal("Shop.csproj", JsonElement.Parse(_box.Read("mutate.json")).GetProperty("project").GetString());
         Assert.Equal(Stryker, _box.Read("stryker-config.json"));
+    }
+
+    [Fact]
+    public async Task Migrate_goes_through_the_files_of_a_glob_in_order()
+    {
+        _box.Write("Shop.csproj");
+        // Not the order in which Windows lists them.
+        string[] names = ["B", "D", "F", "a", "c", "e"];
+        foreach (string name in names.Reverse())
+        {
+            _box.Write($"stryker-{name}.json", Stryker);
+        }
+
+        (_, string output, _) = await _box.RunAsync("migrate", "--source", "stryker-*.json", "--dry-run");
+
+        System.Text.RegularExpressions.Regex.Matches(output, @"stryker-(\w)\.json ->").Select(m => m.Groups[1].Value).ShouldBe(names);
     }
 
     [Fact]
