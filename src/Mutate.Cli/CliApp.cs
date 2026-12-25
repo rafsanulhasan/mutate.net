@@ -1005,7 +1005,7 @@ public static class CliApp
             module = CreateModule(
                 component,
                 host,
-                new DotnetModuleOptions(properties, UseInputsCache: !commandLine.Has("--no-cache"), ilMode),
+                new DotnetModuleOptions(FrameworkRun.WithoutFramework(properties), UseInputsCache: !commandLine.Has("--no-cache"), ilMode),
                 jsEngine,
                 checker == "none" ? null : checker,
                 Path.GetDirectoryName(project)!,
@@ -1027,8 +1027,9 @@ public static class CliApp
         var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
         MutationBuildResult result = await steps.StepAsync(
             compiled == CompiledKind.Llvm ? $"mutate.net {Version}: running {compiledFiles[0]} and placing mutants" : $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
-            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications }, cancellationToken),
+            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications, Frameworks = FrameworkRun.Selection(testApplications, properties) }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
+        FrameworkRun.Tell(result, steps);
         foreach (PhaseSample phase in result.Timings.Samples)
         {
             steps.Detail(TimingLine(phase.Name, phase.Duration, phase.Use).Trim());

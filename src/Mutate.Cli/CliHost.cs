@@ -89,7 +89,8 @@ internal sealed record CliHost
     public Func<CompiledKind, CompiledEngine> Compiled { get; init; } = CompiledEngine.Locate;
 
     /// <summary>Makes the runner of a C# or F# test project.</summary>
-    public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o => new MtpTestRunner(o);
+    public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o =>
+        WasmTestApplication.Is(o.TestApplicationPath) ? new WasmTestRunner(o, WasmTestApplication.Node(Environment.GetEnvironmentVariable)) : new MtpTestRunner(o);
 
     /// <summary>Makes the runner of a test project's architecture tests.</summary>
     public Func<ArchitectureTestRunnerOptions, ITestRunner> ArchitectureRunner { get; init; } = o => new ArchitectureTestRunner(o);

@@ -185,7 +185,7 @@ internal static class SolutionRun
 
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
         using var session = new MutateNet.CSharp.Loading.ProjectLoadSession();
-        ILanguageModule module = host.CSharp(new DotnetModuleOptions(options.Properties, UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session));
+        ILanguageModule module = host.CSharp(new DotnetModuleOptions(FrameworkRun.WithoutFramework(options.Properties), UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session));
         var architecture = ArchitectureTestSelection.Find([.. testApplications.Values], options.ArchitectureTests);
         // Goes on while the mutants are placed; the runners wait for whatever they need of it. Never fails.
         _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => t.Name)]) : null;
@@ -212,6 +212,7 @@ internal static class SolutionRun
                     () => module.BuildAsync(new MutationBuildRequest(target.Path, target.Folder, filter)
                     {
                         FirstMutantId = nextId,
+                        Frameworks = FrameworkRun.Selection([.. target.TestProjects.Where(testApplications.ContainsKey).Select(t => testApplications[t])], options.Properties),
                         ArchitectureTestApplications = [.. target.TestProjects.Where(testApplications.ContainsKey).Select(t => testApplications[t]).Where(architecture.Applications.Contains)],
                     }, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
@@ -220,6 +221,7 @@ internal static class SolutionRun
                     steps.Detail(CliApp.TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
                 }
 
+                FrameworkRun.Tell(result, steps);
                 foreach (string warning in result.Warnings)
                 {
                     error.WriteLine($"warning: {target.Name}: {warning}");

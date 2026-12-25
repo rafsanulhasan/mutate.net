@@ -29,6 +29,19 @@ namespace MutateNet.Runtime.Source
         /// </summary>
         public const string ControlFileVariable = "MUTATE_CONTROL_FILE";
 
+        /// <summary>
+        /// The value of <see cref="ControlFileVariable"/> in WebAssembly, where no file can be mapped: the page is allocated
+        /// in the program's memory, which the JavaScript around it reads too, and its address goes to standard output on a
+        /// line that starts with <see cref="HeapPagePrefix"/>.
+        /// </summary>
+        public const string HeapPage = "heap";
+
+        /// <summary>The start of the line that says where a <see cref="HeapPage"/> is and how many counters it has.</summary>
+        public const string HeapPagePrefix = "##mutate-page ";
+
+        /// <summary>The environment variable with the hit limit of a <see cref="HeapPage"/>.</summary>
+        public const string HitLimitVariable = "MUTATE_HIT_LIMIT";
+
         /// <summary>"MUT2": the runner writes it first, so a page of zeroes is never mistaken for a valid one.</summary>
         public const int ControlMagic = 0x4D555432;
 
@@ -334,7 +347,34 @@ namespace MutateNet.Runtime.Source
 
         private static int* AttachFromEnvironment()
         {
-            return Map(Environment.GetEnvironmentVariable(ControlFileVariable)); // without the variable: no such file
+            string path = Environment.GetEnvironmentVariable(ControlFileVariable);
+            return path == HeapPage ? Allocate() : Map(path); // without the variable: no such file
+        }
+
+        private static int* Allocate()
+        {
+            int slots = MutantCount + 1;
+            int* page = (int*)global::System.Runtime.InteropServices.Marshal.AllocHGlobal(ControlHeaderSize + slots * 4);
+            for (int i = 0; i < ControlHeaderSize / 4 + slots; i++)
+            {
+                page[i] = 0;
+            }
+
+            page[0] = ControlMagic;
+            page[1] = ReadNumber(ActiveMutantVariable);
+            page[2] = ReadNumber(CaptureCoverageVariable);
+            page[3] = MutantCount;
+            page[4] = ReadNumber(HitLimitVariable);
+            s_pageHits = slots;
+            // Not through Console.Out, which test frameworks replace.
+            byte[] line = global::System.Text.Encoding.UTF8.GetBytes(HeapPagePrefix + ((long)page).ToString() + " " + slots.ToString() + "\n");
+            using (Stream output = Console.OpenStandardOutput())
+            {
+                output.Write(line, 0, line.Length);
+                output.Flush();
+            }
+
+            return page;
         }
 
         private static int* Map(string path)
@@ -376,9 +416,14 @@ namespace MutateNet.Runtime.Source
 
         private static int ReadActiveFromEnvironment()
         {
-            string value = Environment.GetEnvironmentVariable(ActiveMutantVariable);
-            int id;
-            return value != null && int.TryParse(value, out id) ? id : 0;
+            return ReadNumber(ActiveMutantVariable);
+        }
+
+        private static int ReadNumber(string variable)
+        {
+            string value = Environment.GetEnvironmentVariable(variable);
+            int number;
+            return value != null && int.TryParse(value, out number) ? number : 0;
         }
     }
 
