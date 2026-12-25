@@ -660,11 +660,11 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 
 | Language | Mutators | Of them |
 | --- | ---: | --- |
-| C# | 386 | 237 by default, 42 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
-| F# | 228 | 189 by default, 39 opt-in |
-| JavaScript and TypeScript | 72 | |
-| Rust | 58 | |
-| Go | 40 | |
+| C# | 393 | 243 by default, 43 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
+| F# | 235 | 195 by default, 40 opt-in |
+| JavaScript and TypeScript | 85 | |
+| Rust | 59 | |
+| Go | 42 | |
 | Python | 79 | |
 | Java | 85 | experimental: 57 in source, 28 for compiled classes (`--bytecode`) |
 | C and C++ | 51 | experimental |
@@ -714,6 +714,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 | Razor Pages, MVC views | remove `@expression`, `<partial>` or `asp-route-id="@Model.Id"`; `<form asp-page="Edit">` → `<form>`; `RedirectToPage("Index")` → `Page()`; `NotFound()` → `Page()` ([all of them](docs/razor-pages.md#the-mutators)) |
+| Stores | for Fluxor: a reducer returns the old state or drops one member, an action is not dispatched, an effect does nothing, `MayDispatchAction` → `true`, `false` ([all of them](docs/stores.md#c-fluxor)) |
 | Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
@@ -830,7 +831,7 @@ mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filt
 ### F#
 
 The F# set (`dotnet mutate list-mutators --language fsharp`) has every C# mutator whose syntax exists in F#, under
-the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 228 mutators, 223 in preview7
+the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 235 mutators, 223 in preview7
 and 30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
 See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 
@@ -841,6 +842,7 @@ See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 | Collections and LINQ | `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, `[ a; b ]` → `[]`, `[]` → a list with one default element |
 | Literals, strings, math, regex | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0`, `0` → `1`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
 | Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)` |
+| Stores | Fluxor and Elmish: `{ model with A = 1 }, Cmd.ofMsg m` → `model, Cmd.ofMsg m` and `{ model with A = 1 }, Cmd.none` ([all of them](docs/stores.md#f-fluxor-and-elmish)) |
 | `strong` profile | match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, optional arguments, exception types |
 
 ### JavaScript and TypeScript
@@ -856,6 +858,7 @@ The Babel and the Rust engine find the same mutants:
 | Literals | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, `` `text` `` → ``` `` ```, `[a]` → `[]`, `[]` → `["mutate.net"]`, `{ a: 1 }` → `{}` |
 | Calls | `some` ↔ `every`, `startsWith` ↔ `endsWith`, `min` ↔ `max`, ...; `xs.filter(f)`, `xs.sort()`, `s.trim()`, `xs.slice(1)` → the receiver; `a?.b` → `a.b` |
 | Functions | `() => x` → `() => undefined` |
+| Stores | Redux, Redux Toolkit, `useReducer`, NgRx and redux-saga: `{ ...state, a: 1 }` → `state`, `{ a: 1 }` or a change of the old state; remove a case, a slice or an effect; a selector without memoization ([all of them](docs/stores.md#javascript-and-typescript)) |
 | Statements and blocks | remove a call, assignment, increment, `return;`, `throw`, `break` or `continue`; empty a function, `if`, `else`, loop or `try` body |
 | Regex | in `/ab+c/g` literals and string patterns of `new RegExp("...")` / `RegExp("...")`, the 14 `regex.*` mutators of the C# set: remove an anchor (`^`, `$`, `\b`), remove a quantifier or make it lazy or change its bounds (`a+` → `a`, `a+?`, `a{2,}`), negate a class, remove a member or widen it (`[a-z]` → `[^a-z]`, `[b-z]`, `[\w\W]`), `\d` ↔ `\D`, `\d` → `d` or `[\d\D]`, `\p{L}` ↔ `\P{L}`, `(a)` → `(?:a)`, `(?=a)` ↔ `(?!a)`; flags stay, and a result that is not a valid regex is dropped |
 
@@ -870,6 +873,7 @@ swaps Stryker makes:
 | Operators | `+` → `*`; `-` → `/`; `*` → `+`; `/` → `%`; `%` → `+`; `<` → `>`, `==`; `>` → `<`, `==`; the same and the common changes for `+=` and the other compound assignments |
 | Boolean | `true` ↔ `false` |
 | Match | remove an arm when a `_` arm follows; a guard → `true`, `false` |
+| Stores | a Yew or Yewdux reducer returns the state it was given ([more](docs/stores.md#rust-yew-and-yewdux)) |
 
 Tests, `#[cfg(test)]` code, `const` items and `const fn`, macro bodies and `#[mutants::skip]` items are left alone.
 A mutant that does not compile (a `-` on a `String`, a `Default::default()` for a type without `Default`) is found
@@ -884,6 +888,7 @@ from go/types so every mutant compiles (`+` → `-` is not tried on strings):
 | --- | --- |
 | Relational and bitwise | `<` → `>=`, `>` → `<=`, `&^` → `&` |
 | Statements | `x++` ↔ `x--`, `+=` ↔ `-=` and the other compound assignments, `x += y` → `x = y`, `break` → `continue` in a loop |
+| Bubble Tea | a message is ignored, a returned `tea.Cmd` → `nil` ([more](docs/stores.md#go-bubble-tea)) |
 
 ### Python
 
@@ -1250,7 +1255,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Redux, Fluxor and other stores](docs/stores.md) (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See

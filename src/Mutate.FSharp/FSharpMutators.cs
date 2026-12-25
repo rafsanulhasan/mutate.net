@@ -134,6 +134,14 @@ internal static class FSharpMutators
 
         all.AddRange(RegexPatternMutations.Descriptors);
 
+        Add("store.reducer.ignore-action", "a reducer or an Elmish update returns the state it was given");
+        Add("store.reducer.drop-update", "a reducer or an Elmish update keeps the old value of one field of the state");
+        Add("store.effect.ignore-action", "an effect does nothing: it returns Task.CompletedTask");
+        Add("store.effect.drop-command", "model, Cmd.ofMsg m → model, Cmd.none");
+        Add("store.dispatch.twice", "dispatch an action two times", MutatorProfile.Strong);
+        Add("store.middleware.allow-action", "MayDispatchAction returns true");
+        Add("store.middleware.block-action", "MayDispatchAction returns false");
+
         Add("constant.increment", "n → n + 1", MutatorProfile.All);
         Add("constant.negate", "n → -n", MutatorProfile.All);
         Add("switch.remove-arm", "remove a match arm (not the _ arm)", MutatorProfile.Strong);

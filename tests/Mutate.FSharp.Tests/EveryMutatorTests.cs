@@ -57,6 +57,14 @@ public sealed class EveryMutatorTests : IDisposable
             ("async.whenany-to-whenall", "Task.WhenAny(Task.CompletedTask, Task.FromException(FormatException()))", "anyPlain: FormatException"),
             ("parallel.ignore-failures", "Parallel.ForEachAsync([ 1 ], CancellationToken.None, fun _ _ -> raise (FormatException()))", "eachFails: no failure"),
             ("with.remove", "{ customer with Age = customer.Age + 1 }", "older: 3"),
+            ("store.reducer.ignore-action", "{ model with\n            Count = 0\n            Step = step }", "elmish: 7 1 1"),
+            ("store.reducer.drop-update", "step", "elmish: 0 1 1"),
+            ("store.effect.drop-command", "Cmd.ofMsg Increment", "elmish: 0 5 0"),
+            ("store.reducer.ignore-action", "{ state with Text = text; Count = text.Length }", "fluxor:  7 3 False"),
+            ("store.reducer.drop-update", "text.Length", "fluxor: abc 7 3 False"),
+            ("store.effect.ignore-action", "task { dispatcher.Dispatch(text) } :> Task", "fluxor: abc 3 2 False"),
+            ("store.dispatch.twice", "dispatcher.Dispatch(1)", "fluxor: abc 3 4 False"),
+            ("store.middleware.allow-action", "action :? string", "fluxor: abc 3 3 True"),
         ];
         (string MutatorId, string Start, string Expected)[] multiLine =
         [

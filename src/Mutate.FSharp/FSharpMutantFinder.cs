@@ -175,9 +175,10 @@ internal sealed partial class FSharpMutantFinder
 
         (string? computation, bool inHole) = (_computation, _inHole);
         (_computation, _inHole) = (null, false);
+        StoreFunction? store = _store;
         FSharpType? returned = FunctionBody(binding, once);
         Expression(binding.expr, once, unit: FSharpTypes.IsUnit(returned));
-        (_computation, _inHole) = (computation, inHole);
+        (_computation, _inHole, _store) = (computation, inHole, store);
     }
 
     private static bool IsLiteralAttribute(SynAttribute attribute) =>
@@ -339,8 +340,12 @@ internal sealed partial class FSharpMutantFinder
                 Add(test.Range, "pattern.negate", $"not ({Text(test.Range)})", null, once);
                 break;
             case SynExpr.Record { copyInfo: { } copy } record:
-                string source = Text(copy.Value.Item1.Range);
-                Add(record.Range, "with.remove", $"({source})", source, once);
+                if (!StateUpdate(record, copy.Value.Item1, once))
+                {
+                    string source = Text(copy.Value.Item1.Range);
+                    Add(record.Range, "with.remove", $"({source})", source, once);
+                }
+
                 break;
         }
 

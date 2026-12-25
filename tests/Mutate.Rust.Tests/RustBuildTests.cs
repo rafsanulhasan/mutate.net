@@ -321,4 +321,12 @@ public sealed class RustBuildTests : IDisposable
             Directory.GetFiles(to, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(to, f).Replace('\\', '/')).Order(StringComparer.Ordinal));
         Assert.Equal("new", File.ReadAllText(Path.Combine(to, "a.rs")));
     }
+
+    [Theory]
+    [InlineData("shared = { version = \"1\", path = \"../shared\" }", "../shared")]
+    [InlineData("path = '../a b'", "../a b")]
+    [InlineData("shared = { path = \"shared\" }", "")]
+    [InlineData("my-path = 1", "")]
+    public void Finds_the_folder_of_a_dependency(string line, string folder) =>
+        Assert.Equal(folder, RustLanguageModule.DependencyFolder().Match(line).Groups["path"].Value);
 }

@@ -76,6 +76,7 @@ export function analyzeProject(root, files, { excludeMutators = [] } = {}) {
         replacementText: m.replacementText,
         status: m.suppressed ? 'Ignored' : 'Pending',
         statusReason: m.suppressed ? 'Disabled by a mutate-disable-next-line comment.' : undefined,
+        static: m.runsOnce || undefined,
       });
     }
 

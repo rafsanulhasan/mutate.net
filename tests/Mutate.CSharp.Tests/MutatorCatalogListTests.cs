@@ -327,6 +327,13 @@ public sealed class MutatorCatalogListTests
         statement.remove-void-call (statement, Default): remove a call to a void method
         statement.remove-yield-break (statement, Default): remove yield break
         statement.remove-yield-return (statement, Default): remove yield return
+        store.dispatch.skip (store, Default): do not dispatch: () => dispatcher.Dispatch(action) → () => { }
+        store.dispatch.twice (store, Strong): dispatch an action two times
+        store.effect.ignore-action (store, Default): an effect does nothing: => api.LoadAsync() → => Task.CompletedTask
+        store.middleware.allow-action (store, Default): MayDispatchAction returns true
+        store.middleware.block-action (store, Default): MayDispatchAction returns false
+        store.reducer.drop-update (store, Default): a reducer keeps the old value of one member of the state
+        store.reducer.ignore-action (store, Default): a reducer returns the state it was given
         string.elementat-to-nul (string, Default): s.ElementAt(i) → '\0'
         string.empty-field-to-filled (string, Default): string.Empty → "mutate.net"
         string.empty-to-filled (string, Default): "" → "mutate.net"

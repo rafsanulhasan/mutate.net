@@ -4,6 +4,7 @@ using MutateNet.CSharp.Mutators.Blazor;
 using MutateNet.CSharp.Mutators.Playwright;
 using MutateNet.CSharp.Mutators.Property;
 using MutateNet.CSharp.Mutators.RazorPages;
+using MutateNet.CSharp.Mutators.Store;
 using MutateNet.CSharp.Mutators.Strong;
 
 namespace MutateNet.CSharp.Mutators;
@@ -101,6 +102,10 @@ internal sealed class MutatorCatalog
         new PlaywrightApiMutator(),
         new ServerMutator(),
         new PageMutator(),
+
+        // Fluxor stores: reducers, then dispatching, effects and middleware.
+        new ReducerMutator(),
+        new DispatchMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

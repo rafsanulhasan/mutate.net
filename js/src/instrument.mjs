@@ -7,6 +7,7 @@ import traverseModule from '@babel/traverse';
 import generateModule from '@babel/generator';
 import * as t from '@babel/types';
 import { expressionMutations, statementMutations, catalog } from './mutators.mjs';
+import { runsOnce } from './store.mjs';
 
 const traverse = traverseModule.default ?? traverseModule;
 const generate = generateModule.default ?? generateModule;
@@ -165,7 +166,8 @@ export function analyze(code, filePath, options = {}) {
         replacement: m.replacement,
         suppressed: patterns ? patterns.some((p) => matches(p, m.id)) : false,
         originalText: code.slice(node.start, node.end),
-        replacementText: t.isEmptyStatement(replacementNode) ? ';' : printNode(replacementNode),
+        runsOnce: runsOnce(path),
+        replacementText: m.text ?? (t.isEmptyStatement(replacementNode) ? ';' : printNode(replacementNode)),
         location: {
           startLine: node.loc.start.line,
           startColumn: node.loc.start.column + 1,

@@ -175,10 +175,43 @@ impl Walker<'_> {
             }
         }
 
+        if let Some(state) = self.reduced_state(name, sig).filter(|_| (self.enabled)(mutators::IGNORE_ACTION)) {
+            let (start, end) = self.range(block.span());
+            if end > start && self.source[start + 1..end - 1].trim() != state {
+                let site = self.site(SiteKind::Insert, start + 1, start + 1);
+                self.add(mutators::IGNORE_ACTION, site, start, end, state.clone(), format!("{{ {state} }}"));
+            }
+        }
+
         self.active = true;
         self.visit_block(block);
         self.generics.pop();
         (self.active, self.member, self.member_path) = saved;
+    }
+
+    /// The state parameter of a reducer: `self` in Yew's `Reducible::reduce(self: Rc<Self>, action) -> Rc<Self>`, the
+    /// second one in Yewdux's `Reducer<S>::apply(self, state: Rc<S>) -> Rc<S>`.
+    fn reduced_state(&self, name: &str, sig: &syn::Signature) -> Option<String> {
+        let item = self.path.last()?;
+        let index = match name {
+            "reduce" if item.starts_with("<impl Reducible for ") => 0,
+            "apply" if item.starts_with("<impl Reducer for ") => 1,
+            _ => return None,
+        };
+        let syn::ReturnType::Type(_, result) = &sig.output else { return None };
+        let (state, ty) = match sig.inputs.iter().nth(index)? {
+            syn::FnArg::Receiver(r) => ("self".to_string(), &r.ty),
+            syn::FnArg::Typed(p) => match &*p.pat {
+                syn::Pat::Ident(i) => (i.ident.to_string(), &p.ty),
+                _ => return None,
+            },
+        };
+        (self.source_of(ty) == self.source_of(result)).then_some(state)
+    }
+
+    fn source_of(&self, node: &impl Spanned) -> String {
+        let (start, end) = self.range(node.span());
+        collapse(&self.source[start..end])
     }
 
     /// Values of a return type that a function body can be replaced with; empty when none is safe to build.
@@ -532,6 +565,24 @@ mod tests {
     #[test]
     fn skips_generic_returns() {
         assert!(found("fn f<T: Default>() -> T { T::default() }").is_empty());
+    }
+
+    #[test]
+    fn reducers_ignore_their_action() {
+        let states = |source: &str| -> Vec<String> {
+            found(source).into_iter().filter(|(id, _)| *id == mutators::IGNORE_ACTION).map(|(_, c)| c).collect()
+        };
+        assert_eq!(
+            states("impl Reducible for Counter { type Action = A; fn reduce(self: Rc<Self>, a: A) -> Rc<Self> { Rc::new(next(&self, a)) } }"),
+            ["self"]
+        );
+        assert_eq!(
+            states("impl yewdux::Reducer<Counter> for Add { fn apply(self, mut state: Rc<Counter>) -> Rc<Counter> { add(&mut state); state } }"),
+            ["state"]
+        );
+        assert!(states("impl Reducer<Counter> for Nothing { fn apply(self, state: Rc<Counter>) -> Rc<Counter> { state } }").is_empty());
+        assert!(states("impl Counter { fn reduce(self: Rc<Self>, a: A) -> Rc<Self> { Rc::new(next(&self, a)) } }").is_empty());
+        assert!(states("impl Reducer<Text> for Join { fn apply(self, words: Vec<String>) -> String { words.join(self.0) } }").is_empty());
     }
 
     #[test]
