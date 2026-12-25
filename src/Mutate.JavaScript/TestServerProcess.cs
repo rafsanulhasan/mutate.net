@@ -43,7 +43,6 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <summary>Starts a process and waits until its test runner is ready.</summary>
     public static async Task<TestServerProcess> StartAsync(NodeEngine engine, string root, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         Process process = NodeEngine.StartProcess(engine.StartInfo(root, ["test", .. arguments]));
         var server = new TestServerProcess(process, root);
         try
@@ -68,7 +67,6 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <summary>Sends a request (its <c>id</c> is added) and returns the answer.</summary>
     public async Task<JsonElement> SendAsync(Action<Utf8JsonWriter> writeFields, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         int id = ++_nextId;
         using var buffer = new MemoryStream();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -126,13 +124,13 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await OffContext.Leave();
         // The runner disposes a process that failed at once, and every process at its end.
         if (Interlocked.Increment(ref _disposals) > 1)
         {
             return;
         }
 
+        await OffContext.Leave();
         using Process process = _process;
         try
         {
