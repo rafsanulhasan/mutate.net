@@ -99,8 +99,42 @@ internal static class Sample
                 FlakyTests = ["Tests.Clock", "Tests.Network"],
                 Untested = 4,
                 IncompleteReason = "The --time-budget of 5 min <ran> out.",
+            },
+            coverage: new Dictionary<string, CodeCoverage>
+            {
+                ["/repo/src/Bank.Core/Bank.Core.csproj"] = BankCoverage(),
+                ["/repo/src/api/go.mod"] = ApiCoverage(),
             });
         return report;
+    }
+
+    // Lines 3 and 7 did not run and line 4 only in one of its two ways; another file has no mutants.
+    private static CodeCoverage BankCoverage()
+    {
+        const string Account = "Accounts/Account.cs";
+        var coverage = new CodeCoverage();
+        foreach (int line in (int[])[3, 4, 6, 7, 8])
+        {
+            coverage.AddLine(Account, line, covered: line is not (3 or 7));
+        }
+
+        coverage.AddBranch(Account, "Low#0.0", 4, covered: true);
+        coverage.AddBranch(Account, "Low#0.1", 4, covered: false);
+        coverage.AddMethod(Account, "Low", covered: true);
+        coverage.AddMethod(Account, "Sum", covered: false);
+        coverage.AddLine("Accounts/<Empty>.cs", 1, covered: true);
+        coverage.AddMethod("Accounts/<Empty>.cs", "Empty", covered: true);
+        return coverage;
+    }
+
+    // Without branches, as some tools measure it.
+    private static CodeCoverage ApiCoverage()
+    {
+        var coverage = new CodeCoverage { HasBranches = false };
+        coverage.AddNote("No <branches> here.");
+        coverage.AddLine("api.go", 1, covered: true);
+        coverage.AddMethod("api.go", "main", covered: true);
+        return coverage;
     }
 
     public static string? FullSource(ReportProject project, string file) => file == "Accounts/Account.cs" ? AccountSource : null;

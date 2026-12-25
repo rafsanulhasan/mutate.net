@@ -224,14 +224,7 @@ public sealed class MtpTestRunner : ITestRunner
 
         Tests = discovered.ToDictionary(t => t.Id, StringComparer.Ordinal);
         _classes?.Learn(discovered);
-        DiscoveredTest[] selected = _options.TestFilter is { } filter
-            ? [.. discovered.Where(t => filter.Matches(t.ToTestInfo()))]
-            : [.. discovered];
-        if (_options.LeaveOut is { } leaveOut)
-        {
-            selected = [.. selected.Where(t => !leaveOut(t))];
-        }
-
+        DiscoveredTest[] selected = Select(discovered);
         int discoveredCount = _options.TestFilter is null ? 0 : discovered.Count;
         if (selected.Length == 0)
         {
@@ -305,6 +298,35 @@ public sealed class MtpTestRunner : ITestRunner
             HostCpuUtilization = utilization,
         };
     }
+
+    /// <summary>
+    /// Runs the selected tests once, all in one request, with nothing active, and returns the counters of the page: what
+    /// an assembly with coverage probes counted from the start of the process on. Null when no test is selected.
+    /// </summary>
+    internal async Task<int[]?> CountAsync(CancellationToken cancellationToken)
+    {
+        TestHost host = await RentAsync(cancellationToken).ConfigureAwait(false);
+        bool done = false;
+        try
+        {
+            IReadOnlyList<DiscoveredTest> discovered = await host.DiscoverAsync(cancellationToken).ConfigureAwait(false);
+            string[] ids = [.. Select(discovered).Select(t => t.Id)];
+            if (ids.Length > 0)
+            {
+                await host.RunAsync(ids, stopAtFirstFailure: false, BatchTimeout(_options.CoverageTimeout, ids.Length), cancellationToken).ConfigureAwait(false);
+            }
+
+            done = true;
+            return ids.Length == 0 ? null : host.Page.ReadHitCounts();
+        }
+        finally
+        {
+            await ReturnAsync(host, done).ConfigureAwait(false);
+        }
+    }
+
+    private DiscoveredTest[] Select(IEnumerable<DiscoveredTest> discovered) =>
+        [.. discovered.Where(t => _options.TestFilter?.Matches(t.ToTestInfo()) != false && _options.LeaveOut?.Invoke(t) != true)];
 
     /// <summary>
     /// How often the code of each mutant may run in another mutant's tests before the run is taken for an endless loop: 100 times

@@ -95,6 +95,9 @@ Score     98.0% ✅ good: at or above high 80% (covered code: 98.0%)
 Threshold high 80% · low 60% · break off: passed
 ```
 
+C# and F# runs end with one more line, the line, branch and method coverage of the same tests, and the reports show it for every file:
+see [docs/code-coverage.md](docs/code-coverage.md). `--no-code-coverage` turns it off.
+
 Test projects are found automatically (the test projects that reference the one being mutated) or given with
 `--test-project`. Each run also writes an HTML report (`--reporter json,html,markdown,stryker,toon,pdf` picks the formats;
 `stryker` writes `mutation-report.json` in Stryker's [mutation-testing-report-schema](https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema),

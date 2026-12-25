@@ -35,6 +35,11 @@ public static class ToonReport
             ["mutants"] = Counts(score),
             ["notCounted"] = NotCounted(score),
         };
+        if (Coverage(report.Coverage) is { } coverage)
+        {
+            root["codeCoverage"] = coverage;
+        }
+
         if (report.Incomplete)
         {
             root["incomplete"] = Text(report.IncompleteReason ?? "yes");
@@ -111,13 +116,50 @@ public static class ToonReport
             ["language"] = project.Language,
             ["score"] = Rounded(MutationScore.From(project.Files.SelectMany(f => f.Mutants)).Score),
         };
+        if (Coverage(project.Coverage) is { } coverage)
+        {
+            entry["codeCoverage"] = coverage;
+        }
+
         if (project.Errors.Count > 0)
         {
             entry["errors"] = Strings(project.Errors);
         }
 
         entry["files"] = files;
+        ReportFileCoverage[] gaps = [.. (project.Coverage?.Files ?? []).Where(f => f.UncoveredLines.Count + f.PartlyCoveredLines.Count > 0)];
+        if (gaps.Length > 0)
+        {
+            entry["coverageGaps"] = new JsonArray([.. gaps.Select(f => new JsonObject
+            {
+                ["path"] = Text(f.Path),
+                ["uncoveredLines"] = string.Join(' ', f.UncoveredLines),
+                ["partlyCoveredLines"] = string.Join(' ', f.PartlyCoveredLines),
+            })]);
+        }
+
         return entry;
+    }
+
+    private static JsonObject? Coverage(ReportCoverage? coverage)
+    {
+        if (coverage is null)
+        {
+            return null;
+        }
+
+        var figures = new JsonObject();
+        foreach ((string name, CoverageFigure? figure) in coverage.Figures)
+        {
+            figures[name.ToLowerInvariant()] = Rounded(figure?.Percent);
+        }
+
+        if (coverage.Note is { } note)
+        {
+            figures["note"] = Text(note);
+        }
+
+        return figures;
     }
 
     private static JsonObject Counts(MutationScore score) => new()

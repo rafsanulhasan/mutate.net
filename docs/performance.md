@@ -248,6 +248,15 @@ about 0.1 s and the first `pdf` a little less, two to three times as long as `js
 `--timings` shows them on the `reports` line, and nothing is spent on a reporter that is not asked for. The figures for
 every format are in [benchmarks.md](benchmarks.md#report-formats).
 
+### Code coverage in the reports
+
+C# and F# runs measure [line, branch and method coverage](code-coverage.md) with one more run of the tests over the original code. It runs next to
+the loading and compiling of the mutants, all tests in one request, in one process. On the unit tests of the Calculator and of Bank.Application the run
+times with and without it lay within each other's spread, for 5 to 7% more CPU time
+([numbers](benchmarks.md#code-coverage-in-the-reports)). `--timings` shows it as `code coverage`. A suite whose tests wait a lot can take longer than
+the mutants, since this run goes through them one process at a time; the run then says `measuring code coverage` while it waits.
+`--no-code-coverage` leaves it out.
+
 ### Tuning
 
 - **Survivors dominate**: narrow the run (`--mutate`, `--since`, `--test-filter "Category!=EndToEnd"` when the slow

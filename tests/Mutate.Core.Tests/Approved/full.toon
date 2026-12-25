@@ -22,6 +22,11 @@ notCounted:
   compileError: 1
   runtimeError: 1
   ignored: 1
+codeCoverage:
+  lines: 71.43
+  branches: 50
+  methods: 75
+  note: "Bank.Api: No <branches> here."
 incomplete: The --time-budget of 5 min <ran> out.
 equivalentFiltered: 0
 flakyTests[2]: Tests.Clock,Tests.Network
@@ -30,6 +35,10 @@ projects[3]:
     path: /repo/src/Bank.Core/Bank.Core.csproj
     language: csharp
     score: 28.57
+    codeCoverage:
+      lines: 66.67
+      branches: 50
+      methods: 66.67
     files[2]:
       - path: Accounts/Account.cs
         score: 20
@@ -50,6 +59,8 @@ projects[3]:
           11,4,1,Killed,rel.lt-to-le,"p | `q`\r\nr",p & q,null,null,false,null,true,null,true
           12,5,1,Survived,rel.lt-to-le,"p | `q`\r\nr",p & q,null,null,false,null,false,null,false
           13,6,1,Pending,rel.lt-to-le,x,y,null,null,false,null,false,null,false
+    coverageGaps[1]{path,uncoveredLines,partlyCoveredLines}:
+      Accounts/Account.cs,3 7,"4"
   - name: Bank.Web
     path: /repo/src/web/package.json
     language: typescript
@@ -60,6 +71,11 @@ projects[3]:
     path: /repo/src/api/go.mod
     language: go
     score: 50
+    codeCoverage:
+      lines: 100
+      branches: null
+      methods: 100
+      note: No <branches> here.
     files[1]:
       - path: api.go
         score: 50

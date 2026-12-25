@@ -235,6 +235,12 @@ public sealed class MutateConfig
     public bool? Precompile { get; set; }
 
     /// <summary>
+    /// C# and F#: measure the line, branch and method coverage of the original code for the reports, with one more run of the tests
+    /// (default true; false: <c>--no-code-coverage</c>).
+    /// </summary>
+    public bool? CodeCoverage { get; set; }
+
+    /// <summary>
     /// C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain
     /// reflection, say), in the syntax of <see cref="TestFilter"/>.
     /// </summary>

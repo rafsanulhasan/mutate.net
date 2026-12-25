@@ -298,7 +298,70 @@
             }
           ]
         }
-      ]
+      ],
+      "coverage": {
+        "lines": {
+          "covered": 4,
+          "total": 6,
+          "percent": 66.67
+        },
+        "branches": {
+          "covered": 1,
+          "total": 2,
+          "percent": 50
+        },
+        "methods": {
+          "covered": 2,
+          "total": 3,
+          "percent": 66.67
+        },
+        "files": [
+          {
+            "path": "Accounts/\u003CEmpty\u003E.cs",
+            "lines": {
+              "covered": 1,
+              "total": 1,
+              "percent": 100
+            },
+            "branches": {
+              "covered": 0,
+              "total": 0
+            },
+            "methods": {
+              "covered": 1,
+              "total": 1,
+              "percent": 100
+            },
+            "uncoveredLines": [],
+            "partlyCoveredLines": []
+          },
+          {
+            "path": "Accounts/Account.cs",
+            "lines": {
+              "covered": 3,
+              "total": 5,
+              "percent": 60
+            },
+            "branches": {
+              "covered": 1,
+              "total": 2,
+              "percent": 50
+            },
+            "methods": {
+              "covered": 1,
+              "total": 2,
+              "percent": 50
+            },
+            "uncoveredLines": [
+              "3",
+              "7"
+            ],
+            "partlyCoveredLines": [
+              "4"
+            ]
+          }
+        ]
+      }
     },
     {
       "name": "Bank.Web",
@@ -361,7 +424,37 @@
             }
           ]
         }
-      ]
+      ],
+      "coverage": {
+        "lines": {
+          "covered": 1,
+          "total": 1,
+          "percent": 100
+        },
+        "methods": {
+          "covered": 1,
+          "total": 1,
+          "percent": 100
+        },
+        "note": "No \u003Cbranches\u003E here.",
+        "files": [
+          {
+            "path": "api.go",
+            "lines": {
+              "covered": 1,
+              "total": 1,
+              "percent": 100
+            },
+            "methods": {
+              "covered": 1,
+              "total": 1,
+              "percent": 100
+            },
+            "uncoveredLines": [],
+            "partlyCoveredLines": []
+          }
+        ]
+      }
     }
   ],
   "score": {
@@ -401,5 +494,23 @@
     "Tests.Clock",
     "Tests.Network"
   ],
-  "equivalentFiltered": 0
+  "equivalentFiltered": 0,
+  "coverage": {
+    "lines": {
+      "covered": 5,
+      "total": 7,
+      "percent": 71.43
+    },
+    "branches": {
+      "covered": 1,
+      "total": 2,
+      "percent": 50
+    },
+    "methods": {
+      "covered": 3,
+      "total": 4,
+      "percent": 75
+    },
+    "note": "Bank.Api: No \u003Cbranches\u003E here."
+  }
 }

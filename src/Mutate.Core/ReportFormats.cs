@@ -47,6 +47,23 @@ public static class ReportFormats
             text.AppendLine(s_invariant, $"| {label} | {count} |");
         }
 
+        if (report.Coverage is { } coverage)
+        {
+            text.AppendLine();
+            text.AppendLine("| Code coverage | Covered | Total | % |");
+            text.AppendLine("| --- | ---: | ---: | ---: |");
+            foreach ((string name, CoverageFigure? figure) in coverage.Figures)
+            {
+                text.AppendLine(figure is null ? $"| {name} | not measured | | |" : string.Create(s_invariant, $"| {name} | {figure.Covered} | {figure.Total} | {Percent(figure.Percent)} |"));
+            }
+
+            if (coverage.Note is { } note)
+            {
+                text.AppendLine();
+                text.AppendLine(note);
+            }
+        }
+
         int reused = report.Projects.Sum(p => p.Files.Sum(f => f.Mutants.Count(m => m.Reused)));
         if (reused > 0)
         {
@@ -133,6 +150,23 @@ public static class ReportFormats
         }
 
         html.AppendLine("</ul>");
+        if (report.Coverage is { } coverage)
+        {
+            html.AppendLine("<h2 class=\"breakdown\">Code coverage</h2>");
+            if (coverage.Measured)
+            {
+                html.AppendLine("<div class=\"tiles\">");
+                foreach ((string name, CoverageFigure? figure) in coverage.Figures)
+                {
+                    Tile(html, name, figure is null ? "–" : Percent(figure.Percent), "coverage", figure is null ? "not measured" : string.Create(s_invariant, $"{figure.Covered} of {figure.Total} covered"));
+                }
+
+                html.AppendLine("</div>");
+            }
+
+            html.AppendLine(s_invariant, $"<p class=\"meta coverage\">What the tests run; the mutation score says what they check.{(coverage.Note is { } note ? " " + E(note) : "")}</p>");
+        }
+
         if (StaticLine(report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))) is { } statics)
         {
             html.AppendLine(s_invariant, $"<p class=\"meta static-note\">{E(statics)}</p>");
@@ -143,6 +177,8 @@ public static class ReportFormats
         foreach (ReportProject project in report.Projects)
         {
             html.AppendLine(s_invariant, $"<h2>{E(project.Name)}</h2>");
+            CoverageTable(html, project);
+            Dictionary<string, ReportFileCoverage> coverageOf = (project.Coverage?.Files ?? []).ToDictionary(f => f.Path, StringComparer.Ordinal);
             foreach (ReportFile file in project.Files)
             {
                 MutationScore fileScore = MutationScore.From(file.Mutants);
@@ -151,7 +187,7 @@ public static class ReportFormats
                 html.Append(s_invariant, $"<summary><span class=\"path\">{E(file.Path)}</span><span class=\"{Level("fscore", thresholds.Classify(fileScore.Score))}\">{E(Percent(fileScore.Score))}</span>");
                 Bar(html, fileScore, "bar mini");
                 html.AppendLine(s_invariant, $"<span class=\"counts\">{E(FileCounts(fileScore))}</span></summary>");
-                WriteFile(html, file, readSource(project, file.Path));
+                WriteFile(html, file, readSource(project, file.Path), coverageOf.GetValueOrDefault(file.Path));
                 html.AppendLine("</details>");
             }
         }
@@ -340,8 +376,32 @@ public static class ReportFormats
 
     internal static string Number(double value) => value.ToString("0.##", s_invariant);
 
-    private static void WriteFile(StringBuilder html, ReportFile file, string? source)
+    /// <summary>Every file's code coverage, those without mutants too, worst first.</summary>
+    private static void CoverageTable(StringBuilder html, ReportProject project)
     {
+        if (project.Coverage is not { Files: { Count: > 0 } files } coverage)
+        {
+            return;
+        }
+
+        html.AppendLine(s_invariant, $"<details class=\"file\"><summary><span class=\"path\">Code coverage</span><span class=\"counts\">{E(coverage.Text())}</span></summary><div class=\"scroll\"><table class=\"coverage\">");
+        html.AppendLine("<thead><tr><th>File</th><th>Lines</th><th>Branches</th><th>Methods</th><th>Lines not covered</th></tr></thead><tbody>");
+        foreach (ReportFileCoverage file in files.OrderBy(f => f.Lines?.Percent ?? 100).ThenBy(f => f.Path, StringComparer.Ordinal))
+        {
+            html.AppendLine(s_invariant, $"<tr><td>{E(file.Path)}</td><td>{E(ReportCoverage.Describe(file.Lines))}</td><td>{E(ReportCoverage.Describe(file.Branches))}</td><td>{E(ReportCoverage.Describe(file.Methods))}</td><td class=\"lines\">{E(string.Join(", ", file.UncoveredLines))}</td></tr>");
+        }
+
+        html.AppendLine("</tbody></table></div></details>");
+    }
+
+    private static void WriteFile(StringBuilder html, ReportFile file, string? source, ReportFileCoverage? coverage)
+    {
+        IReadOnlySet<int> uncovered = ReportFileCoverage.Expand(coverage?.UncoveredLines ?? []);
+        IReadOnlySet<int> partly = ReportFileCoverage.Expand(coverage?.PartlyCoveredLines ?? []);
+        string Number(int line) => uncovered.Contains(line) ? $"<td class=\"n uncovered\" title=\"No test runs this line\">{line.ToString(s_invariant)}</td>"
+            : partly.Contains(line) ? $"<td class=\"n partly\" title=\"The tests do not run every branch of this line\">{line.ToString(s_invariant)}</td>"
+            : $"<td class=\"n\">{line.ToString(s_invariant)}</td>";
+
         var byLine = file.Mutants.GroupBy(m => m.Location.StartLine).ToDictionary(g => g.Key, g => g.ToList());
         if (source is null)
         {
@@ -363,12 +423,12 @@ public static class ReportFormats
             if (byLine.TryGetValue(number, out List<Mutant>? mutants))
             {
                 string worst = Css(Worst(mutants));
-                html.AppendLine(s_invariant, $"<tr class=\"line {worst}\"><td class=\"n\">{number}</td><td class=\"b\"><button class=\"badge {worst}\" aria-expanded=\"{(worst == "survived" ? "true" : "false")}\" aria-label=\"{mutants.Count} mutants on line {number}\">{mutants.Count}</button></td><td class=\"src\">{E(lines[i])}</td></tr>");
+                html.AppendLine(s_invariant, $"<tr class=\"line {worst}\">{Number(number)}<td class=\"b\"><button class=\"badge {worst}\" aria-expanded=\"{(worst == "survived" ? "true" : "false")}\" aria-label=\"{mutants.Count} mutants on line {number}\">{mutants.Count}</button></td><td class=\"src\">{E(lines[i])}</td></tr>");
                 WriteMutants(html, number, mutants, hidden: worst != "survived");
             }
             else
             {
-                html.AppendLine(s_invariant, $"<tr class=\"line\"><td class=\"n\">{number}</td><td class=\"b\"></td><td class=\"src\">{E(lines[i])}</td></tr>");
+                html.AppendLine(s_invariant, $"<tr class=\"line\">{Number(number)}<td class=\"b\"></td><td class=\"src\">{E(lines[i])}</td></tr>");
             }
         }
 
@@ -506,6 +566,12 @@ public static class ReportFormats
         summary .fscore { font-variant-numeric: tabular-nums; } summary .counts { color: var(--muted); font-size: 13px; }
         table.code { width: 100%; border-collapse: collapse; font: 13px/1.55 ui-monospace, "Cascadia Code", Consolas, monospace; border-top: 1px solid var(--line); }
         td.n { width: 1%; padding: 0 10px; text-align: right; color: var(--muted); user-select: none; vertical-align: top; }
+        p.meta.coverage { margin-top: 8px; }
+        td.n.uncovered { box-shadow: inset 3px 0 var(--survived); } td.n.partly { box-shadow: inset 3px 0 var(--timeout); }
+        .scroll { overflow-x: auto; } table.coverage { width: 100%; border-collapse: collapse; font-size: 13px; border-top: 1px solid var(--line); }
+        table.coverage th, table.coverage td { padding: 4px 12px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; vertical-align: top; }
+        table.coverage th { color: var(--muted); font-weight: 600; } table.coverage th:first-child, table.coverage td:first-child, table.coverage th:last-child, table.coverage td:last-child { text-align: left; }
+        table.coverage .lines { white-space: normal; color: var(--muted); }
         td.src { white-space: pre; padding-right: 12px; }
         tr.line.killed td.src { background: var(--killed-bg); } tr.line.survived td.src { background: var(--survived-bg); }
         tr.line.timeout td.src { background: var(--timeout-bg); } tr.line.hitlimit td.src { background: var(--hitlimit-bg); } tr.line.nocoverage td.src { background: var(--nocoverage-bg); }

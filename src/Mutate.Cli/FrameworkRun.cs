@@ -107,8 +107,8 @@ internal static class FrameworkRun
             Path.Combine(Path.GetDirectoryName(Path.GetFullPath(application))!, assembly) is var path && File.Exists(path) ? path : null;
     }
 
-    // As the project file writes it, which is all that is needed to look for a copy.
-    private static string AssemblyName(string projectPath)
+    /// <summary>The name of the project's assembly as the project file writes it, which is all that is needed to look for a copy.</summary>
+    internal static string AssemblyName(string projectPath)
     {
         string name = Path.GetFileNameWithoutExtension(projectPath);
         try

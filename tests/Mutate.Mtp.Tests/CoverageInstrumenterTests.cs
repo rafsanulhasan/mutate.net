@@ -1,0 +1,523 @@
+using System.Globalization;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
+using System.Text;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Emit;
+using Microsoft.CodeAnalysis.Text;
+using MutateNet.Core;
+
+namespace MutateNet.Mtp.Tests;
+
+/// <summary>What the probes count as lines, branches and methods, in small programs compiled here, for debug and for release.</summary>
+public sealed class CoverageInstrumenterTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("mutate-coverage-").FullName;
+
+    private string ProjectPath => Path.Combine(_root, "Shop", "Shop.csproj");
+
+    private string Output => Path.Combine(_root, "bin");
+
+    private string Probed => Path.Combine(_root, "probed");
+
+    public void Dispose() => TestSandbox.TryDeleteDirectory(_root);
+
+    /// <summary>Compiles files of the project, by their path relative to it, to Shop.dll in the output.</summary>
+    private string Compile(bool release, DebugInformationFormat? symbols, params (string Path, string Source)[] files)
+    {
+        Directory.CreateDirectory(Output);
+        var trees = new List<SyntaxTree>();
+        foreach ((string path, string source) in files)
+        {
+            string file = Path.GetFullPath(Path.Combine(_root, "Shop", path));
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, source);
+            trees.Add(CSharpSyntaxTree.ParseText(SourceText.From(source, Encoding.UTF8), path: file));
+        }
+
+        return Emit(release, symbols, trees);
+    }
+
+    private string Emit(bool release, DebugInformationFormat? symbols, IEnumerable<SyntaxTree> trees)
+    {
+        Directory.CreateDirectory(Output);
+        string assembly = Path.Combine(Output, "Shop.dll");
+        var compilation = CSharpCompilation.Create(
+            "Shop",
+            trees,
+            ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+                .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal)).Select(p => MetadataReference.CreateFromFile(p)),
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: release ? OptimizationLevel.Release : OptimizationLevel.Debug));
+        using FileStream dll = File.Create(assembly);
+        using FileStream? pdb = symbols is null or DebugInformationFormat.Embedded ? null : File.Create(Path.ChangeExtension(assembly, ".pdb"));
+        EmitResult result = compilation.Emit(dll, pdb, options: symbols is { } format ? new EmitOptions(debugInformationFormat: format) : null);
+        Assert.Empty(result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
+        return assembly;
+    }
+
+    /// <summary>Runs <c>Shop.Run()</c> in the assembly with probes, and reads what they counted.</summary>
+    private ReportCoverage Run(CoverageInstrumenter instrumenter, bool run = true)
+    {
+        var context = new AssemblyLoadContext(null, isCollectible: true);
+        try
+        {
+            Assembly assembly = context.LoadFromStream(new MemoryStream(File.ReadAllBytes(Path.Combine(Probed, "Shop.dll"))));
+            Type probes = assembly.GetType("MutateNet.Runtime.CodeCoverageProbes", throwOnError: true)!;
+            RuntimeHelpers.RunClassConstructor(probes.TypeHandle);
+            IntPtr page = Address(probes.GetField("Page", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!);
+            // Without a control file the probes count into memory of their own, which holds whatever was there.
+            int[] counts = new int[instrumenter.Count + 1];
+            Marshal.Copy(counts, 0, page + 32, counts.Length);
+            if (run)
+            {
+                object? result = assembly.GetType("Shop", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+                (result as Task)?.GetAwaiter().GetResult();
+            }
+
+            Marshal.Copy(page + 32, counts, 0, counts.Length);
+            Assert.Equal(0, counts[0]);
+            return instrumenter.Read(counts).Values.Single().ToReport();
+        }
+        finally
+        {
+            context.Unload();
+        }
+    }
+
+    private static unsafe IntPtr Address(object pointer) => (IntPtr)Pointer.Unbox(pointer);
+
+    private ReportCoverage Measure(bool release, params (string Path, string Source)[] files)
+    {
+        var instrumenter = new CoverageInstrumenter();
+        Assert.Null(instrumenter.Instrument(Compile(release, DebugInformationFormat.PortablePdb, files), ProjectPath, Probed));
+        return Run(instrumenter);
+    }
+
+    private static string Text(CoverageFigure? figure) => string.Create(CultureInfo.InvariantCulture, $"{figure!.Covered}/{figure.Total}");
+
+    /// <summary>
+    /// Measures one file whose comments say what to expect: <c>//-</c> at the end of a line that never runs, <c>//~</c> of one that
+    /// runs partly. All three figures are compared too, for debug and release builds.
+    /// </summary>
+    private void Check(string source, string branches, string methods, string? releaseBranches = null)
+    {
+        foreach (bool release in (bool[])[false, true])
+        {
+            ReportCoverage coverage = Measure(release, ("Shop.cs", source));
+            ReportFileCoverage file = Assert.Single(coverage.Files!);
+            string[] lines = source.ReplaceLineEndings("\n").Split('\n');
+            int[] Marked(string mark) => [.. lines.Index().Where(l => l.Item.EndsWith(mark, StringComparison.Ordinal)).Select(l => l.Index + 1)];
+            IReadOnlySet<int> uncovered = ReportFileCoverage.Expand(file.UncoveredLines);
+            // A release build has no code for braces and catch.
+            Assert.Equal(Marked("//-").Where(l => !release || lines[l - 1].Trim() is not ("{ //-" or "} //-" or "}) //-" or "catch (InvalidOperationException) //-")), uncovered.Order());
+            Assert.Equal(Marked("//~"), ReportFileCoverage.Expand(file.PartlyCoveredLines).Order());
+            Assert.Equal((release, release && releaseBranches is not null ? releaseBranches : branches, methods), (release, Text(coverage.Branches), Text(coverage.Methods)));
+        }
+    }
+
+    [Fact]
+    public void Lines_branches_and_methods_of_plain_code() => Check(
+        """
+        public class Shop
+        {
+            public static int Run() => Price(5) + Price(50);
+            static int Price(int items)
+            {
+                if (items > 100) //~
+                { //-
+                    return 1; //-
+                }
+
+                return items > 10
+                    ? 2
+                    : 3;
+            }
+            static int Never(int a)
+            { //-
+                return a > 0 ? 1 : 2; //-
+            } //-
+        }
+        """,
+        "3/6", "2/3");
+
+    [Fact]
+    public void Every_case_of_a_switch_is_a_branch() => Check(
+        """
+        public class Shop
+        {
+            public static int Run() => Number(1) + Number(3);
+            static int Number(int n)
+            {
+                switch (n % 10) //~
+                {
+                    case 0: return 10; //-
+                    case 1: return 11;
+                    case 2: return 12; //-
+                    case 3: return 13;
+                    default: return 14; //-
+                }
+            }
+        }
+        """,
+        "2/5", "2/2");
+
+    [Fact]
+    public void A_lambda_has_lines_of_its_own_and_none_for_the_way_it_is_kept() => Check(
+        """
+        using System;
+        using System.Linq;
+        public class Shop
+        {
+            public static int Run()
+            {
+                int[] none = System.Array.Empty<int>();
+                Func<int, int> twice = Twice;
+                return none
+                    .Select(n =>
+                    { //-
+                        return n + 1; //-
+                    }) //-
+                    .Select(Twice)
+                    .Sum();
+            }
+            static int Twice(int n) => n * 2; //-
+        }
+        """,
+        "0/0", "1/2");
+
+    [Fact]
+    public void Making_async_code_adds_no_branches() => Check(
+        """
+        using System;
+        using System.Collections.Generic;
+        using System.Threading.Tasks;
+        public class Shop
+        {
+            public static async Task Run()
+            {
+                await Task.Yield();
+                await using (new Till())
+                {
+                    await Task.Delay(1);
+                }
+                try
+                {
+                    await Task.Yield();
+                    throw new InvalidOperationException();
+                }
+                catch (InvalidOperationException)
+                {
+                    await Task.Yield();
+                }
+                finally
+                {
+                    await Task.Yield();
+                }
+                foreach (int n in Numbers())
+                {
+                    if (n > 1 && n < 9)
+                    {
+                        await Task.Yield();
+                    }
+                }
+            }
+            static IEnumerable<int> Numbers()
+            {
+                yield return 1;
+                yield return 2;
+            }
+        }
+        public class Till : IAsyncDisposable
+        {
+            public ValueTask DisposeAsync() => default;
+        }
+        """,
+        "6/6", "3/3");
+
+    [Fact]
+    public void Using_filters_and_text_switches_have_only_the_branches_of_the_source() => Check(
+        """
+        using System;
+        using System.IO;
+        public class Shop
+        {
+            public static int Run()
+            {
+                using (var text = new StringReader("a"))
+                {
+                    text.Read();
+                }
+                try
+                {
+                    throw new InvalidOperationException("x");
+                }
+                catch (InvalidOperationException e) when (e.Message.Length == 1)
+                {
+                    return Kind("a") + Kind("z") + Shape(1) + Shape(2);
+                }
+            }
+            static int Kind(string text)
+            {
+                switch (text)
+                {
+                    case "a": return 1;
+                    default: return 2;
+                }
+            }
+            static int Shape(object o) => o switch { 1 => 1, _ => 2 };
+        }
+        """,
+        "4/4", "3/3");
+
+    [Fact]
+    public void Several_awaiting_catch_blocks_and_yield_in_a_try_add_no_branches() => Check(
+        """
+        using System;
+        using System.Collections.Generic;
+        using System.Threading.Tasks;
+        public class Shop
+        {
+            public static async Task<int> Run()
+            {
+                int sum = 0;
+                foreach (int n in Numbers())
+                {
+                    sum += n;
+                }
+                await foreach (int n in Stream())
+                {
+                    sum += n;
+                }
+                try
+                {
+                    await Task.Yield();
+                    throw new ArgumentException("x");
+                }
+                catch (ArgumentException e)
+                {
+                    await Task.Yield();
+                    return sum + (e.Message == "x" ? 1 : 2); //~
+                }
+                catch (InvalidOperationException)
+                {
+                    await Task.Yield(); //-
+                    return 3; //-
+                }
+            }
+            static IEnumerable<int> Numbers()
+            {
+                try
+                {
+                    yield return 1;
+                }
+                finally
+                {
+                    GC.KeepAlive(1);
+                }
+            }
+            static async IAsyncEnumerable<int> Stream()
+            {
+                await Task.Yield();
+                yield return 1;
+            }
+        }
+        """.Replace("catch (InvalidOperationException)\n        {", "catch (InvalidOperationException) //-\n        { //-", StringComparison.Ordinal),
+        "5/6", "4/4");
+
+    [Fact]
+    public void A_statement_that_a_jump_leads_to_counts_and_a_loop_ends_both_ways() => Check(
+        """
+        public class Shop
+        {
+            public static int Run()
+            {
+                int sum = 0;
+                for (int i = 0; i < 5; i++)
+                {
+                    if (i == 2)
+                    {
+                        continue;
+                    }
+                    sum += i > 9 && sum > 3 ? 1 : 2; //~
+                }
+                return sum;
+            }
+        }
+        """,
+        "6/8", "1/1");
+
+    [Fact]
+    public void What_says_so_is_left_out()
+    {
+        const string Exclude = "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]";
+        ReportCoverage coverage = Measure(
+            release: false,
+            ("Shop.cs", $$"""
+            using System;
+            using System.Linq;
+            public class Shop
+            {
+                public static int Run() => 1;
+                {{Exclude}} static int Hidden(int[] n) => n.Select(i => i + Local(i)).Sum() + Local(1) + Same(1);
+                {{Exclude}} static int WithLocal(int n) { int Inner(int i) => i + 1; return Inner(n); }
+                {{Exclude}} static System.Collections.Generic.IEnumerable<int> Steps() { yield return 1; }
+                static int Local(int n) => n;
+                {{Exclude}} static int Same(int n) => n;
+                static int Same(string n) { Func<int> f = () => 1; return f(); }
+                {{Exclude}} static int Property { get => 1; set { } }
+                {{Exclude}} static event Action Event { add { } remove { } }
+                static int Shown { get => 1; set { } }
+            }
+            {{Exclude}} public class Other { public int A() => 1; public class Nested { public int B() => 1; } }
+            """));
+
+        ReportFileCoverage file = Assert.Single(coverage.Files!);
+        Assert.Equal("1/4", Text(file.Lines));
+        Assert.Equal(["9", "11", "14"], file.UncoveredLines);
+        Assert.Equal("1/4", Text(file.Methods));
+    }
+
+    [Fact]
+    public void An_assembly_that_says_so_is_left_out() => Assert.Equal(
+        "Shop.dll has no code of the project's own files.",
+        new CoverageInstrumenter().Instrument(
+            Compile(false, DebugInformationFormat.PortablePdb, ("Shop.cs", "[assembly: System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage] public class Shop { public static int Run() => 1; }")), ProjectPath, Probed));
+
+    [Fact]
+    public void Generated_and_foreign_files_are_left_out()
+    {
+        const string Code = "public class {0} {{ public static int Run() => 1; }}";
+        ReportCoverage coverage = Measure(
+            release: true,
+            ("Shop.cs", string.Format(CultureInfo.InvariantCulture, Code, "Shop")),
+            ("obj/Made.cs", string.Format(CultureInfo.InvariantCulture, Code, "Made")),
+            ("objects/Kept.cs", string.Format(CultureInfo.InvariantCulture, Code, "Kept")),
+            ("contentFiles/Mine.cs", string.Format(CultureInfo.InvariantCulture, Code, "Mine")),
+            ("../packages/x/contentFiles/cs/Theirs.cs", string.Format(CultureInfo.InvariantCulture, Code, "Theirs")),
+            ("../Shared/Linked.cs", string.Format(CultureInfo.InvariantCulture, Code, "Linked")));
+
+        Assert.Equal(["../Shared/Linked.cs", "Shop.cs", "contentFiles/Mine.cs", "objects/Kept.cs"], coverage.Files!.Select(f => f.Path));
+    }
+
+    [Theory]
+    [InlineData("/_/Shop/Mapped.cs", "Mapped.cs")]
+    [InlineData("/_1/Mapped.cs", "Mapped.cs")]
+    [InlineData("/_/Shop/Gone.cs", null)]
+    [InlineData("/elsewhere/Shop/Mapped.cs", null)]
+    [InlineData("/_nothing", null)]
+    [InlineData("Mapped.cs", null)]
+    public void Mapped_paths_are_found_in_the_repository(string document, string? expected)
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "Shop"));
+        const string Source = "public class Shop { public static int Run() => 1; }";
+        File.WriteAllText(Path.Combine(_root, "Shop", "Mapped.cs"), Source);
+        string assembly = Emit(release: true, DebugInformationFormat.PortablePdb, [CSharpSyntaxTree.ParseText(SourceText.From(Source, Encoding.UTF8), path: document, cancellationToken: TestContext.Current.CancellationToken)]);
+        var instrumenter = new CoverageInstrumenter();
+
+        string? problem = instrumenter.Instrument(assembly, ProjectPath, Probed);
+
+        Assert.Equal(expected is null ? "Shop.dll has no code of the project's own files." : null, problem);
+        if (expected is not null)
+        {
+            Assert.Equal(expected, Run(instrumenter).Files!.Single().Path);
+        }
+    }
+
+    [Fact]
+    public void Symbols_inside_the_assembly_do_too()
+    {
+        var instrumenter = new CoverageInstrumenter();
+
+        Assert.Null(instrumenter.Instrument(Compile(false, DebugInformationFormat.Embedded, ("Shop.cs", "public class Shop { public static int Run() => 1; }")), ProjectPath, Probed));
+
+        Assert.Equal("1/1", Text(Run(instrumenter).Lines));
+    }
+
+    [Fact]
+    public void An_assembly_that_cannot_be_measured_says_why_and_leaves_no_probes()
+    {
+        var instrumenter = new CoverageInstrumenter();
+        string assembly = Compile(false, null, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
+
+        Assert.Equal("Shop.dll has no debug symbols (.pdb).", instrumenter.Instrument(assembly, ProjectPath, Probed));
+        File.WriteAllText(assembly, "no assembly");
+        Assert.StartsWith("Shop.dll could not be prepared: ", instrumenter.Instrument(assembly, ProjectPath, Probed), StringComparison.Ordinal);
+        // The folder to write to is a file: everything was placed by then.
+        File.WriteAllText(Probed, "");
+        assembly = Compile(false, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
+        Assert.StartsWith("Shop.dll could not be prepared: ", instrumenter.Instrument(assembly, ProjectPath, Probed), StringComparison.Ordinal);
+        Assert.Equal(0, instrumenter.Count);
+        Assert.Empty(instrumenter.Read([0]));
+    }
+
+    [Fact]
+    public void Without_a_run_nothing_is_covered()
+    {
+        var instrumenter = new CoverageInstrumenter();
+        Assert.Null(instrumenter.Instrument(Compile(true, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop { public static int Run() => 1; }")), ProjectPath, Probed));
+
+        ReportCoverage coverage = Run(instrumenter, run: false);
+
+        Assert.Equal(("0/1", "0/0", "0/1"), (Text(coverage.Lines), Text(coverage.Branches), Text(coverage.Methods)));
+    }
+
+    [Fact]
+    public async Task A_test_application_is_run_once_over_the_assembly_with_probes()
+    {
+        string application = Path.Combine(_root, "app", "FakeTestApp.dll");
+        CopyApplication(Path.GetDirectoryName(application)!);
+        Compile(false, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop\n{\n    public static void Run() => Two(1);\n    static int Two(int n) => n > 0 ? 1 : 2;\n    static int Never() => 1;\n}\n"));
+        foreach (string file in Directory.GetFiles(Output))
+        {
+            File.Copy(file, Path.Combine(_root, "app", Path.GetFileName(file)));
+        }
+
+        DotnetCoverageRequest Request(string filter, string assembly = "Shop.dll", bool keep = false, string? path = null) => new()
+        {
+            Projects = [(ProjectPath, assembly)],
+            Tests = new MtpTestRunnerOptions
+            {
+                TestApplicationPath = path ?? application,
+                MutantCount = 0,
+                WorkingDirectory = Path.Combine(_root, "work"),
+                KeepWorkingDirectory = keep,
+                TestFilter = TestFilter.Parse(filter),
+            },
+        };
+
+        async Task<ReportCoverage> MeasureAsync(DotnetCoverageRequest request) =>
+            (await DotnetCodeCoverage.MeasureAsync(request, TestContext.Current.CancellationToken))[ProjectPath.ToUpperInvariant()].ToReport();
+
+        ReportCoverage ran = await MeasureAsync(Request("DisplayName=shops"));
+        Assert.Equal("lines 66.7% (2/3) · branches 50.0% (1/2) · methods 66.7% (2/3)", ran.Text());
+        Assert.Null(ran.Note);
+        Assert.False(Directory.Exists(Path.Combine(_root, "work")));
+
+        Assert.Equal("lines 0.0% (0/3) · branches 0.0% (0/2) · methods 0.0% (0/3)", (await MeasureAsync(Request("DisplayName=nothing"))).Text());
+        Assert.Equal("Other.dll is not in the output of FakeTestApp.", (await MeasureAsync(Request("DisplayName=shops", "Other.dll"))).Note);
+        Assert.StartsWith("The coverage run of FakeTestApp failed: ", (await MeasureAsync(Request("DisplayName=crashes", keep: true))).Note, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(Path.Combine(_root, "work")));
+
+        File.WriteAllText(Path.Combine(_root, "app", "dotnet.native.wasm"), "");
+        Assert.Equal("Coverage is not measured for tests that run in WebAssembly.", (await MeasureAsync(Request("DisplayName=shops"))).Note);
+        File.Delete(Path.Combine(_root, "app", "dotnet.native.wasm"));
+
+        Task MeasureWith(CancellationToken token) => DotnetCodeCoverage.MeasureAsync(Request("DisplayName=shops"), token);
+        using var stopped = new CancellationTokenSource();
+        await stopped.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MeasureWith(stopped.Token));
+        await Assert.ThrowsAsync<ArgumentNullException>("request", () => DotnetCodeCoverage.MeasureAsync(null!, stopped.Token));
+    }
+
+    private static void CopyApplication(string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (string file in (string[])["FakeTestApp.dll", "FakeTestApp.runtimeconfig.json", "FakeTestApp.deps.json", "Microsoft.Testing.Platform.dll"])
+        {
+            File.Copy(Path.Combine(AppContext.BaseDirectory, file), Path.Combine(to, file));
+        }
+    }
+}
