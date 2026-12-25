@@ -13,10 +13,10 @@ internal interface ITestPlatforms
     bool HasVsTestHost(string testApplication);
 
     /// <inheritdoc cref="MtpHost.StartAsync"/>
-    Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, CancellationToken cancellationToken);
+    Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, RunSettings? settings, CancellationToken cancellationToken);
 
-    /// <inheritdoc cref="VsTestHost.StartAsync(string, ControlPage, ConcurrentDictionary{string, JsonElement}, CancellationToken)"/>
-    Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken);
+    /// <inheritdoc cref="VsTestHost.StartAsync(string, ControlPage, ConcurrentDictionary{string, JsonElement}, RunSettings, CancellationToken)"/>
+    Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, CancellationToken cancellationToken);
 
     /// <inheritdoc cref="CpuWindow.CpuTime"/>
     TimeSpan? CpuTime(int processId);
@@ -29,11 +29,11 @@ internal sealed class TestPlatforms : ITestPlatforms
 
     public bool HasVsTestHost(string testApplication) => VsTestHost.IsAvailable(testApplication);
 
-    public async Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, CancellationToken cancellationToken) =>
-        await MtpHost.StartAsync(testApplication, page, cancellationToken).ConfigureAwait(false);
+    public async Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, RunSettings? settings, CancellationToken cancellationToken) =>
+        await MtpHost.StartAsync(testApplication, page, settings, cancellationToken).ConfigureAwait(false);
 
-    public async Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken) =>
-        await VsTestHost.StartAsync(testApplication, page, testCases, cancellationToken).ConfigureAwait(false);
+    public async Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, CancellationToken cancellationToken) =>
+        await VsTestHost.StartAsync(testApplication, page, testCases, settings, cancellationToken).ConfigureAwait(false);
 
     public TimeSpan? CpuTime(int processId) => CpuWindow.CpuTime(processId);
 }

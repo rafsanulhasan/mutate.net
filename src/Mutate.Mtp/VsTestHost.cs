@@ -6,7 +6,6 @@ using System.Net.Sockets;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
-using System.Security;
 using System.Text;
 using System.Text.Json;
 
@@ -47,7 +46,7 @@ public sealed class VsTestHost : TestHost
     private volatile string? _failure;
     private int _disposed;
 
-    private VsTestHost(Process process, TcpClient client, ControlPage page, string testApplication, string[] adapters, ConcurrentDictionary<string, JsonElement> testCases, ConcurrentQueue<string> errors)
+    private VsTestHost(Process process, TcpClient client, ControlPage page, string testApplication, string[] adapters, ConcurrentDictionary<string, JsonElement> testCases, ConcurrentQueue<string> errors, RunSettings? settings)
         : base(page, testApplication)
     {
         _process = process;
@@ -57,9 +56,7 @@ public sealed class VsTestHost : TestHost
         _adapters = adapters;
         _testCases = testCases;
         _errors = errors;
-        // Design mode is how Test Explorer runs: xUnit then rebuilds the requested tests from their test cases instead
-        // of finding every test again for each request.
-        _runSettings = $"<RunSettings><RunConfiguration><ResultsDirectory>{SecurityElement.Escape(Path.Combine(Path.GetDirectoryName(testApplication)!, "TestResults"))}</ResultsDirectory><DesignMode>True</DesignMode><CollectSourceInformation>True</CollectSourceInformation></RunConfiguration></RunSettings>";
+        _runSettings = RunSettings.ForVsTest(settings, Path.Combine(Path.GetDirectoryName(testApplication)!, "TestResults"));
     }
 
     /// <inheritdoc />
@@ -108,29 +105,32 @@ public sealed class VsTestHost : TestHost
     /// Starts VSTest's host for <paramref name="testApplication"/> (the test project's .dll) with <paramref name="page"/>
     /// attached, and agrees on the protocol version. The host owns the page from here. <paramref name="testCases"/> is
     /// filled by discovery and shared by the hosts of a test project, since VSTest runs a test by its whole test case.
+    /// <paramref name="settings"/> is the project's .runsettings file; null for none.
     /// </summary>
-    public static Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
+    public static Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(testApplication);
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(testCases);
-        return StartAsync(testApplication, page, testCases,
-            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable("DOTNET_HOST_PATH")))!, s_connectionTimeout, cancellationToken);
+        return StartAsync(testApplication, page, testCases, settings,
+            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable("DOTNET_HOST_PATH"), settings))!, s_connectionTimeout, cancellationToken);
     }
 
     /// <summary>
     /// With <paramref name="launch"/>, which starts the host for the port it connects back to. That and the first exchange
     /// after it may each take <paramref name="connectionTimeout"/>.
     /// </summary>
-    internal static async Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, Func<int, Process> launch, TimeSpan connectionTimeout, CancellationToken cancellationToken)
+    internal static async Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, Func<int, Process> launch, TimeSpan connectionTimeout, CancellationToken cancellationToken)
     {
         Process? process = null;
         TcpClient? client = null;
         try
         {
             string directory = Path.GetDirectoryName(testApplication)!;
-            string[] adapters = [.. Directory.EnumerateFiles(directory)
+            // One in the output wins over its namesake in a folder of the settings: it loads next to the tests' own assemblies.
+            string[] adapters = [.. new[] { directory }.Concat(settings?.AdapterFolders.Where(Directory.Exists) ?? []).SelectMany(Directory.EnumerateFiles)
                 .Where(f => f.EndsWith("TestAdapter.dll", StringComparison.OrdinalIgnoreCase))
+                .DistinctBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.Ordinal)];
             if (adapters.Length == 0)
             {
@@ -158,7 +158,7 @@ public sealed class VsTestHost : TestHost
             }
 
             client.NoDelay = true;
-            var host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors);
+            var host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors, settings);
             await host.NegotiateAsync(connectionTimeout, cancellationToken).ConfigureAwait(false);
             host._reading = Task.Run(host.ReadAsync, CancellationToken.None);
             return host;
@@ -329,7 +329,7 @@ public sealed class VsTestHost : TestHost
     }
 
     /// <summary>The command that starts VSTest's host for a test application.</summary>
-    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, string? dotnetHostPath)
+    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, string? dotnetHostPath, RunSettings? settings = null)
     {
         string directory = Path.GetDirectoryName(testApplication)!;
         var info = new ProcessStartInfo(dotnetHostPath is { Length: > 0 } ? dotnetHostPath : "dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
@@ -350,13 +350,18 @@ public sealed class VsTestHost : TestHost
             info.ArgumentList.Add(arg);
         }
 
-        SetEnvironment(info.Environment, pagePath);
+        SetEnvironment(info.Environment, pagePath, settings);
         return info;
     }
 
     /// <summary>Turns the environment of this process into the host's.</summary>
-    internal static void SetEnvironment(IDictionary<string, string?> environment, string pagePath)
+    internal static void SetEnvironment(IDictionary<string, string?> environment, string pagePath, RunSettings? settings = null)
     {
+        foreach ((string name, string value) in settings?.EnvironmentVariables ?? new Dictionary<string, string>())
+        {
+            environment[name] = value;
+        }
+
         environment[ControlPage.EnvironmentVariable] = pagePath;
         // Coverage and the active mutant come from the page; stale values from the parent must not leak in.
         environment.Remove("MUTATE_ACTIVE_MUTANT");

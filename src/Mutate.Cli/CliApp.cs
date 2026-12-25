@@ -232,6 +232,9 @@ public static class CliApp
                                         Name=Adds, Category=Fast (a tag, label or group too),
                                         ClassName!=Slow, a trait name; combine with & | ( ). Or a comma-separated
                                         list of names with * wildcards: "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*".
+              --runsettings <file>      C#, F#: a .runsettings file for the tests, as dotnet test --settings (an alias
+                                        here too). Default: the one a test project names (RunSettingsFilePath); none
+                                        ignores that. Loggers and data collectors in it do not run.
               --architecture-tests <expr>
                                         C#: tests that check the design by reading assemblies, besides those that use
                                         NetArchTest or ArchUnitNET (found on their own). Same syntax as --test-filter.
@@ -371,7 +374,7 @@ public static class CliApp
           5  --fail-on-survivors is set and a mutant survived
 
         C# test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2,
-        NUnit, MSTest; Microsoft.NET.Test.Sdk 17 or later), whichever the project uses. No .runsettings file is read.
+        NUnit, MSTest; Microsoft.NET.Test.Sdk 17 or later), whichever the project uses.
         F# projects (.fsproj) are compiled with the project's own fsc; their tests run as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
         JavaScript and TypeScript projects need Node.js 20 or later, and Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
         Karma, Cucumber 9+, Tap or any test command.
@@ -971,6 +974,11 @@ public static class CliApp
             steps.Line("note: --test-filter applies to C#, F#, Java, C, C++ and PHP projects only; this project runs all its tests.");
         }
 
+        if (runOptions.RunSettings.IsGiven && !dotnet)
+        {
+            steps.Line("note: --runsettings applies to C# and F# projects only.");
+        }
+
         steps.Live = run.Live = await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
@@ -1005,6 +1013,7 @@ public static class CliApp
                 browserTests = TestLibraryMutators.HasBrowserTests(TestLibraryMutators.Detect(testProjects)); // F# has no mutators for them
             }
 
+            runOptions.RunSettings.Prepare(testProjects, properties, host, cancellationToken);
             foreach (string testProject in testProjects)
             {
                 try
@@ -1024,6 +1033,12 @@ public static class CliApp
                 if (host.Components.MissingForTests(testApplications[^1]) is { } missingForTests)
                 {
                     error.WriteLine(missingForTests);
+                    return Failure;
+                }
+
+                if (await runOptions.RunSettings.FindAsync(testProject, testApplications[^1], steps).ConfigureAwait(false) is { } settingsError)
+                {
+                    error.WriteLine(settingsError);
                     return Failure;
                 }
             }
@@ -1196,7 +1211,7 @@ public static class CliApp
                         ProjectDirectory = projectDirectory,
                         Concurrency = Math.Max(schedulerOptions.Concurrency, schedulerOptions.MaxConcurrency ?? 1),
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1216,7 +1231,7 @@ public static class CliApp
             }
             catch (NoTestsSelectedException ex)
             {
-                error.WriteLine($"--test-filter \"{testFilter?.Expression}\" matches none of the {ex.Discovered} tests found. Check the names with 'dotnet test --list-tests', or loosen the filter.");
+                error.WriteLine($"{runOptions.RunSettings.DescribeFilter(testFilter, testApplications)} matches none of the {ex.Discovered} tests found. Check the names with 'dotnet test --list-tests', or loosen the filter.");
                 return UsageError;
             }
             catch (BaselineFailedException ex)
@@ -1406,6 +1421,9 @@ public static class CliApp
             Completion = completion,
         };
 
+        /// <summary>The .runsettings files of the test projects.</summary>
+        internal RunSettingsSelection RunSettings { get; init; } = new();
+
         /// <summary>How long Playwright waits by default in the tests; null leaves its own 30 seconds.</summary>
         internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
 
@@ -1561,6 +1579,11 @@ public static class CliApp
             return null;
         }
 
+        if (RunSettingsSelection.Parse(commandLine, config, baseDirectory, host, out error) is not { } runSettings)
+        {
+            return null;
+        }
+
         long? propertySeed = PropertyTestInputs.DefaultSeed;
         if ((commandLine.Value("--property-seed") ?? config.PropertySeed?.ToString()) is { } seedText)
         {
@@ -1666,6 +1689,7 @@ public static class CliApp
 
         return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed, architectureTests)
         {
+            RunSettings = runSettings,
             PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
             Precompiler = commandLine.Has("--no-precompile") || config.Precompile == false ? null : new Precompiler(),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
@@ -2075,7 +2099,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -2084,6 +2108,8 @@ public static class CliApp
         var runners = new List<ITestRunner>();
         for (int i = 0; i < testApplications.Count; i++)
         {
+            RunSettings? settings = runSettings.For(testApplications[i]);
+            TestFilter? testFilter = runSettings.Filter(commandLineFilter, testApplications[i]);
             runners.Add(host.DotnetRunner(new MtpTestRunnerOptions
             {
                 TestApplicationPath = testApplications[i],
@@ -2095,6 +2121,7 @@ public static class CliApp
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
+                RunSettings = settings,
                 PropertySeed = propertySeed,
                 HitCountsVary = hitCountsVary,
                 Precompiler = precompiler,
@@ -2102,10 +2129,10 @@ public static class CliApp
                 PlaywrightTimeoutSet = PlaywrightTimeoutPrinter(steps, testApplications[i], playwrightTimeout),
                 PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),
                 LeaveOut = architecture.For(testApplications[i]),
-                CoverageProgress = CoverageProgressPrinter(steps, testFilter, host.Time),
+                CoverageProgress = CoverageProgressPrinter(steps, testFilter is null ? null : RunSettingsSelection.DescribeFilter(commandLineFilter, settings, withExpression: false), host.Time),
                 Timings = options.Timings,
             }));
-            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, fingerprints, host) is { } architectureRunner)
+            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, fingerprints, settings, host) is { } architectureRunner)
             {
                 runners.Add(architectureRunner);
             }
@@ -2213,7 +2240,7 @@ public static class CliApp
         : string.Create(CultureInfo.InvariantCulture, $"{span.TotalSeconds:0}s");
 
     /// <summary>Prints the coverage pass's progress: how many tests the filter chose, then tests run so far.</summary>
-    internal static Action<CoverageProgress> CoverageProgressPrinter(StepReporter steps, TestFilter? filter, TimeProvider time)
+    internal static Action<CoverageProgress> CoverageProgressPrinter(StepReporter steps, string? filter, TimeProvider time)
     {
         var throttle = new ProgressThrottle(time);
         var gate = new Lock();
@@ -2226,7 +2253,7 @@ public static class CliApp
                 {
                     steps.Line(filter is null
                         ? $"  {p.Source}: {p.Total} tests; coverage pass"
-                        : $"  {p.Source}: --test-filter selected {p.Total} of {p.Discovered} tests; coverage pass");
+                        : $"  {p.Source}: {filter} selected {p.Total} of {p.Discovered} tests; coverage pass");
                 }
                 else if (throttle.ShouldShow(p.Done, p.Total))
                 {

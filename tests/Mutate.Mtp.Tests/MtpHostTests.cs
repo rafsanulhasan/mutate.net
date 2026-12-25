@@ -26,7 +26,7 @@ public sealed class MtpHostTests : IDisposable
 
     private ControlPage NewPage() => ControlPage.Create(Path.Combine(_root, "host.ctl"), 3);
 
-    private async Task<MtpHost> StartAsync() => await MtpHost.StartAsync(Application, NewPage(), Token);
+    private async Task<MtpHost> StartAsync() => await MtpHost.StartAsync(Application, NewPage(), null, Token);
 
     [Fact]
     public async Task Discovery_returns_the_tests_in_order_with_what_the_framework_says_of_them()
@@ -212,7 +212,7 @@ public sealed class MtpHostTests : IDisposable
         using var program = new FakeCommand(new FakeAnswer { ExitCode = 4, Error = "no server mode" });
         ControlPage page = NewPage();
 
-        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => MtpHost.StartAsync(program.FilePath, page, Token));
+        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => MtpHost.StartAsync(program.FilePath, page, null, Token));
 
         Assert.StartsWith($"The test application {program.FilePath} did not start in server mode: ", ex.Message, StringComparison.Ordinal);
         Assert.Contains("no server mode", ex.Message, StringComparison.Ordinal);
@@ -226,7 +226,7 @@ public sealed class MtpHostTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_root, "hangs-up"), "", Token);
         ControlPage page = NewPage();
 
-        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => MtpHost.StartAsync(Application, page, Token));
+        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => MtpHost.StartAsync(Application, page, null, Token));
 
         Assert.StartsWith($"The test application {Application} did not start in server mode: ", ex.Message, StringComparison.Ordinal);
         Assert.NotNull(ex.InnerException);
@@ -255,16 +255,16 @@ public sealed class MtpHostTests : IDisposable
         await cancel.CancelAsync();
         using ControlPage page = NewPage();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MtpHost.StartAsync(Application, page, cancel.Token));
-        await Assert.ThrowsAsync<ArgumentException>(() => MtpHost.StartAsync("", page, Token));
-        await Assert.ThrowsAsync<ArgumentNullException>(() => MtpHost.StartAsync(Application, null!, Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => MtpHost.StartAsync(Application, page, null, cancel.Token));
+        await Assert.ThrowsAsync<ArgumentException>(() => MtpHost.StartAsync("", page, null, Token));
+        await Assert.ThrowsAsync<ArgumentNullException>(() => MtpHost.StartAsync(Application, null!, null, Token));
     }
 
     [Fact]
     public async Task The_platforms_start_the_real_hosts()
     {
         var platforms = new TestPlatforms();
-        await using (TestHost host = await platforms.StartMtpAsync(Application, NewPage(), Token))
+        await using (TestHost host = await platforms.StartMtpAsync(Application, NewPage(), null, Token))
         {
             Assert.IsType<MtpHost>(host);
             Assert.True(platforms.CpuTime(host.ProcessId) > TimeSpan.Zero);
@@ -274,13 +274,13 @@ public sealed class MtpHostTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(_root, "testhost.dll"), "", Token);
         Assert.True(platforms.HasVsTestHost(Application));
         Assert.False(platforms.IsVsTestProject(Application));
-        await Assert.ThrowsAsync<HostFailedException>(() => platforms.StartVsTestAsync(Application, NewPage(), new(), Token));
+        await Assert.ThrowsAsync<HostFailedException>(() => platforms.StartVsTestAsync(Application, NewPage(), new(), null, Token));
 
         // The program stands in for testhost.dll too.
         File.Copy(Application, Path.Combine(_root, "testhost.dll"), overwrite: true);
         await File.WriteAllTextAsync(Path.Combine(_root, "speaks-vstest"), "", Token);
         await File.WriteAllTextAsync(Path.Combine(_root, "Fake.TestAdapter.dll"), "", Token);
-        await using TestHost vsTest = await platforms.StartVsTestAsync(Application, NewPage(), new(), Token);
+        await using TestHost vsTest = await platforms.StartVsTestAsync(Application, NewPage(), new(), null, Token);
         Assert.IsType<VsTestHost>(vsTest);
     }
 }

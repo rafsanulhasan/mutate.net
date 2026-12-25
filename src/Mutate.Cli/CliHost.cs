@@ -57,6 +57,9 @@ internal sealed record CliHost
     /// <summary>The assembly of a project that is built, or null.</summary>
     public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<string?>> BuiltTargetPath { get; init; } = TestProjects.BuiltTargetPathAsync;
 
+    /// <summary>Reads which .runsettings files a test project names.</summary>
+    public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<ProjectRunSettings>> ProjectRunSettings { get; init; } = TestProjects.RunSettingsAsync;
+
     /// <summary>Makes the C# module.</summary>
     public Func<DotnetModuleOptions, ILanguageModule> CSharp { get; init; } = o =>
         new CSharpLanguageModule { MSBuildProperties = o.Properties, UseInputsCache = o.UseInputsCache, IlMutation = o.IlMutation, Session = o.Session };

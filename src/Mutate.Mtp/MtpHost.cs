@@ -180,16 +180,17 @@ public sealed class MtpHost : TestHost
 
     /// <summary>
     /// Starts <paramref name="testApplication"/> (the test project's .dll or apphost) in server mode with
-    /// <paramref name="page"/> attached, and completes the initialize handshake. The host owns the page from here.
+    /// <paramref name="page"/> attached, and completes the initialize handshake. The host owns the page from here. <paramref name="settings"/> is
+    /// the project's .runsettings file; null for none.
     /// </summary>
-    public static async Task<MtpHost> StartAsync(string testApplication, ControlPage page, CancellationToken cancellationToken)
+    public static async Task<MtpHost> StartAsync(string testApplication, ControlPage page, RunSettings? settings, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(testApplication);
         ArgumentNullException.ThrowIfNull(page);
         MtpHost? host = null;
         try
         {
-            MtpServerClient client = await MtpServerClient.LaunchAsync(testApplication, ServerOptions(page.Path), cancellationToken).ConfigureAwait(false);
+            MtpServerClient client = await MtpServerClient.LaunchAsync(testApplication, ServerOptions(page.Path, settings), cancellationToken).ConfigureAwait(false);
             host = new MtpHost(client, page, testApplication);
             await client.InitializeAsync(cancellationToken).ConfigureAwait(false);
             return host;
@@ -212,13 +213,26 @@ public sealed class MtpHost : TestHost
     }
 
     /// <summary>How a test application is started: what it finds in its environment and how long it may take to connect back.</summary>
-    internal static MtpServerClientOptions ServerOptions(string pagePath)
+    internal static MtpServerClientOptions ServerOptions(string pagePath, RunSettings? settings = null)
     {
         var options = new MtpServerClientOptions
         {
             ClientName = "mutate.net",
             ConnectionTimeout = TimeSpan.FromSeconds(60),
         };
+        if (settings is not null)
+        {
+            foreach ((string name, string value) in settings.EnvironmentVariables)
+            {
+                options.EnvironmentVariables[name] = value;
+            }
+
+            string file = pagePath + ".runsettings";
+            settings.WriteForMtp(file);
+            options.EnvironmentVariables[RunSettings.FileVariable] = file;
+            options.EnvironmentVariables[RunSettings.TextVariable] = null;
+        }
+
         options.EnvironmentVariables[ControlPage.EnvironmentVariable] = pagePath;
         options.EnvironmentVariables[XunitClassSelection.EnvironmentVariable] = XunitClassSelection.FileFor(pagePath);
         // Coverage and the active mutant come from the page; stale values from the parent must not leak in.

@@ -197,8 +197,8 @@ dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project .
 A test project without a Microsoft.Testing.Platform entry point (`Microsoft.NET.Test.Sdk` and an adapter, as most
 xUnit v2, NUnit and MSTest projects are) runs on VSTest, with no option to set. mutate.net starts the `testhost` in
 the project's output itself and keeps it open, so mutants are switched in a warm process there too. It needs
-Microsoft.NET.Test.Sdk 17.0 or later. Two things differ from `dotnet test`: a `.runsettings` file is not read, and
-data collectors do not run. Tests marked explicit are left out, as in `dotnet test`.
+Microsoft.NET.Test.Sdk 17.0 or later. Data collectors and loggers do not run. Tests marked explicit are left out, as in
+`dotnet test`. A project's [`.runsettings` file](docs/runsettings.md) is used.
 
 ```powershell
 cd samples/Bank/csharp
@@ -246,6 +246,18 @@ reported at their place in the `.razor` file, and `@* mutate-disable-next-line *
 cd samples/Bank/csharp
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Operations
 ```
+
+### `.runsettings` files
+
+C# and F# tests run with the `.runsettings` file that their project names (`RunSettingsFilePath`), as in `dotnet test`. `--runsettings <file>`
+(or `--settings`; `"runSettings"` in mutate.json) gives one for every test project, and `--runsettings none` uses none:
+
+```powershell
+dotnet mutate --runsettings ci.runsettings
+```
+
+Its environment variables, `TestCaseFilter`, `TestRunParameters` and the sections of MSTest, NUnit and xUnit v2 apply. See
+[docs/runsettings.md](docs/runsettings.md) for what does not.
 
 ### Choosing tests
 
@@ -441,6 +453,7 @@ which file wins and which files are read. Most settings at once:
   "failOnSurvivors": false,
   "since": "main",
   "testFilter": "Category!=Integration",
+  "runSettings": "ci.runsettings",
   "architectureTests": "FullyQualifiedName~DesignRules",
   "propertySeed": 0,
   "playwrightTimeoutMs": 5000,
@@ -1219,7 +1232,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
-- **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of
+- **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, a list of
   real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.
   See [the milestone](docs/milestones/README.md#preview-9).
 - **1.0.0-preview10** (planned): a public beta for feedback, with SARIF and GitLab reports and an MCP server. Then a release candidate and

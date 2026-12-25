@@ -200,7 +200,7 @@ public sealed class VsTestRunnerTests(VsTestRunnerTests.PricingFixture sample, S
     public async Task A_host_that_dies_fails_its_run()
     {
         ControlPage page = ControlPage.Create(Path.Combine(sample.NewWorkingDirectory(), "host.ctl"), sample.Mutants.Count);
-        await using VsTestHost host = await VsTestHost.StartAsync(sample.TestApplication("Xunit2"), page, new ConcurrentDictionary<string, JsonElement>(), Token);
+        await using VsTestHost host = await VsTestHost.StartAsync(sample.TestApplication("Xunit2"), page, new ConcurrentDictionary<string, JsonElement>(), null, Token);
         IReadOnlyList<DiscoveredTest> tests = await host.DiscoverAsync(Token);
         using (var process = Process.GetProcessById(host.ProcessId))
         {

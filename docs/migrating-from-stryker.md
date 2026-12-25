@@ -11,7 +11,7 @@ dotnet tool install --global dotnet-mutate --prerelease
 
 Test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2, NUnit,
 MSTest, with Microsoft.NET.Test.Sdk 17 or later). mutate.net detects which, so there is no `--test-runner` to set.
-A `.runsettings` file is not read.
+A `.runsettings` file that the test project names (`RunSettingsFilePath`) is used; see [runsettings.md](runsettings.md).
 
 ## 2. Run with your Stryker config as it is
 

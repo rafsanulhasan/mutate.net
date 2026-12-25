@@ -18,6 +18,7 @@
   <Project Path="VsTest/Pricing/Pricing.csproj" />
   <Project Path="VsTest/Pricing.MSTest.Tests/Pricing.MSTest.Tests.csproj" />
   <Project Path="VsTest/Pricing.NUnit.Tests/Pricing.NUnit.Tests.csproj" />
+  <Project Path="VsTest/Pricing.Settings.Tests/Pricing.Settings.Tests.csproj" />
   <Project Path="VsTest/Pricing.Xunit2.Tests/Pricing.Xunit2.Tests.csproj" />
   <Project Path="Blazor/Shop.Components/Shop.Components.csproj" />
   <Project Path="Blazor/Shop.Components.Tests/Shop.Components.Tests.csproj" />

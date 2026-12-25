@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <RunConfiguration>
+    <ResultsDirectory>.\TestResults</ResultsDirectory>
+    <TestCaseFilter>TestCategory!=Broken</TestCaseFilter>
+    <EnvironmentVariables>
+      <PRICING_REGION>north</PRICING_REGION>
+    </EnvironmentVariables>
+  </RunConfiguration>
+  <TestRunParameters>
+    <Parameter name="quantity" value="10" />
+  </TestRunParameters>
+  <MSTest>
+    <MapInconclusiveToFailed>true</MapInconclusiveToFailed>
+  </MSTest>
+  <LoggerRunSettings>
+    <Loggers>
+      <Logger friendlyName="trx" enabled="True" />
+    </Loggers>
+  </LoggerRunSettings>
+</RunSettings>

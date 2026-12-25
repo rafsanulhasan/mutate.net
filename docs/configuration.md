@@ -68,6 +68,8 @@ From strongest to weakest:
 Paths are relative to the folder of the file. A setting that does not exist, or that is not for that language, has no effect, and the run
 says so.
 
+The path in `runSettings` names a [`.runsettings` file](runsettings.md) for the C# and F# tests, or is `none`.
+
 ## Which language a run uses
 
 The language of the project that you name with `--project` or `--solution`; otherwise of the project that the settings name; otherwise of

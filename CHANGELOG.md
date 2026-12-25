@@ -52,6 +52,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   over its part of `mutate.json`, and that over the top level. Existing `mutate.json` files work as before. Each file has a JSON schema, and
   `init --language <name>` writes one. See [docs/configuration.md](docs/configuration.md).
 - The same settings files in TOON, for AI agents: `mutate.toon` and `mutate.csharp.toon`. `init --config mutate.toon` writes one.
+- **`.runsettings` files** for C# and F# tests, on VSTest and on Microsoft.Testing.Platform: the one that a test project names with `RunSettingsFilePath`
+  is used, or the one of `--runsettings <file>` (`"runSettings"`). `none` uses none. Environment variables, `TestCaseFilter`, `TestRunParameters`, adapter folders and
+  the MSTest, NUnit and xUnit v2 sections apply; loggers and data collectors do not run. See [docs/runsettings.md](docs/runsettings.md).
 - `--language <name>` picks the language to mutate when the settings or the folder have projects in several.
 - A run notes settings that do not exist or are not for the language, and so have no effect. They were ignored silently.
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand

@@ -30,6 +30,9 @@ public sealed class ArchitectureTestRunnerOptions
     /// <summary>The run's test filter: an architecture test it leaves out does not run.</summary>
     public TestFilter? TestFilter { get; init; }
 
+    /// <summary>The test project's .runsettings file, as for <see cref="MtpTestRunnerOptions.RunSettings"/>.</summary>
+    public RunSettings? RunSettings { get; init; }
+
     /// <summary>The limit for the tests on the original assembly.</summary>
     public TimeSpan BaselineTimeout { get; init; } = TimeSpan.FromMinutes(5);
 
@@ -131,7 +134,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
                     TestResult? result = results.GetValueOrDefault(t.Id);
                     bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
                     // Not repeatable: every run needs a process of its own, so a mutant's tests must not be split into stages.
-                    return new TestCoverage(t.Id, t.ReportName, passed, result?.Duration ?? TimeSpan.Zero, ids, _options.Fingerprint?.Invoke(t), t.FilePath) { Repeatable = false };
+                    return new TestCoverage(t.Id, t.ReportName, passed, result?.Duration ?? TimeSpan.Zero, ids, Fingerprint(t), t.FilePath) { Repeatable = false };
                 })], []);
             }
         }
@@ -219,6 +222,10 @@ public sealed class ArchitectureTestRunner : ITestRunner
         }
     }
 
+    private string? Fingerprint(DiscoveredTest test) =>
+        _options.Fingerprint?.Invoke(test) is not { } fingerprint ? null
+        : _options.RunSettings is { } settings ? $"{fingerprint}|runsettings={settings.Fingerprint}" : fingerprint;
+
     internal static bool IsLoadFailure(string? message) =>
         message is not null && s_loadFailures.Any(f => message.Contains(f, StringComparison.Ordinal));
 
@@ -267,7 +274,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
         {
             try
             {
-                return await _platforms.StartMtpAsync(slot.Application!, NewPage(), cancellationToken).ConfigureAwait(false);
+                return await _platforms.StartMtpAsync(slot.Application!, NewPage(), _options.RunSettings, cancellationToken).ConfigureAwait(false);
             }
             catch (HostFailedException) when (_platforms.HasVsTestHost(slot.Application!))
             {
@@ -275,7 +282,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
             }
         }
 
-        return await _platforms.StartVsTestAsync(slot.Application!, NewPage(), slot.VsTestCases, cancellationToken).ConfigureAwait(false);
+        return await _platforms.StartVsTestAsync(slot.Application!, NewPage(), slot.VsTestCases, _options.RunSettings, cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task PutAsync(Slot slot, string fileName, byte[] assembly, byte[]? symbols, CancellationToken cancellationToken)

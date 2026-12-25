@@ -68,8 +68,8 @@ internal sealed class FakeVsTestHost : IAsyncDisposable
     /// <summary>Completes once the process has written so many lines to stderr, and the host has read those before the last.</summary>
     public Task ErrorLines(int count) => _errors[count].Task;
 
-    public Task<VsTestHost> StartAsync(CancellationToken cancellationToken, TimeSpan? connectionTimeout = null) =>
-        VsTestHost.StartAsync(Application, Page, TestCases, Launch, connectionTimeout ?? TimeSpan.FromMinutes(1), cancellationToken);
+    public Task<VsTestHost> StartAsync(CancellationToken cancellationToken, TimeSpan? connectionTimeout = null, RunSettings? settings = null) =>
+        VsTestHost.StartAsync(Application, Page, TestCases, settings, Launch, connectionTimeout ?? TimeSpan.FromMinutes(1), cancellationToken);
 
     /// <summary>True when the process has ended by now, or does so soon.</summary>
     public bool HasEnded() => Process!.WaitForExit(30_000);
