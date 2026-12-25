@@ -276,6 +276,23 @@ public sealed class FrameworkRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_run_for_several_frameworks_builds_its_tests_and_is_shown_live_once()
+    {
+        TwoBuilds();
+        var dashboard = new FakeDashboard();
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, Http = () => new HttpClient(new NoNetwork()) };
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+        _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
+
+        (int exit, _, _) = await RunAsync("--framework", "all", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
+
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.Success),
+            () => _cli.BuiltTests.Count.ShouldBe(2),
+            () => dashboard.Sent.OfType<LiveRunStart>().Count().ShouldBe(1));
+    }
+
+    [Fact]
     public async Task A_build_that_fails_costs_the_project()
     {
         TwoBuilds();

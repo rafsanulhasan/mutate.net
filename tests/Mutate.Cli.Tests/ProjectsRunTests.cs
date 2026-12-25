@@ -745,6 +745,79 @@ public sealed class ProjectsRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_list_is_named_by_its_projects_in_JSON()
+    {
+        (int exit, string output, _) = await RunAsync("--no-test", "--format", "json", "--project", "src/Shop", "--project", "src/Tax");
+
+        JsonElement result = JsonElement.Parse(output);
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.Success),
+            () => result.GetProperty("kind").GetString().ShouldBe("projects"),
+            () => result.TryGetProperty("target", out _).ShouldBeFalse(),
+            () => result.GetProperty("targets").EnumerateArray().Select(t => Path.GetFileName(t.GetString())).ShouldBe(["Shop.csproj", "Tax.fsproj"]));
+    }
+
+    [Fact]
+    public async Task Globs_for_all_files_of_a_language_are_for_that_language()
+    {
+        var fsharp = new FakeModule("fsharp");
+        _cli.Host = _cli.Host with { FSharp = _ => fsharp };
+
+        await RunAsync("--no-test", "--project", "src/Shop", "--project", "src/Tax", "--mutate", "**/*.cs", "--mutate", "**/*.fs");
+
+        Assert.Multiple(
+            () => _cli.Module.Requests.ShouldHaveSingleItem().Filter.IncludeFiles.ShouldBe(["**/*.cs"]),
+            () => fsharp.Requests.ShouldHaveSingleItem().Filter.IncludeFiles.ShouldBe(["**/*.fs"]));
+    }
+
+    [Theory]
+    [InlineData(CliApp.ScoreBelowBreak, "Tax", "Vat")]
+    [InlineData(CliApp.Success, "Tax", "Shop")]
+    public async Task FSharp_projects_alone_follow_the_settings_of_FSharp(int expected, params string[] projects)
+    {
+        _cli.Write("src/Vat/Vat.fsproj", "<Project />");
+        _cli.Write("mutate.json", """{ "languages": { "fsharp": { "thresholds": { "high": 90, "low": 90, "break": 90 } } } }""");
+        Tests("All.Tests", [1, 2, 3, 4], [1], [.. projects.Where(p => p != "Vat")]);
+        if (projects.Contains("Vat"))
+        {
+            _cli.Write("tests/All.Tests/All.Tests.csproj", """<Project><ItemGroup><ProjectReference Include="../../src/Tax/Tax.fsproj" /><ProjectReference Include="../../src/Vat/Vat.fsproj" /></ItemGroup></Project>""");
+        }
+
+        (int exit, _, _) = await RunAsync([.. projects.SelectMany(p => (string[])["--project", "src/" + p])]);
+
+        exit.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task FSharp_projects_do_not_need_CSharp_support()
+    {
+        _cli.Write("src/Vat/Vat.fsproj", "<Project />");
+        _cli.Write("components/core", "Add {0}.");
+        _cli.Write("components/fsharp");
+
+        string tax = (await RunAsync("--no-test", "--project", "src/Tax", "--project", "src/Vat")).Error;
+        (int exit, _, string mixed) = await RunAsync("--no-test", "--project", "src/Tax", "--project", "src/Shop");
+
+        Assert.Multiple(
+            () => tax.ShouldBe(""),
+            () => (exit, mixed).ShouldBe((CliApp.Failure, "This install of mutate.net has no C# support (component 'csharp'). Add csharp.\n")));
+    }
+
+    [Fact]
+    public async Task A_dashboard_gets_a_list_as_the_repository_of_its_first_project()
+    {
+        var dashboard = new FakeDashboard();
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, Http = () => new HttpClient(new NoNetwork()) };
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+        GitRepository.Commit(_cli.Root);
+        GitRepository.Git(_cli.Root, "remote", "add", "origin", "https://git.example/some/shop.git");
+
+        await RunAsync("--no-test", "--project", "src/Shop", "--project", "src/Tax", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-version", "v");
+
+        dashboard.Sent.OfType<LiveRunStart>().ShouldHaveSingleItem().Project.ShouldEndWith("some/shop", Case.Sensitive);
+    }
+
+    [Fact]
     public async Task Compiled_code_takes_one_project()
     {
         (int exit, _, string error) = await RunAsync("--project", "src/Shop", "--project", "web", "--wasm", "a.wasm");

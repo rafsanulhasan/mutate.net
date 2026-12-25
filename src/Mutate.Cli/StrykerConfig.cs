@@ -533,7 +533,7 @@ public static class StrykerConfig
         [.. Directory.GetFiles(directory).Where(SolutionFile.IsSolution)];
 
     // Everything but the folders that the user may not open.
-    private static readonly EnumerationOptions s_readable = new() { AttributesToSkip = FileAttributes.None, IgnoreInaccessible = true };
+    private static readonly EnumerationOptions s_readable = new() { AttributesToSkip = FileAttributes.None };
 
     private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate", "StrykerOutput"];
 

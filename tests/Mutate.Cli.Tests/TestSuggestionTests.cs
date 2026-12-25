@@ -501,14 +501,16 @@ public sealed class TestSuggestionTests : IDisposable
     }
 
     [Fact]
-    public void Folders_come_in_the_order_of_their_names()
+    public void Files_and_folders_come_in_the_order_of_their_names()
     {
-        foreach (char folder in "hcfaebdg")
+        // Windows would list the capitals between the others.
+        foreach (char name in "hcFaEbDg")
         {
-            _box.Write($"repo/{folder}/{folder}.cs");
+            _box.Write($"repo/{name}/{name}.cs");
+            _box.Write($"repo/file-{name}.cs");
         }
 
-        Assert.Equal("a b c d e f g h", string.Join(' ', TestSuggestions.EnumerateFiles(_box.PathOf("repo")).Select(Path.GetFileNameWithoutExtension)));
+        Assert.Equal("file-D file-E file-F file-a file-b file-c file-g file-h D E F a b c g h", string.Join(' ', TestSuggestions.EnumerateFiles(_box.PathOf("repo")).Select(Path.GetFileNameWithoutExtension)));
     }
 
     private string? TestFileFor(string file)

@@ -825,6 +825,8 @@ public static class CliApp
         DateTimeOffset StartedAt,
         long Start);
 
+    private static readonly string[] s_dotnetLanguages = ["csharp", "fsharp"];
+
     /// <summary>Runs C# and F# projects together: a solution, a list, or one project for several target frameworks.</summary>
     private static async Task<int> RunSeveralAsync(RunRequest request, ProjectSelection several, StepReporter steps, CancellationToken cancellationToken)
     {
@@ -835,8 +837,8 @@ public static class CliApp
             return UsageError;
         }
 
-        (CommandLine csharpLine, MutateConfig csharpConfig) = LanguageGlobs.For("csharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("csharp"));
-        (CommandLine fsharpLine, MutateConfig fsharpConfig) = LanguageGlobs.For("fsharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("fsharp"));
+        (CommandLine csharpLine, MutateConfig csharpConfig) = LanguageGlobs.For("csharp", s_dotnetLanguages, commandLine, request.ConfigFor("csharp"));
+        (CommandLine fsharpLine, MutateConfig fsharpConfig) = LanguageGlobs.For("fsharp", s_dotnetLanguages, commandLine, request.ConfigFor("fsharp"));
         if (several.Dotnet.Count > 0 && several.Dotnet.All(FSharpLanguageModule.IsProject))
         {
             // Only the filter differs per language; the rest is the run's, and this run has no C#.
