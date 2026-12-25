@@ -214,3 +214,103 @@ type internal MutantAwait =
             let running = task.AsTask()
             ValueTask<'T>(MutantAwait.PassThrough<'T>(running, (fun () -> running.Result), context)).ConfigureAwait(false)
 #endif
+
+/// What the async.whenall-to-whenany, async.whenany-to-whenall and parallel.* mutants run; the F# twin of
+/// MutateNet.Runtime.MutantParallel (C#), which explains what each settles.
+[<AbstractClass; Sealed>]
+[<System.Diagnostics.DebuggerNonUserCode>]
+[<System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage>]
+[<System.Runtime.CompilerServices.CompilerGenerated>]
+type internal MutantParallel =
+    static member private Then<'T>(ended: Task, result: unit -> 'T) : Task<'T> =
+        ended.ContinueWith(
+            Func<Task, Task<'T>>(fun completed ->
+                // A failed or canceled task passes its outcome on.
+                if completed.Status = TaskStatus.RanToCompletion then Task.FromResult(result ())
+                else
+                    let target = TaskCompletionSource<'T>()
+                    if completed.IsFaulted then target.SetException(completed.Exception.InnerExceptions) else target.SetCanceled()
+                    target.Task),
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).Unwrap()
+
+    static member private Last<'TTask when 'TTask :> Task>(all: 'TTask[]) : Task<'TTask> =
+        let last = ref Unchecked.defaultof<'TTask>
+        let ends =
+            all |> Array.map (fun task ->
+                (task :> Task).ContinueWith(
+                    Action<Task>(fun _ -> lock last (fun () -> last.Value <- task)),
+                    CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default))
+        let every = Array.append ends (all |> Array.map (fun task -> task :> Task))
+        MutantParallel.Then(Task.WhenAll(every), fun () -> last.Value)
+
+    static member WhenFirst(tasks: seq<Task>) : Task =
+        let all = Seq.toArray tasks
+        if all.Length < 2 then Task.WhenAll(all) else Task.WhenAny(all) :> Task
+
+    static member WhenFirst([<ParamArray>] tasks: Task[]) : Task = MutantParallel.WhenFirst(tasks :> seq<Task>)
+
+    static member WhenFirst<'T>(tasks: seq<Task<'T>>) : Task<'T[]> =
+        let all = Seq.toArray tasks
+        if all.Length < 2 then
+            Task.WhenAll(all)
+        else
+            let any = Task.WhenAny(all)
+            MutantParallel.Then(any, fun () ->
+                let results = Array.zeroCreate<'T> all.Length
+                let first = any.Result
+                if first.Status = TaskStatus.RanToCompletion then
+                    results.[Array.IndexOf(all, first)] <- first.Result
+                results)
+
+    static member WhenFirst<'T>([<ParamArray>] tasks: Task<'T>[]) : Task<'T[]> = MutantParallel.WhenFirst(tasks :> seq<Task<'T>>)
+
+    static member WhenLast(tasks: seq<Task>) : Task<Task> =
+        let all = Seq.toArray tasks
+        if all.Length < 2 then Task.WhenAny(all) else MutantParallel.Last(all)
+
+    static member WhenLast([<ParamArray>] tasks: Task[]) : Task<Task> = MutantParallel.WhenLast(tasks :> seq<Task>)
+
+    static member WhenLast<'T>(tasks: seq<Task<'T>>) : Task<Task<'T>> =
+        let all = Seq.toArray tasks
+        if all.Length < 2 then Task.WhenAny(all) else MutantParallel.Last(all)
+
+    static member WhenLast<'T>([<ParamArray>] tasks: Task<'T>[]) : Task<Task<'T>> = MutantParallel.WhenLast(tasks :> seq<Task<'T>>)
+
+    static member FirstItem<'T>(source: seq<'T>) : seq<'T> = if isNull source then source else Seq.truncate 1 source
+
+    static member OneAtATime(options: ParallelOptions) : ParallelOptions =
+        if isNull options then options
+        else
+            ParallelOptions(MaxDegreeOfParallelism = 1, CancellationToken = options.CancellationToken, TaskScheduler = options.TaskScheduler)
+
+    static member OneAtATimeUntil(cancellationToken: CancellationToken) : ParallelOptions =
+        ParallelOptions(MaxDegreeOfParallelism = 1, CancellationToken = cancellationToken)
+
+    static member IgnoreFailures(loop: Task) : Task =
+        loop.ContinueWith(
+            Func<Task, Task>(fun completed ->
+                if completed.IsFaulted then
+                    completed.Exception |> ignore // seen, so it does not count as unobserved
+                    Task.FromResult(true) :> Task
+                else
+                    completed),
+            CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).Unwrap()
+
+#if NET6_0_OR_GREATER
+    static member FirstItemAsync<'T>(source: System.Collections.Generic.IAsyncEnumerable<'T>) : System.Collections.Generic.IAsyncEnumerable<'T> =
+        if isNull source then source
+        else
+            { new System.Collections.Generic.IAsyncEnumerable<'T> with
+                member _.GetAsyncEnumerator(cancellationToken) =
+                    let items = source.GetAsyncEnumerator(cancellationToken)
+                    let moved = ref false
+                    { new System.Collections.Generic.IAsyncEnumerator<'T> with
+                        member _.Current = items.Current
+                        member _.MoveNextAsync() =
+                            if moved.Value then
+                                ValueTask<bool>(false)
+                            else
+                                moved.Value <- true
+                                items.MoveNextAsync()
+                        member _.DisposeAsync() = items.DisposeAsync() } }
+#endif

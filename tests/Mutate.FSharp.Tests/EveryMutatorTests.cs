@@ -51,6 +51,11 @@ public sealed class EveryMutatorTests : IDisposable
             ("switch.remove-arm", "1 -> return! async { return \"one\" }", "compute: 1"),
             ("async.configure-await-capture", "Task.Delay(1).ConfigureAwait(false)", "threadAfterFreeAwait: same thread"),
             ("async.configure-await-release", "Task.Delay(1).ConfigureAwait(true)", "threadAfterAwait: another thread"),
+            ("async.whenall-to-whenany", "Task.WhenAll(Task.FromResult 1, Task.FromResult 2)", "allResults: 1,0"),
+            ("async.whenall-to-whenany", "Task.WhenAll([ Task.CompletedTask; Task.FromException(FormatException()) ])", "allFail: no failure"),
+            ("async.whenany-to-whenall", "Task.WhenAny [| Task.FromResult 5; Task.FromResult 6 |]", "anyResult: 6"),
+            ("async.whenany-to-whenall", "Task.WhenAny(Task.CompletedTask, Task.FromException(FormatException()))", "anyPlain: FormatException"),
+            ("parallel.ignore-failures", "Parallel.ForEachAsync([ 1 ], CancellationToken.None, fun _ _ -> raise (FormatException()))", "eachFails: no failure"),
             ("with.remove", "{ customer with Age = customer.Age + 1 }", "older: 3"),
             ("store.reducer.ignore-action", "{ model with\n            Count = 0\n            Step = step }", "elmish: 7 1 1"),
             ("store.reducer.drop-update", "step", "elmish: 0 1 1"),
@@ -61,6 +66,16 @@ public sealed class EveryMutatorTests : IDisposable
             ("store.dispatch.twice", "dispatcher.Dispatch(1)", "fluxor: abc 3 4 False"),
             ("store.middleware.allow-action", "action :? string", "fluxor: abc 3 3 True"),
         ];
+        (string MutatorId, string Start, string Expected)[] multiLine =
+        [
+            ("async.whenall-to-whenany", "[ 3; 4 ]\n", "allPiped: 3,0"),
+            ("parallel.first-item-only", "Parallel.ForEach(\n", "eachItem: 2"),
+            ("parallel.one-at-a-time", "Parallel\n", "mostAtOnce: 1"),
+            ("parallel.first-item-only", "Parallel.ForEachAsync(stream ()", "eachOfStream: 1"),
+        ];
+        cases = [.. cases, .. multiLine.Select(c => (c.MutatorId,
+            result.Mutants.First(m => m.MutatorId == c.MutatorId && m.OriginalText.ReplaceLineEndings("\n").StartsWith(c.Start, StringComparison.Ordinal)).OriginalText.ReplaceLineEndings("\n"),
+            c.Expected))];
         await Parallel.ForEachAsync(cases, cancellationToken, async (c, token) =>
         {
             Assert.DoesNotContain(c.Expected + "\n", original, StringComparison.Ordinal);

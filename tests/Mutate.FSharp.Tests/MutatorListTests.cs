@@ -92,6 +92,10 @@ public sealed class MutatorListTests
             checked.remove [checked, default] Checked.int x → int x (and the Checked operators)
             async.configure-await-capture [async, default] ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)
             async.configure-await-release [async, default] ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)
+            async.whenall-to-whenany [async, default] Task.WhenAll() → Task.WhenAny()
+            async.whenany-to-whenall [async, default] Task.WhenAny() → Task.WhenAll()
+            parallel.first-item-only [parallel, default] Parallel.ForEach and Parallel.ForEachAsync handle only the first item
+            parallel.ignore-failures [parallel, default] the exceptions of Parallel.ForEachAsync are lost
             linq.first-to-last [linq, default] List.head, First() → List.last, Last()
             linq.first-to-firstordefault [linq, default] List.head, First() → FirstOrDefault()
             linq.last-to-first [linq, default] List.last, Last() → List.head, First()
@@ -220,6 +224,7 @@ public sealed class MutatorListTests
             culture.invariant-to-current [culture, strong] CultureInfo.InvariantCulture → CultureInfo.CurrentCulture
             culture.current-to-invariant [culture, strong] CultureInfo.CurrentCulture → CultureInfo.InvariantCulture
             culture.remove-provider [culture, strong] drop an IFormatProvider argument: x.ToString(c) → x.ToString()
+            parallel.one-at-a-time [parallel, strong] Parallel.ForEach and Parallel.ForEachAsync run one item at a time
             argument.remove-optional [argument, strong] drop an argument to an optional parameter: M(a, b) → M(a)
             return.default [return, strong] the returned value → the default of its type (0, false, None)
             return.empty-string [return, strong] a returned string → ""

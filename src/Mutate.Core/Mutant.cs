@@ -74,7 +74,8 @@ public sealed class Mutant
 
     /// <summary>
     /// True when only a process that has not run the code yet shows the mutant, though its tests run the code every time: one that keeps a
-    /// static field from being filled when it is first needed. The tests that reach it are run in a fresh host.
+    /// static field from being filled when it is first needed. Also true for one that can leave tasks running after its tests
+    /// (<see cref="LeftoverTasks"/>). The tests that reach it are run in a fresh host.
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool NeedsFreshHost { get; init; }

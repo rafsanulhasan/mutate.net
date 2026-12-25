@@ -118,6 +118,10 @@ internal static class FSharpMutators
         Add("checked.remove", "Checked.int x → int x (and the Checked operators)");
         Add("async.configure-await-capture", "ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)");
         Add("async.configure-await-release", "ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)");
+        Add(LeftoverTasks.WhenAllToWhenAny, "Task.WhenAll() → Task.WhenAny()");
+        Add("async.whenany-to-whenall", "Task.WhenAny() → Task.WhenAll()");
+        Add("parallel.first-item-only", "Parallel.ForEach and Parallel.ForEachAsync handle only the first item");
+        Add("parallel.ignore-failures", "the exceptions of Parallel.ForEachAsync are lost");
 
         foreach (var swap in FSharpSwaps.Functions.Values.SelectMany(s => s).Select(s => (s.Id, s.Description))
             .Concat(FSharpSwaps.Methods.Values.SelectMany(s => s).Select(s => (s.Id, Description: (string?)$"{s.From}() → {s.To}()"))).DistinctBy(s => s.Id))
@@ -151,6 +155,7 @@ internal static class FSharpMutators
         Add("culture.invariant-to-current", "CultureInfo.InvariantCulture → CultureInfo.CurrentCulture", MutatorProfile.Strong);
         Add("culture.current-to-invariant", "CultureInfo.CurrentCulture → CultureInfo.InvariantCulture", MutatorProfile.Strong);
         Add("culture.remove-provider", "drop an IFormatProvider argument: x.ToString(c) → x.ToString()", MutatorProfile.Strong);
+        Add("parallel.one-at-a-time", "Parallel.ForEach and Parallel.ForEachAsync run one item at a time", MutatorProfile.Strong);
         Add("argument.remove-optional", "drop an argument to an optional parameter: M(a, b) → M(a)", MutatorProfile.Strong);
         Add("return.default", "the returned value → the default of its type (0, false, None)", MutatorProfile.Strong);
         Add("return.empty-string", "a returned string → \"\"", MutatorProfile.Strong);

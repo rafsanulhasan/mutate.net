@@ -64,6 +64,7 @@ internal sealed class MutatorCatalog
         new InitializerMutator(),
         new MethodSwapMutator(),
         new AsyncMutator(),
+        new ParallelTaskMutator(),
         new CheckedMutator(),
         new RegexMutator(),
 
