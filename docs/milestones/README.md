@@ -66,6 +66,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Mutants of parallel tasks](../parallel-tasks.md) (C#, F#) | `Task.WhenAll` ↔ `Task.WhenAny`, and `Parallel.ForEach` and `Parallel.ForEachAsync` with the first item only, one at a time or with lost exceptions. | done |
 | [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small NuGet package for test projects, with the `CountingContext` those tests need. | done, but not published yet |
 | [Settings files](../configuration.md) | Settings for each language, in one `mutate.json` or a file for each, in JSON or in TOON for AI agents. | done |
+| [`.runsettings`](../runsettings.md) | C# and F# test projects that depend on the file run as they do in `dotnet test`. Moved here from Preview 9. | done |
 | A place for feedback | Issue forms and [GitHub Discussions](https://github.com/rafsanulhasan/mutate.net/discussions), with a [call for testers](../../README.md#help-test-it) on macOS, on ARM64 and with real projects. | done |
 | Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md#next-to-mutato-a-new-c-and-f-tool). | done |
 
@@ -78,13 +79,12 @@ Status: planned. It proves what is there: no new features, only trust and speed.
 | 1 | Same verdicts after the .NET speed work | Proof that the faster runs of preview 8 judge every mutant as before. |
 | 2 | Bank score against Stryker.NET | An explanation, mutant by mutant, of why the two tools score the Bank sample differently. |
 | 3 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([today's limit](../incremental.md)). Rust verdicts are reused too. |
-| 4 | `.runsettings` | VSTest projects that depend on the file run as they do in `dotnet test`. |
-| 5 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. |
-| 6 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. |
-| 7 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. |
-| 8 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. |
-| 9 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. |
-| 10 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. |
+| 4 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. |
+| 5 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. |
+| 6 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. |
+| 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. |
+| 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. |
+| 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. |
 
 Done when no known wrong verdict is left, and the score formula, the command line and `mutate.json` are frozen.
 

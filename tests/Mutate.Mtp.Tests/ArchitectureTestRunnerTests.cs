@@ -29,7 +29,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
     }
 
     private ArchitectureTestRunner NewRunner(ITestPlatforms platforms, IReadOnlyList<IAssemblyVariants>? variants = null, int concurrency = 1, string? filter = null,
-        RunTimings? timings = null, bool keep = false) =>
+        RunTimings? timings = null, bool keep = false, RunSettings? settings = null) =>
         new(new ArchitectureTestRunnerOptions
         {
             TestApplicationPath = _output.Application,
@@ -39,6 +39,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
             Concurrency = concurrency,
             Fingerprint = t => t.Id == "a" ? "mark" : null,
             TestFilter = filter is null ? null : TestFilter.Parse(filter),
+            RunSettings = settings,
             BaselineTimeout = s_long,
             Timings = timings,
             KeepWorkingDirectory = keep,
@@ -73,6 +74,9 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
     [Fact]
     public async Task Every_architecture_test_covers_every_architecture_mutant()
     {
+        string file = Path.Combine(_output.Output, "shop.runsettings");
+        await File.WriteAllTextAsync(file, "<RunSettings />", Token);
+        RunSettings settings = RunSettings.Load(file);
         var timings = new RunTimings();
         var platforms = new FakePlatforms(
             Rule("b", 1) with { Duration = TimeSpan.FromSeconds(3) },
@@ -80,7 +84,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
             new FakeTest("c", Runs: _ => null) { Discovered = new DiscoveredTest("c", "rule c") },
             new FakeTest("a", Runs: _ => TestOutcome.Skipped) { Discovered = new DiscoveredTest("a", "rule d", FilePath: "Rules.cs") },
             new FakeTest("other"));
-        await using ArchitectureTestRunner runner = NewRunner(platforms, timings: timings);
+        await using ArchitectureTestRunner runner = NewRunner(platforms, timings: timings, settings: settings);
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
 
@@ -90,7 +94,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.Zero], coverage.Tests.Take(2).Select(t => t.Duration));
         Assert.All(coverage.Tests, t => Assert.Equal([1, 2], t.CoveredMutantIds));
         Assert.All(coverage.Tests, t => Assert.False(t.Repeatable));
-        Assert.Equal([null, null, "mark", null], coverage.Tests.Select(t => t.Fingerprint));
+        Assert.Equal([null, null, $"mark|runsettings={settings.Fingerprint}", null], coverage.Tests.Select(t => t.Fingerprint));
         Assert.Equal([null, null, "Rules.cs", null], coverage.Tests.Select(t => t.SourceFile));
         Assert.Empty(coverage.StaticMutantIds);
         FakeHost host = platforms.Hosts.Single();
@@ -380,7 +384,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
 
         public TimeSpan? CpuTime(int processId) => null;
 
-        public Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, CancellationToken cancellationToken)
+        public Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, RunSettings? settings, CancellationToken cancellationToken)
         {
             string sandbox = Path.GetFileName(Path.GetDirectoryName(Path.GetDirectoryName(testApplication)!)!);
             var host = new FakeHost(page, testApplication, 1, tests(sandbox));
@@ -393,7 +397,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
             return Task.FromResult<TestHost>(host);
         }
 
-        public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, System.Collections.Concurrent.ConcurrentDictionary<string, System.Text.Json.JsonElement> testCases, CancellationToken cancellationToken) =>
+        public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, System.Collections.Concurrent.ConcurrentDictionary<string, System.Text.Json.JsonElement> testCases, RunSettings? settings, CancellationToken cancellationToken) =>
             throw new NotSupportedException();
     }
 

@@ -32,6 +32,7 @@ internal sealed partial class CliSandbox : IDisposable
             },
             BuildSolution = (_, _, _, _) => throw new InvalidOperationException("No solution build was expected."),
             BuiltTargetPath = (_, _, _) => throw new InvalidOperationException("No target path was expected."),
+            ProjectRunSettings = (project, _, _) => Task.FromResult(NamedRunSettings.GetValueOrDefault(Path.GetFileNameWithoutExtension(project), ProjectRunSettings.None)),
             CSharp = options =>
             {
                 ModuleOptions.Add(options);
@@ -85,6 +86,9 @@ internal sealed partial class CliSandbox : IDisposable
 
     /// <summary>What building a test project fails with, by its name.</summary>
     public Dictionary<string, string> TestBuildFailures { get; } = [];
+
+    /// <summary>The .runsettings files that test projects name, by the project's name.</summary>
+    public Dictionary<string, ProjectRunSettings> NamedRunSettings { get; } = [];
 
     public List<DotnetModuleOptions> ModuleOptions { get; } = [];
 

@@ -304,6 +304,10 @@
       "description": "C# and F#: run only the tests this selects, in dotnet test --filter syntax (FullyQualifiedName~Orders, Category=Fast, ...) or as a comma-separated list of names with * wildcards.",
       "type": "string"
     },
+    "runSettings": {
+      "description": "C# and F#: a .runsettings file for every test project, relative to this file, or none to ignore the one that a project names itself. Default: the project's own, from RunSettingsFilePath (--runsettings).",
+      "type": "string"
+    },
     "propertySeed": {
       "description": "The seed FsCheck and CsCheck tests generate their inputs from, a whole number (default 0), or random to leave them random (--property-seed).",
       "type": [
@@ -530,6 +534,9 @@
         "testFilter": {
           "$ref": "#/properties/testFilter"
         },
+        "runSettings": {
+          "$ref": "#/properties/runSettings"
+        },
         "propertySeed": {
           "$ref": "#/properties/propertySeed"
         },
@@ -647,6 +654,9 @@
         },
         "testFilter": {
           "$ref": "#/properties/testFilter"
+        },
+        "runSettings": {
+          "$ref": "#/properties/runSettings"
         },
         "propertySeed": {
           "$ref": "#/properties/propertySeed"

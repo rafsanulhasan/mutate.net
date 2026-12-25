@@ -141,7 +141,7 @@ public sealed class VsTestHostTests
             return started;
         }
 
-        await Assert.ThrowsAsync<HostFailedException>(() => VsTestHost.StartAsync(fake.Application, fake.Page, fake.TestCases, Launch, TimeSpan.FromMilliseconds(100), Token));
+        await Assert.ThrowsAsync<HostFailedException>(() => VsTestHost.StartAsync(fake.Application, fake.Page, fake.TestCases, null, Launch, TimeSpan.FromMilliseconds(100), Token));
 
         app.AssertEnded();
     }
@@ -187,12 +187,12 @@ public sealed class VsTestHostTests
         await using var fake = new FakeVsTestHost();
 
         // No testhost.dll there, so dotnet ends at once.
-        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => VsTestHost.StartAsync(fake.Application, fake.Page, fake.TestCases, Token));
+        HostFailedException ex = await Assert.ThrowsAsync<HostFailedException>(() => VsTestHost.StartAsync(fake.Application, fake.Page, fake.TestCases, null, Token));
         Assert.Contains("testhost exited with code", ex.Message, StringComparison.Ordinal);
 
-        await Assert.ThrowsAsync<ArgumentException>(() => VsTestHost.StartAsync("", fake.Page, fake.TestCases, Token));
-        Assert.Equal("page", (await Assert.ThrowsAsync<ArgumentNullException>(() => VsTestHost.StartAsync("a", null!, fake.TestCases, Token))).ParamName);
-        Assert.Equal("testCases", (await Assert.ThrowsAsync<ArgumentNullException>(() => VsTestHost.StartAsync("a", fake.Page, null!, Token))).ParamName);
+        await Assert.ThrowsAsync<ArgumentException>(() => VsTestHost.StartAsync("", fake.Page, fake.TestCases, null, Token));
+        Assert.Equal("page", (await Assert.ThrowsAsync<ArgumentNullException>(() => VsTestHost.StartAsync("a", null!, fake.TestCases, null, Token))).ParamName);
+        Assert.Equal("testCases", (await Assert.ThrowsAsync<ArgumentNullException>(() => VsTestHost.StartAsync("a", fake.Page, null!, null, Token))).ParamName);
     }
 
     [Theory]

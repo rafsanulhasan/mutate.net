@@ -91,6 +91,13 @@ public sealed class TestFilter
         return _root.Evaluate(test);
     }
 
+    /// <summary>The filter that selects what both select.</summary>
+    public TestFilter CombineWith(TestFilter other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return new TestFilter($"({Expression})&({other.Expression})", new And(_root, other._root));
+    }
+
     /// <inheritdoc />
     public override string ToString() => Expression;
 

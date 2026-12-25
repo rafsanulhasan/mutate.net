@@ -126,7 +126,8 @@ public sealed class WasmTestRunner : ITestRunner
                 .. coverage ? (string[])[] : ["--maximum-failed-tests", "1"],
                 .. _options.TestFilter is { } filter ? (string[])["--filter", filter.Expression] : [],
             ],
-            new Dictionary<string, string>
+            // The run's own variables win over those of the .runsettings file.
+            new Dictionary<string, string>(_options.RunSettings?.EnvironmentVariables ?? new Dictionary<string, string>())
             {
                 ["MUTATE_CONTROL_FILE"] = "heap",
                 ["MUTATE_ACTIVE_MUTANT"] = mutantId.ToString(CultureInfo.InvariantCulture),

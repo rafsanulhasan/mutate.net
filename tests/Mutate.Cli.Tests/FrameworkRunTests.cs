@@ -48,6 +48,25 @@ public sealed class FrameworkRunTests : IDisposable
     }
 
     [Fact]
+    public async Task The_run_settings_of_a_project_are_looked_up_for_each_framework()
+    {
+        var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
+        _cli.Host = _cli.Host with
+        {
+            ProjectRunSettings = (_, properties, _) =>
+            {
+                asked.Add(properties["TargetFramework"]);
+                return Task.FromResult(ProjectRunSettings.None);
+            },
+        };
+
+        (int exit, string output, string error) = await RunAsync("--framework", "all");
+
+        Assert.True(exit == CliApp.Success, output + error);
+        Assert.Equal(["net10.0", "net11.0"], asked.Order());
+    }
+
+    [Fact]
     public void The_command_line_wins_over_the_settings()
     {
         var config = new MutateConfig { TargetFrameworks = ["net9.0"] };

@@ -211,6 +211,12 @@ public sealed class MutateConfig
     public string? TestFilter { get; set; }
 
     /// <summary>
+    /// C# and F#: a <c>.runsettings</c> file for every test project, relative to the config file, or <c>none</c> to
+    /// ignore the one that a project names itself. Null: the project's own (<c>--runsettings</c>).
+    /// </summary>
+    public string? RunSettings { get; set; }
+
+    /// <summary>
     /// The seed FsCheck and CsCheck tests generate their inputs from, a whole number (default 0), or <c>random</c> to
     /// leave them random (<c>--property-seed</c>).
     /// </summary>

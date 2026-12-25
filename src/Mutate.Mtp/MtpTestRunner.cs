@@ -49,6 +49,12 @@ public sealed class MtpTestRunnerOptions
     public TestFilter? TestFilter { get; init; }
 
     /// <summary>
+    /// The test project's .runsettings file; null for none. Its filter is not applied by itself: put it in
+    /// <see cref="TestFilter"/> (<see cref="RunSettings.Combine"/>).
+    /// </summary>
+    public RunSettings? RunSettings { get; init; }
+
+    /// <summary>
     /// Tests to leave out as if they were not there: architecture tests, which read the assembly from disk and would judge
     /// the mutated one, with its added types (see <see cref="ArchitectureTestRunner"/>). Null leaves none out.
     /// </summary>
@@ -792,7 +798,7 @@ public sealed class MtpTestRunner : ITestRunner
         {
             try
             {
-                TestHost host = await _platforms.StartMtpAsync(application, page, cancellationToken).ConfigureAwait(false);
+                TestHost host = await _platforms.StartMtpAsync(application, page, _options.RunSettings, cancellationToken).ConfigureAwait(false);
                 _mtpStarted = true;
                 return host;
             }
@@ -805,7 +811,7 @@ public sealed class MtpTestRunner : ITestRunner
             }
         }
 
-        return await _platforms.StartVsTestAsync(application, page, _vsTestCases, cancellationToken).ConfigureAwait(false);
+        return await _platforms.StartVsTestAsync(application, page, _vsTestCases, _options.RunSettings, cancellationToken).ConfigureAwait(false);
     }
 
     private string PrepareSandbox()
@@ -844,6 +850,7 @@ public sealed class MtpTestRunner : ITestRunner
                 _options.PlaywrightTimeoutSet?.Invoke(result);
             }
 
+            _inputs += _options.RunSettings is { } settings ? $"|runsettings={settings.Fingerprint}" : "";
             _vsTest = _platforms.IsVsTestProject(_sandboxApplication);
             if (!_vsTest && XunitClassSelection.Enable(Path.GetDirectoryName(_sandboxApplication)!))
             {
