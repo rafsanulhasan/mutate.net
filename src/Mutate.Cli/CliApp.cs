@@ -496,7 +496,7 @@ public static class CliApp
             Output = ".mutate",
             Mutate = project is not null && InstalledComponents.ForProject(project) is not ("csharp" or "fsharp") ? []
                 : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"]
-                : project is not null && HasRazorFiles(project) ? ["**/*.cs", "**/*.razor"] : ["**/*.cs"],
+                : ["**/*.cs", .. project is null ? [] : RazorExtensions(project).Select(e => "**/*" + e)],
             Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
         };
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
@@ -1264,10 +1264,17 @@ public static class CliApp
         return run.ScoreExitCode(report, thresholds, error);
     }
 
-    /// <summary>True when the project's folder holds Blazor components, whose files a <c>**/*.cs</c> glob would leave out.</summary>
-    internal static bool HasRazorFiles(string project) =>
+    private static readonly string[] s_razorExtensions = [".razor", ".cshtml"];
+
+    /// <summary>
+    /// <c>.razor</c> and <c>.cshtml</c>, those the project's folder has files of: Blazor components, Razor Pages and MVC views,
+    /// which a <c>**/*.cs</c> glob would leave out.
+    /// </summary>
+    internal static string[] RazorExtensions(string project) =>
         Path.GetDirectoryName(Path.GetFullPath(project)) is { } directory
-        && Directory.EnumerateFiles(directory, "*.razor", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Any();
+            ? [.. s_razorExtensions.Where(extension =>
+                Directory.EnumerateFiles(directory, "*" + extension, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Any())]
+            : [];
 
     /// <summary>How many times <c>--confirm-kills</c> runs the killing tests on the original code unless told otherwise.</summary>
     internal const int DefaultConfirmRuns = 2;

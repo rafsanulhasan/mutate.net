@@ -5,7 +5,7 @@ language but assembly; each language's own section lists what it has on top. A c
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
-| C# | 367 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
+| C# | 381 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
 | F# | 223 | 22 | [F#](#f) |
 | JavaScript and TypeScript | 72 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
 | Rust | 58 | 22 | [Rust](#rust) |
@@ -21,8 +21,9 @@ language but assembly; each language's own section lists what it has on top. A c
 
 - `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
-- C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
-  17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
+- C#'s 381 are 274 for any project, 37 for compiled code (`il.*`), and five sets that wait for what they are made for:
+  17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 14 for Razor Pages and MVC views (`razorpages.*`,
+  [razor-pages.md](razor-pages.md)), 17 for FsCheck and CsCheck tests (`property.*`,
   [property-testing.md](property-testing.md)), 13 for architecture tests (`arch.*`,
   [architecture-tests.md](architecture-tests.md)) and 9 for Playwright tests (`playwright.page.*` and `playwright.server.*`,
   [playwright.md](playwright.md)).
@@ -511,6 +512,7 @@ alone is in [fsharp.md](fsharp.md).
 | `constant.zero-to-one`, `constant.to-zero` | F# has the same changes as `number.zero-to-one` and `number.to-zero`, in the default profile. |
 | `il.*` | `--il` reads C# projects only. |
 | `blazor.*` | Razor components (`.razor` files) are C#. |
+| `razorpages.*` | Razor Pages and views (`.cshtml` files) are C#. |
 | `arch.*` | Finding the source of a type uses Roslyn, which reads C# only. In a run over an F# project architecture tests are left out. |
 | `playwright.*` | Razor components, ASP.NET Core endpoints and Playwright calls are read from C# syntax. The shorter wait of `--playwright-timeout-ms` works for Playwright tests of an F# project too. |
 | `property.*` | Written for C# syntax. FsCheck tests of an F# project run, with the ordinary F# mutators. |

@@ -109,7 +109,8 @@ The tests are few on purpose: the survivors show what such a report tells you. A
 
 ## Limits
 
-- **`.cshtml` files are not mutated**, so Razor Pages and MVC views get the `playwright.server.*` mutants of their C# only.
+- The `playwright.page.*` mutators are for `.razor` files. Razor Pages and MVC views (`.cshtml`) get the `razorpages.*` mutators
+  ([razor-pages.md](razor-pages.md)) and the `playwright.server.*` mutants of their C#.
 - `TypedResults` are left alone, because their type is part of the endpoint's signature. So is `[Authorize]`: an attribute
   cannot be switched at run time.
 - Elements with `@attributes` get no `hide-element`, `disable-control` or `lose-role` mutants.

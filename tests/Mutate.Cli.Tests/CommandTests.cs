@@ -148,6 +148,7 @@ public sealed class CommandTests : IDisposable
     [Theory]
     [InlineData("Shop.csproj", null, """["**/*.cs"]""")]
     [InlineData("Shop.csproj", "Pages/Index.razor", """["**/*.cs","**/*.razor"]""")]
+    [InlineData("Shop.csproj", "Pages/Index.cshtml", """["**/*.cs","**/*.cshtml"]""")]
     [InlineData("Shop.fsproj", null, """["**/*.fs"]""")]
     [InlineData("package.json", null, "[]")]
     [InlineData("Cargo.toml", null, "[]")]

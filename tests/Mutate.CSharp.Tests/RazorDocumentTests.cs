@@ -146,6 +146,10 @@ public sealed class RazorDocumentTests
     [InlineData("#line 1 \"C:\\app\\_imports.razor\"\nclass C;", "T_razor.g.cs", null)]
     [InlineData("#line 1 \"T.cshtml\"\nclass C;", "T_razor.g.cs", null)]
     [InlineData("#line 1 \"/app/My_Imports.razor\"\nclass C;", "T_razor.g.cs", "/app/My_Imports.razor")]
+    [InlineData("#line 1 \"/app/T.cshtml\"\nclass C;", "T_cshtml.g.cs", "/app/T.cshtml")]
+    [InlineData("#line 1 \"/app/T.razor\"\nclass C;", "T_cshtml.g.cs", null)]
+    [InlineData("#line 1 \"/app/_ViewImports.cshtml\"\nclass C;", "T_cshtml.g.cs", null)]
+    [InlineData("#line 1 \"/app/_ViewStart.cshtml\"\nclass C;", "T_cshtml.g.cs", "/app/_ViewStart.cshtml")]
     [InlineData("class C;", "T_razor.g.cs", null)]
     [InlineData("#line 1 \"/app/T.razor\"\nclass C;", "T.cs", null)]
     public void The_razor_file_is_the_first_one_named_that_is_not_the_imports(string code, string path, string? expected) =>

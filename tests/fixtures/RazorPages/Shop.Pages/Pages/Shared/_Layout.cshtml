@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><title>@ViewData["Title"] - Shop</title></head>
+<body>
+    <nav><a class="home" asp-page="/Index">Products</a></nav>
+    <main>@RenderBody()</main>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

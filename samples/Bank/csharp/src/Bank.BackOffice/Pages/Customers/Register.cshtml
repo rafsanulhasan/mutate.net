@@ -1,0 +1,21 @@
+@page "/backoffice/customers/register"
+@model Bank.BackOffice.Pages.Customers.RegisterModel
+@{
+    ViewData["Title"] = "Register a customer";
+}
+<h1>Register a customer</h1>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" role="alert"></div>
+    <label asp-for="Input.Name"></label>
+    <input asp-for="Input.Name" />
+    <span asp-validation-for="Input.Name"></span>
+    <label asp-for="Input.DateOfBirth"></label>
+    <input asp-for="Input.DateOfBirth" />
+    <label asp-for="Input.Country"></label>
+    <input asp-for="Input.Country" placeholder="NL" />
+    <label asp-for="Input.Segment"></label>
+    <select asp-for="Input.Segment" asp-items="Html.GetEnumSelectList<Segment>()"></select>
+    <label asp-for="Input.MonthlyIncome"></label>
+    <input asp-for="Input.MonthlyIncome" />
+    <button>Register</button>
+</form>

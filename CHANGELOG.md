@@ -34,6 +34,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   only a browser or an HTTP client notices (hidden elements, disabled controls, lost roles, labels, links, failed answers, hidden
   errors, redirects, authorization); six change page objects and other code that uses Playwright. See
   [docs/playwright.md](docs/playwright.md).
+- **Razor Pages and MVC views**: `.cshtml` files are mutated, their C# and their markup, and reported at their place in the file. 14
+  `razorpages.*` mutators (11 by default) for output, partial views, sections, attributes, tag helpers and what a page handler answers. See
+  [docs/razor-pages.md](docs/razor-pages.md). `init` writes `**/*.cshtml` for a project with such files.
 - `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
@@ -52,7 +55,7 @@ its own notes in [docs/release-notes](docs/release-notes).
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
   caller. No dependencies, for any test framework. Not published yet.
-- Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
+- Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`; `Bank.BackOffice`, the Bank's back office with Razor Pages.
 
 ### Changed
 
@@ -72,6 +75,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- Blazor projects whose `.razor` files all lie in folders (as in the .NET templates) lost their components in every run after the first, so
+  tests failed without a mutant.
 - C# and F#: a mutant that keeps a static field or module value from being filled when it is first needed (`s_table ??= Load();` or
   `if isNull table then table <- load ()` removed) could survive or be killed depending on what ran before it in the same test process. It now
   gets a new process.
