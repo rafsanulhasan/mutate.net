@@ -13,6 +13,7 @@ use tree_sitter::{Node, Parser};
 use crate::language::Language;
 use crate::mutators::{self as m};
 use crate::project::Names;
+use crate::reactive;
 
 /// How a site holds its mutants in the instrumented code. `on(1)` stands for the language's switch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -89,6 +90,7 @@ pub fn analyze(
         in_function: false,
         is_static: false,
         names,
+        reactive: reactive::used(language, source),
     };
     walker.visit(tree.root_node());
     let Walker { mut sites, mut mutations, .. } = walker;
@@ -140,6 +142,8 @@ struct Walker<'a> {
     in_function: bool,
     is_static: bool,
     names: &'a Names,
+    /// True when the file uses a library of reactive streams.
+    reactive: bool,
 }
 
 impl<'a> Walker<'a> {
@@ -288,6 +292,11 @@ impl<'a> Walker<'a> {
             "cast_expression" => self.cast(node),
             "method_invocation" | "call_expression" | "function_call_expression" => {
                 self.call(node);
+                self.reactive(node);
+                self.visit_children(node);
+            }
+            "member_call_expression" | "nullsafe_member_call_expression" => {
+                self.reactive(node);
                 self.visit_children(node);
             }
             _ => self.visit_children(node),
@@ -929,6 +938,87 @@ impl<'a> Walker<'a> {
         }
     }
 
+    /// Operators of RxJava, Reactor and RxPHP, `subscribe` with handlers for errors and the end, and `onError(e)`.
+    fn reactive(&mut self, node: Node<'a>) {
+        let (Some(object), Some(name), Some(arguments)) =
+            (node.child_by_field_name("object"), node.child_by_field_name("name"), node.child_by_field_name("arguments"))
+        else {
+            return;
+        };
+        if !self.reactive || object.kind() == "super" {
+            return;
+        }
+
+        let java = self.language == Language::Java;
+        let method = self.text(name);
+        let items = self.children(arguments);
+        let is_function = |a: &Node| !java || matches!(a.kind(), "lambda_expression" | "method_reference");
+        let last_is_function = items.last().is_some_and(is_function);
+        let start = &self.source[node.start_byte()..name.start_byte()];
+
+        let fits = match method {
+            // Without a function at the end, Reactor's zip makes tuples, which combineLatest does not.
+            "zip" | "combineLatest" => items.len() >= 2 && last_is_function,
+            // Reactor's sample(Duration) has no debounce beside it.
+            "sample" | "throttleFirst" | "throttleLast" | "throttleLatest" => items.len() >= 2,
+            _ => true,
+        };
+        for (id, to) in reactive::swaps(self.language, method).filter(|_| fits) {
+            let code = match method {
+                "replay" | "cache" | "shareReplay" => format!("{start}{to}()"),
+                _ => self.swap(node, name, to),
+            };
+            self.stream_mutant(id, node, code, false);
+        }
+
+        let is_type = java && object.kind() == "identifier" && self.text(object).starts_with(char::is_uppercase);
+        if !is_type && let Some(id) = reactive::removal(self.language, method) {
+            self.stream_mutant(id, node, self.text(object).to_string(), true);
+        }
+
+        match (method, items.as_slice()) {
+            ("subscribe", [.., before, last]) if last_is_function => {
+                let without_last = format!("{})", &self.source[node.start_byte()..before.end_byte()]);
+                if items.len() == 2 {
+                    self.stream_mutant(reactive::DROP_ERROR_HANDLER, node, without_last, false);
+                } else if items.len() == 3 {
+                    // RxJava takes no null here.
+                    if !java {
+                        self.stream_mutant(reactive::DROP_ERROR_HANDLER, node, self.swap(node, *before, "null"), false);
+                    }
+
+                    self.stream_mutant(reactive::DROP_COMPLETED_HANDLER, node, without_last, false);
+                }
+            }
+            ("onError" | "tryEmitError" | "error", [_]) => {
+                let to = match method {
+                    "onError" if java => "onComplete",
+                    "onError" => "onCompleted",
+                    "tryEmitError" => "tryEmitComplete",
+                    // Reactor's sink.error(e); log.error(e) is something else.
+                    _ if java && self.text(object).to_ascii_lowercase().ends_with("sink") => "complete",
+                    _ => return,
+                };
+                self.stream_mutant(reactive::ERROR_TO_COMPLETED, node, format!("{start}{to}()"), false);
+            }
+            _ => {}
+        }
+    }
+
+    /// Adds a mutant of a call. Java takes no `?:` as a statement, nor for a method without a value.
+    fn stream_mutant(&mut self, id: &'static str, node: Node<'a>, code: String, is_removal: bool) {
+        let parent = node.parent().filter(|_| self.language == Language::Java);
+        match parent.map(|p| (p, p.kind())) {
+            Some((statement, "expression_statement")) => {
+                if !is_removal && !statement.parent().is_some_and(|p| p.kind() == "switch_rule") {
+                    self.add(id, SiteKind::Stmt, statement, node, format!("{code};"), code);
+                }
+            }
+            Some((_, "lambda_expression" | "switch_rule")) if id == reactive::ERROR_TO_COMPLETED => {}
+            _ => self.expr(id, node, code),
+        }
+    }
+
     /// Java: the arithmetic of BigDecimal and BigInteger, which is in methods. Without types, `add` can also be that of a
     /// collection, whose result is a boolean nobody reads or a condition.
     fn decimal(&mut self, node: Node<'a>) {
@@ -1247,6 +1337,58 @@ mod tests {
     #[test]
     fn a_comment_switches_a_line_off() {
         assert!(java("int x = a + b; // mutate.net ignore").is_empty());
+    }
+
+    #[test]
+    fn java_streams_have_mutants_in_files_that_import_them() {
+        let rx = |import: &str, body: &str| -> Vec<String> {
+            let source = format!("import {import};\nclass A {{ {body} }}");
+            mutants(Language::Java, &source).into_iter().filter(|m| m.starts_with("rx.")).collect()
+        };
+        let reactor = "reactor.core.publisher.Flux";
+        assert_eq!(
+            rx(reactor, "Flux<Integer> f(Flux<Integer> a) { return a.take(2); }"),
+            ["rx.take-to-skip: a.take(2) -> a.skip(2)", "rx.remove-take: a.take(2) -> a"]
+        );
+        assert_eq!(rx("java.util.stream.Stream", "Stream<Integer> f(Stream<Integer> a) { return a.filter(x -> x > 1); }"), [""; 0]);
+        assert_eq!(rx(reactor, "Flux<T> f() { return Flux.zip(a, b); }"), [""; 0]);
+        assert_eq!(rx(reactor, "Flux<T> f() { return a.sample(PERIOD); }"), ["rx.remove-throttle: a.sample(PERIOD) -> a"]);
+        assert_eq!(
+            rx(
+                "io.reactivex.rxjava3.core.Flowable",
+                "void f() { a.subscribe(x -> g(x), e -> h(e)); a.subscribe(this::g, this::h, () -> i()); }"
+            ),
+            [
+                "rx.drop-error-handler: a.subscribe(x -> g(x), e -> h(e)) -> a.subscribe(x -> g(x))",
+                "rx.drop-completed-handler: a.subscribe(this::g, this::h, () -> i()) -> a.subscribe(this::g, this::h)"
+            ]
+        );
+        assert_eq!(
+            rx(reactor, "void f() { sink.error(e); log.error(e); a.onError(e); g(x -> sink.error(x)); }"),
+            ["rx.error-to-completed: sink.error(e) -> sink.complete()", "rx.error-to-completed: a.onError(e) -> a.onComplete()"]
+        );
+    }
+
+    #[test]
+    fn php_streams_have_mutants_in_files_that_use_them() {
+        let rx = |source: &str| -> Vec<String> { mutants(Language::Php, source).into_iter().filter(|m| m.starts_with("rx.")).collect() };
+        assert_eq!(
+            rx("<?php use Rx\\Observable; function f($a) { return $a->shareReplay(1)->concat($b); }"),
+            [
+                "rx.concat-to-merge: $a->shareReplay(1)->concat($b) -> $a->shareReplay(1)->merge($b)",
+                "rx.replay-to-publish: $a->shareReplay(1) -> $a->share()",
+                "rx.remove-share: $a->shareReplay(1) -> $a"
+            ]
+        );
+        assert_eq!(
+            rx("<?php use Rx\\Observable; function f($a) { $a->subscribe($n, $e, $c); $a->onError($x); }"),
+            [
+                "rx.drop-error-handler: $a->subscribe($n, $e, $c) -> $a->subscribe($n, null, $c)",
+                "rx.drop-completed-handler: $a->subscribe($n, $e, $c) -> $a->subscribe($n, $e)",
+                "rx.error-to-completed: $a->onError($x) -> $a->onCompleted()"
+            ]
+        );
+        assert_eq!(rx("<?php function f($a) { return $a->filter($p); }"), [""; 0]);
     }
 
     #[test]
