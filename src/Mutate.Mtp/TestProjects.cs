@@ -69,18 +69,19 @@ public static class TestProjects
         string? framework = TargetFrameworks.MayBeSeveral(testProjectPath)
             ? await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken).ConfigureAwait(false)
             : null;
-        // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path.
-        var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath" };
-        if (framework is not null)
+        (int exitCode, string output) = await BuildForAsync(framework).ConfigureAwait(false);
+        string? targetPath = TargetPath(output);
+        if (exitCode == 0 && targetPath is null && framework is null)
         {
-            // Not as a property: that would also reach the restore of the projects it references.
-            args.AddRange(["-f", framework]);
+            // Another imported file names several frameworks, and a project with several has no single output.
+            framework = await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken).ConfigureAwait(false);
+            if (framework is not null)
+            {
+                (exitCode, output) = await BuildForAsync(framework).ConfigureAwait(false);
+                targetPath = TargetPath(output);
+            }
         }
 
-        args.AddRange(PropertyArguments(properties, withFramework: false));
-        (int exitCode, string output) = await RunAsync(dotnet, args, log, cancellationToken).ConfigureAwait(false);
-
-        string? targetPath = TargetPath(output);
         if (exitCode != 0 || targetPath is null || !File.Exists(targetPath))
         {
             throw new InvalidOperationException($"Building {Path.GetFileName(testProjectPath)} failed (exit code {exitCode}):{Environment.NewLine}{output.Trim()}{Hint(output)}");
@@ -96,6 +97,18 @@ public static class TestProjects
         }
 
         return targetPath;
+
+        // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path. The framework is
+        // not passed as a property, which would also reach the restore of the projects it references.
+        Task<(int ExitCode, string Output)> BuildForAsync(string? chosen) => RunAsync(
+            dotnet,
+            [
+                "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath",
+                .. chosen is null ? (string[])[] : ["-f", chosen],
+                .. PropertyArguments(properties, withFramework: false),
+            ],
+            log,
+            cancellationToken);
     }
 
     /// <summary>The framework to build a test project for, or null when it has only one.</summary>

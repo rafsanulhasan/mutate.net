@@ -121,7 +121,6 @@ public sealed class WasmTestRunner : ITestRunner
         string outcomePath = Path.Combine(_options.WorkingDirectory, name + ".outcome.json");
         var request = new WasmRequest(
             WasmTestApplication.DotnetScript(_options.TestApplicationPath),
-            outcomePath,
             [
                 .. s_quiet,
                 .. coverage ? (string[])[] : ["--maximum-failed-tests", "1"],
@@ -138,7 +137,7 @@ public sealed class WasmTestRunner : ITestRunner
             },
             new[] { _options.MutatedAssemblyPath }.OfType<string>().Concat(_options.MutatedAssemblyPaths).ToDictionary(p => Path.GetFileName(p), Path.GetFullPath, StringComparer.Ordinal));
         await File.WriteAllTextAsync(requestPath, JsonSerializer.Serialize(request, WasmJsonContext.Default.WasmRequest), cancellationToken).ConfigureAwait(false);
-        ProcessResult process = await ProcessRunner.RunAsync(_node, [_script, requestPath], _options.WorkingDirectory, null, timeout, cancellationToken).ConfigureAwait(false);
+        ProcessResult process = await ProcessRunner.RunAsync(_node, [_script, requestPath, outcomePath], _options.WorkingDirectory, null, timeout, cancellationToken).ConfigureAwait(false);
         WasmOutcome? outcome = null;
         if (!process.TimedOut && File.Exists(outcomePath))
         {
@@ -160,7 +159,7 @@ public sealed class WasmTestRunner : ITestRunner
 }
 
 /// <summary>What run-tests.mjs is asked to do.</summary>
-internal sealed record WasmRequest(string Dotnet, string Outcome, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, IReadOnlyDictionary<string, string> Assemblies);
+internal sealed record WasmRequest(string Dotnet, IReadOnlyList<string> Arguments, IReadOnlyDictionary<string, string> Environment, IReadOnlyDictionary<string, string> Assemblies);
 
 /// <summary>What run-tests.mjs answers.</summary>
 /// <param name="ExitCode">The program's exit code; null when it did not get that far.</param>
