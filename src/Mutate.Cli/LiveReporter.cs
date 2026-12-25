@@ -107,6 +107,10 @@ internal sealed class LiveReporter : IAsyncDisposable
     private readonly SemaphoreSlim _news = new(1, 1);
     private readonly Task _loop;
     private IReadOnlyList<Mutant> _mutants = [];
+    private IReadOnlyList<Mutant> _earlier = [];
+    private int _earlierDone;
+    private int _earlierToTest;
+    private int _idOffset;
     private string _phase = "starting";
     private int _done;
     private int _toTest;
@@ -142,10 +146,25 @@ internal sealed class LiveReporter : IAsyncDisposable
     {
         lock (_lock)
         {
-            _mutants = mutants;
+            _mutants = [.. _earlier, .. mutants];
         }
 
         Wake();
+    }
+
+    /// <summary>
+    /// The run goes on with projects that are tested on their own and number their mutants from 1 again: what follows adds to
+    /// what was, and its ids move up by <paramref name="idOffset"/>.
+    /// </summary>
+    public void NextPart(int idOffset)
+    {
+        lock (_lock)
+        {
+            _earlier = _mutants;
+            _earlierDone = _done;
+            _earlierToTest = _toTest;
+            _idOffset = idOffset;
+        }
     }
 
     /// <summary>Takes the scheduler's progress.</summary>
@@ -153,11 +172,11 @@ internal sealed class LiveReporter : IAsyncDisposable
     {
         lock (_lock)
         {
-            _done = Math.Max(_done, progress.Done);
-            _toTest = progress.Total;
+            _done = Math.Max(_done, _earlierDone + progress.Done);
+            _toTest = _earlierToTest + progress.Total;
             if (progress.Last is { } m)
             {
-                _results.Enqueue(new LiveResult(m.Id, m.FilePath, m.Location.StartLine, m.MutatorId, Shorten(m.Description), m.Status.ToString(), m.KillingTest is { } test ? Shorten(test) : null));
+                _results.Enqueue(new LiveResult(_idOffset + m.Id, m.FilePath, m.Location.StartLine, m.MutatorId, Shorten(m.Description), m.Status.ToString(), m.KillingTest is { } test ? Shorten(test) : null));
             }
         }
 

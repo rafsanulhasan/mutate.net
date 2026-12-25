@@ -20,6 +20,13 @@ public sealed class MutateConfig
     public string? Project { get; set; }
 
     /// <summary>
+    /// Several projects to mutate in one run with one report, relative to the config file: project files of any language,
+    /// folders with one, or globs (<c>src/**/*.csproj</c>); a leading <c>!</c> excludes. A test project stands for the
+    /// projects it references. With <see cref="Solution"/>, the C# and F# projects of it to mutate.
+    /// </summary>
+    public List<string> Projects { get; set; } = [];
+
+    /// <summary>
     /// Compiled WebAssembly modules to mutate instead of the project's sources, relative to the config file. A glob
     /// (<c>target/wasm32-wasip1/**/*.wasm</c>) takes the newest build of each module.
     /// </summary>
@@ -38,14 +45,14 @@ public sealed class MutateConfig
     public List<string> LlvmProgram { get; set; } = [];
 
     /// <summary>
-    /// A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and
-    /// write one report. Takes the place of <see cref="Project"/>.
+    /// A .sln or .slnx, relative to the config file: mutate every C# and F# project in it that is not a test
+    /// project, and write one report. Takes the place of <see cref="Project"/>.
     /// </summary>
     public string? Solution { get; set; }
 
     /// <summary>
-    /// For a solution run: globs of the projects to mutate, matched against the project's path relative to the
-    /// solution's folder or its name; a leading <c>!</c> excludes. Empty: every C# project that is not a test project.
+    /// For a run over a solution or several projects: globs of the projects to mutate, matched against the project's path relative to the
+    /// solution's folder (without one, the config's) or its name; a leading <c>!</c> excludes. Empty: every one that is not a test project.
     /// </summary>
     public List<string> ProjectFilter { get; set; } = [];
 
@@ -79,7 +86,10 @@ public sealed class MutateConfig
     /// <summary>C#: equivalent-mutant filter ids (or <c>equivalent.*</c>) to turn off.</summary>
     public List<string> DisableEquivalentFilters { get; set; } = [];
 
-    /// <summary>Test projects to run, relative to the config file. Empty: the projects that reference the project.</summary>
+    /// <summary>
+    /// For C# and F#: test projects to run, relative to the config file: project files, folders with one, or globs; a leading
+    /// <c>!</c> excludes. Each runs for the projects it references. Empty: the test projects that reference the project.
+    /// </summary>
     public List<string> TestProjects { get; set; } = [];
 
     /// <summary>
@@ -241,6 +251,9 @@ public sealed class MutateConfig
 
     /// <summary>MSBuild global properties for loading the project (Configuration, TargetFramework, ...).</summary>
     public Dictionary<string, string> MSBuildProperties { get; set; } = [];
+
+    /// <summary>A copy, whose lists and sections are the same objects.</summary>
+    internal MutateConfig Copy() => (MutateConfig)MemberwiseClone();
 
     /// <summary>Reads a config file.</summary>
     public static async Task<MutateConfig> ReadAsync(string path, CancellationToken cancellationToken)

@@ -167,7 +167,7 @@ public sealed class CommandTests : IDisposable
             {
               "$schema": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
               "project": "{{project}}",
-              "wasm": [], "native": [], "llvmProgram": [], "projectFilter": [], "output": ".mutate", "mutate": {{mutate}},
+              "projects": [], "wasm": [], "native": [], "llvmProgram": [], "projectFilter": [], "output": ".mutate", "mutate": {{mutate}},
               "excludeMutators": [], "includeMutators": [], "disableEquivalentFilters": [], "testProjects": [], "testFiles": [], "testNodeArgs": [],
               "thresholds": { "high": 80, "low": 60, "break": 0 },
               "reporters": [], "msBuildProperties": {}

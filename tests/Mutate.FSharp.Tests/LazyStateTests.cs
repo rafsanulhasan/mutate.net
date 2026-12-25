@@ -37,6 +37,8 @@ public sealed class LazyStateTests
     [InlineData("if isNull table then ready <- (a > 3)", "a > 3", false)]
     [InlineData("if isNull table then table <- load ()\n    printfn \"%d\" (a + 1)", "a + 1", false)]
     [InlineData("let mutable own : string = null\n    if a > 1 || isNull own then own <- load ()", "a > 1", false)]
+    // A method of a referenced assembly has no place in the source.
+    [InlineData("if System.Char.IsDigit 'a' && a > 3 then table <- load ()", "a > 3", false)]
     // A function that is only passed on.
     [InlineData("List.iter (fun x -> if x > a && isNull table then table <- load ()) [ 1 ]", "List.iter (fun x -> if x > a && isNull table then table <- load ()) [ 1 ]", false)]
     public void A_mutant_that_keeps_a_module_value_from_being_filled_needs_a_fresh_host(string body, string original, bool fresh) =>

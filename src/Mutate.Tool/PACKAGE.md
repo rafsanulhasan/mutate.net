@@ -41,7 +41,8 @@ dotnet mutate                                   # test project folder: mutates t
 dotnet mutate --project src/MyLib/MyLib.csproj  # or name the project; its test projects are found
 dotnet mutate --since main                      # only mutants in files changed since main
 dotnet mutate --incremental                     # reuse verdicts from mutate-incremental.json (commit or CI-cache it)
-dotnet mutate --solution app.slnx               # every C# project of a solution, one report
+dotnet mutate --solution app.slnx               # every C# and F# project of a solution, one report
+dotnet mutate --project src/A --project src/B   # several projects (globs too); also -t for several test projects
 dotnet mutate --test-filter "Category!=Slow"    # run only some tests (dotnet test --filter syntax)
 dotnet mutate --break-at 70                     # exit with code 3 when the score is below 70
 dotnet mutate --project web/package.json        # JavaScript/TypeScript, any StrykerJS test runner
@@ -97,8 +98,10 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
 - **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
   limits a run to what a branch changed; `--incremental` keeps the verdicts in a portable
   `mutate-incremental.json` that CI and fresh clones reuse (`--force` retests everything).
-- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every C# project of a solution with
+- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every C# and F# project of a solution with
   one build and one shared pool of test hosts, and writes one report.
+- **Several projects and test projects:** `--project` and `--test-project` can be repeated and take globs, in any mix of languages. One
+  test project can test several assemblies, and several can test one.
 - **Choose the tests:** `--test-filter` takes `dotnet test --filter` syntax (`FullyQualifiedName~Orders`,
   `Category=Fast`, ...) and means the same for xUnit, MSTest, NUnit and TUnit. Large suites run their coverage
   pass in batches, with progress.

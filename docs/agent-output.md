@@ -34,7 +34,8 @@ an unknown option, and a full disk end the run without it. The default, `text`, 
 | --- | --- |
 | `exitCode`, `result` | The process exit code and its name: `passed`, `failed`, `usage-error`, `score-below-break`, `incomplete`, `survivors`. |
 | `complete`, `incompleteReasons` | False, with the reasons, when the run stopped before testing every mutant. |
-| `kind`, `target` | `project` or `solution`, and its file. |
+| `kind`, `target` | `project` or `solution`, and its file. A run over a list of projects has the kind `projects` and no `target`. |
+| `targets` | The project files of a run over several projects; for a solution run, only those named next to it. |
 | `score`, `coveredScore` | Percentages rounded to two decimals; null when no mutant was tested (`--no-test`). |
 | `thresholds` | High, low and break, the score's level (`good`, `warning`, `danger`) and whether it passed break. |
 | `counts` | Mutants per outcome. `total` is their sum. |

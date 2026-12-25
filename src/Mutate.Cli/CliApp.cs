@@ -150,7 +150,7 @@ public static class CliApp
                                         Credentials: ANTHROPIC_API_KEY, or 'ant auth login'.
 
         Options for init:
-          -p, --project <path>          The project to name in the file (default: the one in the file's folder).
+          -p, --project <path>          The project to name in the file (default: the one in the file's folder). Repeatable.
           -c, --config <file>           Where to write (default: {MutateConfig.FileName} here).
               --force                   Overwrite an existing file.
 
@@ -168,7 +168,10 @@ public static class CliApp
           -p, --project <path>          The project file to mutate, or a folder with one: .csproj, .fsproj, pom.xml,
                                         build.gradle, build.gradle.kts, composer.json, package.json, Cargo.toml, go.mod,
                                         pyproject.toml or CMakeLists.txt (default: the current folder's, in that order;
-                                        a .sln or .slnx runs the whole solution).
+                                        a .sln or .slnx runs the whole solution). Repeatable, and takes globs:
+                                        --project "src/**/*.csproj" --project web/package.json; prefix with ! to
+                                        exclude. Several projects, of any languages, run together and get one
+                                        report. A test project stands for the projects it references.
               --wasm <file>             Mutate this compiled WebAssembly module (.wasm, built with debug information)
                                         instead of sources, and run the tests in it: a WASI program of Rust tests, or
                                         any that exits with 0 when it passes. --project names the folder with the
@@ -183,11 +186,12 @@ public static class CliApp
                                         "cargo test --no-run". See docs/llvm.md.
               --llvm-program <glob>     With --llvm: the built programs that run the tests, relative to the project
                                         (default: the Rust and GoogleTest ones, or the only program). Repeatable.
-              --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
+              --solution <path>         A .sln or .slnx: mutate every C# and F# project in it that is not a test project,
                                         run each one's test projects and write one report (default: the current
-                                        folder's only solution when it has no single project).
-              --project-filter <glob>   With --solution: projects to mutate, by path relative to the solution or
-                                        by name; prefix with ! to exclude. Repeatable.
+                                        folder's only solution when it has no single project). With --project,
+                                        only those C# and F# projects of it.
+              --project-filter <glob>   With --solution or several projects: which to mutate, by path relative to
+                                        the solution or by name; prefix with ! to exclude. Repeatable.
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
@@ -220,7 +224,9 @@ public static class CliApp
                                         {StrykerConfig.FileName}, converted on the fly. A Stryker config's paths are
                                         read from the current folder, as Stryker.NET reads them.
               --no-cache                Load the project through MSBuild even when cached compiler inputs are valid.
-          -t, --test-project <path>     A test project to run (default: test projects that reference the project). Repeatable.
+          -t, --test-project <path>     A test project to run (default: test projects that reference the project).
+                                        Repeatable, and takes globs: --test-project "tests/**/*.csproj". Each runs
+                                        once, for every project to mutate that it references.
                                         Projects in other languages than C# and F# run their own tests instead.
               --test-filter <expr>      C#, F#, Java, C, C++, PHP: run only the tests this selects,
                                         with the syntax of dotnet test --filter (alias of this
@@ -488,13 +494,16 @@ public static class CliApp
 
         string directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);
-        string? project = commandLine.Value("--project") is { } given ? host.FullPath(given) : FindProject(directory);
+        IReadOnlyList<string> projects = commandLine.Values("--project");
+        bool several = projects.Count > 1 || projects.Any(ProjectSelection.IsPattern);
+        string? project = several ? null : projects.Count == 1 ? host.FullPath(projects[0]) : FindProject(directory);
         var config = new MutateConfig
         {
             Schema = MutateConfig.SchemaAddress,
+            Projects = !several ? [] : [.. projects.Select(p => p.StartsWith('!') ? "!" + Relative(p[1..]) : Relative(p))],
             Project = project is null ? null : Path.GetRelativePath(directory, project),
             Output = ".mutate",
-            Mutate = project is not null && InstalledComponents.ForProject(project) is not ("csharp" or "fsharp") ? []
+            Mutate = several || project is not null && InstalledComponents.ForProject(project) is not ("csharp" or "fsharp") ? []
                 : project is not null && FSharpLanguageModule.IsProject(project) ? ["**/*.fs"]
                 : project is not null && HasRazorFiles(project) ? ["**/*.cs", "**/*.razor"] : ["**/*.cs"],
             Thresholds = new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
@@ -502,6 +511,8 @@ public static class CliApp
         await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
         output.WriteLine($"Wrote {path}");
         return Success;
+
+        string Relative(string given) => Path.GetRelativePath(directory, host.FullPath(given));
     }
 
     private static async Task<int> MigrateAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CliHost host, CancellationToken cancellationToken)
@@ -730,6 +741,68 @@ public static class CliApp
         string baseDirectory = strykerBase
             ?? (configFile is null ? here : Path.GetDirectoryName(configFile)!);
 
+        // Compiled files are mutated instead of one project's sources.
+        bool isCompiled = CompiledKind.All.Any(k => commandLine.Values(k.Option).Count > 0)
+            || (commandLine.Value("--solution") is null && (config.Wasm.Count > 0 || config.Native.Count > 0 || config.Llvm is not null));
+        ProjectSelection? selection = null;
+        if (isCompiled)
+        {
+            IReadOnlyList<string> given = commandLine.Values("--project");
+            if (given.Count > 1 || given.Any(ProjectSelection.IsPattern) || (given.Count == 0 && config.Projects.Count > 0))
+            {
+                error.WriteLine("Compiled code (--wasm, --native, --llvm) is mutated with one --project, the folder with its sources.");
+                return UsageError;
+            }
+        }
+        else
+        {
+            selection = ProjectSelection.Read(commandLine, config, baseDirectory, here, out string? selectionError);
+            if (selectionError is not null)
+            {
+                error.WriteLine(selectionError);
+                return UsageError;
+            }
+        }
+
+        var request = new RunRequest(commandLine, config, _ => config, configFile, baseDirectory, selection, output, error, run, host, startedAt, start);
+        return selection is { IsSingle: false, Others.Count: > 0 }
+            ? await ProjectsRun.RunAsync(request, selection, cancellationToken).ConfigureAwait(false)
+            : await RunSelectionAsync(request, steps, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>What a run is asked to do, once its config is read.</summary>
+    /// <param name="CommandLine">The command line, which wins over the config.</param>
+    /// <param name="Config">The settings of the run.</param>
+    /// <param name="ConfigFor">The settings of the projects of one component, such as csharp or js.</param>
+    /// <param name="ConfigFile">The config file, if there is one.</param>
+    /// <param name="BaseDirectory">The folder the config's paths start from.</param>
+    /// <param name="Selection">The projects; null for the one project or solution the options name, or that is here.</param>
+    /// <param name="Output">Where progress and the summary go.</param>
+    /// <param name="Error">Where errors go.</param>
+    /// <param name="Run">What the run records.</param>
+    /// <param name="Host">What the run reaches outside the tool.</param>
+    /// <param name="StartedAt">When it started.</param>
+    /// <param name="Start">The same, as a timestamp of the host's clock.</param>
+    internal sealed record RunRequest(
+        CommandLine CommandLine,
+        MutateConfig Config,
+        Func<string, MutateConfig> ConfigFor,
+        string? ConfigFile,
+        string BaseDirectory,
+        ProjectSelection? Selection,
+        TextWriter Output,
+        TextWriter Error,
+        RunRecord Run,
+        CliHost Host,
+        DateTimeOffset StartedAt,
+        long Start);
+
+    /// <summary>Runs one project of any language, or several of C# and F#.</summary>
+    internal static async Task<int> RunSelectionAsync(RunRequest request, StepReporter steps, CancellationToken cancellationToken)
+    {
+        (CommandLine commandLine, MutateConfig config, _, string? configFile, string baseDirectory, ProjectSelection? selection, TextWriter output, TextWriter error, RunRecord run, CliHost host, DateTimeOffset startedAt, long start) = request;
+        string here = host.CurrentDirectory;
+
         // Files the command line names replace every one the config names.
         CompiledKind? compiled = null;
         IReadOnlyList<string> compiledFiles = [];
@@ -774,15 +847,28 @@ public static class CliApp
 
         // A solution run: --solution, "solution" in the config, --project naming a solution, or nothing given and the
         // current folder holding one solution and no single project.
-        if (compiled is null && FindSolution(commandLine, config, baseDirectory, here) is { } solution)
+        if (compiled is null && (selection is null ? FindSolution(commandLine, config, baseDirectory, here) is { } only ? new ProjectSelection(only, [], []) : null : selection.Solution is not null || selection.Projects.Count > 1 ? selection : null) is { } several)
         {
-            if (!File.Exists(solution))
+            if (several.Solution is { } solution && !File.Exists(solution))
             {
                 error.WriteLine($"Solution not found: {solution}");
                 return UsageError;
             }
 
-            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(csharp: true, host.Processors), host) is not { } solutionOptions)
+            (CommandLine csharpLine, MutateConfig csharpConfig) = LanguageGlobs.For("csharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("csharp"));
+            (CommandLine fsharpLine, MutateConfig fsharpConfig) = LanguageGlobs.For("fsharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("fsharp"));
+            if (several.Solution is null && several.Dotnet.All(FSharpLanguageModule.IsProject))
+            {
+                // Only the filter differs per language; the rest is the run's, and this run has no C#.
+                (config, csharpLine, csharpConfig) = (fsharpConfig, fsharpLine, fsharpConfig);
+            }
+            else
+            {
+                config = csharpConfig;
+            }
+
+            if (ParseRunOptions(csharpLine, csharpConfig, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(csharp: true, host.Processors), host) is not { } solutionOptions
+                || ParseRunOptions(fsharpLine, fsharpConfig, baseDirectory, out solutionOptionsError, host: host) is not { } fsharpOptions)
             {
                 error.WriteLine(solutionOptionsError);
                 return UsageError;
@@ -795,20 +881,25 @@ public static class CliApp
                 return UsageError;
             }
 
-            run.Kind = "solution";
-            run.Target = solution;
+            run.Kind = several.Solution is null ? "projects" : "solution";
+            run.Target = several.Solution;
+            run.Targets = several.Dotnet;
             run.Thresholds = solutionOptions.Thresholds;
-            if (host.Components.MissingMessage("csharp") is { } noCSharp)
+            foreach (string language in several.Solution is not null ? ["csharp"] : several.Dotnet.Select(InstalledComponents.ForProject).Distinct())
             {
-                error.WriteLine(noCSharp);
-                return Failure;
+                if (host.Components.MissingMessage(language) is { } missingLanguage)
+                {
+                    error.WriteLine(missingLanguage);
+                    return Failure;
+                }
             }
 
-            steps.Live = run.Live = await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(solution)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
-            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configFile, baseDirectory, solution, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host }, cancellationToken).ConfigureAwait(false);
+            steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(several.Solution ?? several.Dotnet[0])!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
+            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configFile, baseDirectory, several, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host, FSharpFilter = fsharpOptions.Filter }, cancellationToken).ConfigureAwait(false);
         }
 
-        string? project = commandLine.Value("--project") is { } p ? host.FullPath(p)
+        string? project = selection is not null ? selection.Projects[0]
+            : commandLine.Value("--project") is { } p ? host.FullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
             : compiled is not null ? here
             : FindProject(here);
@@ -830,18 +921,18 @@ public static class CliApp
         }
 
         // Started from a test project's folder, as Stryker.NET expects: mutate the project it references and run it.
-        string? impliedTestProject = null;
+        IReadOnlyList<string> impliedTestProjects = selection?.TestProjects ?? [];
         if (compiled is null && IsDotnet(project) && TestProjects.IsTestProject(project))
         {
-            IReadOnlyList<string> referenced = TestProjects.References(project);
-            if (referenced.Count != 1)
+            string[] referenced = [.. TestProjects.References(project).Where(r => !TestProjects.LooksLikeTestProject(r))];
+            if (referenced.Length != 1)
             {
-                error.WriteLine($"{Path.GetFileName(project)} is a test project that references {referenced.Count} projects. Pick the one to mutate with --project, or set \"project\" in {MutateConfig.FileName}.");
+                error.WriteLine($"{Path.GetFileName(project)} is a test project that references {referenced.Length} projects. Pick the one to mutate with --project, or set \"project\" in {MutateConfig.FileName}.");
                 return UsageError;
             }
 
             steps.Line($"{Path.GetFileName(project)} is a test project: mutating {Path.GetFileName(referenced[0])}, which it references.");
-            impliedTestProject = project;
+            impliedTestProjects = [project];
             project = referenced[0];
         }
 
@@ -938,18 +1029,24 @@ public static class CliApp
             steps.Line("note: --test-filter applies to C#, F#, Java, C, C++ and PHP projects only; this project runs all its tests.");
         }
 
-        steps.Live = run.Live = await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
+        steps.Live = run.Live ??= await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
         var testApplications = new List<string>();
         if (runTests && dotnet)
         {
-            IReadOnlyList<string> testProjects = commandLine.Values("--test-project").Count > 0
-                ? [.. commandLine.Values("--test-project").Select(host.FullPath)]
-                : config.TestProjects.Count > 0
-                    ? [.. config.TestProjects.Select(t => Path.GetFullPath(Path.Combine(baseDirectory, t)))]
-                    : impliedTestProject is not null ? [impliedTestProject]
-                    : FindTestProjects(project, steps, host.Time);
+            IReadOnlyList<string> testProjects = ProjectSelection.Tests(commandLine, config, baseDirectory, here, out string? testsError);
+            if (testsError is not null)
+            {
+                error.WriteLine(testsError);
+                return UsageError;
+            }
+
+            if (testProjects.Count == 0)
+            {
+                testProjects = impliedTestProjects.Count > 0 ? impliedTestProjects : FindTestProjects(project, steps, host.Time);
+            }
+
             if (testProjects.Count == 0)
             {
                 error.WriteLine($"No test project references {Path.GetFileName(project)}. Pass one with --test-project, or --no-test to only build mutants.");
@@ -1218,33 +1315,14 @@ public static class CliApp
         run.Report = report;
         run.ReportPaths = reportPaths;
         run.Testing = testing;
+        run.ReadSource = ReadSourceOf(result);
 
         WriteSummary(output, result, report, thresholds, reportPaths, testing, host.Time.GetElapsedTime(start));
         if (showTimings)
         {
             output.Write(TimingsReport.Format([result], testing, timings, schedulerOptions.Concurrency, host.Time.GetElapsedTime(start)));
         }
-        if (reporters.Contains(GitHubReporter.Name))
-        {
-            GitHubReporter.WriteAnnotations(report, output, host.Variable, here);
-        }
-
-        if (reporters.Contains("dashboard"))
-        {
-            DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
-            await UploadToDashboardAsync(
-                commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
-                commandLine.Value("--dashboard-project") ?? dashboard.Project,
-                commandLine.Value("--dashboard-version") ?? dashboard.Version,
-                commandLine.Value("--dashboard-module") ?? dashboard.Module,
-                Path.GetDirectoryName(project)!,
-                report,
-                output,
-                error,
-                ReadSourceOf(result),
-                host,
-                cancellationToken).ConfigureAwait(false);
-        }
+        await PublishAsync(report, reporters, commandLine, config, Path.GetDirectoryName(project)!, ReadSourceOf(result), output, error, host, cancellationToken).ConfigureAwait(false);
 
         if (result.Errors.Count > 0)
         {
@@ -1262,6 +1340,32 @@ public static class CliApp
         }
 
         return run.ScoreExitCode(report, thresholds, error);
+    }
+
+    /// <summary>What a run does with its report besides writing files: GitHub annotations, and the upload to a dashboard.</summary>
+    internal static async Task PublishAsync(MutationReport report, IReadOnlyList<string> reporters, CommandLine commandLine, MutateConfig config, string directory, Func<ReportProject, string, string?> readSource, TextWriter output, TextWriter error, CliHost host, CancellationToken cancellationToken)
+    {
+        if (reporters.Contains(GitHubReporter.Name))
+        {
+            GitHubReporter.WriteAnnotations(report, output, host.Variable, host.CurrentDirectory);
+        }
+
+        if (reporters.Contains("dashboard"))
+        {
+            DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+            await UploadToDashboardAsync(
+                commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
+                commandLine.Value("--dashboard-project") ?? dashboard.Project,
+                commandLine.Value("--dashboard-version") ?? dashboard.Version,
+                commandLine.Value("--dashboard-module") ?? dashboard.Module,
+                directory,
+                report,
+                output,
+                error,
+                readSource,
+                host,
+                cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>True when the project's folder holds Blazor components, whose files a <c>**/*.cs</c> glob would leave out.</summary>
@@ -1401,7 +1505,7 @@ public static class CliApp
     internal static int AutoMaxConcurrency(bool csharp, int processors) => Math.Min(processors * (csharp ? 3 : 2), 24);
 
     // C# and F# projects run on warm MTP hosts, which get one per core and the automatic raise.
-    private static bool IsDotnet(string project) =>
+    internal static bool IsDotnet(string project) =>
         project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase) || project.EndsWith(".fsproj", StringComparison.OrdinalIgnoreCase);
 
     /// <summary><c>--loop-detection</c> or <c>loopDetection</c>; null, with the reason, when it is not one of the three.</summary>
@@ -1667,7 +1771,7 @@ public static class CliApp
     }
 
     /// <summary>Starts to show the run on the dashboard, or returns null when that is off or something for it is missing.</summary>
-    private static async Task<LiveReporter?> StartLiveAsync(LiveTransport? transport, CommandLine commandLine, MutateConfig config, string directory, DateTimeOffset startedAt, TextWriter error, CliHost host, CancellationToken cancellationToken)
+    internal static async Task<LiveReporter?> StartLiveAsync(LiveTransport? transport, CommandLine commandLine, MutateConfig config, string directory, DateTimeOffset startedAt, TextWriter error, CliHost host, CancellationToken cancellationToken)
     {
         if (transport is not { } how)
         {

@@ -8,6 +8,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- Several projects and test projects in one run, with one report and one score: `--project` and `--test-project` can be repeated and take globs,
+  and `"projects"` in `mutate.json` is a list. One test project can test several assemblies, several test projects can test one,
+  and the projects can be of different languages. A test project given as the project stands for all the projects it references (it stopped
+  with an error when there were several). See [docs/several-projects.md](docs/several-projects.md).
+- `--solution` mutates F# projects too. Together with `--project`, it mutates only those projects of the solution; `--project` had no effect there before.
 - **Java, C, C++ and PHP**, all experimental: point `--project` at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`. Java runs on
   Maven or Gradle with JUnit 4, 5, 6 or TestNG; C and C++ on CMake with CTest and GoogleTest; PHP on PHPUnit 9 or later. 57, 51 and 65 mutators,
   per-test coverage, the hit limit, the result cache and all reports work as in the other languages. See [docs/java.md](docs/java.md),
@@ -72,6 +77,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- `init --project` given several times names them all.
 - C# and F#: a mutant that keeps a static field or module value from being filled when it is first needed (`s_table ??= Load();` or
   `if isNull table then table <- load ()` removed) could survive or be killed depending on what ran before it in the same test process. It now
   gets a new process.

@@ -166,8 +166,13 @@ internal sealed partial class FSharpMutantFinder
             return member.IsInstanceMember ? null : $"{member.DeclaringEntity?.Value.DisplayName}.{member.DisplayName}";
         }
 
+        // Values of a referenced assembly have no place in the source, and the member's own property throws for them.
+        if (((FSharpSymbol)member).DeclarationLocation?.Value is not { } declared)
+        {
+            return null;
+        }
+
         bool shared = member.IsModuleValueOrMember && member.CurriedParameterGroups.Count == 0;
-        Range declared = member.DeclarationLocation;
         bool isStatic = shared || _staticLets.Contains((declared.StartLine, declared.StartColumn));
         return isStatic && (member.IsMutable || FSharpTypes.Name(FSharpTypes.Strip(member.FullType)) == "Microsoft.FSharp.Core.FSharpRef")
             ? $"{declared.FileName}:{declared.StartLine}:{declared.StartColumn}"

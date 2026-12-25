@@ -351,6 +351,20 @@ test, 2.1 s of test time`). `--ignore-static` (`"ignoreStatic": true`) skips the
 does: they become `Ignored` ("static mutant (--ignore-static)") and leave the score. See
 [docs/static-mutants.md](docs/static-mutants.md).
 
+### Several projects and test projects
+
+`--project` and `--test-project` can be repeated and take globs (`"projects"` and `"testProjects"` in `mutate.json`):
+
+```powershell
+dotnet mutate --project src/Orders --project src/Billing                      # their test projects are found
+dotnet mutate --project tests/Shop.Tests                                      # every project this test project references
+dotnet mutate --project src/Orders -t tests/Orders.UnitTests -t tests/Orders.IntegrationTests
+dotnet mutate --project "src/**/*.csproj" --project "!src/Legacy/**" --project web/package.json
+```
+
+Each test project runs once, for all the projects it references, and one report and one score cover everything, in any mix of
+languages. See [docs/several-projects.md](docs/several-projects.md).
+
 ### Solution-wide runs
 
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
@@ -361,7 +375,7 @@ dotnet mutate run --solution app.slnx --project-filter "src/**" --project-filter
 ```
 
 Run from a folder that holds one `.sln` or `.slnx` and no single project, `dotnet mutate` picks the solution by
-itself. Every C# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
+itself. Every C# and F# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
 in `.Tests` or `.Test`) is mutated, and each runs the test projects that reference it, directly or through another project.
 The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
 project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
@@ -403,7 +417,7 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
   "mutationLevel": null,
   "includeMutators": ["return.*"],
   "msBuildProperties": { "Configuration": "Debug" },
-  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
+  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj", "tests/Integration/**/*.csproj"],
   "concurrency": 4,
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
