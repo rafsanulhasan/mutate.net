@@ -659,4 +659,11 @@ public sealed class CallMutantTests
             argument.remove-optional: D(1, Title = "x", b = 2, c = 3) -> D(1, Title = "x", b = 2) [once]
             """,
             "argument.*");
+
+    [Fact]
+    public void What_the_checker_cannot_say_is_unknown()
+    {
+        Assert.Null(FSharpFunctionUse.Try<string>(() => throw new InvalidOperationException("Mutate.Missing is not resolved")));
+        Assert.Equal("known", FSharpFunctionUse.Try(() => "known"));
+    }
 }

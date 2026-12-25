@@ -273,6 +273,37 @@ public sealed class CoverageInstrumenterTests : IDisposable
         "4/4", "3/3");
 
     [Fact]
+    public void What_async_code_compares_itself_counts() => Check(
+        """
+        using System;
+        using System.Threading.Tasks;
+        public class Shop
+        {
+            static int s_kind = 7;
+            public static async Task<int> Run()
+            {
+                await Task.Yield();
+                if (s_kind == 7)
+                {
+                    s_kind = 8;
+                }
+                int a = s_kind, b = a + 1, c = b + 1, d = c + 1;
+                GC.KeepAlive((a, b, c, d));
+                if (a == 5) //~
+                    a++; //-
+                if (b == 5) //~
+                    b++; //-
+                if (c == 5) //~
+                    c++; //-
+                if (d == 5) //~
+                    d++; //-
+                return a + b + c + d;
+            }
+        }
+        """,
+        "6/10", "2/2");
+
+    [Fact]
     public void Several_awaiting_catch_blocks_and_yield_in_a_try_add_no_branches() => Check(
         """
         using System;
@@ -451,6 +482,22 @@ public sealed class CoverageInstrumenterTests : IDisposable
         Assert.StartsWith("Shop.dll could not be prepared: ", instrumenter.Instrument(assembly, ProjectPath, Probed), StringComparison.Ordinal);
         Assert.Equal(0, instrumenter.Count);
         Assert.Empty(instrumenter.Read([0]));
+    }
+
+    [Fact]
+    public void An_assembly_with_native_code_is_not_measured()
+    {
+        string assembly = Compile(false, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
+        byte[] bytes = File.ReadAllBytes(assembly);
+        using (var reader = new System.Reflection.PortableExecutable.PEReader(new MemoryStream(bytes)))
+        {
+            // The flags are the fifth number of the header; the lowest bit says that there is only IL.
+            bytes[reader.PEHeaders.CorHeaderStartOffset + 16] &= 0xFE;
+        }
+
+        File.WriteAllBytes(assembly, bytes);
+
+        Assert.Equal("Shop.dll is not a pure .NET assembly.", new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed));
     }
 
     [Fact]

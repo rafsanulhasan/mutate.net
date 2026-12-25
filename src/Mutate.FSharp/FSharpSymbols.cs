@@ -96,7 +96,7 @@ internal sealed record FSharpFunctionUse(FSharpMemberOrFunctionOrValue Member, F
     public static string? NameOf(FSharpMemberOrFunctionOrValue member) => Try(() => member.FullName);
 
     /// <summary>The checker throws on symbols from assemblies it could not resolve: treat those as unknown.</summary>
-    private static T? Try<T>(Func<T?> read)
+    internal static T? Try<T>(Func<T?> read)
         where T : class
     {
         try

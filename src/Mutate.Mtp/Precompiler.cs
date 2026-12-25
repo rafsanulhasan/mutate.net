@@ -314,7 +314,7 @@ public sealed class Precompiler
     private static int? Major(string version) =>
         int.TryParse(version.AsSpan(0, Math.Max(0, version.IndexOf('.', StringComparison.Ordinal))), NumberStyles.None, CultureInfo.InvariantCulture, out int major) ? major : null;
 
-    private static (int ExitCode, string Output) Run(string program, string[] args, TimeSpan timeout)
+    internal static (int ExitCode, string Output) Run(string program, string[] args, TimeSpan timeout)
     {
         var info = new ProcessStartInfo(program, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         TestProjects.SetEnvironment(info.Environment);

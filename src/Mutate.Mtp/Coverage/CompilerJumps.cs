@@ -99,15 +99,13 @@ internal sealed class CompilerJumps
 
     private bool IsHidden(Instruction instruction)
     {
-        for (Instruction? i = instruction; i is not null; i = i.Previous)
+        Instruction? start = instruction;
+        while (start is not null && !_points.ContainsKey(start))
         {
-            if (_points.TryGetValue(i, out SequencePoint? point))
-            {
-                return point.IsHidden;
-            }
+            start = start.Previous;
         }
 
-        return false;
+        return start is not null && _points[start].IsHidden;
     }
 
     /// <summary>The local that the jump compares with a constant, or switches on.</summary>

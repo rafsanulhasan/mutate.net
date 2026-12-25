@@ -22,9 +22,6 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
     /// <inheritdoc />
     public string Language => "rust";
 
-    /// <summary>The engine and cargo this module runs.</summary>
-    public RustEngine Engine => engine;
-
     /// <summary>The test binaries of the last build.</summary>
     public IReadOnlyList<TestBinary> TestBinaries { get; private set; } = [];
 

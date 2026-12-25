@@ -322,6 +322,16 @@ public sealed class PrecompilerTests : IDisposable
         Assert.False(Precompiler.CanCompile(typeof(object).Assembly.Location, Here));
     }
 
+    [Fact]
+    public async Task A_program_that_takes_too_long_is_stopped_with_all_it_started()
+    {
+        using var slow = new FakeCommand(new FakeAnswer { StartsChild = true, DelayMilliseconds = 60_000 });
+
+        Assert.Equal((-1, ""), Precompiler.Run(slow.FilePath, [], TimeSpan.FromSeconds(5)));
+
+        Assert.True(await FakeCommand.EndsAsync(Assert.Single(slow.Starts).ProcessId));
+    }
+
     private sealed class SettableTime(DateTimeOffset now) : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = now;

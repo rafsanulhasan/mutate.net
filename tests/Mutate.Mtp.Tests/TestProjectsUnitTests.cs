@@ -245,6 +245,21 @@ public sealed class TestProjectsUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task Tests_that_were_built_for_a_device_cannot_run_either()
+    {
+        string output = Path.Combine(_root, "a.dll");
+        StandIns.Compile(output, """
+            [assembly: System.Runtime.Versioning.TargetFramework(".NETCoreApp,Version=v11.0")]
+            [assembly: System.Runtime.Versioning.TargetPlatform("Android36.0")]
+            """);
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = output });
+
+        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", s_release, null, Token));
+
+        Assert.StartsWith("a.csproj targets net11.0-android36.0, whose tests do not run", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_project_without_a_common_framework_gets_a_hint()
     {
         using var dotnet = new FakeCommand(new FakeAnswer { Output = "error NU1201: Project Shop is not compatible with net11.0", ExitCode = 1 });

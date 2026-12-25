@@ -100,6 +100,29 @@ public sealed class LiveReporterTests : IDisposable
     }
 
     [Theory]
+    [InlineData(System.Net.HttpStatusCode.NotFound, true)]
+    [InlineData(System.Net.HttpStatusCode.BadGateway, false)]
+    public async Task A_dashboard_without_the_live_view_is_too_old(System.Net.HttpStatusCode answer, bool old)
+    {
+        using var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        await using var connection = new SignalRLiveConnection($"http://{listener.LocalEndpoint}/", "key", LiveTransport.Http);
+        Task connecting = connection.ConnectAsync(TestContext.Current.CancellationToken);
+        using (System.Net.Sockets.TcpClient client = await listener.AcceptTcpClientAsync(TestContext.Current.CancellationToken))
+        {
+            System.Net.Sockets.NetworkStream stream = client.GetStream();
+            Assert.NotEqual(0, await stream.ReadAsync(new byte[4096], TestContext.Current.CancellationToken));
+            await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 {(int)answer} No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), TestContext.Current.CancellationToken);
+            Exception failed = await Assert.ThrowsAnyAsync<Exception>(() => connecting);
+
+            Assert.Equal(old ? "it has no live view: update it to preview8 or later." : null, (failed as LiveRefusedException)?.Message);
+            Assert.Equal(old ? null : answer, (failed as HttpRequestException)?.StatusCode);
+        }
+
+        Assert.False(connection.IsConnected);
+    }
+
+    [Theory]
     [InlineData("", "", null, null)]
     [InlineData("--dashboard-live", "", null, "Auto")]
     [InlineData("--dashboard-live --dashboard-live-transport http", "", null, "Http")]
