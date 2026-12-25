@@ -370,7 +370,7 @@ public sealed class ConsoleTextTests : IDisposable
     [InlineData(": Building", "building")]
     public async Task A_finished_step_drops_the_tools_name(string label, string shown)
     {
-        await new StepReporter(_output, verbose: true).StepAsync(label, () => Task.FromResult(1), TestContext.Current.CancellationToken);
+        await new StepReporter(_output, verbose: true, _time).StepAsync(label, () => Task.FromResult(1), TestContext.Current.CancellationToken);
 
         Assert.Contains($"  finished {shown} in 0.0 s\n", Output, StringComparison.Ordinal);
     }
