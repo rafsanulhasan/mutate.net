@@ -185,6 +185,22 @@ public sealed class CodeCoverageTests
     }
 
     [Fact]
+    public void Reports_show_the_figures_there_are_and_why_others_are_missing()
+    {
+        CodeCoverage partial = CodeCoverage.Parse("""{ "note": "Half of it.", "branches": false, "methods": false, "files": { "a.rs": { "lines": [[1, 1], [2, 0]] } } }""");
+        MutationReport report = MutationReport.Create(
+            "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "rust", [Sample.Mutant(1, MutantStatus.Killed)])], coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = partial });
+
+        string html = ReportFormats.Html(report, (_, _) => null);
+        Assert.Contains("1 of 2 covered", html, StringComparison.Ordinal);
+        Assert.Contains("not measured", html, StringComparison.Ordinal);
+        Assert.Contains("they check. Half of it.</p>", html, StringComparison.Ordinal);
+        string pdf = PdfTests.Pdf(report);
+        Assert.Contains("Code coverage: lines 50.0%", pdf, StringComparison.Ordinal);
+        Assert.Contains("Half of it.", pdf, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Missing_arguments_are_named()
     {
         Assert.Throws<ArgumentNullException>("projects", () => ReportCoverage.Sum(null!));
