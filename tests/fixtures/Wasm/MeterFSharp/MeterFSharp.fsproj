@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net11.0;net11.0-browser</TargetFrameworks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Scale.fs" />
+  </ItemGroup>
+</Project>

@@ -49,6 +49,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Assembly](../assembly.md) | Hand-written GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental; tried on Linux only. | done |
 | [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
 | [Razor Pages and MVC views](../razor-pages.md) (C#) | `.cshtml` files are mutated, C# and markup, and so are the answers of page handlers. Tried on a new module of the Bank sample. | done |
+| [MAUI, browser WebAssembly and target frameworks](../platforms.md) (C#, F#) | The framework that the tests load is found and mutated, or several in one report. MAUI apps through tests on the computer; tests inside WebAssembly under Node.js. | done; tests on Android, iOS and Mac devices are not possible yet |
 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
 | Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
@@ -61,6 +62,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Several projects and test projects in one run](../several-projects.md) | Repeatable `--project` and `--test-project` with globs, `"projects"` in the settings, F# in solution runs, and projects of different languages in one report. | done |
 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
 | [How to kill `ConfigureAwait` mutants](../configure-await.md) | xUnit tests that fail when the call is changed, by hand or by mutate.net. The mutants stay in the score, and only a test that checks the caller's context kills them. | done |
+| [Mutants of parallel tasks](../parallel-tasks.md) (C#, F#) | `Task.WhenAll` ↔ `Task.WhenAny`, and `Parallel.ForEach` and `Parallel.ForEachAsync` with the first item only, one at a time or with lost exceptions. | done |
 | [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small NuGet package for test projects, with the `CountingContext` those tests need. | done, but not published yet |
 | [Settings files](../configuration.md) | Settings for each language, in one `mutate.json` or a file for each, in JSON or in TOON for AI agents. | done |
 | [`.runsettings`](../runsettings.md) | C# and F# test projects that depend on the file run as they do in `dotnet test`. Moved here from Preview 9. | done |

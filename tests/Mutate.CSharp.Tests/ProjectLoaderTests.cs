@@ -106,10 +106,10 @@ public sealed class ProjectLoaderTests : IDisposable
         [.. project.Compilation.SyntaxTrees[0].Options.PreprocessorSymbolNames];
 
     [Fact]
-    public async Task What_MSBuild_complains_about_is_a_warning_and_a_library_for_several_frameworks_is_loaded_for_the_first()
+    public async Task What_MSBuild_complains_about_is_a_warning_and_a_library_for_several_frameworks_is_loaded_for_the_newest()
     {
         Write("App/App.csproj", File.ReadAllText(App).Replace("</ItemGroup>", "<ProjectReference Include=\"..\\Gone\\Gone.csproj\" /></ItemGroup>", StringComparison.Ordinal));
-        Write("Library/Library.csproj", File.ReadAllText(Library).Replace("<TargetFramework>net11.0</TargetFramework>", "<TargetFrameworks>net11.0;net10.0</TargetFrameworks>", StringComparison.Ordinal));
+        Write("Library/Library.csproj", File.ReadAllText(Library).Replace("<TargetFramework>net11.0</TargetFramework>", "<TargetFrameworks>net10.0;net11.0</TargetFrameworks>", StringComparison.Ordinal));
         using var session = new ProjectLoadSession();
 
         LoadedProject app = await ProjectLoader.LoadAsync(App, null, useCache: false, session, Token);
@@ -117,6 +117,42 @@ public sealed class ProjectLoaderTests : IDisposable
 
         Assert.Contains(app.Warnings, w => w.StartsWith("Failure: ", StringComparison.Ordinal) && w.Contains("Gone.csproj", StringComparison.Ordinal));
         Assert.Contains("NET11_0", Symbols(library));
+        Assert.Equal(("Library", "net11.0"), (library.Name, library.TargetFramework));
+        Assert.Null(app.TargetFramework);
+        Assert.Empty(app.TargetFrameworks);
+    }
+
+    [Fact]
+    public async Task Each_target_framework_has_its_own_saved_inputs()
+    {
+        string props = Path.Combine(_root, "Library", "Library.csproj");
+        File.WriteAllText(props, File.ReadAllText(props).Replace("<TargetFramework>net11.0</TargetFramework>", "<TargetFrameworks>net10.0;net11.0;net11.0-browser</TargetFrameworks>", StringComparison.Ordinal));
+        File.AppendAllText(Path.Combine(_root, "Library", "L.cs"), """
+
+            #if BROWSER
+            public static class InBrowser;
+            #endif
+            """);
+        async Task<LoadedProject> LoadAsync(string framework) =>
+            await ProjectLoader.LoadAsync(Library, null, useCache: true, session: null, new FrameworkSelection { Preferred = framework }, Token);
+
+        LoadedProject ten = await LoadAsync("net10.0");
+        LoadedProject browser = await LoadAsync("net11.0-browser");
+
+        Assert.Equal((false, "net10.0", false, "net11.0-browser"), (ten.FromCache, ten.TargetFramework, browser.FromCache, browser.TargetFramework));
+        Assert.Null(ten.Compilation.GetTypeByMetadataName("InBrowser"));
+        Assert.NotNull(browser.Compilation.GetTypeByMetadataName("InBrowser"));
+        Assert.Contains(Path.Combine("net10.0", "Library.dll"), ten.OutputPath!, StringComparison.Ordinal);
+
+        ten = await LoadAsync("net10.0");
+        browser = await LoadAsync("net11.0-browser");
+        Assert.Equal((true, "net10.0", true, "net11.0-browser"), (ten.FromCache, ten.TargetFramework, browser.FromCache, browser.TargetFramework));
+        Assert.Equal(["net10.0", "net11.0", "net11.0-browser"], ten.TargetFrameworks);
+        Assert.Contains("NET10_0", Symbols(ten));
+        Assert.Contains("BROWSER", Symbols(browser));
+
+        ProjectLoader.InvalidateCache(Library);
+        Assert.False((await LoadAsync("net10.0")).FromCache);
     }
 
     [Fact]

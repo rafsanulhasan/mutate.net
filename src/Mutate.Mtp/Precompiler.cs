@@ -88,7 +88,7 @@ public sealed class Precompiler
     /// </summary>
     public Task PrepareAsync(IReadOnlyList<string> testApplications, IReadOnlyCollection<string> mutated) => Task.Run(() =>
     {
-        foreach (string application in testApplications)
+        foreach (string application in testApplications.Where(a => !WasmTestApplication.Is(a)))
         {
             ForEachAssembly(application, file => !mutated.Contains(Path.GetFileNameWithoutExtension(file), StringComparer.OrdinalIgnoreCase), static (_, _) => { });
         }

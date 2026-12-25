@@ -14,7 +14,7 @@ internal sealed class RunSettingsSelection
 
     private readonly RunSettings? _given;
     private readonly bool _off;
-    private readonly ConcurrentDictionary<string, Task<ProjectRunSettings>> _named = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<TestBuild, Task<ProjectRunSettings>> _named = new();
     private readonly ConcurrentDictionary<string, RunSettings> _found = new(StringComparer.Ordinal);
 
     public RunSettingsSelection()
@@ -57,24 +57,24 @@ internal sealed class RunSettingsSelection
     }
 
     /// <summary>Starts to read which files the test projects name, so that it goes on while they build.</summary>
-    public void Prepare(IEnumerable<string> testProjects, IReadOnlyDictionary<string, string> properties, CliHost host, CancellationToken cancellationToken)
+    public void Prepare(IEnumerable<TestBuild> tests, IReadOnlyDictionary<string, string> properties, CliHost host, CancellationToken cancellationToken)
     {
         if (_given is not null || _off)
         {
             return;
         }
 
-        foreach (string project in testProjects)
+        foreach (TestBuild test in tests)
         {
-            _named.GetOrAdd(project, p => host.ProjectRunSettings(p, properties, cancellationToken));
+            _named.GetOrAdd(test, t => host.ProjectRunSettings(t.Project, t.Properties(properties), cancellationToken));
         }
     }
 
     /// <summary>Finds the file of a test project that was built, and says which it is. Returns the reason when it cannot be used.</summary>
-    public async Task<string?> FindAsync(string testProject, string testApplication, StepReporter steps)
+    public async Task<string?> FindAsync(TestBuild test, string testApplication, StepReporter steps)
     {
         RunSettings? settings = _given;
-        if (settings is null && _named.TryGetValue(testProject, out Task<ProjectRunSettings>? named)
+        if (settings is null && _named.TryGetValue(test, out Task<ProjectRunSettings>? named)
             && (await named.ConfigureAwait(false)).For(testApplication) is { } file)
         {
             try
@@ -83,7 +83,7 @@ internal sealed class RunSettingsSelection
             }
             catch (InvalidDataException ex)
             {
-                return $"{Path.GetFileName(testProject)} names a .runsettings file that cannot be used. {ex.Message} Pass another with --runsettings, or --runsettings none to run without it.";
+                return $"{Path.GetFileName(test.Project)} names a .runsettings file that cannot be used. {ex.Message} Pass another with --runsettings, or --runsettings none to run without it.";
             }
         }
 

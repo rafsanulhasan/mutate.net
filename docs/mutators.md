@@ -5,8 +5,8 @@ language but assembly; each language's own section lists what it has on top. A c
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
-| C# | 381 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
-| F# | 223 | 22 | [F#](#f) |
+| C# | 386 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
+| F# | 228 | 22 | [F#](#f) |
 | JavaScript and TypeScript | 72 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
 | Rust | 58 | 22 | [Rust](#rust) |
 | Go | 40 | 22 | [Go](#go) |
@@ -21,7 +21,7 @@ language but assembly; each language's own section lists what it has on top. A c
 
 - `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
-- C#'s 381 are 274 for any project, 37 for compiled code (`il.*`), and five sets that wait for what they are made for:
+- C#'s 386 are 279 for any project, 37 for compiled code (`il.*`), and five sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 14 for Razor Pages and MVC views (`razorpages.*`,
   [razor-pages.md](razor-pages.md)), 17 for FsCheck and CsCheck tests (`property.*`,
   [property-testing.md](property-testing.md)), 13 for architecture tests (`arch.*`,
@@ -99,6 +99,7 @@ The [Common Mutators](#common-mutators), and these.
 |  | `assign.shr-to-ushr`, `assign.ushr-to-shr` | \>\>= ↔ \>\>\>= | default | Standard |
 | `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
+|  | `async.whenall-to-whenany`, `async.whenany-to-whenall` | Task.WhenAll() ↔ Task.WhenAny() | default | Standard |
 | `bit` | `bit.shl-to-ushr`, `bit.ushr-to-shl` | \<\< ↔ \>\>\> | default | Basic |
 |  | `bit.shr-to-ushr`, `bit.ushr-to-shr` | \>\> ↔ \>\>\> | default | Basic |
 |  | `bit.xor-to-not` | a ^ b → \~(a ^ b) | default | Basic |
@@ -202,6 +203,9 @@ The [Common Mutators](#common-mutators), and these.
 | `null` | `null.coalesce-left` | a ?? b → a | default | Basic |
 |  | `null.coalesce-right` | a ?? b → b | default | Basic |
 |  | `null.coalesce-swap` | a ?? b → b ?? a | default | Basic |
+| `parallel` | `parallel.first-item-only` | Parallel.ForEach and Parallel.ForEachAsync handle only the first item | default | Standard |
+|  | `parallel.ignore-failures` | the exceptions of Parallel.ForEachAsync are lost | default | Standard |
+|  | `parallel.one-at-a-time` | Parallel.ForEach and Parallel.ForEachAsync run one item at a time | strong | Advanced |
 | `pattern` | `pattern.and-to-or`, `pattern.or-to-and` | P and Q ↔ P or Q | default | Basic |
 |  | `pattern.ge-to-gt`, `pattern.gt-to-ge` | is \>= x ↔ is \> x | default | Basic |
 |  | `pattern.ge-to-lt`, `pattern.lt-to-ge` | is \>= x ↔ is \< x | default | Basic |
@@ -366,6 +370,7 @@ alone is in [fsharp.md](fsharp.md).
 | `argument` | `argument.remove-optional` | drop an argument to an optional parameter: M(a, b) → M(a) | strong | Advanced |
 | `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
+|  | `async.whenall-to-whenany`, `async.whenany-to-whenall` | Task.WhenAll() ↔ Task.WhenAny() | default | Standard |
 | `bit` | `bit.xor-to-not` | a ^^^ b → \~\~\~(a ^^^ b) | default | Basic |
 | `block` | `block.remove` | \{ body \} → () (or the default value) | default | Basic |
 | `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true | default | Standard |
@@ -448,6 +453,9 @@ alone is in [fsharp.md](fsharp.md).
 |  | `null.coalesce-right` | defaultArg a b, Option.defaultValue b a → b | default | Basic |
 | `number` | `number.to-zero` | a number literal → 0 | default | Standard |
 |  | `number.zero-to-one` | 0 → 1 | default | Standard |
+| `parallel` | `parallel.first-item-only` | Parallel.ForEach and Parallel.ForEachAsync handle only the first item | default | Standard |
+|  | `parallel.ignore-failures` | the exceptions of Parallel.ForEachAsync are lost | default | Standard |
+|  | `parallel.one-at-a-time` | Parallel.ForEach and Parallel.ForEachAsync run one item at a time | strong | Advanced |
 | `pattern` | `pattern.and-to-or`, `pattern.or-to-and` | \| P & Q ↔ \| P \| Q | default | Basic |
 |  | `pattern.negate` | x :? T → not (x :? T) | default | Basic |
 | `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |

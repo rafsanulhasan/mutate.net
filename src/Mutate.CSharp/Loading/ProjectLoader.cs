@@ -1,6 +1,7 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.MSBuild;
+using MutateNet.Core;
 
 namespace MutateNet.CSharp.Loading;
 
@@ -9,6 +10,12 @@ public sealed record LoadedProject(string Name, string ProjectPath, string Assem
 {
     /// <summary>True when the compilation was rebuilt from cached inputs instead of an MSBuild load.</summary>
     public bool FromCache { get; init; }
+
+    /// <summary>The target framework it was loaded for, when the project has several.</summary>
+    public string? TargetFramework { get; init; }
+
+    /// <summary>Every target framework of the project when it has several; empty for one.</summary>
+    public IReadOnlyList<string> TargetFrameworks { get; init; } = [];
 
     /// <summary>The paths of the syntax trees that source generators produced (as in the compilation).</summary>
     public IReadOnlySet<string> GeneratorOutput { get; init; } = new HashSet<string>();
@@ -26,28 +33,35 @@ public static class ProjectLoader
     public static Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, CancellationToken cancellationToken) =>
         LoadAsync(projectPath, properties, useCache, session: null, cancellationToken);
 
+    /// <summary>Loads one C# project for the target framework that <see cref="FrameworkSelection.Default"/> picks.</summary>
+    public static Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, ProjectLoadSession? session, CancellationToken cancellationToken) =>
+        LoadAsync(projectPath, properties, useCache, session, FrameworkSelection.Default, cancellationToken);
+
     /// <summary>
     /// Loads one C# project, from the inputs cache when it is valid. With a <paramref name="session"/>, an MSBuild
     /// load goes through the session's workspace, so loading several projects of a solution starts the build host
-    /// once and reuses projects already loaded as references.
+    /// once and reuses projects already loaded as references. Of several target frameworks, <paramref name="selection"/> picks one.
     /// </summary>
-    public static async Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, ProjectLoadSession? session, CancellationToken cancellationToken)
+    public static async Task<LoadedProject> LoadAsync(string projectPath, IReadOnlyDictionary<string, string>? properties, bool useCache, ProjectLoadSession? session, FrameworkSelection selection, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(selection);
         string fullPath = Path.GetFullPath(projectPath);
         string fingerprint = InputsCache.Fingerprint(fullPath, properties);
         string sourceSet = InputsCache.SourceSetHash(fullPath);
-        if (useCache && await InputsCache.TryReadAsync(fullPath, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false) is { } cached)
+        if (useCache && await InputsCache.TryReadAsync(fullPath, fingerprint, sourceSet, selection, cancellationToken).ConfigureAwait(false) is { } cached)
         {
             CSharpCompilation rebuilt = InputsCache.Rebuild(cached, cancellationToken);
             var written = new HashSet<string>(cached.Sources, StringComparer.Ordinal);
             return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, rebuilt, [])
             {
                 FromCache = true,
+                TargetFramework = cached.TargetFramework,
+                TargetFrameworks = cached.TargetFrameworks,
                 GeneratorOutput = rebuilt.SyntaxTrees.Select(t => t.FilePath).Where(p => !written.Contains(p)).ToHashSet(StringComparer.Ordinal),
             };
         }
 
-        return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, session, cancellationToken).ConfigureAwait(false);
+        return await LoadWithMSBuildAsync(fullPath, properties, fingerprint, sourceSet, session, selection, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Forgets the cached inputs of a project.</summary>
@@ -72,7 +86,7 @@ public static class ProjectLoader
         return MSBuildWorkspace.Create(msbuildProperties);
     }
 
-    private static async Task<LoadedProject> LoadWithMSBuildAsync(string fullPath, IReadOnlyDictionary<string, string>? properties, string fingerprint, string sourceSet, ProjectLoadSession? session, CancellationToken cancellationToken)
+    private static async Task<LoadedProject> LoadWithMSBuildAsync(string fullPath, IReadOnlyDictionary<string, string>? properties, string fingerprint, string sourceSet, ProjectLoadSession? session, FrameworkSelection selection, CancellationToken cancellationToken)
     {
         using MSBuildWorkspace? owned = session is null ? CreateWorkspace(properties) : null;
         MSBuildWorkspace workspace = owned ?? session!.Workspace(properties);
@@ -88,10 +102,34 @@ public static class ProjectLoader
         // A project an earlier load brought in as a reference is in the workspace already.
         Project project = workspace.CurrentSolution.Projects.FirstOrDefault(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))
             ?? await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
-        return await CompileAsync(project, fullPath, fingerprint, sourceSet, warnings, cancellationToken).ConfigureAwait(false);
+
+        // With several target frameworks the workspace holds the project once for each, named "Shop(net11.0)", and gives the first.
+        Project[] builds = [.. project.Solution.Projects.Where(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))];
+        string[] frameworks = [.. builds.Select(FrameworkOf).OfType<string>()];
+        string? framework = null;
+        if (builds.Length > 1 && frameworks.Length == builds.Length)
+        {
+            framework = selection.Pick(project.AssemblyName, frameworks);
+            project = builds[Array.IndexOf(frameworks, framework)];
+        }
+        else
+        {
+            frameworks = [];
+        }
+
+        return await CompileAsync(project, fullPath, fingerprint, sourceSet, frameworks, framework, warnings, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<LoadedProject> CompileAsync(Project project, string fullPath, string fingerprint, string sourceSet, List<string> warnings, CancellationToken cancellationToken)
+    /// <summary>The project's name without the target framework that the workspace adds.</summary>
+    internal static string NameOf(Project project) =>
+        FrameworkOf(project) is { } framework ? project.Name[..^(framework.Length + 2)] : project.Name;
+
+    private static string? FrameworkOf(Project project) =>
+        project.Name.EndsWith(')') && project.Name.LastIndexOf('(') is > 0 and int open && TargetFramework.TryParse(project.Name[(open + 1)..^1], out _)
+            ? project.Name[(open + 1)..^1]
+            : null;
+
+    private static async Task<LoadedProject> CompileAsync(Project project, string fullPath, string fingerprint, string sourceSet, string[] frameworks, string? framework, List<string> warnings, CancellationToken cancellationToken)
     {
         if (project.Language != LanguageNames.CSharp)
         {
@@ -102,6 +140,8 @@ public static class ProjectLoader
         try
         {
             CompilationInputs inputs = await InputsCache.CaptureAsync(project, fingerprint, sourceSet, cancellationToken).ConfigureAwait(false);
+            inputs.TargetFrameworks = [.. frameworks];
+            inputs.TargetFramework = framework;
             await InputsCache.WriteAsync(fullPath, inputs, cancellationToken).ConfigureAwait(false);
         }
         catch (IOException exception)
@@ -123,7 +163,7 @@ public static class ProjectLoader
         }
 
         return new LoadedProject(
-            project.Name,
+            NameOf(project),
             fullPath,
             project.AssemblyName,
             project.OutputFilePath,
@@ -131,6 +171,8 @@ public static class ProjectLoader
             warnings)
         {
             GeneratorOutput = generatorOutput,
+            TargetFramework = framework,
+            TargetFrameworks = frameworks,
         };
     }
 }

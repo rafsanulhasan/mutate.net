@@ -264,6 +264,12 @@ public sealed class MutateConfig
     /// <summary>Exit with code 5 when any mutant survived (after the other checks pass).</summary>
     public bool? FailOnSurvivors { get; set; }
 
+    /// <summary>
+    /// C#, F#: the target frameworks to run the tests on, such as <c>net10.0</c>, or <c>all</c> for every one that the test
+    /// projects have and this machine can run (<c>--framework</c>). Empty: the best one.
+    /// </summary>
+    public List<string> TargetFrameworks { get; set; } = [];
+
     /// <summary>MSBuild global properties for loading the project (Configuration, TargetFramework, ...).</summary>
     public Dictionary<string, string> MSBuildProperties { get; set; } = [];
 

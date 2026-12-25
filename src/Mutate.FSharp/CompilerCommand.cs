@@ -47,7 +47,8 @@ internal sealed class CompilerCommand
         if (document is not { } built || !File.Exists(Property(built, "TargetPath")) || Arguments(built).Count == 0)
         {
             ProcessResult build = await ProcessRunner.RunAsync(
-                dotnetCommand, ["build", project, "-nologo", "-v:q", .. properties.Select(p => $"-p:{p.Key}={p.Value}")], directory, null, null, cancellationToken).ConfigureAwait(false);
+                // The framework goes in as -f: as a property it would reach the restore of every referenced project.
+                dotnetCommand, ["build", project, "-nologo", "-v:q", .. properties.SelectMany<KeyValuePair<string, string>, string>(p => TargetFrameworks.IsProperty(p.Key) ? ["-f", p.Value] : [$"-p:{p.Key}={p.Value}"])], directory, null, null, cancellationToken).ConfigureAwait(false);
             if (build.ExitCode != 0)
             {
                 throw new InvalidOperationException($"Building {Path.GetFileName(project)} failed (exit code {build.ExitCode}):{Environment.NewLine}{(build.Output + build.Error).Trim()}");
@@ -65,7 +66,7 @@ internal sealed class CompilerCommand
         if (arguments.Count == 0)
         {
             throw new InvalidOperationException(Property(answer, "TargetFrameworks") is { } frameworks && frameworks.Contains(';', StringComparison.Ordinal)
-                ? $"{Path.GetFileName(project)} targets several frameworks ({frameworks}). Pick one with --property TargetFramework=<tfm>."
+                ? $"{Path.GetFileName(project)} targets several frameworks ({frameworks}). Pick one with --framework <name>."
                 : $"MSBuild gave no fsc command line for {Path.GetFileName(project)}.");
         }
 

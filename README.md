@@ -272,6 +272,13 @@ cd samples/Bank/csharp
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.BackOffice -t tests/Bank.BackOffice.Tests
 ```
 
+### MAUI, browser WebAssembly and several target frameworks
+
+mutate.net mutates the target framework that your tests load. A MAUI app needs `net11.0` among its frameworks, as for any unit test;
+its shared code is then mutated on Windows and Linux, and code for Windows with tests for the Windows framework. Tests that need an Android, iOS or Mac
+Catalyst device do not run. Test projects for `net11.0-browser` run inside WebAssembly, under Node.js. `--framework net10.0
+--framework net11.0` (or `all`) tests several frameworks in one report. See [docs/platforms.md](docs/platforms.md).
+
 ### Choosing tests
 
 For C# and F#, `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -666,8 +673,8 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 
 | Language | Mutators | Of them |
 | --- | ---: | --- |
-| C# | 381 | 233 by default, 41 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
-| F# | 223 | 185 by default, 38 opt-in |
+| C# | 386 | 237 by default, 42 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
+| F# | 228 | 189 by default, 39 opt-in |
 | JavaScript and TypeScript | 72 | |
 | Rust | 58 | |
 | Go | 40 | |
@@ -716,6 +723,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below); [how to kill them](docs/configure-await.md) |
+| Parallel tasks | `Task.WhenAll` ↔ `Task.WhenAny`; `Parallel.ForEach` and `Parallel.ForEachAsync` over the first item only, with their exceptions lost (`ForEachAsync`), or one item at a time (strong profile); [how to kill them](docs/parallel-tasks.md) |
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 | Razor Pages, MVC views | remove `@expression`, `<partial>` or `asp-route-id="@Model.Id"`; `<form asp-page="Edit">` → `<form>`; `RedirectToPage("Index")` → `Page()`; `NotFound()` → `Page()` ([all of them](docs/razor-pages.md#the-mutators)) |
@@ -835,8 +843,8 @@ mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filt
 ### F#
 
 The F# set (`dotnet mutate list-mutators --language fsharp`) has every C# mutator whose syntax exists in F#, under
-the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 223 mutators from preview7,
-30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
+the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 228 mutators, 223 in preview7
+and 30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
 See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 
 | Group | Examples |
@@ -1255,7 +1263,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See

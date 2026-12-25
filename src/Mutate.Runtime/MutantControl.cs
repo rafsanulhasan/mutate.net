@@ -29,6 +29,19 @@ namespace MutateNet.Runtime.Source
         /// </summary>
         public const string ControlFileVariable = "MUTATE_CONTROL_FILE";
 
+        /// <summary>
+        /// The value of <see cref="ControlFileVariable"/> in WebAssembly, where no file can be mapped: the page is allocated
+        /// in the program's memory, which the JavaScript around it reads too, and its address goes to standard output on a
+        /// line that starts with <see cref="HeapPagePrefix"/>.
+        /// </summary>
+        public const string HeapPage = "heap";
+
+        /// <summary>The start of the line that says where a <see cref="HeapPage"/> is and how many counters it has.</summary>
+        public const string HeapPagePrefix = "##mutate-page ";
+
+        /// <summary>The environment variable with the hit limit of a <see cref="HeapPage"/>.</summary>
+        public const string HitLimitVariable = "MUTATE_HIT_LIMIT";
+
         /// <summary>"MUT2": the runner writes it first, so a page of zeroes is never mistaken for a valid one.</summary>
         public const int ControlMagic = 0x4D555432;
 
@@ -334,7 +347,34 @@ namespace MutateNet.Runtime.Source
 
         private static int* AttachFromEnvironment()
         {
-            return Map(Environment.GetEnvironmentVariable(ControlFileVariable)); // without the variable: no such file
+            string path = Environment.GetEnvironmentVariable(ControlFileVariable);
+            return path == HeapPage ? Allocate() : Map(path); // without the variable: no such file
+        }
+
+        private static int* Allocate()
+        {
+            int slots = MutantCount + 1;
+            int* page = (int*)global::System.Runtime.InteropServices.Marshal.AllocHGlobal(ControlHeaderSize + slots * 4);
+            for (int i = 0; i < ControlHeaderSize / 4 + slots; i++)
+            {
+                page[i] = 0;
+            }
+
+            page[0] = ControlMagic;
+            page[1] = ReadNumber(ActiveMutantVariable);
+            page[2] = ReadNumber(CaptureCoverageVariable);
+            page[3] = MutantCount;
+            page[4] = ReadNumber(HitLimitVariable);
+            s_pageHits = slots;
+            // Not through Console.Out, which test frameworks replace.
+            byte[] line = global::System.Text.Encoding.UTF8.GetBytes(HeapPagePrefix + ((long)page).ToString() + " " + slots.ToString() + "\n");
+            using (Stream output = Console.OpenStandardOutput())
+            {
+                output.Write(line, 0, line.Length);
+                output.Flush();
+            }
+
+            return page;
         }
 
         private static int* Map(string path)
@@ -376,9 +416,14 @@ namespace MutateNet.Runtime.Source
 
         private static int ReadActiveFromEnvironment()
         {
-            string value = Environment.GetEnvironmentVariable(ActiveMutantVariable);
-            int id;
-            return value != null && int.TryParse(value, out id) ? id : 0;
+            return ReadNumber(ActiveMutantVariable);
+        }
+
+        private static int ReadNumber(string variable)
+        {
+            string value = Environment.GetEnvironmentVariable(variable);
+            int number;
+            return value != null && int.TryParse(value, out number) ? number : 0;
         }
     }
 
@@ -551,5 +596,187 @@ namespace MutateNet.Runtime.Source
                     action, CancellationToken.None, global::System.Threading.Tasks.TaskCreationOptions.None, (global::System.Threading.Tasks.TaskScheduler)context);
             }
         }
+    }
+
+    /// <summary>
+    /// What the async.whenall-to-whenany, async.whenany-to-whenall and parallel.* mutants run. They keep the type of the
+    /// original call and settle what a plain swap would leave to timing.
+    /// </summary>
+    [global::System.Diagnostics.DebuggerNonUserCode]
+    [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
+    [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
+    [global::System.Runtime.CompilerServices.CompilerGenerated]
+    internal static class MutantParallel
+    {
+        // Task.WhenAll(tasks) becomes WhenFirst(tasks): done once one task is, whether it failed or not. Of the results, only
+        // that task's is there, even when others are ready too, so a test that looks at all of them fails every time.
+        // With fewer than two tasks there is nothing to leave out, and it waits as the original does.
+
+        public static global::System.Threading.Tasks.Task WhenFirst(params global::System.Threading.Tasks.Task[] tasks)
+        {
+            return WhenFirst((global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task>)tasks);
+        }
+
+        public static global::System.Threading.Tasks.Task WhenFirst(global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task> tasks)
+        {
+            global::System.Threading.Tasks.Task[] all = new global::System.Collections.Generic.List<global::System.Threading.Tasks.Task>(tasks).ToArray();
+            return all.Length < 2 ? global::System.Threading.Tasks.Task.WhenAll(all) : global::System.Threading.Tasks.Task.WhenAny(all);
+        }
+
+        public static global::System.Threading.Tasks.Task<T[]> WhenFirst<T>(params global::System.Threading.Tasks.Task<T>[] tasks)
+        {
+            return WhenFirst((global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task<T>>)tasks);
+        }
+
+        public static global::System.Threading.Tasks.Task<T[]> WhenFirst<T>(global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task<T>> tasks)
+        {
+            global::System.Threading.Tasks.Task<T>[] all = new global::System.Collections.Generic.List<global::System.Threading.Tasks.Task<T>>(tasks).ToArray();
+            return all.Length < 2 ? global::System.Threading.Tasks.Task.WhenAll(all) : FirstResult(all);
+        }
+
+        private static async global::System.Threading.Tasks.Task<T[]> FirstResult<T>(global::System.Threading.Tasks.Task<T>[] all)
+        {
+            global::System.Threading.Tasks.Task<T> first = await global::System.Threading.Tasks.Task.WhenAny(all).ConfigureAwait(false);
+            T[] results = new T[all.Length];
+            if (first.Status == global::System.Threading.Tasks.TaskStatus.RanToCompletion)
+            {
+                results[Array.IndexOf(all, first)] = first.Result;
+            }
+
+            return results;
+        }
+
+        // Task.WhenAny(tasks) becomes WhenLast(tasks): it waits for every task, fails when one of them does, and gives the
+        // task that ended last. Of tasks that are done already, WhenAny gives the first one and this the last one.
+
+        public static global::System.Threading.Tasks.Task<global::System.Threading.Tasks.Task> WhenLast(params global::System.Threading.Tasks.Task[] tasks)
+        {
+            return WhenLast((global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task>)tasks);
+        }
+
+        public static global::System.Threading.Tasks.Task<global::System.Threading.Tasks.Task> WhenLast(global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task> tasks)
+        {
+            global::System.Threading.Tasks.Task[] all = new global::System.Collections.Generic.List<global::System.Threading.Tasks.Task>(tasks).ToArray();
+            return all.Length < 2 ? global::System.Threading.Tasks.Task.WhenAny(all) : Last(all);
+        }
+
+        public static global::System.Threading.Tasks.Task<global::System.Threading.Tasks.Task<T>> WhenLast<T>(params global::System.Threading.Tasks.Task<T>[] tasks)
+        {
+            return WhenLast((global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task<T>>)tasks);
+        }
+
+        public static global::System.Threading.Tasks.Task<global::System.Threading.Tasks.Task<T>> WhenLast<T>(global::System.Collections.Generic.IEnumerable<global::System.Threading.Tasks.Task<T>> tasks)
+        {
+            global::System.Threading.Tasks.Task<T>[] all = new global::System.Collections.Generic.List<global::System.Threading.Tasks.Task<T>>(tasks).ToArray();
+            return all.Length < 2 ? global::System.Threading.Tasks.Task.WhenAny(all) : Last(all);
+        }
+
+        private static async global::System.Threading.Tasks.Task<TTask> Last<TTask>(TTask[] all)
+            where TTask : global::System.Threading.Tasks.Task
+        {
+            TTask last = null;
+            global::System.Threading.Tasks.Task[] ends = new global::System.Threading.Tasks.Task[all.Length];
+            for (int i = 0; i < all.Length; i++)
+            {
+                TTask task = all[i];
+                ends[i] = task.ContinueWith(
+                    delegate(global::System.Threading.Tasks.Task done) { Volatile.Write(ref last, task); },
+                    CancellationToken.None,
+                    global::System.Threading.Tasks.TaskContinuationOptions.ExecuteSynchronously,
+                    global::System.Threading.Tasks.TaskScheduler.Default);
+            }
+
+            await global::System.Threading.Tasks.Task.WhenAll(ends).ConfigureAwait(false);
+            await global::System.Threading.Tasks.Task.WhenAll(all).ConfigureAwait(false);
+            return last;
+        }
+
+        /// <summary>The parallel.first-item-only mutant: what Parallel.ForEach and Parallel.ForEachAsync get to go through.</summary>
+        public static global::System.Collections.Generic.IEnumerable<T> FirstItem<T>(global::System.Collections.Generic.IEnumerable<T> source)
+        {
+            return source == null ? null : FirstOf(source);
+        }
+
+        private static global::System.Collections.Generic.IEnumerable<T> FirstOf<T>(global::System.Collections.Generic.IEnumerable<T> source)
+        {
+            foreach (T item in source)
+            {
+                yield return item;
+                yield break;
+            }
+        }
+
+        /// <summary>The parallel.one-at-a-time mutant: the loop's own options, but for how many items run at once.</summary>
+        public static global::System.Threading.Tasks.ParallelOptions OneAtATime(global::System.Threading.Tasks.ParallelOptions options)
+        {
+            return options == null ? null : new global::System.Threading.Tasks.ParallelOptions
+            {
+                MaxDegreeOfParallelism = 1,
+                CancellationToken = options.CancellationToken,
+                TaskScheduler = options.TaskScheduler,
+            };
+        }
+
+        /// <summary>The same for a loop without options, or with only a cancellation token.</summary>
+        public static global::System.Threading.Tasks.ParallelOptions OneAtATimeUntil(CancellationToken cancellationToken)
+        {
+            return new global::System.Threading.Tasks.ParallelOptions { MaxDegreeOfParallelism = 1, CancellationToken = cancellationToken };
+        }
+
+        /// <summary>The parallel.ignore-failures mutant: the loop is waited for, but its exceptions are lost. A canceled loop stays canceled.</summary>
+        public static async global::System.Threading.Tasks.Task IgnoreFailures(global::System.Threading.Tasks.Task loop)
+        {
+            try
+            {
+                await loop.ConfigureAwait(false);
+            }
+            catch (Exception) when (!loop.IsCanceled)
+            {
+            }
+        }
+
+#if NET6_0_OR_GREATER
+        /// <summary>The first item of an asynchronous sequence.</summary>
+        public static global::System.Collections.Generic.IAsyncEnumerable<T> FirstItemAsync<T>(global::System.Collections.Generic.IAsyncEnumerable<T> source)
+        {
+            return source == null ? null : new FirstAsync<T>(source, null);
+        }
+
+        private sealed class FirstAsync<T> : global::System.Collections.Generic.IAsyncEnumerable<T>, global::System.Collections.Generic.IAsyncEnumerator<T>
+        {
+            private readonly global::System.Collections.Generic.IAsyncEnumerable<T> _source;
+            private readonly global::System.Collections.Generic.IAsyncEnumerator<T> _items;
+            private bool _moved;
+
+            public FirstAsync(global::System.Collections.Generic.IAsyncEnumerable<T> source, global::System.Collections.Generic.IAsyncEnumerator<T> items)
+            {
+                _source = source;
+                _items = items;
+            }
+
+            public T Current { get { return _items.Current; } }
+
+            public global::System.Collections.Generic.IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken)
+            {
+                return new FirstAsync<T>(_source, _source.GetAsyncEnumerator(cancellationToken));
+            }
+
+            public global::System.Threading.Tasks.ValueTask<bool> MoveNextAsync()
+            {
+                if (_moved)
+                {
+                    return new global::System.Threading.Tasks.ValueTask<bool>(false);
+                }
+
+                _moved = true;
+                return _items.MoveNextAsync();
+            }
+
+            public global::System.Threading.Tasks.ValueTask DisposeAsync()
+            {
+                return _items.DisposeAsync();
+            }
+        }
+#endif
     }
 }

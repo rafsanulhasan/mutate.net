@@ -136,8 +136,9 @@ public sealed class RunSettings
     /// only the environment variables and the filter have an effect.
     /// </summary>
     public static bool IsReadByFramework(string testApplication) =>
-        VsTestHost.IsVsTestProject(testApplication)
-        || Array.Exists(s_adapterFiles, f => File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(testApplication)!, f)));
+        !WasmTestApplication.Is(testApplication)
+        && (VsTestHost.IsVsTestProject(testApplication)
+            || Array.Exists(s_adapterFiles, f => File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(testApplication)!, f))));
 
     /// <summary>What VSTest's host gets for a test application, with or without a file.</summary>
     internal static string ForVsTest(RunSettings? settings, string resultsDirectory)

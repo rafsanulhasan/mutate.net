@@ -44,6 +44,7 @@ internal sealed class ConfigFiles
         ["llvm"] = ["rust", "cpp"],
         ["llvmProgram"] = ["rust", "cpp"],
         ["testProjects"] = s_dotnet,
+        ["targetFrameworks"] = s_dotnet,
         ["mutatorProfile"] = s_dotnet,
         ["mutationLevel"] = s_dotnet,
         ["propertySeed"] = s_dotnet,

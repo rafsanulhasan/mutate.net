@@ -8,7 +8,7 @@ public sealed class SolutionRunnerTests
     [Fact]
     public async Task Verdicts_in_doubt_reach_the_scheduler_of_a_solution_run()
     {
-        await using var runner = new SolutionRun.IsolatedRunner("Shop.Tests", new BrokenHostRunner(testsPass: true));
+        await using var runner = new SolutionRun.IsolatedRunner(new TestBuild("Shop.Tests"), new BrokenHostRunner(testsPass: true));
         await using var composite = new CompositeTestRunner([runner]);
 
         await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
@@ -19,7 +19,7 @@ public sealed class SolutionRunnerTests
     [Fact]
     public async Task A_test_project_that_fails_without_a_mutant_has_no_verdicts_in_doubt()
     {
-        await using var runner = new SolutionRun.IsolatedRunner("Shop.Tests", new BrokenHostRunner(testsPass: false));
+        await using var runner = new SolutionRun.IsolatedRunner(new TestBuild("Shop.Tests"), new BrokenHostRunner(testsPass: false));
 
         await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 

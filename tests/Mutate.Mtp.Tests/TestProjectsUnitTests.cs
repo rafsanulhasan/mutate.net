@@ -190,17 +190,68 @@ public sealed class TestProjectsUnitTests : IDisposable
         Assert.Single(dotnet.Calls);
     }
 
-    [Fact]
-    public async Task A_project_for_several_frameworks_needs_one_to_be_chosen()
+    private static readonly string s_runtimes = "Microsoft.NETCore.App 10.0.16 [/x]\nMicrosoft.NETCore.App 11.0.1 [/x]\n";
+
+    private static FakeAnswer Frameworks(string frameworks) =>
+        new() { WhenArgument = "msbuild", Output = $$"""{ "Properties": { "TargetFrameworks": "{{frameworks}}", "AssemblyName": "a" } }""" };
+
+    [Theory]
+    [InlineData(null, "net11.0")]
+    [InlineData("net10.0", "net10.0")]
+    [InlineData("net9.0", "net11.0")] // not one of the project's: the best of them
+    public async Task Of_several_frameworks_one_is_built(string? asked, string expected)
     {
-        using var dotnet = new FakeCommand(new FakeAnswer { WhenArgument = "msbuild", Output = "net10.0;net11.0\n" }, new FakeAnswer { Output = "\n" });
-        var log = new List<string>();
+        string project = Write("a.csproj", "<PropertyGroup><TargetFrameworks>net11.0-android;net10.0;net11.0</TargetFrameworks></PropertyGroup>");
+        string output = Write("bin/a.dll");
+        using var dotnet = new FakeCommand(Frameworks("net11.0-android;net10.0;net11.0"), new FakeAnswer { WhenArgument = "--list-runtimes", Output = s_runtimes }, new FakeAnswer { Output = output });
+        Dictionary<string, string> properties = new() { ["Configuration"] = "Release" };
+        if (asked is not null)
+        {
+            properties["targetFramework"] = asked;
+        }
 
-        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, PathOf("a.csproj"), s_release, log.Add, Token));
+        Assert.Equal(output, await TestProjects.BuildAsync(dotnet.FilePath, project, properties, null, Token));
 
-        Assert.Equal("a.csproj targets several frameworks (net10.0;net11.0). Pick one with --property TargetFramework=<tfm>.", ex.Message);
-        Assert.Equal(["msbuild", PathOf("a.csproj"), "-nologo", "-getProperty:TargetFrameworks"], dotnet.Calls[1].Arguments);
-        Assert.Single(log);
+        Assert.Equal(["msbuild", "--list-runtimes", "build"], dotnet.Calls.Select(c => c.Arguments[0]));
+        Assert.Equal(["build", project, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath", "-f", expected, "-p:Configuration=Release"], dotnet.Calls[2].Arguments);
+    }
+
+    [Fact]
+    public async Task A_project_that_gets_its_frameworks_from_another_file_is_built_again_for_one()
+    {
+        string output = Write("bin/a.dll");
+        using var dotnet = new FakeCommand(
+            Frameworks("net10.0;net11.0"),
+            new FakeAnswer { WhenArgument = "--list-runtimes", Output = s_runtimes },
+            new FakeAnswer { WhenArgument = "-f", Output = output },
+            new FakeAnswer { Output = "\n" });
+
+        Assert.Equal(output, await TestProjects.BuildAsync(dotnet.FilePath, Write("a.csproj"), s_release, null, Token));
+
+        Assert.Equal(["build", "msbuild", "--list-runtimes", "build"], dotnet.Calls.Select(c => c.Arguments[0]));
+        Assert.Equal(["-f", "net11.0", "-p:Configuration=Release"], dotnet.Calls[3].Arguments.TakeLast(3));
+    }
+
+    [Fact]
+    public async Task Tests_for_devices_alone_cannot_run_here()
+    {
+        string project = Write("a.csproj", "<PropertyGroup><TargetFrameworks>net11.0-android;net11.0-ios</TargetFrameworks></PropertyGroup>");
+        using var dotnet = new FakeCommand(Frameworks("net11.0-android;net11.0-ios"), new FakeAnswer { WhenArgument = "--list-runtimes", Output = s_runtimes });
+
+        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, project, s_release, null, Token));
+
+        Assert.StartsWith("a.csproj targets net11.0-android, net11.0-ios, whose tests do not run as a program on this machine:", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("docs/platforms.md", ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_project_without_a_common_framework_gets_a_hint()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = "error NU1201: Project Shop is not compatible with net11.0", ExitCode = 1 });
+
+        InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, Write("a.csproj"), s_release, null, Token));
+
+        Assert.EndsWith("add the test project's framework, such as net11.0, to the app's TargetFrameworks (docs/platforms.md).", ex.Message, StringComparison.Ordinal);
     }
 
     [Theory]

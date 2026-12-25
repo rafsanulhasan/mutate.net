@@ -36,7 +36,7 @@ On MTP, `dotnet test` itself ignores `RunSettingsFilePath`, and mutate.net does 
 
 `--verbose` lists which settings of the file are left out.
 
-xUnit v3 and TUnit on MTP do not read `.runsettings` files. For them only the environment variables and the `TestCaseFilter` have an effect, and the run
-says so.
+xUnit v3 and TUnit on MTP, and any framework in browser WebAssembly, do not read `.runsettings` files. For them only the environment variables and the `TestCaseFilter` have an effect,
+and the run says so.
 
 Changing the file runs every mutant again instead of reusing earlier verdicts.

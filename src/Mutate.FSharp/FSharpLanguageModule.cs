@@ -58,11 +58,24 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         string binaries = Path.Combine(work, "bin");
 
         CompilerCommand command;
+        string? framework = null;
+        IReadOnlyList<string> frameworks = [];
         using (timings.Measure("load"))
         {
             try
             {
-                command = await CompilerCommand.ReadAsync(project, MSBuildProperties ?? new Dictionary<string, string>(), DotnetCommand, cancellationToken).ConfigureAwait(false);
+                IReadOnlyDictionary<string, string> properties = MSBuildProperties ?? new Dictionary<string, string>();
+                if (!properties.Keys.Any(TargetFrameworks.IsProperty) && TargetFrameworks.MayBeSeveral(project))
+                {
+                    (frameworks, string assembly) = await TargetFrameworks.ReadAsync(DotnetCommand, project, properties, cancellationToken).ConfigureAwait(false);
+                    if (frameworks.Count > 1)
+                    {
+                        framework = request.Frameworks.Pick(assembly, frameworks)!;
+                        properties = new Dictionary<string, string>(properties) { [TargetFrameworks.Property] = framework };
+                    }
+                }
+
+                command = await CompilerCommand.ReadAsync(project, properties, DotnetCommand, cancellationToken).ConfigureAwait(false);
             }
             catch (InvalidOperationException ex)
             {
@@ -209,6 +222,8 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             ArtifactPath = artifact,
             Warnings = warnings,
             Timings = timings,
+            TargetFramework = framework,
+            OtherTargetFrameworks = framework is null ? [] : [.. frameworks.Where(f => f != framework)],
         };
     }
 
@@ -294,7 +309,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             OriginalText = original,
             ReplacementText = candidate.Replacement,
             RunsOncePerProcess = candidate.RunsOncePerProcess,
-            NeedsFreshHost = candidate.NeedsFreshHost,
+            NeedsFreshHost = candidate.NeedsFreshHost || LeftoverTasks.Leaves(candidate.MutatorId),
             Status = MutantStatus.Pending,
         };
     }

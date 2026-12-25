@@ -33,6 +33,9 @@ public sealed record MutationBuildRequest(string ProjectPath, string OutputDirec
     /// are made, since only such tests can kill them.
     /// </summary>
     public IReadOnlyList<string> ArchitectureTestApplications { get; init; } = [];
+
+    /// <summary>How to choose among several target frameworks (C# and F#).</summary>
+    public FrameworkSelection Frameworks { get; init; } = FrameworkSelection.Default;
 }
 
 /// <summary>Limits a run to some files and mutators.</summary>
@@ -114,6 +117,12 @@ public sealed class MutationBuildResult
 
     /// <summary>How long each phase took.</summary>
     public required PhaseTimings Timings { get; init; }
+
+    /// <summary>The target framework that was mutated, when the project has several.</summary>
+    public string? TargetFramework { get; init; }
+
+    /// <summary>The project's other target frameworks: code that only they compile has no mutants.</summary>
+    public IReadOnlyList<string> OtherTargetFrameworks { get; init; } = [];
 
     /// <summary>True when the project was rebuilt from cached inputs rather than loaded through the build system.</summary>
     public bool LoadedFromCache { get; init; }
