@@ -396,4 +396,26 @@ public sealed class InputsCacheTests : IDisposable
         Assert.Equal(["Described.g.cs", "Foldered.g.cs"], loaded.GeneratorOutput.Select(Path.GetFileName).Order(StringComparer.Ordinal));
         Assert.All(loaded.GeneratorOutput, f => Assert.Contains(loaded.Compilation.SyntaxTrees, t => t.FilePath == f));
     }
+
+    [Theory]
+    [InlineData("net10.0", "net10.0")]
+    [InlineData("net11.0", "net11.0")]
+    [InlineData(null, "net11.0")] // the newest
+    public async Task Each_target_framework_has_its_own_saved_inputs(string? asked, string expected)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        List<string> frameworks = ["net10.0", "net11.0"];
+        foreach (string framework in frameworks)
+        {
+            await InputsCache.WriteAsync(_project, new CompilationInputs { AssemblyName = "App", TargetFrameworks = frameworks, TargetFramework = framework }, token);
+        }
+
+        CompilationInputs? inputs = await InputsCache.TryReadAsync(_project, "", "", new MutateNet.Core.FrameworkSelection { Preferred = asked }, token);
+        InputsCache.Delete(_project);
+
+        Assert.Multiple(
+            () => inputs!.TargetFramework.ShouldBe(expected),
+            () => InputsCache.CachePath(_project, "net10.0").ShouldBe(Path.Combine(_root, "App", "obj", "mutate", "net10.0", "App.inputs.json")),
+            () => Directory.GetFiles(Path.Combine(_root, "App", "obj"), "*", SearchOption.AllDirectories).ShouldBeEmpty());
+    }
 }

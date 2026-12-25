@@ -439,4 +439,26 @@ public sealed class StaticInitializationTests
         Assert.Equal((6, 3, 9), (assembly.Call(0, "C", "First", 2), assembly.Call(0, "C", "Second"), assembly.Call(0, "C", "Other")));
         Assert.Subset(assembly.StopCoverage().ToHashSet(), others.Select(m => m.Id).ToHashSet());
     }
+
+    [Fact]
+    public void A_field_that_other_code_can_change_does_not_stop_the_next_one()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate("""
+            public static class C
+            {
+                public static readonly int Shared = 1 + 2;
+                private static readonly bool s_parsed = int.TryParse("5", out int n) && n > 3;
+                private static readonly int s_own = 3 + 4;
+                public static int Own() => s_own;
+                public static bool Parsed() => s_parsed;
+            }
+            """);
+
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => result.Mutants.Where(m => m.OriginalText == "1 + 2").ShouldAllBe(m => !m.CoveredByReads),
+            () => result.Mutants.Where(m => m.OriginalText.Contains("TryParse", StringComparison.Ordinal)).ShouldNotBeEmpty(),
+            () => result.Mutants.Where(m => m.Location.StartLine == 4).ShouldAllBe(m => !m.CoveredByReads),
+            () => result.Mutants.Where(m => m.OriginalText == "3 + 4").ShouldAllBe(m => m.CoveredByReads));
+    }
 }

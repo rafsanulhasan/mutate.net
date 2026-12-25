@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -126,8 +125,8 @@ internal static partial class ArchitectureEngine
 
     private sealed partial class Finder(CSharpCompilation compilation, FileFilter files, Func<string, bool> enabled, CancellationToken cancellationToken)
     {
-        private readonly Dictionary<TypeDefinition, Declaration?> _declarations = [];
-        private readonly Dictionary<SyntaxTree, Dictionary<int, string[]?>> _suppressions = [];
+        private Dictionary<TypeDefinition, Declaration?> _declarations = [];
+        private Dictionary<SyntaxTree, Dictionary<int, string[]?>> _suppressions = [];
         private readonly Dictionary<string, int> _suffixes = new(StringComparer.Ordinal);
         private AssemblyModel _model = null!;
 
@@ -140,6 +139,9 @@ internal static partial class ArchitectureEngine
         public void Find(AssemblyModel model)
         {
             _model = model;
+            _declarations = model.Types.ToDictionary(t => t, FindDeclaration);
+            _suppressions = _declarations.Values.OfType<Declaration>().Select(d => d.Node.SyntaxTree).Distinct()
+                .ToDictionary(t => t, t => MutantGenerator.ReadSuppressions(t.GetRoot(cancellationToken), t));
             foreach (TypeDefinition type in model.Types)
             {
                 if (LastWord().Match(BareName(type)) is { Success: true } word)
@@ -167,9 +169,9 @@ internal static partial class ArchitectureEngine
 
             Each(ArchitectureMutators.MakeMutable, IsImmutable, Role, (type, declaration) =>
             {
-                string field = type.Fields.First(f => !f.IsStatic).Name;
-                string shown = PropertyOf(field);
-                return ($"{declaration.Text} /* {shown} is not readonly */", $"has a field that is not readonly ({shown})", t => t.Fields.First(f => f.Name == field).IsInitOnly = false);
+                int field = Array.FindIndex([.. type.Fields], f => !f.IsStatic);
+                string shown = PropertyOf(type.Fields[field].Name);
+                return ($"{declaration.Text} /* {shown} is not readonly */", $"has a field that is not readonly ({shown})", t => t.Fields[field].IsInitOnly = false);
             });
 
             foreach (IGrouping<string, TypeDefinition> carriers in _model.Types
@@ -222,7 +224,7 @@ internal static partial class ArchitectureEngine
             var uses = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
             foreach (TypeDefinition type in _model.Types)
             {
-                foreach (TypeDefinition used in _model.UsedBy(type).Where(u => !Nested(type.Namespace, u.Namespace)))
+                foreach (TypeDefinition used in _model.UsedBy(type).Where(u => !u.Namespace.IsSameLayer(type.Namespace)))
                 {
                     SetOf(uses, type.Namespace).Add(used.Namespace);
                 }
@@ -239,13 +241,13 @@ internal static partial class ArchitectureEngine
                         AddUse(ArchitectureMutators.ReverseDependency, layer, user, u => _model.UsedBy(u).Any(t => t.Namespace == layer), $"although {user} already uses {layer}");
                     }
 
-                    foreach (string deeper in below.Where(d => d != user && !layers.Contains(d) && !Nested(user, d)))
+                    foreach (string deeper in below.Where(d => d != user && !layers.Contains(d) && !d.IsSameLayer(user)))
                     {
                         AddUse(ArchitectureMutators.SkipLayer, user, deeper, u => _model.Types.Any(t => t.Namespace == layer && _model.UsedBy(t).Contains(u)), $"which it used only through {layer}");
                     }
                 }
 
-                foreach (string peer in uses.Keys.Where(p => p != user && !Nested(user, p) && uses[p].Overlaps(layers)))
+                foreach (string peer in uses.Keys.Where(p => p != user && !p.IsSameLayer(user) && uses[p].Overlaps(layers)))
                 {
                     if (!Reaches(uses, user, peer) && !Reaches(uses, peer, user))
                     {
@@ -329,8 +331,9 @@ internal static partial class ArchitectureEngine
                     // The assembly does not refer to it yet: that is what makes it another project or package.
                     var scope = new AssemblyNameReference(identity.Name, identity.Version) { PublicKeyToken = identity.PublicKeyToken };
                     t.Module.AssemblyReferences.Add(scope);
-                    Use(t, new TypeReference(space, type, t.Module, scope, isValueType));
-                }), assembly + "|");
+                    var used = new TypeReference(space, type, t.Module, scope, isValueType);
+                    Use(t, used);
+                }), assembly);
             }
         }
 
@@ -347,11 +350,11 @@ internal static partial class ArchitectureEngine
                 return;
             }
 
-            foreach (IGrouping<string, TypeDefinition> members in _model.Types.Where(applies).Where(t => DeclarationOf(t) is not null).GroupBy(group, StringComparer.Ordinal))
+            foreach (IGrouping<string, TypeDefinition> members in _model.Types.Where(applies).Where(t => _declarations[t] is not null).GroupBy(group, StringComparer.Ordinal))
             {
                 TypeDefinition[] ordered = [.. members.OrderBy(t => t.FullName, StringComparer.Ordinal)];
                 TypeDefinition type = ordered.FirstOrDefault(t => !IsSuppressed(t, mutatorId)) ?? ordered[0];
-                Declaration declaration = DeclarationOf(type)!;
+                Declaration declaration = _declarations[type]!;
                 (string replacement, string change, Action<TypeDefinition> edit) = mutate(type, declaration);
                 string name = type.FullName;
                 string others = ordered.Length > 1 && group(type).Length > 0 ? $" (stands for {ordered.Length} similar types)" : "";
@@ -360,24 +363,16 @@ internal static partial class ArchitectureEngine
         }
 
         /// <summary>The type's declaration in a file that is mutated; null for a type only generated code or left-out files declare.</summary>
-        private Declaration? DeclarationOf(TypeDefinition type)
-        {
-            if (!_declarations.TryGetValue(type, out Declaration? declaration))
-            {
-                declaration = compilation.Assembly.GetTypeByMetadataName(type.FullName)?.DeclaringSyntaxReferences
-                    .Where(r => files.Includes(r.SyntaxTree, cancellationToken))
-                    .Select(r => r.GetSyntax(cancellationToken))
-                    .OfType<MemberDeclarationSyntax>()
-                    // Of a partial type's declarations, the one with the most modifiers says the most.
-                    .OrderByDescending(n => n.Modifiers.Count)
-                    .ThenBy(n => n.SyntaxTree.FilePath, StringComparer.Ordinal)
-                    .Select(Declare)
-                    .FirstOrDefault();
-                _declarations[type] = declaration;
-            }
-
-            return declaration;
-        }
+        private Declaration? FindDeclaration(TypeDefinition type) =>
+            compilation.Assembly.GetTypeByMetadataName(type.FullName)?.DeclaringSyntaxReferences
+                .Where(r => files.Includes(r.SyntaxTree, cancellationToken))
+                .Select(r => r.GetSyntax(cancellationToken))
+                .OfType<MemberDeclarationSyntax>()
+                // Of a partial type's declarations, the one with the most modifiers says the most.
+                .OrderByDescending(n => n.Modifiers.Count)
+                .ThenBy(n => n.SyntaxTree.FilePath, StringComparer.Ordinal)
+                .Select(Declare)
+                .FirstOrDefault();
 
         private Declaration Declare(MemberDeclarationSyntax node)
         {
@@ -393,14 +388,9 @@ internal static partial class ArchitectureEngine
 
         private bool IsSuppressed(TypeDefinition type, string mutatorId)
         {
-            Declaration declaration = DeclarationOf(type)!;
+            Declaration declaration = _declarations[type]!;
             SyntaxTree tree = declaration.Node.SyntaxTree;
-            if (!_suppressions.TryGetValue(tree, out Dictionary<int, string[]?>? map))
-            {
-                _suppressions[tree] = map = MutantGenerator.ReadSuppressions(tree.GetRoot(cancellationToken), tree);
-            }
-
-            return MutantGenerator.IsSuppressed(map, tree, declaration.Node, mutatorId);
+            return MutantGenerator.IsSuppressed(_suppressions[tree], tree, declaration.Node, mutatorId);
         }
 
         private string Role(TypeDefinition type) => $"{type.Namespace}|{Suffix(type)}";
@@ -427,9 +417,6 @@ internal static partial class ArchitectureEngine
 
         private static string Parent(string space) => space[..space.LastIndexOf('.')];
 
-        private static bool Nested(string a, string b) =>
-            a == b || a.StartsWith(b + ".", StringComparison.Ordinal) || b.StartsWith(a + ".", StringComparison.Ordinal) || a.Length == 0 || b.Length == 0;
-
         private static bool IsDelegate(TypeDefinition type) => type.BaseType?.FullName == "System.MulticastDelegate";
 
         private static bool HasCode(TypeDefinition type) => type.Methods.Any(m => m.HasBody);
@@ -438,7 +425,7 @@ internal static partial class ArchitectureEngine
             !type.IsEnum && type.Fields.Any(f => !f.IsStatic) && type.Fields.All(f => f.IsStatic || f.IsInitOnly);
 
         // <Total>k__BackingField -> Total; a captured primary constructor parameter is <total>P.
-        private static string PropertyOf(string field) => field.StartsWith('<') && field.IndexOf('>', StringComparison.Ordinal) is int end and > 1 ? field[1..end] : field;
+        private static string PropertyOf(string field) => field.StartsWith('<') && field.LastIndexOf('>') is int end and > 1 ? field[1..end] : field;
 
         private static string ReplaceWord(string text, string word, string replacement) =>
             Regex.Replace(text, $@"\b{Regex.Escape(word)}\b", replacement, RegexOptions.CultureInvariant);
@@ -452,8 +439,7 @@ internal static partial class ArchitectureEngine
     /// </summary>
     private static void Use(TypeDefinition type, TypeReference target)
     {
-        MethodBody body = (type.Methods.FirstOrDefault(m => m.HasBody && !m.IsConstructor && !m.Name.Contains('<', StringComparison.Ordinal))
-            ?? type.Methods.First(m => m.HasBody)).Body;
+        MethodBody body = type.Methods.Where(m => m.HasBody).MinBy(m => m.IsConstructor || m.Name.Contains('<', StringComparison.Ordinal))!.Body;
         ILProcessor il = body.GetILProcessor();
         Instruction first = body.Instructions[0];
         il.InsertBefore(first, il.Create(OpCodes.Ldtoken, target));
@@ -462,21 +448,14 @@ internal static partial class ArchitectureEngine
 
     private sealed class Variants(string assemblyFileName, Dictionary<int, Action<ModuleDefinition>> edits, string[] referenceDirectories) : IAssemblyVariants
     {
-        private readonly ConcurrentDictionary<string, (byte[] Assembly, byte[]? Symbols)> _originals = new(StringComparer.Ordinal);
-
         public string AssemblyFileName => assemblyFileName;
 
         public IReadOnlyCollection<int> MutantIds => edits.Keys;
 
         public (byte[] Assembly, byte[]? Symbols) Create(int mutantId, string assemblyPath)
         {
-            (byte[] assembly, byte[]? symbols) = _originals.GetOrAdd(assemblyPath, static path =>
-            {
-                string pdb = Path.ChangeExtension(path, ".pdb");
-                byte[]? bytes = File.Exists(pdb) ? File.ReadAllBytes(pdb) : null;
-                // Only a portable .pdb ("BSJB") can be written back.
-                return (File.ReadAllBytes(path), bytes is [0x42, 0x53, 0x4A, 0x42, ..] ? bytes : null);
-            });
+            string pdb = Path.ChangeExtension(assemblyPath, ".pdb");
+            byte[] symbols = File.Exists(pdb) ? File.ReadAllBytes(pdb) : [];
             using var resolver = new DefaultAssemblyResolver();
             resolver.AddSearchDirectory(Path.GetDirectoryName(assemblyPath));
             foreach (string directory in referenceDirectories)
@@ -484,8 +463,9 @@ internal static partial class ArchitectureEngine
                 resolver.AddSearchDirectory(directory);
             }
 
-            using var peIn = new MemoryStream(assembly);
-            using MemoryStream? pdbIn = symbols is null ? null : new MemoryStream(symbols);
+            using var peIn = new MemoryStream(File.ReadAllBytes(assemblyPath));
+            // Only a portable .pdb ("BSJB") can be written back.
+            using MemoryStream? pdbIn = symbols is [0x42, 0x53, 0x4A, 0x42, ..] ? new MemoryStream(symbols) : null;
             using ModuleDefinition module = ModuleDefinition.ReadModule(peIn, new ReaderParameters
             {
                 ReadingMode = ReadingMode.Immediate,
@@ -506,4 +486,11 @@ internal static partial class ArchitectureEngine
             return (peOut.ToArray(), pdbIn is null ? null : pdbOut.ToArray());
         }
     }
+}
+
+file static class Namespaces
+{
+    /// <summary>Whether two namespaces count as one layer: they are the same, or one is nested in the other.</summary>
+    public static bool IsSameLayer(this string a, string b) =>
+        a == b || a.StartsWith(b + ".", StringComparison.Ordinal) || b.StartsWith(a + ".", StringComparison.Ordinal) || a.Length == 0 || b.Length == 0;
 }

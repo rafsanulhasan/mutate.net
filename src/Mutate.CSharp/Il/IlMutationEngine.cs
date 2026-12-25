@@ -98,7 +98,8 @@ internal static partial class IlMutationEngine
         var mutants = new List<Mutant>();
         var sources = new Dictionary<string, string>(StringComparer.Ordinal);
         var warnings = new List<string>();
-        var documents = new Dictionary<string, SyntaxTree?>(StringComparer.Ordinal);
+        Dictionary<string, SyntaxTree?> documents = module.GetTypes().SelectMany(t => t.Methods).SelectMany(m => m.DebugInformation.SequencePoints)
+            .Select(p => p.Document.Url).Distinct().ToDictionary(url => url, Tree);
 
         var plans = new List<MethodPlan>();
         foreach (TypeDefinition type in module.GetTypes())
@@ -112,7 +113,7 @@ internal static partial class IlMutationEngine
             foreach (MethodDefinition method in type.Methods)
             {
                 SequencePoint? first = method.DebugInformation.SequencePoints.FirstOrDefault(p => !p.IsHidden);
-                if (first is null || Tree(first.Document.Url) is not { } tree)
+                if (first is null || documents[first.Document.Url] is not { } tree)
                 {
                     continue;
                 }
@@ -124,7 +125,7 @@ internal static partial class IlMutationEngine
                     continue;
                 }
 
-                if (Plan(method, request, tree, reportPath, generated, Tree) is { } plan)
+                if (Plan(method, request, tree, reportPath, generated, documents) is { } plan)
                 {
                     plans.Add(plan);
                 }
@@ -173,23 +174,13 @@ internal static partial class IlMutationEngine
 
         SyntaxTree? Tree(string url)
         {
-            if (!documents.TryGetValue(url, out SyntaxTree? tree))
-            {
-                // The PDB holds the tree's path, unless a path map rewrote it: then match the longest path suffix.
-                if (!request.Trees.TryGetValue(url, out tree))
-                {
-                    string normalized = url.Replace('\\', '/');
-                    tree = request.Trees
-                        .Where(t => EndsWith(normalized, t.Key.Replace('\\', '/')) || EndsWith(t.Key.Replace('\\', '/'), normalized))
-                        .OrderByDescending(t => t.Key.Length)
-                        .Select(t => t.Value)
-                        .FirstOrDefault();
-                }
-
-                documents[url] = tree;
-            }
-
-            return tree;
+            // The PDB holds the tree's path, unless a path map rewrote it: then match the longest path suffix.
+            string normalized = url.Replace('\\', '/');
+            return request.Trees.GetValueOrDefault(url) ?? request.Trees
+                .Where(t => EndsWith(normalized, t.Key.Replace('\\', '/')) || EndsWith(t.Key.Replace('\\', '/'), normalized))
+                .OrderByDescending(t => t.Key.Length)
+                .Select(t => t.Value)
+                .FirstOrDefault();
         }
     }
 
@@ -209,7 +200,7 @@ internal static partial class IlMutationEngine
     /// <summary>A method with sites to mutate, before ids are assigned.</summary>
     private sealed record MethodPlan(MethodDefinition Method, SyntaxTree Tree, string ReportPath, bool Generated, List<IlSite> Sites, Dictionary<Instruction, SequencePoint> Points);
 
-    private static MethodPlan? Plan(MethodDefinition method, IlRewriteRequest request, SyntaxTree tree, string reportPath, bool generated, Func<string, SyntaxTree?> treeOf)
+    private static MethodPlan? Plan(MethodDefinition method, IlRewriteRequest request, SyntaxTree tree, string reportPath, bool generated, Dictionary<string, SyntaxTree?> documents)
     {
         MethodBody body = method.Body;
         body.SimplifyMacros();
@@ -225,7 +216,7 @@ internal static partial class IlMutationEngine
                 current = point;
             }
 
-            if (current is { IsHidden: false } && treeOf(current.Document.Url) == tree)
+            if (current is { IsHidden: false } && documents[current.Document.Url] == tree)
             {
                 pointOf[instruction] = current;
             }
@@ -361,8 +352,7 @@ internal static partial class IlMutationEngine
     private static Instruction Clone(Instruction instruction)
     {
         Instruction copy = Instruction.Create(OpCodes.Nop);
-        copy.OpCode = instruction.OpCode;
-        copy.Operand = instruction.Operand;
+        (copy.OpCode, copy.Operand) = (instruction.OpCode, instruction.Operand);
         return copy;
     }
 

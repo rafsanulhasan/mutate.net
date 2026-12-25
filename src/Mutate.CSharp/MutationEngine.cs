@@ -85,7 +85,6 @@ internal sealed record RollbackState(
     int[] Targets,
     List<(int Id, GeneratedMutation Mutation)>[] Placed,
     SyntaxTree[] PlacedTrees,
-    HashSet<int> Excluded,
     Dictionary<SyntaxNode, FieldMutants>[] Reads,
     HashSet<int> CoveredByReads,
     int MaxRounds,
@@ -154,26 +153,26 @@ public static class MutationEngine
         using (timings.Measure("bind-refs"))
         {
             _ = compilation.GetSpecialType(SpecialType.System_Object);
-            _ = compilation.SourceModule.ReferencedAssemblySymbols;
         }
 
         // 1. Generate, in parallel, one task per file.
         var perTree = new List<GeneratedMutation>[targets.Length];
         var keys = new MutantKey[targets.Length][];
         var equivalent = new List<FilteredMutation>?[targets.Length];
-        var lazyState = new LazyStaticState?[targets.Length];
+        var lazyState = new LazyStaticState[targets.Length];
+        var parallel = new ParallelOptions { CancellationToken = cancellationToken };
         using (timings.Measure("generate"))
         {
             Func<string, bool> enabled = MutatorSelection.For(options.Filter);
             Func<string, bool> filterEnabled = id => !options.Filter.DisabledEquivalentFilters.Any(p => MutatorPattern.Matches(p, id));
-            Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
+            Parallel.For(0, targets.Length, parallel, i =>
             {
                 SyntaxTree tree = allTrees[targets[i]];
                 SemanticModel model = compilation.GetSemanticModel(tree);
                 equivalent[i] = options.Filter.KeepEquivalent ? null : [];
                 perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, equivalent[i], filterEnabled, razor[i], cancellationToken);
                 keys[i] = MutantKeys.Compute(relativePaths[i], perTree[i]);
-                lazyState[i] = perTree[i].Count == 0 ? null : LazyStaticState.Find(model, cancellationToken);
+                lazyState[i] = LazyStaticState.Find(model, cancellationToken);
             });
         }
 
@@ -204,14 +203,9 @@ public static class MutationEngine
             {
                 GeneratedMutation mutation = perTree[i][j];
                 int id = options.FirstMutantId + mutants.Count;
-                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, lazyState[i]!.IsKeptFromFilling(mutation.Mutated));
+                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, lazyState[i].IsKeptFromFilling(mutation.Mutated));
                 mutants.Add(mutant);
-                if (mutation.Suppressed)
-                {
-                    mutant.Status = MutantStatus.Ignored;
-                    mutant.StatusReason = "Disabled by a mutate-disable-next-line comment.";
-                }
-                else
+                if (!mutation.Suppressed)
                 {
                     placed[i].Add((id, mutation));
                 }
@@ -232,12 +226,11 @@ public static class MutationEngine
         }
 
         // 3. Place mutants as schemata and add the runtime switch.
-        var excluded = new HashSet<int>();
         var placedTrees = new SyntaxTree[targets.Length];
         using (timings.Measure("place"))
         {
-            Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
-                placedTrees[i] = PlaceTree(allTrees[targets[i]], placed[i], excluded, reads[i], coveredByReads, cancellationToken));
+            Parallel.For(0, targets.Length, parallel, i =>
+                placedTrees[i] = PlaceTree(allTrees[targets[i]], placed[i], reads[i], coveredByReads, cancellationToken));
         }
 
         SyntaxTree[] newTrees = [.. allTrees];
@@ -261,7 +254,7 @@ public static class MutationEngine
             EquivalentMutants = equivalentMutants,
             UnresolvedErrors = [],
             RollbackRounds = 0,
-            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, reads, coveredByReads, options.MaxRollbackRounds, options.FirstMutantId, interceptors),
+            State = new RollbackState(allTrees, targets, placed, placedTrees, reads, coveredByReads, options.MaxRollbackRounds, options.FirstMutantId, interceptors),
             Il = new IlState(options.IlMutation, fileFilter, options.Filter, options.GeneratorOutput, mutants, timings, [.. targets.Select(i => allTrees[i].FilePath)], options.FirstMutantId),
         };
     }
@@ -337,7 +330,7 @@ public static class MutationEngine
 
                 int[] culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
                     ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken), ids => Failing(result, treeIndex, ids, cancellationToken))
-                    : state.Interceptors?.CallOf(diagnostic, result.Compilation, cancellationToken) is { } intercepted
+                    : Interceptors.CallOf(diagnostic, result.Compilation, cancellationToken) is { } intercepted
                         ? MutantsAround(intercepted.Call)
                         : [];
                 if (culprits.Length == 0)
@@ -360,13 +353,11 @@ public static class MutationEngine
             result.RollbackRounds++;
             foreach (var (id, reason) in toDrop)
             {
-                state.Excluded.Add(id);
                 Mutant mutant = result.Mutants[id - state.FirstMutantId];
-                mutant.Status = MutantStatus.CompileError;
-                mutant.StatusReason = reason;
+                (mutant.Status, mutant.StatusReason) = (MutantStatus.CompileError, reason);
             }
 
-            PlaceAgain(result, i => state.Placed[i].Any(p => toDrop.ContainsKey(p.Id)), cancellationToken);
+            PlaceAgain(result, i => state.Placed[i].RemoveAll(p => toDrop.ContainsKey(p.Id)) > 0, cancellationToken);
         }
     }
 
@@ -377,7 +368,7 @@ public static class MutationEngine
         CSharpCompilation compilation = result.Compilation;
         foreach (int i in Enumerable.Range(0, state.Targets.Length).Where(changed))
         {
-            SyntaxTree newTree = PlaceTree(state.AllTrees[state.Targets[i]], state.Placed[i], state.Excluded, state.Reads[i], state.CoveredByReads, cancellationToken);
+            SyntaxTree newTree = PlaceTree(state.AllTrees[state.Targets[i]], state.Placed[i], state.Reads[i], state.CoveredByReads, cancellationToken);
             compilation = compilation.ReplaceSyntaxTree(state.PlacedTrees[i], newTree);
             state.PlacedTrees[i] = newTree;
         }
@@ -397,9 +388,8 @@ public static class MutationEngine
         {
             if (diagnostic.Severity == DiagnosticSeverity.Error
                 && diagnostic.Location.SourceTree is { } tree
-                && placedIndex.TryGetValue(tree, out int index)
-                && state.Reads[index].Count > 0
-                && tree.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan).AncestorsAndSelf().FirstOrDefault(IsMember) is { } member)
+                && placedIndex.ContainsKey(tree)
+                && tree.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan).AncestorsAndSelf().SingleOrDefault(IsMember) is { } member)
             {
                 fields.UnionWith(MutantPlacer.RecordedReads(member));
             }
@@ -420,9 +410,10 @@ public static class MutationEngine
             }
         }
 
-        foreach (int id in state.CoveredByReads.Where(Stopped).ToArray())
+        int[] stopped = [.. state.CoveredByReads.Where(Stopped)];
+        state.CoveredByReads.ExceptWith(stopped);
+        foreach (int id in stopped)
         {
-            state.CoveredByReads.Remove(id);
             result.Mutants[id - state.FirstMutantId].CoveredByReads = false;
         }
 
@@ -536,7 +527,7 @@ public static class MutationEngine
         return reads;
     }
 
-    private static SyntaxTree PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded,
+    private static SyntaxTree PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations,
         Dictionary<SyntaxNode, FieldMutants> reads, HashSet<int> coveredByReads, CancellationToken cancellationToken)
     {
         var sites = new Dictionary<SyntaxNode, List<PlacedMutation>>();
@@ -552,11 +543,6 @@ public static class MutationEngine
 
         foreach (var (id, mutation) in mutations)
         {
-            if (excluded.Contains(id))
-            {
-                continue;
-            }
-
             Add(mutation.Site, new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape, coveredByReads.Contains(id)));
             foreach (SyntaxNode statement in mutation.AlsoRemoved ?? [])
             {
@@ -575,7 +561,7 @@ public static class MutationEngine
     /// Finds the mutants responsible for a compile error in a placed tree. <paramref name="isolate"/> compiles a
     /// member with fewer mutants and returns those that make it fail.
     /// </summary>
-    private static int[] Attribute(Diagnostic diagnostic, SyntaxNode root, Func<int[], int[]> isolate)
+    internal static int[] Attribute(Diagnostic diagnostic, SyntaxNode root, Func<int[], int[]> isolate)
     {
         SyntaxNode node = root.FindNode(diagnostic.Location.SourceSpan, getInnermostNodeForTie: true);
 
@@ -586,7 +572,7 @@ public static class MutationEngine
             return mutants;
         }
 
-        if (node.AncestorsAndSelf().FirstOrDefault(IsMember) is not { } member)
+        if (node.AncestorsAndSelf().SingleOrDefault(IsMember) is not { } member)
         {
             return [];
         }
@@ -599,9 +585,9 @@ public static class MutationEngine
         return failing.Length > 0 ? failing : all;
     }
 
-    /// <summary>The mutants whose code holds <paramref name="node"/>, the innermost ones; none for the project's own code.</summary>
+    /// <summary>The mutants whose code holds <paramref name="node"/>, none for the project's own code.</summary>
     private static int[] MutantsAround(SyntaxNode node) =>
-        node.AncestorsAndSelf().SelectMany(n => n.GetAnnotations(MutantPlacer.BranchAnnotationKind)).FirstOrDefault() is { } branch
+        node.AncestorsAndSelf().SelectMany(n => n.GetAnnotations(MutantPlacer.BranchAnnotationKind)).SingleOrDefault() is { } branch
             ? [.. MutantPlacer.ParseIds(branch.Data!)]
             : [];
 
@@ -631,9 +617,9 @@ public static class MutationEngine
     private static bool MemberFails(CSharpMutationResult result, int treeIndex, List<int> ids, CancellationToken cancellationToken)
     {
         RollbackState state = result.State;
-        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], [], [], cancellationToken);
+        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], state.CoveredByReads, cancellationToken);
         SemanticModel model = result.Compilation.ReplaceSyntaxTree(state.PlacedTrees[treeIndex], single).GetSemanticModel(single);
-        SyntaxNode member = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).First().AncestorsAndSelf().First(IsMember);
+        SyntaxNode member = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).ElementAt(0).AncestorsAndSelf().SingleOrDefault(IsMember)!;
         return model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error);
     }
 
@@ -652,6 +638,8 @@ public static class MutationEngine
             OriginalText = OriginalText(razor, mutation),
             ReplacementText = ReplacementText(mutation),
             RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
+            Status = mutation.Suppressed ? MutantStatus.Ignored : MutantStatus.Pending,
+            StatusReason = mutation.Suppressed ? "Disabled by a mutate-disable-next-line comment." : null,
             NeedsFreshHost = needsFreshHost || LeftoverTasks.Leaves(mutation.MutatorId),
         };
 

@@ -325,4 +325,28 @@ public sealed class BlazorMutatorTests
             """);
         Assert.Empty(Ids(result));
     }
+
+    [Fact]
+    public void The_static_fields_of_a_component_run_every_test()
+    {
+        const string razor = "@code { private static readonly int s_f = 1 + 2; public int Read() => s_f; }\n";
+        const string generated = """
+            namespace App.Pages;
+            public partial class Counter : Microsoft.AspNetCore.Components.ComponentBase
+            {
+            #line (1,8)-(1,75) "/app/Pages/Counter.razor"
+             private static readonly int s_f = 1 + 2; public int Read() => s_f; 
+            #line default
+            #line hidden
+            }
+            """;
+        CSharpCompilation compilation = TestCompiler.Compile([(Blazor, "Blazor.g.cs"), (generated.ReplaceLineEndings("\n"), "Razor/Pages_Counter_razor.g.cs")]);
+
+        CSharpMutationResult result = TestCompiler.Mutate(compilation, new CSharpMutationOptions { ReadRazorFile = _ => SourceText.From(razor) });
+
+        Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == "1 + 2")];
+        Assert.Multiple(
+            () => mutants.ShouldNotBeEmpty(),
+            () => mutants.ShouldAllBe(m => !m.CoveredByReads));
+    }
 }

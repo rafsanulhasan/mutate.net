@@ -40,7 +40,7 @@ internal static class InputsCache
 
     /// <summary>Where the inputs for one of several target frameworks go: beside each other, so that switching costs no load.</summary>
     public static string CachePath(string projectPath, string? framework) =>
-        framework is null ? CachePath(projectPath) : Path.Combine(Path.GetDirectoryName(CachePath(projectPath))!, framework, Path.GetFileName(CachePath(projectPath)));
+        Path.Combine(Path.GetDirectoryName(CachePath(projectPath))!, framework ?? "", Path.GetFileName(CachePath(projectPath)));
 
     /// <summary>Hashes everything that can change the compiler inputs, except the source file list.</summary>
     public static string Fingerprint(string projectPath, IReadOnlyDictionary<string, string>? properties)
@@ -120,7 +120,7 @@ internal static class InputsCache
         string path = CachePath(projectPath);
         string directory = Path.GetDirectoryName(path)!;
         return Directory.Exists(directory)
-            ? new[] { path }.Concat(Directory.EnumerateDirectories(directory).Order(StringComparer.Ordinal).Select(d => Path.Combine(d, Path.GetFileName(path)))).Where(File.Exists)
+            ? Directory.EnumerateDirectories(directory).Append(directory).Select(d => Path.Combine(d, Path.GetFileName(path))).Where(File.Exists)
             : [];
     }
 
@@ -240,11 +240,12 @@ internal static class InputsCache
             generatorAssemblies.Add(Path.GetFileName(Path.GetDirectoryName(typeDirectory)!));
         }
 
-        inputs.GeneratorTypes = [.. generatorTypes];
-        inputs.GeneratorAssemblies = [.. project.AnalyzerReferences
-            .Select(r => r.FullPath)
-            .OfType<string>()
-            .Where(p => generatorAssemblies.Contains(Path.GetFileNameWithoutExtension(p)))];
+        (inputs.GeneratorTypes, inputs.GeneratorAssemblies) = (
+            [.. generatorTypes],
+            [.. project.AnalyzerReferences
+                .Select(r => r.FullPath)
+                .OfType<string>()
+                .Where(p => generatorAssemblies.Contains(Path.GetFileNameWithoutExtension(p)))]);
         return inputs;
     }
 
@@ -293,7 +294,7 @@ internal static class InputsCache
             nullableContextOptions: (NullableContextOptions)inputs.NullableContextOptions);
 
         CSharpCompilation compilation = CSharpCompilation.Create(inputs.AssemblyName, trees, references, options);
-        return inputs.GeneratorTypes.Count == 0 ? compilation : RunGenerators(compilation, parseOptions, inputs, cancellationToken);
+        return RunGenerators(compilation, parseOptions, inputs, cancellationToken);
     }
 
     private static CSharpCompilation RunGenerators(CSharpCompilation compilation, CSharpParseOptions parseOptions, CompilationInputs inputs, CancellationToken cancellationToken)
@@ -323,16 +324,13 @@ internal static class InputsCache
 
     private sealed class ConfigOptionsProvider(AnalyzerConfigSet set) : AnalyzerConfigOptionsProvider
     {
-        private readonly ConcurrentDictionary<string, AnalyzerConfigOptions> _byPath = new(StringComparer.Ordinal);
-
         public override AnalyzerConfigOptions GlobalOptions { get; } = new DictionaryOptions(set.GlobalConfigOptions.AnalyzerOptions);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => ForPath(tree.FilePath);
 
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => ForPath(textFile.Path);
 
-        private AnalyzerConfigOptions ForPath(string path) =>
-            _byPath.GetOrAdd(path, p => new DictionaryOptions(set.GetOptionsForSourcePath(p).AnalyzerOptions));
+        private DictionaryOptions ForPath(string path) => new(set.GetOptionsForSourcePath(path).AnalyzerOptions);
     }
 
     private sealed class DictionaryOptions(ImmutableDictionary<string, string> values) : AnalyzerConfigOptions
