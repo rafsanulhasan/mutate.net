@@ -13,13 +13,16 @@ public sealed class CompiledModuleTests : IDisposable
 
     public void Dispose() => Directory.Delete(_output, recursive: true);
 
+    private static string Program(CompiledKind kind) =>
+        kind == CompiledKind.Wasm ? "calculator.wasm" : OperatingSystem.IsWindows() ? "calculator.exe" : "calculator";
+
     private static string Fixture(CompiledKind kind)
     {
         for (DirectoryInfo? directory = new(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
         {
             if (File.Exists(Path.Combine(directory.FullName, "mutate.net.slnx")))
             {
-                return Path.Combine(directory.FullName, "tests", "fixtures", "compiled-calculator", kind == CompiledKind.Wasm ? "calculator.wasm" : "calculator");
+                return Path.Combine(directory.FullName, "tests", "fixtures", "compiled-calculator", Program(kind));
             }
         }
 
@@ -28,7 +31,7 @@ public sealed class CompiledModuleTests : IDisposable
 
     private async Task<(CompiledTestRunner Runner, IReadOnlyList<Mutant> Mutants)> BuildAsync(CompiledKind kind)
     {
-        Assert.SkipUnless(kind == CompiledKind.Wasm || (OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64), "The program is for Linux x64.");
+        Assert.SkipUnless(kind == CompiledKind.Wasm || ((OperatingSystem.IsLinux() || OperatingSystem.IsWindows()) && RuntimeInformation.ProcessArchitecture == Architecture.X64), "The programs are for Linux and Windows on x64.");
         CompiledEngine engine;
         try
         {
@@ -129,7 +132,6 @@ public sealed class CompiledModuleTests : IDisposable
     /// <summary>Builds a project in the output folder with the LLVM engine.</summary>
     private async Task<(CompiledTestRunner Runner, IReadOnlyList<Mutant> Mutants, IReadOnlyList<string> Errors)> BuildAsync(string command, params string[] programs)
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The engine works on Linux and macOS.");
         CompiledEngine engine;
         try
         {
@@ -160,12 +162,15 @@ public sealed class CompiledModuleTests : IDisposable
         File.WriteAllText(file, text);
     }
 
+    private const string NoLlvm = "The LLVM engine works on Linux and macOS.";
+
     private static bool OnPath(string program) =>
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator).Any(folder => File.Exists(Path.Combine(folder, program)));
 
     [Fact]
     public async Task LLVM_mutants_are_placed_during_a_clang_build()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), NoLlvm);
         Assert.SkipUnless(OnPath("clang"), "clang is not installed.");
         string fixture = Path.GetDirectoryName(Fixture(CompiledKind.Native))!;
         foreach (string file in (string[])["src/calculator.c", "src/calculator.h", "tests/main.c"])
@@ -197,6 +202,7 @@ public sealed class CompiledModuleTests : IDisposable
     [Fact]
     public async Task LLVM_mutants_are_placed_during_a_cargo_build()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), NoLlvm);
         Assert.SkipUnless(OnPath("cargo"), "cargo is not installed.");
         Write("Cargo.toml", "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
         Write("src/lib.rs", "pub fn total(price: i32, count: i32) -> i32 {\n    price * count + 5\n}\n");
@@ -222,6 +228,7 @@ public sealed class CompiledModuleTests : IDisposable
     [Fact]
     public async Task An_LLVM_build_that_fails_or_links_the_wrong_programs_says_so()
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), NoLlvm);
         Assert.SkipUnless(OnPath("clang"), "clang is not installed.");
         Write("a.c", "int main(void) { return 0; }\n");
 

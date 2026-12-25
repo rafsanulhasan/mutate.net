@@ -1,7 +1,7 @@
 # Mutating machine code
 
 > Experimental, and for Linux, macOS (both x64 and Arm64) and Windows (x64). **It has not been tested on a Mac.** The Linux Arm64 part ran in an
-> emulated machine and the Windows part in [Wine](https://www.winehq.org/), neither yet on a real one. If you try one of them, please
+> emulated machine only. On Windows 11 it ran on the Rust and C Calculator samples, C with Microsoft's compiler. If you try it, please
 > [say how it went](https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml).
 
 `--native` mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
@@ -58,6 +58,10 @@ dotnet mutate --native "target/debug/**/shop-*"
 ```
 
 A glob takes `.exe` files only.
+
+The debug runtime of Microsoft's C and C++ compiler (`/MDd`, `/MTd`) opens an error window for a failed assertion, `abort()`, a broken heap and
+the checks of `/RTC1`, and then waits for an answer. mutate.net ends such a program within moments and the mutant counts as killed, but the window may
+flash on your screen. Programs built with `/MD` or `/MT` and without `/RTC1` open none.
 
 ### On macOS
 
