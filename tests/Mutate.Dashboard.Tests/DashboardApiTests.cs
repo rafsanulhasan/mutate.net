@@ -217,6 +217,8 @@ public sealed class DashboardApiTests
         string page = await dashboard.Client.GetStringAsync("/reports/github.com%2Facme%2Fapp/main", Token);
         Assert.Contains("src=\"report-html/github.com%2Facme%2Fapp/main\"", page, StringComparison.Ordinal);
         string report = await dashboard.Client.GetStringAsync("/report-html/github.com%2Facme%2Fapp/main", Token);
+        Assert.Equal(HttpStatusCode.BadRequest, (await dashboard.GetAsync("/report-html/app")).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await dashboard.GetAsync("/report-html/app/none")).Status);
         Assert.Contains("Mutation report", report, StringComparison.Ordinal);
         Assert.Contains("int Add(int a, int b) =&gt; a + b;", report, StringComparison.Ordinal);
 

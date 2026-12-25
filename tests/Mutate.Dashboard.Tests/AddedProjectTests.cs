@@ -305,6 +305,219 @@ public sealed class AddedProjectTests : IDisposable
     }
 
     [Fact]
+    public async Task Reports_that_are_too_large_or_held_by_another_program_are_named()
+    {
+        WriteReport("a/mutate-report.json", TestDashboard.Report(20, 0));
+        WriteReport("b/mutate-report.json", TestDashboard.Report(1, 0));
+        await using FileStream held = File.Open(Path.Combine(_folder, "b", "mutate-report.json"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:MaxReportBytes", "3000"));
+
+        await AddFolderAsync(dashboard);
+        AddedProject added = await dashboard.SettledAsync("app");
+
+        Assert.Equal(0, added.Reports);
+        Assert.Contains("a/mutate-report.json: it is larger than 3000 bytes.", added.Error, StringComparison.Ordinal);
+        Assert.Contains("b/mutate-report.json: it cannot be read: ", added.Error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_source_file_that_cannot_be_read_is_left_out()
+    {
+        WriteReport("mutate-report.json", TestDashboard.Report(1, 0, "Calc.csproj"));
+        Write("Calc.csproj", "");
+        Write("Calc.cs", "class Calc; // the source");
+        await using FileStream held = File.Open(Path.Combine(_folder, "Calc.cs"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+
+        await AddFolderAsync(dashboard);
+
+        AddedProject added = await dashboard.SettledAsync("app");
+        Assert.Equal((1, null), (added.Reports, added.Error));
+        Assert.DoesNotContain("// the source", (await dashboard.GetAsync("/api/reports/app/local")).Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_folder_that_is_gone_has_no_reports()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+
+        Assert.Equal((0, null), await dashboard.App.Services.GetRequiredService<ReportImporter>().ImportAllAsync("app", "main", _folder, Path.Combine(_folder, "gone"), Token));
+    }
+
+    [Theory]
+    [InlineData("gone", "", "There is no folder * that the dashboard can read.")]
+    [InlineData(".", "none", "There is no folder none in it.")]
+    [InlineData(".", "a\0b", "There is no folder a\0b in it.")]
+    [InlineData("/", "", "The dashboard's settings do not allow this folder any more.")]
+    public async Task What_became_of_a_folder_is_said(string location, string directory, string message)
+    {
+        string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(location, _folder));
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Projects:Folders", _folder));
+        await dashboard.App.Services.GetRequiredService<ProjectStore>().AddAsync(new ProjectSource("app", ProjectKind.Folder, folder, "", directory, "", DateTimeOffset.UtcNow), Token);
+
+        await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
+
+        Assert.Equal(message.Replace("*", folder, StringComparison.Ordinal), (await dashboard.SettledAsync("app")).Error);
+    }
+
+    [Fact]
+    public async Task A_project_that_breaks_the_check_is_logged_and_the_next_is_looked_at()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Projects:Folders", _folder));
+        await dashboard.App.Services.GetRequiredService<ProjectStore>().AddAsync(new ProjectSource("bad", ProjectKind.Folder, "a\0b", "", "", "", DateTimeOffset.UtcNow), Token);
+
+        await dashboard.ActAsync(HttpMethod.Post, "/api/checks/bad");
+        await AddFolderAsync(dashboard);
+
+        Assert.Null((await dashboard.SettledAsync("app")).Error);
+        Assert.Contains(dashboard.Logged, l => l.StartsWith("Error: ", StringComparison.Ordinal) && l.Contains("bad", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("""{ "name": "app" }""")]
+    [InlineData("""{ "folder": "/elsewhere", "name": "app" }""")]
+    public async Task A_project_that_cannot_be_added_is_refused(string project)
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Projects:Folders", _folder));
+
+        ActionResult result = await dashboard.ActAsync(HttpMethod.Post, "/api/sources", project);
+
+        Assert.Equal((400, null), (result.Status, result.Project));
+        Assert.NotEmpty(result.Error!);
+    }
+
+    [Fact]
+    public async Task While_a_project_is_busy_nothing_else_happens_to_it()
+    {
+        using var mutate = new FakeCommand(new FakeAnswer { DelayMilliseconds = 3000 });
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Runs:Command", mutate.FilePath), ("Dashboard:Runs:Enabled", "true"));
+        await AddFolderAsync(dashboard);
+        await dashboard.SettledAsync("app");
+        await dashboard.ActAsync(HttpMethod.Post, "/api/runs/app");
+
+        ActionResult check = await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
+        ActionResult remove = await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app");
+
+        Assert.Equal((409, 409), (check.Status, remove.Status));
+        Assert.Matches(@"^app is busy \((waiting to run|running mutation tests)\)\. Try again when that is done\.$", remove.Error);
+        await dashboard.SettledAsync("app");
+        Assert.Equal(200, (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app")).Status);
+    }
+
+    [Fact]
+    public async Task A_project_goes_with_its_reports_when_asked()
+    {
+        WriteReport("mutate-report.json", TestDashboard.Report(1, 0));
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+        await AddFolderAsync(dashboard);
+        await dashboard.SettledAsync("app");
+        await dashboard.UploadAsync("other/main", TestDashboard.Report(1, 0));
+
+        Assert.Equal(200, (await dashboard.ActAsync(HttpMethod.Delete, "/api/sources/app?reports=true")).Status);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await dashboard.GetAsync("/api/reports/app/local")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await dashboard.GetAsync("/api/reports/other/main")).Status);
+    }
+
+    [Fact]
+    public async Task Projects_are_looked_at_again_and_again()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, b => b.Services.AddSingleton<TimeProvider>(new Soon()));
+        await AddFolderAsync(dashboard);
+        await dashboard.SettledAsync("app");
+
+        WriteReport("mutate-report.json", TestDashboard.Report(1, 0));
+
+        for (int i = 0; i < 400 && (await dashboard.GetAsync("/api/reports/app/local")).Status != HttpStatusCode.OK; i++)
+        {
+            await Task.Delay(50, Token);
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await dashboard.GetAsync("/api/reports/app/local")).Status);
+    }
+
+    [Fact]
+    public async Task Without_an_interval_projects_are_looked_at_once_when_the_dashboard_starts()
+    {
+        await using var dashboard = new ListeningDashboard();
+        dashboard.Settings["Dashboard:Projects:CheckMinutes"] = "0";
+        await dashboard.StartAsync();
+        await dashboard.Services.GetRequiredService<ProjectStore>().AddAsync(new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", DateTimeOffset.UtcNow), Token);
+        WriteReport("mutate-report.json", TestDashboard.Report(1, 0));
+
+        await dashboard.RestartAsync();
+
+        ProjectStore projects = dashboard.Services.GetRequiredService<ProjectStore>();
+        for (int i = 0; i < 400 && (await projects.GetAsync("app", Token))!.State.CheckedAt is null; i++)
+        {
+            await Task.Delay(50, Token);
+        }
+
+        Assert.Equal(1, (await projects.GetAsync("app", Token))!.State.Reports);
+    }
+
+    [Fact]
+    public async Task A_copy_is_kept_for_the_same_commit_and_made_again_for_another_kind_of_repository()
+    {
+        string first = Directory.CreateDirectory(Path.Combine(_folder, "first")).FullName, second = Directory.CreateDirectory(Path.Combine(_folder, "second")).FullName, copy = Path.Combine(_folder, "copy");
+        foreach ((string folder, string format) in new[] { (first, "sha1"), (second, "sha256") })
+        {
+            Git(folder, "init", "-q", "--object-format=" + format);
+            Git(folder, "commit", "-q", "--allow-empty", "-m", format);
+        }
+
+        var git = new GitClient([], protocols: "file");
+        Checkout made = await git.UpdateAsync(new Uri(first).AbsoluteUri, "", copy, Token);
+        await File.WriteAllTextAsync(Path.Combine(copy, "built.txt"), "", Token);
+        Assert.Equal(made, await git.UpdateAsync(new Uri(first).AbsoluteUri, "", copy, Token));
+        // Nothing was fetched or cleaned.
+        Assert.True(File.Exists(Path.Combine(copy, "built.txt")));
+
+        Assert.Equal(new Checkout(Git(second, "rev-parse", "HEAD"), "trunk"), await git.UpdateAsync(new Uri(second).AbsoluteUri, "", copy, Token));
+        Assert.Equal("sha256", Git(copy, "rev-parse", "--show-object-format"));
+    }
+
+    [Fact]
+    public void A_version_that_cannot_be_read_is_local()
+    {
+        Write(".git/HEAD", "ref: refs/heads/main");
+        Assert.Equal("main", FolderVersion.Of(_folder));
+
+        using FileStream held = File.Open(Path.Combine(_folder, ".git", "HEAD"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        Assert.Equal("local", FolderVersion.Of(_folder));
+    }
+
+    [Fact]
+    public async Task A_dashboard_whose_runs_are_off_starts_none()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+        MutationRunner runner = dashboard.App.Services.GetRequiredService<MutationRunner>();
+
+        InvalidOperationException off = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            runner.RunAsync(new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", DateTimeOffset.UtcNow), "main", _folder, Path.Combine(_folder, "out"), Token));
+
+        Assert.Equal("Runs are off.", off.Message);
+        Assert.False(Directory.Exists(Path.Combine(_folder, "out")));
+    }
+
+    [Fact]
+    public void A_folder_that_is_not_there_need_not_be_deleted()
+    {
+        string gone = Path.Combine(_folder, "gone");
+
+        ProjectWorker.DeleteFolder(gone);
+
+        Assert.False(Directory.Exists(gone));
+    }
+
+    /// <summary>A clock whose timers are due soon.</summary>
+    private sealed class Soon : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
+            System.CreateTimer(callback, state, TimeSpan.FromMilliseconds(100), period);
+    }
+
+    [Fact]
     public void A_lent_key_is_good_for_its_project_until_it_is_taken_back()
     {
         var keys = new ApiKeyValidator(new DashboardOptions());

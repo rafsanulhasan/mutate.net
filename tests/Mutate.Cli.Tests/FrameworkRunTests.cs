@@ -109,6 +109,20 @@ public sealed class FrameworkRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Test_projects_of_different_frameworks_do_the_same_without_being_asked()
+    {
+        _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
+        _cli.WriteTestProject("Old.Tests", "Shop");
+        File.Copy(typeof(CliApp).Assembly.Location, _cli.PathOf("tests", "Shop.Tests", "bin", "Shop.dll"));
+        File.Copy(typeof(Assert).Assembly.Location, _cli.PathOf("tests", "Old.Tests", "bin", "Shop.dll"));
+
+        (int exit, string output, string error) = await RunAsync("-t", "tests/Shop.Tests", "-t", "tests/Old.Tests");
+
+        Assert.True(exit == CliApp.Success, output + error);
+        Assert.Equal(2, _cli.Module.Requests.Count);
+    }
+
+    [Fact]
     public async Task The_run_settings_of_a_project_are_looked_up_for_each_framework()
     {
         var asked = new System.Collections.Concurrent.ConcurrentBag<string>();

@@ -78,6 +78,19 @@ public sealed class ServiceManagerTests : IDisposable
         Assert.Equal(ServiceState.NotInstalled, manager.GetState());
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(4, false)]
+    [InlineData(7, true)]
+    public void A_Windows_service_that_does_not_run_is_stopped(int state, bool stopped)
+    {
+        _runner.Query = () => (0, $"        TYPE               : 10  X\r\n        STATE              : {state}  X\r\n");
+        IServiceManager manager = new WindowsServiceManager(_runner, EventSources.System, _root);
+
+        Assert.Equal(stopped ? ServiceState.Stopped : ServiceState.Running, manager.GetState());
+        Assert.Null(manager.Note);
+    }
+
     [Fact]
     public void Systemd_runs_a_users_dashboard_without_root()
     {

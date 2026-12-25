@@ -8,9 +8,6 @@ namespace MutateNet.Dashboard;
 /// </summary>
 internal sealed class ReportQueries(IReportStore store)
 {
-    /// <summary>The store underneath.</summary>
-    public IReportStore Store => store;
-
     /// <summary>The latest report of a version (or one module of it), or null when there is none.</summary>
     public async Task<LatestReport?> LatestAsync(string project, string version, string? module, CancellationToken cancellationToken)
     {

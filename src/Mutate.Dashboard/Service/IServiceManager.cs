@@ -42,10 +42,6 @@ internal sealed record ServicePaths(string SettingsDirectory, string DataDirecto
 /// <summary>The service manager refused, with a message for the user.</summary>
 internal sealed class ServiceException : Exception
 {
-    public ServiceException()
-    {
-    }
-
     public ServiceException(string message)
         : base(message)
     {
