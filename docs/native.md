@@ -1,8 +1,8 @@
 # Mutating machine code
 
 > Experimental, and for Linux, macOS (both x64 and Arm64) and Windows (x64). **It has not been tested on a Mac.** The Linux Arm64 part ran in an
-> emulated machine only. On Windows 11 it ran on the Rust and C Calculator samples, C with Microsoft's compiler. If you try it, please
-> [say how it went](https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml).
+> emulated machine only. On Windows 11 it ran on the Rust, C and C++ Calculator and the C++ Bank samples, C and C++ with
+> Microsoft's compiler. If you try it, please [say how it went](https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml).
 
 `--native` mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
 of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied (macOS needs [copies](#on-macos)). Each mutant is shown at its line in the
