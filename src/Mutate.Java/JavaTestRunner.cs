@@ -66,11 +66,17 @@ public sealed class JavaTestRunner : ITestRunner
         string path = Path.Combine(_options.WorkDirectory, "classpath.args");
         if (!File.Exists(path))
         {
-            string text = string.Join(Path.PathSeparator, _options.Setup.Classpath).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
-            File.WriteAllText(path, $"-cp\n\"{text}\"\n");
+            WriteClasspath(path, _options.Setup.Classpath);
         }
 
         return path;
+    }
+
+    /// <summary>Writes a file that java reads with <c>@file</c>.</summary>
+    internal static void WriteClasspath(string path, IEnumerable<string> classpath)
+    {
+        string text = string.Join(Path.PathSeparator, classpath).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal);
+        File.WriteAllText(path, $"-cp\n\"{text}\"\n");
     }
 
     /// <inheritdoc />
@@ -106,7 +112,7 @@ public sealed class JavaTestRunner : ITestRunner
         var tests = new List<TestCoverage>();
         foreach (string[] test in lines["test"])
         {
-            if (_options.TestFilter is { } filter && !filter.Matches(InfoOf(test)))
+            if (_options.TestFilter is { } filter && !filter.Matches(InfoOf(test[1], test[2], test[7])))
             {
                 continue;
             }
@@ -146,11 +152,12 @@ public sealed class JavaTestRunner : ITestRunner
         };
     }
 
-    private static TestInfo InfoOf(string[] test) => new(
-        test[1].Split('(')[0],
-        test[1],
-        [.. test[7].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => new KeyValuePair<string, string>("Category", t))],
-        test[2]);
+    /// <summary>What a test filter sees of a test.</summary>
+    internal static TestInfo InfoOf(string name, string className, string tags) => new(
+        name.Split('(')[0],
+        name,
+        [.. tags.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(t => new KeyValuePair<string, string>("Category", t))],
+        className);
 
     /// <summary>Reads <c>id:count id:count</c>.</summary>
     internal static Dictionary<int, int> Hits(string text) =>

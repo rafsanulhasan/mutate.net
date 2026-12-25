@@ -4,6 +4,8 @@
 //!       [--exclude-mutator <id>]... [--skip <id,id,...>]
 //!       JSON on stdout: { files, mutants, errors, placed: { <file>: [[id, start, end], ...] } }. With --out, the
 //!       instrumented files are written there (same relative paths); --skip leaves those mutants out.
+//!   mutate-rust-core files --root <dir> [--mutate <glob>]...
+//!       JSON on stdout: { <file that can hold mutants>: [[first line, last line] of its test code, ...] }
 //!   mutate-rust-core place <file>       instrumented code of one file, numbered from 1, on stdout
 //!   mutate-rust-core list-mutators
 
@@ -61,7 +63,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
 
 fn run(args: &[String]) -> Result<(), String> {
     let Some((command, rest)) = args.split_first() else {
-        return Err("Usage: mutate-rust-core instrument|place|list-mutators --root <dir> [--out <dir>] [--crate-root <file>]...".into());
+        return Err("Usage: mutate-rust-core instrument|files|place|list-mutators --root <dir> [--out <dir>] [--crate-root <file>]...".into());
     };
     let options = parse_args(rest)?;
     let mut stdout = std::io::stdout().lock();
@@ -86,6 +88,18 @@ fn run(args: &[String]) -> Result<(), String> {
             let output = serde_json::json!({ "files": files, "mutants": project.mutants, "errors": errors, "placed": placed });
             serde_json::to_writer(&mut stdout, &output).map_err(|e| e.to_string())?;
         }
+        "files" => {
+            let root = options.root.ok_or("--root is required")?;
+            let files = project::find_files(&root, &options.mutate)?;
+            let mut tests = std::collections::BTreeMap::new();
+            for file in files {
+                let source = std::fs::read_to_string(root.join(&file)).map_err(|e| format!("{file}: {e}"))?;
+                let lines = analyze::test_lines(&source).map_err(|e| format!("{file}:{e}"))?;
+                tests.insert(file, lines);
+            }
+
+            serde_json::to_writer(&mut stdout, &tests).map_err(|e| e.to_string())?;
+        }
         "place" => {
             let file = options.positional.first().ok_or("place needs a file")?;
             let root = options.root.unwrap_or_else(|| PathBuf::from("."));
@@ -103,7 +117,7 @@ fn run(args: &[String]) -> Result<(), String> {
                 writeln!(stdout, "{id}\t{description}").map_err(|e| e.to_string())?;
             }
         }
-        other => return Err(format!("Unknown command {other}. Use instrument, place or list-mutators.")),
+        other => return Err(format!("Unknown command {other}. Use instrument, files, place or list-mutators.")),
     }
 
     Ok(())

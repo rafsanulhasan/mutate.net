@@ -29,6 +29,9 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
     /// <summary>What <see cref="JavaTestRunner"/> needs from the last build.</summary>
     public JavaTestSetup? Tests { get; private set; }
 
+    /// <summary>What <see cref="JavaCodeCoverage"/> needs from the last build.</summary>
+    public JavaCoverageSetup? CoverageSetup { get; private set; }
+
     /// <inheritdoc />
     public IReadOnlyList<MutatorDescriptor> Mutators => _mutators ??= [.. engine.Core.Mutators("java"), .. JavaBytecode.Mutators];
 
@@ -130,6 +133,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             }
 
             string runner = Path.Combine(harness, "classes");
+            CoverageSetup = new JavaCoverageSetup(manifest, roots, project.Classes, [runner, .. project.TestClasspath, .. platform, classes]);
             string[] classpath = [runner, classes, .. project.TestClasspath, .. platform];
             CompileOutcome compiled = await CompileAsync(
                 compiler, harness, Path.Combine(harness, "compile.txt"), runner, ["-cp", string.Join(Path.PathSeparator, classpath), "-proc:none", "-nowarn", Path.Combine(harness, "MutateRunner.java")], cancellationToken).ConfigureAwait(false);
@@ -237,6 +241,13 @@ public sealed record JavaTestSetup(
     string TestClassPattern,
     int MutantCount,
     bool Preview);
+
+/// <summary>Where the original code of a built Java project is.</summary>
+/// <param name="Manifest">The pom.xml or build.gradle.</param>
+/// <param name="Sources">The folders with production code, relative to the project.</param>
+/// <param name="Classes">The folders with its compiled classes, without mutants.</param>
+/// <param name="Classpath">The classpath to run the tests over them: the instrumented classes come last, for the parts of mutate.net in them.</param>
+public sealed record JavaCoverageSetup(string Manifest, IReadOnlyList<string> Sources, IReadOnlyList<string> Classes, IReadOnlyList<string> Classpath);
 
 /// <summary>The Java version a class file was compiled for.</summary>
 /// <param name="Java">The version: 8, 17, 21.</param>

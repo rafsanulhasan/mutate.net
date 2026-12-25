@@ -44,6 +44,10 @@ import org.junit.platform.launcher.core.LauncherFactory;
  *
  * coverage (result file) (mutant count) (class name pattern or "") (folders with test classes...)
  *     runs every test twice, and writes which mutants each one reached
+ * list (result file) (class name pattern or "") (folders with test classes...)
+ *     writes the tests without running them
+ * once (file with a test id per line, or "" for all) (class name pattern or "") (folders with test classes...)
+ *     runs each test once, for a coverage agent
  * serve (file with a test id per line)
  *     answers requests on standard input, "mutant hit-limit test,test,..." with tests as line numbers from 0, with
  *     "@@mutate killed (test or -1)", "@@mutate survived" or "@@mutate hit-limit"
@@ -67,7 +71,13 @@ public final class MutateRunner {
         System.setIn(new ByteArrayInputStream(new byte[0]));
         Launcher launcher = LauncherFactory.create();
         if (args[0].equals("coverage")) {
-            coverage(launcher, Paths.get(args[1]), Integer.parseInt(args[2]), args[3], Arrays.asList(args).subList(4, args.length));
+            coverage(launcher, Paths.get(args[1]), Integer.parseInt(args[2]), all(args[3], Arrays.asList(args).subList(4, args.length)));
+        } else if (args[0].equals("list")) {
+            list(launcher, Paths.get(args[1]), all(args[2], Arrays.asList(args).subList(3, args.length)));
+        } else if (args[0].equals("once")) {
+            launcher.execute(args[1].isEmpty() ? all(args[2], Arrays.asList(args).subList(3, args.length)) : these(Files.readAllLines(Paths.get(args[1]), StandardCharsets.UTF_8)));
+            // Not halted: the agent writes its file when the JVM shuts down.
+            System.exit(0);
         } else {
             serve(launcher, Files.readAllLines(Paths.get(args[1]), StandardCharsets.UTF_8));
         }
@@ -82,9 +92,16 @@ public final class MutateRunner {
             .configurationParameter("junit.jupiter.execution.parallel.enabled", "false");
     }
 
-    // ---- Coverage
+    private static LauncherDiscoveryRequest these(List<String> ids) {
+        List<DiscoverySelector> selectors = new ArrayList<>();
+        for (String id : ids) {
+            selectors.add(DiscoverySelectors.selectUniqueId(id));
+        }
 
-    private static void coverage(Launcher launcher, Path result, int mutants, String pattern, List<String> folders) throws IOException {
+        return request(selectors).build();
+    }
+
+    private static LauncherDiscoveryRequest all(String pattern, List<String> folders) {
         Set<Path> roots = new LinkedHashSet<>();
         for (String folder : folders) {
             roots.add(Paths.get(folder));
@@ -95,7 +112,30 @@ public final class MutateRunner {
             builder.filters(ClassNameFilter.includeClassNamePatterns(pattern));
         }
 
-        LauncherDiscoveryRequest request = builder.build();
+        return builder.build();
+    }
+
+    private static void list(Launcher launcher, Path result, LauncherDiscoveryRequest request) throws IOException {
+        List<String> lines = new ArrayList<>();
+        TestPlan plan = launcher.discover(request);
+        for (TestIdentifier root : plan.getRoots()) {
+            for (TestIdentifier identifier : plan.getDescendants(root)) {
+                TestIdentifier unit = unitOf(plan, identifier);
+                if (unit != null && unit.getUniqueId().equals(identifier.getUniqueId())) {
+                    Unit found = new Unit();
+                    String name = nameOf(identifier, found);
+                    identifier.getTags().forEach(tag -> found.tags.add(tag.getName()));
+                    lines.add(String.join("\t", identifier.getUniqueId(), name, found.className, String.join(" ", found.tags)));
+                }
+            }
+        }
+
+        Files.write(result, lines, StandardCharsets.UTF_8);
+    }
+
+    // ---- Coverage
+
+    private static void coverage(Launcher launcher, Path result, int mutants, LauncherDiscoveryRequest request) throws IOException {
         Switch.counts = new int[mutants + 1];
         Switch.active = -1;
         Coverage first = new Coverage();

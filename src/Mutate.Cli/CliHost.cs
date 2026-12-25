@@ -101,6 +101,9 @@ internal sealed record CliHost
     /// <summary>Measures the code coverage of C# and F# projects.</summary>
     public Func<DotnetCoverageRequest, CancellationToken, Task<IReadOnlyDictionary<string, CodeCoverage>>> CodeCoverage { get; init; } = DotnetCodeCoverage.MeasureAsync;
 
+    /// <summary>Measures the code coverage of a project in another language.</summary>
+    public Func<LanguageCoverageRequest, CancellationToken, Task<CodeCoverage>> LanguageCoverage { get; init; } = LanguageCodeCoverage.MeasureAsync;
+
     /// <summary>Makes the runner of a test project's architecture tests.</summary>
     public Func<ArchitectureTestRunnerOptions, ITestRunner> ArchitectureRunner { get; init; } = o => new ArchitectureTestRunner(o);
 

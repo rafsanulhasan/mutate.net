@@ -16,6 +16,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
+    <Compile Include="..\HandEdits.cs" Link="HandEdits.cs" />
     <ProjectReference Include="..\..\src\Mutate.JavaScript\Mutate.JavaScript.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
   </ItemGroup>

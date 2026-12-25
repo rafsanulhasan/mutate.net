@@ -1,0 +1,123 @@
+using MutateNet.Core;
+
+namespace MutateNet.Core.Tests;
+
+/// <summary>Reading what llvm-cov writes, as rustc's and Clang's users get it.</summary>
+public sealed class LlvmCoverageTests
+{
+    private const string Lcov = """
+        SF:/work/a.cpp
+        FN:3,_Z4pickIiET_S0_S0_
+        FN:3,_Z4pickIdET_S0_S0_
+        FN:9,main
+        FN:20,a,b
+        FNDA:0,_Z4pickIiET_S0_S0_
+        FNDA:2,_Z4pickIdET_S0_S0_
+        FNDA:0,main
+        FNDA:1,a,b
+        FNDA:1,unknown
+        FNF:3
+        DA:3,2
+        DA:4,1
+        DA:9,0
+        DA:20,1
+        BRDA:4,0,0,0
+        BRDA:4,0,1,1
+        BRDA:4,1,2,3
+        BRDA:4,1,3,0
+        BRDA:9,0,0,-
+        BRDA:9,0,1,-
+        BRDA:20,0,0,5
+        end_of_record
+        SF:/usr/include/vector
+        FN:1,x
+        FNDA:1,x
+        DA:1,1
+        BRDA:1,0,0,1
+        end_of_record
+
+        """;
+
+    private static ReportCoverage Read(string? json, Func<string, int, bool>? leftOut = null)
+    {
+        var coverage = new CodeCoverage();
+        LlvmCoverage.Read(new LlvmCoverage.Export(Lcov, json), path => path.StartsWith("/work/", StringComparison.Ordinal) ? path[6..] : null, leftOut ?? ((_, _) => false), coverage);
+        return coverage.ToReport();
+    }
+
+    private static string Json(string branches, string expansions = "") =>
+        $$"""{"data":[{"files":[{"filename":"/usr/include/vector","expansions":[],"branches":[[1,1,1,2,1,0,0,0,4]]},{"filename":"/work/a.cpp","branches":[{{branches}}],"expansions":[{{expansions}}]}]}]}""";
+
+    [Fact]
+    public void Copies_of_a_template_are_one_function_and_one_set_of_branches()
+    {
+        ReportCoverage report = Read(Json("[4,5,4,9,0,1,0,0,4],[4,5,4,9,3,0,0,0,4],[9,1,9,2,0,0,0,0,4]"));
+
+        ReportFileCoverage file = Assert.Single(report.Files!);
+        Assert.Equal("a.cpp", file.Path);
+        Assert.Equal((3, 4), (file.Lines!.Covered, file.Lines.Total));
+        Assert.Equal((2, 3), (file.Methods!.Covered, file.Methods.Total));
+        // Both ways of line 4 ran, each in another copy.
+        Assert.Equal((3, 5), (file.Branches!.Covered, file.Branches.Total));
+        Assert.Equal(["9"], file.UncoveredLines);
+        Assert.Empty(file.PartlyCoveredLines);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    // Two conditions, not one twice.
+    [InlineData("[4,5,4,9,0,1,0,0,4],[4,15,4,19,3,0,0,0,4]")]
+    // A count that does not fit: better too many than wrong ones.
+    [InlineData("[4,5,4,9,0,1,0,0,4],[4,5,4,9,0,1,0,0,4],[4,5,4,9,3,0,0,0,4]")]
+    public void Other_branches_of_a_line_stay_apart(string? branches)
+    {
+        ReportFileCoverage file = Assert.Single(Read(branches is null ? null : Json(branches)).Files!);
+
+        Assert.Equal((3, 7), (file.Branches!.Covered, file.Branches.Total));
+        Assert.Equal(["4"], file.PartlyCoveredLines);
+    }
+
+    [Fact]
+    public void Branches_of_a_macro_count_where_it_is_used()
+    {
+        const string Use = """{"filenames":["/work/a.cpp"],"source_region":[4,3,4,9,1,0,0,1],"branches":[[2,20,2,24,0,1,1,0,4]]}""";
+        const string Again = """{"filenames":["/work/a.cpp"],"source_region":[4,30,4,39,1,0,0,1],"branches":[[2,20,2,24,3,0,1,0,4]]}""";
+        const string Nothing = """{"filenames":["/work/a.cpp"],"source_region":[4,30,4,39,1,0,0,1]}""";
+
+        Assert.Equal(5, Read(Json("", $"{Use},{Use},{Nothing}")).Branches!.Total);
+        Assert.Equal(7, Read(Json("", $"{Use},{Again}")).Branches!.Total);
+    }
+
+    [Fact]
+    public void Lines_that_are_left_out_have_no_figures()
+    {
+        ReportCoverage report = Read(null, (file, line) => file == "a.cpp" && line >= 9);
+
+        Assert.Equal((2, 2), (report.Lines!.Covered, report.Lines.Total));
+        Assert.Equal((1, 1), (report.Methods!.Covered, report.Methods.Total));
+        Assert.Equal(4, report.Branches!.Total);
+    }
+
+    [Fact]
+    public async Task A_tool_that_fails_is_named()
+    {
+        string work = Directory.CreateTempSubdirectory("mutate-llvm-").FullName;
+        using var tool = new MutateNet.Testing.FakeCommand(new MutateNet.Testing.FakeAnswer { ExitCode = 1, Error = "no counts\n" });
+        try
+        {
+            foreach (string file in Directory.GetFiles(Path.GetDirectoryName(tool.FilePath)!))
+            {
+                string name = Path.GetFileName(file);
+                File.Copy(file, Path.Combine(work, name == Path.GetFileName(tool.FilePath) ? Path.GetFileName(LlvmCoverage.Tool(work, "llvm-profdata")) : name));
+            }
+
+            InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => LlvmCoverage.ExportAsync(work, ["a"], ["b"], branches: true, work, TestContext.Current.CancellationToken));
+            Assert.Equal("llvm-profdata failed: no counts", error.Message);
+            Assert.Equal(["\"--object\" \"b\""], File.ReadAllLines(Path.Combine(work, "programs.txt")));
+        }
+        finally
+        {
+            Directory.Delete(work, recursive: true);
+        }
+    }
+}

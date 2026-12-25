@@ -326,7 +326,7 @@
       "type": "boolean"
     },
     "codeCoverage": {
-      "description": "C# and F#: measure the line, branch and method coverage of the original code for the reports, with one more run of the tests while the mutants are placed (default true). false: --no-code-coverage.",
+      "description": "Measure the line, branch and method coverage of the original code for the reports, with one more run of the tests next to the rest of the run, where the language's tools can (default true). false: --no-code-coverage.",
       "type": "boolean"
     },
     "architectureTests": {
@@ -792,6 +792,9 @@
         "reporters": {
           "$ref": "#/properties/reporters"
         },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
+        },
         "dashboard": {
           "$ref": "#/properties/dashboard"
         },
@@ -882,6 +885,9 @@
         },
         "reporters": {
           "$ref": "#/properties/reporters"
+        },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
         },
         "dashboard": {
           "$ref": "#/properties/dashboard"
@@ -976,6 +982,9 @@
         },
         "reporters": {
           "$ref": "#/properties/reporters"
+        },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
         },
         "dashboard": {
           "$ref": "#/properties/dashboard"
@@ -1077,6 +1086,9 @@
         "reporters": {
           "$ref": "#/properties/reporters"
         },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
+        },
         "dashboard": {
           "$ref": "#/properties/dashboard"
         },
@@ -1170,6 +1182,9 @@
         },
         "testFilter": {
           "$ref": "#/properties/testFilter"
+        },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
         },
         "dashboard": {
           "$ref": "#/properties/dashboard"
@@ -1274,6 +1289,9 @@
         "testFilter": {
           "$ref": "#/properties/testFilter"
         },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
+        },
         "dashboard": {
           "$ref": "#/properties/dashboard"
         },
@@ -1367,6 +1385,9 @@
         },
         "testFilter": {
           "$ref": "#/properties/testFilter"
+        },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
         },
         "dashboard": {
           "$ref": "#/properties/dashboard"

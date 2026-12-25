@@ -887,6 +887,25 @@ Release build, unit tests, three runs each in turn, a new output folder each tim
 
 The wall times do not differ by more than the runs do among themselves. The CPU time is 5 to 7% higher.
 
+The other languages, on the Calculator with its unit and integration tests, measured the same day in the same container, in turn, a new output folder each
+time. Medians of 3 runs, 2 for TypeScript; CPU time is user and system. The rows compare only with and without coverage: the other tables on this page come from other
+containers.
+
+| Calculator | Wall time, on | Wall time, off | CPU time, on | CPU time, off |
+| --- | ---: | ---: | ---: | ---: |
+| Go | 0.91 s | 0.87 s | 1.6 s | 1.4 s |
+| Rust | 6.62 s | 6.54 s | 14.9 s | 13.8 s |
+| Python | 9.23 s | 9.18 s | 20.4 s | 20.2 s |
+| TypeScript, Vitest | 49.8 s | 49.7 s | 110.8 s | 108.2 s |
+| Java, Maven | 12.0 s | 11.5 s | 32.2 s | 28.2 s |
+| PHP, Xdebug | 9.05 s | 8.42 s | 22.2 s | 15.6 s |
+| C, GCC | 1.62 s | 1.50 s | 3.5 s | 2.7 s |
+| C++, GCC, first run | 25.2 s | 18.3 s | 82.1 s | 43.7 s |
+| C++, GCC, output folder kept | 12.5 s | 12.3 s | not measured | not measured |
+
+C++ is the one that costs much, and only on a first run: the code is compiled a second time with the compiler's coverage switched on, next to the build with the
+mutants. Later runs compile only what changed.
+
 ## Build times
 
 | Build | Wall time | CPU time | Peak memory | Processes |

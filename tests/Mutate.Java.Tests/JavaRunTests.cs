@@ -192,4 +192,50 @@ public sealed class JavaRunTests : IDisposable
         Assert.StartsWith("mvn could not build the project and its tests (exit code 1):", error, StringComparison.Ordinal);
         Assert.Contains("Calculator.java", error, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Coverage_is_what_JaCoCo_tells_of_the_code_without_mutants()
+    {
+        string project = Path.Combine(_root, "project");
+        HandEdits.Copy(HandEdits.Fixture("java-calculator"), project);
+        (JavaLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        Assert.Empty(result.Errors);
+
+        ReportCoverage report = await MeasureAsync(null);
+
+        Assert.Equal("lines 96.4% (27/28) · branches 73.7% (14/19) · methods 90.9% (10/11)", report.Text());
+        Assert.Null(report.Note);
+        ReportFileCoverage file = Assert.Single(report.Files!);
+        Assert.Equal("src/main/java/calculator/Calculator.java", file.Path);
+        Assert.Equal(["81"], file.UncoveredLines);
+        Assert.Equal(["69"], file.PartlyCoveredLines);
+
+        ReportCoverage some = await MeasureAsync("Name~adds");
+        Assert.InRange(some.Lines!.Covered, 1, 26);
+        Assert.Equal(28, some.Lines.Total);
+
+        async Task<ReportCoverage> MeasureAsync(string? tests) => (await JavaCodeCoverage.MeasureAsync(
+            module.Engine, module.CoverageSetup!, module.Tests!, MutationFilter.All, tests is null ? null : TestFilter.Parse(tests), Path.Combine(_root, "measure" + tests?.Length), Path.Combine(_root, "tools"), TestContext.Current.CancellationToken)).ToReport();
+    }
+
+    [Fact]
+    public void JaCoCo_reports_name_files_by_package()
+    {
+        const string Xml = """
+            <?xml version="1.0"?><!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd">
+            <report name="r"><group name="g">
+              <package name=""><class name="Main" sourcefilename="Main.java"><method name="main" desc="()V" line="3"><counter type="METHOD" missed="1" covered="0"/></method></class>
+                <sourcefile name="Main.java"><line nr="3" mi="2" ci="0" mb="0" cb="0"/></sourcefile></package>
+              <package name="a/b"><class name="a/b/C" sourcefilename="C.java"><method name="f" desc="()V" line="5"><counter type="LINE" missed="0" covered="1"/><counter type="METHOD" missed="0" covered="1"/></method></class>
+                <class name="a/b/Kotlin" sourcefilename="K.kt"/><class name="a/b/NoFile"/>
+                <sourcefile name="C.java"><line nr="5" mi="1" ci="3" mb="1" cb="1"/></sourcefile><sourcefile name="K.kt"><line nr="1" mi="0" ci="1" mb="0" cb="0"/></sourcefile></package>
+            </group></report>
+            """;
+
+        ReportCoverage report = JavaCodeCoverage.Read(Xml, ["src", "src/gen", "."], ["src/a/b/C.java", "Main.java", "src/gen/x/Y.java"]).ToReport();
+
+        Assert.Equal("lines 50.0% (1/2) · branches 50.0% (1/2) · methods 50.0% (1/2)", report.Text());
+        Assert.Equal(["Main.java", "src/a/b/C.java"], report.Files!.Select(f => f.Path));
+        Assert.Equal(["5"], report.Files![1].PartlyCoveredLines);
+    }
 }

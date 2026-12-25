@@ -74,6 +74,22 @@ internal static class CargoOutput
         return (binaries, errors);
     }
 
+    /// <summary>Every program a build made, the tests and those that tests start, from cargo's JSON lines.</summary>
+    public static string[] Programs(string output)
+    {
+        var programs = new List<string>();
+        foreach (string line in output.Split('\n', StringSplitOptions.TrimEntries).Where(l => l.StartsWith('{')))
+        {
+            using JsonDocument document = JsonDocument.Parse(line);
+            if (document.RootElement.TryGetProperty("executable", out JsonElement executable) && executable.GetString() is { } path)
+            {
+                programs.Add(path);
+            }
+        }
+
+        return [.. programs];
+    }
+
     /// <summary>The package's name, the workspace root and the source files of its crate roots (absolute).</summary>
     public static (string Name, string WorkspaceRoot, List<string> CrateRoots) ParseMetadata(string json, string manifestPath)
     {

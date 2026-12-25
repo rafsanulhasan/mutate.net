@@ -310,9 +310,9 @@ public static class CliApp
                                         to machine code once, so that each new test process starts faster; the first
                                         run fetches the compiler, a NuGet package of 26 MB, and goes on without it
                                         when that fails.
-              --no-code-coverage        C#, F#: don't measure line, branch and method coverage. By default the tests run once
-                                        more over the original code, while the mutants are placed, and the reports show
-                                        the three figures next to the mutation score.
+              --no-code-coverage        Don't measure line, branch and method coverage. By default the tests run once more over
+                                        the original code, next to the rest of the run, and the reports show the three
+                                        figures next to the mutation score, or say why the language has none.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -1189,15 +1189,28 @@ public static class CliApp
         }
 
         var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
+        var built = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using CodeCoverageRun? codeCoverage = CodeCoverageRun.Start(
             testApplications.Select(t => (t, (IReadOnlyList<string>)[project])),
             new CodeCoverageRun.Settings(runOptions, architecture, commandLine.Has("--keep-work")),
             host,
-            cancellationToken);
+            cancellationToken)
+            ?? (runOptions.CodeCoverage && runTests && !dotnet
+                ? CodeCoverageRun.Start(
+                    new LanguageCoverageRequest(
+                        module, project, filter, testFilter, outputDirectory, built.Task,
+                        module is JavaScriptLanguageModule js ? JavaScriptOptions(js, Path.GetDirectoryName(project)!, null, filter, testRunner, testCommand, commandLine, config, runOptions.Scheduler, host) : null),
+                    runOptions, commandLine.Has("--keep-work"), host, cancellationToken)
+                : null);
         MutationBuildResult result = await steps.StepAsync(
             compiled == CompiledKind.Llvm ? $"mutate.net {Version}: running {compiledFiles[0]} and placing mutants" : $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
             () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications, Frameworks = FrameworkRun.Selection(testApplications, properties, FrameworkRun.Asked(commandLine, config)) }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
+        if (result.Errors.Count == 0)
+        {
+            built.SetResult();
+        }
+
         FrameworkRun.Tell(result, steps);
         foreach (PhaseSample phase in result.Timings.Samples)
         {
@@ -1277,7 +1290,7 @@ public static class CliApp
             {
                 IReadOnlyList<ITestRunner> runners = module switch
                 {
-                    JavaScriptLanguageModule js => [host.JavaScriptRunner(JavaScriptOptions(js, result, filter, testRunner, testCommand, commandLine, config, schedulerOptions, host))],
+                    JavaScriptLanguageModule node => [host.JavaScriptRunner(JavaScriptOptions(node, result.ArtifactPath!, result.Mutants.Count, filter, testRunner, testCommand, commandLine, config, schedulerOptions, host))],
                     RustLanguageModule rs => [host.RustRunner(new RustTestRunnerOptions
                     {
                         Binaries = rs.TestBinaries,
@@ -1379,6 +1392,12 @@ public static class CliApp
         }
 
         Dictionary<string, CodeCoverage>? coverage = codeCoverage is null || result.Errors.Count > 0 ? null : await codeCoverage.ResultAsync(steps, $"mutate.net {Version}", cancellationToken).ConfigureAwait(false);
+        if (!dotnet && coverage?.Remove(project, out CodeCoverage? measured) == true)
+        {
+            // The module names the project file its own way.
+            coverage[result.ProjectPath] = measured;
+        }
+
         MutationReport report = MutationReport.Create(Version, startedAt, host.Time.GetUtcNow(), [result], thresholds, testing, timings, coverage);
         List<string> reportPaths;
         using (timings.Measure("reports"))
@@ -1564,7 +1583,7 @@ public static class CliApp
         /// <summary>How long Playwright waits by default in the tests; null leaves its own 30 seconds.</summary>
         internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
 
-        /// <summary>Whether the line, branch and method coverage of C# and F# projects is measured.</summary>
+        /// <summary>Whether the line, branch and method coverage of the original code is measured.</summary>
         internal bool CodeCoverage { get; init; } = true;
 
         /// <summary>Compiles .NET tests ahead of time; null with <c>--no-precompile</c>.</summary>
@@ -2352,13 +2371,13 @@ public static class CliApp
         return runners;
     }
 
-    private static JavaScriptTestRunnerOptions JavaScriptOptions(JavaScriptLanguageModule module, MutationBuildResult result, MutationFilter filter, string? testRunner, string? testCommand, CommandLine commandLine, MutateConfig config, SchedulerOptions options, CliHost host) =>
+    private static JavaScriptTestRunnerOptions JavaScriptOptions(JavaScriptLanguageModule module, string directory, int? expectedMutants, MutationFilter filter, string? testRunner, string? testCommand, CommandLine commandLine, MutateConfig config, SchedulerOptions options, CliHost host) =>
         new()
         {
             Engine = module.Engine,
-            ProjectDirectory = result.ArtifactPath!,
+            ProjectDirectory = directory,
             Filter = filter,
-            ExpectedMutants = result.Mutants.Count,
+            ExpectedMutants = expectedMutants,
             Runner = testRunner,
             RunnerProblem = runner => host.Components.MissingMessage(InstalledComponents.ForJavaScriptRunner(runner)),
             RunnerConfig = commandLine.Value("--test-runner-config") ?? config.TestRunnerConfig,

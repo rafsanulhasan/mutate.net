@@ -62,6 +62,11 @@ internal sealed partial class CliSandbox : IDisposable
                 CoverageRequests.Enqueue(request);
                 return Coverage(request, token);
             },
+            LanguageCoverage = (request, token) =>
+            {
+                LanguageCoverageRequests.Enqueue(request);
+                return LanguageCoverage(request, token);
+            },
             ArchitectureRunner = _ => throw new InvalidOperationException("No architecture tests were expected."),
             JavaScriptRunner = _ => Runner,
             RustRunner = _ => Runner,
@@ -105,6 +110,11 @@ internal sealed partial class CliSandbox : IDisposable
     /// <summary>What a run of the tests over the original code covers: nothing is known, unless a test says so.</summary>
     public Func<DotnetCoverageRequest, CancellationToken, Task<IReadOnlyDictionary<string, CodeCoverage>>> Coverage { get; set; } =
         (_, _) => Task.FromResult<IReadOnlyDictionary<string, CodeCoverage>>(new Dictionary<string, CodeCoverage>());
+
+    public ConcurrentQueue<LanguageCoverageRequest> LanguageCoverageRequests { get; } = [];
+
+    /// <summary>The same for the other languages.</summary>
+    public Func<LanguageCoverageRequest, CancellationToken, Task<CodeCoverage>> LanguageCoverage { get; set; } = (_, _) => Task.FromResult(new CodeCoverage());
 
     public string PathOf(params string[] parts) => Path.Combine([Root, .. parts]);
 
