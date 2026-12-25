@@ -310,7 +310,7 @@ public sealed class MutationEngineTests
         CSharpMutationResult result = MutationEngine.Mutate(compilation, options, timings, TestContext.Current.CancellationToken);
         Assert.True(MutationEngine.Emit(result, new MemoryStream(), null, TestContext.Current.CancellationToken).Success);
 
-        Assert.Equal(["bind-refs", "generate", "place", "il"], timings.Phases.Select(p => p.Key));
+        Assert.Equal(["bind-refs", "generate", "static-reads", "place", "il"], timings.Phases.Select(p => p.Key));
         Assert.ThrowsAny<OperationCanceledException>(() => MutationEngine.Mutate(compilation, new CSharpMutationOptions(), cancellationToken: new CancellationToken(canceled: true)));
         Assert.Throws<ArgumentNullException>("compilation", () => MutationEngine.Mutate(null!, options, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentNullException>("options", () => MutationEngine.Mutate(compilation, null!, cancellationToken: TestContext.Current.CancellationToken));

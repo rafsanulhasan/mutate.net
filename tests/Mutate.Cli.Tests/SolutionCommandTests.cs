@@ -732,7 +732,7 @@ public sealed class SolutionCommandTests : IDisposable
     {
         await _cli.RunAsync("--solution", "Shop.slnx", "--reporter", "json");
 
-        Assert.All(_cli.RunnerOptions, o => Assert.Equal((8, 16), (o.Concurrency, o.MaxConcurrency)));
+        Assert.All(_cli.RunnerOptions, o => Assert.Equal((8, 24), (o.Concurrency, o.MaxConcurrency)));
     }
 
     [Fact]

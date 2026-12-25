@@ -86,6 +86,8 @@ internal sealed record RollbackState(
     List<(int Id, GeneratedMutation Mutation)>[] Placed,
     SyntaxTree[] PlacedTrees,
     HashSet<int> Excluded,
+    Dictionary<SyntaxNode, FieldMutants>[] Reads,
+    HashSet<int> CoveredByReads,
     int MaxRounds,
     int FirstMutantId = 1);
 
@@ -212,13 +214,26 @@ public static class MutationEngine
             }
         }
 
+        // The mutants of a static field are covered by the tests that read it, where every read is known.
+        var coveredByReads = new HashSet<int>();
+        Dictionary<SyntaxNode, FieldMutants>[] reads;
+        using (timings.Measure("static-reads"))
+        {
+            reads = FindReads(compilation, [.. targets.Select(t => allTrees[t])], razor, placed, coveredByReads, cancellationToken);
+        }
+
+        foreach (int id in coveredByReads)
+        {
+            mutants[id - options.FirstMutantId].CoveredByReads = true;
+        }
+
         // 3. Place mutants as schemata and add the runtime switch.
         var excluded = new HashSet<int>();
         var placedTrees = new SyntaxTree[targets.Length];
         using (timings.Measure("place"))
         {
             Parallel.For(0, targets.Length, new ParallelOptions { CancellationToken = cancellationToken }, i =>
-                placedTrees[i] = PlaceTree(allTrees[targets[i]], placed[i], excluded, cancellationToken));
+                placedTrees[i] = PlaceTree(allTrees[targets[i]], placed[i], excluded, reads[i], coveredByReads, cancellationToken));
         }
 
         SyntaxTree[] newTrees = [.. allTrees];
@@ -241,7 +256,7 @@ public static class MutationEngine
             EquivalentMutants = equivalentMutants,
             UnresolvedErrors = [],
             RollbackRounds = 0,
-            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, options.MaxRollbackRounds, options.FirstMutantId),
+            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, reads, coveredByReads, options.MaxRollbackRounds, options.FirstMutantId),
             Il = new IlState(options.IlMutation, fileFilter, options.Filter, options.GeneratorOutput, mutants, timings, [.. targets.Select(i => allTrees[i].FilePath)], options.FirstMutantId),
         };
     }
@@ -302,6 +317,12 @@ public static class MutationEngine
                 placedIndex[state.PlacedTrees[i]] = i;
             }
 
+            // A recorded read may be what does not compile, and it is not a mutant that could be blamed: without those first.
+            if (StopRecordingReads(result, emit.Diagnostics, placedIndex, cancellationToken))
+            {
+                continue;
+            }
+
             foreach (Diagnostic diagnostic in emit.Diagnostics)
             {
                 if (diagnostic.Severity != DiagnosticSeverity.Error)
@@ -338,19 +359,68 @@ public static class MutationEngine
                 mutant.StatusReason = reason;
             }
 
-            CSharpCompilation compilation = result.Compilation;
-            for (int i = 0; i < state.Targets.Length; i++)
-            {
-                if (state.Placed[i].Any(p => toDrop.ContainsKey(p.Id)))
-                {
-                    SyntaxTree newTree = PlaceTree(state.AllTrees[state.Targets[i]], state.Placed[i], state.Excluded, cancellationToken);
-                    compilation = compilation.ReplaceSyntaxTree(state.PlacedTrees[i], newTree);
-                    state.PlacedTrees[i] = newTree;
-                }
-            }
-
-            result.Compilation = compilation;
+            PlaceAgain(result, i => state.Placed[i].Any(p => toDrop.ContainsKey(p.Id)), cancellationToken);
         }
+    }
+
+    /// <summary>Places the trees that <paramref name="changed"/> names, by their index, as the rollback state now says.</summary>
+    private static void PlaceAgain(CSharpMutationResult result, Func<int, bool> changed, CancellationToken cancellationToken)
+    {
+        RollbackState state = result.State;
+        CSharpCompilation compilation = result.Compilation;
+        foreach (int i in Enumerable.Range(0, state.Targets.Length).Where(changed))
+        {
+            SyntaxTree newTree = PlaceTree(state.AllTrees[state.Targets[i]], state.Placed[i], state.Excluded, state.Reads[i], state.CoveredByReads, cancellationToken);
+            compilation = compilation.ReplaceSyntaxTree(state.PlacedTrees[i], newTree);
+            state.PlacedTrees[i] = newTree;
+        }
+
+        result.Compilation = compilation;
+    }
+
+    /// <summary>
+    /// Stops recording the reads of the fields that a member with an error reads: their mutants run every test, as other static mutants do.
+    /// False when there are none.
+    /// </summary>
+    private static bool StopRecordingReads(CSharpMutationResult result, IEnumerable<Diagnostic> diagnostics, Dictionary<SyntaxTree, int> placedIndex, CancellationToken cancellationToken)
+    {
+        RollbackState state = result.State;
+        var fields = new HashSet<FieldMutants>();
+        foreach (Diagnostic diagnostic in diagnostics)
+        {
+            if (diagnostic.Severity == DiagnosticSeverity.Error
+                && diagnostic.Location.SourceTree is { } tree
+                && placedIndex.TryGetValue(tree, out int index)
+                && state.Reads[index].Count > 0
+                && tree.GetRoot(cancellationToken).FindNode(diagnostic.Location.SourceSpan).AncestorsAndSelf().FirstOrDefault(IsMember) is { } member)
+            {
+                fields.UnionWith(MutantPlacer.RecordedReads(member));
+            }
+        }
+
+        if (fields.Count == 0)
+        {
+            return false;
+        }
+
+        bool Stopped(int id) => fields.Any(f => f.First <= id && id <= f.Last);
+        int[] changed = [.. Enumerable.Range(0, state.Targets.Length).Where(i => state.Reads[i].Values.Any(fields.Contains) || state.Placed[i].Any(p => state.CoveredByReads.Contains(p.Id) && Stopped(p.Id)))];
+        foreach (Dictionary<SyntaxNode, FieldMutants> reads in state.Reads)
+        {
+            foreach (SyntaxNode read in reads.Where(r => fields.Contains(r.Value)).Select(r => r.Key).ToArray())
+            {
+                reads.Remove(read);
+            }
+        }
+
+        foreach (int id in state.CoveredByReads.Where(Stopped).ToArray())
+        {
+            state.CoveredByReads.Remove(id);
+            result.Mutants[id - state.FirstMutantId].CoveredByReads = false;
+        }
+
+        PlaceAgain(result, changed.Contains, cancellationToken);
+        return true;
     }
 
     /// <summary>
@@ -415,7 +485,52 @@ public static class MutationEngine
         }
     }
 
-    private static SyntaxTree PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded, CancellationToken cancellationToken)
+    /// <summary>
+    /// The reads of static fields to record, per tree, by their node. The ids of the fields' mutants are added to
+    /// <paramref name="coveredByReads"/>.
+    /// </summary>
+    private static Dictionary<SyntaxNode, FieldMutants>[] FindReads(
+        CSharpCompilation compilation,
+        SyntaxTree[] trees,
+        RazorDocument?[] razor,
+        List<(int Id, GeneratedMutation Mutation)>[] placed,
+        HashSet<int> coveredByReads,
+        CancellationToken cancellationToken)
+    {
+        var treeIndex = new Dictionary<SyntaxTree, int>();
+        for (int i = 0; i < trees.Length; i++)
+        {
+            if (razor[i] is null)
+            {
+                treeIndex[trees[i]] = i;
+            }
+        }
+
+        var reads = trees.Select(_ => new Dictionary<SyntaxNode, FieldMutants>()).ToArray();
+        IEnumerable<IGrouping<VariableDeclaratorSyntax, int>> fields = placed.SelectMany(p => p)
+            .Select(p => (p.Id, p.Mutation.Shape, Field: StaticFieldReads.InitializedField(p.Mutation.Mutated)))
+            .Where(p => p.Field is not null)
+            .GroupBy(p => p.Field!, p => p.Shape == MutationShape.Replace ? p.Id : 0);
+        foreach (IGrouping<VariableDeclaratorSyntax, int> field in fields)
+        {
+            // A mutant placed in another way than by a switch records its own coverage.
+            if (field.Contains(0) || StaticFieldReads.Find(field.Key, compilation, treeIndex.ContainsKey, cancellationToken) is not { } found)
+            {
+                continue;
+            }
+
+            coveredByReads.UnionWith(field);
+            foreach (ExpressionSyntax read in found)
+            {
+                reads[treeIndex[read.SyntaxTree]].Add(read, new FieldMutants(field.Min(), field.Max()));
+            }
+        }
+
+        return reads;
+    }
+
+    private static SyntaxTree PlaceTree(SyntaxTree tree, List<(int Id, GeneratedMutation Mutation)> mutations, HashSet<int> excluded,
+        Dictionary<SyntaxNode, FieldMutants> reads, HashSet<int> coveredByReads, CancellationToken cancellationToken)
     {
         var sites = new Dictionary<SyntaxNode, List<PlacedMutation>>();
         foreach (var (id, mutation) in mutations)
@@ -430,10 +545,10 @@ public static class MutationEngine
                 sites[mutation.Site] = list = [];
             }
 
-            list.Add(new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape));
+            list.Add(new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape, coveredByReads.Contains(id)));
         }
 
-        SyntaxNode root = MutantPlacer.Place(tree.GetRoot(cancellationToken), sites);
+        SyntaxNode root = MutantPlacer.Place(tree.GetRoot(cancellationToken), sites, reads);
         return tree.WithRootAndOptions(root, tree.Options);
     }
 
@@ -495,7 +610,7 @@ public static class MutationEngine
     private static bool MemberFails(CSharpMutationResult result, int treeIndex, List<int> ids, CancellationToken cancellationToken)
     {
         RollbackState state = result.State;
-        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], cancellationToken);
+        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], [], [], cancellationToken);
         SemanticModel model = result.Compilation.ReplaceSyntaxTree(state.PlacedTrees[treeIndex], single).GetSemanticModel(single);
         SyntaxNode member = single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind).First().AncestorsAndSelf().First(IsMember);
         return model.GetDiagnostics(member.FullSpan, cancellationToken).Any(d => d.Severity == DiagnosticSeverity.Error);

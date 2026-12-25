@@ -6,7 +6,7 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 namespace MutateNet.CSharp.Placement;
 
 /// <summary>A mutation ready to place: the site to wrap, what to put there when the mutant is active, and its id.</summary>
-internal readonly record struct PlacedMutation(int Id, SyntaxNode Replacement, MutationShape Shape = MutationShape.Replace);
+internal readonly record struct PlacedMutation(int Id, SyntaxNode Replacement, MutationShape Shape = MutationShape.Replace, bool CoveredByReads = false);
 
 /// <summary>How a mutant is placed.</summary>
 internal enum MutationShape
@@ -52,22 +52,43 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     /// <summary>Annotation on the branch that runs when one mutant is active; its data is the mutant id.</summary>
     public const string BranchAnnotationKind = "MutateNet.Branch";
 
+    /// <summary>Annotation on a recorded read of a static field; its data is the first and the last mutant id of the field.</summary>
+    private const string ReadAnnotationKind = "MutateNet.Read";
+
     private static readonly ExpressionSyntax s_isMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.Is");
     private static readonly ExpressionSyntax s_discardMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.Discard");
 
     private static readonly ExpressionSyntax s_slowMethod = ParseExpression("global::MutateNet.Runtime.PropertyMutants.Slow");
 
+    private static readonly ExpressionSyntax s_isUnrecordedMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.IsUnrecorded");
+    private static readonly ExpressionSyntax s_readMethod = ParseExpression("global::MutateNet.Runtime.MutantControl.Read");
+
     private readonly IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> _sites;
+    private readonly IReadOnlyDictionary<SyntaxNode, FieldMutants> _reads;
 
-    private MutantPlacer(IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> sites) => _sites = sites;
+    private MutantPlacer(IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> sites, IReadOnlyDictionary<SyntaxNode, FieldMutants> reads)
+    {
+        _sites = sites;
+        _reads = reads;
+    }
 
-    /// <summary>Places every mutation in <paramref name="sites"/> (keyed by original-tree nodes) into <paramref name="root"/>.</summary>
-    public static SyntaxNode Place(SyntaxNode root, IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> sites) =>
-        sites.Count == 0 ? root : new MutantPlacer(sites).Visit(root)!;
+    /// <summary>
+    /// Places every mutation in <paramref name="sites"/> (keyed by original-tree nodes) into <paramref name="root"/>, and records
+    /// the reads of static fields in <paramref name="reads"/> as coverage of the fields' mutants.
+    /// </summary>
+    public static SyntaxNode Place(SyntaxNode root, IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> sites, IReadOnlyDictionary<SyntaxNode, FieldMutants> reads) =>
+        sites.Count + reads.Count == 0 ? root : new MutantPlacer(sites, reads).Visit(root)!;
 
     public override SyntaxNode? Visit(SyntaxNode? node)
     {
         SyntaxNode? visited = base.Visit(node);
+        if (node is not null && visited is ExpressionSyntax field && _reads.TryGetValue(node, out FieldMutants mutants))
+        {
+            visited = InvocationExpression(s_readMethod, ArgumentList(SeparatedList([Argument(field.WithoutTrivia()), Number(mutants.First), Number(mutants.Last)])))
+                .WithAdditionalAnnotations(new SyntaxAnnotation(ReadAnnotationKind, $"{Id(mutants.First)},{Id(mutants.Last)}"))
+                .WithTriviaFrom(field);
+        }
+
         if (node is null || !_sites.TryGetValue(node, out List<PlacedMutation>? mutations))
         {
             return visited;
@@ -86,10 +107,12 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
         } as SyntaxNode;
     }
 
-    private static InvocationExpressionSyntax IsActive(int id) =>
-        InvocationExpression(
-            s_isMethod,
-            ArgumentList(SingletonSeparatedList(Argument(LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(id))))));
+    private static InvocationExpressionSyntax IsActive(int id) => InvocationExpression(s_isMethod, ArgumentList(SingletonSeparatedList(Number(id))));
+
+    private static InvocationExpressionSyntax IsActive(PlacedMutation mutation) =>
+        mutation.CoveredByReads ? InvocationExpression(s_isUnrecordedMethod, ArgumentList(SingletonSeparatedList(Number(mutation.Id)))) : IsActive(mutation.Id);
+
+    private static ArgumentSyntax Number(int value) => Argument(LiteralExpression(SyntaxKind.NumericLiteralExpression, Literal(value)));
 
     private static ParenthesizedExpressionSyntax PlaceExpression(ExpressionSyntax original, List<PlacedMutation> mutations)
     {
@@ -99,7 +122,7 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
             PlacedMutation mutation = mutations[i];
             ExpressionSyntax branch = ParenthesizedExpression(((ExpressionSyntax)mutation.Replacement).WithoutTrivia())
                 .WithAdditionalAnnotations(new SyntaxAnnotation(BranchAnnotationKind, Id(mutation.Id)));
-            result = ConditionalExpression(IsActive(mutation.Id), branch, result);
+            result = ConditionalExpression(IsActive(mutation), branch, result);
         }
 
         return ParenthesizedExpression(result)
@@ -190,6 +213,10 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     private static string Id(int id) => id.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static string Ids(List<PlacedMutation> mutations) => string.Join(',', mutations.Select(m => Id(m.Id)));
+
+    /// <summary>The fields whose reads are recorded in a placed <paramref name="member"/>.</summary>
+    public static IEnumerable<FieldMutants> RecordedReads(SyntaxNode member) =>
+        member.GetAnnotatedNodes(ReadAnnotationKind).SelectMany(n => n.GetAnnotations(ReadAnnotationKind)).Select(a => ParseIds(a.Data!).ToArray()).Select(ids => new FieldMutants(ids[0], ids[1]));
 
     /// <summary>Reads the ids stored in a site annotation.</summary>
     public static IEnumerable<int> ParseIds(string data) =>

@@ -6,13 +6,14 @@ mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0
 again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1.0.0-preview6 on a large
 banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a build of 1.0.0-preview7
 was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
-([preview7](#preview7)). On 2026-12-24 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
+([preview7](#preview7)). On 2026-12-24 and 25 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
 mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and F# ones next to Mutato 0.9.10: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
 
 ## Summary
 
-- **Mutato, a new C# and F# tool, is faster than mutate.net on both samples.** It took 112 s against 139 s on the Bank's `Bank.Application` and
-  19.5 s against 27.6 s on the C# Calculator, with about 40% fewer mutants; the two are level on F#. See
+- **Next to Mutato, a new C# and F# tool, mutate.net is now faster on four of six runs,** after changes made for preview8; preview7 was slower on five. It takes
+  88.9 s against 93.5 s on the Bank's `Bank.Application`, 14.6 s against 17.1 s on the C# Calculator and 16.4 s against 31.0 s on the F# one. Mutato is still
+  faster on `Bank.Application` with unit tests alone (14.4 s against 17.8 s) and on a first run of `Bank.Domain`, and needs far less processor time and memory. See
   [next to Mutato](#next-to-mutato-a-new-c-and-f-tool).
 - **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
   2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (1.2× on the Bank), but slower than StrykerJS on
@@ -123,23 +124,23 @@ survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and ever
 
 ### Next to Mutato, a new C# and F# tool
 
-Mutato 0.9.10 and `dotnet-mutate` 1.0.0-preview7, both from NuGet, on 2026-12-24 on one container of its own (4 vCPUs): medians of 3 runs. CPU,
-memory, ranges and method are in [benchmarks.md](benchmarks.md#next-to-mutato).
+Mutato 0.9.10 from NuGet and the code for mutate.net's preview8, on 2026-12-25 on one container of its own (4 vCPUs): medians of 3 runs. Both tools compile the
+tests ahead of time; a repeat run finds that done. CPU, memory, ranges and method are in [benchmarks.md](benchmarks.md#next-to-mutato).
 
-| Project and tests | mutate.net | Mutato | mutate.net's speed | Mutants, mutate.net | Mutato | Score, mutate.net | Mutato |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Calculator, C#, unit | 27.6 s | 20.1 s | **0.73×** | 550 | 344 | 86.5% | 85.8% |
-| Calculator, C#, unit and integration | 27.6 s | 19.5 s | **0.71×** | 560 | 345 | 98.0% | 96.8% |
-| Calculator, F#, unit and integration | 31.4 s | 33.1 s | **1.05×** | 482 | 293 | 96.3% | 94.5% |
-| `Bank.Application`, unit | 28.8 s | 15.4 s | **0.53×** | 3,449 | 2,042 | 32.8% | 37.7% |
-| `Bank.Application`, unit and integration | 138.5 s | 112.4 s | **0.81×** | 3,457 | 2,042 | 86.4% | 83.4% |
-| `Bank.Domain`, unit and integration | 123.1 s | 56.2 s | **0.46×** | 683 | 441 | 75.0% | 67.3% |
+| Project and tests | mutate.net | Mutato | mutate.net's speed | Repeat run, mutate.net | Mutato | mutate.net's speed | Mutants, mutate.net | Mutato | Score, mutate.net | Mutato |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C#, unit | 12.1 s | 17.7 s | **1.46×** | 11.3 s | 14.3 s | **1.26×** | 550 | 344 | 86.5% | 85.8% |
+| Calculator, C#, unit and integration | 14.6 s | 17.1 s | **1.17×** | 13.6 s | 16.2 s | **1.19×** | 556 | 345 | 98.0% | 96.8% |
+| Calculator, F#, unit and integration | 16.4 s | 31.0 s | **1.89×** | 12.7 s | 29.1 s | **2.30×** | 483 | 295 | 96.3% | 94.6% |
+| `Bank.Application`, unit | 17.8 s | 14.4 s | **0.81×** | 14.8 s | 13.5 s | **0.92×** | 3,449 | 2,042 | 33.1% | 38.0% |
+| `Bank.Application`, unit and integration | 88.9 s | 93.5 s | **1.05×** | 88.1 s | 107.2 s | **1.22×** | 3,457 | 2,042 | 80.8% | 83.5% |
+| `Bank.Domain`, unit and integration | 53.6 s | 48.0 s | **0.89×** | 48.3 s | 47.4 s | **0.98×** | 683 | 441 | 75.0% | 67.3% |
 
-After preview7, mutate.net's `ConfigureAwait(false)` mutant became [stricter](configure-await.md#what-a-kill-tells-you): only a test that checks the
-caller's context kills it. `Bank.Application` with all tests then scores 80.8% instead of 86.4%, with the same 3,457 mutants.
+**mutate.net finishes first on four of the six, and tests more mutants on all of them.** Mutato is faster on `Bank.Application` with unit tests and on a first run
+of `Bank.Domain`. mutate.net uses 1.3 to 3.6 times the processor time and 1.8 to 5 times the memory (up to 5 GB against 1 GB), because it runs up to three test
+processes per core while cores are idle; Mutato runs 3 in all.
 
-**Mutato finishes first on five of the six, and mutate.net tests more mutants on all of them.** Mutato's test requests cost far less: about 4 ms per mutant
-on unit tests, against 48 ms.
+preview7 was slower than Mutato on five of the six. What changed is in [performance.md](performance.md#what-mutato-shows).
 
 ### mutate.net on its own code
 
@@ -455,7 +456,7 @@ column says where each one went in [the release plan](release-plan.md).
 | 12 | **Kill confirmation.** Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score. | Walker (`--confirm-kills`) | Low to medium | S | Done in preview7 |
 | 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L | Done in preview6; as many mutators as C# where F# has the syntax in preview7 |
 | 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L | Done in preview7 |
-| 15 | **Cheaper test requests.** Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process. | Mutato | High | L | In progress for preview8 |
+| 15 | **Cheaper test requests.** Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process. | Mutato | High | L | Done another way for preview8: the requests stay, and cost less |
 | 16 | **Isolation audit.** Test a share of the mutants again under other conditions and report changed verdicts. | Mutato (`--audit-percent`) | Medium | M | Planned for preview9 |
 | 17 | **MCP server**, so that coding agents start runs and read survivors. | Mutato (`mutato mcp`) | Medium | M | Planned for preview10 |
 

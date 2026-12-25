@@ -89,6 +89,7 @@ internal sealed class CommandLine
         ["--no-cache"] = "--no-cache",
         ["--no-test"] = "--no-test",
         ["--no-result-cache"] = "--no-result-cache",
+        ["--no-precompile"] = "--no-precompile",
         ["--ignore-static"] = "--ignore-static",
         ["--confirm-kills"] = "--confirm-kills",
         ["--keep-work"] = "--keep-work",

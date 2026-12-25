@@ -310,6 +310,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "precompile": {
+      "description": "C# and F#: compile the copy of the tests to machine code ahead of time, so that new test processes start faster (default true). The first run fetches the compiler, a NuGet package of 26 MB, and goes on without it when that fails. false: --no-precompile.",
+      "type": "boolean"
+    },
     "architectureTests": {
       "description": "C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain reflection, say), in the syntax of \"testFilter\".",
       "type": "string"

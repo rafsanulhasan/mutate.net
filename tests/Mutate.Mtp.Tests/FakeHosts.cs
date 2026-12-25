@@ -75,6 +75,9 @@ internal sealed class FakeHost : TestHost
 
     public int StopRequests { get; private set; }
 
+    /// <summary>What a stopped run waits for before it ends.</summary>
+    public Func<FakeHost, Task> StopsAfter { get; set; } = _ => Task.CompletedTask;
+
     public int? MutantWhenStopped { get; private set; }
 
     public override async Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
@@ -105,12 +108,12 @@ internal sealed class FakeHost : TestHost
         }
     }
 
-    private protected override Task StopRunAsync(Task run, CancellationToken cancellationToken)
+    private protected override async Task StopRunAsync(Task run, CancellationToken cancellationToken)
     {
         StopRequests++;
         MutantWhenStopped = ActiveMutant;
+        await StopsAfter(this);
         IsReusable = Stoppable;
-        return Task.CompletedTask;
     }
 
     /// <summary>Code of <paramref name="mutant"/> runs, as the runtime in a mutated assembly records it.</summary>
@@ -124,7 +127,7 @@ internal sealed class FakeHost : TestHost
     }
 
     /// <summary>The active mutant went past its hit limit.</summary>
-    public void ReachHitLimit() => _view.Write(24, 1);
+    public void ReachHitLimit(HitLimitCause cause = HitLimitCause.Hits) => _view.Write(24, (int)cause);
 
     public override async Task KillAsync()
     {

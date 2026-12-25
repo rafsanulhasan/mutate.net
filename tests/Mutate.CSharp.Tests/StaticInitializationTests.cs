@@ -1,3 +1,5 @@
+using MutateNet.Core;
+
 namespace MutateNet.CSharp.Tests;
 
 /// <summary>Mutants in code that runs once per process are flagged so the runner gives them a fresh host.</summary>
@@ -62,5 +64,70 @@ public sealed class StaticInitializationTests
                 Assert.Equal(once, m.Static);
             });
         Assert.Contains(result.Mutants, m => m.OriginalText == original);
+    }
+
+    [Fact]
+    public void Reading_a_private_field_covers_the_mutants_of_its_initializer()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate("""
+            using System;
+
+            public static class C
+            {
+                private static readonly int s_limit = Math.Max(1 + 2, 2);
+
+                public static int Limit() => s_limit;
+
+                public static int Qualified(int a) => a < C.s_limit ? 1 : 0;
+
+                public static int Other() => 4;
+            }
+            """);
+        Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == "1 + 2")];
+        Assert.NotEmpty(mutants);
+        Assert.All(mutants, m => Assert.True(m is { Static: true, CoveredByReads: true }));
+        Assert.All(result.Mutants.Where(m => !m.Static), m => Assert.False(m.CoveredByReads));
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+
+        Assert.Empty(Reached("Other").Intersect(mutants.Select(m => m.Id)));
+        Assert.Subset(Reached("Limit"), mutants.Select(m => m.Id).ToHashSet());
+        Assert.Subset(Reached("Qualified", 1), mutants.Select(m => m.Id).ToHashSet());
+
+        // The initializer runs with the mutant that is active then.
+        using MutatedAssembly fresh = TestCompiler.Load(result);
+        Mutant minus = mutants.Single(m => m.ReplacementText == "1 - 2");
+        Assert.Equal(2, fresh.Call(minus.Id, "C", "Limit"));
+
+        HashSet<int> Reached(string method, params object?[] arguments)
+        {
+            assembly.StartCoverage();
+            assembly.Call(0, "C", method, arguments);
+            return [.. assembly.StopCoverage()];
+        }
+    }
+
+    [Theory]
+    [InlineData("public static readonly int s_f = 1 + 2;", "")] // read from elsewhere
+    [InlineData("internal static readonly int s_f = 1 + 2;", "")]
+    [InlineData("private static int s_f = 1 + 2;", "")] // written later
+    [InlineData("private static readonly int s_f = 1 + 2; static C() { }", "")] // its failure shows in every use of the type
+    [InlineData("private static readonly int s_f = Count(1 + 2); private static int s_n; private static int Count(int n) => s_n += n;", "")] // does more
+    [InlineData("private static readonly int s_f = 1 + 2; public static readonly int Twice = s_f * 2;", "")] // read by an initializer
+    [InlineData("private static readonly int s_f = 1 + 2;", "ref readonly int r = ref s_f;")] // read through a reference
+    [InlineData("private static readonly int s_f = 1 + 2;", "System.Linq.Expressions.Expression<System.Func<int>> e = () => s_f;")]
+    public void Every_test_runs_when_the_readers_of_a_field_are_not_all_known(string members, string statement)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate($$"""
+            public static class C
+            {
+                {{members}}
+
+                public static int M() { {{statement}} return s_f; }
+            }
+            """);
+
+        Assert.Contains(result.Mutants, m => m.OriginalText == "1 + 2");
+        Assert.All(result.Mutants, m => Assert.False(m.CoveredByReads));
+        TestCompiler.Load(result).Dispose();
     }
 }

@@ -24,7 +24,8 @@ namespace MutateNet.Runtime.Source
         /// The environment variable naming a control file shared with the runner. When set, the active mutant,
         /// the capture flag and the hits live in that file, mapped into memory, so a warm test host can switch
         /// mutants without restarting. Layout (4-byte ints): magic, active id, capture flag, mutant count, hit limit,
-        /// the active mutant's hits, the hit-limit-reached flag, reserved; then one hit counter per mutant id.
+        /// the active mutant's hits, why the run stopped (<see cref="StoppedByHits"/> and the others; 0: it did not), the
+        /// watch flag; then one hit counter per mutant id.
         /// </summary>
         public const string ControlFileVariable = "MUTATE_CONTROL_FILE";
 
@@ -33,6 +34,19 @@ namespace MutateNet.Runtime.Source
 
         /// <summary>Bytes before the hit counters.</summary>
         public const int ControlHeaderSize = 32;
+
+        /// <summary>The active mutant's code ran more often than its hit limit allows.</summary>
+        public const int StoppedByHits = 1;
+
+        /// <summary>The active mutant's code called itself until the stack was almost full.</summary>
+        public const int StoppedByStack = 2;
+
+        /// <summary>
+        /// Another mutant's code ran more often than its own limit allows. The runner sets the watch flag, with the capture flag and
+        /// every counter at minus its limit, once a run takes much longer than it should: a loop that the active mutant made
+        /// endless need not hold the mutant itself.
+        /// </summary>
+        public const int StoppedByWatch = 3;
 
         /// <summary>The message of the <see cref="HitLimitException"/> a mutant past its hit limit throws.</summary>
         public const string HitLimitMessage = "mutate.net: the active mutant's code ran more often than its hit limit allows (likely an endless loop). The run stops here.";
@@ -70,9 +84,14 @@ namespace MutateNet.Runtime.Source
                 int hits = page[5] + 1;
                 page[5] = hits;
                 int limit = page[4];
-                if (limit != 0 && hits > limit)
+                if (limit != 0)
                 {
-                    HitLimitReached(page, limit);
+                    if (hits > limit)
+                    {
+                        HitLimitReached(page, StoppedByHits);
+                    }
+
+                    EnsureStack(page);
                 }
 
                 return true;
@@ -84,6 +103,28 @@ namespace MutateNet.Runtime.Source
             }
 
             return id == Volatile.Read(ref s_active);
+        }
+
+        /// <summary>
+        /// Like <see cref="Is"/>, without recording coverage: for the initializer of a static field whose reads are recorded
+        /// instead (<see cref="Read"/>), since it runs for whichever test comes first.
+        /// </summary>
+        public static bool IsUnrecorded(int id)
+        {
+            return id == Active;
+        }
+
+        /// <summary>Returns <paramref name="value"/>, a static field's; the coverage pass counts it as a hit of the field's mutants, <paramref name="first"/> to <paramref name="last"/>.</summary>
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static T Read<T>(T value, int first, int last)
+        {
+            int* page = s_page;
+            if (page != null ? Volatile.Read(ref page[2]) != 0 : s_capture)
+            {
+                HitAll(page, first, last);
+            }
+
+            return value;
         }
 
         /// <summary>Evaluates nothing more than its argument: lets a switched value stand where a statement is required (a for incrementor).</summary>
@@ -214,6 +255,22 @@ namespace MutateNet.Runtime.Source
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void HitAll(int* page, int first, int last)
+        {
+            for (int id = first; id <= last; id++)
+            {
+                if (page != null)
+                {
+                    HitPage(page, id);
+                }
+                else
+                {
+                    Hit(id);
+                }
+            }
+        }
+
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
         private static void Hit(int id)
         {
             byte[] hits = s_hits;
@@ -235,6 +292,27 @@ namespace MutateNet.Runtime.Source
                 {
                     *counter = value + 1;
                 }
+
+                if (value >= 0 && Volatile.Read(ref page[7]) != 0)
+                {
+                    HitLimitReached(page, StoppedByWatch);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Endless recursion would end the process. Mutated code that calls itself is stopped before the stack is full.
+        /// </summary>
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static void EnsureStack(int* page)
+        {
+            try
+            {
+                global::System.Runtime.CompilerServices.RuntimeHelpers.EnsureSufficientExecutionStack();
+            }
+            catch (InsufficientExecutionStackException)
+            {
+                HitLimitReached(page, StoppedByStack);
             }
         }
 
@@ -243,10 +321,14 @@ namespace MutateNet.Runtime.Source
         /// later hit throws again, so code that swallows the exception still cannot loop on.
         /// </summary>
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void HitLimitReached(int* page, int limit)
+        private static void HitLimitReached(int* page, int reason)
         {
-            page[5] = limit;
-            Volatile.Write(ref page[6], 1);
+            page[5] = page[4];
+            if (page[6] == 0)
+            {
+                Volatile.Write(ref page[6], reason);
+            }
+
             throw new HitLimitException();
         }
 
@@ -313,6 +395,12 @@ namespace MutateNet.Runtime.Source
         public HitLimitException()
             : base(MutantControl.HitLimitMessage)
         {
+        }
+
+        /// <summary>Empty: after endless recursion it has tens of thousands of lines, which take a test framework seconds to report.</summary>
+        public override string StackTrace
+        {
+            get { return ""; }
         }
     }
 

@@ -85,6 +85,28 @@ public sealed class MutantSchedulerTests
     }
 
     [Fact]
+    public async Task A_static_mutant_whose_readers_are_recorded_gets_only_their_tests_in_a_fresh_host()
+    {
+        // 1 and 2: static. 3: recorded, but what reads it changed from one run to the next. 4: nobody reads it.
+        Mutant[] mutants = [M(1, once: true), M(2, once: true), M(3, once: true), M(4, once: true)];
+        foreach (Mutant mutant in mutants[1..])
+        {
+            mutant.CoveredByReads = true;
+        }
+
+        var coverage = new CoverageResult([T("a", 1, 1, 2, 3), T("b", 2)], []) { ProcessStateMutantIds = [3] };
+        var runner = new FakeRunner(coverage, []);
+
+        await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions(), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["a", "b"], runner.Calls[1].Tests);
+        Assert.Equal(["a"], runner.Calls[2].Tests);
+        Assert.Equal(["a", "b"], runner.Calls[3].Tests);
+        Assert.All(runner.Calls.Values, c => Assert.True(c.FreshHost));
+        Assert.Equal(MutantStatus.NoCoverage, mutants[3].Status);
+    }
+
+    [Fact]
     public async Task A_verdict_the_runner_doubts_is_replaced_by_a_second_run()
     {
         Mutant[] mutants = [M(1), M(2)];

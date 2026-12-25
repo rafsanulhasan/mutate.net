@@ -90,7 +90,7 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Empty(options.TestFiles);
         Assert.Empty(options.NodeArguments);
         // A warm Node.js process takes a core of its own, so there is never more than one per core.
-        Assert.Equal((CliApp.DefaultConcurrency(csharp: false, 8), Math.Min(CliApp.AutoMaxConcurrency(8), Environment.ProcessorCount)), (options.Concurrency, options.MaxConcurrency));
+        Assert.Equal((CliApp.DefaultConcurrency(csharp: false, 8), Math.Min(CliApp.AutoMaxConcurrency(csharp: false, 8), Environment.ProcessorCount)), (options.Concurrency, options.MaxConcurrency));
         Assert.Null(options.RunnerProblem!("mocha"));
 
         _cli.Write("components/core", "Add {0}.");
