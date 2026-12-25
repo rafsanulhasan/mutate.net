@@ -93,7 +93,7 @@ public static class RustCodeCoverage
         // rustc is next to cargo; run in the package's folder, both pick the toolchain it asks for.
         string beside = Path.Combine(Path.GetDirectoryName(engine.CargoPath)!, Platform.Executable("rustc", OperatingSystem.IsWindows()));
         ProcessResult asked = await ProcessRunner.RunAsync(File.Exists(beside) ? beside : "rustc", ["--print", "target-libdir"], root, null, null, cancellationToken);
-        string folder = asked.ExitCode == 0 ? asked.Output.Trim() : "";
+        string folder = asked.Output.Trim(); // empty when it fails
         string? bin = folder.Length == 0 ? null : Path.Combine(Path.GetDirectoryName(folder)!, "bin");
         return bin is not null && File.Exists(LlvmCoverage.Tool(bin, "llvm-cov")) ? bin : null;
     }

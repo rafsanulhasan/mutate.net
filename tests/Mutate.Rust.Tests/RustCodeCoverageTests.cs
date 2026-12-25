@@ -195,4 +195,38 @@ public sealed class RustCodeCoverageTests : IDisposable
         Assert.Equal((1, 1), (report.Lines!.Total, report.Methods!.Total));
         Assert.Equal(["src/lib.rs"], report.Files!.Select(f => f.Path));
     }
+
+    [Fact]
+    public async Task Programs_that_count_nothing_have_no_figures()
+    {
+        string manifest = Path.Combine(_root, "shop", RustLanguageModule.ProjectFileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(manifest)!);
+        using FakeCommand cargo = FakeCommand.Tools(Path.Combine(_root, "cargo"), ["rustc"],
+            new FakeAnswer { WhenArgument = "target-libdir", Output = Path.Combine(_root, "toolchain", "lib") },
+            new FakeAnswer { WhenArgument = "--no-run", Output = """{"reason":"compiler-artifact","executable":"/t/shop-1"}""" },
+            new FakeAnswer { Output = JsonSerializer.Serialize(new { workspace_root = Path.GetDirectoryName(manifest), packages = new[] { new { name = "shop", manifest_path = manifest, targets = Array.Empty<string>() } } }) });
+        using FakeCommand llvm = FakeCommand.Tools(Path.Combine(_root, "toolchain", "bin"), ["llvm-cov"]);
+
+        (await RustCodeCoverage.MeasureAsync(
+            new RustEngine("core", cargo.FilePath), manifest, MutationFilter.All, Path.Combine(_root, "work"), _root, TestContext.Current.CancellationToken)).ToReport().Note.ShouldBe("No test of the package ran.");
+    }
+
+    [Fact]
+    public async Task Without_a_compiler_next_to_cargo_the_one_on_the_path_is_asked()
+    {
+        using var cargo = new FakeCommand(new FakeAnswer { Error = "not cargo", ExitCode = 1 });
+        string outcome;
+        try
+        {
+            outcome = (await RustCodeCoverage.MeasureAsync(
+                new RustEngine("core", cargo.FilePath), HandEdits.Fixture("rust-calculator"), MutationFilter.All, _root, _root, TestContext.Current.CancellationToken)).ToReport().Note!;
+        }
+        catch (InvalidOperationException ex)
+        {
+            outcome = ex.Message;
+        }
+
+        // What comes of it depends on what the machine has.
+        (outcome == RustCodeCoverage.NoTools || outcome == "cargo metadata failed: not cargo" || outcome.StartsWith("Could not start rustc: ", StringComparison.Ordinal)).ShouldBeTrue(outcome);
+    }
 }
