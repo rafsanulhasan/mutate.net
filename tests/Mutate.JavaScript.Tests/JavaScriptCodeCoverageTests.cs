@@ -50,4 +50,19 @@ public sealed class JavaScriptCodeCoverageTests : IDisposable
         Assert.Equal("the test runner gave no coverage (exit code 1): no tests", error.Message);
         Assert.Equal(["cli.mjs", "coverage", "--root", _root, "--mutate", "a.js", "--out", Path.Combine(_root, "coverage.json"), "--runner", "mocha"], Assert.Single(node.Calls).Arguments);
     }
+
+    [Fact]
+    public async Task The_figures_are_those_the_engine_wrote()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("options", () => JavaScriptCodeCoverage.MeasureAsync(null!, _root, TestContext.Current.CancellationToken));
+        using var node = new FakeCommand(new FakeAnswer { ExitCode = 1, FileArgument = "--out", FileText = """{ "files": { "a.js": { "lines": [[1, 1], [2, 0]] } } }""" });
+        string work = Path.Combine(_root, "new", "work");
+        var options = new JavaScriptTestRunnerOptions { Engine = new NodeEngine(node.FilePath, "cli.mjs"), ProjectDirectory = _root };
+
+        CodeCoverage coverage = await new CallersContext().CheckAsync(() => JavaScriptCodeCoverage.MeasureAsync(options, work, TestContext.Current.CancellationToken));
+
+        Assert.Equal(new CoverageFigure(1, 2), coverage.ToReport().Lines);
+        FakeCall call = Assert.Single(node.Calls);
+        Assert.Equal(("1", "0"), (call.Variables["NO_COLOR"], call.Variables["FORCE_COLOR"]));
+    }
 }
