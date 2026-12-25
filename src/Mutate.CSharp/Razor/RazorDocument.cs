@@ -74,6 +74,7 @@ internal sealed partial class RazorDocument
         Path = path;
         Text = text;
         Source = text.ToString();
+        _uncommented = RazorComment().Replace(Source, m => new string(' ', m.Length));
         if (IsView(path))
         {
             ReadViews(tree.GetRoot(cancellationToken), cancellationToken);
