@@ -1,0 +1,109 @@
+[
+  {
+    "name": "a plain reducer",
+    "file": "todos.js",
+    "source": "export function todos(state = initial, action) {\n  switch (action.type) {\n    case \"added\":\n      return { ...state, items: [...state.items, action.item], total: 1 };\n    case \"renamed\":\n      return { ...state, name: action.name };\n    case \"filtered\":\n      return { ...state, filter: { ...state.filter, text: action.text } };\n    default:\n      return state;\n  }\n}\n",
+    "mutants": [
+      "store.reducer.ignore-action: { ...state, items: [...state.items, action.item], total: 1 } => state",
+      "store.reducer.drop-update: { ...state, items: [...state.items, action.item], total: 1 } => { ...state, total: 1 }",
+      "store.reducer.drop-update: { ...state, items: [...state.items, action.item], total: 1 } => { ...state, items: [...state.items, action.item] }",
+      "store.reducer.drop-state-spread: { ...state, items: [...state.items, action.item], total: 1 } => { items: [...state.items, action.item], total: 1 }",
+      "store.reducer.mutate-state: { ...state, items: [...state.items, action.item], total: 1 } => Object.assign(state, { items: [...state.items, action.item], total: 1 })",
+      "store.reducer.drop-state-spread: [...state.items, action.item] => [action.item]",
+      "store.reducer.ignore-action: { ...state, name: action.name } => state",
+      "store.reducer.drop-state-spread: { ...state, name: action.name } => { name: action.name }",
+      "store.reducer.mutate-state: { ...state, name: action.name } => Object.assign(state, { name: action.name })",
+      "store.reducer.ignore-action: { ...state, filter: { ...state.filter, text: action.text } } => state",
+      "store.reducer.drop-state-spread: { ...state, filter: { ...state.filter, text: action.text } } => { filter: { ...state.filter, text: action.text } }",
+      "store.reducer.mutate-state: { ...state, filter: { ...state.filter, text: action.text } } => Object.assign(state, { filter: { ...state.filter, text: action.text } })",
+      "store.reducer.drop-update: { ...state.filter, text: action.text } => { ...state.filter }",
+      "store.reducer.drop-state-spread: { ...state.filter, text: action.text } => { text: action.text }"
+    ]
+  },
+  {
+    "name": "reducers of useReducer, typed and as arrows",
+    "file": "tasks.ts",
+    "source": "const tasks = (tasks: Task[], action: Action): Task[] => action.add ? [...tasks, action.task] : tasks;\nconst all = (tasks: Task[], { type, task }: Action) => {\n  if (type === \"add\") return [...tasks, task] as Task[];\n  return tasks.filter(t => t !== task);\n};\nconst log = (dispatch, action) => dispatch(action);\nconst three = (state, action, extra) => extra;\nconst unnamed = ({ count }, action) => count;\n",
+    "mutants": [
+      "store.reducer.drop-state-spread: [...tasks, action.task] => [action.task]",
+      "store.reducer.mutate-state: [...tasks, action.task] => (tasks.push(action.task), tasks)",
+      "store.reducer.ignore-action: [...tasks, task] => tasks",
+      "store.reducer.drop-state-spread: [...tasks, task] => [task]",
+      "store.reducer.mutate-state: [...tasks, task] => (tasks.push(task), tasks)",
+      "store.reducer.ignore-action: tasks.filter(t => t !== task) => tasks"
+    ]
+  },
+  {
+    "name": "a Redux Toolkit slice",
+    "file": "slice.ts",
+    "source": "import { createSlice, createAsyncThunk, createEntityAdapter } from \"@reduxjs/toolkit\";\nconst adapter = createEntityAdapter<Loan>();\nexport const load = createAsyncThunk(\"load\", async (id, { rejectWithValue }) => {\n  try {\n    return await fetchLoan(id);\n  } catch (error) {\n    return rejectWithValue(error.message);\n  }\n});\nconst slice = createSlice({\n  name: \"loans\",\n  initialState,\n  reducers: {\n    cleared: draft => ({ ...draft, items: [] }),\n    added: adapter.addOne,\n    closed(state, { payload }) {\n      return adapter.setAll(state, payload);\n    },\n    renamed: {\n      reducer: (state, action) => state.next,\n      prepare: state => ({ payload: state }),\n    },\n  },\n  extraReducers: builder => {\n    builder.addCase(load.pending, state => { state.busy = true; }).addMatcher(isDone, state => initialState);\n    builder.addCase(load.rejected, state => state);\n  },\n});\n",
+    "mutants": [
+      "store.effect.reject-to-fulfill: rejectWithValue(error.message) => error.message",
+      "store.reducer.ignore-action: { ...draft, items: [] } => draft",
+      "store.reducer.drop-state-spread: { ...draft, items: [] } => { items: [] }",
+      "store.entity.other-operation: adapter.addOne => adapter.upsertOne",
+      "store.reducer.ignore-action: adapter.setAll(state, payload) => state",
+      "store.entity.other-operation: adapter.setAll(state, payload) => adapter.setMany(state, payload)",
+      "store.reducer.ignore-action: state.next => state",
+      "store.reducer.drop-case: builder.addCase(load.pending, state => { state.busy = true; }).addMatcher(isDone, state => initialState) => builder.addCase(load.pending, state => { state.busy = true; })",
+      "store.reducer.drop-case: builder.addCase(load.pending, state => { state.busy = true; }) => builder",
+      "store.reducer.ignore-action: initialState => state"
+    ]
+  },
+  {
+    "name": "the store and its middleware",
+    "file": "store.js",
+    "source": "import { combineReducers } from \"redux\";\nimport { configureStore } from \"@reduxjs/toolkit\";\nexport const root = combineReducers({ loans: loansReducer, user });\nexport const store = configureStore({ reducer: { loans, user: userReducer }, middleware });\nexport const single = combineReducers({ loans });\nconst guard = (store) => (next) => (action) => {\n  if (!action.allowed) return;\n  next(action);\n  const result = next(action);\n  return next(action);\n};\nconst pass = (store) => (next) => (action) => next(action);\nexport const save = () => dispatch(load(1)).unwrap();\n",
+    "mutants": [
+      "store.reducer.drop-slice: { loans: loansReducer, user } => { user }",
+      "store.reducer.drop-slice: { loans: loansReducer, user } => { loans: loansReducer }",
+      "store.reducer.drop-slice: { loans, user: userReducer } => { user: userReducer }",
+      "store.reducer.drop-slice: { loans, user: userReducer } => { loans }",
+      "store.middleware.block-action: next(action) => undefined",
+      "store.middleware.block-action: next(action) => undefined",
+      "store.dispatch.drop-unwrap: dispatch(load(1)).unwrap() => dispatch(load(1))"
+    ]
+  },
+  {
+    "name": "NgRx reducers, effects and selectors",
+    "file": "loans.ts",
+    "source": "import { createReducer, on, createSelector, provideStore, StoreModule } from \"@ngrx/store\";\nimport { ofType } from \"@ngrx/effects\";\nexport const reducer = createReducer(initial,\n  on(load, reload, state => ({ ...state, busy: true })),\n  on(loaded, (state, { items }): State => ({ ...state, items, busy: false })));\nconst load$ = actions$.pipe(ofType(load, reload), switchMap(fetchAll));\nconst one$ = actions$.pipe(ofType(load));\nexport const selectOpen = createSelector(selectItems, items => items.filter(i => i.open));\nexport const selectCount = createSelector(selectItems, items => items.length);\nprovideStore({ loans: reducer, user });\nStoreModule.forRoot({ loans: reducer, user });\n",
+    "mutants": [
+      "store.reducer.drop-case: on(load, reload, state => ({ ...state, busy: true })) => on(reload, state => ({ ...state, busy: true }))",
+      "store.reducer.drop-case: on(load, reload, state => ({ ...state, busy: true })) => on(load, state => ({ ...state, busy: true }))",
+      "store.reducer.ignore-action: { ...state, busy: true } => state",
+      "store.reducer.drop-state-spread: { ...state, busy: true } => { busy: true }",
+      "store.reducer.mutate-state: { ...state, busy: true } => Object.assign(state, { busy: true })",
+      "store.reducer.drop-case: on(loaded, (state, { items }): State => ({ ...state, items, busy: false })) => on((state, { items }): State => ({ ...state, items, busy: false }))",
+      "store.reducer.ignore-action: { ...state, items, busy: false } => state",
+      "store.reducer.drop-update: { ...state, items, busy: false } => { ...state, busy: false }",
+      "store.reducer.drop-update: { ...state, items, busy: false } => { ...state, items }",
+      "store.reducer.drop-state-spread: { ...state, items, busy: false } => { items, busy: false }",
+      "store.reducer.mutate-state: { ...state, items, busy: false } => Object.assign(state, { items, busy: false })",
+      "store.effect.ignore-action: ofType(load, reload) => ofType(reload)",
+      "store.effect.ignore-action: ofType(load, reload) => ofType(load)",
+      "store.effect.ignore-action: ofType(load) => ofType()",
+      "store.selector.no-memo: createSelector(selectItems, items => items.filter(i => i.open)) => createSelector(...) without memoization",
+      "store.reducer.drop-slice: { loans: reducer, user } => { user }",
+      "store.reducer.drop-slice: { loans: reducer, user } => { loans: reducer }",
+      "store.reducer.drop-slice: { loans: reducer, user } => { user }",
+      "store.reducer.drop-slice: { loans: reducer, user } => { loans: reducer }"
+    ]
+  },
+  {
+    "name": "sagas",
+    "file": "saga.js",
+    "source": "import { put, call as run, take, takeEvery } from \"redux-saga/effects\";\nexport function* load(action) {\n  yield take(\"ready\");\n  const items = yield run(fetchAll, action.id);\n  yield put({ type: \"loaded\", items });\n  yield other(items);\n}\nexport function* root() {\n  yield takeEvery(\"load\", load);\n}\n",
+    "mutants": [
+      "store.effect.skip: run(fetchAll, action.id) => undefined",
+      "store.effect.skip: put({ type: \"loaded\", items }) => undefined",
+      "store.effect.skip: takeEvery(\"load\", load) => undefined"
+    ]
+  },
+  {
+    "name": "code that only looks like a store",
+    "file": "other.js",
+    "source": "import { on } from \"./events\";\nconst adapter = createEntityAdapter();\nadapter.addOne(a, b);\non(click, state => ({ ...state, a: 1 }));\nbuilder.addCase(a, b).addCase(c, d);\nconst s = createSelector(a, (x) => [x]);\nconst n = combineReducers({ a, b });\nconst v = result.unwrap();\nfunction* g() { yield put(a); }\nconst copy = (options, more) => ({ ...options, a: 1 });\n",
+    "mutants": []
+  }
+]

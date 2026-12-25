@@ -18,6 +18,12 @@ internal enum MutationShape
     Discard,
 
     /// <summary>
+    /// A call that is the body of a void lambda or member, not made while the mutant is active: <c>x.M(a)</c> becomes
+    /// <c>(Is(id) ? null : x)?.M(a)</c>, which is still a statement expression and does not evaluate <c>a</c> then.
+    /// </summary>
+    SkipCall,
+
+    /// <summary>
     /// A block that runs as it is, with its other mutants' switches, and takes longer while the mutant is active. Run
     /// without the switches, as a replacement is, a short loop would be faster than the original, not slower.
     /// </summary>
@@ -97,6 +103,9 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
         return visited switch
         {
             StatementSyntax statement => PlaceStatement(statement, mutations, node.Parent),
+            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax called } call when mutations[0].Shape == MutationShape.SkipCall =>
+                ConditionalAccessExpression(PlaceExpression(called.Expression, mutations), call.WithExpression(MemberBindingExpression(called.Name)).WithoutTrivia())
+                    .WithTriviaFrom(call),
             ExpressionSyntax expression when mutations[0].Shape == MutationShape.Discard || (node.Parent is ForStatementSyntax loop && loop.Incrementors.Contains((ExpressionSyntax)node)) =>
                 // A for incrementor and a void body must be a statement expression: a call that takes the switch is one.
                 InvocationExpression(s_discardMethod, ArgumentList(SingletonSeparatedList(Argument(PlaceExpression(expression, mutations)))))

@@ -68,6 +68,8 @@ const (
 	notRemoval        = "unary.not-removal"
 	breakToContinue   = "loop.break-to-continue"
 	selfAssignRemoval = "assign.to-plain"
+	ignoreAction      = "store.reducer.ignore-action"
+	dropCommand       = "store.effect.drop-command"
 )
 
 type descriptor struct{ id, description string }
@@ -90,6 +92,8 @@ func catalog() []descriptor {
 		descriptor{notRemoval, "!x to x"},
 		descriptor{breakToContinue, "break to continue in a loop"},
 		descriptor{selfAssignRemoval, "x += y to x = y (any compound assignment)"},
+		descriptor{ignoreAction, "a case of a Bubble Tea Update returns the model it was given"},
+		descriptor{dropCommand, "a returned tea.Cmd to nil"},
 	)
 	sortDescriptors(all)
 	return all

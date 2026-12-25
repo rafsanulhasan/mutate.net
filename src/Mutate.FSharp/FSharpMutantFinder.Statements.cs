@@ -41,6 +41,7 @@ internal sealed partial class FSharpMutantFinder
             body = typed.expr; // let f x : int = ... keeps the type on the outside
         }
 
+        Store(binding, name.Value, setter, body, returned, once);
         if (returned is not null)
         {
             ReturnedValue(body, returned, once);
@@ -154,6 +155,7 @@ internal sealed partial class FSharpMutantFinder
                 else if (app.funcExpr is not SynExpr.App { isInfix: true } inner || OperatorName(inner.funcExpr) == "op_PipeRight")
                 {
                     StatementSwitch(app.Range, "statement.remove-void-call", "()", once);
+                    DispatchTwice(app, once);
                 }
 
                 return;

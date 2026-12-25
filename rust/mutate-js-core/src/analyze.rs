@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::mutators::{self, ASSIGNMENT, BINARY, LOGICAL};
 use crate::regex;
+use crate::store::StoreFile;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum SiteKind {
@@ -81,7 +82,8 @@ pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) ->
 
     let program = &parsed.program;
     let suppressions = suppressions(source, program);
-    let mut visitor = Collector { source, stack: Vec::new(), found: Vec::new(), enabled, comments: comment_spans(program) };
+    let mut visitor =
+        Collector { source, stack: Vec::new(), found: Vec::new(), enabled, comments: comment_spans(program), store: StoreFile::of(program) };
     visitor.visit_program(program);
 
     let mut prelude_at = program.hashbang.as_ref().map_or(0, |h| {
@@ -103,6 +105,7 @@ pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) ->
             .is_some_and(|(_, patterns)| patterns.iter().any(|p| mutators::matches(p, found.id)));
         let original_text = source[found.start as usize..found.end as usize].to_string();
         let replacement_text = match found.kind {
+            _ if found.shown.is_some() => found.shown.unwrap_or_default().to_string(),
             SiteKind::Statement => ";".to_string(),
             SiteKind::Expression => collapse(&apply(source, found.start, found.end, &found.edits)),
         };
@@ -136,14 +139,18 @@ struct Found {
     needs_semicolon: bool,
     member_path: String,
     member: Span,
+    /// The replacement as the reports show it, for one whose code means nothing to a reader.
+    shown: Option<&'static str>,
 }
 
-struct Collector<'a, 's> {
-    source: &'s str,
-    stack: Vec<AstKind<'a>>,
+pub(crate) struct Collector<'a, 's> {
+    pub(crate) source: &'s str,
+    /// The nodes around the one being looked at, outermost first.
+    pub(crate) stack: Vec<AstKind<'a>>,
     found: Vec<Found>,
     enabled: &'s dyn Fn(&str) -> bool,
     comments: Vec<Span>,
+    pub(crate) store: StoreFile,
 }
 
 impl<'a> Visit<'a> for Collector<'a, '_> {
@@ -161,7 +168,7 @@ impl<'a> Visit<'a> for Collector<'a, '_> {
 }
 
 impl<'a> Collector<'a, '_> {
-    fn parent(&self) -> Option<&AstKind<'a>> {
+    pub(crate) fn parent(&self) -> Option<&AstKind<'a>> {
         self.stack.last()
     }
 
@@ -172,7 +179,21 @@ impl<'a> Collector<'a, '_> {
 
         let (member_path, member) = self.enclosing_member();
         let needs_semicolon = kind == SiteKind::Expression && self.starts_statement_in_list(span);
-        self.found.push(Found { id, kind, start: span.start, end: span.end, edits, needs_semicolon, member_path, member });
+        self.found.push(Found { id, kind, start: span.start, end: span.end, edits, needs_semicolon, member_path, member, shown: None });
+    }
+
+    /// Records a mutant that replaces the whole expression at `span`.
+    pub(crate) fn replace(&mut self, id: &'static str, span: Span, text: String) {
+        self.push(id, SiteKind::Expression, span, vec![Edit { start: span.start, end: span.end, text }]);
+    }
+
+    /// The same, with the text the reports show instead of the code.
+    pub(crate) fn replace_shown(&mut self, id: &'static str, span: Span, text: String, shown: &'static str) {
+        let before = self.found.len();
+        self.replace(id, span, text);
+        if let Some(found) = self.found.get_mut(before) {
+            found.shown = Some(shown);
+        }
     }
 
     fn collect(&mut self, kind: AstKind<'a>) {
@@ -320,6 +341,8 @@ impl<'a> Collector<'a, '_> {
         if is_arrow_body && !is_undefined {
             self.push("arrow.to-undefined", SiteKind::Expression, span, whole("undefined"));
         }
+
+        self.store_mutations(kind, span);
     }
 
     /// Mutations for a statement: removing a call made for its side effects, an assignment or increment, a jump, or

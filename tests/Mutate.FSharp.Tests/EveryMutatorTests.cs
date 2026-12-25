@@ -52,6 +52,14 @@ public sealed class EveryMutatorTests : IDisposable
             ("async.configure-await-capture", "Task.Delay(1).ConfigureAwait(false)", "threadAfterFreeAwait: same thread"),
             ("async.configure-await-release", "Task.Delay(1).ConfigureAwait(true)", "threadAfterAwait: another thread"),
             ("with.remove", "{ customer with Age = customer.Age + 1 }", "older: 3"),
+            ("store.reducer.ignore-action", "{ model with\n            Count = 0\n            Step = step }", "elmish: 7 1 1"),
+            ("store.reducer.drop-update", "step", "elmish: 0 1 1"),
+            ("store.effect.drop-command", "Cmd.ofMsg Increment", "elmish: 0 5 0"),
+            ("store.reducer.ignore-action", "{ state with Text = text; Count = text.Length }", "fluxor:  7 3 False"),
+            ("store.reducer.drop-update", "text.Length", "fluxor: abc 7 3 False"),
+            ("store.effect.ignore-action", "task { dispatcher.Dispatch(text) } :> Task", "fluxor: abc 3 2 False"),
+            ("store.dispatch.twice", "dispatcher.Dispatch(1)", "fluxor: abc 3 4 False"),
+            ("store.middleware.allow-action", "action :? string", "fluxor: abc 3 3 True"),
         ];
         await Parallel.ForEachAsync(cases, cancellationToken, async (c, token) =>
         {

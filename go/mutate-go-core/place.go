@@ -133,6 +133,13 @@ func (w *writer) site(index int, children []int) {
 		w.placed = append(w.placed, placed{id, start, w.out.Len()})
 	}
 	switch s.kind {
+	case insertSite:
+		for _, m := range mutants {
+			id := w.number(m)
+			w.out.WriteString(" ")
+			mark(id, fmt.Sprintf("if %s(%d) { %s }", switchName, id, w.f.mutations[m].code))
+			w.out.WriteString(";")
+		}
 	case exprSite:
 		fmt.Fprintf(&w.out, "(func() %s { ", s.typ)
 		for _, m := range mutants {

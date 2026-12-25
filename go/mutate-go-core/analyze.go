@@ -21,6 +21,8 @@ const (
 	stmtSite
 	// branchSite: if __mutateIs(1) { mutant } else { original }
 	branchSite
+	// insertSite: if __mutateIs(1) { mutant }; in front of a case's statements (start = end)
+	insertSite
 )
 
 type site struct {
@@ -128,6 +130,10 @@ func (a *analyzer) Visit(n ast.Node) ast.Visitor {
 		a.assign(n)
 	case *ast.BranchStmt:
 		a.branch(n)
+	case *ast.CaseClause:
+		a.messageCase(n)
+	case *ast.ReturnStmt:
+		a.commands(n)
 	case *ast.ArrayType, *ast.MapType, *ast.ChanType, *ast.FuncType, *ast.StructType, *ast.InterfaceType:
 		// Types hold no code to mutate (array lengths are constants).
 		return nil

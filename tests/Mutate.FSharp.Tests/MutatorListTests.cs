@@ -200,6 +200,13 @@ public sealed class MutatorListTests
             linq.intersectby-to-unionby [linq, default] IntersectBy() → UnionBy()
             linq.prepend-to-append [linq, default] Prepend() → Append()
             linq.append-to-prepend [linq, default] Append() → Prepend()
+            store.reducer.ignore-action [store, default] a reducer or an Elmish update returns the state it was given
+            store.reducer.drop-update [store, default] a reducer or an Elmish update keeps the old value of one field of the state
+            store.effect.ignore-action [store, default] an effect does nothing: it returns Task.CompletedTask
+            store.effect.drop-command [store, default] model, Cmd.ofMsg m → model, Cmd.none
+            store.dispatch.twice [store, strong] dispatch an action two times
+            store.middleware.allow-action [store, default] MayDispatchAction returns true
+            store.middleware.block-action [store, default] MayDispatchAction returns false
             constant.increment [constant, all] n → n + 1
             constant.negate [constant, all] n → -n
             switch.remove-arm [switch, strong] remove a match arm (not the _ arm)
