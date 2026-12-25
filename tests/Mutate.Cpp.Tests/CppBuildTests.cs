@@ -314,17 +314,22 @@ public sealed class CppBuildTests : IDisposable
             () => File.GetLastWriteTimeUtc(Path.Combine(Sandbox, "test.c")).ShouldBeInRange(DateTime.UtcNow.AddMinutes(-5), DateTime.UtcNow.AddMinutes(1)));
     }
 
+    // The one assembler that mutate.net knows on every system.
+    private const string Nasm = "section .text\nglobal f\nf:\n    add rax, rdi\n    ret\n";
+
     [Theory]
     [InlineData("x86_64")]
     [InlineData("aarch64")]
     public async Task Assembly_is_mutated_for_the_processor_that_CMake_builds_for(string processor)
     {
+        Assert.SkipWhen(OperatingSystem.IsWindows() && processor == "aarch64", "On Windows, mutate.net knows NASM only, which is for x64.");
+        string file = processor == "aarch64" ? "f.s" : "f.asm";
         File.WriteAllText(Path.Combine(Build, "CMakeFiles", "3.31", "CMakeSystem.cmake"), $"set(OTHER \"x\")\nset(CMAKE_SYSTEM_PROCESSOR \"{processor}\")\n");
-        string text = processor == "aarch64" ? ".text\n.globl f\nf:\n    add x0, x0, x1\n    ret\n" : ".text\n.globl f\nf:\n    addq %rdi, %rax\n    ret\n";
-        File.WriteAllText(Path.Combine(Project, "f.s"), text);
+        string text = processor == "aarch64" ? ".text\n.globl f\nf:\n    add x0, x0, x1\n    ret\n" : Nasm;
+        File.WriteAllText(Path.Combine(Project, file), text);
         AssemblyInstrumentation what = new(Project, Path.Combine(_root, "expected"), MutationFilter.All, processor, OperatingSystem.IsWindows() ? ObjectFormat.Coff : OperatingSystem.IsMacOS() ? ObjectFormat.MachO : ObjectFormat.Elf);
         Directory.CreateDirectory(what.OutputDirectory);
-        File.Copy(Path.Combine(Project, "f.s"), Path.Combine(what.OutputDirectory, "f.s"));
+        File.Copy(Path.Combine(Project, file), Path.Combine(what.OutputDirectory, file));
         TreeOutput expected = AssemblyInstrumenter.Instrument(what, 3, new HashSet<int>());
         expected.Mutants.ShouldNotBeEmpty();
 
@@ -332,17 +337,17 @@ public sealed class CppBuildTests : IDisposable
 
         // Nothing was really built, so no object has them; they are named.
         Assert.Multiple(
-            () => result.Warnings.ShouldBe(["passed over", .. expected.Warnings, "Not mutated, because the build does not use it: f.s"]),
+            () => result.Warnings.ShouldBe(["passed over", .. expected.Warnings, "Not mutated, because the build does not use it: " + file]),
             () => result.Mutants.Select(m => m.Id).ShouldBe([1, 2]),
-            () => File.ReadAllText(Path.Combine(Sandbox, "f.s")).ShouldBe(File.ReadAllText(Path.Combine(what.OutputDirectory, "f.s"))),
-            () => File.ReadAllLines(Path.Combine(Work, "instrumented.txt")).ShouldBe(["a.c", "f.s"]));
+            () => File.ReadAllText(Path.Combine(Sandbox, file)).ShouldBe(File.ReadAllText(Path.Combine(what.OutputDirectory, file))),
+            () => File.ReadAllLines(Path.Combine(Work, "instrumented.txt")).ShouldBe(["a.c", file]));
     }
 
     [Fact]
     public async Task A_project_with_mutants_in_its_assembly_only_is_an_assembly_project()
     {
         File.WriteAllText(Path.Combine(Build, "CMakeFiles", "3.31", "CMakeSystem.cmake"), "set(CMAKE_SYSTEM_PROCESSOR \"x86_64\")\n");
-        File.WriteAllText(Path.Combine(Project, "f.s"), ".text\n.globl f\nf:\n    addq %rdi, %rax\n    ret\n");
+        File.WriteAllText(Path.Combine(Project, "f.asm"), Nasm);
         _core.Answer(new FakeAnswer { Output = """{"mutants":[],"errors":[],"warnings":[],"placed":{}}""" });
         // The object of a file names the mutants in it.
         _cmake.Answer(Configures(), Lists(), new FakeAnswer { WhenArgument = "--build", FilePath = Path.Combine(Build, "f.o"), FileText = "ELF mutate.net:asm:1; end" });
@@ -353,7 +358,7 @@ public sealed class CppBuildTests : IDisposable
         Assert.Multiple(
             () => result.Errors.ShouldBeEmpty(),
             () => result.Mutants.ShouldContain(m => m.Id == 1),
-            () => Assert.All(result.Mutants, m => m.FilePath.ShouldBe("f.s")),
+            () => Assert.All(result.Mutants, m => m.FilePath.ShouldBe("f.asm")),
             () => (result.Language, module.Language, module.CodeLanguage).ShouldBe(("assembly", "assembly", "c")));
     }
 
@@ -365,7 +370,7 @@ public sealed class CppBuildTests : IDisposable
         File.WriteAllText(Path.Combine(Build, "CMakeFiles", "3.31", "CMakeSystem.cmake"), "set(CMAKE_SYSTEM_PROCESSOR \"x86_64\")\n");
         if (code)
         {
-            File.WriteAllText(Path.Combine(Project, "f.s"), ".text\n.globl f\nf:\n    addq %rdi, %rax\n    ret\n");
+            File.WriteAllText(Path.Combine(Project, "f.asm"), Nasm);
         }
         else
         {
@@ -379,20 +384,20 @@ public sealed class CppBuildTests : IDisposable
         Assert.Multiple(
             () => result.Errors.ShouldBeEmpty(),
             () => result.Language.ShouldBe("c"),
-            () => result.Mutants.Any(m => m.FilePath == "f.s").ShouldBe(code));
+            () => result.Mutants.Any(m => m.FilePath == "f.asm").ShouldBe(code));
     }
 
     [Fact]
     public async Task All_unused_assembly_is_named_in_one_line()
     {
-        foreach (string file in (string[])["f.s", "g.s"])
+        foreach (string file in (string[])["f.asm", "g.asm"])
         {
-            File.WriteAllText(Path.Combine(Project, file), ".text\n.globl f\nf:\n    addq %rdi, %rax\n    ret\n");
+            File.WriteAllText(Path.Combine(Project, file), Nasm);
         }
 
         File.WriteAllText(Path.Combine(Build, "CMakeFiles", "3.31", "CMakeSystem.cmake"), "set(CMAKE_SYSTEM_PROCESSOR \"x86_64\")\n");
 
-        (await BuildAsync()).Warnings[^1].ShouldBe("Not mutated, because the build does not use them: f.s, g.s");
+        (await BuildAsync()).Warnings[^1].ShouldBe("Not mutated, because the build does not use them: f.asm, g.asm");
     }
 
     [Fact]

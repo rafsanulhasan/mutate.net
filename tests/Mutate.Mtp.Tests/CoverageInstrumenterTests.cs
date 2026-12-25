@@ -496,13 +496,13 @@ public sealed class CoverageInstrumenterTests : IDisposable
     }
 
     [Fact]
-    public void An_assembly_can_take_the_place_of_the_original()
+    public void The_copy_of_an_assembly_has_its_symbols_beside_it()
     {
         string assembly = Compile(false, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
 
-        new CoverageInstrumenter().Instrument(assembly, ProjectPath, Output).ShouldBeNull();
+        new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed).ShouldBeNull();
 
-        using ModuleDefinition module = ModuleDefinition.ReadModule(assembly, new ReaderParameters { ReadSymbols = true });
+        using ModuleDefinition module = ModuleDefinition.ReadModule(Path.Combine(Probed, "Shop.dll"), new ReaderParameters { ReadSymbols = true });
         module.GetType("Shop").Methods.Single(m => m.Name == "Run").DebugInformation.HasSequencePoints.ShouldBeTrue();
     }
 

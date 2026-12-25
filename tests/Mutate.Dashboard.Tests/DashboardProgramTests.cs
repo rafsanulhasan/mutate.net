@@ -148,7 +148,7 @@ public sealed class DashboardProgramTests : IDisposable
         await using TextWriter writer = DashboardProgram.OpenLog(["--log-file", log])!;
         writer.Write("one");
 
-        await using var reading = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        await using var reading = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var text = new StreamReader(reading);
         (await text.ReadToEndAsync(Token)).ShouldBe("one");
         Should.NotThrow(() => File.Delete(log));

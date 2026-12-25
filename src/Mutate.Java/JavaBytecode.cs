@@ -75,7 +75,7 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
     /// <summary>The folders with the sources that annotation processors wrote.</summary>
     public static IEnumerable<string> GeneratedSources(string module) =>
         ((string[])["target/generated-sources", "build/generated/sources/annotationProcessor", "build/generated/source/kapt", "build/generated/ksp/main"])
-            .Select(f => Path.Combine(module, f))
+            .Select(f => Path.GetFullPath(f, module))
             .Where(Directory.Exists);
 
     /// <summary>

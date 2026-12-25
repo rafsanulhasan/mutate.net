@@ -167,7 +167,16 @@ public sealed class Precompiler
                 return false;
             }
 
-            File.Move(temporary, cached, overwrite: true);
+            try
+            {
+                File.Move(temporary, cached);
+            }
+            catch (IOException) when (File.Exists(cached))
+            {
+                // Another run was faster, and Windows does not replace a file that it still reads.
+                File.Delete(temporary);
+            }
+
             return true;
         })).Value;
         return there ? cached : null;

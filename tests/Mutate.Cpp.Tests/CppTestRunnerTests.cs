@@ -20,17 +20,24 @@ public sealed class CppTestRunnerTests : IDisposable
 
     private CTest Plain(string name, params string[] arguments) => new() { Name = name, Command = [_program.FilePath, .. arguments], Directory = _root };
 
-    /// <summary>A script that starts the fake program, with the words in it that tell a GoogleTest program.</summary>
+    /// <summary>The fake program with the words in it that tell a GoogleTest program.</summary>
     private CTest Google(string name, string words = "gtest_list_tests fail_fast", params string[] arguments)
     {
-        string script = Path.Combine(_root, "program" + (OperatingSystem.IsWindows() ? ".cmd" : ""));
-        File.WriteAllText(script, OperatingSystem.IsWindows() ? $"@rem {words}\r\n@\"{_program.FilePath}\" %*\r\n" : $"#!/bin/sh\n# {words}\nexec '{_program.FilePath}' \"$@\"\n");
-        if (!OperatingSystem.IsWindows())
+        string program = Path.Combine(_root, "program");
+        if (OperatingSystem.IsWindows())
         {
-            File.SetUnixFileMode(script, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            // A copy with the words at its end; a script would not take a long filter.
+            program = Path.Combine(Path.GetDirectoryName(_program.FilePath)!, "program.exe");
+            File.Copy(_program.FilePath, program, overwrite: true);
+            File.AppendAllText(program, words);
+        }
+        else
+        {
+            File.WriteAllText(program, $"#!/bin/sh\n# {words}\nexec '{_program.FilePath}' \"$@\"\n");
+            File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
-        return new CTest { Name = name, Command = [script, .. arguments], Directory = _root };
+        return new CTest { Name = name, Command = [program, .. arguments], Directory = _root };
     }
 
     private static FakeAnswer Lists(string output, int exitCode = 0) => new() { WhenArgument = "--gtest_list_tests", Output = output, ExitCode = exitCode };
