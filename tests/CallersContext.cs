@@ -9,10 +9,13 @@ internal sealed class CallersContext
 {
     private readonly CountingContext _context = new();
 
+    /// <summary>Puts this context in place for the code that goes on after this call.</summary>
+    public void Enter() => SynchronizationContext.SetSynchronizationContext(_context);
+
     /// <summary>A task that ends in a moment, seen on this context.</summary>
     public Task<T> Later<T>(T value)
     {
-        SynchronizationContext.SetSynchronizationContext(_context);
+        Enter();
         return End();
 
         async Task<T> End()
@@ -37,6 +40,15 @@ internal sealed class CallersContext
     public async Task CheckAsync(Func<Task> method)
     {
         await _context.Call(method);
+        Assert.Equal(0, _context.Posts);
+    }
+
+    /// <summary>As above, for a <paramref name="method"/> that fails with a <typeparamref name="TException"/>.</summary>
+    public async Task ThrowsAsync<TException>(Func<Task> method)
+        where TException : Exception
+    {
+        // Assert.ThrowsAsync awaits on the context itself, so it stays outside.
+        await Assert.ThrowsAnyAsync<TException>(() => _context.Call(method));
         Assert.Equal(0, _context.Posts);
     }
 }

@@ -162,4 +162,26 @@ public sealed class CompiledEngineTests : IDisposable
 
         Assert.Equal(expected, CompiledKind.IsNativeProgram(path, OSPlatform.Create(system)));
     }
+
+    [Fact]
+    public void Each_kind_has_its_names()
+    {
+        Assert.Equal(
+            [("wasm", "WebAssembly", "WebAssembly module"), ("native", "machine code", "Program"), ("llvm", "LLVM IR", "Program")],
+            CompiledKind.All.Select(k => (k.Component, k.Title, k.File)));
+    }
+
+    [Fact]
+    public void A_glob_sorts_by_name_and_takes_the_first_of_builds_of_the_same_moment()
+    {
+        string second = Touch("x", "b-fedcba9876543210.wasm");
+        string first = Touch("x", "b-0123456789abcdef.wasm");
+        string[] others = [Touch("x", "a.wasm"), Touch("x", "c.wasm")];
+        DateTime now = DateTime.UtcNow;
+        File.SetLastWriteTimeUtc(first, now);
+        File.SetLastWriteTimeUtc(second, now);
+
+        Assert.Equal([others[0], first, others[1]], CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x", "*.wasm")));
+        Assert.Empty(CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x")));
+    }
 }

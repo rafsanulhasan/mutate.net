@@ -1,3 +1,4 @@
+using MutateNet.Testing;
 using MutateNet.Core;
 
 namespace MutateNet.Mtp.Tests;
@@ -14,7 +15,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
     private MtpTestRunnerOptions Options(int concurrency = 1, int? maxConcurrency = null, string? filter = null, Func<DiscoveredTest, bool>? leaveOut = null, int? batchSize = null,
         RunTimings? timings = null, List<CoverageProgress>? progress = null, Func<DiscoveredTest, string?>? fingerprint = null, bool vary = false, TimeSpan? coverageTimeout = null,
-        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null) => new()
+        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null) => new()
         {
             TestApplicationPath = _output.Application,
             MutatedAssemblyPath = mutated ?? (more is null ? _output.Mutated : null),
@@ -27,7 +28,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             LeaveOut = leaveOut,
             CoverageBatchSize = batchSize,
             Timings = timings,
-            CoverageProgress = progress is null ? null : p =>
+            CoverageProgress = progress is null ? onProgress is null ? null : _ => onProgress() : p =>
             {
                 lock (progress)
                 {
@@ -1323,5 +1324,129 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         await AtOnceAsync(() => runner.DisposeAsync().AsTask());
         Assert.Equal([1, 1], platforms.Hosts.Select(h => h.Disposals));
+    }
+
+    [Fact]
+    public async Task Coverage_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms([.. Enumerable.Range(1, 5).Select(i => FakeTest.Kills($"t{i}", i))]) { Context = context };
+        platforms.Cpu = _ =>
+        {
+            context.Enter();
+            return TimeSpan.Zero;
+        };
+        MtpTestRunnerOptions options = Options(concurrency: 2, batchSize: 1, leaveOut: _ =>
+        {
+            context.Enter();
+            return false;
+        }, onProgress: context.Enter);
+        await using MtpTestRunner runner = NewRunner(options, platforms);
+
+        CoverageResult coverage = await context.CheckAsync(() => runner.RunCoveragePassAsync(Token));
+
+        Assert.Equal(["t1", "t2", "t3", "t4", "t5"], coverage.Tests.Select(t => t.TestId));
+        Assert.Equal(2, runner.HostsStarted);
+    }
+
+    [Fact]
+    public async Task Coverage_with_hosts_that_are_lost_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1), FakeTest.Kills("b", 2))
+        {
+            Context = context,
+            Configure = h => h.BeforeRun = host => host.Runs.Count == 2 ? Task.FromException(new HostFailedException("gone")) : Task.CompletedTask,
+        };
+        await using MtpTestRunner runner = NewRunner(Options(batchSize: 1), platforms);
+
+        CoverageResult coverage = await context.CheckAsync(() => runner.RunCoveragePassAsync(Token));
+
+        Assert.All(coverage.Tests, t => Assert.False(t.Repeatable));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Mutants_do_not_come_back_to_the_callers_context(bool freshHost)
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1), FakeTest.Kills("b", 2)) { Context = context };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        // With one host, the second and third wait for it.
+        MutantRunResult[] results = await context.CheckAsync(() => Task.WhenAll(
+            runner.RunMutantAsync(1, ["a", "b"], s_long, freshHost, Token),
+            runner.RunMutantAsync(2, ["a", "b"], s_long, freshHost, Token),
+            runner.RunMutantAsync(3, ["a", "b"], s_long, freshHost, Token)));
+
+        Assert.Equal([MutantStatus.Killed, MutantStatus.Killed, MutantStatus.Survived], results.Select(r => r.Status));
+    }
+
+    [Fact]
+    public async Task Checking_and_ending_the_hosts_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1)) { Context = context };
+        MtpTestRunner runner = NewRunner(Options(concurrency: 2), platforms);
+
+        await context.CheckAsync(() => runner.WarmUpAsync(Token));
+        // An idle host takes the mutant at once, so the run is the first that this waits for.
+        Assert.Equal(MutantStatus.Killed, (await context.CheckAsync(() => runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, Token))).Status);
+        Assert.Empty(await context.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token)));
+        await context.CheckAsync(() => runner.DisposeAsync().AsTask());
+
+        Assert.All(platforms.Hosts, h => Assert.True(h.Disposed));
+    }
+
+    [Fact]
+    public async Task A_broken_host_that_ends_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(new FakeTest("a", Runs: host => host.ActiveMutant == 1 || !host.State.Add("ran") ? TestOutcome.Failed : TestOutcome.Passed));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(2, ["a"], s_long, freshHost: false, Token);
+        await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, Token);
+        Assert.Single(platforms.Hosts).Context = context;
+
+        Assert.Equal([1, 2], await context.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token)));
+    }
+
+    [Fact]
+    public async Task Giving_up_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1)) { Configure = h => h.BeforeDiscovery = _ => Task.FromException(new HostFailedException("gone")) };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.WarmUpAsync(Token);
+        platforms.Hosts[0].Disposing = context;
+
+        await context.ThrowsAsync<HostFailedException>(() => runner.RunCoveragePassAsync(Token));
+
+        Assert.True(platforms.Hosts[0].Disposed);
+    }
+
+    [Fact]
+    public async Task Giving_up_with_a_fresh_host_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1)) { Configure = h => h.Disposing = context };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await context.ThrowsAsync<OperationCanceledException>(() => runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, new CancellationToken(true)));
+
+        Assert.True(platforms.Hosts.Single().Disposed);
+    }
+
+    [Fact]
+    public async Task Starting_on_vstest_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1)) { Context = context, HasVsTest = true, MtpFails = _ => true };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await context.CheckAsync(() => runner.WarmUpAsync(Token));
+
+        Assert.True(runner.UsesVsTest);
     }
 }

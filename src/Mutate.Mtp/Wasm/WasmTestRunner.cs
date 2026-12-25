@@ -40,8 +40,8 @@ public sealed class WasmTestRunner : ITestRunner
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(_options.WorkingDirectory);
-        await using (Stream script = typeof(WasmTestRunner).Assembly.GetManifestResourceStream(ScriptName)!)
-        await using (FileStream file = File.Create(_script))
+        using (Stream script = typeof(WasmTestRunner).Assembly.GetManifestResourceStream(ScriptName)!)
+        using (FileStream file = File.Create(_script))
         {
             await script.CopyToAsync(file, cancellationToken).ConfigureAwait(false);
         }
@@ -142,7 +142,7 @@ public sealed class WasmTestRunner : ITestRunner
         WasmOutcome? outcome = null;
         if (!process.TimedOut && File.Exists(outcomePath))
         {
-            await using FileStream stream = File.OpenRead(outcomePath);
+            using FileStream stream = File.OpenRead(outcomePath);
             outcome = await JsonSerializer.DeserializeAsync(stream, WasmJsonContext.Default.WasmOutcome, cancellationToken).ConfigureAwait(false);
         }
 

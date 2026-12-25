@@ -68,8 +68,8 @@ public sealed class CSharpLanguageModule : ILanguageModule
         {
             Directory.CreateDirectory(request.OutputDirectory);
             string assemblyPath = Path.Combine(request.OutputDirectory, project.AssemblyName + ".dll");
-            await using FileStream pe = File.Create(assemblyPath);
-            await using FileStream pdb = File.Create(Path.ChangeExtension(assemblyPath, ".pdb"));
+            using FileStream pe = File.Create(assemblyPath);
+            using FileStream pdb = File.Create(Path.ChangeExtension(assemblyPath, ".pdb"));
             CSharpEmitOutcome outcome = MutationEngine.EmitWith(EmbeddedResources.Read(project.OutputPath), mutation, pe, pdb, cancellationToken);
             if (outcome.Success)
             {

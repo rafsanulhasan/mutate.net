@@ -12,8 +12,12 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Mtp\Mutate.Mtp.csproj" />
     <ProjectReference Include="..\..\src\Mutate.CSharp\Mutate.CSharp.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
     <ProjectReference Include="..\FakeTestApp\FakeTestApp.csproj" />
   </ItemGroup>

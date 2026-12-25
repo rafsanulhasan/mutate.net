@@ -1,3 +1,4 @@
+using MutateNet.Testing;
 using MutateNet.Core;
 
 namespace MutateNet.Mtp.Tests;
@@ -454,5 +455,45 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         await Assert.ThrowsAsync<System.Threading.Channels.ChannelClosedException>(() => waiting.WaitAsync(TimeSpan.FromMinutes(1), Token));
         release.SetResult();
         await running;
+    }
+
+    [Fact]
+    public async Task Nothing_comes_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(Rule("a", 1), Rule("b", 5)) { Context = context };
+        await using ArchitectureTestRunner runner = NewRunner(platforms, [new Variants("Shop.dll", [2, 1], symbols: true)], concurrency: 2);
+
+        // Two at once, each with a sandbox of its own; the second one starts without the ids of its tests.
+        CoverageResult coverage = await context.CheckAsync(() => runner.RunCoveragePassAsync(Token));
+        MutantRunResult[] results = await context.CheckAsync(() => Task.WhenAll(
+            runner.RunMutantAsync(0, ["a", "b"], s_long, freshHost: false, Token),
+            runner.RunMutantAsync(1, ["a", "b"], s_long, freshHost: false, Token),
+            runner.RunMutantAsync(2, ["a", "b"], s_long, freshHost: false, Token)));
+
+        Assert.Equal(["a", "b"], coverage.Tests.Select(t => t.TestId));
+        Assert.Equal([MutantStatus.Survived, MutantStatus.Killed, MutantStatus.Survived], results.Select(r => r.Status));
+    }
+
+    [Fact]
+    public async Task Nothing_of_a_vstest_host_comes_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        var platforms = new FakePlatforms(Rule("a", 1)) { Context = context, IsVsTest = true };
+        await using ArchitectureTestRunner runner = NewRunner(platforms);
+
+        Assert.Single((await context.CheckAsync(() => runner.RunCoveragePassAsync(Token))).Tests);
+        Assert.Equal(["vstest Shop.Tests.dll"], platforms.Starts);
+    }
+
+    [Fact]
+    public async Task Writing_again_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        int writes = 0;
+
+        await context.CheckAsync(() => ArchitectureTestRunner.RetryAsync(() => ++writes < 3 ? Task.FromException(new IOException()) : context.Later(), () => context.Later()));
+
+        Assert.Equal(3, writes);
     }
 }

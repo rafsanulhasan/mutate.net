@@ -165,4 +165,17 @@ public sealed class WasmTestRunnerTests : IDisposable
             new MtpTestRunnerOptions { TestApplicationPath = Path.Combine(_root, "App.dll"), MutatedAssemblyPath = mutated, MutantCount = 9, WorkingDirectory = work, RunSettings = settings, KeepWorkingDirectory = true },
             _node.FilePath);
     }
+
+    [Fact]
+    public async Task Nothing_comes_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        Answer(Outcome(exitCode: 0, running: ["A"]));
+        await using WasmTestRunner runner = Runner();
+
+        Assert.Single((await context.CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken))).Tests);
+        MutantRunResult result = await context.CheckAsync(() => runner.RunMutantAsync(1, ["A"], TimeSpan.FromMinutes(1), freshHost: false, TestContext.Current.CancellationToken));
+
+        Assert.Equal(MutantStatus.Survived, result.Status);
+    }
 }

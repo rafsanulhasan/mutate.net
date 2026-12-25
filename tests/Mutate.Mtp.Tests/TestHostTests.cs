@@ -1,3 +1,4 @@
+using MutateNet.Testing;
 namespace MutateNet.Mtp.Tests;
 
 public sealed class TestHostTests : IDisposable
@@ -189,5 +190,46 @@ public sealed class TestHostTests : IDisposable
     public void A_slow_run_gets_the_limit_again_from_its_last_result(int elapsed, int lastResult, int timeout, int extra)
     {
         Assert.Equal(TimeSpan.FromMilliseconds(extra), TestHost.ExtraTime(TimeSpan.FromMilliseconds(elapsed), TimeSpan.FromMilliseconds(lastResult), TimeSpan.FromMilliseconds(timeout)));
+    }
+
+    [Fact]
+    public async Task A_run_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        await using FakeHost host = NewHost(new FakeTest("a"), FakeTest.Kills("b", 0));
+        // A run that ends at once: what is awaited after it is the first to take time.
+        await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token));
+        host.Context = context;
+
+        Assert.False((await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly);
+        Assert.True((await context.CheckAsync(() => host.RunAsync(["a", "b"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly);
+        Assert.False((await context.CheckAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(TimeSpan.FromMinutes(1), [0, 9, 9, 9]), Token))).StoppedEarly);
+        Assert.True((await context.CheckAsync(() => host.RunAsync(["b"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(TimeSpan.FromMinutes(1), [0, 9, 9, 9]), Token))).StoppedEarly);
+    }
+
+    [Fact]
+    public async Task Runs_that_wait_for_each_other_do_not_come_back_to_the_callers_context()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.BeforeRun = _ => Task.Delay(50, Token);
+
+        HostRunResult[] runs = await new CallersContext().CheckAsync(() => Task.WhenAll(
+            host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token),
+            host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token)));
+
+        Assert.All(runs, r => Assert.Single(r.Tests));
+    }
+
+    [Fact]
+    public async Task A_timeout_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.BeforeRun = _ => Task.Delay(Timeout.Infinite, Token);
+        host.Disposing = context;
+
+        await context.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(50), Token));
+
+        Assert.True(host.Killed);
     }
 }

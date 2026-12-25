@@ -105,4 +105,45 @@ public sealed class CompiledBuildTests : IDisposable
 
         Assert.Empty((await new CallersContext().CheckAsync(() => BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"])))).Errors);
     }
+
+    [Fact]
+    public async Task A_module_says_what_it_has_before_and_after_a_build()
+    {
+        var engine = new CompiledEngine(CompiledKind.Wasm, _core.FilePath);
+        var module = new CompiledLanguageModule(engine, ["a.wasm"]);
+        Assert.Equal(["a.wasm"], module.Modules);
+        Assert.Empty(module.MutatedModules);
+        Assert.Empty(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Llvm, _core.FilePath), ["cargo build"]).Modules);
+        await Assert.ThrowsAsync<ArgumentNullException>("request", () => module.BuildAsync(null!, TestContext.Current.CancellationToken));
+
+        _core.Answer(new FakeAnswer { Output = Answer(1) });
+        MutationBuildResult built = await BuildAsync(module);
+        Assert.Contains("instrument", built.Timings!.Phases.Select(p => p.Key));
+
+        _core.Answer(new FakeAnswer { Error = "no", ExitCode = 2 });
+        MutationBuildResult failed = await BuildAsync(module);
+        Assert.Empty(failed.Mutants);
+        Assert.Empty(failed.Warnings);
+    }
+
+    [Fact]
+    public async Task An_LLVM_build_needs_no_programs()
+    {
+        _core.Answer(new FakeAnswer { Output = Answer(1) });
+        var module = new CompiledLanguageModule(new CompiledEngine(CompiledKind.Llvm, _core.FilePath), ["make"]);
+
+        Assert.Empty((await BuildAsync(module)).Errors);
+
+        Assert.Equal(["--build", "make"], Assert.Single(_core.Calls).Arguments.TakeLast(2));
+    }
+
+    [Fact]
+    public void The_mutators_are_asked_for_once()
+    {
+        _core.Answer(new FakeAnswer { WhenArgument = "list-mutators", Output = "wasm.arith.add-to-sub\ta + to -\n" });
+        var module = new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), []);
+
+        Assert.Same(module.Mutators, module.Mutators);
+        Assert.Single(_core.Calls);
+    }
 }

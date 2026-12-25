@@ -370,4 +370,24 @@ public sealed class TestProjectsUnitTests : IDisposable
         Assert.Contains("gone.sln", output, StringComparison.Ordinal);
         await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(PathOf("gone.csproj"), none, Token));
     }
+
+    [Fact]
+    public async Task Builds_do_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        string output = Write("bin/a.dll");
+        using var dotnet = new FakeCommand(
+            Frameworks("net10.0;net11.0"),
+            new FakeAnswer { WhenArgument = "--list-runtimes", Output = s_runtimes },
+            new FakeAnswer { Output = output });
+
+        // Of a project whose file names its frameworks, and of one whose file does not.
+        string named = Write("named.csproj", "<PropertyGroup><TargetFrameworks>net10.0;net11.0</TargetFrameworks></PropertyGroup>");
+        Assert.Equal(output, await context.CheckAsync(() => TestProjects.BuildAsync(dotnet.FilePath, named, s_release, null, Token)));
+        Assert.Equal(output, await context.CheckAsync(() => TestProjects.BuildAsync(dotnet.FilePath, Write("a.csproj"), s_release, null, Token)));
+        using var plain = new FakeCommand(new FakeAnswer { Output = output });
+        Assert.Equal((0, output), await context.CheckAsync(() => TestProjects.BuildSolutionAsync(plain.FilePath, "a.slnx", s_release, null, Token)));
+        Assert.Equal(output, await context.CheckAsync(() => TestProjects.BuiltTargetPathAsync(plain.FilePath, "a.csproj", s_release, Token)));
+        await context.CheckAsync(() => TestProjects.RunSettingsAsync(plain.FilePath, "a.csproj", s_release, Token));
+    }
 }

@@ -128,7 +128,7 @@ internal static class InputsCache
     {
         try
         {
-            await using FileStream stream = File.OpenRead(path);
+            using FileStream stream = File.OpenRead(path);
             CompilationInputs? inputs = await JsonSerializer.DeserializeAsync(stream, CompilationInputsJsonContext.Default.CompilationInputs, cancellationToken).ConfigureAwait(false);
             if (inputs is null || inputs.Version != CompilationInputs.FormatVersion
                 || inputs.Fingerprint != fingerprint || inputs.SourceSetHash != sourceSetHash)
@@ -154,7 +154,7 @@ internal static class InputsCache
         string path = CachePath(projectPath, inputs.TargetFramework);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";
-        await using (FileStream stream = File.Create(temp))
+        using (FileStream stream = File.Create(temp))
         {
             await JsonSerializer.SerializeAsync(stream, inputs, CompilationInputsJsonContext.Default.CompilationInputs, cancellationToken).ConfigureAwait(false);
         }

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO.MemoryMappedFiles;
 using System.Text.Json;
+using MutateNet.Testing;
 
 namespace MutateNet.Mtp.Tests;
 
@@ -37,6 +38,12 @@ internal sealed class FakeHost : TestHost
     }
 
     public override int ProcessId { get; }
+
+    /// <summary>When set, everything this host does ends a moment later, seen on this context.</summary>
+    public CallersContext? Context { get; set; }
+
+    /// <summary>When set, this host takes a moment to end, seen on this context; what it does before that ends at once.</summary>
+    public CallersContext? Disposing { get; set; }
 
     public bool Killed { get; private set; }
 
@@ -80,17 +87,29 @@ internal sealed class FakeHost : TestHost
 
     public int? MutantWhenStopped { get; private set; }
 
-    public override async Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
+    public override Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
+    {
+        Task<IReadOnlyList<DiscoveredTest>> discovery = FindTestsAsync();
+        return Context?.Later(discovery).Unwrap() ?? discovery;
+    }
+
+    private async Task<IReadOnlyList<DiscoveredTest>> FindTestsAsync()
     {
         Discoveries++;
-        await BeforeDiscovery(this);
+        await BeforeDiscovery(this).ConfigureAwait(false);
         return [.. _tests.Select(t => t.Discovered)];
     }
 
-    private protected override async Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
+    private protected override Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
+    {
+        Task running = RunTestsAsync(run, testIds, stopAtFirstFailure, cancellationToken);
+        return Context?.Later(running).Unwrap() ?? running;
+    }
+
+    private async Task RunTestsAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
     {
         Runs.Add((ActiveMutant, string.Join(',', testIds), stopAtFirstFailure));
-        await BeforeRun(this).WaitAsync(IgnoresCancellation ? CancellationToken.None : cancellationToken);
+        await BeforeRun(this).WaitAsync(IgnoresCancellation ? CancellationToken.None : cancellationToken).ConfigureAwait(false);
         foreach (string id in testIds)
         {
             FakeTest test = _tests.Single(t => t.Id == id);
@@ -104,15 +123,21 @@ internal sealed class FakeHost : TestHost
                 run.Add(new TestResult(id, outcome, test.Duration, test.Message));
             }
 
-            await AfterEachTest(this);
+            await AfterEachTest(this).ConfigureAwait(false);
         }
     }
 
-    private protected override async Task StopRunAsync(Task run, CancellationToken cancellationToken)
+    private protected override Task StopRunAsync(Task run, CancellationToken cancellationToken)
+    {
+        Task stopping = StopAsync();
+        return Context?.Later(stopping).Unwrap() ?? stopping;
+    }
+
+    private async Task StopAsync()
     {
         StopRequests++;
         MutantWhenStopped = ActiveMutant;
-        await StopsAfter(this);
+        await StopsAfter(this).ConfigureAwait(false);
         IsReusable = Stoppable;
     }
 
@@ -129,10 +154,10 @@ internal sealed class FakeHost : TestHost
     /// <summary>The active mutant went past its hit limit.</summary>
     public void ReachHitLimit(HitLimitCause cause = HitLimitCause.Hits) => _view.Write(24, (int)cause);
 
-    public override async Task KillAsync()
+    public override Task KillAsync()
     {
         Killed = true;
-        await DisposeAsync();
+        return DisposeAsync().AsTask();
     }
 
     public override ValueTask DisposeAsync()
@@ -142,7 +167,7 @@ internal sealed class FakeHost : TestHost
         _view.Dispose();
         _file.Dispose();
         Page.Dispose();
-        return ValueTask.CompletedTask;
+        return (Disposing ?? Context) is { } context ? new ValueTask(context.Later()) : ValueTask.CompletedTask;
     }
 }
 
@@ -155,6 +180,9 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
 
     /// <summary>What was asked for: the platform and the application.</summary>
     public List<string> Starts { get; } = [];
+
+    /// <summary>When set, the starts and what the hosts do end a moment later, seen on this context.</summary>
+    public CallersContext? Context { get; set; }
 
     public bool IsVsTest { get; set; }
 
@@ -186,18 +214,25 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
 
     public TimeSpan? CpuTime(int processId) => Cpu(processId);
 
-    public async Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, RunSettings? settings, CancellationToken cancellationToken)
+    public Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, RunSettings? settings, CancellationToken cancellationToken)
     {
         Settings.Add(settings);
-        await StartsAfter;
-        return await Start("mtp", testApplication, page, MtpFails);
+        Task<TestHost> start = StartAfterAsync(testApplication, page);
+        return Context?.Later(start).Unwrap() ?? start;
+    }
+
+    private async Task<TestHost> StartAfterAsync(string testApplication, ControlPage page)
+    {
+        await StartsAfter.ConfigureAwait(false);
+        return await Start("mtp", testApplication, page, MtpFails).ConfigureAwait(false);
     }
 
     public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, CancellationToken cancellationToken)
     {
         Settings.Add(settings);
         Assert.Same(VsTestCases ??= testCases, testCases);
-        return Start("vstest", testApplication, page, _ => false);
+        Task<TestHost> start = Start("vstest", testApplication, page, _ => false);
+        return Context?.Later(start).Unwrap() ?? start;
     }
 
     private Task<TestHost> Start(string platform, string testApplication, ControlPage page, Func<int, bool> fails)
@@ -211,7 +246,7 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
                 return Task.FromException<TestHost>(new HostFailedException("no start"));
             }
 
-            var host = new FakeHost(page, testApplication, processId: 100 + Hosts.Count + 1, tests);
+            var host = new FakeHost(page, testApplication, processId: 100 + Hosts.Count + 1, tests) { Context = Context };
             Configure(host);
             Hosts.Add(host);
             return Task.FromResult<TestHost>(host);

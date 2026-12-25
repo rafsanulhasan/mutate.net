@@ -283,4 +283,41 @@ public sealed class MtpHostTests : IDisposable
         await using TestHost vsTest = await platforms.StartVsTestAsync(Application, NewPage(), new(), null, Token);
         Assert.IsType<VsTestHost>(vsTest);
     }
+
+    [Fact]
+    public async Task A_host_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        MtpHost host = await context.CheckAsync(() => MtpHost.StartAsync(Application, NewPage(), null, Token));
+
+        Assert.Equal(10, (await context.CheckAsync(() => host.DiscoverAsync(Token))).Count);
+        Assert.True((await context.CheckAsync(() => host.RunAsync(["a-fails", "waits-for-cancel"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly);
+        await context.CheckAsync(() => host.DisposeAsync().AsTask());
+    }
+
+    [Fact]
+    public async Task Killing_a_host_does_not_come_back_to_the_callers_context()
+    {
+        MtpHost host = await StartAsync();
+
+        await new CallersContext().CheckAsync(host.KillAsync);
+    }
+
+    [Fact]
+    public async Task Discoveries_that_wait_for_each_other_do_not_come_back_to_the_callers_context()
+    {
+        await using MtpHost host = await StartAsync();
+
+        IReadOnlyList<DiscoveredTest>[] tests = await new CallersContext().CheckAsync(() => Task.WhenAll(host.DiscoverAsync(Token), host.DiscoverAsync(Token)));
+
+        Assert.All(tests, t => Assert.Equal(10, t.Count));
+    }
+
+    [Fact]
+    public async Task The_platforms_do_not_come_back_to_the_callers_context()
+    {
+        await using TestHost host = await new CallersContext().CheckAsync(() => new TestPlatforms().StartMtpAsync(Application, NewPage(), null, Token));
+
+        Assert.Equal(Application, host.TestApplication);
+    }
 }
