@@ -58,4 +58,33 @@ public sealed class GoCodeCoverageTests : IDisposable
         Assert.Equal("go test -cover gave no figures: go: no such module", error.Message);
         Assert.Contains("-coverpkg=./...", Assert.Single(go.Calls).Arguments);
     }
+
+    [Fact]
+    public async Task Go_runs_the_tests_once_in_a_copy()
+    {
+        string project = Path.Combine(_root, "shop"), profile = Path.Combine(Work, "profile.txt");
+        Directory.CreateDirectory(project);
+        await File.WriteAllTextAsync(Path.Combine(project, "go.mod"), "module a\n", TestContext.Current.CancellationToken);
+        // Tests that fail have figures too.
+        using var go = new FakeCommand(new FakeAnswer { FilePath = profile, FileText = "mode: set\n", ExitCode = 1 });
+        using var core = new FakeCommand(new FakeAnswer { Output = """{ "branches": false, "files": { "a.go": { "lines": [[1, 1], [2, 0]] } } }""" });
+
+        ReportCoverage report = (await new CallersContext().CheckAsync(() => GoCodeCoverage.MeasureAsync(
+            new GoEngine(core.FilePath, go.FilePath), project, new MutationFilter { IncludeFiles = ["*.go"], ExcludeMutators = ["string.*"] }, Work, TestContext.Current.CancellationToken))).ToReport();
+
+        Assert.StartsWith("lines 50.0% (1/2) · branches not measured", report.Text(), StringComparison.Ordinal);
+        Assert.Equal(GoCodeCoverage.NoBranches, report.Note);
+        FakeCall tests = Assert.Single(go.Calls);
+        Assert.Equal(["test", "-vet=off", "-count=1", "-covermode=set", "-coverpkg=./...", $"-coverprofile={profile}", "./..."], tests.Arguments);
+        Assert.Equal("off", tests.Variables["GOWORK"]);
+        Assert.Equal("module a\n", await File.ReadAllTextAsync(Path.Combine(Work, "src", "go.mod"), TestContext.Current.CancellationToken));
+        Assert.Equal(["coverage", "--root", project, "--profile", profile, "--mutate", "*.go"], Assert.Single(core.Calls).Arguments);
+    }
+
+    [Fact]
+    public async Task Arguments_are_required()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => GoCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => GoCodeCoverage.MeasureAsync(new GoEngine("", ""), "", null!, "", TestContext.Current.CancellationToken));
+    }
 }
