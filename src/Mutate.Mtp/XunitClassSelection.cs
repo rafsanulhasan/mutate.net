@@ -139,7 +139,6 @@ internal sealed class XunitClassSelection
         il.Emit(OpCodes.Brfalse, all);
         il.Emit(OpCodes.Ldloc_1);
         il.Emit(OpCodes.Ldlen);
-        il.Emit(OpCodes.Conv_I4);
         il.Emit(OpCodes.Newarr, type);
         il.Emit(OpCodes.Stloc_2);
         il.Append(next);
@@ -163,7 +162,6 @@ internal sealed class XunitClassSelection
         il.Emit(OpCodes.Ldloc_3);
         il.Emit(OpCodes.Ldloc_1);
         il.Emit(OpCodes.Ldlen);
-        il.Emit(OpCodes.Conv_I4);
         il.Emit(OpCodes.Blt, next);
         il.Emit(OpCodes.Ldloc_2);
         il.Emit(OpCodes.Ret);

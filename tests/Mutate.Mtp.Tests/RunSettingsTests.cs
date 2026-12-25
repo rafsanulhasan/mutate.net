@@ -179,12 +179,14 @@ public sealed class RunSettingsTests : IDisposable
     [InlineData("s.xml", "a.runsettings", "--no-ansi", "s.xml", "s.xml")]
     [InlineData("", "a.runsettings", "--settings m.xml", "a.runsettings", "m.xml")]
     [InlineData("", "", "--settings m.xml", null, "m.xml")]
-    public void A_project_names_its_file(string setting, string path, string arguments, string? vsTest, string? mtp)
+    [InlineData("", " ", null, null, null)]
+    [InlineData(null, null, " ", null, null)]
+    public void A_project_names_its_file(string? setting, string? path, string? arguments, string? vsTest, string? mtp)
     {
         string json = "warning {" + Environment.NewLine;
         ProjectRunSettings none = RunSettings.FromProperties(json, Path.Combine(_root, "a.csproj"));
         ProjectRunSettings named = RunSettings.FromProperties(
-            JsonSerializer.Serialize(new { Properties = new { VSTestSetting = setting, RunSettingsFilePath = path, TestingPlatformCommandLineArguments = arguments } }), Path.Combine(_root, "a.csproj"));
+            "warning" + Environment.NewLine + JsonSerializer.Serialize(new { Properties = new { VSTestSetting = setting, RunSettingsFilePath = path, TestingPlatformCommandLineArguments = arguments } }), Path.Combine(_root, "a.csproj"));
 
         string? Full(string? name) => name is null ? null : Path.Combine(_root, name);
         Assert.Equal(ProjectRunSettings.None, none);
@@ -205,6 +207,7 @@ public sealed class RunSettingsTests : IDisposable
     [InlineData("--settings", null)]
     [InlineData("--settings-file x", null)]
     [InlineData("--no-ansi --settings \"my shop.runsettings\" --timeout 5s", "my shop.runsettings")]
+    [InlineData("--settings  a.xml", "a.xml")]
     [InlineData("--settings=a.xml", "a.xml")]
     [InlineData("--settings:a.xml", "a.xml")]
     public void The_file_is_found_among_the_arguments(string arguments, string? file) => Assert.Equal(file, RunSettings.SettingsArgument(arguments));
@@ -215,7 +218,40 @@ public sealed class RunSettingsTests : IDisposable
         string application = Write("", "Shop.Tests.dll");
 
         Assert.False(RunSettings.IsReadByFramework(application));
-        Write("", "NUnit3.TestAdapter.dll");
-        Assert.True(RunSettings.IsReadByFramework(application));
+        foreach (string adapter in (string[])["Microsoft.Testing.Extensions.VSTestBridge.dll", "MSTest.TestAdapter.dll", "Microsoft.VisualStudio.TestPlatform.MSTest.TestAdapter.dll", "NUnit3.TestAdapter.dll"])
+        {
+            string file = Write("", adapter);
+            RunSettings.IsReadByFramework(application).ShouldBeTrue(adapter);
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public void Settings_that_say_nothing_are_ignored()
+    {
+        RunSettings settings = Load("<RunSettings><RunConfiguration><TestCaseFilter><![CDATA[ ]]></TestCaseFilter></RunConfiguration><MSTest><SettingsFile><![CDATA[ ]]></SettingsFile></MSTest></RunSettings>");
+
+        Assert.Multiple(
+            () => settings.AdapterFolders.ShouldBeEmpty(),
+            () => settings.Filter.ShouldBeNull(),
+            () => RunSettings.ForVsTest(settings, "results").ShouldContain("<SettingsFile><![CDATA[ ]]></SettingsFile>", Case.Sensitive),
+            () => RunSettings.ForVsTest(Load("<RunSettings><MSTest><SettingsFile></SettingsFile></MSTest></RunSettings>"), "results").ShouldContain("<SettingsFile></SettingsFile>", Case.Sensitive));
+    }
+
+    [Fact]
+    public void A_file_needs_a_name() => Assert.Multiple(
+        () => Should.Throw<ArgumentNullException>(() => RunSettings.Load(null!)).ParamName.ShouldBe("path"),
+        () => Should.Throw<ArgumentException>(() => RunSettings.Load("")).ParamName.ShouldBe("path"));
+
+    [Fact]
+    public void Each_kind_of_test_project_gets_its_own_file()
+    {
+        string application = Path.Combine(_root, "Shop.Tests.dll");
+        StandIns.Compile(application, "public class Tests { }");
+        var both = new ProjectRunSettings("vstest.xml", "mtp.xml");
+
+        both.For(application).ShouldBe("mtp.xml");
+        Write("", "testhost.dll");
+        both.For(application).ShouldBe("vstest.xml");
     }
 }

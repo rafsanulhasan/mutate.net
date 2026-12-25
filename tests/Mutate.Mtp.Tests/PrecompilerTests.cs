@@ -199,7 +199,7 @@ public sealed class PrecompilerTests : IDisposable
         Assert.Multiple(
             () => New(time: time).Compile(Application).ShouldBe(0),
             () => _dotnet.Calls.Where(c => c.Arguments[0] == "restore").ShouldHaveSingleItem());
-        time.Now += TimeSpan.FromHours(2);
+        time.Now += TimeSpan.FromHours(1);
         Install(Path.Combine(Cache, "crossgen2"));
         File.Delete(Path.Combine(Cache, "crossgen2", Package, "10.0.2", ".nupkg.metadata"));
         Assert.Multiple(
@@ -285,6 +285,7 @@ public sealed class PrecompilerTests : IDisposable
     [InlineData("""{ "runtimeOptions": { "framework": { "name": "Microsoft.AspNetCore.App", "version": "10.0.3" } } }""", "10.0.3")]
     [InlineData("""{ "runtimeOptions": { "frameworks": [{ "name": "Microsoft.AspNetCore.App", "version": "9.0.0" }, { "name": "Microsoft.NETCore.App", "version": "10.0.0" }] } }""", "10.0.0")]
     [InlineData("""{ "runtimeOptions": { } }""", null)]
+    [InlineData("""{ "runtimeOptions": { "frameworks": [] } }""", null)]
     [InlineData("{ }", null)]
     [InlineData("""{ "runtimeOptions": { "framework": "x" } }""", null)]
     [InlineData("no json", null)]
@@ -366,4 +367,196 @@ public sealed class PrecompilerTests : IDisposable
             () => New(time: time).Compile(Application).ShouldBe(2),
             () => Assert.All(Directory.GetFiles(Cache, "*.dll"), f => File.GetLastWriteTimeUtc(f).ShouldBe(time.Now.UtcDateTime)));
     }
+
+    /// <summary>The place of a file of the test application in the cache.</summary>
+    private string Cached(string file) => Path.Combine(Cache, Precompiler.Key(File.ReadAllBytes(Path.Combine(Output, file)), "10.0.2", Here) + ".dll");
+
+    [Fact]
+    public void One_assembly_that_cannot_be_compiled_does_not_stop_the_others()
+    {
+        Install(Packages);
+        _dotnet.Answer(Runtimes, new FakeAnswer { WhenArgument = Path.Combine(Output, "Shop.dll"), ExitCode = 1 }, s_compiles);
+        byte[] shop = File.ReadAllBytes(Path.Combine(Output, "Shop.dll"));
+
+        Assert.Multiple(
+            () => New().Compile(Application).ShouldBe(1),
+            () => Text("Shop.Tests.dll").ShouldBe("compiled"),
+            () => File.ReadAllBytes(Path.Combine(Output, "Shop.dll")).ShouldBe(shop));
+    }
+
+    [Fact]
+    public void Only_libraries_are_compiled()
+    {
+        Install(Packages);
+        File.Copy(Path.Combine(Output, "Shop.dll"), Path.Combine(Output, "Shop.bak"));
+
+        New().Compile(Application).ShouldBe(2);
+
+        Text("Shop.bak").ShouldNotBe("compiled");
+    }
+
+    [Fact]
+    public void A_replacement_left_by_a_stopped_run_is_overwritten()
+    {
+        Install(Packages);
+        File.WriteAllText(Path.Combine(Output, "Shop.dll.mutate"), "half");
+
+        Assert.Multiple(
+            () => New().Compile(Application).ShouldBe(2),
+            () => Text("Shop.dll").ShouldBe("compiled"));
+    }
+
+    [Fact]
+    public void An_assembly_that_cannot_be_replaced_is_no_reason_to_fail()
+    {
+        Install(Packages);
+        Directory.CreateDirectory(Path.Combine(Output, "Shop.dll.mutate"));
+
+        Should.NotThrow(() => New().Compile(Application)).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task Two_runs_can_compile_the_same_assembly_at_once()
+    {
+        Install(Packages);
+        _dotnet.Answer(Runtimes, new FakeAnswer { FileArgument = "-o", FileText = "compiled", DelayMilliseconds = 2000 });
+        string other = Directory.CreateDirectory(Path.Combine(_root, "other")).FullName;
+        foreach (string file in Directory.GetFiles(Output))
+        {
+            File.Copy(file, Path.Combine(other, Path.GetFileName(file)));
+        }
+
+        int[] compiled = await Task.WhenAll(
+            Task.Run(() => New().Compile(Application), TestContext.Current.CancellationToken),
+            Task.Run(() => New().Compile(Path.Combine(other, "Shop.Tests.dll")), TestContext.Current.CancellationToken));
+
+        Assert.Multiple(
+            () => compiled.ShouldBe([2, 2]),
+            () => Compilations.Count.ShouldBe(4));
+    }
+
+    [Fact]
+    public void An_assembly_for_this_processor_alone_can_be_compiled_and_one_for_another_cannot()
+    {
+        string file = Path.Combine(Output, "Shop.dll");
+        byte[] bytes = File.ReadAllBytes(file);
+        int machine = BitConverter.ToInt32(bytes, 0x3c) + 4;
+        bool For(Machine processor)
+        {
+            BitConverter.GetBytes((ushort)processor).CopyTo(bytes, machine);
+            File.WriteAllBytes(file, bytes);
+            return Precompiler.CanCompile(file, Here);
+        }
+
+        Assert.Multiple(
+            () => For(Machine.I386).ShouldBeTrue(),
+            () => For(Here.Machine).ShouldBeTrue(),
+            () => For(Here.Machine == Machine.Amd64 ? Machine.Arm64 : Machine.Amd64).ShouldBeFalse());
+    }
+
+    [Fact]
+    public void A_compiler_that_was_restored_is_used_at_once()
+    {
+        Install(Path.Combine(Cache, "crossgen2"), complete: false);
+        _dotnet.Answer(Runtimes, new FakeAnswer { WhenArgument = "restore", FilePath = Path.Combine(Cache, "crossgen2", Package, "10.0.2", ".nupkg.metadata"), FileText = "{}" }, s_compiles);
+
+        Assert.Multiple(
+            () => New().Compile(Application).ShouldBe(2),
+            () => Directory.GetFiles(Path.Combine(Cache, "crossgen2")).ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void A_package_without_a_compiler_is_no_reason_to_fail()
+    {
+        Install(Packages);
+        File.Delete(Path.Combine(Packages, Package, "10.0.2", "tools", "crossgen2.dll"));
+
+        Assert.Multiple(
+            () => Should.NotThrow(() => New().Compile(Application)).ShouldBe(0),
+            () => _dotnet.Calls.Count(c => c.Arguments[0] == "restore").ShouldBe(1));
+    }
+
+    [Fact]
+    public void The_compiler_can_be_a_program_for_Windows()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Symbolic links need a privilege on Windows.");
+        Install(Packages);
+        using var compiler = new FakeCommand(s_compiles);
+        File.CreateSymbolicLink(Path.Combine(Packages, Package, "10.0.2", "tools", "crossgen2.exe"), compiler.FilePath);
+
+        New().Compile(Application).ShouldBe(2);
+
+        compiler.Calls.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void Only_assemblies_and_unfinished_ones_are_deleted_from_the_cache()
+    {
+        Install(Packages);
+        Directory.CreateDirectory(Cache);
+        var time = new SettableTime(new DateTimeOffset(2040, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        string notes = Path.Combine(Cache, "notes.txt"), hour = Path.Combine(Cache, "a.dll.1"), more = Path.Combine(Cache, "b.dll.2");
+        foreach ((string file, TimeSpan age) in (ReadOnlySpan<(string, TimeSpan)>)[(notes, TimeSpan.FromDays(9)), (hour, TimeSpan.FromHours(1)), (more, TimeSpan.FromHours(1) + TimeSpan.FromSeconds(1))])
+        {
+            File.WriteAllText(file, "more than the limit");
+            File.SetLastWriteTimeUtc(file, (time.Now - age).UtcDateTime);
+        }
+
+        New(limit: 16, time).Compile(Application);
+
+        Directory.GetFiles(Cache).Order().ShouldBe(new[] { notes, hour, Directory.GetFiles(Cache, "*.dll")[0], Directory.GetFiles(Cache, "*.dll")[1] }.Order());
+    }
+
+    [Fact]
+    public void An_assembly_that_left_the_cache_is_compiled_again()
+    {
+        Install(Packages);
+        byte[] tests = File.ReadAllBytes(Application), shop = File.ReadAllBytes(Path.Combine(Output, "Shop.dll"));
+        string[] cached = [Cached("Shop.dll"), Cached("Shop.Tests.dll")];
+        Precompiler precompiler = New(limit: 0);
+        precompiler.Compile(Application).ShouldBe(2);
+        cached.ShouldAllBe(f => !File.Exists(f));
+        File.WriteAllBytes(Application, tests);
+        File.WriteAllBytes(Path.Combine(Output, "Shop.dll"), shop);
+
+        Assert.Multiple(
+            () => precompiler.Compile(Application).ShouldBe(2),
+            () => Compilations.Count.ShouldBe(4));
+    }
+
+    [Fact]
+    public void A_program_that_cannot_be_started_gives_no_output() =>
+        Precompiler.Run(Path.Combine(_root, "nothing"), [], TimeSpan.FromSeconds(5)).ShouldBe((-1, ""));
+
+    [Fact]
+    public void Output_that_never_ends_is_left_out()
+    {
+        // What it started keeps the pipe open.
+        using var program = new FakeCommand(new FakeAnswer { StartsChild = true, Output = "text", ExitCode = 3 });
+        try
+        {
+            Precompiler.Run(program.FilePath, [], TimeSpan.FromSeconds(30)).ShouldBe((3, ""));
+        }
+        finally
+        {
+            using var child = System.Diagnostics.Process.GetProcessById(program.Calls[0].ChildId!.Value);
+            child.Kill();
+        }
+    }
+
+    [Fact]
+    public void Programs_start_without_the_variables_of_this_process()
+    {
+        using var program = new FakeCommand(new FakeAnswer { Output = "text" });
+
+        Precompiler.Run(program.FilePath, ["a b"], TimeSpan.FromSeconds(30)).ShouldBe((0, "text"));
+
+        Assert.Multiple(
+            () => program.Calls[0].Arguments.ShouldBe(["a b"]),
+            () => program.Calls[0].Variables["DOTNET_NOLOGO"].ShouldBe("1"));
+    }
+
+    [Fact]
+    public void This_machine_is_named_as_the_compiler_names_it() =>
+        Here.Os.ShouldBe(OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsMacOS() ? "osx" : "linux");
 }

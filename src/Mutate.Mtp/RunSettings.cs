@@ -58,9 +58,9 @@ public sealed class RunSettings
             AdapterFolders = [.. (configuration.Element("TestAdaptersPaths")?.Value ?? "")
                 .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
                 .Select(p => FullPath(p, folder))];
-            if (configuration.Element("TestCaseFilter")?.Value is { } filter && !string.IsNullOrWhiteSpace(filter))
+            if (configuration.Element("TestCaseFilter")?.Value.Trim() is { } filter and not "")
             {
-                Filter = TestFilter.TryParse(filter.Trim(), out TestFilter? parsed, out string? error)
+                Filter = TestFilter.TryParse(filter, out TestFilter? parsed, out string? error)
                     ? parsed
                     : throw new InvalidDataException($"{path}: TestCaseFilter: {error}");
             }
@@ -73,9 +73,9 @@ public sealed class RunSettings
             element.Remove();
         }
 
-        if (root.Element("MSTest")?.Element("SettingsFile") is { } settingsFile && !string.IsNullOrWhiteSpace(settingsFile.Value))
+        if (root.Element("MSTest")?.Element("SettingsFile") is { } settingsFile && settingsFile.Value.Trim() is { } own and not "")
         {
-            settingsFile.Value = FullPath(settingsFile.Value.Trim(), folder);
+            settingsFile.Value = FullPath(own, folder);
         }
 
         // As vstest.console adds it: adapters find the paths in their own section with it.
@@ -103,7 +103,6 @@ public sealed class RunSettings
     /// <summary>Reads a file. Throws <see cref="InvalidDataException"/>, saying why, when it cannot be used.</summary>
     public static RunSettings Load(string path)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
         string full = System.IO.Path.GetFullPath(path);
         try
         {
@@ -171,31 +170,26 @@ public sealed class RunSettings
     /// <summary>The files that a project names, from the MSBuild properties in <paramref name="json"/> (<c>-getProperty</c>'s output).</summary>
     internal static ProjectRunSettings FromProperties(string json, string projectPath)
     {
-        int start = json.IndexOf('{', StringComparison.Ordinal);
-        int end = json.LastIndexOf('}');
-        if (start < 0 || end < start)
-        {
-            return ProjectRunSettings.None;
-        }
-
         try
         {
-            using JsonDocument document = JsonDocument.Parse(json.AsMemory(start, end + 1 - start));
+            // A warning can stand before it.
+            int start = json.IndexOf('{', StringComparison.Ordinal);
+            using JsonDocument document = JsonDocument.Parse(json.AsMemory(start..(json.LastIndexOf('}') + 1)));
             JsonElement properties = document.RootElement.GetProperty("Properties");
             string folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(projectPath))!;
-            string? File(string? path) => string.IsNullOrWhiteSpace(path) ? null : System.IO.Path.GetFullPath(System.IO.Path.Combine(folder, Native(path.Trim())));
+            string? File(string? path) => path?.Trim() is null or "" ? null : System.IO.Path.GetFullPath(System.IO.Path.Combine(folder, Native(path.Trim())));
             string? Property(string name) => properties.GetProperty(name).GetString();
             string? vsTest = File(Property("VSTestSetting")) ?? File(Property("RunSettingsFilePath"));
-            return new ProjectRunSettings(vsTest, File(SettingsArgument(Property("TestingPlatformCommandLineArguments") ?? "")) ?? vsTest);
+            return new ProjectRunSettings(vsTest, File(SettingsArgument(Property("TestingPlatformCommandLineArguments"))) ?? vsTest);
         }
-        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentOutOfRangeException)
         {
             return ProjectRunSettings.None;
         }
     }
 
     /// <summary>The value of <c>--settings</c> in the arguments a project passes to Microsoft.Testing.Platform.</summary>
-    internal static string? SettingsArgument(string arguments)
+    internal static string? SettingsArgument(string? arguments)
     {
         var words = new List<string>();
         var word = new StringBuilder();
@@ -235,5 +229,5 @@ public sealed record ProjectRunSettings(string? VsTest, string? Mtp)
 
     /// <summary>The one for a built test application of the project; null for none.</summary>
     public string? For(string testApplication) =>
-        VsTest == Mtp ? VsTest : VsTestHost.IsVsTestProject(testApplication) ? VsTest : Mtp;
+        VsTestHost.IsVsTestProject(testApplication) ? VsTest : Mtp;
 }

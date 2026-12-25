@@ -121,7 +121,7 @@ public sealed class Precompiler
             int count = 0;
             // The compiler has threads of its own, but loads its references on one.
             Parallel.ForEach(
-                Directory.EnumerateFiles(directory, "*.dll").Where(wanted).ToList(),
+                Directory.EnumerateFiles(directory).Where(f => Path.GetExtension(f) == ".dll" && wanted(f)).ToList(),
                 new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
                 file =>
                 {
@@ -134,7 +134,12 @@ public sealed class Precompiler
             Prune();
             return count;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException || ex is AggregateException all && all.InnerExceptions.All(e => e is IOException or UnauthorizedAccessException))
+        catch (AggregateException all)
+        {
+            all.Handle(e => e is IOException or UnauthorizedAccessException);
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return 0;
         }
@@ -252,15 +257,15 @@ public sealed class Precompiler
     /// <summary>Deletes the assemblies that were used longest ago, until the rest fit in the limit, and what a stopped run left half done.</summary>
     private void Prune()
     {
-        // The pattern also matches names that end in .dll.
         DateTime old = _time.GetUtcNow().UtcDateTime - TimeSpan.FromHours(1);
-        foreach (FileInfo unfinished in new DirectoryInfo(_cache).EnumerateFiles("*.dll.*").Where(f => f.Extension != ".dll" && f.LastWriteTimeUtc < old).ToList())
+        FileInfo[] files = new DirectoryInfo(_cache).GetFiles();
+        foreach (FileInfo unfinished in files.Where(f => Path.GetFileNameWithoutExtension(f.Name).EndsWith(".dll", StringComparison.Ordinal) && f.LastWriteTimeUtc < old))
         {
             unfinished.Delete();
         }
 
         long total = 0;
-        foreach (FileInfo file in new DirectoryInfo(_cache).EnumerateFiles("*.dll").OrderByDescending(f => f.LastWriteTimeUtc).ToList())
+        foreach (FileInfo file in files.Where(f => f.Extension == ".dll").OrderByDescending(f => f.LastWriteTimeUtc))
         {
             total += file.Length;
             if (total > _cacheLimit)
@@ -285,9 +290,9 @@ public sealed class Precompiler
             JsonElement options = document.RootElement.GetProperty("runtimeOptions");
             JsonElement[] frameworks = options.TryGetProperty("framework", out JsonElement one)
                 ? [one]
-                : options.TryGetProperty("frameworks", out JsonElement several) ? [.. several.EnumerateArray()] : [];
+                : [.. options.GetProperty("frameworks").EnumerateArray()];
             // Another framework alone (ASP.NET Core) has the version of the .NET it is part of.
-            return frameworks.OrderByDescending(f => f.GetProperty("name").GetString() == CoreFramework).Select(f => f.GetProperty("version").GetString()).FirstOrDefault();
+            return frameworks.MaxBy(f => f.GetProperty("name").GetString() == CoreFramework).GetProperty("version").GetString();
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {

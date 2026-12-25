@@ -1,3 +1,5 @@
+using Mono.Cecil;
+
 namespace MutateNet.Mtp.Tests;
 
 public sealed class XunitClassSelectionTests : IDisposable
@@ -90,5 +92,19 @@ public sealed class XunitClassSelectionTests : IDisposable
         selection.Forget(["3", "unknown"]);
         Assert.Equal("", selection.ClassesOf(["1", "3"]));
         Assert.Equal("Shop.B", selection.ClassesOf(["1"]));
+    }
+
+    [Fact]
+    public void The_added_method_does_not_show_among_the_types_of_xUnit()
+    {
+        StandIns.Compile(Library, Xunit);
+        XunitClassSelection.Enable(_root).ShouldBeTrue();
+
+        using ModuleDefinition module = ModuleDefinition.ReadModule(Library);
+        TypeDefinition helper = module.GetType("MutateNet.Runtime.SelectedClasses").ShouldNotBeNull();
+        MethodDefinition of = helper.Methods.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => (helper is { IsNotPublic: true, IsAbstract: true, IsSealed: true, IsClass: true }).ShouldBeTrue(),
+            () => (of is { Name: "Of", IsPublic: true, IsStatic: true, Body.InitLocals: true }).ShouldBeTrue());
     }
 }
