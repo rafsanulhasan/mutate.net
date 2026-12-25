@@ -462,4 +462,19 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
         await using var fresh = new JavaScriptTestRunner(Options());
         await context.CheckAsync(() => RunAsync(fresh));
     }
+
+    [Fact]
+    public async Task Disposing_waits_for_every_process()
+    {
+        FakeAnswer slow = Server(Run(Survived, delay: 500), new FakeReply { WhenInput = "\"cmd\":\"exit\"", DelayMilliseconds = 1000, ExitCode = 0 });
+        slow.Times = 1;
+        _node.Answer(slow, Server(Run(Survived, delay: 500), Exit));
+        var runner = new JavaScriptTestRunner(Options(concurrency: 2));
+        await Task.WhenAll(RunAsync(runner), RunAsync(runner));
+        _node.Starts.Count.ShouldBe(2);
+
+        await runner.DisposeAsync();
+
+        _node.Calls.Count.ShouldBe(2); // both have ended by themselves
+    }
 }
