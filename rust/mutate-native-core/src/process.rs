@@ -5,13 +5,13 @@ use std::path::Path;
 use std::process::ExitStatus;
 use std::time::Duration;
 
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+use crate::insn::Patch;
+#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
 pub use crate::process_linux::{check, run};
-#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+#[cfg(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))))]
 pub use crate::process_unsupported::{check, run};
-use crate::x64::Patch;
 
-#[cfg_attr(not(all(target_os = "linux", target_arch = "x86_64")), allow(dead_code))]
+#[cfg_attr(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))), allow(dead_code))]
 pub struct Launch<'a> {
     pub program: &'a Path,
     pub directory: &'a Path,

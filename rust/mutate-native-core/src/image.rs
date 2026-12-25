@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
 
+use crate::insn::Processor;
 use anyhow::{Context, Result, bail};
 use mutate_debug_core::debug::DebugInfo;
 use mutate_debug_core::harness::Harness;
@@ -16,6 +17,7 @@ pub struct Code {
 }
 
 pub struct Image {
+    pub processor: Processor,
     pub code: Vec<Code>,
     pub debug: DebugInfo,
     pub entry: u64,
@@ -34,9 +36,11 @@ impl Image {
             bail!("only programs for Linux (ELF) can be mutated for now");
         }
 
-        if file.architecture() != Architecture::X86_64 {
-            bail!("only x64 programs can be mutated for now, and this one is for {:?}", file.architecture());
-        }
+        let processor = match file.architecture() {
+            Architecture::X86_64 => Processor::X64,
+            Architecture::Aarch64 => Processor::Arm64,
+            other => bail!("only x64 and Arm64 programs can be mutated for now, and this one is for {other:?}"),
+        };
 
         if !matches!(file.kind(), ObjectKind::Executable | ObjectKind::Dynamic) || file.entry() == 0 {
             bail!("it is not a program that can run");
@@ -55,12 +59,13 @@ impl Image {
         .context("its debug information cannot be read")?;
         let functions: HashMap<u64, String> = file
             .symbols()
-            .filter(|s| s.is_definition())
+            // Arm64 marks where code and data start.
+            .filter(|s| s.is_definition() && !s.name().is_ok_and(|n| n.starts_with("$x") || n.starts_with("$d")))
             .filter_map(|s| Some((s.address(), format!("{:#}", rustc_demangle::demangle(s.name().ok()?)))))
             .collect();
         let has = |part: &str| functions.values().any(|n| n.contains(part));
         let harness = Harness::detect(functions.values().map(String::as_str));
-        Ok(Self { harness, sanitized: has("__asan_init") || has("__tsan_init"), entry: file.entry(), code, debug, functions })
+        Ok(Self { processor, harness, sanitized: has("__asan_init") || has("__tsan_init"), entry: file.entry(), code, debug, functions })
     }
 
     /// The bytes from `start` up to `end`.
