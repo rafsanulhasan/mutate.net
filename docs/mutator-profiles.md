@@ -97,6 +97,7 @@ string-method and collection-expression mutators. Note that Stryker.NET's own de
 | `arch.skip-layer`, `arch.peer-dependency`, `arch.dependent-dependency`, `arch.package-dependency`, `arch.drop-interface-prefix`, `arch.make-mutable`, `arch.remove-attribute` | strong | Break a design rule, for architecture tests only (six more `arch.*` run by default). See [architecture-tests.md](architecture-tests.md). |
 | `blazor.remove-markup`, `blazor.remove-static-attribute`, `blazor.remove-key`, `blazor.remove-render-mode` | strong | Removes static text or elements, a plain HTML attribute, `@key` or `@rendermode` from a `.razor` file. See [blazor.md](blazor.md). |
 | `razorpages.remove-text`, `razorpages.remove-static-attribute`, `razorpages.skip-encoding` | strong | Removes static text or a plain HTML attribute from a `.cshtml` file, or writes a value without encoding it. See [razor-pages.md](razor-pages.md). |
+| `store.dispatch.twice` | strong | Sends a Fluxor action two times. See [stores.md](stores.md). |
 
 F# has these mutators too, in its own syntax (`<>` for `!=`, a `match` arm, `{ x with A = 1 }`, `raise (XException m)`
 and `invalidArg`). It lacks the `arch.*`, `blazor.*`, `razorpages.*` and `playwright.*` ones, `switch.remove-section` (F# has one `match`), and

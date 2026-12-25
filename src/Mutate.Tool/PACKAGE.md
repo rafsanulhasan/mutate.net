@@ -156,19 +156,19 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 
 | Language | Mutators | Groups |
 | --- | ---: | --- |
-| C# | 233 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`), Playwright calls (6) |
+| C# | 239 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`), Playwright calls (6), Fluxor stores (6) |
 | C#, Blazor | 17 | event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; static markup, `@key` and `@rendermode` are opt-in |
 | C#, Razor Pages and MVC views | 14 | output, encoding, attributes, partial views, sections, tag helpers, redirects, errors and route values of page handlers; static text, plain attributes and unencoded output are opt-in |
-| C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
+| C#, opt-in | 42 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
 | C#, for FsCheck and CsCheck tests | 17 | swapped arguments and operands, the other end of a list, statement order, wrong state, removed locks and atomic operations, `Equals` and `GetHashCode`, rounding, slower loops |
 | C#, for Playwright tests | 9 | hidden elements, disabled controls, lost roles, labels, links, failed and hidden HTTP errors, redirects, `RequireAuthorization` |
 | C#, for architecture tests | 13 | dependencies between layers, projects and packages, `sealed`, `internal`, names, namespaces, immutability, attributes (6 by default, 7 with the `strong` profile) |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
-| F# | 185 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`) |
-| F#, opt-in | 38 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions |
-| JavaScript/TypeScript | 72 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14) |
-| Rust | 58 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards |
-| Go | 40 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue` |
+| F# | 191 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`), Fluxor and Elmish (6) |
+| F#, opt-in | 39 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions |
+| JavaScript/TypeScript | 85 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14), stores: Redux, NgRx, redux-saga (13) |
+| Rust | 59 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards, Yew reducers |
+| Go | 42 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue`, Bubble Tea updates and commands |
 | Python | 79 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda` |
 | Java (experimental) | 57 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue`, `BigDecimal` and `BigInteger` arithmetic |
 | C and C++ (experimental) | 51 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue` |
