@@ -73,12 +73,38 @@ module internal MutantControl =
         with _ ->
             0n
 
-    let private active =
-        match Int32.TryParse(Environment.GetEnvironmentVariable "MUTATE_ACTIVE_MUTANT") with
-        | true, id -> id
+    let private number (variable: string) =
+        match Int32.TryParse(Environment.GetEnvironmentVariable variable) with
+        | true, value -> value
         | _ -> 0
 
-    let private page : nativeint = map (Environment.GetEnvironmentVariable "MUTATE_CONTROL_FILE")
+    let private active = number "MUTATE_ACTIVE_MUTANT"
+
+    /// In WebAssembly no file can be mapped: the page is in the program's memory, which the JavaScript around it reads too,
+    /// and standard output says where.
+    let private allocate () : nativeint =
+        let slots = MutantCount + 1
+        let address = System.Runtime.InteropServices.Marshal.AllocHGlobal(4 * (HeaderInts + slots))
+        let page = NativePtr.ofNativeInt<int> address
+        for i in 0 .. HeaderInts + slots - 1 do
+            NativePtr.set page i 0
+        NativePtr.set page 0 ControlMagic
+        NativePtr.set page 1 active
+        NativePtr.set page 2 (number "MUTATE_CAPTURE_COVERAGE")
+        NativePtr.set page 3 MutantCount
+        NativePtr.set page 4 (number "MUTATE_HIT_LIMIT")
+        pageHits <- slots
+        // Not through Console.Out, which test frameworks replace.
+        let line = System.Text.Encoding.UTF8.GetBytes("##mutate-page " + address.ToString() + " " + slots.ToString() + "\n")
+        use output = Console.OpenStandardOutput()
+        output.Write(line, 0, line.Length)
+        output.Flush()
+        address
+
+    let private page : nativeint =
+        match Environment.GetEnvironmentVariable "MUTATE_CONTROL_FILE" with
+        | "heap" -> allocate ()
+        | path -> map path
 
     let private limitReached (p: nativeptr<int>) (reason: int) =
         NativePtr.set p 5 (NativePtr.get p 4)

@@ -8,7 +8,7 @@ namespace MutateNet.CSharp.Loading;
 /// </summary>
 internal sealed class CompilationInputs
 {
-    public const int FormatVersion = 1;
+    public const int FormatVersion = 2;
 
     public int Version { get; set; } = FormatVersion;
 
@@ -21,6 +21,12 @@ internal sealed class CompilationInputs
     public string AssemblyName { get; set; } = "";
 
     public string? OutputPath { get; set; }
+
+    /// <summary>Every target framework of the project when it has several; empty for one.</summary>
+    public List<string> TargetFrameworks { get; set; } = [];
+
+    /// <summary>The one these inputs are for, when it has several.</summary>
+    public string? TargetFramework { get; set; }
 
     // Parse options
     public int LanguageVersion { get; set; }

@@ -73,7 +73,7 @@ public sealed class CompilerCommandTests : IDisposable
         Assert.Equal([_project.PathOf("A.fs")], command.Sources);
         Assert.Equal(["msbuild", "build", "msbuild"], _project.Dotnet.Calls.Select(c => c.Arguments[0]));
         Assert.Equal(
-            ["build", _project.FilePath, "-nologo", "-v:q", "-p:Configuration=Release", "-p:TargetFramework=net10.0"],
+            ["build", _project.FilePath, "-nologo", "-v:q", "-p:Configuration=Release", "-f", "net10.0"],
             _project.Dotnet.Calls[1].Arguments);
         Assert.Equal(Path.GetFileName(_project.Folder), Path.GetFileName(_project.Dotnet.Calls[1].Directory));
     }
@@ -136,7 +136,7 @@ public sealed class CompilerCommandTests : IDisposable
     }
 
     [Theory]
-    [InlineData("net8.0;net10.0", "Calc.fsproj targets several frameworks (net8.0;net10.0). Pick one with --property TargetFramework=<tfm>.")]
+    [InlineData("net8.0;net10.0", "Calc.fsproj targets several frameworks (net8.0;net10.0). Pick one with --framework <name>.")]
     [InlineData("net10.0", "MSBuild gave no fsc command line for Calc.fsproj.")]
     [InlineData("", "MSBuild gave no fsc command line for Calc.fsproj.")]
     public async Task No_command_line_is_an_error(string frameworks, string message)

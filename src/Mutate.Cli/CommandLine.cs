@@ -35,6 +35,7 @@ internal sealed class CommandLine
         ["--il"] = "--il",
         ["--bytecode"] = "--bytecode",
         ["--property"] = "--property",
+        ["--framework"] = "--framework",
         ["--config"] = "--config", ["-c"] = "--config", ["--config-file"] = "--config", ["-f"] = "--config",
         ["--test-project"] = "--test-project", ["-t"] = "--test-project",
         ["--concurrency"] = "--concurrency",

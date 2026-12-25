@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Xml.Linq;
+using MutateNet.Core;
 
 namespace MutateNet.Mtp;
 
@@ -57,33 +58,112 @@ public static class TestProjects
     /// <summary>
     /// Builds a test project and returns its output assembly (<c>TargetPath</c>). Global properties such as
     /// Configuration are passed through, so the test project builds against the same configuration that was mutated.
+    /// Of several target frameworks, the one that the TargetFramework property names is built when the project has it,
+    /// or else the best that this machine can run (<see cref="TargetFrameworks.Runnable"/>).
     /// </summary>
     public static Task<string> BuildAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken, Action<string>? log = null) =>
         BuildAsync(Dotnet, testProjectPath, properties, log, cancellationToken);
 
     internal static async Task<string> BuildAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
     {
-        // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path.
-        var args = new List<string> { "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath" };
-        args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
-        (int exitCode, string output) = await RunAsync(dotnet, args, log, cancellationToken).ConfigureAwait(false);
-
+        string? framework = TargetFrameworks.MayBeSeveral(testProjectPath)
+            ? await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken).ConfigureAwait(false)
+            : null;
+        (int exitCode, string output) = await BuildForAsync(framework).ConfigureAwait(false);
         string? targetPath = TargetPath(output);
-        if (exitCode == 0 && targetPath is null && !properties.ContainsKey("TargetFramework"))
+        if (exitCode == 0 && targetPath is null && framework is null)
         {
-            // A project with several target frameworks has no single TargetPath: one has to be chosen.
-            (_, string frameworks) = await RunAsync(dotnet, ["msbuild", testProjectPath, "-nologo", "-getProperty:TargetFrameworks"], null, cancellationToken).ConfigureAwait(false);
-            throw new InvalidOperationException(
-                $"{Path.GetFileName(testProjectPath)} targets several frameworks ({frameworks.Trim()}). Pick one with --property TargetFramework=<tfm>.");
+            // Another imported file names several frameworks, and a project with several has no single output.
+            framework = await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken).ConfigureAwait(false);
+            if (framework is not null)
+            {
+                (exitCode, output) = await BuildForAsync(framework).ConfigureAwait(false);
+                targetPath = TargetPath(output);
+            }
         }
 
         if (exitCode != 0 || targetPath is null || !File.Exists(targetPath))
         {
-            throw new InvalidOperationException($"Building {Path.GetFileName(testProjectPath)} failed (exit code {exitCode}):{Environment.NewLine}{output.Trim()}");
+            throw new InvalidOperationException($"Building {Path.GetFileName(testProjectPath)} failed (exit code {exitCode}):{Environment.NewLine}{output.Trim()}{Hint(output)}");
+        }
+
+        if (WasmTestApplication.Is(targetPath))
+        {
+            await PublishWasmAsync(dotnet, testProjectPath, targetPath, framework, properties, log, cancellationToken).ConfigureAwait(false);
+        }
+        else if (TargetFramework.OfAssembly(targetPath) is { } built && !TargetFrameworks.CanRun(built, OperatingSystem.IsWindows()))
+        {
+            throw new InvalidOperationException(CannotRun(testProjectPath, [built.ToString()]));
         }
 
         return targetPath;
+
+        // -getProperty alone only evaluates the project; -t:Build makes it build and then report the path. The framework is
+        // not passed as a property, which would also reach the restore of the projects it references.
+        Task<(int ExitCode, string Output)> BuildForAsync(string? chosen) => RunAsync(
+            dotnet,
+            [
+                "build", testProjectPath, "-nologo", "-v:q", "-t:Build", "-getProperty:TargetPath",
+                .. chosen is null ? (string[])[] : ["-f", chosen],
+                .. PropertyArguments(properties, withFramework: false),
+            ],
+            log,
+            cancellationToken);
     }
+
+    /// <summary>The framework to build a test project for, or null when it has only one.</summary>
+    internal static async Task<string?> ChooseFrameworkAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, bool windows, CancellationToken cancellationToken)
+    {
+        (IReadOnlyList<string> frameworks, _) = await TargetFrameworks.ReadAsync(dotnet, testProjectPath, properties, cancellationToken).ConfigureAwait(false);
+        if (frameworks.Count < 2)
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> runnable = TargetFrameworks.Runnable(frameworks, await TargetFrameworks.RuntimesAsync(dotnet, cancellationToken).ConfigureAwait(false), windows);
+        return runnable.Count > 0
+            ? TargetFrameworks.Find(runnable, properties.FirstOrDefault(p => TargetFrameworks.IsProperty(p.Key)).Value) ?? runnable[0]
+            : throw new InvalidOperationException(CannotRun(testProjectPath, frameworks));
+    }
+
+    /// <summary>The target frameworks of a test project, and which of them this machine can run.</summary>
+    public static async Task<TestProjectFrameworks> FrameworksAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    {
+        (IReadOnlyList<string> all, _) = await TargetFrameworks.ReadAsync(Dotnet, testProjectPath, properties, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<Version> runtimes = await TargetFrameworks.RuntimesAsync(Dotnet, cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> runnable = TargetFrameworks.Runnable(all, runtimes, OperatingSystem.IsWindows());
+        return new TestProjectFrameworks(all, runnable, [.. runnable.Where(f => TargetFramework.TryParse(f, out TargetFramework? framework) && TargetFrameworks.Installed(framework, runtimes))]);
+    }
+
+    private static async Task PublishWasmAsync(string dotnet, string testProjectPath, string targetPath, string? framework, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
+    {
+        string name = Path.GetFileName(testProjectPath);
+        if (await WasmTestApplication.NodeProblemAsync(WasmTestApplication.Node(Environment.GetEnvironmentVariable), cancellationToken).ConfigureAwait(false) is { } problem)
+        {
+            throw new InvalidOperationException($"{name} is compiled to WebAssembly, and mutate.net runs such tests with Node.js: {problem} Install Node.js, or set {WasmTestApplication.NodeVariable} to its path.");
+        }
+
+        (int exitCode, string output) = await RunAsync(
+            dotnet, [.. WasmTestApplication.PublishArguments(testProjectPath, targetPath, framework, PropertyArguments(properties, withFramework: false))], log, cancellationToken).ConfigureAwait(false);
+        if (exitCode != 0 || !File.Exists(WasmTestApplication.DotnetScript(targetPath)))
+        {
+            throw new InvalidOperationException($"Publishing {name} for WebAssembly failed (exit code {exitCode}):{Environment.NewLine}{output.Trim()}");
+        }
+    }
+
+    private static string CannotRun(string testProjectPath, IReadOnlyList<string> frameworks) =>
+        $"{Path.GetFileName(testProjectPath)} targets {string.Join(", ", frameworks)}, whose tests do not run as a program on this machine: "
+        + "Android, iOS and Mac Catalyst tests need a device or an emulator, Windows ones Windows. "
+        + "Add a framework without a platform, such as net11.0, to the project and to the projects it references (docs/platforms.md).";
+
+    /// <summary>What to do about a test project that references an app built only for devices, as a new MAUI project is.</summary>
+    private static string Hint(string output) =>
+        output.Contains("NU1201", StringComparison.Ordinal)
+            ? $"{Environment.NewLine}The test project's target framework is not among those of a project it references. For a MAUI or browser app, add the test project's framework, such as net11.0, to the app's TargetFrameworks (docs/platforms.md)."
+            : "";
+
+    private static IEnumerable<string> PropertyArguments(IReadOnlyDictionary<string, string> properties, bool withFramework = true) =>
+        properties.Where(p => withFramework || !TargetFrameworks.IsProperty(p.Key)).Select(p => $"-p:{p.Key}={p.Value}");
 
     /// <summary>The full paths of the projects a project file references, or none when it cannot be read.</summary>
     public static IReadOnlyList<string> References(string projectPath)
@@ -186,7 +266,8 @@ public static class TestProjects
     internal static async Task<(int ExitCode, string Output)> BuildSolutionAsync(string dotnet, string solutionPath, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
     {
         var args = new List<string> { "build", solutionPath, "-nologo", "-v:q" };
-        args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
+        // Every project builds for its own frameworks: one for all would break the projects that lack it.
+        args.AddRange(PropertyArguments(properties, withFramework: false));
         return await RunAsync(dotnet, args, log, cancellationToken).ConfigureAwait(false);
     }
 
@@ -201,10 +282,11 @@ public static class TestProjects
     internal static async Task<string?> BuiltTargetPathAsync(string dotnet, string projectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
         var args = new List<string> { "msbuild", projectPath, "-nologo", "-getProperty:TargetPath" };
-        args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
+        args.AddRange(PropertyArguments(properties));
         (int exitCode, string output) = await RunAsync(dotnet, args, null, cancellationToken).ConfigureAwait(false);
         string? targetPath = TargetPath(output);
-        return exitCode == 0 && targetPath is not null && File.Exists(targetPath) ? targetPath : null;
+        // A WebAssembly test application also has to be published, which a build of its own does.
+        return exitCode == 0 && targetPath is not null && File.Exists(targetPath) && !WasmTestApplication.Is(targetPath) ? targetPath : null;
     }
 
     private static readonly string[] s_testPackages = ["Microsoft.NET.Test.Sdk", "xunit", "MSTest", "NUnit", "TUnit", "Microsoft.Testing.Platform"];
@@ -288,3 +370,9 @@ public static class TestProjects
         return (process.ExitCode, output);
     }
 }
+
+/// <summary>The target frameworks of a test project.</summary>
+/// <param name="All">Every one.</param>
+/// <param name="Runnable">Those whose tests this system can run, best first.</param>
+/// <param name="Installed">Those of them whose runtime is there.</param>
+public sealed record TestProjectFrameworks(IReadOnlyList<string> All, IReadOnlyList<string> Runnable, IReadOnlyList<string> Installed);

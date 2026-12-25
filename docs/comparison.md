@@ -394,6 +394,9 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Playwright for .NET tests | 9 mutators that a browser notices, 6 for page objects, 5 s instead of 30 s waits (after preview7) | No mutators for them | No mutators for them (not in its documentation) | n/a | No mutators for them | No mutators for them | No mutators for them |
 | Blazor `.razor` files | C# and markup, 17 `blazor.*` mutators, tested with bUnit (preview7) | No (`.cs` and code-behind only) | Not checked | n/a | Not tried | Not tried | Not tried |
 | Razor Pages and MVC views (`.cshtml`) | C# and markup, 14 `razorpages.*` mutators, tested over HTTP (after preview7) | No (`.cs` only) | Not checked | n/a | Not tried | Not tried | Not tried |
+| Several target frameworks | The one the tests load is found; `--framework`, repeatable or `all`, for one report over several (after preview7) | One, with `--target-framework` | Not checked | n/a | Not checked | Not checked | Not checked |
+| MAUI apps | Through tests for `net11.0` or the Windows framework; no device tests (after preview7) | Not tried | Not tried | n/a | Not tried | Not tried | Not tried |
+| Tests inside browser WebAssembly | MSTest under Node.js (after preview7) | Not tried | Not tried | n/a | Not tried | Not tried | Not tried |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | Yes | No | No | No | No |
 | Install | .NET tool; also installers for Windows (.exe, .msi), Debian/Ubuntu (.deb) and macOS (.pkg, not tested on a Mac) and install scripts for every system, with a choice of languages, test runners, frameworks, reporters and tools; all but the .deb without an administrator (preview7). winget, apt, Homebrew and npm packages are built and not published yet | .NET tool | .NET tool | npm | .NET tool | .NET tool | .NET tool |

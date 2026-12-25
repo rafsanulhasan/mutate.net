@@ -41,6 +41,13 @@ public sealed class Mutant
     /// <summary>The stable id used for caching and incremental runs.</summary>
     public required MutantKey Key { get; init; }
 
+    /// <summary>
+    /// The target framework it was compiled for, when the project has several. The same change can have another verdict in
+    /// another framework, so verdicts are stored for each.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? TargetFramework { get; set; }
+
     /// <summary>The mutator that produced it.</summary>
     public required string MutatorId { get; init; }
 

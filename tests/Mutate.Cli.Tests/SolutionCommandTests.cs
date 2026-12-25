@@ -919,7 +919,7 @@ public sealed class SolutionCommandTests : IDisposable
     [Fact]
     public async Task A_test_project_that_fails_offers_no_tests_and_no_static_mutants()
     {
-        var failing = new SolutionRun.IsolatedRunner("A.Tests", new FakeRunner { Coverage = () => new CoverageResult([Test("t", 1) with { Passed = false }], [1]) });
+        var failing = new SolutionRun.IsolatedRunner(new TestBuild("A.Tests"), new FakeRunner { Coverage = () => new CoverageResult([Test("t", 1) with { Passed = false }], [1]) });
 
         CoverageResult coverage = await failing.RunCoveragePassAsync(TestContext.Current.CancellationToken);
 

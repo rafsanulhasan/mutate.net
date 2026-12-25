@@ -59,6 +59,24 @@ public sealed class ResultCacheTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_target_framework_has_a_verdict_of_its_own()
+    {
+        ResultCache cache = ResultCache.Empty();
+        Mutant older = M(1, 10, MutantStatus.Survived);
+        Mutant newer = M(2, 10, MutantStatus.Killed);
+        (older.TargetFramework, newer.TargetFramework) = ("net10.0", "net11.0");
+        cache.Record(older, [T("A", "fa")]);
+        cache.Record(newer, [T("A", "fa")]);
+
+        ResultCache loaded = await RoundTripAsync(cache, older, newer);
+
+        Assert.True(loaded.TryReuse(older, [T("A", "fa")], out MutantStatus first, out _));
+        Assert.True(loaded.TryReuse(newer, [T("A", "fa")], out MutantStatus second, out _));
+        Assert.Equal((MutantStatus.Survived, MutantStatus.Killed), (first, second));
+        Assert.False(loaded.TryReuse(M(3, 10), [T("A", "fa")], out _, out _));
+    }
+
+    [Fact]
     public async Task Only_killed_and_survived_verdicts_with_fingerprinted_tests_are_kept()
     {
         ResultCache cache = ResultCache.Empty();
