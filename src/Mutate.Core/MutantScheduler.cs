@@ -463,6 +463,7 @@ public static class MutantScheduler
     /// </summary>
     internal static async Task<(MutantRunResult Result, TimeSpan Limit)> RunJobAsync(Job job, ITestRunner runner, TimeSpan overhead, SchedulerOptions options, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         TimeSpan total = TimeSpan.Zero;
         MutantRunResult? result = null;
         TimeSpan limit = TimeSpan.Zero;
@@ -473,7 +474,7 @@ public static class MutantScheduler
             IReadOnlyList<string> ids = [.. job.TestIds.Skip(start).Take(end - start)];
             limit = options.TimeLimit(Baseline(job, start, end) + overhead, job.HitLimit > 0);
             long requestStart = options.Clock.GetTimestamp();
-            result = await runner.RunMutantAsync(job.Mutant.Id, ids, limit, job.FreshHost, job.HitLimit, cancellationToken).ConfigureAwait(false);
+            result = await runner.RunMutantAsync(job.Mutant.Id, ids, limit, job.FreshHost, job.HitLimit, cancellationToken);
             options.Timings?.Add("mutant run", options.Clock.GetElapsedTime(requestStart));
             total += result.Duration;
             ran++;

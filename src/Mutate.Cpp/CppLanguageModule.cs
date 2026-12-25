@@ -18,6 +18,9 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
     /// <summary>The file that marks a CMake project.</summary>
     public const string ProjectFileName = "CMakeLists.txt";
 
+    private const string Everything = "*";
+    private const string SystemFile = "CMakeSystem.cmake";
+
     private static readonly string[] s_extensions = [".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx", ".h++", ".inl", ".ipp", ".tpp"];
 
     private readonly TaskCompletionSource _configured = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -74,7 +77,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
                 await TreeResources.WriteAsync(typeof(CppLanguageModule).Assembly, ["mutate_net.cmake", "mutate_net_switch.inc"], cmake, cancellationToken);
             }
 
-            string[] code = [.. Directory.EnumerateFiles(sandbox, "*", SearchOption.AllDirectories).Where(IsCode)];
+            string[] code = [.. Directory.EnumerateFiles(sandbox, Everything, SearchOption.AllDirectories).Where(IsCode)];
             Language = code.Any(f => Path.GetExtension(f) is not (".c" or ".h") && !AssemblyInstrumenter.IsCode(f)) ? "cpp" : "c";
             CodeLanguage = Language;
 
@@ -154,8 +157,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
     /// <summary>The processor CMake builds for, which is another one than this machine's with a toolchain file.</summary>
     private static async Task<string> ProcessorAsync(string build, CancellationToken cancellationToken)
     {
-        string folder = Path.Combine(build, "CMakeFiles");
-        foreach (string file in Directory.EnumerateFiles(folder, "CMakeSystem.cmake", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(build, SystemFile, SearchOption.AllDirectories))
         {
             if (SystemProcessor().Match(await File.ReadAllTextAsync(file, cancellationToken)) is { Success: true } found)
             {
@@ -282,11 +284,12 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
                 // The GNU assembler gives the error's place in the macro, and after it the line that uses the macro.
                 text = errors.Count > 0 ? errors[^1].Message : text;
                 errors.Add(new SourceError(file, int.Parse(match.Groups["line"].Value, CultureInfo.InvariantCulture), column, text));
-                continue;
             }
-
-            var error = new SourceError(file, int.Parse(match.Groups["line"].Value, CultureInfo.InvariantCulture), column, ErrorWord().Replace(text, ""));
-            (ErrorWord().IsMatch(text) ? errors : uses).Add(error);
+            else
+            {
+                var error = new SourceError(file, int.Parse(match.Groups["line"].Value, CultureInfo.InvariantCulture), column, ErrorWord().Replace(text, ""));
+                (ErrorWord().IsMatch(text) ? errors : uses).Add(error);
+            }
         }
 
         return errors.Count > 0 ? errors : uses;
@@ -327,7 +330,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
     {
         const string Entry = "CMAKE_PROJECT_NAME:STATIC=";
         string[] cache = await File.ReadAllLinesAsync(Path.Combine(build, "CMakeCache.txt"), cancellationToken);
-        return cache.FirstOrDefault(l => l.StartsWith(Entry, StringComparison.Ordinal))?[Entry.Length..] is { Length: > 0 } name ? name : null;
+        return cache.SingleOrDefault(l => l.StartsWith(Entry, StringComparison.Ordinal))?[Entry.Length..] is { Length: > 0 } name ? name : null;
     }
 
     // GCC and Clang: file:line:column: error: text. The GNU assembler: file:line: Error: text. MSVC: file(line,column): error C2065: text.

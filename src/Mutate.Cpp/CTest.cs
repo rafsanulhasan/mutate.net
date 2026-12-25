@@ -7,7 +7,7 @@ namespace MutateNet.Cpp;
 /// <param name="Tests">The tests CTest lists.</param>
 /// <param name="MutantCount">The highest mutant id.</param>
 /// <param name="Fingerprint">A hash of the code without mutants.</param>
-public sealed record CppTestSetup(IReadOnlyList<CTest> Tests, int MutantCount, string Fingerprint);
+public sealed record CppTestSetup(IReadOnlyList<CTest> Tests, int MutantCount = 0, string Fingerprint = "");
 
 /// <summary>A test as CTest runs it.</summary>
 public sealed record CTest

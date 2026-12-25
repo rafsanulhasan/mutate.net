@@ -98,6 +98,12 @@ public sealed class ToonTests
     [InlineData("a: \"b", "line 1: the closing quote is missing in \"b.")]
     [InlineData("a: \"\\u004", "line 1: \\u is not a valid escape in \"\\u004 (write \\\\ for a backslash).")]
     [InlineData("a: \"\\", "line 1: \\\0 is not a valid escape in \"\\ (write \\\\ for a backslash).")]
+    [InlineData("a[1:]", "line 1: a table with keys needs its column names in { }.")]
+    [InlineData("a[1:]{b}:\n  c 1", "line 2: expected 'key: values', got 'c 1'.")]
+    [InlineData("a[2]{b:", "line 1: the list of column names is not valid.")]
+    [InlineData("a[2]{b{c:}", "line 1: the list of column names is not valid.")]
+    [InlineData("a[2]{b{c:} ", "line 1: the list of column names is not valid.")]
+    [InlineData("a[2]{b:}", "line 1: expected ':' after 'a[2]{b:}'.")]
     [InlineData("a: \"\\u0041", "line 1: the closing quote is missing in \"\\u0041.")]
     public void An_error_says_where_and_what(string toon, string message) =>
         Should.Throw<FormatException>(() => Toon.Decode(toon)).Message.ShouldBe(message);
@@ -126,6 +132,9 @@ public sealed class ToonTests
     [InlineData("a[2]: ,b", """{"a":["","b"]}""")]
     [InlineData("a[1]{b,c}:\n  ,x:y", """{"a":[{"b":"","c":"x:y"}]}""")]
     [InlineData("a:\nb: 1", """{"a":{},"b":1}""")]
+    [InlineData(":x", """{"":"x"}""")]
+    [InlineData("a: b[1]: 2", """{"a":"b[1]: 2"}""")]
+    [InlineData("a[1]{b}:\n  1\n:c", """{"a":[{"b":1}],"":"c"}""")]
     public void Edges_of_a_line_are_read(string toon, string json) => Toon.Decode(toon)!.ToJsonString().ShouldBe(json);
 
     [Fact]

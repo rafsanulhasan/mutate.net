@@ -36,23 +36,28 @@ public sealed record TargetFramework(FrameworkKind Kind, Version Version, string
     public static bool TryParse(string? name, [NotNullWhen(true)] out TargetFramework? framework)
     {
         framework = null;
-        string text = (name ?? "").Trim().ToLowerInvariant();
+        if (name is null)
+        {
+            return false;
+        }
+
+        string text = name.Trim().ToLowerInvariant();
         string platform = "";
         if (text.IndexOf('-', StringComparison.Ordinal) is > 0 and int dash)
         {
             (text, platform) = (text[..dash], text[(dash + 1)..]);
         }
 
-        (FrameworkKind kind, string number) = text switch
+        (FrameworkKind Kind, string Number)? known = text switch
         {
             _ when text.StartsWith(NetStandard, StringComparison.Ordinal) => (FrameworkKind.NetStandard, text[NetStandard.Length..]),
             _ when text.StartsWith(NetCoreApp, StringComparison.Ordinal) => (FrameworkKind.Net, text[NetCoreApp.Length..]),
             _ when text.StartsWith(Net, StringComparison.Ordinal) && text.Contains('.', StringComparison.Ordinal) => (FrameworkKind.Net, text[Net.Length..]),
             // net48 and net481: one digit for each part.
             _ when text.StartsWith(Net, StringComparison.Ordinal) => (FrameworkKind.NetFramework, string.Join('.', text[Net.Length..].ToCharArray())),
-            _ => (FrameworkKind.Net, ""),
+            _ => null,
         };
-        if (!Version.TryParse(number, out Version? version))
+        if (known is not var (kind, number) || !Version.TryParse(number, out Version? version))
         {
             return false;
         }
@@ -100,7 +105,8 @@ public sealed record TargetFramework(FrameworkKind Kind, Version Version, string
                 }
             }
 
-            return framework is null ? null : FromAttributes(new FrameworkName(framework), platform);
+            // Without one the name is refused, as any other that says nothing.
+            return FromAttributes(new FrameworkName(framework!), platform);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or BadImageFormatException or InvalidOperationException or ArgumentException)
         {
@@ -127,25 +133,20 @@ public sealed record TargetFramework(FrameworkKind Kind, Version Version, string
         _ => (Version.Major < 5 ? NetCoreApp : Net) + Version.ToString(2),
     } + (HasPlatform ? "-" + Platform + PlatformVersion : "");
 
-    private static TargetFramework? FromAttributes(FrameworkName name, string? platform)
+    private static TargetFramework FromAttributes(FrameworkName name, string? platform)
     {
-        FrameworkKind? kind = name.Identifier switch
+        FrameworkKind kind = name.Identifier switch
         {
             ".NETCoreApp" => FrameworkKind.Net,
             ".NETFramework" => FrameworkKind.NetFramework,
             ".NETStandard" => FrameworkKind.NetStandard,
-            _ => null,
+            _ => throw new InvalidOperationException(),
         };
-        if (kind is null)
-        {
-            return null;
-        }
-
-        var framework = new TargetFramework(kind.Value, name.Version);
-        return platform is { Length: > 0 } && TryParse("net5.0-" + platform, out TargetFramework? withPlatform)
+        var framework = new TargetFramework(kind, name.Version);
+        return TryParse("net5.0-" + platform, out TargetFramework? withPlatform)
             ? framework with { Platform = withPlatform.Platform, PlatformVersion = withPlatform.PlatformVersion }
             : framework;
     }
 
-    private static Version Normal(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0));
+    private static (int, int, int, int) Normal(Version version) => (version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0));
 }

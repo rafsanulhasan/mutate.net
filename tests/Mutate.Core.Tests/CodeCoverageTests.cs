@@ -268,4 +268,30 @@ public sealed class CodeCoverageTests
 
         ToonReport.Create(report).Contains("coverageGaps", StringComparison.Ordinal).ShouldBe(gap);
     }
+
+    private static MutationReport With(string coverage) => MutationReport.Create(
+        "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "rust", [Sample.Mutant(1, MutantStatus.Killed)])],
+        coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = CodeCoverage.Parse(coverage) });
+
+    [Fact]
+    public void Reports_have_no_note_when_there_is_none()
+    {
+        MutationReport report = With("""{ "branches": false, "files": { "a.rs": { "lines": [[1, 1], [2, 0]] } } }""");
+
+        Assert.Multiple(
+            () => ReportFormats.Html(report, (_, _) => null).ShouldContain("they check.</p>", Case.Sensitive),
+            () => ReportFormats.Html(report, (_, _) => null).ShouldContain("not measured", Case.Sensitive),
+            () => PdfTests.Pdf(report).ShouldContain(" methods none.) Tj", Case.Sensitive));
+    }
+
+    [Fact]
+    public void Files_with_the_same_coverage_are_in_order_of_their_names()
+    {
+        string html = ReportFormats.Html(With("""{ "files": { "b.rs": { "lines": [[1, 1]] }, "c.rs": { "lines": [[1, 0]] }, "a.rs": { "lines": [[1, 1]] } } }"""), (_, _) => null);
+
+        int[] places = [.. new[] { "c.rs", "a.rs", "b.rs" }.Select(f => html.IndexOf($"<tr><td>{f}</td>", StringComparison.Ordinal))];
+        Assert.Multiple(
+            () => places.ShouldBe(places.Order()),
+            () => places.ShouldAllBe(p => p > 0));
+    }
 }

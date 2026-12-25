@@ -78,7 +78,6 @@ public static class ProcessRunner
                 Stop(process);
                 cancellationToken.ThrowIfCancellationRequested();
                 timedOut = true;
-                await process.WaitForExitAsync(CancellationToken.None);
             }
 
             string stdout = await output;

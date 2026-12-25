@@ -96,7 +96,7 @@ public sealed class CppBuildTests : IDisposable
         File.WriteAllText(Path.Combine(Project, "build-debug", "CMakeCache.txt"), "");
         Directory.CreateDirectory(Path.Combine(Sandbox, "old"));
         CppLanguageModule module = Create();
-        (module.Language, module.Tests).ShouldBe(("cpp", null));
+        (module.Language, module.CodeLanguage, module.Tests, module.Configured.IsCompleted).ShouldBe(("cpp", "cpp", null, false));
 
         MutationBuildResult result = await new CallersContext().CheckAsync(() => BuildAsync(module, Path.Combine(Project, project), new MutationFilter { ExcludeFiles = ["x.c"] }));
 
@@ -107,7 +107,7 @@ public sealed class CppBuildTests : IDisposable
             () => result.Warnings.ShouldBe(["passed over"]),
             () => result.Timings.Phases.Select(p => p.Key).ShouldBe(["copy", "configure", "analyze", "compile"]),
             () => Directory.GetDirectories(Sandbox).Select(d => Path.GetFileName(d)).ShouldBe(["kept"]),
-            () => module.Language.ShouldBe("c"),
+            () => (module.Language, module.CodeLanguage, module.Configured.IsCompletedSuccessfully).ShouldBe(("c", "c", true)),
             () => module.Tests!.MutantCount.ShouldBe(2),
             () => (module.Tests!.Tests.ShouldHaveSingleItem().Name, module.Tests.Tests[0].Directory).ShouldBe(("t", Build)),
             () => _core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["instrument", "--language", "c", "--root", Project, "--out", Sandbox, "--mutate", "!x.c", "--skip", ""]),
@@ -139,7 +139,12 @@ public sealed class CppBuildTests : IDisposable
 
         File.WriteAllText(Path.Combine(Project, "test.c"), "int main() { f(); }\n");
         await BuildAsync(module);
-        module.Tests!.Fingerprint.ShouldNotBe(first);
+        string second = module.Tests!.Fingerprint;
+        second.ShouldNotBe(first);
+
+        File.WriteAllText(Path.Combine(Project, "test.h"), "int f();\n");
+        await BuildAsync(module);
+        module.Tests!.Fingerprint.ShouldNotBe(second);
     }
 
     [Theory]
@@ -147,6 +152,15 @@ public sealed class CppBuildTests : IDisposable
     [InlineData("a.S", "c")]
     [InlineData("a.hpp", "cpp")]
     [InlineData("a.CC", "cpp")]
+    [InlineData("a.cpp", "cpp")]
+    [InlineData("a.cxx", "cpp")]
+    [InlineData("a.c++", "cpp")]
+    [InlineData("a.hh", "cpp")]
+    [InlineData("a.hxx", "cpp")]
+    [InlineData("a.h++", "cpp")]
+    [InlineData("a.inl", "cpp")]
+    [InlineData("a.ipp", "cpp")]
+    [InlineData("a.tpp", "cpp")]
     [InlineData("a.py", "c")]
     public async Task One_file_of_C_plus_plus_makes_it_a_C_plus_plus_project(string file, string language)
     {
@@ -336,7 +350,71 @@ public sealed class CppBuildTests : IDisposable
             () => result.Errors.ShouldBeEmpty(),
             () => result.Mutants.ShouldContain(m => m.Id == 1),
             () => Assert.All(result.Mutants, m => m.FilePath.ShouldBe("f.s")),
-            () => (result.Language, module.Language).ShouldBe(("assembly", "assembly")));
+            () => (result.Language, module.Language, module.CodeLanguage).ShouldBe(("assembly", "assembly", "c")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Mutants_in_C_or_nowhere_make_no_assembly_project(bool code)
+    {
+        File.WriteAllText(Path.Combine(Build, "CMakeFiles", "3.31", "CMakeSystem.cmake"), "set(CMAKE_SYSTEM_PROCESSOR \"x86_64\")\n");
+        if (code)
+        {
+            File.WriteAllText(Path.Combine(Project, "f.s"), ".text\n.globl f\nf:\n    addq %rdi, %rax\n    ret\n");
+        }
+        else
+        {
+            _core.Answer(new FakeAnswer { Output = """{"mutants":[],"errors":[],"warnings":[],"placed":{}}""" });
+        }
+
+        _cmake.Answer(Configures(), Lists(), new FakeAnswer { WhenArgument = "--build", FilePath = Path.Combine(Build, "f.o"), FileText = "ELF mutate.net:asm:3; end" });
+
+        MutationBuildResult result = await BuildAsync();
+
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.Language.ShouldBe("c"),
+            () => result.Mutants.Any(m => m.FilePath == "f.s").ShouldBe(code));
+    }
+
+    [Fact]
+    public async Task All_unused_assembly_is_named_in_one_line()
+    {
+        foreach (string file in (string[])["f.s", "g.s"])
+        {
+            File.WriteAllText(Path.Combine(Project, file), ".text\n.globl f\nf:\n    addq %rdi, %rax\n    ret\n");
+        }
+
+        File.WriteAllText(Path.Combine(Build, "CMakeFiles", "3.31", "CMakeSystem.cmake"), "set(CMAKE_SYSTEM_PROCESSOR \"x86_64\")\n");
+
+        (await BuildAsync()).Warnings[^1].ShouldBe("Not mutated, because the build does not use them: f.s, g.s");
+    }
+
+    [Fact]
+    public async Task CMake_starts_from_nothing_when_the_variables_change()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string kept = Path.Combine(Build, "kept.o");
+        File.WriteAllText(kept, "");
+        File.WriteAllText(Cache, "");
+        CppLanguageModule module = Create(new() { ["A"] = "1" });
+
+        await Should.NotThrowAsync(() => new CallersContext().CheckAsync(() => module.ConfigureAsync(Project, Build, "x.cmake", [], token)));
+
+        Assert.Multiple(
+            () => File.Exists(kept).ShouldBeFalse(),
+            () => Configured.ShouldHaveSingleItem());
+    }
+
+    [Fact]
+    public async Task Each_step_leaves_the_callers_thread_alone()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        var caller = new CallersContext();
+
+        (await caller.CheckAsync(() => Create().CompileAsync(Sandbox, Build, 1, token))).Succeeded.ShouldBeTrue();
+        (await caller.CheckAsync(() => Create().ListTestsAsync(Build, token))).ShouldHaveSingleItem();
     }
 
     [Fact]

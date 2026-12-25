@@ -95,4 +95,35 @@ public sealed class CallersContextTests
 
         report!.Score.ShouldBe(Sample.Full().Score);
     }
+
+    [Fact]
+    public async Task Confirming_kills_and_running_a_mutant_in_stages()
+    {
+        var caller = new CallersContext();
+        var runner = new SlowRunner("t", MutantStatus.Survived);
+        var test = new TestCoverage("t", "t", Passed: true, TimeSpan.FromMilliseconds(1), [1]);
+        var job = new MutantScheduler.Job(Sample.Mutant(1, MutantStatus.Pending), ["t"], test.Duration, [test], [1], HitLimit: 0, FreshHost: false);
+
+        await Should.NotThrowAsync(() => caller.CheckAsync(() => KillConfirmation.CheckAsync(runner, ["t"], _ => TimeSpan.FromSeconds(5), 1, Token)));
+        (MutantRunResult result, _) = await caller.CheckAsync(() => MutantScheduler.RunJobAsync(job, runner, TimeSpan.Zero, new SchedulerOptions(), Token));
+
+        result.Status.ShouldBe(MutantStatus.Survived);
+    }
+
+    [Fact]
+    public async Task Keeping_verdicts()
+    {
+        var caller = new CallersContext();
+        string file = Path.Combine(Directory.CreateTempSubdirectory("mutate-cache-").FullName, "cache.json");
+        try
+        {
+            await caller.CheckAsync(() => ResultCache.Empty().SaveAsync(file, [], Token));
+            (await caller.CheckAsync(() => ResultCache.LoadAsync(file, Token))).FileHashes.ShouldBeEmpty();
+            (await caller.CheckAsync(() => ResultCache.LoadAsync(file + ".gone", Token))).FileHashes.ShouldBeEmpty();
+        }
+        finally
+        {
+            Directory.Delete(Path.GetDirectoryName(file)!, recursive: true);
+        }
+    }
 }

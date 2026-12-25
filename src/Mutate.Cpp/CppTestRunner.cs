@@ -91,19 +91,19 @@ public sealed partial class CppTestRunner : ITestRunner
         }, cancellationToken)));
 
         // Tests that fail once they share a process would seem to kill every mutant.
-        IGrouping<string, TestProgram>[] groups = [.. tests.Select(t => t.Program).Where(p => p.Group is not null).GroupBy(p => p.Group!, StringComparer.Ordinal).Where(g => g.Count() > 1)];
+        TestProgram[][] groups = [.. tests.Select(t => t.Program).Where(p => p.Group is not null).GroupBy(p => p.Group, StringComparer.Ordinal).Select(g => g.ToArray()).Where(g => g.Length > 1)];
         string?[] shared = await Task.WhenAll(groups.Select(g => GatedAsync(gate, async () =>
         {
             foreach (string filter in Filters(g.Select(p => p.Filter!)))
             {
-                ProcessResult run = await RunAsync(g.First().Test, filter, null, null, _options.CoverageTimeout, cancellationToken);
+                ProcessResult run = await RunAsync(g[0].Test, filter, null, null, _options.CoverageTimeout, cancellationToken);
                 if (run.TimedOut || run.ExitCode != 0)
                 {
                     return null;
                 }
             }
 
-            return g.Key;
+            return g[0].Group;
         }, cancellationToken)));
         foreach ((string id, TestProgram program) in tests)
         {
@@ -119,11 +119,11 @@ public sealed partial class CppTestRunner : ITestRunner
         await OffContext.Leave();
         List<(string Id, TestProgram Program)> tests = await SelectAsync(cancellationToken);
         using var gate = new SemaphoreSlim(_options.Concurrency);
-        await Task.WhenAll(tests.GroupBy(t => t.Program.Group ?? "\0" + t.Id, t => t.Program, StringComparer.Ordinal).SelectMany(g =>
-            (g.First().Filter is null ? (IEnumerable<string?>)[null] : Filters(g.Select(p => p.Filter!))).Select(filter => GatedAsync(gate, async () =>
+        await Task.WhenAll(tests.GroupBy(t => Process(t.Id, t.Program), t => t.Program).Select(g => g.ToArray()).SelectMany(g =>
+            (g[0].Filter is null ? (IEnumerable<string?>)[null] : Filters(g.Select(p => p.Filter!))).Select(filter => GatedAsync(gate, async () =>
             {
-                ProcessResult run = await RunAsync(g.First().Test, filter, null, null, _options.CoverageTimeout, cancellationToken);
-                if (filter is not null && g.Skip(1).Any() && (run.TimedOut || run.ExitCode is not (0 or 1)))
+                ProcessResult run = await RunAsync(g[0].Test, filter, null, null, _options.CoverageTimeout, cancellationToken);
+                if (filter is not null && g.Length > 1 && (run.TimedOut || run.ExitCode is not (0 or 1)))
                 {
                     // A crash takes the counts of the other tests with it.
                     foreach (TestProgram alone in g)
@@ -132,9 +132,12 @@ public sealed partial class CppTestRunner : ITestRunner
                     }
                 }
 
-                return true;
+                return run;
             }, cancellationToken))));
     }
+
+    /// <summary>What tests that run in one process have in common: their program, or for a test on its own its name.</summary>
+    private static (string? Group, string? Alone) Process(string id, TestProgram program) => (program.Group, program.Group is null ? id : null);
 
     private async Task<List<(string Id, TestProgram Program)>> SelectAsync(CancellationToken cancellationToken)
     {
@@ -311,7 +314,7 @@ public sealed partial class CppTestRunner : ITestRunner
     /// <summary>The processes that run some tests, in the order of the first test of each.</summary>
     private IEnumerable<(CTest Test, string? Filter, string[] Ids)> Runs(IReadOnlyList<string> testIds)
     {
-        foreach (IGrouping<string, string> group in testIds.GroupBy(id => _tests[id].Group ?? "\0" + id, StringComparer.Ordinal))
+        foreach (IGrouping<(string?, string?), string> group in testIds.GroupBy(id => Process(id, _tests[id])))
         {
             string[] ids = [.. group];
             TestProgram program = _tests[ids[0]];

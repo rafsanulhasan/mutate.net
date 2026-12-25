@@ -182,4 +182,17 @@ public sealed class LlvmCoverageTests
             () => Should.Throw<ArgumentNullException>(() => LlvmCoverage.Read(export, p => p, null!, new CodeCoverage())).ParamName.ShouldBe("isLeftOut"),
             () => Should.Throw<ArgumentNullException>(() => LlvmCoverage.Read(export, p => p, (_, _) => false, null!)).ParamName.ShouldBe("coverage"));
     }
+
+    [Fact]
+    public void The_ways_of_a_branch_keep_their_order_in_every_copy()
+    {
+        // The first way ran in both copies, the second in none.
+        const string Two = "SF:/work/a.c\nDA:3,1\nBRDA:3,0,0,1\nBRDA:3,0,1,0\nBRDA:3,1,0,2\nBRDA:3,1,1,-\nend_of_record\n";
+        const string Json = """{"data":[{"files":[{"filename":"/work/a.c","expansions":[],"branches":[[3,1,3,5,1,0,0,0,4],[3,1,3,5,2,0,0,0,4]]}]}]}""";
+        var coverage = new CodeCoverage();
+
+        LlvmCoverage.Read(new LlvmCoverage.Export(Two, Json), path => path[6..], (_, _) => false, coverage);
+
+        coverage.ToReport().Branches.ShouldBe(new CoverageFigure(1, 2));
+    }
 }

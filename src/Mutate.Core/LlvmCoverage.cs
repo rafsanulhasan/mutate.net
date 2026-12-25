@@ -110,42 +110,21 @@ public static class LlvmCoverage
     /// <summary>How often each line's branches are in the output: the places of the branches repeat.</summary>
     private static Dictionary<(string File, int Line), int> Copies(string json, Func<string, string?> fileOf)
     {
-        var all = new Dictionary<(string File, int Line), List<string>>();
         using JsonDocument document = JsonDocument.Parse(json);
-        foreach (JsonElement file in document.RootElement.GetProperty("data")[0].GetProperty("files").EnumerateArray())
-        {
-            if (fileOf(file.GetProperty("filename").GetString()!) is not { } name)
-            {
-                continue;
-            }
+        // Branches of a macro count where it is used.
+        return document.RootElement.GetProperty("data")[0].GetProperty("files").EnumerateArray()
+            .SelectMany(file => fileOf(file.GetProperty("filename").GetString()!) is { } name
+                ? Branches(name, file, null).Concat(file.GetProperty("expansions").EnumerateArray().SelectMany(e => Branches(name, e, e.GetProperty("source_region"))))
+                : [])
+            .GroupBy(b => b.Line, b => b.Place)
+            .ToDictionary(places => places.Key, places => Math.DivRem(places.Count(), places.Distinct(StringComparer.Ordinal).Count()) is (var copies, 0) ? copies : 1);
 
-            Add(name, file, null);
-            foreach (JsonElement expansion in file.GetProperty("expansions").EnumerateArray())
-            {
-                // Branches of a macro count where it is used.
-                Add(name, expansion, expansion.GetProperty("source_region"));
-            }
-        }
-
-        return all.ToDictionary(p => p.Key, p => Math.DivRem(p.Value.Count, p.Value.Distinct(StringComparer.Ordinal).Count()) is (var copies, 0) ? copies : 1);
-
-        void Add(string name, JsonElement from, JsonElement? use)
-        {
-            if (!from.TryGetProperty("branches", out JsonElement branches))
-            {
-                return;
-            }
-
-            foreach (JsonElement branch in branches.EnumerateArray())
-            {
-                (string File, int Line) key = (name, (use ?? branch)[0].GetInt32());
-                if (!all.TryGetValue(key, out List<string>? places))
-                {
-                    all[key] = places = [];
-                }
-
-                places.Add(string.Join(',', branch.EnumerateArray().Take(4).Concat(use?.EnumerateArray().Take(2) ?? []).Select(n => n.GetRawText())));
-            }
-        }
+        // A branch has the place of its condition, and in a macro also that of the use.
+        static IEnumerable<((string File, int Line) Line, string Place)> Branches(string name, JsonElement from, JsonElement? use) =>
+            from.TryGetProperty("branches", out JsonElement branches)
+                ? branches.EnumerateArray().Select(branch => (
+                    (name, (use ?? branch)[0].GetInt32()),
+                    string.Join(',', branch.EnumerateArray().Take(4).Concat(use?.EnumerateArray().Take(2) ?? []).Select(n => n.GetRawText()))))
+                : [];
     }
 }

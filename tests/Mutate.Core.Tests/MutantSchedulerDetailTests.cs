@@ -773,4 +773,12 @@ public sealed class MutantSchedulerDetailTests
     [InlineData(86_400_000, "24h")]
     public void Durations_format_without_empty_parts(int milliseconds, string text) =>
         Assert.Equal(text, MutantBudget.FormatDuration(TimeSpan.FromMilliseconds(milliseconds)));
+
+    [Fact]
+    public async Task A_runner_that_breaks_ends_the_run()
+    {
+        var runner = new Runner(new CoverageResult([T("a", 1, 1, 2)], [])) { Run = _ => throw new InvalidDataException("broken") };
+
+        (await Should.ThrowAsync<InvalidDataException>(() => Run([M(1), M(2)], runner, new SchedulerOptions { Concurrency = 1 }))).Message.ShouldBe("broken");
+    }
 }

@@ -28,6 +28,7 @@ public static class KillConfirmation
         ArgumentNullException.ThrowIfNull(runner);
         ArgumentNullException.ThrowIfNull(testIds);
         ArgumentNullException.ThrowIfNull(timeLimit);
+        await OffContext.Leave();
         var failing = new HashSet<string>(StringComparer.Ordinal);
         var unfinished = new HashSet<string>(StringComparer.Ordinal);
         int splits = 0;
@@ -42,7 +43,7 @@ public static class KillConfirmation
                     continue;
                 }
 
-                MutantRunResult result = await runner.RunMutantAsync(NoMutant, [.. group], timeLimit(group), freshHost: true, hitLimit: 0, cancellationToken).ConfigureAwait(false);
+                MutantRunResult result = await runner.RunMutantAsync(NoMutant, [.. group], timeLimit(group), freshHost: true, hitLimit: 0, cancellationToken);
                 if (result.Status == MutantStatus.Survived)
                 {
                     continue;

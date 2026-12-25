@@ -25,11 +25,6 @@ public sealed record FrameworkSelection
     public string? Pick(string assemblyName, IReadOnlyList<string> frameworks)
     {
         ArgumentNullException.ThrowIfNull(frameworks);
-        if (frameworks.Count < 2)
-        {
-            return frameworks.Count == 0 ? null : frameworks[0];
-        }
-
         foreach (string application in TestApplications)
         {
             string copy = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(application))!, assemblyName + ".dll");
@@ -107,7 +102,7 @@ public static class TargetFrameworks
         {
             using JsonDocument document = JsonDocument.Parse(result.Output[start..]);
             JsonElement values = document.RootElement.GetProperty("Properties");
-            string Value(string property) => values.TryGetProperty(property, out JsonElement value) ? value.GetString() ?? "" : "";
+            string Value(string property) => values.GetProperty(property).GetString()!;
             string[] frameworks = Split(Value(ListProperty));
             return (frameworks.Length > 0 ? frameworks : Split(Value(Property)), Value("AssemblyName") is { Length: > 0 } assembly ? assembly : name);
         }
@@ -184,9 +179,15 @@ public static class TargetFrameworks
             .. result.Output.Split('\n')
                 .Select(l => l.Split(' '))
                 .Where(l => l.Length > 1 && l[0] == "Microsoft.NETCore.App")
-                .Select(l => Version.TryParse(l[1].Split('-')[0], out Version? version) ? version : null)
+                .Select(l => Number(l[1].Split('-')[0]))
                 .OfType<Version>(),
         ];
+
+        static Version? Number(string text)
+        {
+            _ = Version.TryParse(text, out Version? version);
+            return version;
+        }
     }
 
     /// <summary>True for the name of the property that sets the framework, in any case.</summary>
@@ -205,9 +206,7 @@ public static class TargetFrameworks
 
     private static IEnumerable<(string Name, TargetFramework Framework)> Ordered(IReadOnlyList<string> frameworks) =>
         frameworks
-            .Select(f => (Name: f, Framework: TargetFramework.TryParse(f, out TargetFramework? framework) ? framework : null))
-            .Where(f => f.Framework is not null)
-            .Select(f => (f.Name, Framework: f.Framework!))
+            .SelectMany(f => TargetFramework.TryParse(f, out TargetFramework? framework) ? [(Name: f, Framework: framework)] : Array.Empty<(string Name, TargetFramework Framework)>())
             .OrderBy(f => f.Framework.Platform switch { "" => 0, "browser" => 2, _ => 1 })
             .ThenBy(f => f.Framework.Kind switch { FrameworkKind.Net => 0, FrameworkKind.NetStandard => 1, _ => 2 })
             .ThenByDescending(f => f.Framework.Version);

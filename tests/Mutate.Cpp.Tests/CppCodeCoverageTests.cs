@@ -271,6 +271,7 @@ public sealed class CppCodeCoverageTests : IDisposable
     [InlineData("functions of the compiler", "function _GLOBAL__sub_I_f called 1 returned 100% blocks|function _Z41__static_initialization_and_destruction_0v called 1 returned 100% blocks|        1:    2:f", "1/1 0/0 0/0")]
     [InlineData("a function of the file before", "function f called 1 returned 100% blocks|        -:    0:Source:../src/a.c|        1:    2:f", "1/1 0/0 0/0")]
     [InlineData("a decision", "        1:    2:if|branch  0 taken 1 (fallthrough)|branch  1 taken 0", "1/1 1/2 0/0")]
+    [InlineData("a decision that went both ways", "        2:    2:if|branch  0 taken 1 (fallthrough)|branch  1 taken 1", "1/1 2/2 0/0")]
     [InlineData("a decision that nothing reached", "    #####:    2:if|branch  0 never executed (fallthrough)|branch  1 never executed", "0/1 0/2 0/0")]
     [InlineData("a call that can throw", "        1:    2:f();|branch  0 taken 1 (fallthrough)|branch  1 taken 0 (throw)", "1/1 0/0 0/0")]
     [InlineData("a call, then a decision", "        1:    2:f() ? a : b|branch  0 taken 1|branch  1 taken 0 (throw)|branch  2 taken 1|branch  3 taken 0", "1/1 1/2 0/0")]

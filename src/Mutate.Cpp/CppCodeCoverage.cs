@@ -85,7 +85,7 @@ public static partial class CppCodeCoverage
         Directory.CreateDirectory(counts);
         await using (var runner = new CppTestRunner(new CppTestRunnerOptions
         {
-            Setup = new CppTestSetup(await module.ListTestsAsync(build, cancellationToken), 0, ""),
+            Setup = new CppTestSetup(await module.ListTestsAsync(build, cancellationToken)),
             CoverageDirectory = work,
             TestFilter = testFilter,
             Concurrency = Platform.HalfTheCores(Environment.ProcessorCount),
@@ -122,12 +122,14 @@ public static partial class CppCodeCoverage
         }
 
         LlvmCoverage.Read(
-            await LlvmCoverage.ExportAsync(Path.GetDirectoryName(reader)!, counted, Directory.EnumerateFiles(build, "*.o*", SearchOption.AllDirectories).Where(HasCounters), branches: true, work, cancellationToken),
+            await LlvmCoverage.ExportAsync(Path.GetDirectoryName(reader)!, counted, Directory.EnumerateFiles(build, Everything, SearchOption.AllDirectories).Where(HasCounters), branches: true, work, cancellationToken),
             path => Path.GetRelativePath(sandbox, path).Replace('\\', '/') is { } file && files.Contains(file) ? file : null,
             (_, _) => false,
             coverage);
         return coverage;
     }
+
+    private const string Everything = "*";
 
     // Libraries that the project fetches have none.
     private static bool HasCounters(string path) => Path.GetExtension(path) is ".o" or ".obj" && File.ReadAllBytes(path).AsSpan().IndexOf("__llvm_cov"u8) >= 0;
@@ -146,7 +148,7 @@ public static partial class CppCodeCoverage
         }
 
         // gcov reads only the files of its own version: g++-13 has gcov-13 next to it.
-        string major = (await AskAsync("-dumpversion") ?? "").Split('.')[0];
+        string? major = (await AskAsync("-dumpversion"))?.Split('.')[0];
         Match name = GccName().Match(Path.GetFileNameWithoutExtension(compiler) is { } plain && OperatingSystem.IsWindows() ? plain : Path.GetFileName(compiler));
         string prefix = name.Groups["prefix"].Value;
         string folder = Path.GetDirectoryName(compiler)!;

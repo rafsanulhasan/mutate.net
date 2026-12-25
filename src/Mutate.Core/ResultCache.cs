@@ -51,6 +51,7 @@ public sealed class ResultCache
     /// <summary>Loads a cache file; a missing, unreadable or other-version file gives an empty cache.</summary>
     public static async Task<ResultCache> LoadAsync(string path, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         if (!File.Exists(path))
         {
             return Empty();
@@ -58,7 +59,7 @@ public sealed class ResultCache
 
         try
         {
-            return Parse(await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false));
+            return Parse(await File.ReadAllBytesAsync(path, cancellationToken));
         }
         catch (IOException)
         {
@@ -153,12 +154,13 @@ public sealed class ResultCache
     /// </summary>
     public async Task SaveAsync(string path, IEnumerable<Mutant> mutants, CancellationToken cancellationToken, string? sourceRoot = null)
     {
+        await OffContext.Leave();
         byte[] bytes = Write(mutants, sourceRoot);
         string full = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(full)!);
         // Write beside it and move, so a cancelled run never leaves half a file for the next one (or a CI cache).
         string temporary = full + ".tmp";
-        await File.WriteAllBytesAsync(temporary, bytes, cancellationToken).ConfigureAwait(false);
+        await File.WriteAllBytesAsync(temporary, bytes, cancellationToken);
         File.Move(temporary, full, overwrite: true);
     }
 

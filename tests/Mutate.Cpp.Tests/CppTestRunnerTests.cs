@@ -266,7 +266,7 @@ public sealed class CppTestRunnerTests : IDisposable
     private async Task<string[]> OnceAsync(params CTest[] tests)
     {
         var runner = new CppTestRunner(Options(tests));
-        await Should.NotThrowAsync(() => runner.RunOnceAsync(TestContext.Current.CancellationToken));
+        await Should.NotThrowAsync(() => new CallersContext().CheckAsync(() => runner.RunOnceAsync(TestContext.Current.CancellationToken)));
         return [.. _program.Calls.Select(c => string.Join(' ', c.Arguments)).Where(a => a != "--gtest_list_tests")];
     }
 
@@ -427,6 +427,25 @@ public sealed class CppTestRunnerTests : IDisposable
         Assert.Multiple(
             () => _program.Calls.Skip(before).Select(c => c.Arguments[^1]).ShouldBe([$"--gtest_filter=S.{names[0]}:S.{names[1]}", $"--gtest_filter=S.{names[2]}"]),
             () => before.ShouldBe(6));
+    }
+
+    [Fact]
+    public async Task A_name_longer_than_a_filter_may_be_has_a_process_of_its_own()
+    {
+        string longest = new('a', 20_001);
+        _program.Answer(Lists($"S.\n  {longest}\n  B\n"), new FakeAnswer());
+
+        (await OnceAsync(Google("all"))).ShouldBe([$"--gtest_filter=S.{longest}", "--gtest_filter=S.B"]);
+    }
+
+    [Fact]
+    public async Task The_first_of_two_tests_with_the_same_filter_is_the_killer()
+    {
+        _program.Answer(new FakeAnswer());
+        (CppTestRunner runner, _) = await CoverAsync(Google("first", arguments: ["--gtest_filter=S.A"]), Google("second", arguments: ["--gtest_filter=S.A"]));
+        _program.Answer(new FakeAnswer { ExitCode = 1, Output = "[ RUN      ] S.A\n" });
+
+        (await RunAsync(runner, ["first > S.A", "second > S.A"])).KillingTestId.ShouldBe("first > S.A");
     }
 
     [Theory]

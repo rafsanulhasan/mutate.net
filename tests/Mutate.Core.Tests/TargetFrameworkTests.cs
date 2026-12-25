@@ -209,6 +209,7 @@ public sealed class TargetFrameworkTests : IDisposable
     [InlineData("net5.0", "net5.0")]
     [InlineData("netcoreapp5.0", "net5.0")]
     [InlineData("net11.0-9.0", "net11.0-9.0")] // a platform that is only a number
+    [InlineData("net11.0-7", "net11.0-7.0")]
     [InlineData("net11.0-a-b1", "net11.0-a-b1.0")]
     public void Odd_names_keep_their_parts(string name, string written)
     {
@@ -242,6 +243,7 @@ public sealed class TargetFrameworkTests : IDisposable
     [InlineData(".NETCoreApp,Version=v11.0", "Android36.0", "net11.0-android36.0")]
     [InlineData(".NETCoreApp,Version=v11.0", "", "net11.0")]
     [InlineData("Silverlight,Version=v5.0", null, null)]
+    [InlineData("Silverlight,Version=v5.0", "Android36.0", null)]
     [InlineData(null, "Android36.0", null)]
     public void The_attributes_of_an_assembly_are_read(string? framework, string? platform, string? expected)
     {
@@ -264,5 +266,23 @@ public sealed class TargetFrameworkTests : IDisposable
         assembly.Save(path);
 
         (TargetFramework.OfAssembly(path)?.ToString()).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("4.8")]
+    [InlineData("other1.0")]
+    public void What_is_no_framework_is_refused(string? name)
+    {
+        TargetFramework.TryParse(name, out TargetFramework? framework).ShouldBeFalse();
+        framework.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_runtime_without_a_number_is_left_out()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer { Output = "Microsoft.NETCore.App next [x]\nMicrosoft.NETCore.App 11.0.1-rc.1 [x]\n" });
+
+        (await TargetFrameworks.RuntimesAsync(dotnet.FilePath, Token)).ShouldBe([new Version(11, 0, 1)]);
     }
 }

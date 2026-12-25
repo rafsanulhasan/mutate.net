@@ -127,4 +127,33 @@ public sealed class CTestTests
     [Fact]
     public void The_highest_count_of_a_mutant_counts() =>
         Assert.Equal([new(1, 4), new(2, 1), new(3, int.MaxValue)], CppTestRunner.ReadCoverage(["1 1", "1 2", "2 1", "1 4", "1", "x 2", "3 4294967295", ""]));
+
+    [Fact]
+    public void Tests_after_a_disabled_one_and_switches_that_are_off_count()
+    {
+        IReadOnlyList<CTest> tests = CTest.Read("""
+            {"tests":[
+              {"name":"off","properties":[{"name":"DISABLED","value":true}]},
+              {"name":"on","command":["/b/t"],"properties":[{"name":"DISABLED","value":false},{"name":"WILL_FAIL","value":false},{"name":"LABELS","value":"slow"},
+                {"name":"ENVIRONMENT","value":["A=1"]},{"name":"ENVIRONMENT_MODIFICATION","value":["A=string_append:2"]}]}]}
+            """, "/b");
+
+        CTest test = tests.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => (test.Name, test.WillFail).ShouldBe(("on", false)),
+            () => test.Labels.ShouldBe(["slow"]),
+            () => test.Environment["A"].ShouldBe("12"));
+    }
+
+    [Fact]
+    public void Environment_changes_start_from_the_variables_of_this_process()
+    {
+        IReadOnlyDictionary<string, string?> environment = CTest.ReadEnvironment(
+            ["A=x"], ["PATH=string_append:+", "A=path_list_append:", "MUTATE_NO_SUCH_VARIABLE=path_list_prepend:y"]);
+
+        Assert.Multiple(
+            () => environment["PATH"].ShouldBe(Environment.GetEnvironmentVariable("PATH") + "+"),
+            () => environment["A"].ShouldBe("x"),
+            () => environment["MUTATE_NO_SUCH_VARIABLE"].ShouldBe("y"));
+    }
 }
