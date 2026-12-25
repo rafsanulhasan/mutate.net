@@ -23,7 +23,12 @@ public static class RustCodeCoverage
     /// <param name="work">A folder for the copy.</param>
     /// <param name="target">The folder for cargo's output, kept for the next run.</param>
     /// <param name="cancellationToken">Stops the tests.</param>
-    public static async Task<CodeCoverage> MeasureAsync(RustEngine engine, string project, MutationFilter filter, string work, string target, CancellationToken cancellationToken)
+    public static Task<CodeCoverage> MeasureAsync(RustEngine engine, string project, MutationFilter filter, string work, string target, CancellationToken cancellationToken) =>
+        MeasureAsync(engine, project, filter, work, target, Environment.GetEnvironmentVariable, cancellationToken);
+
+    /// <summary>The same with the given environment.</summary>
+    internal static async Task<CodeCoverage> MeasureAsync(
+        RustEngine engine, string project, MutationFilter filter, string work, string target, Func<string, string?> variable, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(filter);
@@ -34,7 +39,7 @@ public static class RustCodeCoverage
             return CodeCoverage.NotMeasured(NoTools);
         }
 
-        Dictionary<string, string?> environment = RustLanguageModule.CargoEnvironment(target, $"{Environment.GetEnvironmentVariable("RUSTFLAGS")} -C instrument-coverage");
+        Dictionary<string, string?> environment = RustLanguageModule.CargoEnvironment(target, $"{variable("RUSTFLAGS")} -C instrument-coverage");
         // The counters need no debug information, and the build is faster without.
         environment["CARGO_PROFILE_DEV_DEBUG"] = "0";
         environment["CARGO_PROFILE_TEST_DEBUG"] = "0";

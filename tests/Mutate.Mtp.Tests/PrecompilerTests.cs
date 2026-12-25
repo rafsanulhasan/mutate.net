@@ -220,6 +220,19 @@ public sealed class PrecompilerTests : IDisposable
         Assert.Empty(Compilations);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("/nuget")]
+    public void Compiled_assemblies_and_packages_are_in_the_users_folders(string? packages)
+    {
+        (string, string, string) places = Precompiler.Defaults(name => name == "NUGET_PACKAGES" ? packages : "other", f => f == Environment.SpecialFolder.LocalApplicationData ? "/local" : "/home");
+
+        Assert.Equal(
+            (Path.Combine("/local", "mutate.net", "precompiled"), "dotnet", packages is "/nuget" ? "/nuget" : Path.Combine("/home", ".nuget", "packages")),
+            places);
+    }
+
     [Fact]
     public void Nothing_is_compiled_without_dotnet_or_a_runtime_configuration()
     {

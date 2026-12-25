@@ -49,14 +49,12 @@ public sealed class Precompiler
 
     /// <summary>Creates a precompiler with its cache in the current user's local data folder.</summary>
     public Precompiler()
-        : this(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "mutate.net", "precompiled"),
-            "dotnet",
-            Environment.GetEnvironmentVariable("NUGET_PACKAGES") is { Length: > 0 } packages
-                ? packages
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), ".nuget", "packages"),
-            DefaultCacheLimit,
-            TimeProvider.System)
+        : this(Defaults(Environment.GetEnvironmentVariable, f => Environment.GetFolderPath(f, Environment.SpecialFolderOption.DoNotVerify)))
+    {
+    }
+
+    private Precompiler((string Cache, string Dotnet, string Packages) places)
+        : this(places.Cache, places.Dotnet, places.Packages, DefaultCacheLimit, TimeProvider.System)
     {
     }
 
@@ -69,6 +67,13 @@ public sealed class Precompiler
         _time = time;
         _runtimes = new Lazy<IReadOnlyList<Runtime>>(() => Runtimes(Run(_dotnet, ["--list-runtimes"], RestoreTimeout) is (0, var output) ? output : ""));
     }
+
+    /// <summary>The cache, the dotnet to ask and the folder of NuGet's packages when nobody says otherwise.</summary>
+    internal static (string Cache, string Dotnet, string Packages) Defaults(Func<string, string?> variable, Func<Environment.SpecialFolder, string> folder) =>
+    (
+        Path.Combine(folder(Environment.SpecialFolder.LocalApplicationData), "mutate.net", "precompiled"),
+        "dotnet",
+        variable("NUGET_PACKAGES") is { Length: > 0 } packages ? packages : Path.Combine(folder(Environment.SpecialFolder.UserProfile), ".nuget", "packages"));
 
     /// <summary>
     /// Compiles the assemblies next to <paramref name="testApplication"/>, a test application in a sandbox. Returns how many

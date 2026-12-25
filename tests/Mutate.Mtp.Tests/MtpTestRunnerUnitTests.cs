@@ -15,7 +15,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
     private MtpTestRunnerOptions Options(int concurrency = 1, int? maxConcurrency = null, string? filter = null, Func<DiscoveredTest, bool>? leaveOut = null, int? batchSize = null,
         RunTimings? timings = null, List<CoverageProgress>? progress = null, Func<DiscoveredTest, string?>? fingerprint = null, bool vary = false, TimeSpan? coverageTimeout = null,
-        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null) => new()
+        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null) => new()
         {
             TestApplicationPath = _output.Application,
             MutatedAssemblyPath = mutated ?? (more is null ? _output.Mutated : null),
@@ -41,9 +41,22 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             PropertySeed = seed,
             PropertyInputsFixed = inputs is null ? null : inputs.Add,
             KeepWorkingDirectory = keep,
+            Precompiler = precompiler,
         };
 
     private static MtpTestRunner NewRunner(MtpTestRunnerOptions options, ITestPlatforms platforms) => new(options, platforms, new SteppingTime(TimeSpan.FromSeconds(1)));
+
+    [Fact]
+    public async Task The_timings_tell_how_many_assemblies_were_compiled()
+    {
+        var timings = new RunTimings();
+        var none = new Precompiler(_output.Work, Path.Combine(_output.Work, "no-dotnet"), _output.Work, long.MaxValue, TimeProvider.System);
+        await using MtpTestRunner runner = NewRunner(Options(timings: timings, precompiler: none), new FakePlatforms(new FakeTest("a")));
+
+        await runner.RunCoveragePassAsync(Token);
+
+        Assert.Equal((1, "0 assemblies"), (timings["precompile"]!.Count, timings["precompile"]!.Note));
+    }
 
     [Fact]
     public void The_options_have_defaults()

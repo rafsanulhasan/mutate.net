@@ -89,6 +89,103 @@ public sealed class RustCodeCoverageTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(null, "-C instrument-coverage --cap-lints=allow")]
+    [InlineData("-g", "-g -C instrument-coverage --cap-lints=allow")]
+    public async Task Cargo_builds_a_copy_with_counters_and_runs_its_tests_once(string? flags, string expectedFlags)
+    {
+        string package = Path.Combine(_root, "ws", "shop"), work = Path.Combine(_root, "work"), target = Path.Combine(_root, "target"), copy = Path.Combine(work, "src", "shop");
+        Directory.CreateDirectory(package);
+        string manifest = Path.Combine(package, RustLanguageModule.ProjectFileName);
+        await File.WriteAllTextAsync(manifest, "", TestContext.Current.CancellationToken);
+        using FakeCommand cargo = FakeCommand.Tools(Path.Combine(_root, "cargo"), ["rustc"],
+            new FakeAnswer { WhenArgument = "target-libdir", Output = Path.Combine(_root, "toolchain", "lib") + "\n" },
+            new FakeAnswer { WhenArgument = "metadata", Output = JsonSerializer.Serialize(new { workspace_root = Path.Combine(_root, "ws"), packages = new[] { new { name = "shop", manifest_path = manifest, targets = Array.Empty<string>() } } }) },
+            new FakeAnswer { WhenArgument = "--no-run", Output = """{"reason":"compiler-artifact","executable":"/t/shop-1"}""" },
+            // Tests that fail have counts too.
+            new FakeAnswer { WhenArgument = "--no-fail-fast", FilePath = Path.Combine(work, "counts", "%p-%m.profraw"), FileText = "counts", ExitCode = 101 });
+        using FakeCommand llvm = FakeCommand.Tools(Path.Combine(_root, "toolchain", "bin"), ["llvm-cov", "llvm-profdata"],
+            new FakeAnswer { WhenArgument = "export", Output = $"SF:{Path.Combine(copy, "src", "lib.rs")}\nFN:1,add\nFNDA:1,add\nDA:1,1\nDA:2,0\nend_of_record\n" },
+            new FakeAnswer());
+        using var core = new FakeCommand(new FakeAnswer { Output = """{"src/lib.rs":[]}""" });
+
+        ReportCoverage report = (await new CallersContext().CheckAsync(() => RustCodeCoverage.MeasureAsync(
+            new RustEngine(core.FilePath, cargo.FilePath),
+            package,
+            new MutationFilter { IncludeFiles = ["src/**"], ExcludeMutators = ["string.*"] },
+            work,
+            target,
+            name => name == "RUSTFLAGS" ? flags : "other",
+            TestContext.Current.CancellationToken))).ToReport();
+
+        Assert.Equal(RustCodeCoverage.NoBranches, report.Note);
+        Assert.Equal("lines 50.0% (1/2) · branches not measured · methods 100.0% (1/1)", report.Text());
+
+        string[] tests = ["test", "--tests", "--manifest-path", Path.Combine(copy, RustLanguageModule.ProjectFileName)];
+        IReadOnlyList<FakeCall> calls = cargo.Calls;
+        Assert.Equal(
+            [["--print", "target-libdir"], ["metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest], [.. tests, "--no-run", "--message-format=json"], [.. tests, "--no-fail-fast"]],
+            calls.Select(c => c.Arguments));
+        Assert.All(calls.Skip(1), c => Assert.Equal((expectedFlags, target, "0", "0"), (c.Variables["RUSTFLAGS"], c.Variables["CARGO_TARGET_DIR"], c.Variables["CARGO_PROFILE_DEV_DEBUG"], c.Variables["CARGO_PROFILE_TEST_DEBUG"])));
+        // What build scripts and macros count goes elsewhere.
+        Assert.Equal([Path.Combine(work, "build", "%m.profraw"), Path.Combine(work, "counts", "%p-%m.profraw")], calls.Skip(2).Select(c => c.Variables["LLVM_PROFILE_FILE"]));
+        Assert.Equal([Path.Combine(work, "counts", "%p-%m.profraw")], await File.ReadAllLinesAsync(Path.Combine(work, "counts.txt"), TestContext.Current.CancellationToken));
+        Assert.Equal(["\"--object\" \"/t/shop-1\""], await File.ReadAllLinesAsync(Path.Combine(work, "programs.txt"), TestContext.Current.CancellationToken));
+        // Without branches it is asked once.
+        Assert.Single(llvm.Calls, c => c.Arguments.Contains("export"));
+        Assert.Equal(["files", "--root", package, "--mutate", "src/**"], Assert.Single(core.Calls).Arguments);
+    }
+
+    [Theory]
+    [InlineData("--no-run", "The build with coverage failed: broken")]
+    [InlineData("metadata", "cargo metadata failed: broken")]
+    public async Task A_cargo_that_fails_is_an_error(string step, string message)
+    {
+        string manifest = Path.Combine(_root, "shop", RustLanguageModule.ProjectFileName);
+        Directory.CreateDirectory(Path.GetDirectoryName(manifest)!);
+        using FakeCommand cargo = FakeCommand.Tools(Path.Combine(_root, "cargo"), ["rustc"],
+            new FakeAnswer { WhenArgument = "target-libdir", Output = Path.Combine(_root, "toolchain", "lib") },
+            new FakeAnswer { WhenArgument = step, ExitCode = 1, Error = " broken\n" },
+            new FakeAnswer { Output = JsonSerializer.Serialize(new { workspace_root = Path.GetDirectoryName(manifest), packages = new[] { new { name = "shop", manifest_path = manifest, targets = Array.Empty<string>() } } }) });
+        using FakeCommand llvm = FakeCommand.Tools(Path.Combine(_root, "toolchain", "bin"), ["llvm-cov"]);
+
+        Assert.Equal(message, (await Assert.ThrowsAsync<InvalidOperationException>(() => RustCodeCoverage.MeasureAsync(
+            new RustEngine("core", cargo.FilePath), manifest, MutationFilter.All, Path.Combine(_root, "work"), _root, TestContext.Current.CancellationToken))).Message);
+    }
+
+    [Fact]
+    public async Task Arguments_are_required()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("engine", () => RustCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", "", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => RustCodeCoverage.MeasureAsync(new RustEngine("", ""), "", null!, "", "", TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(7, 1)]
+    [InlineData(8, 0)]
+    [InlineData(12, 0)]
+    [InlineData(13, 1)]
+    public void Lines_from_the_first_to_the_last_of_a_test_module_are_no_code(int line, int counted)
+    {
+        var files = new Dictionary<string, int[][]> { ["a.rs"] = [[2, 3], [8, 12]] };
+
+        ReportCoverage report = RustCodeCoverage.Read(new LlvmCoverage.Export($"SF:/ws/a.rs\nDA:1,1\nDA:{line},1\nend_of_record\n", null), "/ws", files).ToReport();
+
+        Assert.Equal((1 + counted, RustCodeCoverage.NoBranches, null), (report.Lines!.Total, report.Note, report.Branches));
+    }
+
+    [Fact]
+    public void Every_program_of_a_build_is_measured() => Assert.Equal(
+        ["/t/a", "/t/b"],
+        CargoOutput.Programs("""
+            warning: noise }
+            {"reason":"compiler-artifact","executable":"/t/a"}
+              {"reason":"compiler-artifact","executable":null}
+            {"reason":"build-finished"}
+            {"executable":"/t/b"}
+
+            """));
+
     [Fact]
     public void Code_of_tests_is_left_out()
     {

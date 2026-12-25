@@ -313,6 +313,24 @@ public sealed class CppBuildTests : IDisposable
     }
 
     [Fact]
+    public async Task A_project_with_mutants_in_its_assembly_only_is_an_assembly_project()
+    {
+        File.WriteAllText(Path.Combine(Build, "CMakeFiles", "3.31", "CMakeSystem.cmake"), "set(CMAKE_SYSTEM_PROCESSOR \"x86_64\")\n");
+        File.WriteAllText(Path.Combine(Project, "f.s"), ".text\n.globl f\nf:\n    addq %rdi, %rax\n    ret\n");
+        _core.Answer(new FakeAnswer { Output = """{"mutants":[],"errors":[],"warnings":[],"placed":{}}""" });
+        // The object of a file names the mutants in it.
+        _cmake.Answer(Configures(), Lists(), new FakeAnswer { WhenArgument = "--build", FilePath = Path.Combine(Build, "f.o"), FileText = "ELF mutate.net:asm:1; end" });
+        CppLanguageModule module = Create();
+
+        MutationBuildResult result = await BuildAsync(module);
+
+        Assert.Empty(result.Errors);
+        Assert.Contains(result.Mutants, m => m.Id == 1);
+        Assert.All(result.Mutants, m => Assert.Equal("f.s", m.FilePath));
+        Assert.Equal(("assembly", "assembly"), (result.Language, module.Language));
+    }
+
+    [Fact]
     public void Projects_and_mutators()
     {
         Assert.True(CppLanguageModule.IsProject(Path.Combine("x", "cmakelists.TXT")));

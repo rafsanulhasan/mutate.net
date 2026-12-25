@@ -16,6 +16,9 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
     private const int MaxBuilds = 10;
     private IReadOnlyList<MutatorDescriptor>? _mutators;
 
+    /// <summary>The engine and cargo.</summary>
+    public RustEngine Engine => engine;
+
     /// <summary>The project file name that marks a Rust package.</summary>
     public const string ProjectFileName = "Cargo.toml";
 

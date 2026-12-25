@@ -94,6 +94,26 @@ public sealed class CTestTests
     }
 
     [Fact]
+    public void An_error_in_an_assembly_macro_is_also_where_the_macro_is_used()
+    {
+        const string Output = """
+            /p/f.s:9: Info: macro invoked from here
+            /p/f.s:3: Error: no such instruction: `subqx'
+            /p/f.s:12: Info: macro invoked from here
+            /p/f.s:20: Error: junk
+            """;
+
+        Assert.Equal(
+            [
+                new SourceError("f.s", 9, 0, "Info: macro invoked from here"),
+                new SourceError("f.s", 3, 0, "no such instruction: `subqx'"),
+                new SourceError("f.s", 12, 0, "no such instruction: `subqx'"),
+                new SourceError("f.s", 20, 0, "junk"),
+            ],
+            CppLanguageModule.ReadErrors(Output, "/p"));
+    }
+
+    [Fact]
     public void Errors_of_MSVC_are_in_parentheses() =>
         Assert.Equal(
             [new SourceError("src/a.cpp", 3, 14, "'-': no operator"), new SourceError("src/a.cpp", 5, 0, "syntax")],
