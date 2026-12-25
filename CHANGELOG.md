@@ -82,6 +82,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - C# and F#: a mutant that keeps a static field or module value from being filled when it is first needed (`s_table ??= Load();` or
   `if isNull table then table <- load ()` removed) could survive or be killed depending on what ran before it in the same test process. It now
   gets a new process.
+- C# and F#: the same for a static cache that is filled entry by entry (`TryGetValue` and then `cache[key] = value`, `GetOrAdd`, a `HashSet` of
+  what was seen). Code that only runs when the entry is already there no longer counts as "no coverage" depending on `--concurrency`.
 - FsCheck and CsCheck tests are found when `-t` names the folder of a test project instead of its project file. The search looked
   in the parent folder.
 
