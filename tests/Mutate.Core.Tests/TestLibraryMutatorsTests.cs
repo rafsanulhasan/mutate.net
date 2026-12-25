@@ -125,6 +125,8 @@ public sealed class TestLibraryMutatorsTests : IDisposable
         Assert.Equal(["playwright.page.*", "playwright.server.*"], match.Patterns);
         Assert.True(TestLibraryMutators.HasBrowserTests(matches));
         Assert.False(TestLibraryMutators.HasBrowserTests([new("CsCheck", ["property.algebra.*"])]));
+        Assert.True(TestLibraryMutators.HasBrowserTests([new("CsCheck", ["property.algebra.*"]), match]));
+        Assert.Throws<ArgumentNullException>("matches", () => TestLibraryMutators.HasBrowserTests(null!));
     }
 
     [Fact]
@@ -132,6 +134,8 @@ public sealed class TestLibraryMutatorsTests : IDisposable
     {
         Project("Other.Tests", "CsCheck", ("T.cs", "using CsCheck;"));
         string folder = Path.GetDirectoryName(Project("Tests", "Microsoft.Playwright", ("T.cs", "class T { }")))!;
+        // Not a project file, so what it names does not count.
+        File.Copy(Directory.GetFiles(Path.Combine(Path.GetDirectoryName(folder)!, "Other.Tests"), "*.*proj")[0], Path.Combine(folder, "old.txt"));
 
         Assert.Equal("Playwright", Assert.Single(TestLibraryMutators.Detect([folder])).Library);
     }

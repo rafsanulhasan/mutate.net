@@ -151,19 +151,41 @@ public sealed class WasmTestRunnerTests : IDisposable
         Assert.True(WasmTestApplication.Is(app));
     }
 
-    private static string Outcome(int? exitCode, string? crash = null, string[]? running = null, string[]? failed = null, double runMs = 1, Dictionary<int, int>? hits = null, int stopped = 0) =>
-        JsonSerializer.Serialize(new { exitCode, crash, running = running ?? [], failed = failed ?? [], output = "", startMs = 1.0, runMs, hits = hits ?? [], stopped });
+    private static string Outcome(int? exitCode, string? crash = null, string[]? running = null, string[]? failed = null, double runMs = 1, Dictionary<int, int>? hits = null, int stopped = 0, string output = "") =>
+        JsonSerializer.Serialize(new { exitCode, crash, running = running ?? [], failed = failed ?? [], output, startMs = 1.0, runMs, hits = hits ?? [], stopped });
 
     private void Answer(string outcome) =>
         _node.Answer(new FakeAnswer { FileArgument = Path.Combine(_root, "work", "1.request.json"), FileText = outcome });
 
-    private WasmTestRunner Runner(string? mutated = null, RunSettings? settings = null)
+    private WasmTestRunner Runner(string? mutated = null, RunSettings? settings = null, string? filter = null, bool keep = true, TimeSpan? limit = null, List<CoverageProgress>? progress = null, IReadOnlyList<string>? more = null)
     {
         string work = Path.Combine(_root, "work");
         Directory.CreateDirectory(work);
         return new WasmTestRunner(
-            new MtpTestRunnerOptions { TestApplicationPath = Path.Combine(_root, "App.dll"), MutatedAssemblyPath = mutated, MutantCount = 9, WorkingDirectory = work, RunSettings = settings, KeepWorkingDirectory = true },
+            new MtpTestRunnerOptions
+            {
+                TestApplicationPath = Path.Combine(_root, "App.dll"),
+                MutatedAssemblyPath = mutated,
+                MutatedAssemblyPaths = more ?? [],
+                MutantCount = 9,
+                WorkingDirectory = work,
+                RunSettings = settings,
+                KeepWorkingDirectory = keep,
+                TestFilter = filter is null ? null : TestFilter.Parse(filter),
+                CoverageTimeout = limit ?? TimeSpan.FromMinutes(2),
+                CoverageProgress = progress is null ? null : progress.Add,
+            },
             _node.FilePath);
+    }
+
+    private JsonElement Request(int run) => JsonElement.Parse(File.ReadAllText(Path.Combine(_root, "work", $"{run}.request.json")));
+
+    private static async Task<string> CoverageErrorAsync(WasmTestRunner runner)
+    {
+        await using (runner)
+        {
+            return (await Assert.ThrowsAsync<HostFailedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken))).Message;
+        }
     }
 
     [Fact]
@@ -179,5 +201,107 @@ public sealed class WasmTestRunnerTests : IDisposable
         MutantRunResult result = await context.CheckAsync(() => second.RunMutantAsync(1, ["A"], TimeSpan.FromMinutes(1), freshHost: false, TestContext.Current.CancellationToken));
 
         Assert.Equal(MutantStatus.Survived, result.Status);
+    }
+
+    [Fact]
+    public async Task The_coverage_pass_runs_the_script_with_what_it_needs()
+    {
+        Answer(Outcome(exitCode: 0, running: ["A", "B"]));
+        var progress = new List<CoverageProgress>();
+        string one = Path.Combine(_root, "One.dll"), two = Path.Combine(_root, "Two.dll");
+        await using WasmTestRunner runner = Runner(one, filter: "Category=Fast", progress: progress, more: [two]);
+
+        CoverageResult result = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        string work = Path.Combine(_root, "work"), script = Path.Combine(work, "run-tests.mjs");
+        Assert.Contains("import", await File.ReadAllTextAsync(script, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Equal([script, Path.Combine(work, "1.request.json"), Path.Combine(work, "1.outcome.json")], Assert.Single(_node.Calls).Arguments);
+        JsonElement request = Request(1), environment = request.GetProperty("environment");
+        Assert.Equal(["--no-ansi", "--output", "detailed", "--filter", TestFilter.Parse("Category=Fast").Expression], request.GetProperty("arguments").EnumerateArray().Select(a => a.GetString()));
+        Assert.Equal([one, two], request.GetProperty("assemblies").EnumerateObject().Select(a => a.Value.GetString()));
+        Assert.All((string[])["MUTATE_CAPTURE_COVERAGE", "TESTINGPLATFORM_TELEMETRY_OPTOUT", "DOTNET_CLI_TELEMETRY_OPTOUT"], name => Assert.Equal("1", environment.GetProperty(name).GetString()));
+        Assert.Equal([new CoverageProgress("App", 2, 2, 2)], progress);
+        Assert.Empty(result.StaticMutantIds);
+    }
+
+    [Fact]
+    public async Task A_mutants_run_stops_at_the_first_failure()
+    {
+        Answer(Outcome(exitCode: 0, running: ["A"]));
+        await using WasmTestRunner runner = Runner();
+
+        await runner.RunMutantAsync(1, ["A"], TimeSpan.FromMinutes(1), freshHost: false, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["--no-ansi", "--output", "detailed", "--maximum-failed-tests", "1"], Request(1).GetProperty("arguments").EnumerateArray().Select(a => a.GetString()));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1e9, true)]
+    public async Task The_start_of_the_runtime_is_the_overhead(double runMs, bool none)
+    {
+        Answer(Outcome(exitCode: 0, running: ["A"], runMs: runMs));
+        await using WasmTestRunner runner = Runner();
+
+        CoverageResult result = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        Assert.InRange(result.RunOverhead, none ? TimeSpan.Zero : TimeSpan.FromTicks(1), none ? TimeSpan.FromMilliseconds(1) : TimeSpan.FromMinutes(5));
+    }
+
+    [Fact]
+    public async Task Coverage_without_a_verdict_says_why()
+    {
+        string line = Environment.NewLine;
+        Answer(Outcome(exitCode: 7, running: ["A"], output: "\n one \n two\n"));
+        Assert.Equal($"App: the tests in WebAssembly ran no tests to judge by (exit code 7):{line}one{line}two", await CoverageErrorAsync(Runner()));
+
+        Answer(Outcome(exitCode: 8, output: "none"));
+        Assert.Equal($"App: the tests in WebAssembly ran no tests to judge by (exit code 8):{line}none", await CoverageErrorAsync(Runner()));
+
+        Answer(Outcome(exitCode: null, crash: "crash", running: ["A"], output: "last words"));
+        Assert.Equal($"App: the tests in WebAssembly ran no tests to judge by (exit code 0):{line}crash{line}last words", await CoverageErrorAsync(Runner(filter: "Category=Fast")));
+
+        File.Delete(Path.Combine(_root, "work", "1.outcome.json"));
+        _node.Answer(new FakeAnswer { Output = "out\n", Error = "error\n", ExitCode = 9 });
+        Assert.Equal($"App: the tests in WebAssembly ran no tests to judge by (exit code 9):{line}out{line}error", await CoverageErrorAsync(Runner(filter: "Category=Fast")));
+
+        _node.Answer(new FakeAnswer { DelayMilliseconds = 60_000 });
+        Assert.StartsWith("App: the tests in WebAssembly did not finish within 1 s:", await CoverageErrorAsync(Runner(limit: TimeSpan.FromSeconds(1))), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_filter_that_selects_nothing_is_named_as_the_reason()
+    {
+        Answer(Outcome(exitCode: 8));
+        await using WasmTestRunner runner = Runner(filter: "Category=Fast");
+
+        await Assert.ThrowsAsync<NoTestsSelectedException>(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task What_a_run_wrote_is_deleted_unless_it_is_kept()
+    {
+        string work = Path.Combine(_root, "work");
+        Answer(Outcome(exitCode: 0, running: ["A"]));
+        WasmTestRunner runner = Runner(keep: false);
+        Directory.Delete(work);
+
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(["run-tests.mjs"], Directory.GetFiles(work).Select(f => Path.GetFileName(f)));
+        await runner.DisposeAsync();
+        Assert.False(Directory.Exists(work));
+
+        WasmTestRunner kept = Runner();
+        await kept.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        await kept.DisposeAsync();
+        Assert.Equal(["1.outcome.json", "1.request.json", "run-tests.mjs"], Directory.GetFiles(work).Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public async Task Options_and_tests_are_needed()
+    {
+        Assert.Throws<ArgumentNullException>("options", () => new WasmTestRunner(null!, "node"));
+        await using WasmTestRunner runner = Runner();
+        await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => runner.RunMutantAsync(1, null!, TimeSpan.Zero, freshHost: false, TestContext.Current.CancellationToken));
     }
 }

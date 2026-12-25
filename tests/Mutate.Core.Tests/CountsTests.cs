@@ -53,4 +53,8 @@ public sealed class CountsTests
         Assert.Equal((false, null, null, null), (complete.Incomplete, complete.IncompleteReason, complete.Untested, complete.FlakyTests));
         Assert.Throws<ArgumentNullException>("reports", () => MutationReport.Combine(null!, default, default, new MutationThresholds(80, 60, 0)));
     }
+
+    [Fact]
+    public void A_build_has_no_other_frameworks_unless_it_says_so() =>
+        Assert.Empty(new MutationBuildResult { ProjectName = "a", ProjectPath = "a", Language = "a", Mutants = [], Timings = new PhaseTimings() }.OtherTargetFrameworks);
 }

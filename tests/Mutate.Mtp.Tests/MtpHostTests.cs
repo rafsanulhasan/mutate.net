@@ -320,4 +320,32 @@ public sealed class MtpHostTests : IDisposable
 
         Assert.Equal(Application, host.TestApplication);
     }
+
+    [Fact]
+    public async Task Each_request_names_the_classes_to_look_in()
+    {
+        ControlPage page = NewPage();
+        string file = XunitClassSelection.FileFor(page.Path);
+        await using MtpHost host = await MtpHost.StartAsync(Application, page, null, Token);
+        await host.RunAsync(["b-passes"], stopAtFirstFailure: false, s_long, Token);
+        Assert.False(File.Exists(file));
+
+        var classes = new XunitClassSelection();
+        classes.Learn([new DiscoveredTest("b-passes", "b") { ClassName = "Shop.B" }, new DiscoveredTest("c-passes", "c") { ClassName = "Shop.C" }]);
+        host.Classes = classes;
+        await host.RunAsync(["c-passes", "b-passes"], stopAtFirstFailure: false, s_long, Token);
+        Assert.Equal("Shop.B\nShop.C", await File.ReadAllTextAsync(file, Token));
+
+        // The same again is not written again.
+        await File.WriteAllTextAsync(file, "as it was", Token);
+        await host.RunAsync(["b-passes", "c-passes"], stopAtFirstFailure: false, s_long, Token);
+        Assert.Equal("as it was", await File.ReadAllTextAsync(file, Token));
+
+        await host.RunAsync(["b-passes", "skipped"], stopAtFirstFailure: false, s_long, Token);
+        Assert.Equal("", await File.ReadAllTextAsync(file, Token));
+        await host.RunAsync(["b-passes"], stopAtFirstFailure: false, s_long, Token);
+        Assert.Equal("Shop.B", await File.ReadAllTextAsync(file, Token));
+        await host.DiscoverAsync(Token);
+        Assert.Equal("", await File.ReadAllTextAsync(file, Token));
+    }
 }

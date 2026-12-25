@@ -182,12 +182,16 @@ public sealed class PrecompilerTests : IDisposable
     {
         // Restored, but not complete: the metadata file is missing.
         Install(Packages, complete: false);
-        var time = new SettableTime(DateTimeOffset.UtcNow);
+        // A clock of its own: the times of the files are from it, not from the machine.
+        var time = new SettableTime(DateTimeOffset.UtcNow.AddDays(-30));
 
         Assert.Equal(0, New(time: time).Compile(Application));
+        Assert.Empty(File.ReadAllText(Assert.Single(Directory.GetFiles(Path.Combine(Cache, "crossgen2"), "*.failed"))));
 
         FakeCall restore = Assert.Single(_dotnet.Calls, c => c.Arguments[0] == "restore");
-        Assert.Contains("-p:RestorePackagesPath=" + Path.Combine(Cache, "crossgen2"), restore.Arguments);
+        Assert.Equal(
+            ["-nologo", "-v:q", "-p:RestorePackagesPath=" + Path.Combine(Cache, "crossgen2"), "-p:ImportDirectoryBuildProps=false", "-p:ImportDirectoryBuildTargets=false", "-p:ImportDirectoryPackagesProps=false"],
+            restore.Arguments[2..]);
         Assert.Contains($"""<PackageDownload Include="{Package}" Version="[10.0.2]" />""", File.ReadAllText(restore.Arguments[1]), StringComparison.Ordinal);
 
         // Not tried again the same day, but the next.
@@ -323,5 +327,20 @@ public sealed class PrecompilerTests : IDisposable
         public DateTimeOffset Now { get; set; } = now;
 
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    [Fact]
+    public void An_assembly_that_is_used_again_counts_as_used_now()
+    {
+        Install(Packages);
+        byte[] tests = File.ReadAllBytes(Application), shop = File.ReadAllBytes(Path.Combine(Output, "Shop.dll"));
+        New().Compile(Application);
+        File.WriteAllBytes(Application, tests);
+        File.WriteAllBytes(Path.Combine(Output, "Shop.dll"), shop);
+        var time = new SettableTime(new DateTimeOffset(2040, 1, 1, 0, 0, 0, TimeSpan.Zero));
+
+        Assert.Equal(2, New(time: time).Compile(Application));
+
+        Assert.All(Directory.GetFiles(Cache, "*.dll"), f => Assert.Equal(time.Now.UtcDateTime, File.GetLastWriteTimeUtc(f)));
     }
 }

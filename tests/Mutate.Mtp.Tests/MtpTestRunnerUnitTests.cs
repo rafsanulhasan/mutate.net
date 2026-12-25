@@ -1449,4 +1449,44 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         Assert.True(runner.UsesVsTest);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Code_reached_only_the_second_time_counts_as_reached(bool vary)
+    {
+        var platforms = new FakePlatforms(
+            new FakeTest("a", new() { [1] = 1 }, host =>
+            {
+                host.Hit(3, host.State.Add("a") ? 0 : 2);
+                return TestOutcome.Passed;
+            }),
+            new FakeTest("b"));
+        await using MtpTestRunner runner = NewRunner(Options(batchSize: 2, vary: vary), platforms);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        // Where the counts vary anyway, chance may have reached it.
+        Assert.Equal(vary ? [] : [3], coverage.ProcessStateMutantIds);
+        Assert.All(coverage.Tests, t => Assert.Equal(vary ? [1] : [1, 3], t.CoveredMutantIds));
+        Assert.Equal(vary ? [1] : [1, 2], coverage.Tests[0].HitCounts!);
+        Assert.Null(coverage.Tests[1].HitCounts);
+    }
+
+    [Fact]
+    public async Task Code_reached_only_by_a_test_that_then_fails_does_not_count()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a", new() { [1] = 1 }, host =>
+        {
+            bool first = host.State.Add("a");
+            host.Hit(3, first ? 0 : 2);
+            return first ? TestOutcome.Passed : TestOutcome.Failed;
+        }));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        Assert.Empty(coverage.ProcessStateMutantIds);
+        Assert.Equal([1], Assert.Single(coverage.Tests).CoveredMutantIds);
+    }
 }

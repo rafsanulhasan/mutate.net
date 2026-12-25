@@ -35,4 +35,7 @@ public sealed class OutsidePathsTests : IDisposable
 
         Assert.Equal(before, File.GetLastWriteTimeUtc(copy));
     }
+
+    [Fact]
+    public void A_pattern_is_needed() => Assert.Throws<ArgumentNullException>("pattern", () => OutsidePaths.MakeAbsolute("a", "b", "c", null!));
 }

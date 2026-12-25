@@ -394,6 +394,24 @@ public sealed class MutantSchedulerTests
         Assert.False(runner.Calls[3].FreshHost);
     }
 
+    [Theory]
+    [InlineData(MutantStatus.Survived, true, false)]
+    [InlineData(MutantStatus.Survived, false, true)]
+    [InlineData(MutantStatus.Killed, true, true)]
+    public async Task A_survivor_that_needs_a_new_process_is_tested_again(MutantStatus earlier, bool needsFreshHost, bool reused)
+    {
+        var cache = ResultCache.Empty();
+        TestCoverage test = T("a", 10, 1);
+        Mutant before = M(1, earlier);
+        before.KillingTest = earlier == MutantStatus.Killed ? "a" : null;
+        cache.Record(before, [test]);
+        var mutant = new Mutant { Id = 1, Key = before.Key, MutatorId = "x", Description = "x", FilePath = "a.cs", Location = default, OriginalText = "a", ReplacementText = "b", NeedsFreshHost = needsFreshHost };
+
+        await MutantScheduler.RunAsync([mutant], new FakeRunner(new CoverageResult([test], []), []), new SchedulerOptions { Cache = cache }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(reused, mutant.Reused);
+    }
+
     [Fact]
     public async Task Cached_verdicts_are_reused_and_new_ones_recorded()
     {
