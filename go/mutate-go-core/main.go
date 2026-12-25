@@ -230,7 +230,7 @@ func instrument(o options) (map[string]any, error) {
 			parsed = append(parsed, f)
 			sources[f] = source
 		}
-		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}}
+		info := &types.Info{Types: map[ast.Expr]types.TypeAndValue{}, Uses: map[*ast.Ident]types.Object{}}
 		config := types.Config{Importer: imports, Error: func(error) {}}
 		pkg, _ := config.Check(p.ImportPath, fset, parsed, info)
 		for i, f := range parsed {

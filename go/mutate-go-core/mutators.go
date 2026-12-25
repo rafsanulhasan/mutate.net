@@ -91,6 +91,7 @@ func catalog() []descriptor {
 		descriptor{breakToContinue, "break to continue in a loop"},
 		descriptor{selfAssignRemoval, "x += y to x = y (any compound assignment)"},
 	)
+	all = append(all, operatorDescriptors()...)
 	sortDescriptors(all)
 	return all
 }
