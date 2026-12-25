@@ -112,6 +112,45 @@ public sealed class PrecompilerTests : IDisposable
     }
 
     [Fact]
+    public async Task Preparing_fills_the_cache_and_changes_nothing()
+    {
+        Install(Packages);
+        byte[] before = File.ReadAllBytes(Application);
+        Precompiler precompiler = New();
+
+        await precompiler.PrepareAsync([Application], ["shop"]);
+
+        Assert.Equal(before, File.ReadAllBytes(Application));
+        Assert.EndsWith("Shop.Tests.dll", Assert.Single(Compilations).Arguments[1], StringComparison.Ordinal);
+        Assert.Equal(2, precompiler.Compile(Application));
+        Assert.Equal(2, Compilations.Count);
+    }
+
+    [Fact]
+    public async Task Preparing_a_missing_application_does_nothing()
+    {
+        await New().PrepareAsync([Path.Combine(_root, "nowhere", "Shop.Tests.dll")], []);
+
+        Assert.Empty(Compilations);
+    }
+
+    [Fact]
+    public void What_a_stopped_run_left_half_done_is_deleted_after_an_hour()
+    {
+        Install(Packages);
+        Directory.CreateDirectory(Cache);
+        string old = Path.Combine(Cache, "a.dll.1");
+        string recent = Path.Combine(Cache, "b.dll.2");
+        File.WriteAllText(old, "");
+        File.WriteAllText(recent, "");
+        File.SetLastWriteTimeUtc(old, DateTime.UtcNow.AddHours(-2));
+
+        New().Compile(Application);
+
+        Assert.Equal((false, true), (File.Exists(old), File.Exists(recent)));
+    }
+
+    [Fact]
     public void A_compiler_that_is_a_program_is_started_itself()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "Symbolic links need a privilege on Windows.");

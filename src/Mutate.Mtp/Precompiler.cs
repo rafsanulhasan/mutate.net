@@ -74,13 +74,33 @@ public sealed class Precompiler
     /// Compiles the assemblies next to <paramref name="testApplication"/>, a test application in a sandbox. Returns how many
     /// were replaced by a compiled one; a file that is a hard link to the user's build output is replaced, never written to.
     /// </summary>
-    public int Compile(string testApplication)
+    public int Compile(string testApplication) => ForEachAssembly(testApplication, _ => true, (file, cached) =>
+    {
+        string replacement = file + ".mutate";
+        File.Copy(cached, replacement, overwrite: true);
+        File.Move(replacement, file, overwrite: true);
+    });
+
+    /// <summary>
+    /// Compiles what the sandboxes of <paramref name="testApplications"/> will hold into the cache, while the mutants are
+    /// still being placed and most cores are idle. Changes nothing next to the applications. <paramref name="mutated"/> are
+    /// the names of the assemblies that mutants go into: those are different in the sandbox.
+    /// </summary>
+    public Task PrepareAsync(IReadOnlyList<string> testApplications, IReadOnlyCollection<string> mutated) => Task.Run(() =>
+    {
+        foreach (string application in testApplications)
+        {
+            ForEachAssembly(application, file => !mutated.Contains(Path.GetFileNameWithoutExtension(file), StringComparer.OrdinalIgnoreCase), static (_, _) => { });
+        }
+    });
+
+    private int ForEachAssembly(string testApplication, Func<string, bool> wanted, Action<string, string> use)
     {
         try
         {
             string directory = Path.GetDirectoryName(Path.GetFullPath(testApplication))!;
-            if (Framework(Path.ChangeExtension(testApplication, ".runtimeconfig.json")) is not { } wanted
-                || Best(_runtimes.Value, CoreFramework, wanted) is not { } runtime
+            if (Framework(Path.ChangeExtension(testApplication, ".runtimeconfig.json")) is not { } framework
+                || Best(_runtimes.Value, CoreFramework, framework) is not { } runtime
                 || Target.Current is not { } target
                 || _compilers.GetOrAdd(runtime.Version, v => new Lazy<string?>(() => FindCompiler(v, target))).Value is not { } compiler)
             {
@@ -96,12 +116,13 @@ public sealed class Precompiler
             int count = 0;
             // The compiler has threads of its own, but loads its references on one.
             Parallel.ForEach(
-                Directory.EnumerateFiles(directory, "*.dll").ToList(),
+                Directory.EnumerateFiles(directory, "*.dll").Where(wanted).ToList(),
                 new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
                 file =>
                 {
-                    if (CanCompile(file, target) && CompileFile(file, compiler, runtime.Version, target, references))
+                    if (CanCompile(file, target) && CompileFile(file, compiler, runtime.Version, target, references) is { } cached)
                     {
+                        use(file, cached);
                         Interlocked.Increment(ref count);
                     }
                 });
@@ -114,7 +135,8 @@ public sealed class Precompiler
         }
     }
 
-    private bool CompileFile(string file, string compiler, string version, Target target, string[] references)
+    /// <summary>The compiled assembly in the cache, or null when it cannot be compiled.</summary>
+    private string? CompileFile(string file, string compiler, string version, Target target, string[] references)
     {
         string cached = Path.Combine(_cache, Key(File.ReadAllBytes(file), version, target) + ".dll");
         bool there = _compiled.GetOrAdd(cached, _ => new Lazy<bool>(() =>
@@ -138,15 +160,7 @@ public sealed class Precompiler
             File.Move(temporary, cached, overwrite: true);
             return true;
         })).Value;
-        if (!there)
-        {
-            return false;
-        }
-
-        string replacement = file + ".mutate";
-        File.Copy(cached, replacement, overwrite: true);
-        File.Move(replacement, file, overwrite: true);
-        return true;
+        return there ? cached : null;
     }
 
     internal static string Key(byte[] content, string version, Target target)
@@ -230,9 +244,16 @@ public sealed class Precompiler
             ? null
             : s_compilerNames.Select(name => Path.Combine(package, "tools", name)).FirstOrDefault(File.Exists);
 
-    /// <summary>Deletes the assemblies that were used longest ago, until the rest fit in the limit.</summary>
+    /// <summary>Deletes the assemblies that were used longest ago, until the rest fit in the limit, and what a stopped run left half done.</summary>
     private void Prune()
     {
+        // The pattern also matches names that end in .dll.
+        DateTime old = _time.GetUtcNow().UtcDateTime - TimeSpan.FromHours(1);
+        foreach (FileInfo unfinished in new DirectoryInfo(_cache).EnumerateFiles("*.dll.*").Where(f => f.Extension != ".dll" && f.LastWriteTimeUtc < old).ToList())
+        {
+            unfinished.Delete();
+        }
+
         long total = 0;
         foreach (FileInfo file in new DirectoryInfo(_cache).EnumerateFiles("*.dll").OrderByDescending(f => f.LastWriteTimeUtc).ToList())
         {

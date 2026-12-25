@@ -967,6 +967,9 @@ public static class CliApp
             }
         }
 
+        // Goes on while the mutants are placed; the runner waits for whatever it needs of it. Never fails.
+        _ = testApplications.Count > 0 ? runOptions.Precompiler?.PrepareAsync(testApplications, [Path.GetFileNameWithoutExtension(project)]) : null;
+
         ILanguageModule module;
         try
         {

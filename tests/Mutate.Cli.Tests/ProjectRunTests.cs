@@ -263,7 +263,7 @@ public sealed class ProjectRunTests : IDisposable
         (_, string output, _) = await _cli.RunAsync("--project", _project);
 
         MtpTestRunnerOptions options = Assert.Single(_cli.RunnerOptions);
-        Assert.Equal((8, 16), (options.Concurrency, options.MaxConcurrency));
+        Assert.Equal((8, 24), (options.Concurrency, options.MaxConcurrency));
         Assert.Contains(
             string.Create(CultureInfo.InvariantCulture, $"mutate.net V: testing 1 mutants with {options.Concurrency} host(s) per test project (up to {options.MaxConcurrency} when the cores stay idle)\n"),
             output,
