@@ -523,7 +523,7 @@ public sealed partial class PythonTestRunner : ITestRunner
 
         private async Task<OutputTail> ReadErrorsAsync()
         {
-            while (await Process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)
+            while (await Process.StandardError.ReadLineAsync() is { } line)
             {
                 _log.Add(line);
             }
@@ -534,7 +534,7 @@ public sealed partial class PythonTestRunner : ITestRunner
         /// <summary>The next message from the plugin, or null when the process ended.</summary>
         public async Task<JsonElement?> ReadAsync(CancellationToken cancellationToken)
         {
-            while (await Process.StandardOutput.ReadLineAsync(cancellationToken).ConfigureAwait(false) is { } line)
+            while (await Process.StandardOutput.ReadLineAsync(cancellationToken) is { } line)
             {
                 if (line.StartsWith(Mark, StringComparison.Ordinal))
                 {
