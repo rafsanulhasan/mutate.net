@@ -136,8 +136,8 @@ impl Names {
 
     fn add(&mut self, source: &'static str, import: bool, local: &str, operator: Option<(String, Option<&'static str>)>) {
         match operator {
-            Some(operator) => drop(self.operators.insert(local.to_string(), operator)),
-            None => drop(self.namespaces.insert(local.to_string())),
+            Some(operator) => self.operators.extend([(local.to_string(), operator)]),
+            None => self.namespaces.extend([local.to_string()]),
         }
         if !self.modules.iter().any(|(name, _)| *name == source) {
             self.modules.push((source, import));
