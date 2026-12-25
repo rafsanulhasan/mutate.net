@@ -3,6 +3,7 @@
 //!
 //! To find out which places a test reaches, every place gets a breakpoint, which is taken out when it is hit.
 
+use std::collections::hash_map::Entry;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{ErrorKind, Read};
@@ -20,7 +21,10 @@ use crate::process::{Ended, Launch};
 const OUTPUT_LIMIT: usize = 1 << 20;
 /// Some mutants allocate without end.
 const MEMORY_LIMIT: u64 = 4 << 30;
-const BREAKPOINT: u8 = 0xCC;
+#[cfg(target_arch = "x86_64")]
+const BREAKPOINT: [u8; 1] = [0xCC]; // int3
+#[cfg(target_arch = "aarch64")]
+const BREAKPOINT: [u8; 4] = 0xD420_0000u32.to_le_bytes(); // brk #0
 
 fn done(result: libc::c_long, what: &str) -> Result<libc::c_long> {
     if result == -1 { Err(std::io::Error::last_os_error()).context(what.to_string()) } else { Ok(result) }
@@ -168,15 +172,40 @@ fn wait(pid: i32, reader: std::io::PipeReader, deadline: Instant) -> Result<(Opt
     Ok((status, String::from_utf8_lossy(&output).into_owned()))
 }
 
+/// Where the breakpoint is that stopped a thread. x64 stops after it, Arm64 at it.
+fn breakpoint(thread: i32) -> u64 {
+    #[cfg(target_arch = "x86_64")]
+    return registers(thread).rip.wrapping_sub(1);
+    #[cfg(target_arch = "aarch64")]
+    return registers(thread).pc;
+}
+
+/// Lets a thread run the instruction that a breakpoint stood for.
+fn step_back(_thread: i32) {
+    #[cfg(target_arch = "x86_64")]
+    {
+        let mut registers = registers(_thread);
+        registers.rip = registers.rip.wrapping_sub(1);
+        unsafe { libc::ptrace(libc::PTRACE_SETREGS, _thread, 0, &registers) };
+    }
+}
+
+fn registers(thread: i32) -> libc::user_regs_struct {
+    let mut registers: libc::user_regs_struct = unsafe { std::mem::zeroed() };
+    let mut all = libc::iovec { iov_base: (&raw mut registers).cast(), iov_len: size_of_val(&registers) };
+    unsafe { libc::ptrace(libc::PTRACE_GETREGSET, thread, libc::NT_PRSTATUS, &mut all) };
+    registers
+}
+
 /// Runs the stopped program with a breakpoint at every place to watch.
 fn watch(pid: i32, memory: &File, offset: u64, launch: &Launch, deadline: Instant) -> Result<(Option<ExitStatus>, HashSet<u64>)> {
-    let mut originals: HashMap<u64, u8> = HashMap::new();
+    let mut originals: HashMap<u64, [u8; BREAKPOINT.len()]> = HashMap::new();
     for address in launch.watch {
         let at = address.wrapping_add(offset);
-        let mut byte = [0];
-        memory.read_exact_at(&mut byte, at)?;
-        memory.write_all_at(&[BREAKPOINT], at)?;
-        originals.insert(at, byte[0]);
+        let mut original = BREAKPOINT;
+        memory.read_exact_at(&mut original, at)?;
+        memory.write_all_at(&BREAKPOINT, at)?;
+        originals.insert(at, original);
     }
 
     let options = libc::PTRACE_O_TRACECLONE
@@ -234,19 +263,22 @@ fn watch(pid: i32, memory: &File, offset: u64, launch: &Launch, deadline: Instan
         }
 
         if signal == libc::SIGTRAP && !elsewhere.contains(&thread) {
-            let mut registers: libc::user_regs_struct = unsafe { std::mem::zeroed() };
-            unsafe { libc::ptrace(libc::PTRACE_GETREGS, thread, 0, &mut registers) };
-            let at = registers.rip.wrapping_sub(1);
+            let at = breakpoint(thread);
             if let Some(original) = originals.get(&at) {
                 // Threads that hit it at the same time come here too, after it is gone: they only step back.
                 reached.insert(at.wrapping_sub(offset));
-                if let std::collections::hash_map::Entry::Vacant(entry) = memories.entry(thread) {
-                    entry.insert(File::options().read(true).write(true).open(format!("/proc/{thread}/mem"))?);
+                if let Entry::Vacant(entry) = memories.entry(thread)
+                    && let Ok(memory) = File::options().read(true).write(true).open(format!("/proc/{thread}/mem"))
+                {
+                    entry.insert(memory);
                 }
 
-                memories[&thread].write_all_at(&[*original], at)?;
-                registers.rip = at;
-                unsafe { libc::ptrace(libc::PTRACE_SETREGS, thread, 0, &registers) };
+                // At the time limit the program can be gone by now, which the next wait tells.
+                if !memories.get(&thread).is_some_and(|m| m.write_all_at(original, at).is_ok()) {
+                    continue;
+                }
+
+                step_back(thread);
                 resume(thread, 0);
                 continue;
             }

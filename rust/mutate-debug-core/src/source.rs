@@ -41,6 +41,16 @@ pub struct Token {
     pub end: usize,
 }
 
+/// Operands joined by `&&` and `||`.
+#[derive(Clone, Debug)]
+pub struct Chain {
+    /// The comparison (or `!`) of each operand; none when it has neither.
+    pub operands: Vec<Option<Token>>,
+    /// Where it starts, with an `if` before it, and ends.
+    pub start: usize,
+    pub end: usize,
+}
+
 pub struct Source {
     pub text: String,
     pub tokens: Vec<Token>,
@@ -75,6 +85,12 @@ impl Source {
     pub fn position(&self, offset: usize) -> (u32, u32) {
         let line = self.lines.partition_point(|start| *start <= offset) - 1;
         (line as u32 + 1, utf16(&self.text[self.lines[line]..offset]) + 1)
+    }
+
+    /// The 1-based line and byte column of an offset, as debug information has them.
+    pub fn place(&self, offset: usize) -> (u32, u32) {
+        let line = self.lines.partition_point(|start| *start <= offset);
+        (line as u32, (offset - self.lines[line - 1]) as u32 + 1)
     }
 
     pub fn utf16_offset(&self, offset: usize) -> u32 {
@@ -128,6 +144,153 @@ impl Source {
             }
             _ => Vec::new(),
         }
+    }
+
+    /// The condition an `&&` or `||` at a place belongs to, or that starts there with its `if` or bracket, with everything that is joined to it.
+    pub fn chain(&self, line: u32, column: u32) -> Option<Chain> {
+        let place = self.lines.get((line as usize).checked_sub(1)?)? + (column as usize).checked_sub(1)?;
+        let mut at = self.tokens.partition_point(|t| t.start < place);
+        let token = self.tokens.get(at).filter(|t| t.start == place)?;
+        if !self.joins(token) {
+            at += matches!(self.text_of(token), "if" | "while") as usize;
+            at = self.joint_inside(at)?;
+        }
+
+        let (first, end) = loop {
+            let first = self.outside(at, -1)?;
+            let end = self.outside(at, 1)?;
+            // In brackets it can be an operand itself.
+            let bracketed = first > 0 && self.tokens[first - 1].kind == Kind::Open && self.tokens[end].kind == Kind::Close;
+            match (first.checked_sub(2).and_then(|i| self.tokens.get(i)), self.tokens.get(end + 1)) {
+                (Some(before), _) if bracketed && self.joins(before) => at = first - 2,
+                (before, Some(after))
+                    if bracketed && self.joins(after) && before.is_none_or(|t| t.kind != Kind::Name && t.kind != Kind::Not) =>
+                {
+                    at = end + 1
+                }
+                _ => break (first, end),
+            }
+        };
+        let mut operands = Vec::new();
+        self.leaves(&self.tokens[first..end], &mut operands);
+        let open = first.checked_sub(1).filter(|i| self.tokens[*i].kind == Kind::Open).unwrap_or(first);
+        let keyword = open.checked_sub(1).filter(|i| matches!(self.text_of(&self.tokens[*i]), "if" | "while")).unwrap_or(open);
+        Some(Chain {
+            operands: operands.into_iter().map(|(_, t)| t).collect(),
+            start: self.tokens[keyword].start,
+            end: self.tokens[end].start,
+        })
+    }
+
+    /// The first `&&` or `||` directly in the brackets that open at a token.
+    fn joint_inside(&self, open: usize) -> Option<usize> {
+        let mut depth = 0;
+        for (i, token) in self.tokens.iter().enumerate().skip(open) {
+            depth += (token.kind == Kind::Open) as i32 - (token.kind == Kind::Close) as i32;
+            if depth == 0 {
+                return None;
+            }
+
+            if depth == 1 && self.joins(token) {
+                return Some(i);
+            }
+        }
+
+        None
+    }
+
+    /// The literal with a value on either side of an operator.
+    pub fn number_beside(&self, operator: &Token, value: i64) -> Option<Token> {
+        let at = self.tokens.partition_point(|t| t.start < operator.start);
+        let sides = [Some(at + 1), at.checked_sub(1)];
+        sides.into_iter().flatten().filter_map(|i| self.tokens.get(i)).find(|t| integer(self.text_of(t)) == Some(value as i128)).copied()
+    }
+
+    fn joins(&self, token: &Token) -> bool {
+        matches!(self.text_of(token), "&&" | "||")
+    }
+
+    /// Where the expression around a token starts (step -1) or the token behind its end (step 1).
+    fn outside(&self, at: usize, step: isize) -> Option<usize> {
+        let (inward, outward) = if step < 0 { (Kind::Close, Kind::Open) } else { (Kind::Open, Kind::Close) };
+        let mut depth = 0;
+        let mut i = at;
+        loop {
+            let Some(next) = i.checked_add_signed(step) else { return Some(0) };
+            let token = self.tokens.get(next)?;
+            let ends = token.kind == Kind::Stop || matches!(self.text_of(token), "=" | ":=" | "?" | ":" | "return" | "if" | "while");
+            if depth == 0 && (ends || token.kind == outward) {
+                return Some(if step < 0 { i } else { next });
+            }
+
+            depth += (token.kind == inward) as i32 - (token.kind == outward) as i32;
+            i = next;
+        }
+    }
+
+    /// The operands of `&&` and `||`, also in brackets, with where they start.
+    fn leaves(&self, tokens: &[Token], found: &mut Vec<(usize, Option<Token>)>) {
+        let mut depth = 0;
+        let mut joints = Vec::new();
+        for (i, token) in tokens.iter().enumerate() {
+            match token.kind {
+                Kind::Open => depth += 1,
+                Kind::Close => depth -= 1,
+                _ if depth == 0 && self.joins(token) => joints.push(i),
+                _ => {}
+            }
+        }
+
+        let Some(first) = tokens.first() else { return };
+        if joints.is_empty() {
+            if first.kind == Kind::Open && self.closes(tokens) {
+                self.leaves(&tokens[1..tokens.len() - 1], found);
+            } else {
+                found.push((first.start, self.comparison(tokens)));
+            }
+
+            return;
+        }
+
+        let mut from = 0;
+        for joint in joints.into_iter().chain([tokens.len()]) {
+            self.leaves(&tokens[from..joint], found);
+            from = joint + 1;
+        }
+    }
+
+    /// The one comparison an expression makes outside its brackets, or the `!` it starts with.
+    fn comparison(&self, tokens: &[Token]) -> Option<Token> {
+        let mut depth = 0;
+        let mut found = Vec::new();
+        for token in tokens {
+            match token.kind {
+                Kind::Open => depth += 1,
+                Kind::Close => depth -= 1,
+                Kind::Relational | Kind::Equality if depth == 0 => found.push(*token),
+                _ => {}
+            }
+        }
+
+        match found.as_slice() {
+            [] => tokens.first().filter(|t| t.kind == Kind::Not).copied(),
+            [one] => Some(*one),
+            _ => None,
+        }
+    }
+
+    /// The bracket at the start is closed by the one at the end.
+    fn closes(&self, tokens: &[Token]) -> bool {
+        let mut depth = 0;
+        let end = tokens.iter().position(|t| {
+            depth += match t.kind {
+                Kind::Open => 1,
+                Kind::Close => -1,
+                _ => 0,
+            };
+            depth == 0
+        });
+        end == Some(tokens.len() - 1)
     }
 
     /// The end of a call whose name is at `token`: its closing bracket.
@@ -383,6 +546,29 @@ mod tests {
         assert_eq!(kinds(6), kinds(3));
         assert!(kinds(7).is_empty());
         assert!(source.condition(9, 1).is_empty());
+    }
+
+    #[test]
+    fn an_and_knows_the_comparisons_it_joins() {
+        let chain = |text: &str, at: &str| {
+            let source = Source::new(text.to_string());
+            let chain = source.chain(1, text.find(at).unwrap() as u32 + 1)?;
+            let operands = chain.operands.iter().map(|o| o.map_or("_", |t| source.text_of(&t))).collect::<Vec<_>>().join(" ");
+            Some((operands, text[chain.start..chain.end].to_string()))
+        };
+        let is = |operands: &str, text: &str| Some((operands.to_string(), text.to_string()));
+        assert_eq!(chain("return a > 3 && b < 9;", "&&"), is("> <", "a > 3 && b < 9"));
+        let nested = "if (a >= 2 && (b == c || !d) || e) x < y;";
+        assert_eq!(chain(nested, "|| !"), is(">= == ! _", "if (a >= 2 && (b == c || !d) || e"));
+        assert_eq!(chain(nested, "|| e"), is(">= == ! _", "if (a >= 2 && (b == c || !d) || e"));
+        assert_eq!(chain("x = f(a < b) && (a) < (b), c > d;", "&&"), is("_ <", "f(a < b) && (a) < (b)"));
+        assert_eq!(chain("y = a > b ? c < d && e != f : g;", "&&"), is("< !=", "c < d && e != f "));
+        assert_eq!(chain("g(a < b && c) && d;", "&& c"), is("< _", "(a < b && c"));
+        assert_eq!(chain("(a < b && c) && d;", "&& d"), is("< _ _", "(a < b && c) && d"));
+        assert_eq!(chain(nested, "if"), chain(nested, "|| e"));
+        assert_eq!(chain(nested, "(a"), chain(nested, "|| e"));
+        assert_eq!(chain("if (f(a && b)) c;", "if"), None);
+        assert_eq!(chain("return a > 3 && b < 9;", "<"), None);
     }
 
     fn kinds(text: &str) -> Vec<(Kind, String)> {

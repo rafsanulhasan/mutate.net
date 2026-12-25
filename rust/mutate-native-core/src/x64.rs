@@ -5,44 +5,14 @@ use iced_x86::{
 };
 use iced_x86::{InstructionInfoFactory, RflagsBits};
 
-/// Instructions that can be compiled from the same operators.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub enum Class {
-    Additive,
-    Multiply,
-    Divide,
-    BitAnd,
-    BitOr,
-    BitXor,
-    ShiftLeft,
-    ShiftRight,
-    /// A jump, set or move that depends on an order: `<`, `<=`, `>`, `>=`.
-    Relational,
-    /// One that depends on whether two values are equal, or one is 0.
-    Equality,
-    Negate,
-    Integer(i64),
-    /// A direct call, with its target.
-    Call(u64),
-}
+use crate::insn::{Class, Compared, Insn, Order, Patch, Raw, Use};
 
-pub struct Insn {
-    pub address: u64,
-    pub bytes: Vec<u8>,
-    pub instruction: Instruction,
-    /// An instruction can be an operator and hold a constant.
-    pub classes: Vec<Class>,
-    /// It computes an address or moves the stack pointer.
-    pub is_address: bool,
-    /// For a condition: the instruction that set the flags it reads.
-    pub compares: Option<usize>,
-}
-
-/// Bytes to write at an address.
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct Patch {
-    pub address: u64,
-    pub bytes: Vec<u8>,
+/// The instruction as iced reads it.
+fn read(insn: &Insn) -> &Instruction {
+    match &insn.raw {
+        Raw::X64(instruction) => instruction,
+        Raw::Arm64(_) => unreachable!("an instruction of another processor"),
+    }
 }
 
 pub fn decode(address: u64, bytes: &[u8]) -> Vec<Insn> {
@@ -53,7 +23,23 @@ pub fn decode(address: u64, bytes: &[u8]) -> Vec<Insn> {
         let start = (instruction.ip() - address) as usize;
         let bytes = bytes[start..start + instruction.len()].to_vec();
         let classes = if instruction.is_invalid() { Vec::new() } else { classes(&instruction) };
-        found.push(Insn { address: instruction.ip(), bytes, instruction, classes, is_address: false, compares: None });
+        let immediate = immediate(&instruction);
+        found.push(Insn {
+            address: instruction.ip(),
+            bytes,
+            classes,
+            is_address: false,
+            compares: None,
+            subtracts: instruction.mnemonic() == Mnemonic::Sub,
+            step: step(&instruction),
+            immediate,
+            uses: uses(&instruction),
+            tests_bool: instruction.mnemonic() == Mnemonic::Test
+                && instruction.op1_kind() == OpKind::Immediate8
+                && instruction.immediate8() == 1,
+            inverts: instruction.mnemonic() == Mnemonic::Xor && matches!(immediate, Some(1 | -1)),
+            raw: Raw::X64(instruction),
+        });
     }
 
     let mut infos = InstructionInfoFactory::new();
@@ -65,6 +51,40 @@ pub fn decode(address: u64, bytes: &[u8]) -> Vec<Insn> {
     }
 
     found
+}
+
+/// The constant an instruction adds or subtracts.
+fn step(instruction: &Instruction) -> Option<i64> {
+    match instruction.mnemonic() {
+        Mnemonic::Inc | Mnemonic::Dec => Some(1),
+        Mnemonic::Lea => Some(instruction.memory_displacement64() as i64),
+        _ => immediate(instruction),
+    }
+}
+
+fn uses(instruction: &Instruction) -> Use {
+    match instruction.mnemonic() {
+        Mnemonic::Cmp => Use::Compares,
+        Mnemonic::Mov | Mnemonic::Xor => Use::Loads,
+        Mnemonic::Imul => Use::Multiplies,
+        Mnemonic::And => Use::Masks,
+        _ => Use::Other,
+    }
+}
+
+pub fn order(instruction: &Instruction) -> Option<Order> {
+    use iced_x86::ConditionCode::*;
+    let condition = instruction.condition_code();
+    (condition != None)
+        .then_some(Order { is_sign: matches!(condition, s | ns), excludes_equal: matches!(condition, l | ge | b | ae | s | ns) })
+}
+
+pub fn compared(instruction: &Instruction) -> Compared {
+    match instruction.mnemonic() {
+        Mnemonic::Cmp => immediate(instruction).map_or(Compared::Value, Compared::Constant),
+        Mnemonic::Test => Compared::Zero,
+        _ => Compared::Value,
+    }
 }
 
 fn classes(instruction: &Instruction) -> Vec<Class> {
@@ -107,7 +127,7 @@ fn classes(instruction: &Instruction) -> Vec<Class> {
 }
 
 /// The constant an instruction holds, for those whose constant can be a number of the source.
-pub fn immediate(instruction: &Instruction) -> Option<i64> {
+fn immediate(instruction: &Instruction) -> Option<i64> {
     use Mnemonic::*;
     if !matches!(instruction.mnemonic(), Mov | Add | Sub | And | Or | Xor | Cmp | Imul | Push) {
         return None;
@@ -130,7 +150,7 @@ pub fn immediate(instruction: &Instruction) -> Option<i64> {
 
 /// Whether the result is used as an address soon after, or is the stack pointer.
 fn is_address(code: &[Insn], i: usize, infos: &mut InstructionInfoFactory) -> bool {
-    let instruction = &code[i].instruction;
+    let instruction = read(&code[i]);
     if instruction.op_count() == 0 || instruction.op0_kind() != OpKind::Register {
         return false;
     }
@@ -149,7 +169,7 @@ fn is_address(code: &[Insn], i: usize, infos: &mut InstructionInfoFactory) -> bo
     }
 
     for next in code[i + 1..].iter().take(8) {
-        let next = &next.instruction;
+        let next = read(next);
         if next.mnemonic() != Mnemonic::Lea && (next.memory_base() == result || next.memory_index() == result) {
             return true;
         }
@@ -179,7 +199,7 @@ fn is_address(code: &[Insn], i: usize, infos: &mut InstructionInfoFactory) -> bo
 /// The instruction before that set the flags.
 fn compares(code: &[Insn], i: usize) -> Option<usize> {
     for before in (0..i).rev().take(8) {
-        let instruction = &code[before].instruction;
+        let instruction = read(&code[before]);
         if instruction.rflags_modified() & (RflagsBits::ZF | RflagsBits::SF | RflagsBits::CF) != 0 {
             return Some(before);
         }
@@ -222,7 +242,7 @@ pub fn swap_additive(insn: &Insn) -> Option<Patch> {
         0x80 | 0x81 | 0x83 => changed(insn, at + 1, 0x28),
         0xFE | 0xFF => changed(insn, at + 1, 0x08),
         0x8D => {
-            let displacement = insn.instruction.memory_displacement64() as i64;
+            let displacement = read(insn).memory_displacement64() as i64;
             return set_displacement(insn, displacement.checked_neg()?);
         }
         0x0F => changed(insn, at + 1, 0x58 ^ 0x5C),
@@ -247,8 +267,8 @@ fn set_displacement(insn: &Insn, value: i64) -> Option<Patch> {
 /// Writes a constant, when it fits where the old one was.
 pub fn set_immediate(insn: &Insn, value: i64) -> Option<Patch> {
     // xor eax, eax for a false; mov al, 1 has the same two bytes.
-    if insn.instruction.mnemonic() == Mnemonic::Xor && immediate(&insn.instruction).is_none() {
-        let register = insn.instruction.op0_register();
+    if read(insn).mnemonic() == Mnemonic::Xor && immediate(read(insn)).is_none() {
+        let register = read(insn).op0_register();
         let number = [Register::EAX, Register::ECX, Register::EDX, Register::EBX].iter().position(|r| *r == register)?;
         return (insn.bytes.len() == 2 && value == 1).then(|| Patch { address: insn.address, bytes: vec![0xB0 + number as u8, 1] });
     }
@@ -269,7 +289,7 @@ fn set_number(insn: &Insn, offset: usize, size: usize, value: i64) -> Option<Pat
 /// A whole number multiplication as a sum; a floating-point one as a division.
 pub fn change_multiply(insn: &Insn) -> Option<(bool, Patch)> {
     let at = opcode(insn);
-    match insn.instruction.mnemonic() {
+    match read(insn).mnemonic() {
         Mnemonic::Imul => {
             // imul r, r/m is two bytes of opcode and add r, r/m one. A prefix that means nothing here fills the gap at the
             // start, so that the operand stays where it is.
@@ -291,7 +311,7 @@ fn swap_float(insn: &Insn, at: usize) -> Patch {
 /// A division as a multiplication: both leave their result in the same register.
 pub fn change_divide(insn: &Insn) -> Patch {
     let at = opcode(insn);
-    match insn.instruction.mnemonic() {
+    match read(insn).mnemonic() {
         Mnemonic::Idiv | Mnemonic::Div => changed(insn, at + 1, 0x10),
         _ => swap_float(insn, at),
     }
@@ -299,7 +319,7 @@ pub fn change_divide(insn: &Insn) -> Patch {
 
 /// `&` as `|`, `|` as `&`, `^` as `&`.
 pub fn change_bitwise(insn: &Insn) -> Option<Patch> {
-    let xor = if insn.instruction.mnemonic() == Mnemonic::Xor { 0x10 } else { 0x28 };
+    let xor = if read(insn).mnemonic() == Mnemonic::Xor { 0x10 } else { 0x28 };
     let at = opcode(insn);
     match insn.bytes[at] {
         0x80 | 0x81 | 0x83 => Some(changed(insn, at + 1, xor)),
@@ -310,7 +330,7 @@ pub fn change_bitwise(insn: &Insn) -> Option<Patch> {
 
 pub fn change_shift(insn: &Insn) -> Option<Patch> {
     let at = opcode(insn);
-    let xor = if insn.instruction.mnemonic() == Mnemonic::Sar { 0x18 } else { 0x08 };
+    let xor = if read(insn).mnemonic() == Mnemonic::Sar { 0x18 } else { 0x08 };
     matches!(insn.bytes[at], 0xC0 | 0xC1 | 0xD0..=0xD3).then(|| changed(insn, at + 1, xor))
 }
 

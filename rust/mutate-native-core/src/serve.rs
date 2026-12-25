@@ -10,8 +10,8 @@ use mutate_debug_core::harness::Harness;
 use mutate_debug_core::serve::{self, Outcome, Request};
 use serde::{Deserialize, Serialize};
 
+use crate::insn::Patch;
 use crate::process::{Ended, Launch, run};
-use crate::x64::Patch;
 
 /// A program and the changes that make its mutants.
 #[derive(Serialize, Deserialize)]

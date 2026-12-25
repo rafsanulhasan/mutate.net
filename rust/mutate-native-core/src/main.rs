@@ -6,12 +6,14 @@
 //!   mutate-native-core list-mutators
 
 mod analyze;
+mod arm64;
 mod image;
+mod insn;
 mod mutators;
 mod process;
-#[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod process_linux;
-#[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
+#[cfg(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))))]
 mod process_unsupported;
 mod serve;
 mod x64;
@@ -64,6 +66,12 @@ fn instrument(options: Options) -> Result<serde_json::Value> {
         .iter()
         .map(|path| image::Image::read(path).with_context(|| path.display().to_string()))
         .collect::<Result<Vec<_>>>()?;
+    for (path, image) in options.modules.iter().zip(&images) {
+        if insn::Processor::HERE != Some(image.processor) {
+            bail!("{} is for {}, which this machine cannot run", path.display(), image.processor.name());
+        }
+    }
+
     let files = Files::new(&normalize(&root), &options.mutate)?;
     let analysis = analyze::analyze(&images, &files, &options.exclude_mutators)?;
     let mut written = Vec::new();
