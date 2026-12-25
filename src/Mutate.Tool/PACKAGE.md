@@ -25,7 +25,7 @@ tests do not pin down, for example a boundary that is never tested (`<` vs `<=`)
 
 Code coverage only tells you which lines ran during the tests, not whether any test would fail if those lines were
 wrong. A test with no assertions gives 100% coverage and catches nothing. Mutation testing measures what coverage
-can't: whether your tests would actually **detect** a bug. The reports on C# and F# projects show both: line, branch and method
+can't: whether your tests would actually **detect** a bug. The reports show both: line, branch and method
 coverage next to the mutation score. Use mutation testing to:
 
 - find weak or missing assertions, and untested boundaries and branches;

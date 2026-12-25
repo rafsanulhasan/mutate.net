@@ -97,4 +97,5 @@ On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the 
   verifier.
 - In Kotlin, `if (open)` and the other conditions without an operator get no mutants.
 - Android projects and projects without a `java` plugin are not supported.
+- The [code coverage](code-coverage.md) in the report is of `.java` files. A project that cannot download JaCoCo has none.
 - Not tried on Windows or macOS.

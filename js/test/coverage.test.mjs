@@ -26,9 +26,9 @@ function run(source, file = 'a.js') {
 
 const cases = [
   ['an if without else', 'let a = 1;\nif (a === 1) a = 2;\na;', { lines: [], branches: ['2:0:else'], total: [3, 2, 0] }],
-  ['an else that runs', 'let a = 1;\nif (a > 1) { a = 2; }\nelse a = 3;\na;', { lines: [2], branches: ['2:0:if'], total: [4, 2, 0] }],
-  ['else if', 'let a = 3;\nif (a === 1) a = 2;\nelse if (a === 3) a = 4;\nelse a = 5;\na;', { lines: [2, 4], branches: ['3:5:else', '2:0:if'], total: [5, 4, 0] }],
-  ['if in if, without braces', 'let a = 1;\nif (a) if (a > 1) a = 2; else a = 3;\na;', { lines: [2], branches: ['2:0:else', '2:7:if'], total: [3, 4, 0] }],
+  ['an else that runs', 'let a = 1;\nif (a > 1) { a = 2; }\nelse a = 3;\na;', { lines: [], branches: ['2:0:if'], total: [4, 2, 0] }],
+  ['else if', 'let a = 3;\nif (a === 1) a = 2;\nelse if (a === 3) a = 4;\nelse a = 5;\na;', { lines: [4], branches: ['3:5:else', '2:0:if'], total: [5, 4, 0] }],
+  ['if in if, without braces', 'let a = 1;\nif (a) if (a > 1) a = 2; else a = 3;\na;', { lines: [], branches: ['2:0:else', '2:7:if'], total: [3, 4, 0] }],
   ['a conditional', 'const a = true ? 1 : 2;\na;', { lines: [], branches: ['1:10:else'], total: [2, 2, 0] }],
   ['logical operators of one expression', 'const a = 1 && 0 || 3 || 4;\na;', { lines: [], branches: ['1:10:3'], total: [2, 4, 0] }],
   ['a switch', "let a = 'x';\nswitch (a ? 'b:' : 'c') {\n  case 'b:': a = 1;\n  case 'c': a += 1; break;\n  default:\n    a = 9;\n}\na;", { lines: [6], branches: ['2:8:else', '5:2:case'], total: [6, 5, 0] }],

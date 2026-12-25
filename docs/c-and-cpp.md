@@ -67,5 +67,6 @@ On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs, next
   although a `static_assert` would notice the change.
 - CTest fixtures (`FIXTURES_SETUP`) and `DEPENDS` are ignored: every test has to work on its own.
 - The errors of MSVC are read, but that was never tried. Not tried on Windows or macOS.
+- The [code coverage](code-coverage.md) in the report needs GCC or Clang, and a second build of the project the first time.
 - Assembly files in the project are mutated too: see [assembly.md](assembly.md).
 - To test compiled C or C++ for the web, see [wasm.md](wasm.md).

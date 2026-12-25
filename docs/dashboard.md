@@ -8,7 +8,7 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 - **Source:** `src/Mutate.Dashboard` (not part of the `dotnet-mutate` package).
 - **Upload:** `dotnet mutate run --reporter dashboard` (or `PUT /api/reports/...` with any HTTP client).
 - **Pages:** a project list, a page per project with its branches and a score history chart, and a report page
-  that shows the same HTML report the tool writes (`mutate-report.html`), source included, and the [code coverage](code-coverage.md) of C# and F# projects.
+  that shows the same HTML report the tool writes (`mutate-report.html`), source included, and the [code coverage](code-coverage.md).
 - **Add projects:** [point it at a folder or a git repository](#add-projects), on GitHub, GitLab, Bitbucket or your own
   server, and it shows the reports it finds there. It can also [run the mutation tests itself](#run-mutation-tests-from-the-dashboard),
   which is off until you turn it on.
