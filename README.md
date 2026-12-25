@@ -22,7 +22,8 @@ which share one engine on tree-sitter, and hand-written [assembly](docs/assembly
 > lists, and PHP projects run on warm PHPUnit workers: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
 > Hand-written [assembly](docs/assembly.md) (GNU assembler and NASM) in CMake projects is mutated along with the C and C++.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
-> So are test programs in machine code (Rust, C, C++, Go; Linux x64, experimental), with [`--native`](docs/native.md).
+> So are test programs in machine code (Rust, C, C++, Go; Linux x64, experimental), with [`--native`](docs/native.md),
+> and C, C++ and Rust in LLVM IR while their own build compiles them (Linux and macOS, experimental), with [`--llvm`](docs/llvm.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
 
@@ -152,6 +153,13 @@ For a compiled test program in machine code (Linux x64, with debug information; 
 cd samples/Calculator/rust
 cargo test --no-run
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --native "target/debug/build/calculator/**/*-*"
+```
+
+For the LLVM IR that a cargo or clang build makes (Linux and macOS; Rust needs `rustup component add llvm-tools`; see [docs/llvm.md](docs/llvm.md)):
+
+```sh
+cd samples/Calculator/rust
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --llvm "cargo test --no-run"
 ```
 
 For Go (Go 1.24 or later):
@@ -409,6 +417,7 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
   "confirmKills": false,
   "confirmRuns": 2,
   "ilMutation": "off",
+  "bytecodeMutation": "off",
   "reporters": ["json", "html", "markdown", "stryker"],
   "thresholds": { "high": 80, "low": 60, "break": 50 },
   "format": "text",
@@ -430,7 +439,7 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
 ```
 
 `"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources, and
-`"native": ["target/debug/build/shop/**/shop-*"]` compiled programs.
+`"native": ["target/debug/build/shop/**/shop-*"]` compiled programs. `"llvm": "cargo test --no-run"` mutates the LLVM IR of that build.
 
 For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
@@ -606,12 +615,13 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | Rust | 58 | |
 | Go | 40 | |
 | Python | 79 | |
-| Java | 57 | experimental |
+| Java | 85 | experimental: 57 in source, 28 for compiled classes (`--bytecode`) |
 | C and C++ | 51 | experimental |
 | PHP | 65 | experimental |
 | Assembly | 26 | experimental |
 | WebAssembly | 26 | for compiled modules (`--wasm`) |
 | Machine code | 26 | for compiled programs (`--native`) |
+| LLVM IR | 26 | for clang and cargo builds (`--llvm`) |
 
 ### Common Mutators
 
@@ -850,6 +860,10 @@ Experimental. The four share one engine and one core set (`dotnet mutate list-mu
 | Java | `>>>` → `<<`; `BigDecimal` and `BigInteger`: `a.add(b)` ↔ `a.subtract(b)`, `a.multiply(b)` ↔ `a.divide(b)` |
 | PHP | `===` ↔ `!==`, `a ?? b` → `a` or `b`, `a . b` → `a` or `b`, `(int) x` → `x`, `trim(x)` → `x`, `foreach` over nothing, `n` → `n + 1`, `**` → `*`, remove a `throw` |
 
+For Java, `--bytecode generated` (`"bytecodeMutation": "generated"`) also mutates what is not in `.java` files, in the compiled classes: the code of
+Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. `--bytecode all` mutates every class there instead of in source. It is
+`off` by default. See [docs/java.md](docs/java.md#mutating-the-compiled-classes).
+
 ### Assembly
 
 Experimental. 26 mutators for x64 (GNU assembler and NASM) and Arm64 (GNU assembler), such as `add` ↔ `sub`, `jl` → `jge` and `jle`,
@@ -879,9 +893,10 @@ Experimental. 26 mutators for x64 (GNU assembler and NASM) and Arm64 (GNU assemb
 | `src/Mutate.Assembly` | Finds the mutants of GNU assembler and NASM files and writes them into the copy; used by `src/Mutate.Cpp` |
 | `src/Mutate.Php` | PHP language module and test runner: mutates a copy and runs PHPUnit workers that fork for each mutant |
 | `rust/mutate-tree-core` | The engine for Java, C, C++ and PHP (tree-sitter); shipped as `tree/native/<rid>/` |
-| `src/Mutate.Compiled` | Module and test runner for compiled code, for `--wasm` and `--native` |
+| `src/Mutate.Compiled` | Module and test runner for compiled code, for `--wasm`, `--native` and `--llvm` |
 | `rust/mutate-wasm-core` | The WebAssembly engine: finds mutants through the debug information, writes them into the module and runs its tests in wasmtime; shipped as `wasm/native/<rid>/` |
 | `rust/mutate-native-core` | The machine code engine: finds mutants through the debug information and runs the tests with the instructions changed in memory; shipped as `native/native/<rid>/` |
+| `rust/mutate-llvm-core` | The LLVM IR engine: stands in for clang and rustc during the project's build, puts the mutants into the IR and runs the tests; shipped as `llvm/native/<rid>/` |
 | `rust/mutate-debug-core` | What both engines share: reads the debug information and the operators of the source |
 | `src/Mutate.FSharp` | F# language module: reads the project's fsc command line from MSBuild, finds mutants with FSharp.Compiler.Service, places schemata and compiles them with fsc; tests run on `Mutate.Mtp` |
 | `src/Mutate.Cli` | Commands and config shared by both front ends |
@@ -922,16 +937,25 @@ and are listed apart.
 | Calculator, Rust | 6.6 s<br>14 s CPU<br>0.33 GB peak<br>379 mutants: 367 killed, 11 survived, 1 not covered<br>apart: 2 timeouts, 15 hit limits, 5 compile errors | cargo-mutants 27.1.0: 2 min 37 s<br>554 s CPU<br>10.58 GB peak<br>370 mutants: 358 killed, 12 survived, 0 not covered<br>apart: 16 timeouts, 4 compile errors | **23.9×** |
 | Calculator, Go | 1.1 s<br>2 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 29.2 s<br>102 s CPU<br>5.66 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered | **26.2×** |
 | Calculator, Python | 9.9 s<br>24 s CPU<br>0.26 GB peak<br>793 mutants: 753 killed, 30 survived, 10 not covered<br>apart: 1 timeout, 12 hit limits | mutmut 3.10.0: 53.8 s<br>184 s CPU<br>1.91 GB peak<br>746 mutants: 708 killed, 38 survived, 0 not covered<br>apart: 9 timeouts | **5.4×** |
+| Calculator, Java | 11.3 s<br>32 s CPU<br>0.53 GB peak<br>302 mutants: 293 killed, 9 survived, 0 not covered<br>apart: 3 timeouts, 8 hit limits, 1 compile error | PIT 1.24.0: 20.5 s<br>68 s CPU<br>3.78 GB peak<br>264 mutants: 256 killed, 8 survived, 0 not covered<br>apart: 4 timeouts | **1.8×** |
+| Calculator, C | 2.1 s<br>4 s CPU<br>0.16 GB peak<br>445 mutants: 409 killed, 31 survived, 5 not covered<br>apart: 12 hit limits, 2 compile errors | Mull 0.40.0: 1.1 s<br>2 s CPU<br>0.58 GB peak<br>210 mutants: 192 killed, 18 survived, 0 not covered<br>apart: 4 timeouts | **0.5×** |
+| Calculator, C++ | 20.4 s<br>51 s CPU<br>1.35 GB peak<br>374 mutants: 348 killed, 26 survived, 0 not covered<br>apart: 2 timeouts, 9 hit limits, 2 compile errors | Mull 0.40.0: 14.6 s<br>47 s CPU<br>1.53 GB peak<br>157 mutants: 138 killed, 19 survived, 0 not covered<br>apart: 8 timeouts | **0.7×** |
+| Calculator, PHP | 9.4 s<br>18 s CPU<br>0.31 GB peak<br>388 mutants: 372 killed, 16 survived, 0 not covered<br>apart: 1 timeout, 11 hit limits | Infection 0.35.16: 18.0 s<br>67 s CPU<br>0.24 GB peak<br>503 mutants: 478 killed, 25 survived, 0 not covered<br>apart: 6 timeouts | **1.9×** |
 | Bank, C# `Bank.Application` | 2 min 32 s<br>325 s CPU<br>3.54 GB peak<br>3,457 mutants: 2,984 killed, 416 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 17 min 38 s<br>492 s CPU<br>2.26 GB peak<br>2,550 mutants: 1,928 killed, 571 survived, 51 not covered<br>apart: 42 compile errors | **7.0×** |
 | Bank, F# `Bank.Application` | 2 min 37 s<br>383 s CPU<br>3.34 GB peak<br>2,939 mutants: 2,406 killed, 483 survived, 50 not covered |  |  |
 | Bank, Rust | 77.1 s<br>75 s CPU<br>0.60 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 18 min 48 s<br>3,520 s CPU<br>1.57 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **14.6×** |
 | Bank, Go | 65.1 s<br>67 s CPU<br>0.42 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2: did not finish |  |
 | Bank, Python | 4 min 39 s<br>651 s CPU<br>0.86 GB peak<br>9,176 mutants: 7,786 killed, 1,197 survived, 193 not covered | mutmut 3.10.0: 5 min 39 s<br>604 s CPU<br>0.62 GB peak<br>8,247 mutants: 7,045 killed, 1,118 survived, 84 not covered | **1.2×** |
+| Bank, Java | 77.3 s<br>75 s CPU<br>1.15 GB peak<br>2,338 mutants: 1,937 killed, 289 survived, 112 not covered<br>apart: 12 hit limits, 3 compile errors | PIT 1.24.0: 2 min 42 s<br>491 s CPU<br>1.29 GB peak<br>1,975 mutants: 1,671 killed, 216 survived, 88 not covered | **2.1×** |
+| Bank, C | 54.4 s<br>46 s CPU<br>0.64 GB peak<br>3,432 mutants: 2,678 killed, 561 survived, 193 not covered<br>apart: 42 hit limits | Mull 0.40.0: 13 min 39 s<br>142 s CPU<br>0.65 GB peak<br>1,731 mutants: 1,386 killed, 345 survived, 0 not covered<br>apart: 8 timeouts | **15.1×** |
+| Bank, C++ | 4 min 6 s<br>499 s CPU<br>1.52 GB peak<br>2,491 mutants: 1,988 killed, 380 survived, 123 not covered<br>apart: 20 hit limits, 28 compile errors | Mull 0.40.0: 8 min 21 s<br>657 s CPU<br>1.49 GB peak<br>673 mutants: 551 killed, 122 survived, 0 not covered<br>apart: 16 timeouts | **2.0×** |
+| Bank, PHP | 1 min 54 s<br>350 s CPU<br>0.67 GB peak<br>3,292 mutants: 2,575 killed, 598 survived, 119 not covered<br>apart: 19 hit limits | Infection 0.35.16: 4 min 3 s<br>422 s CPU<br>0.50 GB peak<br>3,833 mutants: 3,102 killed, 731 survived, 0 not covered<br>apart: 3 timeouts | **2.1×** |
 | Bank, React module | 4 min 18 s<br>776 s CPU<br>1.43 GB peak<br>448 mutants: 386 killed, 57 survived, 5 not covered | StrykerJS 10.2.0: 3 min 16 s<br>580 s CPU<br>1.25 GB peak<br>368 mutants: 326 killed, 38 survived, 4 not covered<br>apart: 2 runtime errors | **0.8×** |
 | Bank, Angular module | 43.8 s<br>144 s CPU<br>6.18 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
 
 The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
-language. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on both C# samples
+language. Java, C, C++ and PHP are new and experimental, and were measured in another container of the same size. Mull is faster than mutate.net
+on the C and C++ Calculator, with fewer than half as many mutants. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on both C# samples
 with about 40% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
 
 Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 149 of 334, and the score goes from
@@ -1174,7 +1198,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and faster .NET runs; opt-in mutants in Java bytecode, LLVM IR and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
+  and faster .NET runs; opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of

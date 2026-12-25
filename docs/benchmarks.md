@@ -1,8 +1,8 @@
 # Benchmarks
 
 How long mutate.net takes, what it allocates and how much CPU and memory it uses, for C#, for
-JavaScript/TypeScript (with the Babel engine and with the Rust engine), for Rust, for Python and for Go, next to
-each language's own mutation tool (Stryker.NET, StrykerJS, cargo-mutants, mutmut, Gremlins) on the same projects.
+JavaScript/TypeScript (with the Babel engine and with the Rust engine), for Rust, Python, Go, Java, C, C++ and PHP, next to
+each language's own mutation tool (Stryker.NET, StrykerJS, cargo-mutants, mutmut, Gremlins, PIT, Mull, Infection) on the same projects.
 The README has the summary; this page has every number.
 
 ## Test machine
@@ -102,6 +102,11 @@ mutate.net's runs took 1.1 to 1.4 times as long, StrykerJS 1.3 to 1.4, cargo-mut
 Gremlins 0.8 times. mutate.net's code of that day was slower here too when it ran again (the C# Calculator with its unit
 tests: 25 to 28 s, today's code 27 to 28 s, before 21 s). The verdicts are the same but for a few endless mutants.
 
+**Java, C, C++ and PHP were measured later that day in another container** of the same size (4 vCPUs, 15 GB, Ubuntu 24.04), with the code that
+added them: OpenJDK 21 with Maven 3.9, GCC 13.3, PHP 8.3 with PHPUnit 11.5, against PIT 1.24.0 (with pitest-junit5-plugin 1.2.3), Mull 0.40.0
+on clang 18 and Infection 0.35.16 with pcov. So compare their times with their own tool's, not with other languages. Those three tools were
+told to use all 4 cores; mutate.net chose for itself. The Java code was compiled before the run for both tools; the C and C++ tools each built theirs from nothing.
+
 **Mutants is killed + survived + no coverage, and the score is killed ÷ mutants.** Timeouts, hit limits, compile errors and
 runtime errors are not mutants, so they have columns of their own; n/a means that the tool does not report it. The other tools
 report an endless loop as a timeout.
@@ -122,6 +127,14 @@ report an endless loop as a timeout.
 | Go | Gremlins 0.9.2 | 3 | 218 | 209 | 9 | 0 | 95.9% | 0 | n/a | 0 | n/a | 29.2 s | 102 s | 5.66 GB |  |
 | Python | **mutate.net** | 3 | 793 | 753 | 30 | 10 | 95.0% | 1 | 12 | 0 | 0 | **9.9 s** | 24 s | 0.26 GB | **5.4×** |
 | Python | mutmut 3.10.0 | 1 | 746 | 708 | 38 | 0 | 94.9% | 9 | n/a | n/a | n/a | 53.8 s | 184 s | 1.91 GB |  |
+| Java | **mutate.net** | 3 | 302 | 293 | 9 | 0 | 97.0% | 3 | 8 | 1 | 0 | **11.3 s** | 32 s | 0.53 GB | **1.8×** |
+| Java | PIT 1.24.0 | 1 | 264 | 256 | 8 | 0 | 97.0% | 4 | n/a | 0 | 0 | 20.5 s | 68 s | 3.78 GB |  |
+| C | **mutate.net** | 3 | 445 | 409 | 31 | 5 | 91.9% | 0 | 12 | 2 | 0 | **2.1 s** | 4 s | 0.16 GB | **0.5×** |
+| C | Mull 0.40.0 | 1 | 210 | 192 | 18 | 0 | 91.4% | 4 | n/a | n/a | n/a | 1.1 s | 2 s | 0.58 GB |  |
+| C++ | **mutate.net** | 3 | 374 | 348 | 26 | 0 | 93.0% | 2 | 9 | 2 | 0 | **20.4 s** | 51 s | 1.35 GB | **0.7×** |
+| C++ | Mull 0.40.0 | 1 | 157 | 138 | 19 | 0 | 87.9% | 8 | n/a | n/a | n/a | 14.6 s | 47 s | 1.53 GB |  |
+| PHP | **mutate.net** | 3 | 388 | 372 | 16 | 0 | 95.9% | 1 | 11 | 0 | 0 | **9.4 s** | 18 s | 0.31 GB | **1.9×** |
+| PHP | Infection 0.35.16 | 1 | 503 | 478 | 25 | 0 | 95.0% | 6 | n/a | 0 | n/a | 18.0 s | 67 s | 0.24 GB |  |
 
 ### Bank, with unit and integration tests
 
@@ -144,6 +157,14 @@ Bank are three runs.
 | Go | Gremlins 0.9.2 | 1 | | | | | | | | | | stopped after 90 s, out of memory | 326 s | 13.36 GB |  |
 | Python | **mutate.net** | 1 | 9,176 | 7,786 | 1,197 | 193 | 84.9% | 0 | 0 | 0 | 0 | **4 min 39 s** | 651 s | 0.86 GB | **1.2×** |
 | Python | mutmut 3.10.0 | 1 | 8,247 | 7,045 | 1,118 | 84 | 85.4% | 0 | n/a | n/a | n/a | 5 min 39 s | 604 s | 0.62 GB |  |
+| Java | **mutate.net** | 1 | 2,338 | 1,937 | 289 | 112 | 82.8% | 0 | 12 | 3 | 0 | **77.3 s** | 75 s | 1.15 GB | **2.1×** |
+| Java | PIT 1.24.0 | 1 | 1,975 | 1,671 | 216 | 88 | 84.6% | 0 | n/a | 0 | 0 | 2 min 42 s | 491 s | 1.29 GB |  |
+| C | **mutate.net** | 1 | 3,432 | 2,678 | 561 | 193 | 78.0% | 0 | 42 | 0 | 0 | **54.4 s** | 46 s | 0.64 GB | **15.1×** |
+| C | Mull 0.40.0 | 1 | 1,731 | 1,386 | 345 | 0 | 80.1% | 8 | n/a | n/a | n/a | 13 min 39 s | 142 s | 0.65 GB |  |
+| C++ | **mutate.net** | 1 | 2,491 | 1,988 | 380 | 123 | 79.8% | 0 | 20 | 28 | 0 | **4 min 6 s** | 499 s | 1.52 GB | **2.0×** |
+| C++ | Mull 0.40.0 | 1 | 673 | 551 | 122 | 0 | 81.9% | 16 | n/a | n/a | n/a | 8 min 21 s | 657 s | 1.49 GB |  |
+| PHP | **mutate.net** | 1 | 3,292 | 2,575 | 598 | 119 | 78.2% | 0 | 19 | 0 | 0 | **1 min 54 s** | 350 s | 0.67 GB | **2.1×** |
+| PHP | Infection 0.35.16 | 1 | 3,833 | 3,102 | 731 | 0 | 80.9% | 3 | n/a | 0 | n/a | 4 min 3 s | 422 s | 0.50 GB |  |
 | React module, Vitest | **mutate.net** | 1 | 448 | 386 | 57 | 5 | 86.2% | 0 | 0 | 0 | 0 | **4 min 18 s** | 776 s | 1.43 GB | **0.8×** |
 | React module, Vitest | StrykerJS 10.2.0 | 1 | 368 | 326 | 38 | 4 | 88.6% | 0 | n/a | n/a | 2 | 3 min 16 s | 580 s | 1.25 GB |  |
 | Angular module, Karma | **mutate.net** | 1 | 266 | 262 | 2 | 2 | 98.5% | 0 | 2 | 0 | 0 | **43.8 s** | 144 s | 6.18 GB |  |
@@ -154,6 +175,14 @@ Bank are three runs.
   not tried again, so that row is from then. On the Calculator one of its three runs also ran out of memory: 75.6 s, the others
   28.2 and 29.2 s.
 - **cargo-mutants has no coverage pass,** so mutants that no test reaches count as survived there.
+- **Mull is faster on the C and C++ Calculator,** with fewer than half as many mutants. It mutates LLVM's intermediate code and builds
+  once. Most of mutate.net's time on the C++ Calculator, 13 of 20 s, goes to compiling.
+- **On the Bank in C mutate.net is 15.1× as fast.** Mull runs a whole test program for each mutant, and there the integration tests wait
+  for a simulated database. mutate.net runs only the tests that reach the mutant.
+- **The Bank in C++ takes mutate.net 4 min 6 s against 8 min 21 s with Mull.** Half of mutate.net's time is compiling, twice, because 28 mutants did not
+  compile the first time.
+- PIT and Mull make fewer mutants, each with its default mutators; Infection makes more than mutate.net on both samples. The PHP errors that Infection
+  reports are counted as kills here.
 - The C# Calculator was tested by Stryker.NET at its default mutation level, which makes fewer mutants.
 
 **Processes are added when tests wait.** Outside .NET, mutate.net starts with half as many processes as there are cores, 2 here. It then
@@ -234,6 +263,10 @@ runs. The rows with FsCheck start from unit and integration tests and add the pr
 | Calculator, Rust | 327 | 10 | 42 | 86.3% | 367 | 11 | 1 | **96.8%** | 0 of 10 | 39 of 42 |
 | Calculator, Go | 195 | 9 | 19 | 87.4% | 214 | 9 | 0 | **96.0%** | 1 of 9 | 18 of 19 |
 | Calculator, Python | 660 | 51 | 83 | 83.1% | 753 | 30 | 10 | **95.0%** | 23 of 51 | 71 of 83 |
+| Calculator, Java | 258 | 11 | 30 | 86.3% | 293 | 9 | 0 | **97.0%** | 3 of 11 | 29 of 30 |
+| Calculator, C | 353 | 26 | 64 | 79.7% | 409 | 31 | 5 | **91.9%** | 1 of 26 | 52 of 64 |
+| Calculator, C++ | 310 | 26 | 35 | 83.6% | 348 | 26 | 0 | **93.0%** | 1 of 26 | 34 of 35 |
+| Calculator, PHP | 334 | 16 | 37 | 86.3% | 372 | 16 | 0 | **95.9%** | 2 of 16 | 35 of 37 |
 | Calculator, F#, integration then FsCheck | 464 | 18 | 0 | 96.3% | 468 | 14 | 0 | **97.1%** | 4 of 18 | 0 of 0 |
 | Bank, C# `Bank.Application` | 1,132 | 334 | 1,985 | 32.8% | 2,984 | 416 | 57 | **86.3%** | 149 of 334 | 1,697 of 1,985 |
 | Bank, C# `Bank.Domain` | 478 | 127 | 78 | 70.0% | 512 | 141 | 30 | **75.0%** | 10 of 127 | 24 of 78 |
@@ -242,6 +275,10 @@ runs. The rows with FsCheck start from unit and integration tests and add the pr
 | Bank, Rust | 1,098 | 291 | 814 | 49.8% | 1,758 | 358 | 88 | **79.8%** | 64 of 291 | 595 of 814 |
 | Bank, Go | 744 | 195 | 739 | 44.3% | 1,342 | 298 | 38 | **80.0%** | 43 of 195 | 555 of 739 |
 | Bank, Python | 3,082 | 919 | 5,175 | 33.6% | 7,786 | 1,197 | 193 | **84.9%** | 350 of 919 | 4,354 of 5,175 |
+| Bank, Java | 1,004 | 208 | 1,126 | 42.9% | 1,937 | 289 | 112 | **82.8%** | 54 of 208 | 879 of 1,126 |
+| Bank, C | 1,468 | 327 | 1,660 | 42.5% | 2,678 | 561 | 193 | **78.0%** | 93 of 327 | 1,117 of 1,660 |
+| Bank, C++ | 1,158 | 265 | 1,068 | 46.5% | 1,988 | 380 | 123 | **79.8%** | 68 of 265 | 762 of 1,068 |
+| Bank, PHP | 1,455 | 399 | 1,438 | 44.2% | 2,575 | 598 | 119 | **78.2%** | 83 of 399 | 1,037 of 1,438 |
 | Bank, React module | 179 | 13 | 256 | 40.0% | 386 | 57 | 5 | **86.2%** | 1 of 13 | 206 of 256 |
 | Bank, Angular module | 202 | 0 | 64 | 75.9% | 262 | 2 | 2 | **98.5%** | 0 of 0 | 60 of 64 |
 | Bank, F# `Bank.Application`, integration then FsCheck | 2,406 | 483 | 50 | 81.9% | 2,475 | 426 | 38 | **84.2%** | 60 of 483 | 10 of 50 |
@@ -261,16 +298,21 @@ The ports have the same modules, rules and tests, so the difference is what each
 | Rust | 379 | 68% | 2,204 | 52% |
 | Go | 223 | 40% | 1,678 | 40% |
 | Python | 793 | 142% | 9,176 | 218% |
+| Java | 302 | 54% | 2,338 | 56% |
+| C | 445 | 80% | 3,432 | 82% |
+| C++ | 374 | 67% | 2,491 | 59% |
+| PHP | 388 | 69% | 3,292 | 78% |
 
 - **The changes that every language has come out alike.** Mutants of the Bank by kind, with the same rules in each port:
 
-  | Kind | C# | F# | Rust | Go | Python |
-  | --- | ---: | ---: | ---: | ---: | ---: |
-  | Comparisons (`rel`, `eq`) | 733 | 687 | 874 | 926 | 739 |
-  | Arithmetic (`arith`) | 208 | 302 | 366 | 212 | 194 |
-  | Logic (`logic`) | 147 | 105 | 114 | 137 | 108 |
+  | Kind | C# | F# | Rust | Go | Python | Java | C | C++ | PHP |
+  | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+  | Comparisons (`rel`, `eq`) | 733 | 687 | 874 | 926 | 739 | 771 | 1,245 | 921 | 864 |
+  | Arithmetic (`arith`) | 208 | 302 | 366 | 212 | 194 | 85 | 396 | 237 | 233 |
+  | Logic (`logic`) | 147 | 105 | 114 | 137 | 108 | 131 | 145 | 138 | 123 |
 
-  77 of Go's comparisons are `nil` checks on errors.
+  77 of Go's comparisons are `nil` checks on errors. C has the most comparisons because it checks status codes and null pointers by hand.
+  Java's Bank calculates with `BigDecimal` methods, so it has little arithmetic to change.
 - **Python has twice as many** because it has mutators the others do not: every argument of a call is replaced by `None` or
   removed (4,496 mutants), and so is every assigned value. mutmut makes the same kinds.
 - **Rust and Go have fewer** because they have no mutators for strings and for removing single statements or conditions. Rust
@@ -298,7 +340,8 @@ The ports have the same modules, rules and tests, so the difference is what each
 
 Reproduce with `python3 bench/run_sample_benchmarks.py --results results.jsonl --runs 3`, then
 `python3 bench/summarize_results.py results.jsonl --markdown`. Every run is in
-[2026-12-24-samples.jsonl](../bench/results/2026-12-24-samples.jsonl). Those of the day before are in
+[2026-12-24-samples.jsonl](../bench/results/2026-12-24-samples.jsonl), and those of Java, C, C++ and PHP in
+[2026-12-24-java-c-cpp-php.jsonl](../bench/results/2026-12-24-java-c-cpp-php.jsonl). Those of the day before are in
 [2026-12-23-samples.jsonl](../bench/results/2026-12-23-samples.jsonl), with processes added in
 [2026-12-23-samples-idle.jsonl](../bench/results/2026-12-23-samples-idle.jsonl), and with a fixed `--concurrency` or each kind
 of .NET test in [2026-12-23-samples-extra.jsonl](../bench/results/2026-12-23-samples-extra.jsonl).

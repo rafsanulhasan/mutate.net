@@ -23,11 +23,14 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
     /// <summary>The engine and JDK this module runs.</summary>
     public JavaEngine Engine => engine;
 
+    /// <summary>Which code is mutated in the compiled classes.</summary>
+    public BytecodeMutationMode Bytecode { get; init; } = BytecodeMutationMode.Off;
+
     /// <summary>What <see cref="JavaTestRunner"/> needs from the last build.</summary>
     public JavaTestSetup? Tests { get; private set; }
 
     /// <inheritdoc />
-    public IReadOnlyList<MutatorDescriptor> Mutators => _mutators ??= engine.Core.Mutators("java");
+    public IReadOnlyList<MutatorDescriptor> Mutators => _mutators ??= [.. engine.Core.Mutators("java"), .. JavaBytecode.Mutators];
 
     /// <summary>True when <paramref name="projectPath"/> names a pom.xml, build.gradle or build.gradle.kts.</summary>
     public static bool IsProject(string projectPath) => ProjectFileNames.Contains(Path.GetFileName(projectPath), StringComparer.OrdinalIgnoreCase);
@@ -57,11 +60,17 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             }
 
             IReadOnlyList<string> platform;
+            IReadOnlyList<string> library = [];
             string harness = Path.Combine(work, "harness");
             using (timings.Measure("prepare"))
             {
                 platform = await tool.PlatformAsync(manifest, project, work, cancellationToken).ConfigureAwait(false);
-                await TreeResources.WriteAsync(typeof(JavaLanguageModule).Assembly, ["Switch.java", "MutateCompiler.java", "MutateRunner.java"], harness, cancellationToken).ConfigureAwait(false);
+                if (Bytecode != BytecodeMutationMode.Off)
+                {
+                    library = await tool.ResolveAsync(manifest, "bytecode", [JavaBytecode.Library], work, cancellationToken).ConfigureAwait(false);
+                }
+
+                await TreeResources.WriteAsync(typeof(JavaLanguageModule).Assembly, ["Switch.java", "Bytecode.java", "MutateBytecode.java", "MutateCompiler.java", "MutateRunner.java"], harness, cancellationToken).ConfigureAwait(false);
                 compiler = TestWorker.Start(engine.JavaPath, ["-XX:+UseSerialGC", "-Duser.language=en", Path.Combine(harness, "MutateCompiler.java")], root, new Dictionary<string, string?>());
             }
 
@@ -81,14 +90,15 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             }
 
             string[] roots = [.. project.Sources.Where(Directory.Exists).Select(s => Path.GetRelativePath(root, s).Replace('\\', '/'))];
-            if (roots.Length == 0)
+            if (roots.Length == 0 && (Bytecode == BytecodeMutationMode.Off || !JavaBytecode.OtherSources(project).Any()))
             {
                 return TreeBuild.Failed(Language, manifest, timings, [$"{string.Join(", ", project.Sources)} does not exist: there is no code to mutate."]);
             }
 
+            var what = new TreeInstrumentation(Language, root, sources, roots, request.Filter);
             TreeOutput output = await TreeBuild.RunAsync(
-                engine.Core,
-                new TreeInstrumentation(Language, root, sources, roots, request.Filter),
+                (skip, token) => roots.Length == 0 || Bytecode == BytecodeMutationMode.All ? Task.FromResult(new TreeOutput([], [], [], new Dictionary<string, IReadOnlyList<PlacedMutant>>())) : engine.Core.InstrumentAsync(what, skip, token),
+                sources,
                 (placed, token) => CompileAsync(
                     compiler,
                     sources,
@@ -97,6 +107,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
                     [
                         .. Options(version, target, [.. project.Classes, .. project.CompileClasspath], work),
                         Path.Combine(harness, "Switch.java"),
+                        .. Bytecode == BytecodeMutationMode.Off ? (string[])[] : [Path.Combine(harness, "Bytecode.java")],
                         .. placed.Placed.Keys.Select(f => Path.Combine(sources, f)),
                     ],
                     token),
@@ -105,6 +116,17 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             if (output.Errors.Count > 0)
             {
                 return TreeBuild.Failed(Language, manifest, timings, output.Errors);
+            }
+
+            if (Bytecode != BytecodeMutationMode.Off)
+            {
+                using (timings.Measure("bytecode"))
+                {
+                    int first = output.Mutants.Select(m => m.Id).DefaultIfEmpty(0).Max() + 1;
+                    (IReadOnlyList<Mutant> mutants, IReadOnlyList<string> warnings) = await new JavaBytecode(engine, Bytecode)
+                        .PlaceAsync(root, project, library, harness, classes, first, request.Filter, cancellationToken).ConfigureAwait(false);
+                    output = output with { Mutants = [.. output.Mutants, .. mutants], Warnings = [.. output.Warnings, .. warnings] };
+                }
             }
 
             string runner = Path.Combine(harness, "classes");
@@ -116,7 +138,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
                 return TreeBuild.Failed(Language, manifest, timings, ["mutate.net's test runner does not compile against the project's JUnit:", .. compiled.Errors.Select(e => e.ToString())]);
             }
 
-            Tests = new JavaTestSetup(root, classpath, project.TestClasses, project.TestSources, project.TestClassPattern, output.Mutants.Count, target.Preview);
+            Tests = new JavaTestSetup(root, classpath, project.TestClasses, project.TestSources, project.TestClassPattern, output.Mutants.Select(m => m.Id).DefaultIfEmpty(0).Max(), target.Preview);
             return new MutationBuildResult
             {
                 ProjectName = project.Name,

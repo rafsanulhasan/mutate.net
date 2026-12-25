@@ -31,6 +31,7 @@ cpp|-|Languages/C and C++|CTest and GoogleTest (experimental)|CMake projects, te
 php|-|Languages/PHP|PHPUnit (experimental)|Composer projects, tested with PHPUnit 9 or later. Needs PHP 8.1 or later.
 wasm|-|Languages/WebAssembly|Compiled modules (.wasm)|Mutates WebAssembly built from Rust, C or C++, and runs its tests. Needs nothing else.
 native|-|Languages/Machine code|Programs (Linux x64)|Mutates compiled Rust, C, C++ or Go test programs without building them again. Works on Linux x64 only for now.
+llvm|-|Languages/LLVM IR|clang and cargo builds (Linux, macOS)|Mutates C, C++ and Rust while their own build compiles them. Works on Linux and macOS only for now.
 reporter-html|-|Reporters|HTML|The report to open in a browser.
 reporter-markdown|-|Reporters|Markdown|A summary for a pull request or a wiki.
 reporter-pdf|-|Reporters|PDF|A report to send or print.

@@ -12,7 +12,9 @@ Every project is copied first; a unit suite is a copy without the integration te
 
 Needs a Release build of src/Mutate.Tool (or MUTATE_TOOL, the path of an installed dotnet-mutate) after npm ci in js, npm ci in the TypeScript samples, and on PATH: dotnet with
 dotnet-stryker and mutato, cargo with cargo-mutants, go with gremlins, and python with pytest and mutmut (or MUTATE_PYTHON). The
-@stryker-mutator packages are installed into the copies.
+@stryker-mutator packages are installed into the copies. Java needs mvn and a JDK, PHP needs composer, pcov (for Infection only) and
+MUTATE_BENCH_INFECTION (the infection program), C and C++ need cmake, ninja, clang 18 and MUTATE_BENCH_MULL (the folder with Mull's bin and
+lib, for LLVM 18).
 """
 import argparse
 import collections
@@ -24,13 +26,17 @@ import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAMPLES = f"{REPO}/samples"
 TOOL = os.environ.get("MUTATE_TOOL", f"{REPO}/src/Mutate.Tool/bin/Release/net11.0/dotnet-mutate")
 WORK = os.environ.get("MUTATE_BENCH_WORK", os.path.expanduser("~/mutate-bench"))
 PYTHON = os.environ.get("MUTATE_PYTHON", sys.executable)
-BUILD_OUTPUT = shutil.ignore_patterns("bin", "obj", "target", "dist", ".mutate", ".angular", "mutants", "__pycache__", "*_cache", "StrykerOutput")
+BUILD_OUTPUT = shutil.ignore_patterns("bin", "obj", "target", "dist", ".mutate", ".angular", "mutants", "__pycache__", "*_cache", "StrykerOutput", "build", "vendor")
+INFECTION = os.environ.get("MUTATE_BENCH_INFECTION", "infection")
+MULL = os.environ.get("MUTATE_BENCH_MULL", "/usr")
+GOOGLETEST = f"{WORK}/googletest"
 
 # Keeps the assemblies that mutate.net and Mutato compiled ahead of time in the run before, as a user's second run finds them.
 WARM = bool(os.environ.get("MUTATE_BENCH_WARM"))
@@ -117,6 +123,88 @@ def mutmut_counts(output, _directory):
     icons = {"\U0001f389": "killed", "\U0001fae5": "noCoverage", "\u23f0": "timeout", "\U0001f641": "survived", "\U0001f914": "suspicious"}
     line = [text for text in re.split(r"[\r\n]", output) if "\U0001f389" in text][-1]
     return {name: int(m[1]) for icon, name in icons.items() if (m := re.search(rf"{icon} (\d+)", line))}
+
+
+def pit_counts(_output, directory):
+    found = collections.Counter(m.get("status") for m in xml.etree.ElementTree.parse(f"{directory}/target/pit-reports/mutations.xml").getroot())
+    names = dict(KILLED="killed", SURVIVED="survived", NO_COVERAGE="noCoverage", TIMED_OUT="timeout", NON_VIABLE="compileError")
+    return {names.get(status, "runtimeError"): sum(c for s, c in found.items() if names.get(s, "runtimeError") == names.get(status, "runtimeError")) for status in found}
+
+
+def infection_counts(_output, directory):
+    """A mutant that ends in a PHP error is a kill in mutate.net, so it is one here too."""
+    stats = json.load(open(f"{directory}/infection.json", encoding="utf-8"))["stats"]
+    return dict(killed=stats["killedCount"] + stats["errorCount"], survived=stats["escapedCount"], noCoverage=stats["notCoveredCount"],
+                timeout=stats["timeOutCount"], compileError=stats["syntaxErrorCount"], ignored=stats["ignoredCount"] + stats["skippedCount"])
+
+
+def mull_counts(_output, directory):
+    """Mull runs one test program at a time; a mutant is killed when one of them kills it."""
+    best = {}
+    order = ["NoCoverage", "Survived", "Timeout", "Killed"]
+    for report in glob.glob(f"{directory}/mull-*.json"):
+        for name, file in json.load(open(report, encoding="utf-8"))["files"].items():
+            for m in file["mutants"]:
+                key = name, m["mutatorName"], json.dumps(m["location"], sort_keys=True)
+                best[key] = max(best.get(key, "NoCoverage"), m["status"], key=order.index)
+    names = dict(NoCoverage="noCoverage", Survived="survived", Timeout="timeout", Killed="killed")
+    return {names[status]: count for status, count in collections.Counter(best.values()).items()}
+
+
+def with_pit(directory):
+    text = open(f"{directory}/pom.xml", encoding="utf-8").read()
+    if "pitest" not in text:
+        plugin = f"""<plugin><groupId>org.pitest</groupId><artifactId>pitest-maven</artifactId><version>1.24.0</version>
+          <configuration><threads>{os.cpu_count()}</threads><timestampedReports>false</timestampedReports>
+            <outputFormats><param>XML</param></outputFormats></configuration>
+          <dependencies><dependency><groupId>org.pitest</groupId><artifactId>pitest-junit5-plugin</artifactId><version>1.2.3</version></dependency></dependencies>
+        </plugin>
+        </plugins>"""
+        open(f"{directory}/pom.xml", "w", encoding="utf-8").write(text.replace("</plugins>", plugin))
+    return directory
+
+
+def compiled(directory):
+    subprocess.run(["mvn", "-q", "test-compile"], cwd=directory, check=True, capture_output=True)
+    return directory
+
+
+def with_vendor(directory):
+    if not os.path.exists(f"{directory}/vendor"):
+        subprocess.run(["composer", "install", "--quiet", "--no-interaction"], cwd=directory, check=True, capture_output=True)
+    return directory
+
+
+def with_infection(directory):
+    json.dump({"source": {"directories": ["src"]}, "logs": {"json": "infection.json"}, "mutators": {"@default": True}, "tmpDir": "infection-tmp"},
+              open(f"{directory}/infection.json5", "w", encoding="utf-8"))
+    return directory
+
+
+def with_mull(directory):
+    """Mull 0.40 with its default mutators, on a Debug build with clang."""
+    if not os.path.exists(f"{directory}/mull.yml"):
+        open(f"{directory}/mull.yml", "w", encoding="utf-8").write("excludePaths:\n  - .*/tests/.*\n  - .*/googletest/.*\n  - /usr/.*\n")
+        flags = f"-g -grecord-command-line -fprofile-instr-generate -fcoverage-mapping -fpass-plugin={MULL}/lib/mull-ir-frontend-18"
+        open(f"{directory}/mull.sh", "w", encoding="utf-8").write(f"""set -e
+export MULL_CONFIG=$PWD/mull.yml
+rm -rf build mull-*.json
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \\
+  -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST={GOOGLETEST} -DCMAKE_C_FLAGS="{flags}" -DCMAKE_CXX_FLAGS="{flags}"
+cmake --build build
+for tests in unit integration; do
+  {MULL}/bin/mull-runner-18 --workers $(nproc) --allow-surviving --reporters Elements --report-dir . --report-name mull-$tests build/tests/${{tests}}_tests
+done
+""")
+    return directory
+
+
+def googletest():
+    if not os.path.exists(GOOGLETEST):
+        version = re.search(r"GIT_TAG\s+(\S+)|/(v[\d.]+)\.(?:zip|tar)", open(f"{SAMPLES}/Calculator/cpp/tests/CMakeLists.txt", encoding="utf-8").read())
+        subprocess.run(["git", "-c", "advice.detachedHead=false", "clone", "-q", "--depth", "1", "--branch", version[1] or version[2],
+                        "https://github.com/google/googletest", GOOGLETEST], check=True)
+    return GOOGLETEST
 
 
 def scenarios(runs):
@@ -213,6 +301,22 @@ def scenarios(runs):
         add(f"go-{lower}-all-gremlins", lambda s=sample: copy(s, "go", "all", "gremlins"), ["gremlins", "unleash"], gremlins_counts)
         add(f"python-{lower}-all-mutmut", lambda s=sample: with_mutmut(copy(s, "python", "all", "mutmut"), s.lower()),
             ["bash", "-c", f"rm -rf mutants && {PYTHON} -m mutmut run"], mutmut_counts)
+
+        # These keep their integration tests apart by a tag, a label or a namespace instead of a file name.
+        for language in "java", "php", "c", "cpp":
+            only_unit = f"{sample}.Tests.Unit" if language == "php" else "Category!=integration"
+            prepare = dict(java=compiled, php=with_vendor, cpp=lambda d: (googletest(), d)[1]).get(language, lambda d: d)
+            options = ["--property", f"FETCHCONTENT_SOURCE_DIR_GOOGLETEST={GOOGLETEST}"] if language == "cpp" else []
+            for suite in "unit", "all":
+                mutate(f"{language}-{lower}-{suite}-mutate", lambda a=(sample, language, "all", "mutate"), p=prepare: p(copy(*a)), ".",
+                       *options, *(["--test-filter", only_unit] if suite == "unit" else []))
+        add(f"java-{lower}-all-pit", lambda s=sample: with_pit(compiled(copy(s, "java", "all", "pit"))),
+            ["mvn", "-q", "test-compile", "org.pitest:pitest-maven:mutationCoverage"], pit_counts)
+        add(f"php-{lower}-all-infection", lambda s=sample: with_infection(with_vendor(copy(s, "php", "all", "infection"))),
+            [INFECTION, f"--threads={os.cpu_count()}", "--no-progress", "--no-interaction"], infection_counts)
+        for language in "c", "cpp":
+            add(f"{language}-{lower}-all-mull", lambda s=sample, l=language: (googletest(), with_mull(copy(s, l, "all", "mull")))[1],
+                ["bash", "mull.sh"], mull_counts)
     return found
 
 
@@ -264,6 +368,8 @@ def main():
             continue
         directory = scenario.directory()
         for run in range(0 if scenario.runs > 1 else 1, scenario.runs + 1):
+            if re.match(r"c(pp)?-.*-mutate$", scenario.name):  # Mull builds from nothing each time, so mutate.net does too.
+                shutil.rmtree(f"{WORK}/reports/{scenario.name}", ignore_errors=True)
             result = measure(scenario, directory)
             output = result.pop("output")
             try:

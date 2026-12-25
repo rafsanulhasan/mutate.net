@@ -15,6 +15,9 @@ const DEFAULT_EXCLUDE: &[&str] = &[
     "**/node_modules/**",
     "**/.cargo/**",
     "**/vendor/**",
+    // What CMake downloads, and the programs it tries the compiler with.
+    "**/_deps/**",
+    "**/CMakeFiles/**",
     // Assembly has no operators to find: its instructions are the source.
     "**/*.{s,S,asm}",
     "**/tests/**",

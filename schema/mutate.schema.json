@@ -29,6 +29,17 @@
         "type": "string"
       }
     },
+    "llvm": {
+      "description": "The command that builds the project's tests with clang or cargo (cargo test --no-run). It runs once, in the project's folder, and the LLVM IR its compilers make is mutated instead of the project's sources.",
+      "type": "string"
+    },
+    "llvmProgram": {
+      "description": "With \"llvm\": globs of the built programs with the tests, relative to the project's folder. Empty: the Rust and GoogleTest ones, or the only program.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "solution": {
       "description": "A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and write one report. Takes the place of \"project\".",
       "type": "string"
@@ -164,6 +175,15 @@
     },
     "ilMutation": {
       "description": "For C#: off (default), generated (also mutate generated code in IL) or all (mutate every method in IL instead of in source).",
+      "type": "string",
+      "enum": [
+        "off",
+        "generated",
+        "all"
+      ]
+    },
+    "bytecodeMutation": {
+      "description": "For Java: off (default), generated (also mutate generated code, and Kotlin, Scala and Groovy, in the compiled classes) or all (mutate everything in the compiled classes instead of in source).",
       "type": "string",
       "enum": [
         "off",

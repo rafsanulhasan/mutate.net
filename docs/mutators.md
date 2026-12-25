@@ -11,14 +11,15 @@ language but assembly; each language's own section lists what it has on top. A c
 | Rust | 58 | 22 | [Rust](#rust) |
 | Go | 40 | 22 | [Go](#go) |
 | Python | 79 | 22 | [Python](#python) |
-| Java | 57 | 22 | [Java](#java) |
+| Java | 85 | 22 | [Java](#java), and [bytecode mutators](#java-bytecode-mutators) with `--bytecode` |
 | C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
 | PHP | 65 | 22 | [PHP](#php) |
 | Assembly | 26 | - | [Assembly](#assembly) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
 | Machine code | 26 | - | [Machine code](#machine-code), with `--native` |
+| LLVM IR | 26 | - | [LLVM IR](#llvm-ir), with `--llvm` |
 
-- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native>` prints the same lists.
+- `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
 - C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
   17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
@@ -708,6 +709,35 @@ experimental ([java.md](java.md)).
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
 <!-- /mutators -->
 
+### Java bytecode mutators
+
+With [`--bytecode generated`](java.md#mutating-the-compiled-classes), code that the source mutants do not reach (Lombok's and other generated
+code, Kotlin, Scala and Groovy) is mutated in the compiled classes. With `--bytecode all`, every class is mutated there instead of in source.
+
+<!-- mutators:bytecode -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `bytecode.arith` | `bytecode.arith.add-to-sub` | Compiled classes: a + b → a - b, x++ → x-- |
+|  | `bytecode.arith.div-to-mul`, `bytecode.arith.mul-to-div` | Compiled classes: a / b ↔ a \* b |
+|  | `bytecode.arith.rem-to-mul` | Compiled classes: a % b → a \* b |
+|  | `bytecode.arith.sub-to-add` | Compiled classes: a - b → a + b, x-- → x++ |
+| `bytecode.bitwise` | `bytecode.bitwise.and-to-or`, `bytecode.bitwise.or-to-and` | Compiled classes: a & b ↔ a \| b |
+|  | `bytecode.bitwise.shl-to-shr`, `bytecode.bitwise.shr-to-shl` | Compiled classes: a \<\< b ↔ a \>\> b |
+|  | `bytecode.bitwise.xor-to-and` | Compiled classes: a ^ b → a & b |
+| `bytecode.boolean` | `bytecode.boolean.false-to-true`, `bytecode.boolean.true-to-false` | Compiled classes: false ↔ true |
+| `bytecode.call` | `bytecode.call.remove-void` | Compiled classes: Removes the call of one of the project's methods that return nothing |
+| `bytecode.compare` | `bytecode.compare.eq-to-ne`, `bytecode.compare.ne-to-eq` | Compiled classes: a == b ↔ a != b |
+|  | `bytecode.compare.ge-to-gt`, `bytecode.compare.gt-to-ge` | Compiled classes: a \>= b ↔ a \> b |
+|  | `bytecode.compare.ge-to-lt`, `bytecode.compare.lt-to-ge` | Compiled classes: a \>= b ↔ a \< b |
+|  | `bytecode.compare.gt-to-le`, `bytecode.compare.le-to-gt` | Compiled classes: a \> b ↔ a \<= b |
+|  | `bytecode.compare.le-to-lt`, `bytecode.compare.lt-to-le` | Compiled classes: a \<= b ↔ a \< b |
+| `bytecode.condition` | `bytecode.condition.negate` | Compiled classes: Generated methods: a condition → its opposite |
+| `bytecode.number` | `bytecode.number.increment` | Compiled classes: 10 → 11, -10 → -11 |
+| `bytecode.string` | `bytecode.string.empty-to-text` | Compiled classes: "" → "mutate.net" |
+|  | `bytecode.string.to-empty` | Compiled classes: "text" → "" |
+| `bytecode.unary` | `bytecode.unary.negate-removal` | Compiled classes: -x → x |
+<!-- /mutators -->
+
 ## C and C++
 
 `--language c` and `--language cpp` list the same ids. In C, `return.to-empty` never applies. Support for C and C++ is
@@ -870,6 +900,32 @@ instruction has room for it.
 | `native.number` | `native.number.increment` | a whole number constant n → n + 1 |
 | `native.unary` | `native.unary.negate-removal` | -x → x, for whole numbers |
 |  | `native.unary.not-removal` | !x → x |
+<!-- /mutators -->
+
+## LLVM IR
+
+For C, C++ and Rust, with [`--llvm`](llvm.md): the mutants are placed while the project's own build compiles it. As for WebAssembly, the
+change is shown as the operator in the source.
+
+<!-- mutators:llvm -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `llvm.arith` | `llvm.arith.add-to-sub`, `llvm.arith.sub-to-add` | + ↔ - |
+|  | `llvm.arith.div-to-mul`, `llvm.arith.mul-to-div` | / ↔ \* |
+|  | `llvm.arith.rem-to-mul` | % → \* |
+| `llvm.bitwise` | `llvm.bitwise.and-to-or`, `llvm.bitwise.or-to-and` | & ↔ \| |
+|  | `llvm.bitwise.shl-to-shr`, `llvm.bitwise.shr-to-shl` | \<\< ↔ \>\> |
+|  | `llvm.bitwise.xor-to-and` | ^ → & |
+| `llvm.boolean` | `llvm.boolean.false-to-true`, `llvm.boolean.true-to-false` | false ↔ true |
+| `llvm.call` | `llvm.call.remove-void` | remove a call of a function in the project that returns nothing |
+| `llvm.compare` | `llvm.compare.eq-to-ne`, `llvm.compare.ne-to-eq` | == ↔ != |
+|  | `llvm.compare.ge-to-gt`, `llvm.compare.gt-to-ge` | \>= ↔ \> (the comparison's boundary) |
+|  | `llvm.compare.ge-to-lt`, `llvm.compare.lt-to-ge` | \>= ↔ \< (the comparison negated) |
+|  | `llvm.compare.gt-to-le`, `llvm.compare.le-to-gt` | \> ↔ \<= (the comparison negated) |
+|  | `llvm.compare.le-to-lt`, `llvm.compare.lt-to-le` | \<= ↔ \< (the comparison's boundary) |
+| `llvm.number` | `llvm.number.increment` | a number constant n → n + 1 |
+| `llvm.unary` | `llvm.unary.negate-removal` | -x → x |
+|  | `llvm.unary.not-removal` | !x → x |
 <!-- /mutators -->
 
 ## Keeping this page right

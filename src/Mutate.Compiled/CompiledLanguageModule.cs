@@ -6,10 +6,14 @@ namespace MutateNet.Compiled;
 /// <summary>
 /// Mutates compiled code. The engine reads its debug information to find the instructions that
 /// an operator in the project's sources was compiled to, and writes what its test run needs: copies of the
-/// WebAssembly modules that hold every mutant behind a switch, or a list of the changes to a program. Nothing is compiled again, and mutants are reported at their place in the source. The artifact is the
-/// folder with those files.
+/// WebAssembly modules that hold every mutant behind a switch, or a list of the changes to a program. Nothing is
+/// compiled again, except for LLVM IR, where the engine runs the project's build once. Mutants are reported at their
+/// place in the source. The artifact is the folder with those files.
 /// </summary>
-public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<string> modules) : ILanguageModule
+/// <param name="engine">The engine.</param>
+/// <param name="modules">The files to mutate; for <see cref="CompiledKind.Llvm"/>, the build command.</param>
+/// <param name="programs">For <see cref="CompiledKind.Llvm"/>: globs of the programs with the tests; empty when the engine finds them.</param>
+public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<string> modules, IReadOnlyList<string>? programs = null) : ILanguageModule
 {
     private IReadOnlyList<MutatorDescriptor>? _mutators;
 
@@ -19,8 +23,8 @@ public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<
     /// <summary>The engine this module runs.</summary>
     public CompiledEngine Engine => engine;
 
-    /// <summary>The modules or programs to mutate.</summary>
-    public IReadOnlyList<string> Modules => modules;
+    /// <summary>The modules or programs to mutate. Those of an LLVM build are known after <see cref="BuildAsync"/>.</summary>
+    public IReadOnlyList<string> Modules { get; private set; } = engine.Kind == CompiledKind.Llvm ? [] : modules;
 
     /// <summary>What the engine wrote for each of them, in the order of <see cref="Modules"/>.</summary>
     public IReadOnlyList<string> MutatedModules { get; private set; } = [];
@@ -35,6 +39,9 @@ public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<
         ArgumentNullException.ThrowIfNull(request);
         string project = Path.GetFullPath(request.ProjectPath);
         string root = Path.GetDirectoryName(project)!;
+        string[] input = engine.Kind == CompiledKind.Llvm
+            ? [.. modules.SelectMany(m => new[] { "--build", m }), .. (programs ?? []).SelectMany(p => new[] { "--program", p })]
+            : [.. modules.SelectMany(m => new[] { "--module", m })];
         string output = Path.Combine(Path.GetFullPath(request.OutputDirectory), Language);
         var timings = new PhaseTimings();
         List<Mutant> mutants = [];
@@ -45,9 +52,10 @@ public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<
             using (timings.Measure("instrument"))
             {
                 string json = await engine.RunCoreAsync(
-                    ["instrument", "--root", root, "--out", output, .. modules.SelectMany(m => new[] { "--module", m }), .. FilterArguments(request.Filter)],
+                    ["instrument", "--root", root, "--out", output, .. input, .. FilterArguments(request.Filter)],
                     cancellationToken).ConfigureAwait(false);
-                (mutants, MutatedModules, warnings) = Parse(json);
+                (mutants, MutatedModules, string[]? built, warnings) = Parse(json);
+                Modules = built ?? Modules;
             }
 
             if (mutants.Count == 0 && warnings.Length > 0)
@@ -82,7 +90,7 @@ public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<
     ];
 
     /// <summary>Reads the engine's instrument output.</summary>
-    internal static (List<Mutant> Mutants, string[] Modules, string[] Warnings) Parse(string json)
+    internal static (List<Mutant> Mutants, string[] Modules, string[]? Programs, string[] Warnings) Parse(string json)
     {
         using JsonDocument document = JsonDocument.Parse(json);
         JsonElement root = document.RootElement;
@@ -110,7 +118,7 @@ public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<
             });
         }
 
-        return (mutants, Strings(root.GetProperty("modules")), Strings(root.GetProperty("warnings")));
+        return (mutants, Strings(root.GetProperty("modules")), root.TryGetProperty("programs", out JsonElement built) ? Strings(built) : null, Strings(root.GetProperty("warnings")));
     }
 
     private static string[] Strings(JsonElement array) => [.. array.EnumerateArray().Select(x => x.GetString()!)];

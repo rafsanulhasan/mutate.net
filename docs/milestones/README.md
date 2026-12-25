@@ -52,8 +52,8 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
 | Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
 | [Mutation at WASM level](../wasm.md) | Mutants placed in compiled WebAssembly (Rust, C and C++), which runs its tests in a built-in runtime. | done |
-| Java bytecode mutation | Opt-in mutants in compiled Java, for generated code such as Lombok's. Comes after Java source support. | planned |
-| LLVM IR mutation | Opt-in mutants for clang and Rust builds, which also reach C++ templates and macros. | planned |
+| [Java bytecode mutation](../java.md#mutating-the-compiled-classes) | Opt-in mutants in compiled classes, for generated code such as Lombok's, and for Kotlin, Scala and Groovy. | done |
+| [LLVM IR mutation](../llvm.md) | Opt-in mutants for clang and Rust builds, which also reach C++ templates and headers. | done |
 | [Machine code mutation](../native.md) | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. | in progress: Linux on x64 is done |
 | .NET runs faster than Mutato | Cheaper test requests ([where the time goes](../performance.md#what-mutato-shows)), then the benchmarks and the comparison again. | in progress |
 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | Reports and live runs hold source code. With a read key set, every page, the API and live runs need a key or a sign-in. | done |

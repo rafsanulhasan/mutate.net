@@ -178,6 +178,11 @@ public static class CliApp
                                         instead of sources: a test program from Rust, C, C++ or Go, or any program
                                         that exits with 0 when it passes. Otherwise as --wasm:
                                         "target/debug/**/shop-*". Repeatable. See docs/native.md.
+              --llvm <command>          Run this build of a C, C++ or Rust project's tests once, in the project's folder,
+                                        and mutate the LLVM IR its compilers make (clang or cargo, Linux and macOS):
+                                        "cargo test --no-run". See docs/llvm.md.
+              --llvm-program <glob>     With --llvm: the built programs that run the tests, relative to the project
+                                        (default: the Rust and GoogleTest ones, or the only program). Repeatable.
               --solution <path>         A .sln or .slnx: mutate every C# project in it that is not a test project,
                                         run each one's test projects and write one report (default: the current
                                         folder's only solution when it has no single project).
@@ -205,6 +210,10 @@ public static class CliApp
               --il <mode>               C#: off (default), generated (also mutate source-generated and other
                                         generated code in IL, after the build) or all (mutate every method in IL
                                         instead of in source). IL mutators are the il.* ids.
+              --bytecode <mode>         Java, experimental: off (default), generated (also mutate what the source mutants
+                                        do not reach, in the compiled classes: code that Lombok and other annotation
+                                        processors generate, and Kotlin, Scala and Groovy) or all (mutate everything in
+                                        the compiled classes instead of in source). The bytecode.* ids.
               --property <name=value>   MSBuild property used to load the project; for C and C++, a CMake variable. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
                                         -f, --config-file). Default: {MutateConfig.FileName} if present, else
@@ -339,7 +348,7 @@ public static class CliApp
 
         Options for list-mutators:
               --language <name>         csharp (default), fsharp, javascript, java, cpp (also c), assembly, php, rust, go,
-                                        python, wasm or native.
+                                        python, wasm, native or llvm.
               --mutator-profile <name>  Only the mutators a profile runs: default, strong or all.
               --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
@@ -376,7 +385,7 @@ public static class CliApp
         string? language = commandLine.Value("--language");
         if (InstalledComponents.ForLanguage(language) is not { } component)
         {
-            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, assembly, php, rust, go, python, wasm or native.");
+            error.WriteLine($"Unknown language '{language}'. Use csharp, fsharp, javascript, java, cpp, assembly, php, rust, go, python, wasm, native or llvm.");
             return UsageError;
         }
 
@@ -390,7 +399,7 @@ public static class CliApp
         try
         {
             string? jsEngine = commandLine.Value("--js-engine")?.ToLowerInvariant();
-            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, []).Mutators;
+            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, [], []).Mutators;
         }
         catch (InvalidOperationException ex)
         {
@@ -451,17 +460,18 @@ public static class CliApp
     }
 
     /// <summary>The language module of a component; throws <see cref="InvalidOperationException"/> when its tools are missing.</summary>
-    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> compiledFiles) => component switch
+    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> compiledFiles, IReadOnlyList<string> llvmPrograms, BytecodeMutationMode bytecode = BytecodeMutationMode.Off) => component switch
     {
         "js" => new JavaScriptLanguageModule(host.Node(jsEngine)) { Checker = checker },
         "rust" => new RustLanguageModule(host.Rust()),
         "go" => new GoLanguageModule(host.Go()),
-        "java" => new JavaLanguageModule(host.Java()),
+        "java" => new JavaLanguageModule(host.Java()) { Bytecode = bytecode },
         "cpp" => new CppLanguageModule(host.Cpp()) { Variables = dotnet.Properties },
         "php" => new PhpLanguageModule(host.Php()),
         "python" => new PythonLanguageModule(host.Python(projectDirectory)),
         "wasm" => new CompiledLanguageModule(host.Compiled(CompiledKind.Wasm), compiledFiles),
         "native" => new CompiledLanguageModule(host.Compiled(CompiledKind.Native), compiledFiles),
+        "llvm" => new CompiledLanguageModule(host.Compiled(CompiledKind.Llvm), compiledFiles, llvmPrograms),
         "fsharp" => host.FSharp(dotnet),
         _ => host.CSharp(dotnet),
     };
@@ -725,9 +735,14 @@ public static class CliApp
         bool compiledGiven = CompiledKind.All.Any(k => commandLine.Values(k.Option).Count > 0);
         foreach (CompiledKind kind in CompiledKind.All)
         {
-            List<string> configured = kind == CompiledKind.Wasm ? config.Wasm : config.Native;
-            string[] paths = compiledGiven ? [.. commandLine.Values(kind.Option).Select(host.FullPath)]
-                : commandLine.Value("--solution") is null ? [.. configured.Select(f => Path.GetFullPath(Path.Combine(baseDirectory, f)))]
+            // What makes LLVM IR is a command, not a file.
+            bool isCommand = kind == CompiledKind.Llvm;
+            List<string> configured = kind == CompiledKind.Wasm ? config.Wasm
+                : kind == CompiledKind.Native ? config.Native
+                : config.Llvm is { } build ? [build]
+                : [];
+            string[] paths = compiledGiven ? [.. commandLine.Values(kind.Option).Select(value => isCommand ? value : host.FullPath(value))]
+                : commandLine.Value("--solution") is null ? [.. configured.Select(f => isCommand ? f : Path.GetFullPath(Path.Combine(baseDirectory, f)))]
                 : [];
             if (paths.Length == 0)
             {
@@ -740,13 +755,19 @@ public static class CliApp
                 return UsageError;
             }
 
+            compiled = kind;
+            if (isCommand)
+            {
+                compiledFiles = [paths[^1]];
+                continue;
+            }
+
             if (paths.FirstOrDefault(p => CompiledFiles.Find(kind, p).Count == 0) is { } missingFile)
             {
                 error.WriteLine($"{kind.File} not found: {missingFile}");
                 return UsageError;
             }
 
-            compiled = kind;
             compiledFiles = [.. paths.SelectMany(p => CompiledFiles.Find(kind, p)).Distinct(StringComparer.Ordinal)];
         }
 
@@ -793,7 +814,7 @@ public static class CliApp
         if (project is not null && Directory.Exists(project))
         {
             // Compiled files need no project file, only the folder of their sources.
-            project = FindProject(project) ?? (compiled is not null ? Path.Combine(project, Path.GetFileName(compiledFiles[0])) : null);
+            project = FindProject(project) ?? (compiled is not null ? Path.Combine(project, compiled == CompiledKind.Llvm ? "build" : Path.GetFileName(compiledFiles[0])) : null);
         }
         else if (project is not null && !File.Exists(project))
         {
@@ -896,6 +917,13 @@ public static class CliApp
             return UsageError;
         }
 
+        string bytecodeValue = (commandLine.Value("--bytecode") ?? config.BytecodeMutation ?? "off").ToLowerInvariant();
+        if (ParseBytecodeMode(bytecodeValue) is not { } bytecodeMode)
+        {
+            error.WriteLine($"Unknown bytecode mutation mode '{bytecodeValue}'. Use off, generated or all.");
+            return UsageError;
+        }
+
         string? pythonCoverage = (commandLine.Value("--python-coverage") ?? config.PythonCoverage)?.ToLowerInvariant();
         if (pythonCoverage is not null and not ("switch" or "monitoring"))
         {
@@ -980,7 +1008,9 @@ public static class CliApp
                 jsEngine,
                 checker == "none" ? null : checker,
                 Path.GetDirectoryName(project)!,
-                compiledFiles);
+                compiledFiles,
+                commandLine.Values("--llvm-program") is { Count: > 0 } programs ? programs : config.LlvmProgram,
+                bytecodeMode);
         }
         catch (InvalidOperationException ex)
         {
@@ -995,7 +1025,7 @@ public static class CliApp
 
         var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
         MutationBuildResult result = await steps.StepAsync(
-            $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
+            compiled == CompiledKind.Llvm ? $"mutate.net {Version}: running {compiledFiles[0]} and placing mutants" : $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
             () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
         foreach (PhaseSample phase in result.Timings.Samples)
@@ -1022,6 +1052,12 @@ public static class CliApp
         {
             Mutant[] ilMutants = [.. result.Mutants.Where(m => m.Origin == "il")];
             output.WriteLine($"IL mutation ({ilValue}): {ilMutants.Length} mutants in {ilMutants.Select(m => m.FilePath).Distinct().Count()} files");
+        }
+
+        if (component == "java" && bytecodeMode != BytecodeMutationMode.Off)
+        {
+            Mutant[] inClasses = [.. result.Mutants.Where(m => m.Origin == "bytecode")];
+            output.WriteLine($"Bytecode mutation ({bytecodeValue}): {inClasses.Length} mutants in {inClasses.Select(m => m.FilePath).Distinct().Count()} files");
         }
 
         if (ArchitectureTestSelection.Line(architecture, result.Mutants) is { } architectureLine)
@@ -1320,9 +1356,9 @@ public static class CliApp
             IgnoreStatic = Scheduler.IgnoreStatic,
             ConfirmKills = Scheduler.ConfirmKills,
             // The runner for compiled code runs one test at a time and stops at the first that fails.
-            MaxTestStages = component is "wasm" or "native" ? 1 : Scheduler.MaxTestStages,
+            MaxTestStages = component is "wasm" or "native" or "llvm" ? 1 : Scheduler.MaxTestStages,
             Timings = Scheduler.Timings,
-            MaxConcurrency = component is "js" or "wasm" or "native" && Scheduler.MaxConcurrency is { } most
+            MaxConcurrency = component is "js" or "wasm" or "native" or "llvm" && Scheduler.MaxConcurrency is { } most
                 // A warm Node.js process or browser takes a core and up to a gigabyte, and tests of compiled code hardly
                 // ever wait: no more than one per core.
                 ? Math.Min(most, Environment.ProcessorCount)
@@ -2155,6 +2191,14 @@ public static class CliApp
         "off" or "none" or "false" => IlMutationMode.Off,
         "generated" or "gen" => IlMutationMode.Generated,
         "all" => IlMutationMode.All,
+        _ => null,
+    };
+
+    internal static BytecodeMutationMode? ParseBytecodeMode(string value) => value switch
+    {
+        "off" or "none" or "false" => BytecodeMutationMode.Off,
+        "generated" or "gen" => BytecodeMutationMode.Generated,
+        "all" => BytecodeMutationMode.All,
         _ => null,
     };
 

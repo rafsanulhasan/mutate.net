@@ -24,7 +24,7 @@ files_of() {
     csharp) echo "${csharp_files[*]}" ;;
     fsharp) echo "${fsharp_files[*]}" ;;
     tool-suggest-tests) echo "${suggest_files[*]}" ;;
-    js | rust | go | python | wasm | native) echo "$1" ;;
+    js | rust | go | python | wasm | native | llvm) echo "$1" ;;
   esac
 }
 
@@ -57,7 +57,7 @@ stage_cli() {
   mkdir -p "$app/tree/native"
   cp -r "$native/tree/native/$rid" "$app/tree/native/"
   mv "$app/js" "$parts/js/js"
-  for part in js rust go python wasm native; do
+  for part in js rust go python wasm native llvm; do
     mkdir -p "$parts/$part/$part/native"
     cp -r "$native/$part/native/$rid" "$parts/$part/$part/native/"
   done

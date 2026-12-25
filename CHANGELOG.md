@@ -26,6 +26,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - The dashboard can ask for a sign-in before it shows anything, live runs and the API included: set `Dashboard:ReadKeys`. Without a read key,
   reading stays open as before, and the log says so. `Dashboard:PublicBadges` keeps badges in READMEs working. See
   [docs/dashboard.md](docs/dashboard.md#ask-for-a-sign-in).
+- Documentation: benchmarks of Java, C, C++ and PHP next to PIT, Mull and Infection. mutate.net is about twice as fast as PIT and Infection on both
+  samples. Mull is faster on the small C and C++ sample and slower on the large one. See [benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
 - Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finishes first on five of six
   runs, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
@@ -40,6 +42,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux x64 for now: Rust, Go, C++ with GoogleTest, or any
   program that exits with 0 when it passes. The instructions change in memory, so nothing is compiled or copied (26 `native.*` mutators). In
   the standalone installers it is the part `native`. Experimental. See [docs/native.md](docs/native.md).
+- `--llvm "<build command>"` (`"llvm"`) runs a C, C++ or Rust project's own build once and mutates the LLVM IR that clang or rustc makes, so
+  it reaches C++ templates and headers as the program uses them (26 `llvm.*` mutators). `--llvm-program <glob>` (`"llvmProgram"`) names the programs with the
+  tests. Linux and macOS. In the standalone installers it is the part `llvm`. Experimental. See [docs/llvm.md](docs/llvm.md).
+- `--bytecode off|generated|all` (`"bytecodeMutation"`) for Java projects: `generated` also mutates, in the compiled classes, what the source mutants
+  do not reach: the code of Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. `all` mutates every class there instead of in
+  source. 28 `bytecode.*` mutators, off by default. Experimental. See [docs/java.md](docs/java.md#mutating-the-compiled-classes).
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its

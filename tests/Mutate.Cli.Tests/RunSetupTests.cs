@@ -138,6 +138,7 @@ public sealed class RunSetupTests : IDisposable
     [InlineData("Unknown JavaScript engine 'swc'. Use rust or babel.", "--js-engine", "SWC")]
     [InlineData("Unknown checker 'flow'. Use typescript or none.", "--checker", "Flow")]
     [InlineData("Unknown IL mutation mode 'some'. Use off, generated or all.", "--il", "Some")]
+    [InlineData("Unknown bytecode mutation mode 'some'. Use off, generated or all.", "--bytecode", "Some")]
     [InlineData("Unknown Python coverage mode 'trace'. Use switch or monitoring.", "--python-coverage", "Trace")]
     [InlineData("--concurrency must be at least 1, --timeout-factor above 0, --timeout-ms and --hit-limit-factor at least 0.", "--concurrency", "0")]
     public async Task Unknown_values_are_usage_errors(string message, params string[] option)
@@ -152,6 +153,7 @@ public sealed class RunSetupTests : IDisposable
     [InlineData("Unknown JavaScript engine 'swc'. Use rust or babel.", "jsEngine", "swc")]
     [InlineData("Unknown checker 'flow'. Use typescript or none.", "checker", "flow")]
     [InlineData("Unknown IL mutation mode 'some'. Use off, generated or all.", "ilMutation", "some")]
+    [InlineData("Unknown bytecode mutation mode 'some'. Use off, generated or all.", "bytecodeMutation", "some")]
     [InlineData("Unknown Python coverage mode 'trace'. Use switch or monitoring.", "pythonCoverage", "trace")]
     public async Task Unknown_values_in_the_config_are_usage_errors(string message, string key, string value)
     {
@@ -169,6 +171,7 @@ public sealed class RunSetupTests : IDisposable
     [InlineData("--python-coverage", "monitoring")]
     [InlineData("--test-runner", "Jest")]
     [InlineData("--il", "off")]
+    [InlineData("--bytecode", "All")]
     public async Task Values_for_other_languages_are_accepted_in_any_case(string option, string value)
     {
         _cli.Write("A.csproj");
