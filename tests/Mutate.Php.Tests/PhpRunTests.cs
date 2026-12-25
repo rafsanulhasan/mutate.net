@@ -193,7 +193,7 @@ public sealed class PhpRunTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(project, "composer.json"), "{}", TestContext.Current.CancellationToken);
         var engine = new PhpEngine(new TreeEngine(core.FilePath), php.FilePath);
 
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => MeasureAsync(engine, project));
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => MeasureAsync(engine, Path.Combine(project, PhpLanguageModule.ProjectFileName)));
 
         Assert.Equal("PHPUnit gave no coverage (exit code 255): Fatal error", error.Message);
         // The list of tests comes first.
