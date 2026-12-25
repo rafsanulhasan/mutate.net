@@ -41,6 +41,7 @@ an unknown option, and a full disk end the run without it. The default, `text`, 
 | `counts` | Mutants per outcome. `total` is their sum. |
 | `notCounted` | What does not count as a mutant, in the total or in the score: timeouts, hit limits, compile errors, runtime errors and ignored mutants. Up to preview6 these were in `counts`, and `total` included them. |
 | `tests`, `tested`, `reused` | Tests found, mutants tested, verdicts reused from the cache or incremental file (when tests ran). |
+| `codeCoverage` | C# and F#: the `lines`, `branches` and `methods` the tests run, in percent; null when there are none. Missing when not measured. See [code-coverage.md](code-coverage.md). |
 | `durationMs` | Wall time of the run. |
 | `reports` | Every file the reporters wrote. |
 | `survivors` | Up to 20 surviving mutants, by project, file and line. `report survivors` lists them all. |

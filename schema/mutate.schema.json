@@ -325,6 +325,10 @@
       "description": "C# and F#: compile the copy of the tests to machine code ahead of time, so that new test processes start faster (default true). The first run fetches the compiler, a NuGet package of 26 MB, and goes on without it when that fails. false: --no-precompile.",
       "type": "boolean"
     },
+    "codeCoverage": {
+      "description": "C# and F#: measure the line, branch and method coverage of the original code for the reports, with one more run of the tests while the mutants are placed (default true). false: --no-code-coverage.",
+      "type": "boolean"
+    },
     "architectureTests": {
       "description": "C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain reflection, say), in the syntax of \"testFilter\".",
       "type": "string"
@@ -546,6 +550,9 @@
         "precompile": {
           "$ref": "#/properties/precompile"
         },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
+        },
         "architectureTests": {
           "$ref": "#/properties/architectureTests"
         },
@@ -666,6 +673,9 @@
         },
         "precompile": {
           "$ref": "#/properties/precompile"
+        },
+        "codeCoverage": {
+          "$ref": "#/properties/codeCoverage"
         },
         "dashboard": {
           "$ref": "#/properties/dashboard"

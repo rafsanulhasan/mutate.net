@@ -310,6 +310,9 @@ public static class CliApp
                                         to machine code once, so that each new test process starts faster; the first
                                         run fetches the compiler, a NuGet package of 26 MB, and goes on without it
                                         when that fails.
+              --no-code-coverage        C#, F#: don't measure line, branch and method coverage. By default the tests run once
+                                        more over the original code, while the mutants are placed, and the reports show
+                                        the three figures next to the mutation score.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -1186,6 +1189,11 @@ public static class CliApp
         }
 
         var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
+        await using CodeCoverageRun? codeCoverage = CodeCoverageRun.Start(
+            testApplications.Select(t => (t, (IReadOnlyList<string>)[project])),
+            new CodeCoverageRun.Settings(runOptions, architecture, commandLine.Has("--keep-work")),
+            host,
+            cancellationToken);
         MutationBuildResult result = await steps.StepAsync(
             compiled == CompiledKind.Llvm ? $"mutate.net {Version}: running {compiledFiles[0]} and placing mutants" : $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
             () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications, Frameworks = FrameworkRun.Selection(testApplications, properties, FrameworkRun.Asked(commandLine, config)) }, cancellationToken),
@@ -1370,7 +1378,8 @@ public static class CliApp
             }
         }
 
-        MutationReport report = MutationReport.Create(Version, startedAt, host.Time.GetUtcNow(), [result], thresholds, testing, timings);
+        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null || result.Errors.Count > 0 ? null : await codeCoverage.ResultAsync(steps, $"mutate.net {Version}", cancellationToken).ConfigureAwait(false);
+        MutationReport report = MutationReport.Create(Version, startedAt, host.Time.GetUtcNow(), [result], thresholds, testing, timings, coverage);
         List<string> reportPaths;
         using (timings.Measure("reports"))
         {
@@ -1554,6 +1563,9 @@ public static class CliApp
 
         /// <summary>How long Playwright waits by default in the tests; null leaves its own 30 seconds.</summary>
         internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
+
+        /// <summary>Whether the line, branch and method coverage of C# and F# projects is measured.</summary>
+        internal bool CodeCoverage { get; init; } = true;
 
         /// <summary>Compiles .NET tests ahead of time; null with <c>--no-precompile</c>.</summary>
         internal Precompiler? Precompiler { get; init; }
@@ -1819,6 +1831,7 @@ public static class CliApp
         {
             RunSettings = runSettings,
             PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
+            CodeCoverage = !commandLine.Has("--no-code-coverage") && config.CodeCoverage != false,
             Precompiler = commandLine.Has("--no-precompile") || config.Precompile == false ? null : new Precompiler(),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
             Live = live,
@@ -2624,6 +2637,8 @@ public static class CliApp
             text.AppendLine();
             text.Append(ScoreLines(score, thresholds));
         }
+
+        text.Append(CoverageLine(report.Coverage));
         output.Write(text.ToString());
     }
 
@@ -2648,6 +2663,10 @@ public static class CliApp
         text.AppendLine(CultureInfo.InvariantCulture, $"Threshold {ReportFormats.ThresholdsText(thresholds)}: {(thresholds.Breaks(score.Score) ? "failed" : "passed")}");
         return text.ToString();
     }
+
+    /// <summary>The line with the code coverage; empty when nobody asked for it.</summary>
+    internal static string CoverageLine(ReportCoverage? coverage) => coverage is null ? ""
+        : $"Code coverage: {(coverage.Measured ? coverage.Text() : "not measured")}{(coverage.Note is { } note ? $" ({note.TrimEnd('.')})" : "")}{Environment.NewLine}";
 
     internal static string Percent(double? value) => value is null ? "n/a" : value.Value.ToString("0.0", CultureInfo.InvariantCulture) + "%";
 

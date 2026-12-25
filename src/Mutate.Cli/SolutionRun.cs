@@ -229,6 +229,11 @@ internal static class SolutionRun
         ILanguageModule? csharp = targets.Any(t => !t.FSharp) ? host.CSharp(moduleOptions) : null;
         ILanguageModule? fsharp = targets.Any(t => t.FSharp) ? host.FSharp(moduleOptions) : null;
         var architecture = ArchitectureTestSelection.Find([.. testApplications.Values], options.ArchitectureTests);
+        await using CodeCoverageRun? codeCoverage = CodeCoverageRun.Start(
+            testBuilds.Where(testApplications.ContainsKey).Select(t => (testApplications[t], (IReadOnlyList<string>)[.. targets.Where(p => p.Tests.Contains(t)).Select(p => p.Path)])),
+            new CodeCoverageRun.Settings(options, architecture, commandLine.Has("--keep-work")),
+            host,
+            cancellationToken);
         // Goes on while the mutants are placed; the runners wait for whatever they need of it. Never fails.
         _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => Path.GetFileNameWithoutExtension(t.Path)).Distinct()]) : null;
         int nextId = 1;
@@ -330,7 +335,8 @@ internal static class SolutionRun
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.GroupBy(t => t.Path, StringComparer.OrdinalIgnoreCase).Select(g => Final([.. g]))];
         RunTimings timings = options.Scheduler.Timings!;
-        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, host.Time.GetUtcNow(), results, options.Thresholds, testing, timings);
+        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null ? null : await codeCoverage.ResultAsync(steps, label, cancellationToken).ConfigureAwait(false);
+        MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, host.Time.GetUtcNow(), results, options.Thresholds, testing, timings, coverage);
         // Source-generator output is not on disk: the reports read it from the builds.
         var generated = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (MutationBuildResult built in targets.Select(t => t.Result).OfType<MutationBuildResult>())
@@ -867,6 +873,7 @@ internal static class SolutionRun
         else
         {
             text.Append(CliApp.ScoreLines(score, context.Options.Thresholds));
+            text.Append(CliApp.CoverageLine(report.Coverage));
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs{(testing.OutOfScope > 0 ? $", {testing.OutOfScope} unchanged and skipped" : "")}");
             if (CliApp.IncompleteLine(testing) is { } incomplete)
             {

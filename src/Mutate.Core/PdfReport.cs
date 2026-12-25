@@ -133,6 +133,10 @@ public static class PdfReport
             Bar(Margin, _y, Content, 14, score);
             _y += 30;
             Legend(score);
+            if (_report.Coverage is { } coverage)
+            {
+                Paragraph($"Code coverage: {(coverage.Measured ? coverage.Text() : "not measured")}.{(coverage.Note is { } note ? " " + note : "")}", PdfFont.Regular, 9.5, s_text);
+            }
 
             if (_report.Incomplete)
             {
@@ -194,6 +198,12 @@ public static class PdfReport
                 Ensure(60);
                 _y += 14;
                 Text(Margin, PdfText.Fit(project.Name, PdfFont.Bold, 10, Content), PdfFont.Bold, 10, s_text);
+                if (project.Coverage is { Measured: true } coverage)
+                {
+                    _y += 12;
+                    Text(Margin, "Code coverage: " + coverage.Text(), PdfFont.Regular, 8.5, s_muted);
+                }
+
                 _y += 6;
                 FileHeader();
                 if (project.Files.Count == 0)

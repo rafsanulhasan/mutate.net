@@ -1,0 +1,194 @@
+namespace MutateNet.Core.Tests;
+
+public sealed class CodeCoverageTests
+{
+    private static CodeCoverage Measured(params (string File, int Line, bool Covered)[] lines)
+    {
+        var coverage = new CodeCoverage();
+        foreach ((string file, int line, bool covered) in lines)
+        {
+            coverage.AddLine(file, line, covered);
+        }
+
+        return coverage;
+    }
+
+    private static ReportProject Project(string name, ReportCoverage? coverage) => new(name, name, "csharp", null, [], []) { Coverage = coverage };
+
+    [Fact]
+    public void A_figure_has_a_share_only_when_there_is_something_to_cover()
+    {
+        Assert.Equal(66.67, new CoverageFigure(2, 3).Percent);
+        Assert.Null(new CoverageFigure(0, 0).Percent);
+    }
+
+    [Fact]
+    public void Figures_add_up_and_a_missing_one_adds_nothing()
+    {
+        CoverageFigure one = new(1, 2), two = new(3, 5);
+
+        Assert.Equal(new CoverageFigure(4, 7), CoverageFigure.Add(one, two));
+        Assert.Same(one, CoverageFigure.Add(one, null));
+        Assert.Same(two, CoverageFigure.Add(null, two));
+        Assert.Null(CoverageFigure.Add(null, null));
+    }
+
+    [Fact]
+    public void A_figure_as_text()
+    {
+        Assert.Equal("not measured", ReportCoverage.Describe(null));
+        Assert.Equal("none", ReportCoverage.Describe(new CoverageFigure(0, 0)));
+        Assert.Equal("33.3% (1/3)", ReportCoverage.Describe(new CoverageFigure(1, 3)));
+        Assert.Equal(
+            "lines 50.0% (1/2) · branches none · methods not measured",
+            new ReportCoverage { Lines = new CoverageFigure(1, 2), Branches = new CoverageFigure(0, 0) }.Text());
+    }
+
+    [Fact]
+    public void One_figure_is_enough_to_be_measured()
+    {
+        CoverageFigure figure = new(1, 1);
+
+        Assert.False(new ReportCoverage().Measured);
+        Assert.True(new ReportCoverage { Lines = figure }.Measured);
+        Assert.True(new ReportCoverage { Branches = figure }.Measured);
+        Assert.True(new ReportCoverage { Methods = figure }.Measured);
+    }
+
+    [Fact]
+    public void What_any_measurement_covered_is_covered()
+    {
+        CodeCoverage first = Measured(("a.cs", 1, true), ("a.cs", 2, false), ("a.cs", 3, false));
+        first.AddBranch("a.cs", "x", 1, covered: true);
+        first.AddBranch("a.cs", "y", 1, covered: false);
+        first.AddMethod("a.cs", "M", covered: false);
+        first.AddNote("One.");
+        CodeCoverage second = Measured(("a.cs", 1, false), ("a.cs", 2, true), ("b.cs", 1, true));
+        second.AddBranch("a.cs", "y", 1, covered: true);
+        second.AddBranch("a.cs", "x", 2, covered: false);
+        second.AddMethod("a.cs", "M", covered: true);
+        second.AddNote("One.");
+        second.AddNote("Two.");
+
+        first.Merge(second);
+        ReportCoverage report = first.ToReport();
+
+        Assert.Equal(new CoverageFigure(3, 4), report.Lines);
+        Assert.Equal(new CoverageFigure(2, 3), report.Branches);
+        Assert.Equal(new CoverageFigure(1, 1), report.Methods);
+        Assert.Equal("One. Two.", report.Note);
+        Assert.Equal(["a.cs", "b.cs"], report.Files!.Select(f => f.Path));
+        Assert.Equal(["3"], report.Files![0].UncoveredLines);
+        Assert.Equal(["2"], report.Files[0].PartlyCoveredLines);
+    }
+
+    [Fact]
+    public void A_line_that_never_ran_is_not_partly_covered()
+    {
+        CodeCoverage coverage = Measured(("a.cs", 1, false));
+        coverage.AddBranch("a.cs", "x", 1, covered: false);
+        coverage.AddBranch("a.cs", "y", 7, covered: false);
+
+        Assert.Empty(coverage.ToReport().Files!.Single().PartlyCoveredLines);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void A_figure_that_one_measurement_cannot_tell_is_left_out(bool branches, bool methods)
+    {
+        CodeCoverage coverage = Measured(("a.cs", 1, true));
+        coverage.AddBranch("a.cs", "x", 1, covered: false);
+        coverage.AddMethod("a.cs", "M", covered: true);
+        coverage.Merge(new CodeCoverage { HasBranches = branches, HasMethods = methods });
+
+        ReportFileCoverage file = coverage.ToReport().Files!.Single();
+
+        Assert.Equal(branches, file.Branches is not null);
+        Assert.Equal(branches, file.PartlyCoveredLines.Count > 0);
+        Assert.Equal(methods, file.Methods is not null);
+    }
+
+    [Fact]
+    public void Without_code_there_is_only_a_note()
+    {
+        var coverage = new CodeCoverage();
+
+        Assert.True(coverage.IsEmpty);
+        Assert.Equal(new ReportCoverage { Note = "No code was found to measure." }, coverage.ToReport());
+        coverage.AddNote("Why.");
+        Assert.Equal(new ReportCoverage { Note = "Why." }, coverage.ToReport());
+        Assert.False(Measured(("a.cs", 1, false)).IsEmpty);
+        Assert.Null(Measured(("a.cs", 1, false)).ToReport().Note);
+    }
+
+    [Theory]
+    [InlineData("", "")]
+    [InlineData("1", "1")]
+    [InlineData("4 3 5 9 9 11 12", "3-5 9 11-12")]
+    [InlineData("1 3", "1 3")]
+    public void Lines_become_ranges_and_back(string lines, string ranges)
+    {
+        int[] numbers = [.. lines.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)];
+
+        Assert.Equal(ranges, string.Join(' ', CodeCoverage.Ranges(numbers)));
+        Assert.Equal(numbers.Distinct().Order(), ReportFileCoverage.Expand(ranges.Split(' ')).Order());
+    }
+
+    [Fact]
+    public void Ranges_of_a_foreign_report_may_be_nonsense() => Assert.Equal([2], ReportFileCoverage.Expand(["x", "5-3", "2", "2-x"]));
+
+    [Fact]
+    public void A_report_adds_up_its_projects_and_names_them_in_the_notes()
+    {
+        ReportCoverage first = Measured(("a.cs", 1, true)).ToReport();
+        ReportCoverage none = new() { Note = "Why." };
+
+        Assert.Null(ReportCoverage.Sum([Project("A", null)]));
+        Assert.Equal("Why.", ReportCoverage.Sum([Project("A", null), Project("B", none)])!.Note);
+        ReportCoverage sum = ReportCoverage.Sum([Project("A", first), Project("B", none), Project("C", first), Project("D", none)])!;
+        Assert.Equal("B: Why. D: Why.", sum.Note);
+        Assert.Equal(new CoverageFigure(2, 2), sum.Lines);
+        Assert.Equal(new CoverageFigure(0, 0), sum.Branches);
+        Assert.Equal(new CoverageFigure(0, 0), sum.Methods);
+        Assert.Null(sum.Files);
+        Assert.Null(ReportCoverage.Sum([Project("A", first)])!.Note);
+    }
+
+    [Fact]
+    public void Several_reports_in_one_have_the_figures_of_all()
+    {
+        MutationReport Report(string path, CodeCoverage coverage) => MutationReport.Create(
+            "1", Sample.Start, Sample.Start, [Sample.Project(path, path, "csharp", [])], coverage: new Dictionary<string, CodeCoverage> { [path] = coverage });
+
+        MutationReport combined = MutationReport.Combine([Report("/a", Measured(("a.cs", 1, true))), Report("/b", Measured(("b.cs", 1, false)))], Sample.Start, Sample.Start, MutationThresholds.Default);
+
+        Assert.Equal(new CoverageFigure(1, 2), combined.Coverage!.Lines);
+        Assert.Equal([1, 0], combined.Projects.Select(p => p.Coverage!.Lines!.Covered));
+    }
+
+    [Fact]
+    public void Reports_say_why_nothing_was_measured()
+    {
+        var empty = new CodeCoverage();
+        empty.AddNote("Shop.dll has no <symbols>.");
+        MutationReport report = MutationReport.Create(
+            "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "csharp", [Sample.Mutant(1, MutantStatus.Killed)])], coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = empty });
+
+        string html = ReportFormats.Html(report, (_, _) => null);
+        Assert.Contains("they check. Shop.dll has no &lt;symbols&gt;.</p>", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("tile coverage\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("<table class=\"coverage\"", html, StringComparison.Ordinal);
+        Assert.Contains("| Lines | not measured | | |", ReportFormats.Markdown(report), StringComparison.Ordinal);
+        Assert.Contains("note: Shop.dll has no <symbols>.", ToonReport.Create(report), StringComparison.Ordinal);
+        Assert.Contains("Code coverage: not measured. Shop.dll has no <symbols>.", PdfTests.Pdf(report), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Missing_arguments_are_named()
+    {
+        Assert.Throws<ArgumentNullException>("projects", () => ReportCoverage.Sum(null!));
+        Assert.Throws<ArgumentNullException>("ranges", () => ReportFileCoverage.Expand(null!));
+        Assert.Throws<ArgumentNullException>("other", () => new CodeCoverage().Merge(null!));
+    }
+}

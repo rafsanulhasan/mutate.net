@@ -51,6 +51,7 @@ internal sealed class ReportQueries(IReportStore store)
             Phases = [.. reports.SelectMany(r => r.Report.Phases)],
             Projects = [.. reports.SelectMany(r => r.Report.Projects)],
             Score = Sum(parts.Select(p => p.Score)),
+            Coverage = ReportCoverage.Sum(reports.SelectMany(r => r.Report.Projects)),
         };
         string json = System.Text.Encoding.UTF8.GetString(ReportUploadDocument.ToUtf8Bytes(merged, sources));
         return new LatestReport(json, merged.Score, newest.UploadedAt, newest.ToolVersion, modules);

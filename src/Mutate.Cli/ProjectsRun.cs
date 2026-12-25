@@ -221,6 +221,7 @@ internal static class ProjectsRun
 
         text.AppendLine();
         text.Append(CliApp.ScoreLines(report.Score, thresholds));
+        text.Append(CliApp.CoverageLine(report.Coverage));
         output.Write(text.ToString());
     }
 

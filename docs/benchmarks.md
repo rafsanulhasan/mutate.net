@@ -873,6 +873,20 @@ differently, so read the ratios, not the counts.
 | The TOON report's data as JSON without spaces | 923 KB | 247,076 | 29% fewer |
 | `mutate-report.toon` | 640 KB | 174,288 | |
 
+## Code coverage in the reports
+
+What measuring line, branch and method coverage adds to a run (`--no-code-coverage` leaves it out). 25 Dec 2026, a 4 vCPU Linux container, .NET 11.0.1,
+Release build, unit tests, three runs each in turn, a new output folder each time; medians, and all three wall times.
+
+| Project | Coverage | Wall time | All three | CPU time (user) |
+| --- | --- | ---: | --- | ---: |
+| Calculator (C#, 556 mutants) | on | 7.24 s | 7.22, 7.24, 7.75 s | 20.2 s |
+| Calculator (C#, 556 mutants) | off | 7.46 s | 6.92, 7.46, 7.58 s | 18.9 s |
+| Bank.Application (3,449 mutants) | on | 8.58 s | 8.46, 8.58, 9.72 s | 22.4 s |
+| Bank.Application (3,449 mutants) | off | 8.58 s | 8.55, 8.58, 8.77 s | 21.2 s |
+
+The wall times do not differ by more than the runs do among themselves. The CPU time is 5 to 7% higher.
+
 ## Build times
 
 | Build | Wall time | CPU time | Peak memory | Processes |
