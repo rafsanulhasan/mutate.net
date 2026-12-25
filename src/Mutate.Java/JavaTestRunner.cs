@@ -146,10 +146,10 @@ public sealed class JavaTestRunner : ITestRunner
         }
 
         await File.WriteAllLinesAsync(_testList, _tests, cancellationToken);
-        Dictionary<int, int> statics = Hits(lines["static"].Single()[0]);
+        Dictionary<int, int> statics = Hits(string.Concat(lines["static"].Select(l => l[0])));
         return new CoverageResult(tests, [.. statics.Keys], [.. statics.Values])
         {
-            ProcessStateMutantIds = [.. lines["state"].Single()[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(i => int.Parse(i, CultureInfo.InvariantCulture))],
+            ProcessStateMutantIds = [.. string.Concat(lines["state"].Select(l => l[0])).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(i => int.Parse(i, CultureInfo.InvariantCulture))],
         };
     }
 

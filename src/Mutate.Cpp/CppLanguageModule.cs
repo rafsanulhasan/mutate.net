@@ -330,7 +330,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
     {
         const string Entry = "CMAKE_PROJECT_NAME:STATIC=";
         string[] cache = await File.ReadAllLinesAsync(Path.Combine(build, "CMakeCache.txt"), cancellationToken);
-        return cache.SingleOrDefault(l => l.StartsWith(Entry, StringComparison.Ordinal))?[Entry.Length..] is { Length: > 0 } name ? name : null;
+        return cache.Where(l => l.StartsWith(Entry, StringComparison.Ordinal)).Select(l => l[Entry.Length..]).SingleOrDefault(name => name.Length > 0);
     }
 
     // GCC and Clang: file:line:column: error: text. The GNU assembler: file:line: Error: text. MSVC: file(line,column): error C2065: text.

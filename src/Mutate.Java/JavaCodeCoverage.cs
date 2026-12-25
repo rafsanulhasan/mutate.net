@@ -40,7 +40,7 @@ public static class JavaCodeCoverage
         // The agent is a file inside its jar.
         string agent = Path.Combine(work, Agent);
         await using (System.IO.Compression.ZipArchive archive = await System.IO.Compression.ZipFile.OpenReadAsync(
-            jars.Single(j => JavaBuildTool.ArtifactOf(j) == "org.jacoco.agent"), cancellationToken))
+            jars.ToDictionary(JavaBuildTool.ArtifactOf)["org.jacoco.agent"], cancellationToken))
         {
             await using Stream from = await archive.GetEntry(Agent)!.OpenAsync(cancellationToken);
             await using FileStream to = File.Create(agent);
@@ -94,8 +94,9 @@ public static class JavaCodeCoverage
         var known = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string file in files)
         {
-            string? folder = sources.Where(s => s == "." || file.StartsWith(s + "/", StringComparison.Ordinal)).MaxBy(s => s.Length);
-            known[folder is null or "." ? file : file[(folder.Length + 1)..]] = file;
+            string? folder = sources.Where(s => file.StartsWith(s + "/", StringComparison.Ordinal)).MaxBy(s => s.Length);
+            // The project's own folder is ".".
+            known[folder is null ? file : file[(folder.Length + 1)..]] = file;
         }
 
         using var reader = XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null });

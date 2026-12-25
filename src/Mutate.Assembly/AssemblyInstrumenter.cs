@@ -17,6 +17,7 @@ public sealed record AssemblyInstrumentation(string Root, string OutputDirectory
 public static partial class AssemblyInstrumenter
 {
     private static readonly string[] s_extensions = [".s", ".sx", ".asm", ".nasm"];
+    private static readonly Dictionary<string, string> s_descriptions = AssemblyMutators.All.ToDictionary(m => m.Id, m => m.Description);
     private const string Everything = "*";
     private static readonly string[] s_included = [".inc", ".mac"];
     private static readonly HashSet<string> s_skippedFolders = [".git", ".mutate", ".gradle", ".idea", ".vs", ".vscode", "node_modules"];
@@ -212,7 +213,7 @@ public static partial class AssemblyInstrumenter
                 Key = MutantKeyBuilder.Create().Append(file).Append(bodies[function]).Append(shared)
                     .Append(change.MutatorId).Append(change.Text).Append(at - functions[function]).Build(),
                 MutatorId = change.MutatorId,
-                Description = AssemblyMutators.All.Single(m => m.Id == change.MutatorId).Description,
+                Description = s_descriptions[change.MutatorId],
                 FilePath = file,
                 Location = new SourceLocation(line, column, endLine, endColumn, s.Start, s.End - s.Start),
                 OriginalText = s.Text,

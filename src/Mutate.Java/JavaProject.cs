@@ -51,7 +51,6 @@ internal sealed class JavaBuildTool(JavaEngine engine)
     /// <exception cref="InvalidOperationException">The build failed.</exception>
     public async Task<JavaProject> BuildAsync(string manifest, string work, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         return Path.GetFileName(manifest) == "pom.xml"
             ? await MavenAsync(manifest, work, cancellationToken)
             : await GradleAsync(manifest, work, cancellationToken);
@@ -170,7 +169,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
 
         // The project's own versions come first.
         HashSet<string> present = [.. project.TestClasspath.Select(ArtifactOf)];
-        return [.. (await ResolveAsync(manifest, "platform", artifacts, work, cancellationToken).ConfigureAwait(false)).Where(j => !present.Contains(ArtifactOf(j)))];
+        return [.. (await ResolveAsync(manifest, "platform", artifacts, work, cancellationToken)).Where(j => !present.Contains(ArtifactOf(j)))];
     }
 
     /// <summary>
@@ -179,7 +178,6 @@ internal sealed class JavaBuildTool(JavaEngine engine)
     /// </summary>
     public async Task<IReadOnlyList<string>> ResolveAsync(string manifest, string name, IReadOnlyList<string> artifacts, string work, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         string known = Path.Combine(work, name + ".txt");
         string key = string.Join(',', artifacts);
         if (File.Exists(known) && await File.ReadAllLinesAsync(known, cancellationToken) is [string first, .. string[] jars] && first == key && jars.All(File.Exists))

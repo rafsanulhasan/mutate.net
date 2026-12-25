@@ -94,7 +94,6 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
     public async Task<(IReadOnlyList<Mutant> Mutants, IReadOnlyList<string> Warnings)> PlaceAsync(
         string module, JavaProject project, IReadOnlyList<string> libraries, string harness, string classes, int firstId, MutationFilter filter, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         string request = Path.Combine(harness, "bytecode.txt");
         string answer = Path.Combine(harness, "bytecode-mutants.txt");
         var files = new Dictionary<string, string>(StringComparer.Ordinal);

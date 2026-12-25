@@ -253,14 +253,18 @@ internal sealed record ClassVersion(int Java, bool Preview)
     /// <summary>The version of the first class in the folders; null when there is none.</summary>
     public static ClassVersion? Of(IEnumerable<string> folders)
     {
-        string? file = folders.Where(Directory.Exists)
+        foreach (string file in folders.Where(Directory.Exists)
             .SelectMany(f => Directory.EnumerateFiles(f, "*.class", SearchOption.AllDirectories))
-            .FirstOrDefault(f => Path.GetFileName(f) != "module-info.class");
-        if (file is null)
+            .Where(f => Path.GetFileName(f) != "module-info.class"))
         {
-            return null;
+            return Read(file);
         }
 
+        return null;
+    }
+
+    private static ClassVersion? Read(string file)
+    {
         Span<byte> header = stackalloc byte[8];
         using FileStream stream = File.OpenRead(file);
         return stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length

@@ -153,7 +153,7 @@ public sealed class JavaCodeCoverageTests : IDisposable
             </group></report>
             """;
 
-        ReportCoverage report = JavaCodeCoverage.Read(xml, ["src", "src/more", "other"], ["src/shop/Cart.java", "src/more/Main.java", "src2/shop/Gone.java"]).ToReport();
+        ReportCoverage report = JavaCodeCoverage.Read(xml, ["src", "src/more", "other"], ["src/shop/Cart.java", "src/more/Main.java", "src2/shop/Gone.java", "src2shop/Cart.java"]).ToReport();
 
         report.Files!.Select(f => (f.Path, f.Lines, f.Branches, f.Methods)).ShouldBe(
             [

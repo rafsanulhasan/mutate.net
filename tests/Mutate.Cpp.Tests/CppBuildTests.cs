@@ -229,7 +229,11 @@ public sealed class CppBuildTests : IDisposable
     {
         CMake(name is null ? new FakeAnswer { WhenArgument = "-S", FilePath = Cache, FileText = "Y=CMAKE_PROJECT_NAME:STATIC=no\n" } : Configures(name));
 
-        (await BuildAsync()).ProjectName.ShouldBe("shop");
+        MutationBuildResult result = await BuildAsync();
+
+        Assert.Multiple(
+            () => result.ProjectName.ShouldBe("shop"),
+            () => result.Errors.ShouldBeEmpty());
     }
 
     [Theory]
