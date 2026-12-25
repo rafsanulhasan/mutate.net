@@ -57,6 +57,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--bytecode off|generated|all` (`"bytecodeMutation"`) for Java projects: `generated` also mutates, in the compiled classes, what the source mutants
   do not reach: the code of Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. `all` mutates every class there instead of in
   source. 28 `bytecode.*` mutators, off by default. Experimental. See [docs/java.md](docs/java.md#mutating-the-compiled-classes).
+- **MAUI, browser WebAssembly and projects with several target frameworks** (C# and F#). mutate.net finds out which target framework the tests load
+  and mutates that one. A MAUI app can be mutated on Windows and Linux through tests for `net11.0`, and on Windows its Windows code too. Tests that need an
+  Android, iOS or Mac Catalyst device do not run. See [docs/platforms.md](docs/platforms.md).
+- `--framework <name>` (`"targetFrameworks"`), repeatable, or `all`: the target frameworks to run the tests on, in one report.
+- Test projects for `net11.0-browser` (MSTest) run inside WebAssembly under Node.js.
 - Settings for each language: under `"languages"` in `mutate.json`, or in a file of their own such as `mutate.csharp.json`. The language's file wins
   over its part of `mutate.json`, and that over the top level. Existing `mutate.json` files work as before. Each file has a JSON schema, and
   `init --language <name>` writes one. See [docs/configuration.md](docs/configuration.md).
@@ -89,6 +94,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C# projects with several target frameworks: the first in the list was mutated, whatever the tests used, so a new MAUI app did not
+  compile and other runs failed before the first mutant. Verdicts are stored for each framework.
 - `init --project` given several times names them all.
 - Blazor projects whose `.razor` files all lie in folders (as in the .NET templates) lost their components in every run after the first, so
   tests failed without a mutant.

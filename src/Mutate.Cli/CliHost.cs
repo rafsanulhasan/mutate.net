@@ -51,6 +51,9 @@ internal sealed record CliHost
     /// <summary>Builds a test project and returns its assembly.</summary>
     public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Action<string>?, Task<string>> BuildTests { get; init; } = TestProjects.BuildAsync;
 
+    /// <summary>Reads the target frameworks of a test project.</summary>
+    public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Task<TestProjectFrameworks>> TestFrameworks { get; init; } = TestProjects.FrameworksAsync;
+
     /// <summary>Builds a solution.</summary>
     public Func<string, IReadOnlyDictionary<string, string>, CancellationToken, Action<string>?, Task<(int ExitCode, string Output)>> BuildSolution { get; init; } = TestProjects.BuildSolutionAsync;
 
@@ -89,7 +92,8 @@ internal sealed record CliHost
     public Func<CompiledKind, CompiledEngine> Compiled { get; init; } = CompiledEngine.Locate;
 
     /// <summary>Makes the runner of a C# or F# test project.</summary>
-    public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o => new MtpTestRunner(o);
+    public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o =>
+        WasmTestApplication.Is(o.TestApplicationPath) ? new WasmTestRunner(o, WasmTestApplication.Node(Environment.GetEnvironmentVariable)) : new MtpTestRunner(o);
 
     /// <summary>Makes the runner of a test project's architecture tests.</summary>
     public Func<ArchitectureTestRunnerOptions, ITestRunner> ArchitectureRunner { get; init; } = o => new ArchitectureTestRunner(o);

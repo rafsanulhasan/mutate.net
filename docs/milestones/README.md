@@ -49,6 +49,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [Assembly](../assembly.md) | Hand-written GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental; tried on Linux only. | done |
 | [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
 | [Razor Pages and MVC views](../razor-pages.md) (C#) | `.cshtml` files are mutated, C# and markup, and so are the answers of page handlers. Tried on a new module of the Bank sample. | done |
+| [MAUI, browser WebAssembly and target frameworks](../platforms.md) (C#, F#) | The framework that the tests load is found and mutated, or several in one report. MAUI apps through tests on the computer; tests inside WebAssembly under Node.js. | done; tests on Android, iOS and Mac devices are not possible yet |
 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
 | Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |

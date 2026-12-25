@@ -220,6 +220,10 @@ public static class CliApp
                                         do not reach, in the compiled classes: code that Lombok and other annotation
                                         processors generate, and Kotlin, Scala and Groovy) or all (mutate everything in
                                         the compiled classes instead of in source). The bytecode.* ids.
+              --framework <name>        C#, F#: the target framework to run the tests on, and so to mutate, such as net10.0,
+                                        for projects with several; all: every one that this machine can run. Repeatable:
+                                        one report, where a mutant is killed when any framework's tests kill it.
+                                        See docs/platforms.md.
               --property <name=value>   MSBuild property used to load the project; for C and C++, a CMake variable. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json, a mutate.toon or a Stryker.NET config
                                         (alias -f, --config-file). Default: {MutateConfig.FileName} or mutate.toon, and
@@ -815,6 +819,59 @@ public static class CliApp
         DateTimeOffset StartedAt,
         long Start);
 
+    /// <summary>Runs C# and F# projects together: a solution, a list, or one project for several target frameworks.</summary>
+    private static async Task<int> RunSeveralAsync(RunRequest request, ProjectSelection several, StepReporter steps, CancellationToken cancellationToken)
+    {
+        (CommandLine commandLine, MutateConfig config, _, _, string configNames, string baseDirectory, _, TextWriter output, TextWriter error, RunRecord run, CliHost host, DateTimeOffset startedAt, long start) = request;
+        if (several.Solution is { } solution && !File.Exists(solution))
+        {
+            error.WriteLine($"Solution not found: {solution}");
+            return UsageError;
+        }
+
+        (CommandLine csharpLine, MutateConfig csharpConfig) = LanguageGlobs.For("csharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("csharp"));
+        (CommandLine fsharpLine, MutateConfig fsharpConfig) = LanguageGlobs.For("fsharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("fsharp"));
+        if (several.Dotnet.Count > 0 && several.Dotnet.All(FSharpLanguageModule.IsProject))
+        {
+            // Only the filter differs per language; the rest is the run's, and this run has no C#.
+            (config, csharpLine, csharpConfig) = (fsharpConfig, fsharpLine, fsharpConfig);
+        }
+        else
+        {
+            config = csharpConfig;
+        }
+
+        if (ParseRunOptions(csharpLine, csharpConfig, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(csharp: true, host.Processors), host) is not { } solutionOptions
+            || ParseRunOptions(fsharpLine, fsharpConfig, baseDirectory, out solutionOptionsError, host: host) is not { } fsharpOptions)
+        {
+            error.WriteLine(solutionOptionsError);
+            return UsageError;
+        }
+
+        string solutionIl = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
+        if (ParseIlMode(solutionIl) is not { } solutionIlMode)
+        {
+            error.WriteLine($"Unknown IL mutation mode '{solutionIl}'. Use off, generated or all.");
+            return UsageError;
+        }
+
+        run.Kind = several.Solution is null ? "projects" : "solution";
+        run.Target = several.Solution;
+        run.Targets = several.Dotnet;
+        run.Thresholds = solutionOptions.Thresholds;
+        foreach (string needed in several.Dotnet.Count == 0 ? ["csharp"] : several.Dotnet.Select(InstalledComponents.ForProject).Distinct())
+        {
+            if (host.Components.MissingMessage(needed) is { } missingLanguage)
+            {
+                error.WriteLine(missingLanguage);
+                return Failure;
+            }
+        }
+
+        steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(several.Solution ?? several.Dotnet[0])!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
+        return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configNames, baseDirectory, several, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host, FSharpFilter = fsharpOptions.Filter, FSharpConfig = fsharpConfig }, cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Runs one project of any language, or several of C# and F#.</summary>
     internal static async Task<int> RunSelectionAsync(RunRequest request, StepReporter steps, CancellationToken cancellationToken)
     {
@@ -867,53 +924,7 @@ public static class CliApp
         // current folder holding one solution and no single project.
         if (compiled is null && (selection is null ? FindSolution(commandLine, config, baseDirectory, here, language) is { } only ? new ProjectSelection(only, [], []) : null : selection.Solution is not null || selection.Projects.Count > 1 ? selection : null) is { } several)
         {
-            if (several.Solution is { } solution && !File.Exists(solution))
-            {
-                error.WriteLine($"Solution not found: {solution}");
-                return UsageError;
-            }
-
-            (CommandLine csharpLine, MutateConfig csharpConfig) = LanguageGlobs.For("csharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("csharp"));
-            (CommandLine fsharpLine, MutateConfig fsharpConfig) = LanguageGlobs.For("fsharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("fsharp"));
-            if (several.Dotnet.Count > 0 && several.Dotnet.All(FSharpLanguageModule.IsProject))
-            {
-                // Only the filter differs per language; the rest is the run's, and this run has no C#.
-                (config, csharpLine, csharpConfig) = (fsharpConfig, fsharpLine, fsharpConfig);
-            }
-            else
-            {
-                config = csharpConfig;
-            }
-
-            if (ParseRunOptions(csharpLine, csharpConfig, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(csharp: true, host.Processors), host) is not { } solutionOptions
-                || ParseRunOptions(fsharpLine, fsharpConfig, baseDirectory, out solutionOptionsError, host: host) is not { } fsharpOptions)
-            {
-                error.WriteLine(solutionOptionsError);
-                return UsageError;
-            }
-
-            string solutionIl = (commandLine.Value("--il") ?? config.IlMutation ?? "off").ToLowerInvariant();
-            if (ParseIlMode(solutionIl) is not { } solutionIlMode)
-            {
-                error.WriteLine($"Unknown IL mutation mode '{solutionIl}'. Use off, generated or all.");
-                return UsageError;
-            }
-
-            run.Kind = several.Solution is null ? "projects" : "solution";
-            run.Target = several.Solution;
-            run.Targets = several.Dotnet;
-            run.Thresholds = solutionOptions.Thresholds;
-            foreach (string needed in several.Dotnet.Count == 0 ? ["csharp"] : several.Dotnet.Select(InstalledComponents.ForProject).Distinct())
-            {
-                if (host.Components.MissingMessage(needed) is { } missingLanguage)
-                {
-                    error.WriteLine(missingLanguage);
-                    return Failure;
-                }
-            }
-
-            steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(several.Solution ?? several.Dotnet[0])!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
-            return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configNames, baseDirectory, several, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host, FSharpFilter = fsharpOptions.Filter, FSharpConfig = fsharpConfig }, cancellationToken).ConfigureAwait(false);
+            return await RunSeveralAsync(request, several, steps, cancellationToken).ConfigureAwait(false);
         }
 
         string? project = selection is not null ? selection.Projects[0]
@@ -972,7 +983,7 @@ public static class CliApp
         string outputDirectory = runOptions.OutputDirectory;
         MutationFilter filter = runOptions.Filter;
         bool browserTests = false;
-        Dictionary<string, string> properties = runOptions.Properties;
+        IReadOnlyDictionary<string, string> properties = runOptions.Properties;
         string[] reporters = runOptions.Reporters;
         MutationThresholds thresholds = runOptions.Thresholds;
         SchedulerOptions schedulerOptions = runOptions.Scheduler;
@@ -1071,6 +1082,19 @@ public static class CliApp
                 return UsageError;
             }
 
+            (IReadOnlyList<TestBuild>? planned, string? frameworkError) = await FrameworkRun.PlanAsync(testProjects, FrameworkRun.Asked(commandLine, config), properties, host, steps, cancellationToken).ConfigureAwait(false);
+            if (planned is null)
+            {
+                error.WriteLine(frameworkError);
+                return UsageError;
+            }
+
+            if (planned.Count > testProjects.Count)
+            {
+                // Some tests run for several frameworks.
+                return await RunSeveralAsync(request, new ProjectSelection(null, [project], testProjects), steps, cancellationToken).ConfigureAwait(false);
+            }
+
             steps.Detail($"config: {configNames}");
             steps.Detail($"project: {project}");
             foreach (string testProject in testProjects)
@@ -1087,14 +1111,15 @@ public static class CliApp
                 browserTests = TestLibraryMutators.HasBrowserTests(TestLibraryMutators.Detect(testProjects)); // F# has no mutators for them
             }
 
-            foreach (string testProject in testProjects)
+            foreach (TestBuild test in planned)
             {
+                string testProject = test.Project;
                 try
                 {
                     using RunTimings.Scope buildScope = timings.Measure("build tests");
                     testApplications.Add(await steps.StepAsync(
                         $"mutate.net {Version}: building {Path.GetFileName(testProject)}",
-                        () => host.BuildTests(testProject, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
+                        () => host.BuildTests(testProject, test.Properties(properties), cancellationToken, steps.Verbose ? steps.Detail : null),
                         cancellationToken).ConfigureAwait(false));
                 }
                 catch (InvalidOperationException ex)
@@ -1111,6 +1136,12 @@ public static class CliApp
             }
         }
 
+        if (FrameworkRun.ByFramework(testApplications, t => t, project).Count > 1)
+        {
+            // The test projects load builds of the project for different frameworks, and each needs mutants of its own.
+            return await RunSeveralAsync(request, new ProjectSelection(null, [project], impliedTestProjects), steps, cancellationToken).ConfigureAwait(false);
+        }
+
         // Goes on while the mutants are placed; the runner waits for whatever it needs of it. Never fails.
         _ = testApplications.Count > 0 ? runOptions.Precompiler?.PrepareAsync(testApplications, [Path.GetFileNameWithoutExtension(project)]) : null;
 
@@ -1120,7 +1151,7 @@ public static class CliApp
             module = CreateModule(
                 component,
                 host,
-                new DotnetModuleOptions(properties, UseInputsCache: !commandLine.Has("--no-cache"), ilMode),
+                new DotnetModuleOptions(FrameworkRun.WithoutFramework(properties), UseInputsCache: !commandLine.Has("--no-cache"), ilMode),
                 jsEngine,
                 checker == "none" ? null : checker,
                 Path.GetDirectoryName(project)!,
@@ -1142,8 +1173,9 @@ public static class CliApp
         var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
         MutationBuildResult result = await steps.StepAsync(
             compiled == CompiledKind.Llvm ? $"mutate.net {Version}: running {compiledFiles[0]} and placing mutants" : $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
-            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications }, cancellationToken),
+            () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications, Frameworks = FrameworkRun.Selection(testApplications, properties, FrameworkRun.Asked(commandLine, config)) }, cancellationToken),
             cancellationToken).ConfigureAwait(false);
+        FrameworkRun.Tell(result, steps);
         foreach (PhaseSample phase in result.Timings.Samples)
         {
             steps.Detail(TimingLine(phase.Name, phase.Duration, phase.Use).Trim());

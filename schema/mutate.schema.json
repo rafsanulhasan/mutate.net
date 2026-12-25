@@ -385,6 +385,13 @@
       "description": "Exit with code 5 when any mutant survived (after the other checks pass).",
       "type": "boolean"
     },
+    "targetFrameworks": {
+      "description": "C#, F#: the target frameworks to run the tests on, such as net10.0, or all for every one that the test projects have and this machine can run (--framework). Empty: the best one.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "msBuildProperties": {
       "description": "MSBuild global properties for loading the project (Configuration, TargetFramework, ...).",
       "type": "object",
@@ -553,6 +560,9 @@
         "failOnSurvivors": {
           "$ref": "#/properties/failOnSurvivors"
         },
+        "targetFrameworks": {
+          "$ref": "#/properties/targetFrameworks"
+        },
         "msBuildProperties": {
           "$ref": "#/properties/msBuildProperties"
         }
@@ -664,6 +674,9 @@
         },
         "failOnSurvivors": {
           "$ref": "#/properties/failOnSurvivors"
+        },
+        "targetFrameworks": {
+          "$ref": "#/properties/targetFrameworks"
         },
         "msBuildProperties": {
           "$ref": "#/properties/msBuildProperties"

@@ -762,4 +762,31 @@ public sealed class ProjectRunTests : IDisposable
         string peak = System.Text.RegularExpressions.Regex.Match(output.ToString(), @"peak working set (\d+\.\d) MB").Groups[1].Value;
         Assert.InRange(double.Parse(peak, CultureInfo.InvariantCulture), 10, 100_000);
     }
+
+    [Fact]
+    public async Task The_asked_framework_goes_to_the_tests_and_is_a_wish_for_the_project()
+    {
+        _cli.Module.Build = request => new MutationBuildResult
+        {
+            ProjectName = "Shop",
+            ProjectPath = request.ProjectPath,
+            Language = "csharp",
+            Mutants = [Mutant(1)],
+            ArtifactPath = Path.Combine(request.OutputDirectory, "Shop.dll"),
+            Timings = Timings(("load", 1)),
+            TargetFramework = "net10.0",
+            OtherTargetFrameworks = ["net10.0-android", "net11.0"],
+        };
+
+        (int exit, string output, string error) = await RunAsync("--property", "TargetFramework=net10.0", "--property", "A=1");
+
+        Assert.True(exit == CliApp.Success, output + error);
+        Assert.Contains("  Shop: mutated for net10.0; code that only net10.0-android, net11.0 compiles has no mutants\n", (output + error).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Equal("net10.0", _cli.BuiltTests[0].Properties["TargetFramework"]);
+        MutationBuildRequest request = _cli.Module.Requests[0];
+        Assert.Equal("net10.0", request.Frameworks.Preferred);
+        Assert.Single(request.Frameworks.TestApplications);
+        // As a property it would be forced on every project that this one references too.
+        Assert.Equal(["A"], _cli.ModuleOptions[0].Properties.Keys);
+    }
 }

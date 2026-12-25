@@ -260,6 +260,13 @@ cd samples/Bank/csharp
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.BackOffice -t tests/Bank.BackOffice.Tests
 ```
 
+### MAUI, browser WebAssembly and several target frameworks
+
+mutate.net mutates the target framework that your tests load. A MAUI app needs `net11.0` among its frameworks, as for any unit test;
+its shared code is then mutated on Windows and Linux, and code for Windows with tests for the Windows framework. Tests that need an Android, iOS or Mac
+Catalyst device do not run. Test projects for `net11.0-browser` run inside WebAssembly, under Node.js. `--framework net10.0
+--framework net11.0` (or `all`) tests several frameworks in one report. See [docs/platforms.md](docs/platforms.md).
+
 ### Choosing tests
 
 For C# and F#, `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -1243,7 +1250,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See

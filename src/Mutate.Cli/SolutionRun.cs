@@ -61,7 +61,13 @@ internal static class SolutionRun
     {
         public string Path { get; } = path;
 
-        public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(path);
+        public string Name { get; init; } = System.IO.Path.GetFileNameWithoutExtension(path);
+
+        /// <summary>The framework it is mutated for, when its tests load several; each of them is a target.</summary>
+        public TargetFramework? Framework { get; init; }
+
+        /// <summary>The builds of <see cref="TestProjects"/> that load it.</summary>
+        public List<TestBuild> Tests { get; } = [];
 
         public bool FSharp { get; } = FSharpLanguageModule.IsProject(path);
 
@@ -181,6 +187,19 @@ internal static class SolutionRun
         }
 
         string[] usedTests = [.. candidates.Where(t => targets.Any(p => p.TestProjects.Contains(t, StringComparer.OrdinalIgnoreCase)))];
+        IReadOnlyList<TestBuild> testBuilds = [];
+        if (runTests)
+        {
+            (IReadOnlyList<TestBuild>? planned, string? frameworkError) = await FrameworkRun.PlanAsync(usedTests, FrameworkRun.Asked(commandLine, config), options.Properties, host, steps, cancellationToken).ConfigureAwait(false);
+            if (planned is null)
+            {
+                error.WriteLine(frameworkError);
+                return CliApp.UsageError;
+            }
+
+            testBuilds = planned;
+        }
+
         foreach (Target target in targets)
         {
             steps.Detail($"project: {target.Path}{(runTests ? $" (tests: {string.Join(", ", target.TestProjects.Select(Path.GetFileNameWithoutExtension))})" : "")}");
@@ -190,28 +209,31 @@ internal static class SolutionRun
 
         // 1. Build: the whole solution once, then read each test project's output path. Should the solution not
         // build, the test projects build one by one, so a broken project only costs the projects that need it.
-        var testApplications = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        var testFailures = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var testApplications = new Dictionary<TestBuild, string>();
+        var testFailures = new Dictionary<TestBuild, string>();
         if (runTests)
         {
             using (context.Options.Scheduler.Timings?.Measure("build tests"))
             {
-                await BuildTestsAsync(context, usedTests, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
+                await BuildTestsAsync(context, usedTests, testBuilds, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
             }
         }
 
+        int projects = targets.Count;
+        targets = [.. targets.SelectMany(t => ForFrameworks(t, testBuilds, testApplications))];
+
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
         using var session = new MutateNet.CSharp.Loading.ProjectLoadSession();
-        var moduleOptions = new DotnetModuleOptions(options.Properties, UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session);
+        var moduleOptions = new DotnetModuleOptions(FrameworkRun.WithoutFramework(options.Properties), UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session);
         ILanguageModule? csharp = targets.Any(t => !t.FSharp) ? host.CSharp(moduleOptions) : null;
         ILanguageModule? fsharp = targets.Any(t => t.FSharp) ? host.FSharp(moduleOptions) : null;
         var architecture = ArchitectureTestSelection.Find([.. testApplications.Values], options.ArchitectureTests);
         // Goes on while the mutants are placed; the runners wait for whatever they need of it. Never fails.
-        _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => t.Name)]) : null;
+        _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => Path.GetFileNameWithoutExtension(t.Path)).Distinct()]) : null;
         int nextId = 1;
         foreach (Target target in targets)
         {
-            if (runTests && target.TestProjects.All(testFailures.ContainsKey))
+            if (runTests && target.Tests.All(testFailures.ContainsKey))
             {
                 target.Errors.Add($"{target.Name} was not mutated: none of its test projects can run.");
                 continue;
@@ -235,12 +257,18 @@ internal static class SolutionRun
                     () => (target.FSharp ? fsharp! : csharp!).BuildAsync(new MutationBuildRequest(target.Path, target.Folder, filter)
                     {
                         FirstMutantId = nextId,
-                        ArchitectureTestApplications = [.. target.TestProjects.Where(testApplications.ContainsKey).Select(t => testApplications[t]).Where(architecture.Applications.Contains)],
+                        Frameworks = FrameworkRun.Selection([.. target.Tests.Where(testApplications.ContainsKey).Select(t => testApplications[t])], options.Properties, FrameworkRun.Asked(commandLine, config)),
+                        ArchitectureTestApplications = [.. target.Tests.Where(testApplications.ContainsKey).Select(t => testApplications[t]).Where(architecture.Applications.Contains)],
                     }, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
                 foreach (PhaseSample phase in result.Timings.Samples)
                 {
                     steps.Detail(CliApp.TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
+                }
+
+                if (target.Framework is null)
+                {
+                    FrameworkRun.Tell(result, steps);
                 }
 
                 foreach (string warning in result.Warnings)
@@ -266,6 +294,11 @@ internal static class SolutionRun
             }
         }
 
+        foreach (IGrouping<string, Target> several in targets.Where(t => t is { Framework: not null, Result: not null }).GroupBy(t => t.Path, StringComparer.OrdinalIgnoreCase))
+        {
+            FrameworkRun.Tell([.. several.Select(t => t.Result!)], steps);
+        }
+
         if (ArchitectureTestSelection.Line(architecture, targets.Select(t => t.Result).OfType<MutationBuildResult>().SelectMany(r => r.Mutants)) is { } architectureLine)
         {
             steps.Line(architectureLine);
@@ -277,7 +310,7 @@ internal static class SolutionRun
         string cachePath = Path.Combine(options.OutputDirectory, "mutate-cache.json");
         if (runTests && mutated.Any(t => t.Result!.Mutants.Any(m => m.Status == MutantStatus.Pending)))
         {
-            (int code, testing) = await TestAsync(context, targets, mutated, usedTests, testApplications, testFailures, architecture, cachePath, cancellationToken).ConfigureAwait(false);
+            (int code, testing) = await TestAsync(context, targets, mutated, testBuilds, testApplications, testFailures, architecture, cachePath, cancellationToken).ConfigureAwait(false);
             if (code != CliApp.Success)
             {
                 return code;
@@ -287,14 +320,14 @@ internal static class SolutionRun
         // Failed test projects cost the projects they test.
         foreach (Target target in targets)
         {
-            foreach (string test in target.TestProjects.Where(testFailures.ContainsKey))
+            foreach (TestBuild test in target.Tests.Where(testFailures.ContainsKey))
             {
-                target.Errors.Add($"{Path.GetFileNameWithoutExtension(test)}: {testFailures[test]}");
+                target.Errors.Add($"{test.Name}: {testFailures[test]}");
             }
         }
 
         // 4. One report over every project.
-        MutationBuildResult[] results = [.. targets.Select(Final)];
+        MutationBuildResult[] results = [.. targets.GroupBy(t => t.Path, StringComparer.OrdinalIgnoreCase).Select(g => Final([.. g]))];
         RunTimings timings = options.Scheduler.Timings!;
         MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, host.Time.GetUtcNow(), results, options.Thresholds, testing, timings);
         // Source-generator output is not on disk: the reports read it from the builds.
@@ -336,7 +369,7 @@ internal static class SolutionRun
                 }
             }
 
-            error.WriteLine($"{targets.Count(t => t.Errors.Count > 0)} of {targets.Count} project(s) failed; the report has the others' results.");
+            error.WriteLine($"{targets.Where(t => t.Errors.Count > 0).Select(t => t.Path).Distinct().Count()} of {projects} project(s) failed; the report has the others' results.");
             return CliApp.Failure;
         }
 
@@ -443,12 +476,12 @@ internal static class SolutionRun
         };
     }
 
-    private static async Task BuildTestsAsync(Context context, string[] testProjects, Dictionary<string, string> applications, Dictionary<string, string> failures, CancellationToken cancellationToken)
+    private static async Task BuildTestsAsync(Context context, string[] testProjects, IReadOnlyList<TestBuild> builds, Dictionary<TestBuild, string> applications, Dictionary<TestBuild, string> failures, CancellationToken cancellationToken)
     {
         StepReporter steps = context.Steps;
         IReadOnlyDictionary<string, string> properties = context.Options.Properties;
         string label = $"mutate.net {CliApp.Version}";
-        var remaining = new List<string>(testProjects);
+        var remaining = new List<TestBuild>(builds);
         // A list of projects builds through a solution of its test projects, so that what they share builds once. A
         // single test project needs none.
         if (context.Solution is not null || testProjects.Length > 1)
@@ -461,13 +494,13 @@ internal static class SolutionRun
                 cancellationToken).ConfigureAwait(false);
             if (exitCode == 0)
             {
-                string?[] paths = await Task.WhenAll(testProjects.Select(t => context.Host.BuiltTargetPath(t, properties, cancellationToken))).ConfigureAwait(false);
-                for (int i = 0; i < testProjects.Length; i++)
+                string?[] paths = await Task.WhenAll(builds.Select(b => context.Host.BuiltTargetPath(b.Project, b.Properties(properties), cancellationToken))).ConfigureAwait(false);
+                for (int i = 0; i < builds.Count; i++)
                 {
                     if (paths[i] is { } path)
                     {
-                        applications[testProjects[i]] = path;
-                        remaining.Remove(testProjects[i]);
+                        applications[builds[i]] = path;
+                        remaining.Remove(builds[i]);
                     }
                 }
             }
@@ -480,28 +513,28 @@ internal static class SolutionRun
 
         // Projects whose output was not found (or a solution that did not build) go through a build of their own,
         // which also explains a missing target framework choice.
-        foreach (string testProject in remaining)
+        foreach (TestBuild build in remaining)
         {
             try
             {
-                applications[testProject] = await steps.StepAsync(
-                    $"{label}: building {Path.GetFileName(testProject)}",
-                    () => context.Host.BuildTests(testProject, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
+                applications[build] = await steps.StepAsync(
+                    $"{label}: building {Path.GetFileName(build.Project)}{(build.Framework is null ? "" : $" for {build.Framework}")}",
+                    () => context.Host.BuildTests(build.Project, build.Properties(properties), cancellationToken, steps.Verbose ? steps.Detail : null),
                     cancellationToken).ConfigureAwait(false);
             }
             catch (InvalidOperationException ex)
             {
-                failures[testProject] = ex.Message;
+                failures[build] = ex.Message;
                 context.Error.WriteLine(ex.Message);
             }
         }
 
-        foreach ((string testProject, string application) in applications.ToArray())
+        foreach ((TestBuild build, string application) in applications.ToArray())
         {
             if (context.Host.Components.MissingForTests(application) is { } missing)
             {
-                applications.Remove(testProject);
-                failures[testProject] = missing;
+                applications.Remove(build);
+                failures[build] = missing;
                 context.Error.WriteLine(missing);
             }
         }
@@ -511,9 +544,9 @@ internal static class SolutionRun
         Context context,
         List<Target> targets,
         Target[] mutated,
-        string[] testProjects,
-        Dictionary<string, string> applications,
-        Dictionary<string, string> failures,
+        IReadOnlyList<TestBuild> testBuilds,
+        Dictionary<TestBuild, string> applications,
+        Dictionary<TestBuild, string> failures,
         ArchitectureTestSelection architecture,
         string cachePath,
         CancellationToken cancellationToken)
@@ -533,27 +566,29 @@ internal static class SolutionRun
         var fingerprints = new TestFingerprints();
         var runners = new List<IsolatedRunner>();
         var reaches = new List<HashSet<int>>();
-        foreach (string testProject in testProjects)
+        foreach (TestBuild test in testBuilds)
         {
-            if (!applications.TryGetValue(testProject, out string? application))
+            if (!applications.TryGetValue(test, out string? application))
             {
                 continue;
             }
 
             string outputFolder = Path.GetDirectoryName(application)!;
             // Projects of different folders can make assemblies of one name: the one that is there is then the referenced project's.
-            HashSet<string> referenced = new(targets.Where(t => t.TestProjects.Contains(testProject, StringComparer.OrdinalIgnoreCase)).Select(t => t.AssemblyName), StringComparer.OrdinalIgnoreCase);
+            HashSet<string> referenced = new(targets.Where(t => t.Tests.Contains(test)).Select(t => t.AssemblyName), StringComparer.OrdinalIgnoreCase);
             var reached = new HashSet<int>(Enumerable.Range(0, mutated.Length).Where(i =>
                 File.Exists(Path.Combine(outputFolder, mutated[i].AssemblyName))
-                && (mutated[i].TestProjects.Contains(testProject, StringComparer.OrdinalIgnoreCase) || !referenced.Contains(mutated[i].AssemblyName))));
+                && (mutated[i].Tests.Contains(test)
+                    || (!referenced.Contains(mutated[i].AssemblyName)
+                        && (mutated[i].Framework is not { } framework || framework.Equals(TargetFramework.OfAssembly(Path.Combine(outputFolder, mutated[i].AssemblyName))))))));
             if (reached.Count == 0)
             {
                 continue;
             }
 
             string[] assemblies = [.. reached.Select(i => mutated[i].Result!.ArtifactPath!)];
-            steps.Detail($"test project: {testProject} ({string.Join(", ", reached.Select(i => mutated[i].Name))})");
-            runners.Add(new IsolatedRunner(testProject, context.Host.DotnetRunner(new MtpTestRunnerOptions
+            steps.Detail($"test project: {test.Project}{(test.Framework is null ? "" : $" for {test.Framework}")} ({string.Join(", ", reached.Select(i => mutated[i].Name))})");
+            runners.Add(new IsolatedRunner(test, context.Host.DotnetRunner(new MtpTestRunnerOptions
             {
                 TestApplicationPath = application,
                 MutatedAssemblyPaths = assemblies,
@@ -577,7 +612,7 @@ internal static class SolutionRun
             reaches.Add(reached);
             if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, fingerprints, context.Host) is { } architectureRunner)
             {
-                runners.Add(new IsolatedRunner(testProject, architectureRunner));
+                runners.Add(new IsolatedRunner(test, architectureRunner));
                 reaches.Add(reached);
             }
         }
@@ -670,7 +705,7 @@ internal static class SolutionRun
             try
             {
                 testing = await steps.StepAsync(
-                    $"mutate.net {CliApp.Version}: testing {pending} mutants of {mutated.Length} project(s) with {runners.Select(r => r.TestProject).Distinct(StringComparer.OrdinalIgnoreCase).Count()} test project(s), {options.Concurrency} host(s) at once",
+                    $"mutate.net {CliApp.Version}: testing {pending} mutants of {mutated.Select(t => t.Path).Distinct().Count()} project(s) with {runners.Select(r => r.Test.Project).Distinct(StringComparer.OrdinalIgnoreCase).Count()} test project(s), {options.Concurrency} host(s) at once",
                     () => MutantScheduler.RunAsync(mutants, runner, options, progress, cancellationToken),
                     cancellationToken).ConfigureAwait(false);
             }
@@ -688,7 +723,7 @@ internal static class SolutionRun
 
         foreach (IsolatedRunner failed in runners.Where(r => r.Failure is not null))
         {
-            failures[failed.TestProject] = failed.Failure!;
+            failures[failed.Test] = failed.Failure!;
         }
 
         if (cache is not null)
@@ -702,6 +737,64 @@ internal static class SolutionRun
         }
 
         return (CliApp.Success, testing);
+    }
+
+    /// <summary>
+    /// The project once for each framework that its tests load, each with the tests that load it; most have only one. A mutant
+    /// placed in one build says nothing about the others, whose code can differ.
+    /// </summary>
+    private static List<Target> ForFrameworks(Target target, IReadOnlyList<TestBuild> builds, Dictionary<TestBuild, string> applications)
+    {
+        TestBuild[] tests = [.. builds.Where(b => target.TestProjects.Contains(b.Project, StringComparer.OrdinalIgnoreCase))];
+        TestBuild[] built = [.. tests.Where(applications.ContainsKey)];
+        IReadOnlyList<IGrouping<TargetFramework?, TestBuild>> groups = FrameworkRun.ByFramework(built, t => applications[t], target.Path);
+        if (groups.Count < 2)
+        {
+            target.Tests.AddRange(tests);
+            return [target];
+        }
+
+        var targets = new List<Target>();
+        foreach (IGrouping<TargetFramework?, TestBuild> group in groups)
+        {
+            var one = new Target(target.Path, $"{target.Folder}-{group.Key}") { Name = $"{target.Name} ({group.Key})", Framework = group.Key };
+            one.TestProjects.AddRange(group.Select(t => t.Project).Distinct(StringComparer.OrdinalIgnoreCase));
+            one.Tests.AddRange(group);
+            targets.Add(one);
+        }
+
+        // Tests that did not build cost the project, whichever framework they were for.
+        targets[0].Tests.AddRange(tests.Except(built));
+        return targets;
+    }
+
+    /// <summary>The project's result for the report: its own, or those of its frameworks together.</summary>
+    private static MutationBuildResult Final(Target[] targets)
+    {
+        MutationBuildResult[] results = [.. targets.Select(Final)];
+        return results.Length == 1 ? results[0] : new MutationBuildResult
+        {
+            ProjectName = targets.Select(t => t.Result?.ProjectName).FirstOrDefault(n => n is not null) ?? Path.GetFileNameWithoutExtension(targets[0].Path),
+            ProjectPath = results[0].ProjectPath,
+            Language = results[0].Language,
+            Mutants = FrameworkRun.Merge([.. results.Select(r => r.Mutants)]),
+            EquivalentMutants = [.. results.SelectMany(r => r.EquivalentMutants).Distinct()],
+            ArtifactPath = results.Select(r => r.ArtifactPath).FirstOrDefault(p => p is not null),
+            Errors = [.. targets.SelectMany(t => t.Errors.Select(e => $"{t.Framework}: {e}"))],
+            Timings = Together(results),
+            LoadedFromCache = results.All(r => r.LoadedFromCache),
+        };
+    }
+
+    private static PhaseTimings Together(MutationBuildResult[] results)
+    {
+        var timings = new PhaseTimings();
+        foreach (PhaseSample phase in results.SelectMany(r => r.Timings.Samples))
+        {
+            timings.Add(phase.Name, phase.Duration, phase.Use);
+        }
+
+        return timings;
     }
 
     /// <summary>The project's result for the report, with every error the run recorded against it.</summary>
@@ -747,7 +840,7 @@ internal static class SolutionRun
     {
         var text = new StringBuilder();
         MutationScore score = report.Score;
-        text.AppendLine(CultureInfo.InvariantCulture, $"{(context.Solution is null ? "Projects  " : $"Solution  {context.Name}, ")}{targets.Count}{(context.Solution is null ? "" : " project(s)")}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"{(context.Solution is null ? "Projects  " : $"Solution  {context.Name}, ")}{report.Projects.Count}{(context.Solution is null ? "" : " project(s)")}");
         text.Append(ProjectTable(report));
 
         EquivalentMutant[] equivalent = [.. report.Projects.SelectMany(p => p.EquivalentMutants ?? [])];
@@ -824,9 +917,9 @@ internal static class SolutionRun
     /// One test project's runner, kept from taking the whole run down: when its tests fail with no mutant active, or
     /// its host does not start, it records why and offers no tests, so only the projects it tests are affected.
     /// </summary>
-    internal sealed class IsolatedRunner(string testProject, ITestRunner inner) : ITestRunner
+    internal sealed class IsolatedRunner(TestBuild test, ITestRunner inner) : ITestRunner
     {
-        public string TestProject { get; } = testProject;
+        public TestBuild Test { get; } = test;
 
         public string? Failure { get; private set; }
 

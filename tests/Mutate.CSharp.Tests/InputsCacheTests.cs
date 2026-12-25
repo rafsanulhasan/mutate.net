@@ -85,7 +85,7 @@ public sealed class InputsCacheTests : IDisposable
         }
 
         string props = Write("Directory.Build.props", "<Props />");
-        string start = $"1\n{typeof(InputsCache).Assembly.ManifestModule.ModuleVersionId}\n";
+        string start = $"{CompilationInputs.FormatVersion}\n{typeof(InputsCache).Assembly.ManifestModule.ModuleVersionId}\n";
 
         Assert.Equal(
             Hash($"{start}A=1\nb=2\n{_project}\n<Project />{props}\n<Props />no-assets\n"),
