@@ -359,17 +359,15 @@ public sealed class ProjectRunTests : IDisposable
         Assert.Equal(_project, _cli.Module.Requests[^1].ProjectPath);
     }
 
-    [Theory]
-    [InlineData("", 0)]
-    [InlineData("""<ProjectReference Include="a.csproj" /><ProjectReference Include="b.csproj" />""", 2)]
-    public async Task A_test_project_that_references_no_or_several_projects_does_not_say_what_to_mutate(string references, int count)
+    [Fact]
+    public async Task A_test_project_that_references_no_project_does_not_say_what_to_mutate()
     {
-        _cli.Write("tests/Shop.Tests/Shop.Tests.fsproj", $"<Project><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup><ItemGroup>{references}</ItemGroup></Project>");
+        _cli.Write("tests/Shop.Tests/Shop.Tests.fsproj", "<Project><PropertyGroup><IsTestProject>true</IsTestProject></PropertyGroup></Project>");
 
         (int exit, _, string error) = await _cli.RunAsync("--project", "tests/Shop.Tests/Shop.Tests.fsproj");
 
         Assert.Equal(CliApp.UsageError, exit);
-        Assert.Equal($"Shop.Tests.fsproj is a test project that references {count} projects. Pick the one to mutate with --project, or set \"project\" in mutate.json.\n", error);
+        Assert.Equal("Shop.Tests.fsproj is a test project that references 0 projects. Pick the one to mutate with --project, or set \"project\" in mutate.json.\n", error);
     }
 
     [Fact]

@@ -212,16 +212,24 @@ public sealed class ConfigFilesTests : IDisposable
     }
 
     [Fact]
-    public async Task Settings_that_name_projects_in_two_languages_need_a_choice()
+    public async Task Settings_that_name_projects_in_two_languages_run_both_unless_one_is_picked()
     {
         string cs = _box.Write("cs/Shop.csproj", "<Project />");
-        _box.Write("fs/Shop.fsproj", "<Project />");
-        _box.Write("mutate.json", """{ "languages": { "csharp": { "project": "cs" }, "fsharp": { "project": "fs" } } }""");
+        string fs = _box.Write("fs/Tax.fsproj", "<Project />");
+        _box.Write("mutate.json", """{ "languages": { "csharp": { "project": "cs" }, "fsharp": { "project": "fs", "excludeMutators": ["arith.*"] } } }""");
+        var built = new List<(string, int)>();
+        _box.Module.Build = request =>
+        {
+            built.Add((request.ProjectPath, request.Filter.ExcludeMutators.Count));
+            return Fakes.Result(request, "csharp", Fakes.Mutant(request.FirstMutantId));
+        };
 
-        Assert.Equal((CliApp.UsageError, "", "mutate.json names projects in 2 languages: csharp, fsharp. Pick one with --language.\n"), await _box.RunAsync("--no-test"));
+        Assert.Equal(CliApp.Success, (await _box.RunAsync("--no-test")).Exit);
+        Assert.Equal([(cs, 0), (fs, 1)], built);
 
+        built.Clear();
         Assert.Equal(CliApp.Success, (await _box.RunAsync("--no-test", "--language", "C#")).Exit);
-        Assert.Equal([cs], _box.Module.Requests.Select(r => r.ProjectPath));
+        Assert.Equal([(cs, 0)], built);
     }
 
     [Fact]

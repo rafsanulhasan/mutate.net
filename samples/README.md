@@ -73,8 +73,9 @@ Blazor page for the calculator) and `Bank.PlaywrightTests` for the Blazor module
 | `src/Bank.Application` | The services | `Bank.Application.UnitTests`, `Bank.Application.IntegrationTests`, `Bank.Architecture.Tests` (NetArchTest and ArchUnitNET) |
 | `src/Bank.Infrastructure` | In-memory stores, clock and exchange rates | the integration tests |
 | `src/Bank.Contracts` | The API's messages; most of its code is written by source generators | `Bank.Contracts.IL.Tests`, for `--il generated` |
-| `src/Bank.Api` | The HTTP API, which also serves the Blazor module | `Bank.Api.Tests` |
+| `src/Bank.Api` | The HTTP API, which also serves the Blazor and Razor Pages modules | `Bank.Api.Tests` |
 | `src/Bank.Operations` | **Blazor** module: accounts, bookings and month end | `Bank.Operations.Tests` (bUnit), `Bank.PlaywrightTests` (a real browser) |
+| `src/Bank.BackOffice` | **Razor Pages** module: customers, their risk review and registration | `Bank.BackOffice.Tests` (pages over HTTP) |
 | `web/lending` | **Angular** module: loan quotes and repayment schedules | Karma and Jasmine, in the same folder |
 | `web/payments` | **React** module: transfers | Vitest and Testing Library, in `test` |
 
@@ -99,12 +100,13 @@ dotnet mutate --project src/Bank.Application -t tests/Bank.Architecture.Tests
 dotnet mutate --project src/Bank.Contracts -t tests/Bank.Contracts.IL.Tests --il generated
 dotnet mutate --project src/Bank.Operations -t tests/Bank.Operations.Tests
 dotnet mutate --project src/Bank.Operations -t tests/Bank.PlaywrightTests
+dotnet mutate --project src/Bank.BackOffice -t tests/Bank.BackOffice.Tests
 ```
 
 To use the bank, start the API with its demo customers, then the front end you want:
 
 ```sh
-dotnet run --project src/Bank.Api             # http://localhost:5080/operations for the Blazor module
+dotnet run --project src/Bank.Api             # http://localhost:5080/operations for the Blazor module, /backoffice/customers for Razor Pages
 cd web/lending && npm ci && npm start         # Angular
 cd web/payments && npm ci && npm start        # React
 ```

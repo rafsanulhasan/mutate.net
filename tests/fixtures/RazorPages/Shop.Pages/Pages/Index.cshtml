@@ -1,0 +1,29 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Products";
+}
+<h1 title="@Model.Products.Count products">Products</h1>
+@if (Model.Message is not null)
+{
+    <p role="status">@Model.Message</p>
+}
+<ul>
+    @foreach (Product product in Model.Products)
+    {
+        <li id="p-@product.Id">
+            <a asp-page="Edit" asp-route-id="@product.Id">@product.Name</a>
+            <partial name="_Price" model="product" />
+        </li>
+    }
+</ul>
+@Html.Raw("<hr>")
+@* mutate-disable-next-line razorpages.remove-output -- shown for debugging only *@
+<small>@Environment.ProcessId</small>
+<footer>@Cheapest()</footer>
+@section Scripts {
+    <script>const count = @Model.Products.Count;</script>
+}
+@functions {
+    private string Cheapest() => "From " + Model.Products.Min(p => p.Price) + " EUR";
+}

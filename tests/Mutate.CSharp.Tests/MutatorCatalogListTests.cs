@@ -260,6 +260,20 @@ public sealed class MutatorCatalogListTests
         property.specification.wrong-state (property, Default, by tests): State.A → State.B where a state is assigned, returned or passed on
         property.stateful.keep-first-value (property, Default, by tests): d[key] = value → d.TryAdd(key, value): a second write to a key is lost
         property.stateful.other-end (property, Default, by tests): add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast
+        razorpages.encode-raw (razorpages, Default): @Html.Raw(x) → @x, which encodes the HTML in x
+        razorpages.page-instead-of-error (razorpages, Default): NotFound(), Forbid(), BadRequest() → Page()
+        razorpages.redirect-instead-of-page (razorpages, Default): Page() → RedirectToPage(): the form's values and errors are lost
+        razorpages.remove-attribute (razorpages, Default): remove an HTML attribute whose value has C# in it
+        razorpages.remove-output (razorpages, Default): do not render @expression
+        razorpages.remove-partial (razorpages, Default): do not render a partial view or a view component
+        razorpages.remove-route-values (razorpages, Default): RedirectToPage("Edit", new { id }) → RedirectToPage("Edit")
+        razorpages.remove-section (razorpages, Default): do not define @section Name { ... }
+        razorpages.remove-static-attribute (razorpages, Strong): remove a plain HTML attribute: class="total"
+        razorpages.remove-tag-helper-attribute (razorpages, Default): do not pass an attribute to a tag helper: asp-route-id="@Model.Id"
+        razorpages.remove-text (razorpages, Strong): remove static text
+        razorpages.skip-encoding (razorpages, Strong): @text → @Html.Raw(text), which lets HTML in the text through
+        razorpages.skip-redirect (razorpages, Default): RedirectToPage("Index") → Page(): no redirect after a post
+        razorpages.skip-tag-helper (razorpages, Default): render an element without its tag helper: <input asp-for="Name"> → <input>
         regex.anchor-removal (regex, Default): remove an anchor (^, $, \b, ...)
         regex.class-child-removal (regex, Default): remove one member of a character class ([abc] → [bc])
         regex.class-negation (regex, Default): [abc] ↔ [^abc]
@@ -308,6 +322,13 @@ public sealed class MutatorCatalogListTests
         statement.remove-void-call (statement, Default): remove a call to a void method
         statement.remove-yield-break (statement, Default): remove yield break
         statement.remove-yield-return (statement, Default): remove yield return
+        store.dispatch.skip (store, Default): do not dispatch: () => dispatcher.Dispatch(action) → () => { }
+        store.dispatch.twice (store, Strong): dispatch an action two times
+        store.effect.ignore-action (store, Default): an effect does nothing: => api.LoadAsync() → => Task.CompletedTask
+        store.middleware.allow-action (store, Default): MayDispatchAction returns true
+        store.middleware.block-action (store, Default): MayDispatchAction returns false
+        store.reducer.drop-update (store, Default): a reducer keeps the old value of one member of the state
+        store.reducer.ignore-action (store, Default): a reducer returns the state it was given
         string.elementat-to-nul (string, Default): s.ElementAt(i) → '\0'
         string.empty-field-to-filled (string, Default): string.Empty → "mutate.net"
         string.empty-to-filled (string, Default): "" → "mutate.net"

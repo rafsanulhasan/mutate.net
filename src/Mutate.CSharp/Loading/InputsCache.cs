@@ -197,13 +197,19 @@ internal static class InputsCache
             }
         }
 
-        // Generated documents live at <generator assembly>/<generator type>/<hint name>. Remember which
-        // generators produced code so a warm load runs only those.
+        // Generated documents live at <generator assembly>/<generator type>/<hint name>, and a hint name can have
+        // folders of its own (Razor names Pages/Index.cshtml "Pages/Index_cshtml.g.cs"). Remember which generators
+        // produced code so a warm load runs only those.
         var generatorTypes = new HashSet<string>(StringComparer.Ordinal);
         var generatorAssemblies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (SourceGeneratedDocument generated in await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             string typeDirectory = Path.GetDirectoryName(generated.FilePath)!;
+            foreach (char _ in generated.HintName.Where(c => c is '/' or '\\'))
+            {
+                typeDirectory = Path.GetDirectoryName(typeDirectory)!;
+            }
+
             generatorTypes.Add(Path.GetFileName(typeDirectory));
             generatorAssemblies.Add(Path.GetFileName(Path.GetDirectoryName(typeDirectory)!));
         }
