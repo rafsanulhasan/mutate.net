@@ -8,6 +8,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- Several projects and test projects in one run, with one report and one score: `--project` and `--test-project` can be repeated and take globs,
+  and `"projects"` in `mutate.json` is a list. One test project can test several assemblies, several test projects can test one,
+  and the projects can be of different languages. A test project given as the project stands for all the projects it references (it stopped
+  with an error when there were several). A language's own settings can have a list too, and a run mutates the projects of every language the
+  settings name. See [docs/several-projects.md](docs/several-projects.md).
+- `--solution` mutates F# projects too. Together with `--project`, it mutates only those projects of the solution; `--project` had no effect there before.
 - **Java, C, C++ and PHP**, all experimental: point `--project` at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`. Java runs on
   Maven or Gradle with JUnit 4, 5, 6 or TestNG; C and C++ on CMake with CTest and GoogleTest; PHP on PHPUnit 9 or later. 57, 51 and 65 mutators,
   per-test coverage, the hit limit, the result cache and all reports work as in the other languages. See [docs/java.md](docs/java.md),
@@ -55,7 +61,7 @@ its own notes in [docs/release-notes](docs/release-notes).
   over its part of `mutate.json`, and that over the top level. Existing `mutate.json` files work as before. Each file has a JSON schema, and
   `init --language <name>` writes one. See [docs/configuration.md](docs/configuration.md).
 - The same settings files in TOON, for AI agents: `mutate.toon` and `mutate.csharp.toon`. `init --config mutate.toon` writes one.
-- `--language <name>` picks the language to mutate when the settings or the folder have projects in several.
+- `--language <name>` keeps a run to one language when the settings or the folder have projects in several.
 - A run notes settings that do not exist or are not for the language, and so have no effect. They were ignored silently.
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
@@ -81,6 +87,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- `init --project` given several times names them all.
 - Blazor projects whose `.razor` files all lie in folders (as in the .NET templates) lost their components in every run after the first, so
   tests failed without a mutant.
 - `init` and `migrate` leave empty lists out of the files they write.

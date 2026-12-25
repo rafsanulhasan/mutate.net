@@ -97,7 +97,6 @@ several lines where moving them would change the string.
   get a warning and only the changes that need no types.
 - **Equivalent-mutant filters** ([equivalent-mutants.md](equivalent-mutants.md)) are C# only, and
   `// mutate-disable-next-line` comments are not read in F# files.
-- **Solutions.** `--solution` mutates C# projects only; run F# projects one at a time with `--project`.
 - **Signature files** (`.fsi`) are compiled as they are; their implementation files are mutated.
 - **Test fingerprints** for the result cache and the incremental file: an F# test file is fingerprinted as a
   whole, so any edit to it re-tests every mutant its tests cover (C# tests are fingerprinted per class). C# test
