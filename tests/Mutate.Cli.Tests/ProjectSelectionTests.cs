@@ -394,4 +394,14 @@ public sealed class ProjectSelectionTests : IDisposable
         Directory.CreateDirectory(_cli.PathOf("Folder.slnx")); // cannot be read as a file
         _cli.Write("All.slnx", """<Solution><Project Path="cs/Shop.csproj" /><Project Path="fs/Tax.fsproj" /></Solution>""");
     }
+
+    [Fact]
+    public void Test_projects_that_match_nothing_give_none()
+    {
+        IReadOnlyList<string> found = ProjectSelection.Tests(CommandLine.Parse(["--test-project", "none/**"]), new MutateConfig(), _cli.Root, _cli.Root, out string? error);
+
+        Assert.Multiple(
+            () => found.ShouldBeEmpty(),
+            () => error.ShouldBe("No test project matches 'none/**'."));
+    }
 }

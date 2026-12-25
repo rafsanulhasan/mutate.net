@@ -428,12 +428,9 @@ public static class CliApp
             return Failure;
         }
 
-        if (component == "cpp")
-        {
-            // One module mutates both, and each language has its own list.
-            bool assembly = language?.ToLowerInvariant() is "assembly" or "asm" or "nasm";
-            mutators = [.. mutators.Where(m => m.Id.StartsWith("asm.", StringComparison.Ordinal) == assembly)];
-        }
+        // One module mutates C, C++ and assembly, and each language has its own list.
+        bool assembly = language?.ToLowerInvariant() is "assembly" or "asm" or "nasm";
+        mutators = [.. mutators.Where(m => m.Id.StartsWith("asm.", StringComparison.Ordinal) == assembly)];
 
         if (commandLine.Value("--mutator-profile") is { } profileText)
         {
@@ -888,7 +885,7 @@ public static class CliApp
 
         // Files the command line names replace every one the config names.
         CompiledKind? compiled = null;
-        IReadOnlyList<string> compiledFiles = [];
+        string[] compiledFiles = Array.Empty<string>();
         bool compiledGiven = CompiledKind.All.Any(k => commandLine.Values(k.Option).Count > 0);
         foreach (CompiledKind kind in CompiledKind.All)
         {
@@ -930,7 +927,7 @@ public static class CliApp
 
         // A solution run: --solution, "solution" in the config, --project naming a solution, or nothing given and the
         // current folder holding one solution and no single project.
-        if (compiled is null && (selection is null ? FindSolution(commandLine, config, baseDirectory, here, language) is { } only ? new ProjectSelection(only, [], []) : null : selection.Solution is not null || selection.Projects.Count > 1 ? selection : null) is { } several)
+        if (compiled is null && (selection is null ? FindSolution(commandLine, config, baseDirectory, here, language) is { } only ? ProjectSelection.Whole(only) : null : selection.Solution is not null || selection.Projects.Count > 1 ? selection : null) is { } several)
         {
             return await RunSeveralAsync(request, several, steps, cancellationToken);
         }
@@ -972,7 +969,7 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(IsDotnet(project) || compiled is not null, host.Processors), host) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(IsDotnet(project), host.Processors), host) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
@@ -1118,7 +1115,7 @@ public static class CliApp
             {
                 (filter, browserTests) = IncludeTestLibraryMutators(filter, testProjects, steps);
             }
-            else if (component == "fsharp")
+            else
             {
                 browserTests = TestLibraryMutators.HasBrowserTests(TestLibraryMutators.Detect(testProjects)); // F# has no mutators for them
             }
@@ -1348,7 +1345,7 @@ public static class CliApp
                         Modules = wm.Modules,
                         MutatedModules = wm.MutatedModules,
                         ProjectDirectory = projectDirectory,
-                        Concurrency = Math.Max(schedulerOptions.Concurrency, schedulerOptions.MaxConcurrency ?? 1),
+                        Concurrency = schedulerOptions.MaxConcurrency ?? schedulerOptions.Concurrency,
                     })],
                     _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
@@ -1580,7 +1577,7 @@ public static class CliApp
             MaxConcurrency = component is "js" or "wasm" or "native" or "llvm" && Scheduler.MaxConcurrency is { } most
                 // A warm Node.js process or browser takes a core and up to a gigabyte, and tests of compiled code hardly
                 // ever wait: no more than one per core.
-                ? Math.Min(most, Environment.ProcessorCount)
+                ? Math.Min(most, Processors)
                 : Scheduler.MaxConcurrency,
             // .NET's coverage pass tells how busy its hosts are, but they were still compiling then: the mutants that follow
             // can leave more cores idle.
@@ -1598,7 +1595,10 @@ public static class CliApp
         internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
 
         /// <summary>Whether the line, branch and method coverage of the original code is measured.</summary>
-        internal bool CodeCoverage { get; init; } = true;
+        internal required bool CodeCoverage { get; init; }
+
+        /// <summary>The logical cores of this machine.</summary>
+        internal required int Processors { get; init; }
 
         /// <summary>Compiles .NET tests ahead of time; null with <c>--no-precompile</c>.</summary>
         internal Precompiler? Precompiler { get; init; }
@@ -1726,10 +1726,10 @@ public static class CliApp
             return null;
         }
 
-        if (live is not null && !reporters.Contains("dashboard"))
+        if (live is not null)
         {
             // The live view ends with a link to the finished report.
-            reporters = [.. reporters, "dashboard"];
+            reporters = [.. reporters.Union(["dashboard"])];
         }
 
         if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "toon" or "pdf" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
@@ -1869,6 +1869,7 @@ public static class CliApp
             Precompiler = commandLine.Has("--no-precompile") || config.Precompile == false ? null : new Precompiler(),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
             Live = live,
+            Processors = host.Processors,
         };
     }
 
@@ -2080,7 +2081,7 @@ public static class CliApp
         if (commandLine.Value("--language") is not null || files.OnlyLanguage is not null)
         {
             // Only that language's projects, also of a solution, which can have both C# and F#.
-            selection ??= FindSolution(commandLine, config, files.BaseDirectory, currentDirectory, language) is { } solution ? new ProjectSelection(solution, [], []) : null;
+            selection ??= FindSolution(commandLine, config, files.BaseDirectory, currentDirectory, language) is { } solution ? ProjectSelection.Whole(solution) : null;
             if (selection is null)
             {
                 return true;

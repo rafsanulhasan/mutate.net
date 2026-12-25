@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MutateNet.Core;
 using MutateNet.CSharp.Il;
 using MutateNet.Mtp;
@@ -284,13 +285,16 @@ public sealed class SolutionCommandTests : IDisposable
     public async Task Run_settings_that_cannot_be_used_cost_only_the_projects_they_are_for()
     {
         _cli.NamedRunSettings["Bills.Tests"] = new ProjectRunSettings(null, _cli.PathOf("gone.runsettings"));
+        // Its tests could run for Shop too.
+        _cli.Write("tests/Bills.Tests/bin/Shop.dll");
 
         (int exit, _, string error) = await RunAsync();
 
         Assert.Multiple(
             () => exit.ShouldBe(1),
             () => error.ShouldStartWith("Bills.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist.", Case.Sensitive),
-            () => Path.GetFileNameWithoutExtension(_cli.Module.Requests.ShouldHaveSingleItem().ProjectPath).ShouldBe("Shop"));
+            () => Path.GetFileNameWithoutExtension(_cli.Module.Requests.ShouldHaveSingleItem().ProjectPath).ShouldBe("Shop"),
+            () => Path.GetFileName(_cli.RunnerOptions.ShouldHaveSingleItem().TestApplicationPath).ShouldBe("Shop.Tests.dll"));
     }
 
     [Fact]
@@ -491,6 +495,11 @@ public sealed class SolutionCommandTests : IDisposable
         Assert.Equal(
             ["Bills: Bills could not be loaded: no SDK", .. Enumerable.Range(1, 20).Select(i => $"Shop: error {i}"), "2 of 2 project(s) failed; the report has the others' results.", ""],
             error.Split('\n'));
+        using (JsonDocument report = JsonDocument.Parse(_cli.Read(".mutate/mutate-report.json")))
+        {
+            Assert.Equal("Bills could not be loaded: no SDK", report.RootElement.GetProperty("projects")[0].GetProperty("errors")[0].GetString());
+        }
+
         // No assembly came out, so no mutant was placed.
         Assert.Contains("""
               Bills         0 mutants      0 killed      0 survived  score    n/a  FAILED
@@ -1086,5 +1095,15 @@ public sealed class SolutionCommandTests : IDisposable
         Assert.Empty(coverage.Tests);
         Assert.Empty(coverage.StaticMutantIds);
         Assert.Empty(await failing.FindDoubtfulVerdictsAsync(TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_solution_uses_the_settings_of_CSharp()
+    {
+        _cli.Write("mutate.json", """{ "languages": { "csharp": { "mutate": ["a.cs"] }, "fsharp": { "mutate": ["b.fs", "c.fs"] } } }""");
+
+        await RunAsync();
+
+        _cli.Module.Requests.Select(r => string.Join(' ', r.Filter.IncludeFiles)).ShouldBe(["a.cs", "a.cs"]);
     }
 }

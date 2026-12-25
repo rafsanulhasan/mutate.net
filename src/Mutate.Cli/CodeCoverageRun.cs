@@ -74,7 +74,7 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
     /// </summary>
     public async Task<Dictionary<string, CodeCoverage>> ResultAsync(StepReporter steps, string label, CancellationToken cancellationToken)
     {
-        await Task.WhenAny(_measuring, Task.Delay(s_patience, cancellationToken));
+        await ((Task)_measuring).WaitAsync(s_patience, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         return _measuring.IsCompleted
             ? await _measuring
             : await steps.StepAsync($"{label}: measuring code coverage", () => _measuring, cancellationToken);
@@ -133,9 +133,12 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await _stop.CancelAsync();
-        await ((Task)_measuring).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        _stop.Dispose();
+        using (_stop)
+        {
+            await _stop.CancelAsync();
+            await ((Task)_measuring).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
         if (Directory.Exists(_folder) && !Directory.EnumerateFileSystemEntries(_folder).Any())
         {
             Directory.Delete(_folder);

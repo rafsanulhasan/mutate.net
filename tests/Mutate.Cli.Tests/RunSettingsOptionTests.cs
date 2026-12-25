@@ -183,4 +183,38 @@ public sealed class RunSettingsOptionTests : IDisposable
         Assert.Equal(CliApp.UsageError, exit);
         Assert.StartsWith(message, error, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task The_option_can_turn_off_the_setting_and_starts_from_the_current_folder()
+    {
+        string given = _cli.Write("given.runsettings", Fast);
+        _cli.Write("ci/mutate.json", """{ "project": "../src/Shop/Shop.csproj", "runSettings": "missing.runsettings" }""");
+
+        (int offExit, _, string offError) = await _cli.RunAsync("--config", "ci/mutate.json", "--reporter", "json", "--runsettings", "none");
+        (int givenExit, _, string givenError) = await _cli.RunAsync("--config", "ci/mutate.json", "--reporter", "json", "--runsettings", "given.runsettings");
+
+        Assert.Multiple(
+            () => (offExit, offError).ShouldBe((0, "")),
+            () => (givenExit, givenError).ShouldBe((0, "")),
+            () => _cli.RunnerOptions.Select(o => o.RunSettings?.Path).ShouldBe([null, given]));
+    }
+
+    [Theory]
+    [InlineData(null, "\n  Shop.Tests: 5 tests; coverage pass\n")]
+    [InlineData("Name=A", "\n  Shop.Tests: --test-filter selected 5 of 9 tests; coverage pass\n")]
+    public async Task The_coverage_pass_says_what_the_filter_left(string? filter, string expected)
+    {
+        _cli.Host = _cli.Host with
+        {
+            DotnetRunner = options =>
+            {
+                options.CoverageProgress!(new CoverageProgress("Shop.Tests", 0, 5, 9));
+                return _cli.Runner;
+            },
+        };
+
+        (_, string output, _) = await RunAsync(filter is null ? [] : ["--test-filter", filter]);
+
+        output.ShouldContain(expected, Case.Sensitive);
+    }
 }

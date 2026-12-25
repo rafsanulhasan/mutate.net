@@ -108,6 +108,7 @@ public sealed class LanguageCodeCoverageTests : IDisposable
     public async Task The_folder_of_the_measurement_is_deleted_unless_it_is_to_be_kept(bool keep)
     {
         Go();
+        _cli.Write(".mutate/code-coverage/old.txt");
         _cli.LanguageCoverage = (request, _) =>
         {
             Assert.False(Directory.Exists(Path.Combine(request.OutputDirectory, "code-coverage")));
@@ -160,6 +161,38 @@ public sealed class LanguageCodeCoverageTests : IDisposable
     }
 
     [Fact]
+    public async Task Rust_keeps_its_build_for_the_next_run()
+    {
+        string manifest = _cli.Write("shop/Cargo.toml");
+        using FakeCommand cargo = FakeCommand.Tools(_cli.PathOf("cargo"), ["rustc"],
+            new FakeAnswer { WhenArgument = "target-libdir", Output = _cli.PathOf("toolchain", "lib") },
+            new FakeAnswer { WhenArgument = "metadata", Output = JsonSerializer.Serialize(new { workspace_root = _cli.PathOf("shop"), packages = new[] { new { name = "shop", manifest_path = manifest, targets = Array.Empty<string>() } } }) },
+            new FakeAnswer { ExitCode = 1, Error = "broken" });
+        using FakeCommand llvm = FakeCommand.Tools(_cli.PathOf("toolchain", "bin"), ["llvm-cov", "llvm-profdata"], new FakeAnswer());
+
+        CodeCoverage coverage = await LanguageCodeCoverage.MeasureAsync(
+            new LanguageCoverageRequest(new RustLanguageModule(new RustEngine(_core.FilePath, cargo.FilePath)), _cli.PathOf("shop"), MutationFilter.All, null, _cli.PathOf(".mutate"), Task.CompletedTask, null),
+            TestContext.Current.CancellationToken);
+
+        Assert.Multiple(
+            () => coverage.ToReport().Note.ShouldBe("Measuring the coverage failed: The build with coverage failed: broken"),
+            () => cargo.Calls[^1].Variables["CARGO_TARGET_DIR"].ShouldBe(_cli.PathOf(".mutate", "rust", "coverage-target")));
+    }
+
+    [Theory]
+    [InlineData(300, "")]
+    [InlineData(301, "...")]
+    public async Task A_reason_of_300_characters_stays_whole(int length, string end)
+    {
+        string prefix = "the test runner gave no coverage (exit code 1): ";
+        _tool.Answer(new FakeAnswer { ExitCode = 1, Error = new string('x', length - prefix.Length) });
+
+        string note = (await MeasureAsync(new JavaScriptLanguageModule(new NodeEngine(_tool.FilePath, "cli.mjs")))).ToReport().Note!;
+
+        note.ShouldBe($"Measuring the coverage failed: {prefix}{new string('x', 300 - prefix.Length)}{end}");
+    }
+
+    [Fact]
     public async Task A_long_reason_is_cut()
     {
         _tool.Answer(new FakeAnswer { ExitCode = 1, Error = new string('x', 1000) });
@@ -178,6 +211,7 @@ public sealed class LanguageCodeCoverageTests : IDisposable
         Task java = MeasureAsync(new JavaLanguageModule(new JavaEngine(Tree, _tool.FilePath)), new TaskCompletionSource().Task, stop.Token);
         Task cpp = MeasureAsync(new CppLanguageModule(engine), token: stop.Token);
 
+        await Task.Delay(300, TestContext.Current.CancellationToken);
         Assert.False(java.IsCompleted || cpp.IsCompleted);
         await stop.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => java);

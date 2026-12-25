@@ -207,12 +207,13 @@ internal sealed class LiveReporter : IAsyncDisposable
     /// <summary>Ends a run that failed before it could say so.</summary>
     public async ValueTask DisposeAsync()
     {
-        if (_exitCode is null)
+        using (_ending)
         {
-            await EndAsync(CliApp.Failure);
+            if (_exitCode is null)
+            {
+                await EndAsync(CliApp.Failure);
+            }
         }
-
-        _ending.Dispose();
     }
 
     private void Wake() => _news.Writer.TryWrite(default);

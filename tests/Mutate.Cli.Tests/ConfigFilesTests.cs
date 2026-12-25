@@ -235,6 +235,7 @@ public sealed class ConfigFilesTests : IDisposable
     {
         Assert.Multiple(
             () => ConfigFiles.Of(new MutateConfig { Concurrency = 2 }, _box.Root, _box.PathOf("stryker-config.json")).Names.ShouldBe("stryker-config.json"),
+            () => ConfigFiles.Of(new MutateConfig(), _box.Root).Paths.ShouldBeEmpty(),
             () => ConfigFiles.Of(new MutateConfig(), _box.Root).Names.ShouldBe(""));
     }
 
@@ -478,5 +479,52 @@ public sealed class ConfigFilesTests : IDisposable
             Assert.Equal(config.Mutate, read.Mutate);
             Assert.Equal(config.MSBuildProperties, read.MSBuildProperties);
         }
+    }
+
+    [Fact]
+    public async Task The_solution_of_the_settings_is_next_to_them_for_one_language_too()
+    {
+        string expected = _box.Write("app/Shop.slnx", "<Solution />");
+        _box.Write("Shop.slnx", "<Solution />");
+        CommandLine commandLine = CommandLine.Parse(["--language", "csharp"]);
+        ConfigFiles files = ConfigFiles.Of(new MutateConfig { Solution = "Shop.slnx" }, _box.PathOf("app"));
+        string? language = "csharp";
+
+        CliApp.TrySelectProjects(commandLine, files, _box.Root, ref language, out ProjectSelection? selection, out _).ShouldBeTrue();
+
+        Assert.Multiple(
+            () => selection!.Solution.ShouldBe(expected),
+            () => selection!.Projects.ShouldBeEmpty(),
+            () => selection!.TestProjects.ShouldBeEmpty());
+    }
+
+    [Fact]
+    public async Task Files_that_cannot_be_read_stop_the_run_and_a_config_that_was_named_is_named()
+    {
+        using var cli = new CliSandbox();
+        string file = cli.Write("mutate.json", "{}");
+        cli.Write("src/Shop/Shop.csproj", "<Project />");
+        await using FileStream locked = new(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        (int exit, _, string error) = await cli.RunAsync("--project", "src/Shop");
+        (int namedExit, _, string named) = await cli.RunAsync("--project", "src/Shop", "--config", "mutate.json");
+
+        Assert.Multiple(
+            () => (exit, namedExit).ShouldBe((CliApp.UsageError, CliApp.UsageError)),
+            () => error.ShouldNotStartWith(":", Case.Sensitive),
+            () => named.ShouldBe("mutate.json: " + error));
+    }
+
+    [Fact]
+    public async Task A_run_names_all_the_files_it_read()
+    {
+        using var cli = new CliSandbox();
+        cli.Write("mutate.json", "{}");
+        cli.Write("mutate.csharp.json", "{}");
+        cli.WriteShop();
+
+        (_, string output, _) = await cli.RunAsync("--project", "src/Shop", "--verbose");
+
+        output.Split('\n').ShouldContain("[#]   config: ~/mutate.json, ~/mutate.csharp.json");
     }
 }

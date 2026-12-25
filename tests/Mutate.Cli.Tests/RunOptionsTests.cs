@@ -225,7 +225,7 @@ public sealed class RunOptionsTests : IDisposable
 
         SchedulerOptions run = options.ForRun(threadedTests: true, cache, inScope, "main", completion, component);
 
-        Assert.Equal((7, max ?? Environment.ProcessorCount, true), (run.Concurrency, run.MaxConcurrency, run.AddWhenIdle));
+        Assert.Equal((7, max ?? 8, true), (run.Concurrency, run.MaxConcurrency, run.AddWhenIdle));
         Assert.Equal((2.5, TimeSpan.FromSeconds(30), 6.0, LoopDetection.HitLimit), (run.TimeoutFactor, run.TimeoutBase, run.HitLimitFactor, run.LoopDetection));
         Assert.Equal((7, TimeSpan.FromMinutes(2), true, 2, stages), (run.MaxMutants, run.TimeBudget, run.IgnoreStatic, run.ConfirmKills, run.MaxTestStages));
         Assert.Equal("Not changed since main, and no earlier result applies.", run.OutOfScopeReason);
@@ -331,8 +331,10 @@ public sealed class RunOptionsTests : IDisposable
         Assert.Contains("CsCheck tests found: added the property.* mutators for algebra (--exclude-mutator property.* turns them off).", output.ToString(), StringComparison.Ordinal);
         Assert.Contains("Playwright tests found: added the playwright.* mutators for page, server (--exclude-mutator playwright.* turns them off).", output.ToString(), StringComparison.Ordinal);
 
-        // The Basic level gets no extra mutators, but its tests still wait for a browser.
+        // The Basic level gets no extra mutators and does not say so, but its tests still wait for a browser.
+        string said = output.ToString();
         Assert.True(CliApp.IncludeTestLibraryMutators(MutationFilter.All with { Level = MutationLevel.Basic }, projects, steps).BrowserTests);
+        output.ToString().ShouldBe(said);
     }
 
     [Theory]

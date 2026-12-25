@@ -36,6 +36,8 @@ public sealed class FrameworkRunTests : IDisposable
         Assert.Equal(expected, _cli.BuiltTests.Select(b => b.Properties["TargetFramework"]).Distinct());
     }
 
+    private readonly StringWriter _said = new();
+
     /// <summary>Test projects with other frameworks each, of which the second takes longer to look up.</summary>
     private Task<(IReadOnlyList<TestBuild>? Builds, string? Error)> PlanAsync(params string[] asked)
     {
@@ -52,7 +54,7 @@ public sealed class FrameworkRunTests : IDisposable
                 return new TestProjectFrameworks(["net10.0"], ["net10.0"], ["net10.0"]);
             },
         };
-        return FrameworkRun.PlanAsync(["a/A.csproj", "b/B.csproj"], asked, new Dictionary<string, string>(), host, new StepReporter(TextWriter.Null, false, host.Time), TestContext.Current.CancellationToken);
+        return FrameworkRun.PlanAsync(["a/A.csproj", "b/B.csproj"], asked, new Dictionary<string, string>(), host, new StepReporter(_said, false, host.Time), TestContext.Current.CancellationToken);
     }
 
     [Theory]
@@ -67,6 +69,19 @@ public sealed class FrameworkRunTests : IDisposable
         (IReadOnlyList<TestBuild>? builds, string? error) = await PlanAsync(asked.Split(' '));
 
         (error ?? string.Join(", ", builds!.Select(b => b.Name))).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task Test_projects_without_them_name_the_frameworks()
+    {
+        await PlanAsync("net10.0", "NET10.0");
+        string b = _cli.Plain(_said.ToString());
+        _said.GetStringBuilder().Clear();
+        await PlanAsync("net9.0", "net10.0");
+
+        Assert.Multiple(
+            () => b.ShouldBe("B has none of the frameworks asked for (net10.0, NET10.0); it runs for its own, net9.0, net11.0-ios.\n"),
+            () => _said.ToString().ShouldBeEmpty());
     }
 
     [Theory]
@@ -116,6 +131,7 @@ public sealed class FrameworkRunTests : IDisposable
 
         Assert.Multiple(
             () => output.ShouldContain("Old.Tests has none of the frameworks asked for (net10.0); it runs for its own, net9.0.\n", Case.Sensitive),
+            () => output.ShouldNotContain("Shop.Tests has none"),
             () => _cli.BuiltTests.Select(b => (Path.GetFileNameWithoutExtension(b.Project), b.Properties.GetValueOrDefault("TargetFramework"))).Order().ShouldBe([("Old.Tests", null), ("Shop.Tests", "net10.0")]));
     }
 
@@ -248,7 +264,7 @@ public sealed class FrameworkRunTests : IDisposable
             built++;
             return new MutationBuildResult
             {
-                ProjectName = "Store",
+                ProjectName = built == 1 ? "Store" : "Later",
                 ProjectPath = request.ProjectPath,
                 Language = "csharp",
                 Mutants = [Mutant(request.FirstMutantId), .. built == 1 ? [Mutant(request.FirstMutantId + 1, line: 4)] : (Mutant[])[]],
@@ -267,6 +283,7 @@ public sealed class FrameworkRunTests : IDisposable
             () => (exit, error).ShouldBe((CliApp.Success, "")),
             () => (project.Name, project.Files.SelectMany(f => f.Mutants).Count(), project.EquivalentMutants!.Count).ShouldBe(("Store", 2, 1)),
             () => _cli.Module.Requests.Select(r => Path.GetFileName(r.OutputDirectory)).ShouldBe(["Shop-net11.0", "Shop-net8.0"]),
+            () => project.ArtifactPath.ShouldBe(Path.Combine(_cli.Module.Requests[0].OutputDirectory, "Shop.dll")),
             // One line for both builds.
             () => output.Split('\n').Count(l => l == "  Store: mutated for net11.0, net8.0").ShouldBe(1),
             () => output.ShouldNotContain("mutated for net11.0\n"),
@@ -318,6 +335,41 @@ public sealed class FrameworkRunTests : IDisposable
         (_, _, string error) = await RunAsync("--framework", "all");
 
         error.ShouldEndWith("\n1 of 1 project(s) failed; the report has the others' results.\n", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task Tests_that_cannot_run_for_a_framework_cost_only_that_build()
+    {
+        TwoBuilds();
+        _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
+        _cli.Host = _cli.Host with
+        {
+            DotnetRunner = options => new FakeRunner
+            {
+                Coverage = () => options.TestApplicationPath.Contains("net11.0", StringComparison.Ordinal)
+                    ? new CoverageResult([Test("t", 1)], [])
+                    : throw new InvalidOperationException("no host"),
+            },
+        };
+
+        (int exit, _, _) = await RunAsync("--framework", "net11.0", "--framework", "net10.0");
+
+        ReportProject project = await ProjectAsync();
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.Failure),
+            () => project.Errors.ShouldHaveSingleItem().ShouldStartWith("net8.0: ", Case.Sensitive));
+    }
+
+    [Fact]
+    public async Task Each_build_gets_the_mutators_its_tests_are_for()
+    {
+        _cli.Write("tests/Shop.Tests/Shop.Tests.csproj", """<Project><ItemGroup><ProjectReference Include="../../src/Shop/Shop.csproj" /><PackageReference Include="CsCheck" /></ItemGroup></Project>""");
+        TwoBuilds();
+        _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
+
+        await RunAsync("--framework", "all");
+
+        _cli.Module.Requests.Select(r => r.Filter.IncludeMutators.Contains("property.algebra.*")).ShouldBe([true, true]);
     }
 
     [Fact]

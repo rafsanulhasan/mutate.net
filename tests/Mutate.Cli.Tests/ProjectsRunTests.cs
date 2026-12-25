@@ -223,6 +223,7 @@ public sealed class ProjectsRunTests : IDisposable
         Assert.Equal([1, 2, 3, 4], report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants.Select(m => m.Id))));
         Assert.Equal(75, report.Score.Score);
         Assert.Contains("All projects  2\n", output, StringComparison.Ordinal);
+        Assert.Contains("\nCode coverage: ", output[output.IndexOf("All projects", StringComparison.Ordinal)..], StringComparison.Ordinal);
         Assert.Contains("Tests     2, 4 mutants tested, 0 reused from earlier runs\n", output, StringComparison.Ordinal);
         // Each language keeps files of its own, and an incremental file of its own.
         Assert.Equal(2, (await ReportAsync(".mutate/projects/web/mutate-report.json")).Score.Total);
@@ -331,6 +332,48 @@ public sealed class ProjectsRunTests : IDisposable
     }
 
     [Fact]
+    public async Task The_report_has_the_language_of_a_project_that_broke_down()
+    {
+        _cli.Module.Build = _ => throw new NotSupportedException("no");
+        _cli.Host = _cli.Host with { Node = _ => throw new NotSupportedException("no"), BuildSolution = (_, _, _, _) => throw new NotSupportedException("no") };
+        Tests("A.Tests", [], [], "Shop", "Tax");
+        Tests("B.Tests", [], [], "Shop", "Tax");
+
+        await RunAsync("--project", "src/Shop", "--project", "src/Tax", "--project", "web");
+
+        (await ReportAsync()).Projects.Select(p => (p.Name, p.Language)).ShouldBe([("Shop", "csharp"), ("Tax", "fsharp"), ("web", "javascript")]);
+    }
+
+    [Fact]
+    public async Task CSharp_and_FSharp_together_follow_the_settings_of_CSharp()
+    {
+        _cli.Write("mutate.json", """{ "projects": ["src/Tax", "src/Shop", "web"], "languages": { "csharp": { "failOnSurvivors": true } } }""");
+        Tests("A.Tests", [1, 2, 3, 4], [], "Shop", "Tax");
+
+        (int exit, _, _) = await _cli.RunAsync();
+
+        exit.ShouldBe(CliApp.SurvivorsFound);
+    }
+
+    [Fact]
+    public async Task Tests_of_a_project_that_failed_do_not_run_for_another_of_its_name()
+    {
+        _cli.Write("old/Shop/Shop.csproj", "<Project />");
+        Tests("New.Tests", [1, 2], [1, 2], "Shop");
+        _cli.Write("tests/Old.Tests/Old.Tests.csproj", """<Project><ItemGroup><ProjectReference Include="../../old/Shop/Shop.csproj" /></ItemGroup></Project>""");
+        _cli.Write("tests/Old.Tests/bin/Shop.dll");
+        _cli.Runners["Old.Tests"] = new FakeRunner();
+        string failing = _cli.PathOf("src", "Shop", "Shop.csproj");
+        _cli.Module.Build = request => request.ProjectPath == failing
+            ? throw new InvalidOperationException("no reference")
+            : Result(request, "csharp", Mutant(request.FirstMutantId));
+
+        await RunAsync("--project", "src/Shop", "--project", "old/Shop", "-t", "tests/*");
+
+        _cli.RunnerOptions.Select(o => Path.GetFileName(o.TestApplicationPath)).ShouldBe(["Old.Tests.dll"]);
+    }
+
+    [Fact]
     public async Task A_dashboard_sees_the_projects_one_after_another()
     {
         var dashboard = new FakeDashboard();
@@ -344,6 +387,7 @@ public sealed class ProjectsRunTests : IDisposable
         Assert.Multiple(
             () => exit.ShouldBe(CliApp.Success),
             () => (last.Done, last.ToTest).ShouldBe((4, 4)),
+            () => dashboard.Sent.OfType<LiveRunUpdate>().Select(u => u.Phase).ShouldContain(p => p != "starting"),
             () => dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).Select(r => r.Id).Order().ShouldBe([1, 2, 3, 4]));
     }
 
@@ -460,13 +504,15 @@ public sealed class ProjectsRunTests : IDisposable
         _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
         Tests("Shop.Tests", [1, 2], [1, 2], "Shop");
 
-        (int exit, string output, _) = await _cli.RunAsync("--project", "src/Shop", "--project", "web", "--reporter", "markdown", "--reporter", "dashboard", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
+        (int exit, string output, string error) = await _cli.RunAsync("--project", "src/Shop", "--project", "web", "--reporter", "markdown", "--reporter", "dashboard", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
 
         Assert.Multiple(
             () => exit.ShouldBe(CliApp.Success),
             () => network.Addresses.ShouldHaveSingleItem().ShouldStartWith("https://d/", Case.Sensitive),
             () => Directory.GetFiles(_cli.PathOf(".mutate", "projects", "web"), "mutate-report*").Select(Path.GetFileName).ShouldBe(["mutate-report.json"]),
-            () => output.ShouldContain("\nReport            ~/.mutate/mutate-report.md\n", Case.Sensitive));
+            () => output.ShouldContain("\nReport            ~/.mutate/mutate-report.md\n", Case.Sensitive),
+            () => output.ShouldContain("https://d", Case.Sensitive),
+            () => error.ShouldBeEmpty());
     }
 
     private sealed class RecordingNetwork : HttpMessageHandler

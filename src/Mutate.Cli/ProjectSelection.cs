@@ -14,6 +14,9 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
 {
     private static readonly string[] s_skippedFolders = ["bin", "obj", "node_modules", "target", "vendor", "venv", "__pycache__"];
 
+    /// <summary>Every project of a solution.</summary>
+    public static ProjectSelection Whole(string solution) => new(solution, Array.Empty<string>(), Array.Empty<string>());
+
     /// <summary>The folder of the solution, or of the first C# or F# project when there is none.</summary>
     public string Folder => Path.GetDirectoryName(Solution ?? Dotnet[0])!;
 

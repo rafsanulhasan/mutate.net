@@ -273,7 +273,7 @@ internal static class TestSuggestions
 
         string root = RepositoryRoot(sourceRoot);
         string sourcePath = Path.GetFullPath(Path.Combine(sourceRoot, file));
-        string[] names = [.. new HashSet<string>(DeclaredNames(ReadableFile.Text(sourcePath) ?? ""), StringComparer.Ordinal) { stem }];
+        string[] names = [.. (ReadableFile.Text(sourcePath) is { } source ? DeclaredNames(source) : Array.Empty<string>()).Union([stem], StringComparer.Ordinal)];
         string[] extensions = extension switch
         {
             ".js" or ".mjs" or ".cjs" or ".jsx" or ".ts" or ".mts" or ".cts" or ".tsx" => [".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx"],

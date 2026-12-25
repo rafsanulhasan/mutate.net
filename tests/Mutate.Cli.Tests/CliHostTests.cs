@@ -1,3 +1,5 @@
+using MutateNet.Core;
+using MutateNet.Mtp;
 using MutateNet.CSharp;
 using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Loading;
@@ -35,5 +37,27 @@ public sealed class CliHostTests
         using ITestSuggester suggester = _host.Suggester("a-model");
 
         Assert.Equal("a-model", suggester.Model);
+    }
+
+    [Fact]
+    public async Task Tests_built_for_the_browser_run_with_Node()
+    {
+        string folder = Directory.CreateTempSubdirectory("mutate-host-").FullName;
+        try
+        {
+            MtpTestRunnerOptions options = new() { TestApplicationPath = Path.Combine(folder, "A.Tests.dll"), MutantCount = 1, WorkingDirectory = Path.Combine(folder, "work") };
+
+            await using ITestRunner plain = _host.DotnetRunner(options);
+            await File.WriteAllTextAsync(Path.Combine(folder, "dotnet.native.wasm"), "", TestContext.Current.CancellationToken);
+            await using ITestRunner browser = _host.DotnetRunner(options);
+
+            Assert.Multiple(
+                () => plain.ShouldBeOfType<MtpTestRunner>(),
+                () => browser.ShouldBeOfType<WasmTestRunner>());
+        }
+        finally
+        {
+            TestSandbox.TryDeleteDirectory(folder);
+        }
     }
 }

@@ -195,7 +195,7 @@ internal static class ProjectsRun
             {
                 ProjectName = part.Component is "csharp" or "fsharp" ? Path.GetFileNameWithoutExtension(file) : Path.GetFileName(Path.GetDirectoryName(file))!,
                 ProjectPath = file,
-                Language = part.Component switch { "js" => "javascript", var other => other },
+                Language = InstalledComponents.ForProject(file) switch { "js" => "javascript", var other => other },
                 Mutants = [],
                 Errors = [errors.Trim()],
                 Timings = new PhaseTimings(),

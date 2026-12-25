@@ -803,7 +803,6 @@ internal static class SolutionRun
             ArtifactPath = results.Select(r => r.ArtifactPath).FirstOrDefault(p => p is not null),
             Errors = [.. targets.SelectMany(t => t.Errors.Select(e => $"{t.Framework}: {e}"))],
             Timings = Together(results),
-            LoadedFromCache = results.All(r => r.LoadedFromCache),
         };
     }
 
@@ -830,7 +829,6 @@ internal static class SolutionRun
             ArtifactPath = result.ArtifactPath,
             Errors = target.Errors,
             Timings = result.Timings,
-            LoadedFromCache = result.LoadedFromCache,
         }
         : new MutationBuildResult
         {

@@ -96,7 +96,7 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Empty(options.TestFiles);
         Assert.Empty(options.NodeArguments);
         // A warm Node.js process takes a core of its own, so there is never more than one per core.
-        Assert.Equal((CliApp.DefaultConcurrency(csharp: false, 8), Math.Min(CliApp.AutoMaxConcurrency(csharp: false, 8), Environment.ProcessorCount)), (options.Concurrency, options.MaxConcurrency));
+        Assert.Equal((CliApp.DefaultConcurrency(csharp: false, 8), 8), (options.Concurrency, options.MaxConcurrency));
         Assert.Null(options.RunnerProblem!("mocha"));
 
         _cli.Write("components/core", "Add {0}.");
@@ -325,6 +325,18 @@ public sealed class LanguageRunTests : IDisposable
                 FileText = string.Concat(new (string File, int Start)[] { ("B.kt", 8), ("B.kt", 22), ("C.kt", 8) }.Select((m, i) => $"{i + 3}\tbytecode.arith.add-to-sub\tsrc/main/kotlin/{m.File}\t{m.Start}\t5\t0\ta + b\ta - b\tm()\n")),
             },
             new FakeAnswer { WhenArgument = "-Duser.language=en", Output = "@@mutate ready 21.0\n", Replies = [new FakeReply { Output = "@@mutate ok\n" }] });
+        // The coverage's tools come from the project's repositories; there are none here.
+        string tools = "";
+        if (bytecode is null)
+        {
+            _cli.LanguageCoverage = async (request, token) =>
+            {
+                CodeCoverage coverage = await LanguageCodeCoverage.MeasureAsync(request, token);
+                tools = string.Join('\n', maven.Calls[^1].Arguments);
+                return coverage;
+            };
+        }
+
         var runners = new List<JavaTestRunnerOptions>();
         _cli.Host = _cli.Host with { Java = () => new JavaEngine(new TreeEngine(_core.FilePath), _tool.FilePath), JavaRunner = Capture(runners) };
 
@@ -335,6 +347,7 @@ public sealed class LanguageRunTests : IDisposable
             () => output.ShouldStartWith("mutate.net V: loading pom.xml", Case.Sensitive),
             () => (runners.ShouldHaveSingleItem().WorkDirectory, runners[0].Engine.JavaPath, runners[0].Setup.Directory).ShouldBe((Path.Combine(work, "run"), _tool.FilePath, _cli.PathOf("shop"))),
             () => runners[0].TestFilter.ShouldNotBeNull(),
+            () => tools.Contains(Path.Combine(work, "coverage-tools"), StringComparison.Ordinal).ShouldBe(bytecode is null, tools),
             () => output.Contains($"Bytecode mutation ({bytecode}): {inClasses} mutants in 2 files\n", StringComparison.Ordinal).ShouldBe(bytecode is not null),
             () => output.Contains("Bytecode mutation", StringComparison.Ordinal).ShouldBe(bytecode is not null));
     }
@@ -395,7 +408,33 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Equal([unit, other], options.Modules);
         Assert.Equal(["/out/0.wasm", "/out/1.wasm"], options.MutatedModules);
         // One test per core: they never wait.
-        Assert.Equal((_cli.PathOf("shop"), Math.Max(8, Math.Min(16, Environment.ProcessorCount))), (options.ProjectDirectory, options.Concurrency));
+        Assert.Equal((_cli.PathOf("shop"), 8), (options.ProjectDirectory, options.Concurrency));
+    }
+
+    [Theory]
+    [InlineData(null, 20)]
+    [InlineData("3", 3)]
+    public async Task Compiled_code_uses_every_core_unless_told_how_many(string? concurrency, int expected)
+    {
+        string module = _cli.Write("app.wasm");
+        _core.Answer(new FakeAnswer { Output = Engine("src/lib.rs", ("modules", new[] { "/out/0.wasm" }), ("warnings", Array.Empty<string>())) });
+        var runners = new List<CompiledTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Processors = 20, Compiled = kind => new CompiledEngine(kind, _core.FilePath), CompiledRunner = Capture(runners) };
+
+        await _cli.RunAsync(["--wasm", module, "--reporter", "json", .. concurrency is null ? [] : (string[])["--concurrency", concurrency]]);
+
+        runners.ShouldHaveSingleItem().Concurrency.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task A_solution_on_the_command_line_wins_over_the_modules_of_the_config()
+    {
+        _cli.Write("mutate.json", """{ "wasm": ["app.wasm"] }""");
+        _cli.Write("app.wasm");
+
+        Assert.Equal((2, "", "Solution not found: ~/App.slnx\n"), await _cli.RunAsync("--solution", "App.slnx"));
+        // Only compiled code is limited to one project.
+        (await _cli.RunAsync("--solution", "App.slnx", "--project", "a", "--project", "b")).Error.ShouldNotContain("Compiled code");
     }
 
     [Fact]
@@ -470,6 +509,10 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Equal(["--build", "make -B tests", "--program", "build/tests"], _core.Calls[0].Arguments[5..9]);
         CompiledTestRunnerOptions options = Assert.Single(runners);
         Assert.Equal((CompiledKind.Llvm, "/built/tests", "/out/0.json"), (options.Engine.Kind, Assert.Single(options.Modules), Assert.Single(options.MutatedModules)));
+        using (JsonDocument report = JsonDocument.Parse(_cli.Read(".mutate/mutate-report.json")))
+        {
+            Assert.Equal(_cli.PathOf("build"), report.RootElement.GetProperty("projects")[0].GetProperty("path").GetString());
+        }
 
         Assert.Equal((2, "", "Give --native or --llvm, not both.\n"), await _cli.RunAsync("--llvm", "make", "--native", _cli.Write("shop")));
     }
