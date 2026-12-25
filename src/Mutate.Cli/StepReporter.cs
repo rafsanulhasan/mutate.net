@@ -87,8 +87,9 @@ internal sealed class StepReporter(TextWriter output, bool verbose, TimeProvider
         using var timer = new PeriodicTimer(s_heartbeat, _time);
         try
         {
-            while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
+            while (true)
             {
+                await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false);
                 Line(string.Create(CultureInfo.InvariantCulture, $"  still {Lower(label)} ({_time.GetElapsedTime(start).TotalSeconds:F0} s)"));
             }
         }

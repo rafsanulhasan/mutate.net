@@ -174,6 +174,18 @@ public sealed class LanguageRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Run_settings_are_for_dotnet_only()
+    {
+        JavaScript();
+        _cli.Write("a.runsettings", "<RunSettings />");
+
+        (int exit, string output, _) = await _cli.RunAsync("--runsettings", "a.runsettings");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("note: --runsettings applies to C# and F# projects only.\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_choices_come_from_the_config_too()
     {
         JavaScript();

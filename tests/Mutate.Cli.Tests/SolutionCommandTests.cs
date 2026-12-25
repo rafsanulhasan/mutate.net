@@ -267,6 +267,43 @@ public sealed class SolutionCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task Test_projects_and_frameworks_that_are_not_there_are_usage_errors()
+    {
+        Assert.Equal((2, "", "No test project matches 'none/**'.\n"), await RunAsync("--test-project", "none/**"));
+
+        _cli.Host = _cli.Host with { TestFrameworks = (_, _, _) => Task.FromResult(new TestProjectFrameworks(["net11.0"], ["net11.0"], ["net11.0"])) };
+        Assert.Equal((2, "", "--framework net8.0: no test project targets it (Bills.Tests targets net11.0; Shop.Tests targets net11.0).\n"), await RunAsync("--framework", "net8.0"));
+        Assert.Empty(_cli.Module.Requests);
+    }
+
+    [Fact]
+    public async Task Run_settings_that_cannot_be_used_cost_only_the_projects_they_are_for()
+    {
+        _cli.NamedRunSettings["Bills.Tests"] = new ProjectRunSettings(null, _cli.PathOf("gone.runsettings"));
+
+        (int exit, _, string error) = await RunAsync();
+
+        Assert.Equal(1, exit);
+        Assert.StartsWith("Bills.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist.", error, StringComparison.Ordinal);
+        Assert.Equal("Shop", Path.GetFileNameWithoutExtension(Assert.Single(_cli.Module.Requests).ProjectPath));
+    }
+
+    [Fact]
+    public async Task FSharp_projects_are_left_out_when_FSharp_is_not_installed()
+    {
+        _cli.Write("components/core", "Add {0}.");
+        _cli.Write("components/csharp");
+        _cli.Write("src/Tax/Tax.fsproj", "<Project />");
+        Solution("src/Shop/Shop.csproj", "src/Tax/Tax.fsproj");
+
+        (int exit, string output, _) = await RunAsync("--no-test");
+
+        Assert.Equal(0, exit);
+        Assert.Contains("skipped Tax.fsproj: This install of mutate.net has no F# support (component 'fsharp'). Add fsharp.\n", output, StringComparison.Ordinal);
+        Assert.Equal("Shop", Path.GetFileNameWithoutExtension(Assert.Single(_cli.Module.Requests).ProjectPath));
+    }
+
+    [Fact]
     public async Task Test_projects_come_from_the_command_line_the_config_or_the_solution()
     {
         await RunAsync("--test-project", "tests/Shop.Tests/Shop.Tests.csproj");

@@ -149,6 +149,33 @@ public sealed class LiveReporterTests : IDisposable
     }
 
     [Fact]
+    public async Task A_run_that_breaks_down_still_ends_on_the_dashboard()
+    {
+        _cli.Module.Build = _ => throw new NotSupportedException("Something nobody thought of.");
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+
+        await Assert.ThrowsAsync<NotSupportedException>(RunLiveAsync);
+
+        Assert.Equal(CliApp.Failure, Assert.IsType<LiveRunEnd>(_dashboard.Sent.Last()).ExitCode);
+        Assert.True(_dashboard.Disposed);
+    }
+
+    [Fact]
+    public async Task A_dashboard_that_refuses_is_a_warning_of_the_run()
+    {
+        _dashboard.Fail = _ => new LiveRefusedException("no.");
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+
+        (int exit, _, string error) = await RunLiveAsync();
+
+        Assert.Equal(0, exit);
+        Assert.Contains("warning: the dashboard does not show this run live: no.\n", error, StringComparison.Ordinal);
+    }
+
+    private Task<(int Exit, string Output, string Error)> RunLiveAsync() =>
+        _cli.RunAsync("--project", "src/Shop/Shop.csproj", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
+
+    [Fact]
     public async Task An_unknown_transport_is_a_usage_error()
     {
         (int exit, _, string error) = await _cli.RunAsync("--project", "src/Shop/Shop.csproj", "--dashboard-live-transport", "pigeon");

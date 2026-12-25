@@ -99,6 +99,15 @@ public sealed class RunSettingsOptionTests : IDisposable
     }
 
     [Fact]
+    public async Task A_test_project_that_is_not_there_stops_the_run()
+    {
+        (int exit, _, string error) = await RunAsync("--test-project", "none/**");
+
+        Assert.Equal((CliApp.UsageError, "No test project matches 'none/**'.\n"), (exit, error));
+        Assert.Empty(_cli.BuiltTests);
+    }
+
+    [Fact]
     public async Task A_framework_that_does_not_read_the_file_is_pointed_out()
     {
         File.Delete(_cli.PathOf("tests", "Shop.Tests", "bin", "NUnit3.TestAdapter.dll"));

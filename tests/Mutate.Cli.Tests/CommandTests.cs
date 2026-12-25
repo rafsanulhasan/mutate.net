@@ -1,3 +1,6 @@
+using MutateNet.Cpp;
+using MutateNet.Testing;
+using MutateNet.Tree;
 using System.Text.Json;
 using MutateNet.Core;
 using MutateNet.CSharp;
@@ -114,6 +117,21 @@ public sealed class CommandTests : IDisposable
     [InlineData("llvm", 1, "No LLVM IR engine here.")]
     public async Task List_mutators_says_why_a_language_has_none(string language, int exit, string message) =>
         Assert.Equal((exit, "", message + "\n"), await _box.RunAsync("list-mutators", "--language", language));
+
+    [Fact]
+    public async Task List_mutators_keeps_those_of_cpp_and_assembly_apart()
+    {
+        using var core = new FakeCommand(new FakeAnswer { Output = "rel.lt-to-le\t< to <=\n" });
+        _box.Host = _box.Host with { Cpp = () => new CppEngine(new TreeEngine(core.FilePath), "cmake") };
+
+        (_, string cpp, _) = await _box.RunAsync("list-mutators", "--language", "cpp");
+        (_, string assembly, _) = await _box.RunAsync("list-mutators", "--language", "asm");
+
+        Assert.Contains("rel.lt-to-le", cpp, StringComparison.Ordinal);
+        Assert.DoesNotContain("asm.", cpp, StringComparison.Ordinal);
+        Assert.Contains("asm.", assembly, StringComparison.Ordinal);
+        Assert.DoesNotContain("rel.lt-to-le", assembly, StringComparison.Ordinal);
+    }
 
     [Fact]
     public async Task List_mutators_checks_the_install_the_profile_and_the_level()

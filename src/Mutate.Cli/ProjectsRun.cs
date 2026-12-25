@@ -228,7 +228,7 @@ internal static class ProjectsRun
         a is { } x && b is { } y ? (x.CompareTo(y) <= 0 ? x : y) : a ?? b;
 
     /// <summary>Writes to two writers.</summary>
-    private sealed class TeeWriter(TextWriter first, TextWriter second) : TextWriter(CultureInfo.InvariantCulture)
+    internal sealed class TeeWriter(TextWriter first, TextWriter second) : TextWriter(CultureInfo.InvariantCulture)
     {
         public override Encoding Encoding => first.Encoding;
 

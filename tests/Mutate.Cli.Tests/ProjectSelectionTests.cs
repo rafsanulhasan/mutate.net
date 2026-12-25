@@ -1,3 +1,4 @@
+using MutateNet.Core;
 namespace MutateNet.Cli.Tests;
 
 /// <summary>Which projects several --project options, "projects", globs and test projects name.</summary>
@@ -152,6 +153,8 @@ public sealed class ProjectSelectionTests : IDisposable
     [InlineData("""{ "solution": "All.slnx", "languages": { "fsharp": { "project": "other" } } }""", "cs/Shop.csproj other/Other.fsproj")]
     [InlineData("""{ "solution": "All.slnx", "languages": { "csharp": { "project": "more/A.csproj" }, "go": { "project": "go" } } }""", "more/A.csproj go/go.mod")]
     [InlineData("""{ "languages": { "csharp": { "project": "both" }, "fsharp": { "project": "both" } } }""", "both/C.csproj both/F.fsproj")]
+    [InlineData("""{ "projects": ["nowhere", "cs"] }""", "Project not found: ~/nowhere")]
+    [InlineData("""{ "solution": "Broken.slnx", "languages": { "fsharp": { "project": "fs" } } }""", "fs/Tax.fsproj")]
     [InlineData("""{ "languages": { "csharp": { "project": "nowhere" }, "fsharp": { "project": "fs" } } }""", "Project not found: ~/nowhere")]
     [InlineData("""{ "languages": { "csharp": { "project": "fs/Tax.fsproj" }, "fsharp": { "project": "fs" } } }""", "mutate.json: the settings for csharp name no csharp project.")]
     public async Task Settings_name_projects_for_all_languages_and_for_each(string settings, string expected)
@@ -188,6 +191,32 @@ public sealed class ProjectSelectionTests : IDisposable
     }
 
     [Fact]
+    public async Task A_language_picks_its_projects_out_of_those_given()
+    {
+        WriteLanguages();
+
+        (int exit, _, string error) = await _cli.RunAsync("--language", "fsharp", "--project", "both/*", "--no-test", "--reporter", "json");
+
+        Assert.Equal((CliApp.Success, ""), (exit, error));
+        Assert.Equal(["both/F.fsproj"], (await ReadReportAsync()).Projects.Select(p => Path.GetRelativePath(_cli.Root, p.Path).Replace('\\', '/')));
+    }
+
+    [Fact]
+    public async Task Settings_that_name_a_project_that_is_not_there_are_a_usage_error()
+    {
+        WriteLanguages();
+        _cli.Write("mutate.json", """{ "projects": ["nowhere", "web"] }""");
+
+        Assert.Equal((CliApp.UsageError, "", "Project not found: ~/nowhere\n"), await _cli.RunAsync());
+    }
+
+    private async Task<MutationReport> ReadReportAsync()
+    {
+        await using FileStream stream = File.OpenRead(_cli.PathOf(".mutate", "mutate-report.json"));
+        return (await MutationReport.ReadAsync(stream, TestContext.Current.CancellationToken))!;
+    }
+
+    [Fact]
     public async Task Compiled_code_and_several_languages_need_a_choice()
     {
         WriteLanguages();
@@ -210,6 +239,7 @@ public sealed class ProjectSelectionTests : IDisposable
 
         _cli.Write("web/package.json", "{}");
         _cli.Write("go/go.mod", "module shop");
+        _cli.Write("Broken.slnx", "<Solution>");
         _cli.Write("All.slnx", """<Solution><Project Path="cs/Shop.csproj" /><Project Path="fs/Tax.fsproj" /></Solution>""");
     }
 }

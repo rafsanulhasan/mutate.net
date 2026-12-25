@@ -340,6 +340,23 @@ public sealed class ReadAccessTests
         Assert.Equal("app", (await news.Task.WaitAsync(TimeSpan.FromSeconds(20), Token)).View.Run.Project);
     }
 
+    [Fact]
+    public async Task A_page_that_is_open_while_the_dashboard_restarts_gets_the_news_again()
+    {
+        await using var dashboard = new ListeningDashboard();
+        await dashboard.StartAsync();
+        var feed = new HubLiveFeed(new Browser(dashboard.Address + "/", "live"));
+        var back = new TaskCompletionSource();
+        var news = new TaskCompletionSource<LiveRunNews>();
+        await using IAsyncDisposable watch = await feed.WatchAsync(null, n => { news.TrySetResult(n); return Task.CompletedTask; }, () => { back.TrySetResult(); return Task.CompletedTask; });
+
+        await dashboard.RestartAsync();
+
+        await back.Task.WaitAsync(TimeSpan.FromSeconds(30), Token);
+        dashboard.Services.GetRequiredService<LiveRuns>().Start(new LiveRunStart("1", "app", "main", null, "1.0.0", DateTimeOffset.UtcNow), "a");
+        Assert.Equal("app", (await news.Task.WaitAsync(TimeSpan.FromSeconds(20), Token)).View.Run.Project);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "ApiKey", true)]
     [InlineData(HttpStatusCode.Unauthorized, "Basic", false)]

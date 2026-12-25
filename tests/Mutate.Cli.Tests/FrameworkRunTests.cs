@@ -48,6 +48,67 @@ public sealed class FrameworkRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_test_project_without_the_framework_runs_for_its_own()
+    {
+        _cli.WriteTestProject("Old.Tests", "Shop");
+        CliHost host = _cli.Host;
+        _cli.Host = host with
+        {
+            TestFrameworks = (project, properties, token) => project.Contains("Old.Tests", StringComparison.Ordinal)
+                ? Task.FromResult(new TestProjectFrameworks(["net9.0"], ["net9.0"], []))
+                : host.TestFrameworks(project, properties, token),
+        };
+
+        (_, string output, _) = await RunAsync("--framework", "net10.0", "-t", "tests/*");
+
+        Assert.Contains("Old.Tests has none of the frameworks asked for (net10.0); it runs for its own, net9.0.\n", output, StringComparison.Ordinal);
+        Assert.Equal([("Old.Tests", null), ("Shop.Tests", "net10.0")], _cli.BuiltTests.Select(b => (Path.GetFileNameWithoutExtension(b.Project), b.Properties.GetValueOrDefault("TargetFramework"))).Order());
+    }
+
+    [Theory]
+    [InlineData("<Project><PropertyGroup><AssemblyName>Bank</AssemblyName></PropertyGroup></Project>", "Bank.dll", 2)]
+    [InlineData("<Project />", "Shop.dll", 2)]
+    // Another assembly than the project's.
+    [InlineData("<Project />", "Bank.dll", 1)]
+    // A file that can't be read goes by its name.
+    [InlineData("<Project>", "Shop.dll", 2)]
+    public void Tests_are_grouped_by_the_build_of_the_project_they_load(string project, string assembly, int groups)
+    {
+        string[] applications = [_cli.PathOf("a", "Tests.dll"), _cli.PathOf("b", "Tests.dll")];
+        foreach ((string folder, Type type) in new[] { ("a", typeof(CliApp)), ("b", typeof(Assert)) })
+        {
+            Directory.CreateDirectory(_cli.PathOf(folder));
+            File.Copy(type.Assembly.Location, _cli.PathOf(folder, assembly));
+        }
+
+        Assert.Equal(groups, FrameworkRun.ByFramework(applications, a => a, _cli.Write("src/Shop/Shop.csproj", project)).Count);
+    }
+
+    [Fact]
+    public async Task Tests_that_load_different_builds_of_the_project_get_mutants_for_each()
+    {
+        _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
+        CliHost host = _cli.Host;
+        _cli.Host = host with
+        {
+            BuildTests = async (project, properties, token, log) =>
+            {
+                await host.BuildTests(project, properties, token, log);
+                string framework = properties["TargetFramework"];
+                string folder = Directory.CreateDirectory(_cli.PathOf("tests", "Shop.Tests", "bin", framework)).FullName;
+                File.Copy((framework == "net11.0" ? typeof(CliApp) : typeof(Assert)).Assembly.Location, Path.Combine(folder, "Shop.dll"), overwrite: true);
+                return Path.Combine(folder, "Shop.Tests.dll");
+            },
+        };
+
+        (int exit, string output, string error) = await RunAsync("--framework", "all");
+
+        Assert.Equal((CliApp.Success, ""), (exit, error));
+        Assert.Equal(2, _cli.Module.Requests.Count);
+        Assert.Contains("Shop", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_run_settings_of_a_project_are_looked_up_for_each_framework()
     {
         var asked = new System.Collections.Concurrent.ConcurrentBag<string>();
@@ -79,6 +140,9 @@ public sealed class FrameworkRunTests : IDisposable
     [InlineData(MutantStatus.Survived, MutantStatus.Killed, MutantStatus.Killed, "net11.0: Survived; net10.0: Killed")]
     [InlineData(MutantStatus.NoCoverage, MutantStatus.Survived, MutantStatus.Survived, "net11.0: NoCoverage; net10.0: Survived")]
     [InlineData(MutantStatus.HitLimit, MutantStatus.NoCoverage, MutantStatus.HitLimit, "net11.0: HitLimit; net10.0: NoCoverage")]
+    [InlineData(MutantStatus.HitLimit, MutantStatus.Timeout, MutantStatus.HitLimit, "net11.0: HitLimit; net10.0: Timeout")]
+    [InlineData(MutantStatus.NoCoverage, MutantStatus.Pending, MutantStatus.NoCoverage, "net11.0: NoCoverage; net10.0: Pending")]
+    [InlineData(MutantStatus.CompileError, MutantStatus.Pending, MutantStatus.Pending, "net11.0: CompileError; net10.0: Pending")]
     [InlineData(MutantStatus.Killed, MutantStatus.Killed, MutantStatus.Killed, null)]
     public void The_same_mutant_in_two_frameworks_counts_once(MutantStatus first, MutantStatus second, MutantStatus expected, string? reason)
     {

@@ -27,6 +27,15 @@ public sealed class SolutionRunnerTests
         Assert.Empty(await runner.FindDoubtfulVerdictsAsync(TestContext.Current.CancellationToken));
     }
 
+    [Fact]
+    public async Task Mutants_go_to_the_test_project_with_and_without_a_hit_limit()
+    {
+        await using var runner = new SolutionRun.IsolatedRunner(new TestBuild("Shop.Tests"), new BrokenHostRunner(testsPass: true));
+
+        Assert.Equal("t", (await runner.RunMutantAsync(1, ["t"], TimeSpan.FromSeconds(1), freshHost: false, TestContext.Current.CancellationToken)).KillingTestId);
+        Assert.Equal("t", (await runner.RunMutantAsync(1, ["t"], TimeSpan.FromSeconds(1), freshHost: false, hitLimit: 5, TestContext.Current.CancellationToken)).KillingTestId);
+    }
+
     private sealed class BrokenHostRunner(bool testsPass) : ITestRunner
     {
         public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>

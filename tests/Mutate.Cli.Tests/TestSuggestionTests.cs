@@ -709,6 +709,11 @@ public sealed class TestSuggestionTests : IDisposable
     [InlineData("rust", "rust")]
     [InlineData("go", "go")]
     [InlineData("python", "python")]
+    [InlineData("java", "java")]
+    [InlineData("c", "c")]
+    [InlineData("cpp", "cpp")]
+    [InlineData("assembly", "asm")]
+    [InlineData("php", "php")]
     [InlineData("other", "")]
     public void Code_blocks_name_the_language(string language, string info)
     {

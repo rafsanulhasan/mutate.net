@@ -190,6 +190,160 @@ public sealed class PageTests : BunitContext
         Assert.Equal(2, LiveList.With([Run(done: 2) with { ChangedAt = s_now.AddSeconds(1) }], Run(done: 1)).Single().Done);
     }
 
+    [Fact]
+    public void The_list_of_live_runs_follows_the_news()
+    {
+        IRenderedComponent<LiveRunsPage> page = At<LiveRunsPage>("live");
+        Assert.StartsWith("Nothing runs right now.", page.Find(".empty").TextContent, StringComparison.Ordinal);
+
+        _data.Tell(new LiveRunNews(Run(), []));
+
+        page.WaitForAssertion(() => Assert.Equal("live/1", page.Find("a.live").GetAttribute("href")));
+        Assert.Empty(page.FindAll(".empty"));
+    }
+
+    [Fact]
+    public void A_report_page_links_its_modules()
+    {
+        _data.Report = new ReportData(s_now, 75, ["", "core", "a/b"]);
+
+        IRenderedComponent<ReportPage> page = At<ReportPage>("reports/app/main?module=core");
+        // A report does not change with the news of a run.
+        _data.Tell(new LiveRunNews(Run(), []));
+
+        Assert.Equal(["app", "all", "core", "a/b"], page.FindAll("nav a").Skip(1).Take(4).Select(a => a.TextContent));
+        Assert.Equal("core", page.Find("nav a.on").TextContent);
+    }
+
+    [Fact]
+    public void A_project_page_takes_the_news_of_its_own_runs_only()
+    {
+        _data.Project = new ProjectData(s_info, [], null, [], Added(), []);
+        IRenderedComponent<ProjectPage> page = At<ProjectPage>("projects/app");
+
+        _data.Tell(new LiveRunNews(Run(project: "other"), []));
+        Assert.Empty(page.FindAll("a.live"));
+        _data.Tell(new LiveRunNews(Run(), []));
+        page.WaitForAssertion(() => Assert.Single(page.FindAll("a.live")));
+
+        // The run has ended: its report is there now.
+        _data.Project = new ProjectData(s_info, [new VersionSummary("main", "", 90, 10, 3, s_now)], "main", [], Added(), []);
+        _data.Tell(new LiveRunNews(Run(LiveState.Ended, exitCode: 0), []));
+        page.WaitForAssertion(() => Assert.Contains("reports/app/main", page.Markup, StringComparison.Ordinal));
+        Assert.Empty(page.FindAll("a.live"));
+    }
+
+    [Fact]
+    public void While_a_project_is_busy_the_pages_ask_again()
+    {
+        _data.Home = new HomeData(s_info, [], [Added("checking")], []);
+        IRenderedComponent<HomePage> page = At<HomePage>("");
+        Assert.Equal("checking", page.Find(".tag.busy").TextContent);
+
+        // The dashboard is away for a moment, and then done.
+        _data.HomeFails = 1;
+        _data.Home = new HomeData(s_info, [], [Added()], []);
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".tag.busy")), TimeSpan.FromSeconds(20));
+        Assert.Equal(0, _data.HomeFails);
+    }
+
+    [Fact]
+    public void A_busy_project_page_asks_again_too()
+    {
+        _data.Project = new ProjectData(s_info, [], null, [], Added("checking"), []);
+        IRenderedComponent<ProjectPage> page = At<ProjectPage>("projects/app");
+
+        _data.Project = new ProjectData(s_info, [], null, [], Added(), []);
+
+        page.WaitForAssertion(() => Assert.Empty(page.FindAll(".tag.busy")), TimeSpan.FromSeconds(20));
+    }
+
+    [Fact]
+    public void Another_run_in_the_same_page_ends_the_news_of_the_first()
+    {
+        _data.Live = new LiveRunDetails(Run(), []);
+        IRenderedComponent<LiveRunPage> page = At<LiveRunPage>("live/1", p => p.Add(x => x.Id, "1"));
+        Assert.Equal(("1", 0), (_data.Watched, _data.Unwatched));
+
+        Services.GetRequiredService<NavigationManager>().NavigateTo("live/2");
+        page.Render(p => p.Add(x => x.Id, "2"));
+
+        page.WaitForAssertion(() => Assert.Equal(("2", 1), (_data.Watched, _data.Unwatched)));
+    }
+
+    [Fact]
+    public void A_page_without_news_shows_what_there_was()
+    {
+        _data.Watching = Task.FromException(new HttpRequestException("gone"));
+        _data.Home = new HomeData(s_info, [], [], [Run()]);
+
+        Assert.Single(At<HomePage>("").FindAll("a.live"));
+    }
+
+    [Fact]
+    public async Task A_page_that_closes_before_the_news_begins_ends_them()
+    {
+        var watching = new TaskCompletionSource();
+        _data.Watching = watching.Task;
+        At<HomePage>("");
+
+        await DisposeComponentsAsync();
+        Assert.Equal(0, _data.Unwatched);
+        watching.SetResult();
+
+        await _data.FirstUnwatched.Task.WaitAsync(TimeSpan.FromSeconds(20), Xunit.TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void Every_verdict_has_words_and_the_tabs_go_back_and_forth()
+    {
+        string[] verdicts = ["Killed", "Survived", "Timeout", "NoCoverage", "CompileError", "RuntimeError"];
+        _data.Live = new LiveRunDetails(Run(), [.. verdicts.Select((v, i) => new LiveResult(i, "Calc.cs", i, "arith", "+ to -", v, null))]);
+        IRenderedComponent<LiveRunPage> page = At<LiveRunPage>("live/1", p => p.Add(x => x.Id, "1"));
+        string[] Shown() => [.. page.FindAll(".verdict").Select(v => v.TextContent)];
+
+        Assert.Equal(["Runtime error", "Compile error", "No coverage", "Timeout", "Survived", "Killed"], Shown());
+        page.FindAll(".tabs button")[1].Click();
+        Assert.Equal(["Survived"], Shown());
+        page.FindAll(".tabs button")[0].Click();
+        Assert.Equal(6, Shown().Length);
+    }
+
+    [Fact]
+    public void An_added_project_shows_its_last_run_and_what_the_dashboard_says_no_to()
+    {
+        _data.Project = new ProjectData(s_info, [], null, [], Added() with { RunAt = s_now, RunError = "no tests", RunLog = "a log", Repository = false }, []);
+        IRenderedComponent<ProjectPage> page = At<ProjectPage>("projects/app");
+        Assert.Contains("without a report", page.Markup, StringComparison.Ordinal);
+        Assert.Equal(("no tests", "a log"), (page.Find(".problem").TextContent, page.Find("details pre").TextContent));
+        IElement Button(string text) => page.FindAll("button").Single(b => b.TextContent.StartsWith(text, StringComparison.Ordinal));
+
+        Button("Remove…").Click();
+        Button("Cancel").Click();
+        Button("Remove…").Click();
+        _data.Answer = new ActionResult(401, null, "Wrong key.");
+        Button("Remove, keep").Click();
+
+        Assert.Equal("Wrong key.", page.Find("[role=alert]").TextContent);
+        Assert.Equal(ProjectAction.Remove, Assert.Single(_data.Acted).Action);
+        Assert.EndsWith("/projects/app", Services.GetRequiredService<NavigationManager>().Uri, StringComparison.Ordinal);
+        _data.Project = _data.Project with { Added = Added() with { RunAt = s_now } };
+        Assert.Contains("with a report", At<ProjectPage>("projects/app").Markup, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_form_goes_back_from_a_folder_to_a_repository()
+    {
+        IRenderedComponent<AddPage> page = At<AddPage>("add");
+
+        page.FindAll("input[type=radio]")[1].Change("on");
+        Assert.Empty(page.FindAll("#address"));
+        page.FindAll("input[type=radio]")[0].Change("on");
+
+        Assert.Single(page.FindAll("#address"));
+        Assert.Empty(page.FindAll("#folder"));
+    }
+
     [Theory]
     [InlineData(LiveState.Waiting, null, "Lost the connection, waiting for it to come back")]
     [InlineData(LiveState.Lost, null, "Stopped without a word")]
@@ -225,7 +379,29 @@ public sealed class PageTests : BunitContext
 
         public void Tell(LiveRunNews news) => _onNews!(news);
 
-        public Task<HomeData> HomeAsync() => Task.FromResult(Home);
+        public ReportData? Report { get; set; }
+
+        /// <summary>How many of the next calls fail.</summary>
+        public int HomeFails { get; set; }
+
+        /// <summary>What beginning to watch waits for.</summary>
+        public Task Watching { get; set; } = Task.CompletedTask;
+
+        /// <summary>How many times watching ended.</summary>
+        public int Unwatched { get; private set; }
+
+        public TaskCompletionSource FirstUnwatched { get; } = new();
+
+        public Task<HomeData> HomeAsync()
+        {
+            if (HomeFails > 0)
+            {
+                HomeFails--;
+                return Task.FromException<HomeData>(new HttpRequestException("away"));
+            }
+
+            return Task.FromResult(Home);
+        }
 
         public Task<ProjectData> ProjectAsync(string project, string? version)
         {
@@ -233,7 +409,7 @@ public sealed class PageTests : BunitContext
             return Task.FromResult(Project);
         }
 
-        public Task<ReportData?> ReportAsync(string project, string version, string? module) => Task.FromResult<ReportData?>(null);
+        public Task<ReportData?> ReportAsync(string project, string version, string? module) => Task.FromResult(Report);
 
         public Task<IReadOnlyList<LiveRunView>> LiveRunsAsync() => Task.FromResult(Home.Live);
 
@@ -252,16 +428,22 @@ public sealed class PageTests : BunitContext
             return Task.FromResult(Answer);
         }
 
-        public Task<IAsyncDisposable> WatchAsync(string? id, Func<LiveRunNews, Task> onNews, Func<Task> onGap)
+        public async Task<IAsyncDisposable> WatchAsync(string? id, Func<LiveRunNews, Task> onNews, Func<Task> onGap)
         {
             Watched = id;
             _onNews = onNews;
-            return Task.FromResult<IAsyncDisposable>(new Nothing());
+            await Watching;
+            return new Watch(this);
         }
 
-        private sealed class Nothing : IAsyncDisposable
+        private sealed class Watch(FakeData data) : IAsyncDisposable
         {
-            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+            public ValueTask DisposeAsync()
+            {
+                data.Unwatched++;
+                data.FirstUnwatched.TrySetResult();
+                return ValueTask.CompletedTask;
+            }
         }
     }
 }

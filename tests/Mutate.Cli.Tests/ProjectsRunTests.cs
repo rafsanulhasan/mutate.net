@@ -308,6 +308,54 @@ public sealed class ProjectsRunTests : IDisposable
     }
 
     [Theory]
+    [InlineData("--max-mutants 0", "{}", "--max-mutants (\"maxMutants\") must be at least 1.")]
+    [InlineData("", """{ "languages": { "javascript": { "maxMutants": 0 } } }""", "--max-mutants (\"maxMutants\") must be at least 1.")]
+    public async Task Options_are_checked_for_the_run_and_for_each_language(string options, string settings, string message)
+    {
+        _cli.Write("mutate.json", settings);
+
+        (int exit, _, string error) = await RunAsync(["--no-test", "--project", "src/Shop", "--project", "web", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
+
+        Assert.Equal((CliApp.UsageError, message + "\n"), (exit, error));
+    }
+
+    [Fact]
+    public async Task A_project_whose_run_breaks_down_costs_only_itself()
+    {
+        _cli.Module.Build = _ => throw new NotSupportedException("Something nobody thought of.");
+
+        (int exit, _, string error) = await RunAsync("--no-test", "--project", "src/Shop", "--project", "web");
+
+        Assert.Equal((CliApp.Failure, "Something nobody thought of.\n1 of 2 project(s) failed; the report has the others' results.\n"), (exit, error));
+        Assert.Equal([("Shop", "Something nobody thought of."), ("shop", "")], (await ReportAsync()).Projects.Select(p => (p.Name, string.Join('|', p.Errors))));
+    }
+
+    [Fact]
+    public async Task Projects_in_folders_of_one_name_get_folders_of_their_own()
+    {
+        _cli.Write("other/web/package.json", """{ "name": "other" }""");
+
+        (int exit, _, _) = await RunAsync("--no-test", "--time-budget", "60", "--project", "web", "--project", "other/web");
+
+        Assert.Equal(CliApp.Success, exit);
+        Assert.Equal(["web", "web-2"], Directory.GetDirectories(_cli.PathOf(".mutate", "projects")).Select(Path.GetFileName).Order());
+    }
+
+    [Fact]
+    public void What_a_project_says_goes_to_both_writers()
+    {
+        using var first = new StringWriter();
+        using var second = new StringWriter();
+        using var both = new ProjectsRun.TeeWriter(first, second);
+
+        both.Write('a');
+        both.Write("b");
+        both.WriteLine("c");
+
+        Assert.Equal(("abc" + Environment.NewLine, "abc" + Environment.NewLine, first.Encoding), (first.ToString(), second.ToString(), both.Encoding));
+    }
+
+    [Theory]
     [InlineData(new[] { "--break-at", "80" }, 3)]
     [InlineData(new[] { "--break-at", "70" }, 0)]
     [InlineData(new[] { "--fail-on-survivors" }, 5)]
