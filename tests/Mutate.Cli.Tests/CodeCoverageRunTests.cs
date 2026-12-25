@@ -285,7 +285,7 @@ public sealed class CodeCoverageRunTests : IDisposable
             throw new InvalidOperationException("It was to be stopped.");
         };
         CodeCoverageRun? run = await StartAsync(1, ("A.dll", ["Shop.csproj"]));
-        await started.Task.WaitAsync(Token);
+        await started.Task.WaitAsync(TestContext.Current.CancellationToken);
 
         await Should.NotThrowAsync(() => run!.DisposeAsync().AsTask());
 
