@@ -21,7 +21,7 @@ internal static class SolutionRun
     internal sealed record Context(
         CommandLine CommandLine,
         MutateConfig Config,
-        string? ConfigFile,
+        string ConfigFiles,
         string BaseDirectory,
         string Solution,
         CliApp.RunOptions Options,
@@ -143,7 +143,7 @@ internal static class SolutionRun
             target.TestProjects.AddRange(candidates.Where(t => closures[t].Contains(target.Path)));
         }
 
-        steps.Detail($"config: {context.ConfigFile ?? "none"}");
+        steps.Detail($"config: {context.ConfigFiles}");
         steps.Detail($"solution: {solution}");
         if (runTests)
         {

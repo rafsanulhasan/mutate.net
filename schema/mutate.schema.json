@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
   "title": "mutate.json",
-  "description": "The config file of mutate.net. Command-line options override it.",
+  "description": "The settings of mutate.net: for every language at the top level, and for one language under \"languages\". A mutate.<language>.json beside this file wins over its part here, that over the top level, and command-line options over them all.",
   "allowTrailingCommas": true,
   "allowComments": true,
   "type": "object",
@@ -384,7 +384,943 @@
       "additionalProperties": {
         "type": "string"
       }
+    },
+    "languages": {
+      "description": "Settings for one language, which win over the top level. An object such as \"thresholds\" is merged with the one there; a list or any other value replaces it, and null brings the default back.",
+      "type": "object",
+      "properties": {
+        "csharp": {
+          "$ref": "#/definitions/csharp"
+        },
+        "fsharp": {
+          "$ref": "#/definitions/fsharp"
+        },
+        "javascript": {
+          "$ref": "#/definitions/javascript"
+        },
+        "python": {
+          "$ref": "#/definitions/python"
+        },
+        "go": {
+          "$ref": "#/definitions/go"
+        },
+        "rust": {
+          "$ref": "#/definitions/rust"
+        },
+        "java": {
+          "$ref": "#/definitions/java"
+        },
+        "cpp": {
+          "$ref": "#/definitions/cpp"
+        },
+        "php": {
+          "$ref": "#/definitions/php"
+        }
+      },
+      "additionalProperties": false
     }
   },
-  "additionalProperties": false
+  "additionalProperties": false,
+  "definitions": {
+    "csharp": {
+      "description": "The settings for C#.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "solution": {
+          "$ref": "#/properties/solution"
+        },
+        "projectFilter": {
+          "$ref": "#/properties/projectFilter"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "mutatorProfile": {
+          "$ref": "#/properties/mutatorProfile"
+        },
+        "mutationLevel": {
+          "$ref": "#/properties/mutationLevel"
+        },
+        "keepEquivalent": {
+          "$ref": "#/properties/keepEquivalent"
+        },
+        "disableEquivalentFilters": {
+          "$ref": "#/properties/disableEquivalentFilters"
+        },
+        "testProjects": {
+          "$ref": "#/properties/testProjects"
+        },
+        "ilMutation": {
+          "$ref": "#/properties/ilMutation"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "testFilter": {
+          "$ref": "#/properties/testFilter"
+        },
+        "propertySeed": {
+          "$ref": "#/properties/propertySeed"
+        },
+        "playwrightTimeoutMs": {
+          "$ref": "#/properties/playwrightTimeoutMs"
+        },
+        "precompile": {
+          "$ref": "#/properties/precompile"
+        },
+        "architectureTests": {
+          "$ref": "#/properties/architectureTests"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        },
+        "msBuildProperties": {
+          "$ref": "#/properties/msBuildProperties"
+        }
+      },
+      "additionalProperties": false
+    },
+    "fsharp": {
+      "description": "The settings for F#.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "mutatorProfile": {
+          "$ref": "#/properties/mutatorProfile"
+        },
+        "mutationLevel": {
+          "$ref": "#/properties/mutationLevel"
+        },
+        "testProjects": {
+          "$ref": "#/properties/testProjects"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "testFilter": {
+          "$ref": "#/properties/testFilter"
+        },
+        "propertySeed": {
+          "$ref": "#/properties/propertySeed"
+        },
+        "playwrightTimeoutMs": {
+          "$ref": "#/properties/playwrightTimeoutMs"
+        },
+        "precompile": {
+          "$ref": "#/properties/precompile"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        },
+        "msBuildProperties": {
+          "$ref": "#/properties/msBuildProperties"
+        }
+      },
+      "additionalProperties": false
+    },
+    "javascript": {
+      "description": "The settings for JavaScript and TypeScript.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "testRunner": {
+          "$ref": "#/properties/testRunner"
+        },
+        "testRunnerConfig": {
+          "$ref": "#/properties/testRunnerConfig"
+        },
+        "testCommand": {
+          "$ref": "#/properties/testCommand"
+        },
+        "testFiles": {
+          "$ref": "#/properties/testFiles"
+        },
+        "testNodeArgs": {
+          "$ref": "#/properties/testNodeArgs"
+        },
+        "jsEngine": {
+          "$ref": "#/properties/jsEngine"
+        },
+        "checker": {
+          "$ref": "#/properties/checker"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        }
+      },
+      "additionalProperties": false
+    },
+    "python": {
+      "description": "The settings for Python.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "pythonCoverage": {
+          "$ref": "#/properties/pythonCoverage"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        }
+      },
+      "additionalProperties": false
+    },
+    "go": {
+      "description": "The settings for Go.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "wasm": {
+          "$ref": "#/properties/wasm"
+        },
+        "native": {
+          "$ref": "#/properties/native"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rust": {
+      "description": "The settings for Rust.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "wasm": {
+          "$ref": "#/properties/wasm"
+        },
+        "native": {
+          "$ref": "#/properties/native"
+        },
+        "llvm": {
+          "$ref": "#/properties/llvm"
+        },
+        "llvmProgram": {
+          "$ref": "#/properties/llvmProgram"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        }
+      },
+      "additionalProperties": false
+    },
+    "java": {
+      "description": "The settings for Java.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "bytecodeMutation": {
+          "$ref": "#/properties/bytecodeMutation"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "testFilter": {
+          "$ref": "#/properties/testFilter"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        }
+      },
+      "additionalProperties": false
+    },
+    "cpp": {
+      "description": "The settings for C, C++ and assembly.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "wasm": {
+          "$ref": "#/properties/wasm"
+        },
+        "native": {
+          "$ref": "#/properties/native"
+        },
+        "llvm": {
+          "$ref": "#/properties/llvm"
+        },
+        "llvmProgram": {
+          "$ref": "#/properties/llvmProgram"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "testFilter": {
+          "$ref": "#/properties/testFilter"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        },
+        "msBuildProperties": {
+          "$ref": "#/properties/msBuildProperties"
+        }
+      },
+      "additionalProperties": false
+    },
+    "php": {
+      "description": "The settings for PHP.",
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "$ref": "#/properties/$schema"
+        },
+        "project": {
+          "$ref": "#/properties/project"
+        },
+        "output": {
+          "$ref": "#/properties/output"
+        },
+        "mutate": {
+          "$ref": "#/properties/mutate"
+        },
+        "excludeMutators": {
+          "$ref": "#/properties/excludeMutators"
+        },
+        "includeMutators": {
+          "$ref": "#/properties/includeMutators"
+        },
+        "concurrency": {
+          "$ref": "#/properties/concurrency"
+        },
+        "timeoutFactor": {
+          "$ref": "#/properties/timeoutFactor"
+        },
+        "timeoutMs": {
+          "$ref": "#/properties/timeoutMs"
+        },
+        "thresholds": {
+          "$ref": "#/properties/thresholds"
+        },
+        "hitLimitFactor": {
+          "$ref": "#/properties/hitLimitFactor"
+        },
+        "loopDetection": {
+          "$ref": "#/properties/loopDetection"
+        },
+        "maxMutants": {
+          "$ref": "#/properties/maxMutants"
+        },
+        "timeBudget": {
+          "$ref": "#/properties/timeBudget"
+        },
+        "ignoreStatic": {
+          "$ref": "#/properties/ignoreStatic"
+        },
+        "confirmKills": {
+          "$ref": "#/properties/confirmKills"
+        },
+        "confirmRuns": {
+          "$ref": "#/properties/confirmRuns"
+        },
+        "testStages": {
+          "$ref": "#/properties/testStages"
+        },
+        "timings": {
+          "$ref": "#/properties/timings"
+        },
+        "reporters": {
+          "$ref": "#/properties/reporters"
+        },
+        "testFilter": {
+          "$ref": "#/properties/testFilter"
+        },
+        "dashboard": {
+          "$ref": "#/properties/dashboard"
+        },
+        "since": {
+          "$ref": "#/properties/since"
+        },
+        "incremental": {
+          "$ref": "#/properties/incremental"
+        },
+        "incrementalFile": {
+          "$ref": "#/properties/incrementalFile"
+        },
+        "format": {
+          "$ref": "#/properties/format"
+        },
+        "failOnSurvivors": {
+          "$ref": "#/properties/failOnSurvivors"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
 }

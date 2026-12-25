@@ -8,8 +8,9 @@
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <!-- The encoder tests of the TOON specification (@toon-format/spec 4.4.0, MIT). -->
+    <!-- The encoder and decoder tests of the TOON specification (@toon-format/spec 4.4.0, MIT). -->
     <EmbeddedResource Include="ToonFixtures\*.json" LogicalName="ToonFixtures/%(Filename)" />
+    <EmbeddedResource Include="ToonFixtures\decode\*.json" LogicalName="ToonDecodeFixtures/%(Filename)" />
     <!-- Whole reports as they should look (see Approved.cs). -->
     <EmbeddedResource Include="Approved\*.*" LogicalName="Approved/%(Filename)%(Extension)" />
   </ItemGroup>
