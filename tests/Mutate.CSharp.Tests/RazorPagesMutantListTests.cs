@@ -216,6 +216,17 @@ public sealed class RazorPagesMutantListTests
     [InlineData("<p data-id=\"a¦b¦c\" id=\"i\">t", "id=\"i\"|t")]
     [InlineData("<p data-id=¦\"a\" id=\"i\">t", "id=\"i\"|t")]
     [InlineData("<p data-id=¦'a>' id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<p data-id=\"¦b c d¦\" id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<!-- a¦--> c", "c")]
+    [InlineData("<script/>a < b</script>c", "c")]
+    [InlineData("<script/x>a < b</script>c", "c")]
+    [InlineData("<script>x</scrip>y z</script>b", "b")]
+    [InlineData("a <¦b", "a <|b")]
+    [InlineData("<p id=x¦ b=1>t", "id=x|b=1|t")]
+    [InlineData("<b x></b><!DOCTYPE html>y", "x|y")]
+    [InlineData("<!DOCTYPE¦ html>y", "html|y")]
+    [InlineData("a a b a", "a a b a")]
+    [InlineData("  a  <b>  c", "a|c")]
     public void Text_and_plain_attributes_are_found(string pieces, string expected)
     {
         var state = new HtmlState();

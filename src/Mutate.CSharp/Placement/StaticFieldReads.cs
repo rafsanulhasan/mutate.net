@@ -51,7 +51,8 @@ internal static class StaticFieldReads
         }
 
         var reads = new List<ExpressionSyntax>();
-        foreach (SyntaxReference part in OutermostType(type).DeclaringSyntaxReferences)
+        // A private field can be read only by its own type.
+        foreach (SyntaxReference part in type.DeclaringSyntaxReferences)
         {
             if (!canPlace(part.SyntaxTree))
             {
@@ -66,13 +67,7 @@ internal static class StaticFieldReads
                     continue;
                 }
 
-                SymbolInfo symbol = model.GetSymbolInfo(name, cancellationToken);
-                if (symbol.Symbol is null && symbol.CandidateSymbols.IsEmpty)
-                {
-                    continue;
-                }
-
-                if (!SymbolEqualityComparer.Default.Equals(symbol.Symbol?.OriginalDefinition, field.OriginalDefinition))
+                if (!SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(name, cancellationToken).Symbol?.OriginalDefinition, field.OriginalDefinition))
                 {
                     continue;
                 }
@@ -91,16 +86,6 @@ internal static class StaticFieldReads
         return reads;
     }
 
-    private static INamedTypeSymbol OutermostType(INamedTypeSymbol type)
-    {
-        while (type.ContainingType is { } outer)
-        {
-            type = outer;
-        }
-
-        return type;
-    }
-
     private static bool CanRecord(ExpressionSyntax read, SemanticModel model, CancellationToken cancellationToken) =>
         !PlacementGuards.IsInConstantContext(read)
         && !PlacementGuards.IsInExpressionTree(read, model, cancellationToken)
@@ -116,7 +101,7 @@ internal static class StaticFieldReads
     {
         foreach (SyntaxNode node in initializer.DescendantNodesAndSelf(n => n is not AnonymousFunctionExpressionSyntax))
         {
-            if (node is AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax } or AwaitExpressionSyntax or QueryExpressionSyntax
+            if (node is AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax } or QueryExpressionSyntax
                 || node.IsKind(SyntaxKind.PreIncrementExpression) || node.IsKind(SyntaxKind.PreDecrementExpression)
                 || node.IsKind(SyntaxKind.PostIncrementExpression) || node.IsKind(SyntaxKind.PostDecrementExpression))
             {
@@ -139,7 +124,7 @@ internal static class StaticFieldReads
 
     private static bool IsOfSystem(ISymbol symbol)
     {
-        if (symbol is IMethodSymbol { MethodKind: MethodKind.BuiltinOperator })
+        if (symbol is IMethodSymbol { MethodKind: MethodKind.BuiltinOperator or MethodKind.AnonymousFunction })
         {
             return true;
         }

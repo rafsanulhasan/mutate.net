@@ -38,11 +38,7 @@ internal sealed class LazyStaticState
     private readonly CancellationToken _cancellationToken;
     private readonly List<Fill> _fills = [];
 
-    private LazyStaticState(SemanticModel model, CancellationToken cancellationToken)
-    {
-        _model = model;
-        _cancellationToken = cancellationToken;
-    }
+    private LazyStaticState(SemanticModel model, CancellationToken cancellationToken) => (_model, _cancellationToken) = (model, cancellationToken);
 
     /// <summary>Looks through one file.</summary>
     public static LazyStaticState Find(SemanticModel model, CancellationToken cancellationToken)
@@ -103,14 +99,16 @@ internal sealed class LazyStaticState
         if (asking.Any(n => Filled(n) is not null))
         {
             Add(whole, [condition.Span]);
-            return;
         }
-
-        if (filling.Length == 0)
+        else if (filling.Length > 0)
         {
-            return;
+            AddWhenRead(whole, condition, filling);
         }
+    }
 
+    /// <summary>Adds the decision when its condition reads state that <paramref name="filling"/> fills.</summary>
+    private void AddWhenRead(SyntaxNode whole, ExpressionSyntax condition, SyntaxNode[] filling)
+    {
         var deciding = new List<TextSpan> { condition.Span };
         var read = new HashSet<ISymbol>(SymbolEqualityComparer.Default);
         foreach (IdentifierNameSyntax name in condition.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>())
@@ -132,7 +130,7 @@ internal sealed class LazyStaticState
             }
         }
 
-        if (read.Count > 0 && filling.Any(n => Filled(n) is { } filled && read.Contains(filled)))
+        if (filling.Any(n => Filled(n) is { } filled && read.Contains(filled)))
         {
             Add(whole, deciding);
         }
@@ -144,7 +142,7 @@ internal sealed class LazyStaticState
         TextSpan? body = function switch
         {
             AnonymousFunctionExpressionSyntax anonymous => anonymous.Body.Span,
-            LocalFunctionStatementSyntax local => (local.Body ?? (SyntaxNode?)local.ExpressionBody)?.Span,
+            LocalFunctionStatementSyntax local => local.Span,
             _ => null,
         };
         _fills.Add(new Fill(whole.Span, [.. deciding], body));

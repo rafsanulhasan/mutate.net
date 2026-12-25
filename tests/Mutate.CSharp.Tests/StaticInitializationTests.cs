@@ -141,6 +141,28 @@ public sealed class StaticInitializationTests
     [InlineData("if (s_cache.TryGetValue(a, out var v) || b > 3) { return v; }", "b > 3", false)]
     [InlineData("if (b > 3) { s_cache[a] = Load(); }", "b > 3", false)]
     [InlineData("if (b > 3) { return Load(); } if (!s_cache.ContainsKey(a)) { s_cache[a] = Load(); }", "b > 3", false)]
+    // A switch that fills, and an else.
+    [InlineData("var x = (b > 3 ? null : s_t) switch { null => s_t = Load(), var t => t };", "b > 3", true)]
+    [InlineData("if (s_cache.ContainsKey(a) && b > 3) { a = a + 1; } else { s_cache[a] = Load(); }", "b > 3", true)]
+    [InlineData("if (s_cache.ContainsKey(a) || b > 3) { a = a + 1; } s_cache[a] = Load();", "b > 3", false)]
+    // In a lambda or local function: changes in it, not around it.
+    [InlineData("System.Action f = () => { if (b > 1) { if (!s_cache.ContainsKey(a)) { s_cache[a] = Load(); } } }; f();", "{ if (!s_cache.ContainsKey(a)) { s_cache[a] = Load(); } }", true)]
+    [InlineData("if (b > 1) { System.Action f = () => { s_t ??= Load(); }; f(); }", "{ System.Action f = () => { s_t ??= Load(); }; f(); }", false)]
+    [InlineData("if (b > 1) { void F() { s_t ??= Load(); } F(); }", "{ void F() { s_t ??= Load(); } F(); }", false)]
+    [InlineData("if (b > 1) { void F() => s_t ??= Load(); F(); }", "{ void F() => s_t ??= Load(); F(); }", false)]
+    [InlineData("System.Action f = () => { if (b > 1) { System.Action g = () => { s_t ??= Load(); }; g(); } }; f();", "{ System.Action g = () => { s_t ??= Load(); }; g(); }", false)]
+    // A value read before, of the shared state or not.
+    [InlineData("bool more = b > 3; if (more || !s_cache.ContainsKey(a)) { s_cache[a] = Load(); }", "b > 3", false)]
+    [InlineData("s_cache.TryGetValue(b > 3 ? a : 1, out var v); if (v == null) { s_cache[a] = Load(); }", "b > 3", true)]
+    [InlineData("bool same = Equals(s_cache.TryGetValue(a, out var v), b > 3); if (v == null) { s_cache[a] = Load(); }", "b > 3", false)]
+    // Calls that ask, that fill something else, or that only have the name.
+    [InlineData("s_cache.ContainsKey(a + 5);", "a + 5", false)]
+    [InlineData("s_weak.Add(b > 3 ? this : new C(), \"x\");", "b > 3", false)]
+    [InlineData("s_own.GetValue(a + 5, 1);", "a + 5", false)]
+    [InlineData("s_own.GetValue(a + 5);", "a + 5", false)]
+    [InlineData("string own = null; System.Threading.LazyInitializer.EnsureInitialized(ref own, () => Load() + (b + 5));", "System.Threading.LazyInitializer.EnsureInitialized(ref own, () => Load() + (b + 5));", false)]
+    [InlineData("var own = new ConcurrentDictionary<int, string>(); own.GetOrAdd(s_once, k => Load());", "own.GetOrAdd(s_once, k => Load());", false)]
+    [InlineData("void F(Dictionary<int, string> own) { if (!own.ContainsKey(a) || b > 3) { own[a] = Load(); } } F(new());", "b > 3", false)]
     public void So_does_one_that_keeps_an_entry_from_being_added(string statements, string original, bool fresh)
     {
         CSharpMutationResult result = TestCompiler.Mutate($$"""
@@ -149,9 +171,11 @@ public sealed class StaticInitializationTests
             using System.Runtime.CompilerServices;
 
             public class State { public List<int> Items { get; } = new(); }
+            public class Own { public int GetValue(int key) => key; public int GetValue(int key, int other) => key; }
 
             public class C
             {
+                static readonly Own s_own = new();
                 private static readonly Dictionary<int, string> s_cache = new();
                 private static readonly ConcurrentDictionary<int, string> s_concurrent = new();
                 private static readonly ConditionalWeakTable<C, string> s_weak = new();
@@ -177,6 +201,7 @@ public sealed class StaticInitializationTests
 
     [Theory]
     [InlineData("return n => { if (!cache.TryGetValue(n, out var v) || n > 3) { v = load(n); cache[n] = v; } return v; };", true)]
+    [InlineData("var x = 1; return n => { var own = new Dictionary<int, string>(); if (!own.TryGetValue(n, out var v) || n > 3) { v = load(n); own[n] = v; } return v; };", false)]
     [InlineData("int n = 1; if (!cache.TryGetValue(n, out var v) || n > 3) { v = load(n); cache[n] = v; } return load;", false)]
     public void So_does_one_in_a_function_that_keeps_its_results(string statements, bool fresh)
     {
@@ -202,6 +227,107 @@ public sealed class StaticInitializationTests
         Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == original)];
         Assert.NotEmpty(mutants);
         Assert.All(mutants, m => Assert.Equal((fresh, false), (m.NeedsFreshHost, m.Static)));
+    }
+
+    /// <summary>Every method that adds to a collection, asked for by name: the collection is any that has it.</summary>
+    [Theory]
+    [InlineData("Add", true)]
+    [InlineData("TryAdd", true)]
+    [InlineData("AddRange", true)]
+    [InlineData("AddOrUpdate", true)]
+    [InlineData("AddFirst", true)]
+    [InlineData("AddLast", true)]
+    [InlineData("Insert", true)]
+    [InlineData("Push", true)]
+    [InlineData("Enqueue", true)]
+    [InlineData("Set", true)]
+    [InlineData("UnionWith", true)]
+    [InlineData("GetOrAdd", true)]
+    [InlineData("GetOrCreate", true)]
+    [InlineData("GetOrCreateAsync", true)]
+    [InlineData("GetOrCreateValue", true)]
+    [InlineData("EnsureInitialized", true)]
+    [InlineData("Remove", false)]
+    public void Every_method_that_adds_an_entry_counts(string method, bool fresh)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(
+            $"public class Cache {{ public bool Has(int key) => key == 1; public void {method}(int key) {{ }} }} "
+            + $"public static class C {{ static readonly Cache s_cache = new(); public static void M(int a, int b) {{ if (!s_cache.Has(a) || b > 3) {{ s_cache.{method}(a); }} }} }}");
+
+        result.Mutants.Where(m => m.OriginalText == "b > 3").Select(m => m.NeedsFreshHost).Distinct().ShouldBe([fresh]);
+    }
+
+    /// <summary>What an initializer may do so that only the tests that read its field have to run: make a value, with the methods of .NET.</summary>
+    [Theory]
+    [InlineData("int s_f = 1 + 2;", true)]
+    [InlineData("List<int> s_f = new List<int>(1 + 2);", true)]
+    [InlineData("List<int> s_f = new List<int> { Capacity = 1 + 2 };", true)]
+    [InlineData("object s_f = Tuple.Create(1 + 2, (Func<int>)(() => Count()));", true)]
+    [InlineData("int s_f = (int)(Color.A | Color.B) + (1 + 2);", true)]
+    [InlineData("int[] s_f = { 1 + 2, Count() };", false)]
+    [InlineData("int s_f = 1 + 2 + Property;", false)]
+    [InlineData("int s_f = 1 + 2 + System.Own.Get();", false)]
+    [InlineData("object s_f = new Microsoft.Win32.SafeHandles.SafeFileHandle((IntPtr)(1 + 2), false);", false)]
+    [InlineData("int s_f = s_n = 1 + 2;", false)]
+    [InlineData("int s_f = ++s_n + (1 + 2);", false)]
+    [InlineData("int s_f = --s_n + (1 + 2);", false)]
+    [InlineData("int s_f = s_n++ + (1 + 2);", false)]
+    [InlineData("int s_f = s_n-- + (1 + 2);", false)]
+    [InlineData("object s_f = from x in new[] { 1 + 2 } select x;", false)]
+    // A read of these cannot go through a call.
+    [InlineData("dynamic s_f = 1 + 2;", false)]
+    [InlineData("int* s_f = (int*)(1 + 2);", false)]
+    [InlineData("delegate*<void> s_f = (delegate*<void>)(1 + 2);", false)]
+    public void An_initializer_that_only_makes_a_value_is_covered_by_the_reads_of_its_field(string field, bool covered) =>
+        CoveredByReads(field, "").ShouldBe(covered);
+
+    [Theory]
+    [InlineData("fixed (int* p = s_f) { }", false)]
+    [InlineData("fixed (int* p = new int[1]) { Use(s_f); }", true)]
+    public void A_field_whose_memory_is_pinned_is_not_read_by_a_call(string statement, bool covered) =>
+        CoveredByReads("int[] s_f = new int[1 + 2];", statement).ShouldBe(covered);
+
+    private static bool CoveredByReads(string field, string statement)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(TestCompiler.Compile(
+            $$"""
+            using System;
+            using System.Collections.Generic;
+            using System.Linq;
+            namespace System { public static class Own { public static int Get() => 1; } }
+            public enum Color { A, B }
+            public static unsafe class C
+            {
+                private static int s_n;
+                private static readonly {{field}}
+                private static int Property => 1;
+                private static int Count() => 1;
+                private static void Use(int[] array) { }
+                public static void M() { {{statement}} var x = s_f; }
+            }
+            """, allowUnsafe: true), new CSharpMutationOptions());
+        Assert.Empty(result.UnresolvedErrors);
+        return result.Mutants.Where(m => m.OriginalText == "1 + 2").Select(m => m.CoveredByReads).Distinct().ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public void Reads_are_found_in_every_part_of_the_type_and_told_from_other_names()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(
+            TestCompiler.Compile(
+            [
+                ("public static partial class C { private static readonly int s_f = 1 + 2; public static int Local() { int s_f = 3; return s_f; } }", "A.cs"),
+                ("public static partial class C { public static int Read() => s_f; }", "B.cs"),
+            ]),
+            new CSharpMutationOptions());
+        Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == "1 + 2")];
+        string placed = string.Join('\n', result.Compilation.SyntaxTrees.Select(t => t.ToString()));
+
+        Assert.Multiple(
+            () => mutants.ShouldNotBeEmpty(),
+            () => mutants.ShouldAllBe(m => m.CoveredByReads),
+            () => placed.ShouldContain("return s_f;"),
+            () => placed.ShouldNotContain("Read() => s_f;"));
     }
 
     [Fact]

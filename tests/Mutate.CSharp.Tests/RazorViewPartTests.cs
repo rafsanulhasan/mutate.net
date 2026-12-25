@@ -72,6 +72,9 @@ public sealed class RazorViewPartTests
     [InlineData("a x x", "void None() { WriteLiteral(\"x\"); } void A() { Write([[a]]); WriteLiteral(\"x\"); }", "Text: x@4 leaves \"\"; Output: a@0; Text: x@2 leaves \"\"")]
     // Each starts in text.
     [InlineData("<p a= x", "async Task ExecuteAsync() { WriteLiteral(\"<p a=\"); } void A() { WriteLiteral(\"x\"); }", "Text: x@6 leaves \"\"")]
+    [InlineData("<p a=\"x", "async Task ExecuteAsync() { WriteLiteral(\"<p a=\\\"\"); } void A() { WriteLiteral(\"x\"); }", "Text: x@6 leaves \"\"")]
+    [InlineData("<!-- x", "async Task ExecuteAsync() { WriteLiteral(\"<!--\"); } void A() { WriteLiteral(\"x\"); }", "Text: x@5 leaves \"\"")]
+    [InlineData("<script>x", "async Task ExecuteAsync() { WriteLiteral(\"<script>\"); } void A() { WriteLiteral(\"x\"); }", "Text: x@8 leaves \"\"")]
     public void Methods_are_read_in_the_order_of_the_file(string page, string members, string expected) => Members(page, members).ShouldBe(expected);
 
     [Theory]
