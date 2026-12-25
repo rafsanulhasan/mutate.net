@@ -1,3 +1,5 @@
+using Shouldly;
+
 namespace MutateNet.CSharp.Tests;
 
 /// <summary>The exact code of sources with every mutant placed: Is, Discard and Slow are the calls into the runtime switch.</summary>
@@ -190,4 +192,31 @@ public sealed class PlacedCodeTests
             }}}
         }
         """);
+
+    /// <summary>A compile error is blamed on the mutants that the nearest site names.</summary>
+    [Fact]
+    public void Every_kind_of_site_names_its_mutants()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        CSharpMutationResult result = TestCompiler.Mutate(
+            """
+            public static class C
+            {
+                public static int M(string s, int a)
+                {
+                    if (int.TryParse(s, out int n) && a > 2)
+                    {
+                        a += n;
+                    }
+
+                    return a - 1;
+                }
+            }
+            """);
+
+        IEnumerable<int> named = result.Compilation.SyntaxTrees.SelectMany(t => t.GetRoot(token).GetAnnotatedNodes(Placement.MutantPlacer.SiteAnnotationKind))
+            .SelectMany(n => n.GetAnnotations(Placement.MutantPlacer.SiteAnnotationKind)).SelectMany(a => Placement.MutantPlacer.ParseIds(a.Data!));
+
+        named.Order().ShouldBe(result.Mutants.Select(m => m.Id));
+    }
 }

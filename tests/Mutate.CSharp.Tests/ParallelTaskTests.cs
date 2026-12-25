@@ -1,3 +1,4 @@
+using Shouldly;
 using MutateNet.Core;
 
 namespace MutateNet.CSharp.Tests;
@@ -221,6 +222,7 @@ public sealed class ParallelTaskTests
                 Parallel.ForEach(p, i => { });
                 Parallel.ForEach<KeyValuePair<string, int>>(d, i => { });
                 Parallel.ForEach(source: a, body: i => { });
+                Parallel.ForEach(a, body: i => { });
                 await Parallel.ForEachAsync(a, new ParallelOptions { MaxDegreeOfParallelism = 4 }, (i, token) => default);
                 await Parallel.ForEachAsync(a, t, (i, token) => default);
                 return Parallel.ForEach(a, i => { }).IsCompleted;
@@ -248,4 +250,22 @@ public sealed class ParallelTaskTests
         parallel.first-item-only: Parallel.ForEach(a, i => { }) => Parallel.ForEach(a.Take(1), i => { })
         parallel.one-at-a-time: Parallel.ForEach(a, i => { }) => Parallel.ForEach(a, new ParallelOptions { MaxDegreeOfParallelism = 1 }, i => { })
         """);
+
+    [Fact]
+    public void A_loop_over_an_asynchronous_sequence()
+    {
+        const string source = """
+            using System.Collections.Generic;
+            using System.Threading.Tasks;
+            public static class C { public static Task M(IAsyncEnumerable<int> n) => Parallel.ForEachAsync(n, (i, token) => default); }
+            """;
+
+        CSharpMutationResult result = TestCompiler.Mutate(
+            TestCompiler.Compile(source, preprocessorSymbols: ["NETCOREAPP", "NET6_0_OR_GREATER"]), new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = ["parallel.*"] } });
+
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => result.Mutants.Select(m => (m.MutatorId, m.Status)).ShouldBe(
+                [("parallel.first-item-only", MutantStatus.Pending), ("parallel.one-at-a-time", MutantStatus.Pending), ("parallel.ignore-failures", MutantStatus.Pending)]));
+    }
 }

@@ -135,6 +135,7 @@ public sealed class InputsCacheTests : IDisposable
         Assert.Equal(("", ""), (inputs.ProjectName, inputs.AssemblyName));
         Assert.Empty(inputs.PreprocessorSymbols);
         Assert.Empty(inputs.GeneratorTypes);
+        Assert.Empty(inputs.TargetFrameworks);
     }
 
     [Fact]

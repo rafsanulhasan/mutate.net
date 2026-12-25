@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.MSBuild;
@@ -90,35 +91,27 @@ public static class ProjectLoader
     {
         using MSBuildWorkspace? owned = session is null ? CreateWorkspace(properties) : null;
         MSBuildWorkspace workspace = owned ?? session!.Workspace(properties);
-        var warnings = new List<string>();
-        using var _ = workspace.RegisterWorkspaceFailedHandler(e =>
-        {
-            lock (warnings)
-            {
-                warnings.Add($"{e.Diagnostic.Kind}: {e.Diagnostic.Message}");
-            }
-        });
+        var warnings = new ConcurrentQueue<string>();
+        using var _ = workspace.RegisterWorkspaceFailedHandler(e => warnings.Enqueue($"{e.Diagnostic.Kind}: {e.Diagnostic.Message}"));
 
         // A project an earlier load brought in as a reference is in the workspace already.
-        Project project = workspace.CurrentSolution.Projects.FirstOrDefault(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))
-            ?? await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        Project[] builds = BuildsOf(workspace.CurrentSolution, fullPath);
+        if (builds.Length == 0)
+        {
+            await workspace.OpenProjectAsync(fullPath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            builds = BuildsOf(workspace.CurrentSolution, fullPath);
+        }
 
-        // With several target frameworks the workspace holds the project once for each, named "Shop(net11.0)", and gives the first.
-        Project[] builds = [.. project.Solution.Projects.Where(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))];
         string[] frameworks = [.. builds.Select(FrameworkOf).OfType<string>()];
-        string? framework = null;
-        if (builds.Length > 1 && frameworks.Length == builds.Length)
-        {
-            framework = selection.Pick(project.AssemblyName, frameworks);
-            project = builds[Array.IndexOf(frameworks, framework)];
-        }
-        else
-        {
-            frameworks = [];
-        }
+        string? framework = frameworks.Length > 0 ? selection.Pick(builds[0].AssemblyName, frameworks) : null;
+        Project project = builds[Array.FindIndex(builds, p => FrameworkOf(p) == framework)];
 
         return await CompileAsync(project, fullPath, fingerprint, sourceSet, frameworks, framework, warnings, cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>With several target frameworks the workspace holds the project once for each, named "Shop(net11.0)".</summary>
+    private static Project[] BuildsOf(Solution solution, string fullPath) =>
+        [.. solution.Projects.Where(p => string.Equals(p.FilePath, fullPath, StringComparison.OrdinalIgnoreCase))];
 
     /// <summary>The project's name without the target framework that the workspace adds.</summary>
     internal static string NameOf(Project project) =>
@@ -129,7 +122,7 @@ public static class ProjectLoader
             ? project.Name[(open + 1)..^1]
             : null;
 
-    private static async Task<LoadedProject> CompileAsync(Project project, string fullPath, string fingerprint, string sourceSet, string[] frameworks, string? framework, List<string> warnings, CancellationToken cancellationToken)
+    private static async Task<LoadedProject> CompileAsync(Project project, string fullPath, string fingerprint, string sourceSet, string[] frameworks, string? framework, ConcurrentQueue<string> warnings, CancellationToken cancellationToken)
     {
         if (project.Language != LanguageNames.CSharp)
         {
@@ -144,33 +137,21 @@ public static class ProjectLoader
             inputs.TargetFramework = framework;
             await InputsCache.WriteAsync(fullPath, inputs, cancellationToken).ConfigureAwait(false);
         }
-        catch (IOException exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            warnings.Add($"Could not save the project inputs cache: {exception.Message}");
-        }
-        catch (UnauthorizedAccessException exception)
-        {
-            warnings.Add($"Could not save the project inputs cache: {exception.Message}");
+            warnings.Enqueue($"Could not save the project inputs cache: {exception.Message}");
         }
 
-        var generatorOutput = new HashSet<string>(StringComparer.Ordinal);
-        foreach (SourceGeneratedDocument generated in await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false))
-        {
-            if (generated.FilePath is { } path)
-            {
-                generatorOutput.Add(path);
-            }
-        }
-
+        IEnumerable<SourceGeneratedDocument> generated = await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false);
         return new LoadedProject(
             NameOf(project),
             fullPath,
             project.AssemblyName,
             project.OutputFilePath,
             compilation,
-            warnings)
+            [.. warnings])
         {
-            GeneratorOutput = generatorOutput,
+            GeneratorOutput = generated.Select(d => d.FilePath).OfType<string>().ToHashSet(StringComparer.Ordinal),
             TargetFramework = framework,
             TargetFrameworks = frameworks,
         };

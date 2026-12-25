@@ -43,10 +43,16 @@ public sealed class ProjectLoaderTests : IDisposable
             #endif
             }
             """);
-        using Process build = Process.Start(new ProcessStartInfo("dotnet", ["build", App]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
-        string output = build.StandardOutput.ReadToEnd() + build.StandardError.ReadToEnd();
-        build.WaitForExit();
-        Assert.True(build.ExitCode == 0, output);
+        Dotnet("restore");
+    }
+
+    /// <summary>Saved inputs count only while the assemblies of the referenced projects are there: those tests build.</summary>
+    private void Dotnet(string verb)
+    {
+        using Process dotnet = Process.Start(new ProcessStartInfo("dotnet", [verb, App]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+        string output = dotnet.StandardOutput.ReadToEnd() + dotnet.StandardError.ReadToEnd();
+        dotnet.WaitForExit();
+        Assert.True(dotnet.ExitCode == 0, output);
     }
 
     private void Write(string path, string text)
@@ -71,11 +77,12 @@ public sealed class ProjectLoaderTests : IDisposable
     [Fact]
     public async Task Projects_load_with_their_properties_and_generated_code_and_a_session_shares_its_workspace()
     {
+        Dotnet("build");
         var properties = new Dictionary<string, string> { ["Extra"] = "FOO", ["runanalyzers"] = "maybe" };
         var session = new ProjectLoadSession();
-        LoadedProject app = await ProjectLoader.LoadAsync(App, properties, useCache: true, session, Token);
+        LoadedProject app = await new CallersContext().CheckAsync(() => ProjectLoader.LoadAsync(App, properties, useCache: true, session, Token));
         Microsoft.CodeAnalysis.MSBuild.MSBuildWorkspace workspace = session.Workspace(properties);
-        LoadedProject library = await ProjectLoader.LoadAsync(Library, properties, useCache: true, session, Token);
+        LoadedProject library = await new CallersContext().CheckAsync(() => ProjectLoader.LoadAsync(Library, properties, useCache: true, session, Token));
 
         Assert.Equal(("App", App, "App.Built", false), (app.Name, app.ProjectPath, app.AssemblyName, app.FromCache));
         Assert.EndsWith("App.Built.dll", app.OutputPath, StringComparison.Ordinal);
@@ -152,6 +159,11 @@ public sealed class ProjectLoaderTests : IDisposable
         Assert.Contains("NET10_0", Symbols(ten));
         Assert.Contains("BROWSER", Symbols(browser));
 
+        var module = new CSharpLanguageModule();
+        MutationBuildResult built = await module.BuildAsync(new MutationBuildRequest(Library, Path.Combine(_root, "out"), MutationFilter.All) { Frameworks = new FrameworkSelection { Preferred = "net10.0" } }, Token);
+        built.TargetFramework.ShouldBe("net10.0");
+        built.OtherTargetFrameworks.ShouldBe(["net11.0", "net11.0-browser"]);
+
         ProjectLoader.InvalidateCache(Library);
         Assert.False((await LoadAsync("net10.0")).FromCache);
     }
@@ -172,6 +184,7 @@ public sealed class ProjectLoaderTests : IDisposable
     [Fact]
     public async Task Errors_with_saved_inputs_are_checked_with_a_full_load()
     {
+        Dotnet("build");
         var request = new MutationBuildRequest(App, Path.Combine(_root, "out"), MutationFilter.All);
         var module = new CSharpLanguageModule();
         MutationBuildResult first = await module.BuildAsync(request, Token);
@@ -182,7 +195,7 @@ public sealed class ProjectLoaderTests : IDisposable
         Assert.Equal("load (cache)", second.Timings!.Phases[0].Key);
 
         File.AppendAllText(Path.Combine(_root, "App", "A.cs"), "class Broken { int X() => \"\"; }");
-        MutationBuildResult result = await module.BuildAsync(request, Token);
+        MutationBuildResult result = await new CallersContext().CheckAsync(() => module.BuildAsync(request, Token));
 
         Assert.False(result.LoadedFromCache);
         Assert.Null(result.ArtifactPath);
