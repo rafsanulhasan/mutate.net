@@ -617,7 +617,7 @@ public sealed class JavaBuildTests : IDisposable
     [InlineData("build/generated/ksp/main")]
     public void Annotation_processors_write_to_the_folders_of_their_build_tool(string folder)
     {
-        string path = Path.Combine(_root, "module", folder);
+        string path = Path.GetFullPath(folder, Path.Combine(_root, "module"));
         Directory.CreateDirectory(path);
 
         JavaBytecode.GeneratedSources(Path.Combine(_root, "module")).ShouldBe([path]);

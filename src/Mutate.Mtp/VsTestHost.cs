@@ -150,7 +150,9 @@ public sealed class VsTestHost : TestHost
                 limit.CancelAfter(connectionTimeout);
                 Task<TcpClient> accept = listener.AcceptTcpClientAsync(limit.Token).AsTask();
                 Task exited = process.WaitForExitAsync(limit.Token);
-                if (await Task.WhenAny(accept, exited) == exited && exited.IsCompletedSuccessfully)
+                // On Windows, a connection made just before the end can take a moment to show.
+                if (await Task.WhenAny(accept, exited) == exited && exited.IsCompletedSuccessfully
+                    && await Task.WhenAny(accept, Task.Delay(500, limit.Token)) != accept)
                 {
                     throw new HostFailedException($"testhost exited with code {process.ExitCode} before connecting back. {string.Join(Environment.NewLine, errors)}");
                 }
