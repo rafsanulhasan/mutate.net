@@ -5,7 +5,7 @@
 use yaxpeax_arch::{Decoder, U8Reader};
 use yaxpeax_arm::armv8::a64::InstDecoder;
 
-use crate::insn::{Class, Compared, Insn, Order, Raw, Use};
+use crate::insn::{Class, Compared, Flow, Insn, Order, Raw, Use};
 
 const NOP: u32 = 0xD503_201F;
 /// The register number of the zero register, and in some places of the stack pointer.
@@ -149,6 +149,7 @@ pub fn decode(address: u64, bytes: &[u8]) -> Vec<Insn> {
                 tests_bool: op(word) == Op::TestAndBranch && tested_bit(word) == 0
                     || op(word) == Op::LogicalImmediate && bits(word, 29, 2) == 3 && rd(word) == ZERO && immediate == Some(1),
                 inverts: op(word) == Op::LogicalImmediate && bits(word, 29, 2) == 2 && immediate == Some(1),
+                flow: flow(word, address),
             }
         })
         .collect()
@@ -538,6 +539,20 @@ pub fn compared(word: u32) -> Compared {
     }
 }
 
+fn flow(word: u32, address: u64) -> Flow {
+    // Distances count instructions and have a sign.
+    let to = |from: u32, count: u32| {
+        let distance = (bits(word, from, count) << (32 - count)) as i32 >> (32 - count);
+        Flow::Condition(address.wrapping_add_signed(distance as i64 * 4))
+    };
+    match op(word) {
+        Op::Branch | Op::CompareAndBranch => to(5, 19),
+        Op::TestAndBranch => to(5, 14),
+        Op::Call | Op::OtherBranch => Flow::Other,
+        _ => Flow::Next,
+    }
+}
+
 /// The instruction before that set the flags.
 fn compares(words: &[u32], i: usize) -> Option<usize> {
     for before in (0..i).rev().take(8) {
@@ -730,6 +745,15 @@ mod tests {
         assert_eq!(becomes(0x5400004B, reverse_float_order), "b.lt 0x1008 -> b.pl 0x1008");
         assert_eq!(becomes(0x54000088, reverse_float_order), "b.hi 0x1010 -> b.le 0x1010");
         assert_eq!(becomes(0x7A43B800, negate_condition), "ccmp w0, #0x3, #0x0, lt -> ccmp w0, #0x3, #0x0, ge");
+    }
+
+    #[test]
+    fn branches_know_where_they_go() {
+        assert_eq!(one(0x5400004B).flow, Flow::Condition(0x1008));
+        assert_eq!(one(0x54FFFFEB).flow, Flow::Condition(0x0FFC));
+        assert_eq!(one(0x36F80040).flow, Flow::Condition(0x1008));
+        assert_eq!(one(0xD65F03C0).flow, Flow::Other);
+        assert_eq!(one(0x0B020020).flow, Flow::Next);
     }
 
     #[test]

@@ -34,6 +34,15 @@ pub struct DebugInfo {
 }
 
 impl DebugInfo {
+    /// Adds what another place says about the same program.
+    pub fn extend(&mut self, other: DebugInfo) {
+        let files = self.files.len() as u32;
+        self.files.extend(other.files);
+        self.rows.extend(other.rows.into_iter().map(|r| Row { file: r.file + files, ..r }));
+        self.rows.sort_by_key(|r| (r.start, r.end));
+        self.subprograms.extend(other.subprograms);
+    }
+
     /// Reads the debug sections that `section` gives by name. The linker leaves the lines of functions it dropped, at
     /// addresses that hold no code: `is_code` tells them apart.
     pub fn read<'a>(section: impl Fn(&str) -> Cow<'a, [u8]>, is_code: &dyn Fn(u64) -> bool) -> Result<Self> {
@@ -127,7 +136,9 @@ impl DebugInfo {
                 continue;
             }
 
-            let Some(AttributeValue::Addr(start)) = entry.attr_value(gimli::DW_AT_low_pc) else { continue };
+            // clang lists the addresses in a table of their own.
+            let low = entry.attr_value(gimli::DW_AT_low_pc).map(|value| dwarf.attr_address(unit, value)).transpose()?.flatten();
+            let Some(start) = low else { continue };
             if !is_code(start) {
                 continue;
             }

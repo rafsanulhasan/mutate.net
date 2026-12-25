@@ -35,7 +35,7 @@ public static partial class CompiledFiles
     }
 
     /// <summary>A file's name without the hash cargo adds, so that it stays the same from build to build.</summary>
-    internal static string DisplayName(string path) => CargoHash().Replace(Path.GetExtension(path) == ".wasm" ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path), "");
+    internal static string DisplayName(string path) => CargoHash().Replace(Path.GetExtension(path).ToLowerInvariant() is ".wasm" or ".exe" ? Path.GetFileNameWithoutExtension(path) : Path.GetFileName(path), "");
 
     [GeneratedRegex("-[0-9a-f]{16}$")]
     private static partial Regex CargoHash();

@@ -85,6 +85,17 @@ pub struct Insn {
     pub tests_bool: bool,
     /// It is `!x` on a bool.
     pub inverts: bool,
+    pub flow: Flow,
+}
+
+/// Where the program goes on after an instruction.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Flow {
+    Next,
+    /// At an address when a condition holds, and otherwise at the next instruction.
+    Condition(u64),
+    /// Somewhere else, or there after a call.
+    Other,
 }
 
 /// What a condition says about the values that were compared.

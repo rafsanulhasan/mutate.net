@@ -23,7 +23,7 @@
       }
     },
     "native": {
-      "description": "Programs in machine code (Linux on x64 or Arm64) to mutate instead of the project's sources, relative to the config file. A glob (target/debug/**/shop-*) takes the newest build of each program.",
+      "description": "Programs in machine code (Linux on x64 or Arm64, Windows on x64) to mutate instead of the project's sources, relative to the config file. A glob (target/debug/**/shop-*) takes the newest build of each program.",
       "type": "array",
       "items": {
         "type": "string"

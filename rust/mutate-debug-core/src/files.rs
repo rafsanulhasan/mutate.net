@@ -53,7 +53,7 @@ impl Files {
         };
         Ok(Self {
             root: root.to_path_buf(),
-            canonical: root.canonicalize().unwrap_or_else(|_| root.to_path_buf()),
+            canonical: canonical(root).unwrap_or_else(|| root.to_path_buf()),
             include: set(&include)?,
             exclude: set(&exclude)?,
         })
@@ -62,14 +62,32 @@ impl Files {
     /// The path of a file in the project, relative to its root, with forward slashes; None for one outside it or left out.
     /// A relative path (a build with -ffile-prefix-map) starts from the root.
     pub fn relative(&self, path: &Path) -> Option<String> {
-        let relative = path
-            .strip_prefix(&self.root)
-            .or_else(|_| path.strip_prefix(&self.canonical))
-            .ok()
-            .or_else(|| (!path.has_root() && !path.starts_with("..")).then_some(path))?;
+        let relative = strip(path, &self.root)
+            .or_else(|| strip(path, &self.canonical))
+            .or_else(|| (!path.has_root() && !path.starts_with("..")).then(|| path.to_path_buf()))?;
+        // Compilers for Windows write names in small letters, or as they were typed in a command.
+        let relative = if cfg!(windows) {
+            canonical(&self.root.join(&relative)).and_then(|p| strip(&p, &self.canonical)).unwrap_or(relative)
+        } else {
+            relative
+        };
         let relative = relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
         (self.include.is_match(&relative) && !self.exclude.is_match(&relative)).then_some(relative)
     }
+}
+
+/// The full path of a file as the file system has it, without the `\\\\?\\` that Windows puts in front.
+fn canonical(path: &Path) -> Option<PathBuf> {
+    let path = path.canonicalize().ok()?;
+    Some(path.to_str().and_then(|p| p.strip_prefix(r"\\?\")).filter(|p| !p.starts_with("UNC")).map_or(path.clone(), PathBuf::from))
+}
+
+/// What follows `root` in a path. Windows does not tell capital letters from small ones.
+fn strip(path: &Path, root: &Path) -> Option<PathBuf> {
+    let mut rest = path.components();
+    root.components()
+        .all(|r| rest.next().is_some_and(|c| c == r || (cfg!(windows) && c.as_os_str().eq_ignore_ascii_case(r.as_os_str()))))
+        .then(|| rest.as_path().to_path_buf())
 }
 
 /// The files read so far, by their path in the project.
@@ -129,6 +147,15 @@ mod tests {
         assert_eq!(files.relative(Path::new("src/a.rs")).as_deref(), Some("src/a.rs"));
         for other in ["/q/src/a.rs", "../src/a.rs", "/p/tests/a.rs", "/p/a_test.go", "/p/src/gen/a.rs", "/p/target/a.rs", "/p/src/a.S"] {
             assert_eq!(files.relative(Path::new(other)), None, "{other}");
+        }
+    }
+    #[cfg(windows)]
+    #[test]
+    fn a_path_in_other_letters_is_the_same_file() {
+        let files = Files::new(Path::new(env!("CARGO_MANIFEST_DIR")), &[]).unwrap();
+        let root = files.root.to_string_lossy().to_lowercase();
+        for path in [format!(r"{root}\SRC\files.rs"), format!("{root}/src/FILES.rs").replace('\\', "/")] {
+            assert_eq!(files.relative(Path::new(&path)).as_deref(), Some("src/files.rs"), "{path}");
         }
     }
 }

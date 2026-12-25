@@ -1,6 +1,7 @@
 # Mutating machine code
 
-> Experimental, and for now only on Linux with x64 or Arm64. The Arm64 part ran in an emulated machine, not yet on a real one.
+> Experimental, and for now only on Linux (x64 and Arm64) and Windows (x64). The Arm64 part ran in an emulated machine and the Windows part
+> in [Wine](https://www.winehq.org/), neither yet on a real one.
 
 `--native` mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
 of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied. Each mutant is shown at its line in the
@@ -17,7 +18,7 @@ and Go, mutating the source finds more kinds of mutants: see [what it cannot do]
 ## What a program needs
 
 - **Debug information.** It says which line an instruction comes from. `cargo test` and `go test -c` have it by default; give clang and gcc
-  `-g`, and do not strip the program. Without it the run stops and says so.
+  `-g`, and do not strip the program. Without it the run stops and says so. On Windows see [below](#on-windows).
 - **Its tests**, run in one of these ways:
 
 | Tests | Counted as | How to build |
@@ -42,6 +43,20 @@ A glob takes the newest build of each program, since cargo keeps older ones besi
 
 A program that was built in another folder, for example in a container, needs relative paths in its debug information: add
 `-ffile-prefix-map=$PWD=.` to the compiler's options.
+
+### On Windows
+
+Rust (its `msvc` targets), MSVC and clang-cl write the debug information into a program database, a `.pdb` file. It has to be where the
+linker wrote it, or beside the program. `cargo test --no-run` makes one by default; give `cl` and `clang-cl` `/Zi` and `/Od`, or use CMake's
+`Debug` configuration. gcc and clang of MinGW with `-g`, and Go, write it into the program as on Linux.
+
+```powershell
+$env:CARGO_PROFILE_TEST_OVERFLOW_CHECKS = "false"
+cargo test --no-run
+dotnet mutate --native "target/debug/**/shop-*"
+```
+
+A glob takes `.exe` files only.
 
 ## Build without optimization
 
@@ -69,6 +84,8 @@ Every change has to fit into the bytes of the instruction it replaces:
 - Lines of assembly files (`.s`, `.S`, `.asm`) have no mutants here, only the C, C++, Rust or Go around them.
   Their source can be mutated: see [assembly.md](assembly.md).
 - Calls are removed only when the function returns nothing.
+- Go everywhere, and Rust and MSVC on Windows, say which line an instruction comes from, but not which column. The operators of a line are then
+  told apart by their order. Where that is not certain, they have no mutants.
 - When an operator was compiled to several instructions and one of them cannot change, there is no mutant.
 
 There is no [hit limit](loop-detection.md): counting would need more code in the program. An endless loop ends at the time limit, which takes
@@ -89,5 +106,6 @@ stops there.
 
 ## Security settings
 
-mutate.net starts the program under `ptrace`, as a debugger does. Docker allows that by default since Linux 4.8. Where it is forbidden, the
-run stops with an error. Mutated code can do anything the program could do to your files, so run it where you would run the tests.
+On Linux mutate.net starts the program under `ptrace`, as a debugger does. Docker allows that by default since Linux 4.8. Where it is forbidden, the
+run stops with an error. On Windows it writes into the memory of the programs it starts, and finds out what each test reaches as a debugger;
+neither needs administrator rights, but security software may object. Mutated code can do anything the program could do to your files, so run it where you would run the tests.

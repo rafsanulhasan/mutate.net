@@ -8,10 +8,18 @@ use std::time::Duration;
 use crate::insn::Patch;
 #[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
 pub use crate::process_linux::{check, run};
-#[cfg(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))))]
+#[cfg(not(any(
+    all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")),
+    all(windows, target_arch = "x86_64")
+)))]
 pub use crate::process_unsupported::{check, run};
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub use crate::process_windows::{check, run};
 
-#[cfg_attr(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))), allow(dead_code))]
+#[cfg_attr(
+    not(any(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")), all(windows, target_arch = "x86_64"))),
+    allow(dead_code)
+)]
 pub struct Launch<'a> {
     pub program: &'a Path,
     pub directory: &'a Path,
@@ -24,6 +32,13 @@ pub struct Launch<'a> {
     pub limit_memory: bool,
     pub timeout: Duration,
 }
+
+/// The most of a program's output that is kept.
+#[cfg(any(target_os = "linux", windows))]
+pub const OUTPUT_LIMIT: usize = 1 << 20;
+/// Some mutants allocate without end.
+#[cfg(any(target_os = "linux", windows))]
+pub const MEMORY_LIMIT: u64 = 4 << 30;
 
 pub struct Ended {
     /// None when it was stopped at the time limit.

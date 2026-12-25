@@ -134,5 +134,26 @@ public sealed class CompiledEngineTests : IDisposable
         Assert.Equal([current, dotted], CompiledFiles.Find(CompiledKind.Native, Path.Combine(_root, "target", "**", "shop*")).Order(StringComparer.Ordinal));
         Assert.Equal("shop", CompiledFiles.DisplayName(current));
         Assert.Equal("shop.test", CompiledFiles.DisplayName(dotted));
+        Assert.Equal("shop", CompiledFiles.DisplayName(current + ".exe"));
+    }
+
+    [Theory]
+    [InlineData("shop.exe", "MZ..", true, true)]
+    [InlineData("shop.EXE", "MZ..", true, true)]
+    [InlineData("shop.exe", "x", true, false)]
+    [InlineData("shop.dll", "MZ..", true, false)]
+    [InlineData("shop.pdb", "Microsoft C/C++ MSF 7.00", true, false)]
+    [InlineData("shop", "\u007fELF..", true, false)]
+    [InlineData("shop.exe", "MZ..", false, false)]
+    public void A_program_is_told_by_its_name_and_first_bytes(string name, string content, bool windows, bool expected)
+    {
+        string path = Touch("target", name);
+        File.WriteAllText(path, content);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        Assert.Equal(expected, CompiledKind.IsNativeProgram(path, windows));
     }
 }

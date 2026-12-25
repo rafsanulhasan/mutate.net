@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use crate::insn::Processor;
+use crate::pdb::{self, Reference};
 use anyhow::{Context, Result, bail};
 use mutate_debug_core::debug::DebugInfo;
 use mutate_debug_core::harness::Harness;
-use object::{Architecture, BinaryFormat, Object, ObjectKind, ObjectSection, ObjectSymbol, SectionKind};
+use object::{Architecture, BinaryFormat, CompressedData, CompressionFormat, Object, ObjectKind, ObjectSection, ObjectSymbol, SectionKind};
 
 /// Code at the address the linker gave it.
 pub struct Code {
@@ -17,6 +18,8 @@ pub struct Code {
 }
 
 pub struct Image {
+    /// What it runs on, with the name Rust has for it.
+    pub system: &'static str,
     pub processor: Processor,
     pub code: Vec<Code>,
     pub debug: DebugInfo,
@@ -28,13 +31,28 @@ pub struct Image {
     pub sanitized: bool,
 }
 
+/// The contents of a part of the program.
+fn section<'a>(file: &object::File<'a>, name: &str) -> Option<Cow<'a, [u8]>> {
+    if let Some(section) = file.section_by_name(name) {
+        return section.uncompressed_data().ok();
+    }
+
+    // Go writes compressed ones for Windows: .zdebug_line has "ZLIB", the length and the contents of .debug_line.
+    let data = file.section_by_name(&name.replacen(".debug_", ".zdebug_", 1))?.data().ok()?;
+    let (length, data) = data.strip_prefix(b"ZLIB")?.split_first_chunk()?;
+    let compressed = CompressedData { format: CompressionFormat::Zlib, data, uncompressed_size: u64::from_be_bytes(*length) };
+    compressed.decompress().ok()
+}
+
 impl Image {
     pub fn read(path: &Path) -> Result<Self> {
         let bytes = std::fs::read(path)?;
         let file = object::File::parse(&*bytes).context("it is not a program")?;
-        if file.format() != BinaryFormat::Elf {
-            bail!("only programs for Linux (ELF) can be mutated for now");
-        }
+        let system = match file.format() {
+            BinaryFormat::Elf => "linux",
+            BinaryFormat::Pe => "windows",
+            _ => bail!("only programs for Linux and Windows can be mutated for now"),
+        };
 
         let processor = match file.architecture() {
             Architecture::X86_64 => Processor::X64,
@@ -52,20 +70,39 @@ impl Image {
             .map(|s| Ok(Code { address: s.address(), bytes: s.data()?.to_vec() }))
             .collect::<Result<_>>()?;
         let is_code = |address| code.iter().any(|c| c.address <= address && address < c.address + c.bytes.len() as u64);
-        let debug = DebugInfo::read(
-            |name| file.section_by_name(name).and_then(|s| s.uncompressed_data().ok()).unwrap_or(Cow::Borrowed(&[])),
-            &is_code,
-        )
-        .context("its debug information cannot be read")?;
-        let functions: HashMap<u64, String> = file
+        let mut debug = DebugInfo::read(|name| section(&file, name).unwrap_or(Cow::Borrowed(&[])), &is_code)
+            .context("its debug information cannot be read")?;
+        let mut functions: HashMap<u64, String> = file
             .symbols()
             // Arm64 marks where code and data start.
             .filter(|s| s.is_definition() && !s.name().is_ok_and(|n| n.starts_with("$x") || n.starts_with("$d")))
             .filter_map(|s| Some((s.address(), format!("{:#}", rustc_demangle::demangle(s.name().ok()?)))))
             .collect();
+        if let Ok(Some(info)) = file.pdb_info() {
+            let reference = Reference { path: String::from_utf8_lossy(info.path()).into_owned(), guid: info.guid() };
+            match pdb::read(path, &reference, file.relative_address_base()) {
+                // A C runtime built with gcc can bring its own lines, in the program.
+                Ok(database) => {
+                    debug.extend(database.debug);
+                    functions.extend(database.functions);
+                }
+                Err(error) if debug.rows.is_empty() => return Err(error),
+                Err(_) => {}
+            }
+        }
+
         let has = |part: &str| functions.values().any(|n| n.contains(part));
         let harness = Harness::detect(functions.values().map(String::as_str));
-        Ok(Self { processor, harness, sanitized: has("__asan_init") || has("__tsan_init"), entry: file.entry(), code, debug, functions })
+        Ok(Self {
+            system,
+            processor,
+            harness,
+            sanitized: has("__asan_init") || has("__tsan_init"),
+            entry: file.entry(),
+            code,
+            debug,
+            functions,
+        })
     }
 
     /// The bytes from `start` up to `end`.
