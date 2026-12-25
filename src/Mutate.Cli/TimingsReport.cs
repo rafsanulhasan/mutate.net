@@ -87,7 +87,7 @@ internal static class TimingsReport
         if (timings["host start"] is { } starts && timings["host start (fresh)"] is { } fresh && fresh.Total > starts.Total)
         {
             yield return string.Create(CultureInfo.InvariantCulture,
-                $"{fresh.Count} mutants in static initializers each needed a fresh test host ({fresh.Mean.TotalMilliseconds:F0} ms to start) and every test.");
+                $"{fresh.Count} mutants in static initializers each needed a fresh test host ({fresh.Mean.TotalMilliseconds:F0} ms to start).");
         }
 
         if (timings["build tests"] is { } build && elapsed > TimeSpan.Zero && build.Total > elapsed * 0.25)

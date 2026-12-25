@@ -204,6 +204,12 @@ public sealed class MutateConfig
     public int? PlaywrightTimeoutMs { get; set; }
 
     /// <summary>
+    /// C# and F#: compile the copy of the tests ahead of time, so that new test processes start faster (default true;
+    /// false: <c>--no-precompile</c>).
+    /// </summary>
+    public bool? Precompile { get; set; }
+
+    /// <summary>
     /// C#: tests to treat as architecture tests besides those that use NetArchTest or ArchUnitNET (rules written with plain
     /// reflection, say), in the syntax of <see cref="TestFilter"/>.
     /// </summary>

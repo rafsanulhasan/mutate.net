@@ -196,9 +196,9 @@ unit tests keep the cores busy.
   host, still run in one request. `--test-stages 1` restores one request per mutant.
 - **More hosts for C# and F#.** The default is one host per logical core (at most 16). The coverage pass measures how busy
   the hosts kept the machine (their processes' CPU time over the pass's wall time); when they left cores idle, the
-  mutant phase runs more hosts, cores × busy-share inverted, up to twice the cores (at most 24). The run prints
+  mutant phase runs more hosts, cores × busy-share inverted, up to twice the cores (three times since preview8, at most 24). The run prints
   the decision ("the hosts kept 72% of the cores busy in the coverage pass: running 6 at once instead of 4"). An
-  explicit `--concurrency` or `"concurrency"` is kept as given. The other languages add processes
+  explicit `--concurrency` or `"concurrency"` is kept as given. The other languages, and since preview8 C# and F# too, add processes
   [while the mutants run](#what-the-bank-and-the-calculator-show).
 - **The stale-update fix.** Each run owns its results and callback; an update reads its run once, under the lock,
   and an update for a finished run is dropped.
@@ -357,21 +357,33 @@ where time is still lost:
 
 ## What Mutato shows
 
-[Mutato](https://mutato.dev/) 0.9.10 is faster than preview7 on five of six C# and F# runs
-([numbers](benchmarks.md#next-to-mutato)). One run each of `Bank.Application` with unit tests shows where the time goes:
+[Mutato](https://mutato.dev/) 0.9.10 was faster than preview7 on five of six C# and F# runs. The code for preview8 is faster than Mutato on four of
+them ([numbers](benchmarks.md#next-to-mutato)). `Bank.Application` with unit tests, one run each, shows where the time went and what changed:
 
-| Phase | mutate.net preview7 | Mutato 0.9.10 |
-| --- | ---: | ---: |
-| Load, generate and build | 7.3 s | 12.3 s |
-| Coverage pass | 8.8 s (252 requests, 38 ms fixed cost each) | 0.5 s |
-| Mutants | 14.3 s (48 ms per mutant in each of 5 hosts) | 2.3 s (about 4 ms per mutant in each of 3 processes) |
+| Phase | preview7 | Mutato 0.9.10 | preview8, repeat run |
+| --- | ---: | ---: | ---: |
+| Load, generate and build | 7.3 s | 12.3 s | 7.2 s |
+| Coverage pass | 8.8 s (252 requests, 38 ms fixed cost each) | 0.5 s | 2.4 s (254 requests, no fixed cost) |
+| Mutants | 14.3 s (48 ms per mutant in each of 5 hosts) | 2.3 s (about 4 ms per mutant in each of 3 processes) | 4.1 s (16 ms per mutant in each of 6 hosts) |
 
-mutate.net builds faster and loses the time on requests to the test host. Two leads, neither tried yet:
+The preview8 column is from another container of the same size. What changed for C# and F#:
 
-- **The 38 ms per request.** It is close to the 40 ms of [delayed acknowledgements](#delayed-acknowledgements-on-linux), which
-  were fixed for the requests known then. The cause has not been looked for.
-- **No request per mutant.** Mutato calls xUnit inside its worker process. A test host that takes a list of mutants and tests at once
-  would save the round trips too.
+- **The 38 ms per request were a delayed acknowledgement.** A request that cancels the rest of a run was not covered by
+  [the fix for the others](#delayed-acknowledgements-on-linux).
+- **Only the test classes that are needed.** An xUnit v3 host looks through every class for the tests it was asked to run. It is now told which classes hold them.
+- **Mutants in static fields run fewer tests.** The coverage pass records which tests read a static field, so a mutant in its initializer runs those and not
+  every test. It still gets a fresh process. See [static-mutants.md](static-mutants.md#how-they-are-tested).
+- **Tests are compiled ahead of time.** A new test process spent most of its time in the just-in-time compiler. The sandbox's copy of the assemblies is now compiled to
+  machine code with crossgen2, the compiler behind `PublishReadyToRun`, while the project loads. The first run fetches it from NuGet
+  (26 MB). The result is kept in `mutate.net/precompiled` in the user's local data folder, at most 512 MB, so later runs only compile what changed. Your build
+  output is not touched. Without a network the tests run as before, and `--no-precompile` (`"precompile": false`) turns it off.
+- **Endless loops and endless recursion end sooner.** See [loop-detection.md](loop-detection.md#c-and-f).
+- **More hosts while cores are idle.** C# and F# runs now also look at the cores every second, and go up to three hosts per core (at most 24) where they stopped at two.
+  `Bank.Application` with all tests took 82 s with 12 hosts and 105 s with 8. This costs memory: 5 GB instead of 3.7 GB. Nothing is added when memory is over
+  70% full, and `--concurrency` fixes the number.
+
+What is left on fast unit tests is the request itself: Mutato calls xUnit inside its worker process, and mutate.net sends each request over
+Microsoft.Testing.Platform.
 
 ## mutate.net on its own code
 

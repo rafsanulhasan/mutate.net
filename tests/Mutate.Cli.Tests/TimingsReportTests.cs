@@ -94,7 +94,7 @@ public sealed class TimingsReportTests
         Assert.Empty(Hints(Recorded(("host start", 500, 2), ("host start (fresh)", 500, 5))));
         Assert.Empty(Hints(Recorded(("host start (fresh)", 500, 5))));
         Assert.Equal(
-            ["5 mutants in static initializers each needed a fresh test host (120 ms to start) and every test."],
+            ["5 mutants in static initializers each needed a fresh test host (120 ms to start)."],
             Hints(Recorded(("host start", 500, 2), ("host start (fresh)", 600, 5))));
     }
 

@@ -56,6 +56,13 @@ public sealed class Mutant
     public bool RunsOncePerProcess { get; init; }
 
     /// <summary>
+    /// True when the coverage pass records the code that depends on this static mutant instead of the mutant's own code: every
+    /// read of the static field it initializes. Only the tests that reach it are then run, in a fresh host, not every test.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool CoveredByReads { get; set; }
+
+    /// <summary>
     /// True for a static mutant: one whose code runs once per process, while the process starts or loads the code
     /// (C# static constructors, static initializers and module initializers; JavaScript top-level module code;
     /// Python import-time code; Go package-level variable initializers and <c>init</c> functions). Per-test coverage

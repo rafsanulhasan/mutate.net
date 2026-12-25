@@ -64,6 +64,27 @@ public sealed class ControlPageTests : IDisposable
     }
 
     [Fact]
+    public void Watching_starts_every_counter_below_zero_and_ends_with_the_next_mutant()
+    {
+        using ControlPage page = ControlPage.Create(PagePath, 2);
+        page.Activate(1, hitLimit: 1000);
+
+        page.StartWatching([10, 20, 30]);
+
+        Assert.Equal([1, 1, 2, 1000, 0, 0, 1, -10, -20, -30], Content()[1..]);
+        Assert.Equal(HitLimitCause.None, page.StopReason);
+        Write(6, 3);
+        Assert.Equal(HitLimitCause.Watch, page.StopReason);
+        page.Activate(2, hitLimit: 5);
+        Assert.Equal([2, 0, 2, 5, 0, 0, 0], Content()[1..8]);
+
+        // What the coverage pass records is not a watch.
+        page.StartCoverage();
+        page.StopWatching();
+        Assert.Equal(1, Content()[2]);
+    }
+
+    [Fact]
     public void Coverage_is_what_was_counted_since_it_started()
     {
         using ControlPage page = ControlPage.Create(PagePath, 3);

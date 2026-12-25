@@ -38,6 +38,8 @@ INFECTION = os.environ.get("MUTATE_BENCH_INFECTION", "infection")
 MULL = os.environ.get("MUTATE_BENCH_MULL", "/usr")
 GOOGLETEST = f"{WORK}/googletest"
 
+# Keeps the assemblies that mutate.net and Mutato compiled ahead of time in the run before, as a user's second run finds them.
+WARM = bool(os.environ.get("MUTATE_BENCH_WARM"))
 BANK_RUNS = int(os.environ.get("MUTATE_BENCH_BANK_RUNS", "1"))
 
 Scenario = collections.namedtuple("Scenario", "name directory command counts runs")
@@ -240,7 +242,7 @@ def scenarios(runs):
 
     # Mutato, with what mutate.net's --no-cache and --no-result-cache leave out removed first: its own build output, its
     # precompiled assemblies and its history. The crossgen2 that it downloads once stays.
-    clean = "find . -type d \\( -path '*/obj/mutato' -o -path '*/bin/mutato-*' \\) -prune -exec rm -rf {} +; rm -rf .mutato ~/.cache/mutato/precompile/images; "
+    clean = f"find . -type d \\( -path '*/obj/mutato' -o -path '*/bin/mutato-*' \\) -prune -exec rm -rf {{}} +; rm -rf .mutato{'' if WARM else ' ~/.cache/mutato/precompile/images'}; "
     for name, language, sample, project, suites in (
             ("calculator", "csharp", "Calculator", "Calculator", {"unit": ["Calculator.UnitTests"], "all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]}),
             ("calculator", "fsharp", "Calculator", "Calculator", {"all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]}),
@@ -335,7 +337,14 @@ def with_mutmut(directory, package):
     return directory
 
 
+# Where mutate.net keeps what it compiled ahead of time. It is emptied before every run, as Mutato's is, unless
+# MUTATE_BENCH_WARM is set; the compiler stays.
+PRECOMPILED = f"{os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share')}/mutate.net/precompiled"
+
+
 def measure(scenario, directory):
+    for assembly in [] if WARM else glob.glob(f"{PRECOMPILED}/*.dll"):
+        os.remove(assembly)
     command = [sys.executable, f"{REPO}/bench/measure_run.py", "--keep-output", "--cwd", directory, "--env", f"MUTATE_PYTHON={PYTHON}", "--"]
     result = subprocess.run(command + scenario.command, capture_output=True, text=True, check=True)
     return json.loads(result.stdout.strip().splitlines()[-1])

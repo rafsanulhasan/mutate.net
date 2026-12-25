@@ -241,7 +241,7 @@ Mutants of the property.* mutators (on in this project because its tests use CsC
 |---|---|---|---|
 | CliApp.cs:1093 | bool.true-to-false | `IgnoreInaccessible = true` => `false` | Not equivalent. It is seen only by a user whom folder permissions stop, and these runs were made as root. `A_folder_that_may_not_be_opened_is_passed_over` kills it when the tests run as an ordinary user on Linux, which was checked by hand. |
 | StrykerConfig.cs:536 | bool.true-to-false | `IgnoreInaccessible = true` => `false` | The same, killed by the same test. |
-| SolutionRun.cs:528 | string.to-empty | "csharp" => "" | Only changes SchedulerOptions.AddWhenIdle: whether hosts are added at the start or after the coverage pass, which depends on how busy the machine is. |
+| SolutionRun.cs:528 | string.to-empty | "csharp" => "" | Only changes SchedulerOptions.AddWhenIdle: whether hosts are added at the start or after the coverage pass, which depends on how busy the machine is. The code is gone since preview8. |
 | StepReporter.cs:72 | statement.remove-expression | await heartbeat => nothing | A race only: the heartbeat is cancelled already, and its lines and the "finished" line share one lock. |
 | TestSuggestions.cs:342 | string.empty-to-filled | "" => "mutate.net" | The text is only searched for declarations (class Name); neither has one. |
 | TestSuggestions.cs:347 | regex.quantifier-to-lazy | \s+ => \s+? | A capital letter must follow, so both take all the white space. |

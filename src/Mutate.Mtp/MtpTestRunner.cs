@@ -89,6 +89,9 @@ public sealed class MtpTestRunnerOptions
     /// </summary>
     public bool HitCountsVary { get; init; }
 
+    /// <summary>Compiles the sandbox's assemblies ahead of time, so that test processes start faster; null leaves them as they are.</summary>
+    public Precompiler? Precompiler { get; init; }
+
     /// <summary>Records the sandbox copy, host start-ups and stops, discovery and coverage requests; null records nothing.</summary>
     public RunTimings? Timings { get; init; }
 }
@@ -118,6 +121,11 @@ public sealed class MtpTestRunner : ITestRunner
     private volatile bool _mtpStarted;
     // VSTest runs a test by its whole test case, not its id: what the first host discovered, for every host.
     private readonly ConcurrentDictionary<string, JsonElement> _vsTestCases = new(StringComparer.Ordinal);
+    // xUnit v3 only: the classes of the tests, for every host.
+    private XunitClassSelection? _classes;
+    // From the coverage pass: how long each test takes, and how often each mutant's code may run.
+    private Dictionary<string, TimeSpan> _baselines = [];
+    private int[]? _loopLimits;
     private int _nextPage;
     private int _starting;
     private int _coverageRequests;
@@ -209,6 +217,7 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         Tests = discovered.ToDictionary(t => t.Id, StringComparer.Ordinal);
+        _classes?.Learn(discovered);
         DiscoveredTest[] selected = _options.TestFilter is { } filter
             ? [.. discovered.Where(t => filter.Matches(t.ToTestInfo()))]
             : [.. discovered];
@@ -279,13 +288,47 @@ public sealed class MtpTestRunner : ITestRunner
             _options.Timings?.Note("coverage request", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"hosts used {u * 100:F0}% of the machine's {Environment.ProcessorCount} cores"));
         }
 
-        return new CoverageResult([.. results.SelectMany(r => r.Tests)], staticHits, staticCounts)
+        TestCoverage[] covered = [.. results.SelectMany(r => r.Tests)];
+        _baselines = covered.ToDictionary(t => t.TestId, t => t.Duration, StringComparer.Ordinal);
+        _loopLimits = LoopLimits(covered, _options.MutantCount);
+        return new CoverageResult(covered, staticHits, staticCounts)
         {
             Discovered = discoveredCount,
             RunOverhead = overheads[overheads.Length / 2],
             ProcessStateMutantIds = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()],
             HostCpuUtilization = utilization,
         };
+    }
+
+    /// <summary>
+    /// How often the code of each mutant may run in another mutant's tests before the run is taken for an endless loop: 100 times
+    /// what all the tests together need. The floor is higher than that of a mutant's own hit limit, since the
+    /// mutant can send the tests through code they do not reach otherwise.
+    /// </summary>
+    internal static int[] LoopLimits(IEnumerable<TestCoverage> tests, int mutantCount)
+    {
+        var totals = new long[mutantCount + 1];
+        foreach (TestCoverage test in tests)
+        {
+            foreach ((int id, int count) in test.CoveredMutantIds.Zip(test.HitCounts ?? []))
+            {
+                totals[id] += count;
+            }
+        }
+
+        return [.. totals.Select(t => (int)Math.Clamp(t * 100, 10_000, int.MaxValue))];
+    }
+
+    /// <summary>When to start looking for an endless loop: well after the tests should have ended. Null when their times are not known.</summary>
+    private TestHost.LoopWatch? LoopWatchFor(IReadOnlyList<string> testIds)
+    {
+        if (_loopLimits is null)
+        {
+            return null;
+        }
+
+        var baseline = TimeSpan.FromTicks(testIds.Sum(id => _baselines.GetValueOrDefault(id).Ticks));
+        return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), _loopLimits);
     }
 
     private string? Fingerprint(DiscoveredTest test) =>
@@ -301,7 +344,16 @@ public sealed class MtpTestRunner : ITestRunner
         host.Page.StartCoverage();
         TimeSpan timeout = BatchTimeout(_options.CoverageTimeout, batch.Length);
         Interlocked.Increment(ref _coverageRequests);
-        HostRunResult run = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+        string[] ids = [.. batch.Select(t => t.Id)];
+        HostRunResult run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+        if (_classes is { } classes && run.Tests.Count < ids.Length && classes.ClassesOf(ids).Length > 0)
+        {
+            // A test that is not found in the class it named: from now on it is looked for everywhere.
+            classes.Forget(ids.Except(run.Tests.Select(t => t.Id)));
+            host.Page.StartCoverage();
+            run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+        }
+
         _options.Timings?.Add("coverage request", run.Elapsed);
         int[] hits = host.Page.StopCoverage();
         int[] counts = Counts(host.Page, hits);
@@ -331,7 +383,7 @@ public sealed class MtpTestRunner : ITestRunner
         HostRunResult again;
         try
         {
-            again = await host.RunAsync([.. batch.Select(t => t.Id)], stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
+            again = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
         {
@@ -431,9 +483,11 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>One try at a mutant; null when it was killed in a warm host that fails the same test without it.</summary>
     private async Task<MutantRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
-        // A fresh host still takes a pool slot, so at most Concurrency test processes run at once.
-        TestHost pooled = await RentAsync(cancellationToken).ConfigureAwait(false);
-        TestHost host = pooled;
+        // A fresh host still takes a pool slot, so at most Concurrency test processes run at once. Without an idle host in it the slot
+        // stays empty: a warm host that only waits is not worth its start.
+        TestHost? pooled = await RentAsync(startWhenNoneIdle: !freshHost, cancellationToken).ConfigureAwait(false);
+        TestHost? started = null;
+        TestHost host = pooled!;
         bool keep = true;
         try
         {
@@ -441,7 +495,7 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 try
                 {
-                    host = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken).ConfigureAwait(false);
+                    host = started = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken).ConfigureAwait(false);
                 }
                 catch (HostFailedException)
                 {
@@ -454,12 +508,13 @@ public sealed class MtpTestRunner : ITestRunner
                 host.Page.Activate(mutantId, hitLimit);
             }
 
-            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, cancellationToken).ConfigureAwait(false);
+            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds) : null, cancellationToken).ConfigureAwait(false);
             keep = freshHost || host.IsReusable;
             host.Page.ActiveMutant = 0;
-            if (host.Page.HitLimitReached)
+            host.Page.StopWatching();
+            if (run.StopReason != HitLimitCause.None)
             {
-                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, MutantRunResult.HitLimitReason(hitLimit));
+                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, StopReason(run.StopReason, hitLimit));
             }
 
             // Tests run in parallel, so which of several failures came first is chance: name the first by name.
@@ -506,22 +561,36 @@ public sealed class MtpTestRunner : ITestRunner
             keep = freshHost;
             // The exception the hit limit threw can take the host down (on a thread of the code's own, say).
             return host.Page.HitLimitReached
-                ? new MutantRunResult(MutantStatus.HitLimit, null, TimeSpan.Zero, MutantRunResult.HitLimitReason(hitLimit))
+                ? new MutantRunResult(MutantStatus.HitLimit, null, TimeSpan.Zero, StopReason(host.Page.StopReason, hitLimit))
                 : new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
         }
         finally
         {
-            if (!ReferenceEquals(host, pooled))
+            if (started is not null)
             {
                 using (_options.Timings?.Measure("host stop"))
                 {
-                    await host.DisposeAsync().ConfigureAwait(false);
+                    await started.DisposeAsync().ConfigureAwait(false);
                 }
             }
 
-            await ReturnAsync(pooled, keep).ConfigureAwait(false);
+            if (pooled is not null)
+            {
+                await ReturnAsync(pooled, keep).ConfigureAwait(false);
+            }
+            else
+            {
+                ReturnSlot();
+            }
         }
     }
+
+    private static string StopReason(HitLimitCause cause, int hitLimit) => cause switch
+    {
+        HitLimitCause.Stack => MutantRunResult.EndlessRecursionReason,
+        HitLimitCause.Watch => MutantRunResult.EndlessLoopReason,
+        _ => MutantRunResult.HitLimitReason(hitLimit),
+    };
 
     /// <summary>Starts hosts until <see cref="MtpTestRunnerOptions.Concurrency"/> are running, so the first mutants don't wait for start-up.</summary>
     public async Task WarmUpAsync(CancellationToken cancellationToken)
@@ -560,7 +629,25 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
-    private async Task<TestHost> RentAsync(CancellationToken cancellationToken)
+    private async Task<TestHost> RentAsync(CancellationToken cancellationToken) =>
+        (await RentAsync(startWhenNoneIdle: true, cancellationToken).ConfigureAwait(false))!;
+
+    /// <summary>Gives up a slot that <see cref="RentAsync(bool, CancellationToken)"/> returned without a host.</summary>
+    private void ReturnSlot()
+    {
+        lock (_lock)
+        {
+            _starting--;
+        }
+
+        _idle.Writer.TryWrite(null);
+    }
+
+    /// <summary>
+    /// An idle host, or a new one while the pool may grow, or the next one returned. Without <paramref name="startWhenNoneIdle"/>,
+    /// null in place of the new one: the caller has the slot and gives it back with <see cref="ReturnSlot"/>.
+    /// </summary>
+    private async Task<TestHost?> RentAsync(bool startWhenNoneIdle, CancellationToken cancellationToken)
     {
         while (_idle.Reader.TryRead(out TestHost? idle))
         {
@@ -580,6 +667,11 @@ public sealed class MtpTestRunner : ITestRunner
                 {
                     _starting++;
                 }
+            }
+
+            if (start && !startWhenNoneIdle)
+            {
+                return null;
             }
 
             if (start)
@@ -652,9 +744,10 @@ public sealed class MtpTestRunner : ITestRunner
             TestHost host;
             using (_options.Timings?.Measure(track ? "host start" : "host start (fresh)"))
             {
-                host = await StartPlatformHostAsync(application, page, cancellationToken).ConfigureAwait(false);
+                host = await StartPlatformHostAsync(application, page, activeMutant, hitLimit, cancellationToken).ConfigureAwait(false);
             }
 
+            host.Classes = _classes;
             if (track)
             {
                 lock (_lock)
@@ -681,7 +774,7 @@ public sealed class MtpTestRunner : ITestRunner
     /// Starts a host on the platform the test project uses. A project that fails to start in MTP server mode but has
     /// VSTest's host in its output is run through that instead, for the rest of the run.
     /// </summary>
-    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, CancellationToken cancellationToken)
+    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, int activeMutant, int hitLimit, CancellationToken cancellationToken)
     {
         if (!_vsTest)
         {
@@ -694,9 +787,9 @@ public sealed class MtpTestRunner : ITestRunner
             catch (HostFailedException) when (!_mtpStarted && _platforms.HasVsTestHost(application))
             {
                 _vsTest = true;
-                // The failed start took the page with it. No mutant was active in it: that takes a fresh host, and one only
-                // starts next to a warm one.
+                // The failed start took the page with it.
                 page = ControlPage.Create(page.Path, _options.MutantCount);
+                page.Activate(activeMutant, hitLimit);
             }
         }
 
@@ -740,6 +833,22 @@ public sealed class MtpTestRunner : ITestRunner
             }
 
             _vsTest = _platforms.IsVsTestProject(_sandboxApplication);
+            if (!_vsTest && XunitClassSelection.Enable(Path.GetDirectoryName(_sandboxApplication)!))
+            {
+                _classes = new XunitClassSelection();
+            }
+
+            if (_options.Precompiler is { } precompiler)
+            {
+                int count;
+                using (_options.Timings?.Measure("precompile"))
+                {
+                    count = precompiler.Compile(_sandboxApplication);
+                }
+
+                _options.Timings?.Note("precompile", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{count} assemblies"));
+            }
+
             Directory.CreateDirectory(Path.Combine(_options.WorkingDirectory, "control"));
             return _sandboxApplication;
         }

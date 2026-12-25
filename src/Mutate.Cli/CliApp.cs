@@ -253,7 +253,8 @@ public static class CliApp
                                         mutant's own switch, exact but slower; older Pythons always use switch).
               --concurrency <n>         Test hosts running mutants at once (default: C# and F#: one per logical core, at
                                         most 16; other languages: half the cores. Raised when cores stay idle, up to
-                                        twice the cores, at most 24, or one per core for JavaScript/TypeScript).
+                                        twice the cores (three times for C# and F#), at most 24, or one per core for
+                                        JavaScript/TypeScript).
               --test-stages <n>         Split a mutant's covering tests, fastest first, into up to n run requests;
                                         the slower ones run only when the faster ones killed nothing (default: 3;
                                         1: one request). See docs/performance.md.
@@ -288,6 +289,10 @@ public static class CliApp
                                         C#, F#: how long Playwright waits by default for an element or a page
                                         (default: 5000; 0: its own 30000), so that a killed mutant does not take
                                         half a minute. A time the tests set themselves still applies.
+              --no-precompile           C#, F#: don't compile the tests ahead of time. By default their copy is compiled
+                                        to machine code once, so that each new test process starts faster; the first
+                                        run fetches the compiler, a NuGet package of 26 MB, and goes on without it
+                                        when that fails.
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
@@ -777,7 +782,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } solutionOptions)
+            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(csharp: true, host.Processors), host) is not { } solutionOptions)
             {
                 error.WriteLine(solutionOptionsError);
                 return UsageError;
@@ -840,7 +845,7 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(IsDotnet(project) || compiled is not null, host.Processors), host) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
@@ -990,6 +995,9 @@ public static class CliApp
                 }
             }
         }
+
+        // Goes on while the mutants are placed; the runner waits for whatever it needs of it. Never fails.
+        _ = testApplications.Count > 0 ? runOptions.Precompiler?.PrepareAsync(testApplications, [Path.GetFileNameWithoutExtension(project)]) : null;
 
         ILanguageModule module;
         try
@@ -1155,7 +1163,7 @@ public static class CliApp
                         ProjectDirectory = projectDirectory,
                         Concurrency = Math.Max(schedulerOptions.Concurrency, schedulerOptions.MaxConcurrency ?? 1),
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, runOptions.PlaywrightTimeout, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1356,8 +1364,9 @@ public static class CliApp
                 // ever wait: no more than one per core.
                 ? Math.Min(most, Environment.ProcessorCount)
                 : Scheduler.MaxConcurrency,
-            // .NET's coverage pass runs on every host and tells how busy they are; the others' runs in one process.
-            AddWhenIdle = component is not ("csharp" or "fsharp"),
+            // .NET's coverage pass tells how busy its hosts are, but they were still compiling then: the mutants that follow
+            // can leave more cores idle.
+            AddWhenIdle = true,
             Cache = cache,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -1366,6 +1375,9 @@ public static class CliApp
 
         /// <summary>How long Playwright waits by default in the tests; null leaves its own 30 seconds.</summary>
         internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
+
+        /// <summary>Compiles .NET tests ahead of time; null with <c>--no-precompile</c>.</summary>
+        internal Precompiler? Precompiler { get; init; }
 
         /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
         internal bool TimeoutGiven { get; init; }
@@ -1383,10 +1395,10 @@ public static class CliApp
         csharp ? Math.Min(processors, 16) : Platform.HalfTheCores(processors);
 
     /// <summary>
-    /// How far automatic concurrency may raise the test processes when cores stay idle, in the coverage pass (C# and F#)
-    /// or while the mutants run (the other languages): twice the logical cores, at most 24.
+    /// How far automatic concurrency may raise the test processes while cores stay idle: three times the logical cores for
+    /// C# and F#, whose warm hosts wait most of the time when the tests do I/O, twice for the other languages; at most 24.
     /// </summary>
-    internal static int AutoMaxConcurrency(int processors) => Math.Min(processors * 2, 24);
+    internal static int AutoMaxConcurrency(bool csharp, int processors) => Math.Min(processors * (csharp ? 3 : 2), 24);
 
     // C# and F# projects run on warm MTP hosts, which get one per core and the automatic raise.
     private static bool IsDotnet(string project) =>
@@ -1622,6 +1634,7 @@ public static class CliApp
         return new RunOptions(outputDirectory, filter, properties, reporters, thresholds, schedulerOptions, testFilter, propertySeed, architectureTests)
         {
             PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
+            Precompiler = commandLine.Has("--no-precompile") || config.Precompile == false ? null : new Precompiler(),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
             Live = live,
         };
@@ -1968,7 +1981,7 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, TimeSpan? playwrightTimeout, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
     {
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
@@ -1990,6 +2003,7 @@ public static class CliApp
                 TestFilter = testFilter,
                 PropertySeed = propertySeed,
                 HitCountsVary = hitCountsVary,
+                Precompiler = precompiler,
                 PlaywrightTimeout = playwrightTimeout,
                 PlaywrightTimeoutSet = PlaywrightTimeoutPrinter(steps, testApplications[i], playwrightTimeout),
                 PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),

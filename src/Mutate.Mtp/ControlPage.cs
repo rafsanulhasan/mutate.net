@@ -6,8 +6,8 @@ namespace MutateNet.Mtp;
 /// The runner's side of the control file a mutated assembly maps when <c>MUTATE_CONTROL_FILE</c> names it.
 /// One page per test host: the runner sets the active mutant and reads hits between test runs, and the host
 /// never restarts. The layout matches <c>MutateNet.Runtime.MutantControl</c> (4-byte ints, little-endian on every
-/// platform .NET runs on): magic, active id, capture flag, mutant count, hit limit, the active mutant's hits, the
-/// hit-limit-reached flag, reserved; then one hit counter per mutant id.
+/// platform .NET runs on): magic, active id, capture flag, mutant count, hit limit, the active mutant's hits, why
+/// the run stopped, the watch flag; then one hit counter per mutant id.
 /// </summary>
 public sealed class ControlPage : IDisposable
 {
@@ -22,7 +22,8 @@ public sealed class ControlPage : IDisposable
     private const int CountOffset = 12;
     private const int HitLimitOffset = 16;
     private const int ActiveHitsOffset = 20;
-    private const int LimitReachedOffset = 24;
+    private const int StopReasonOffset = 24;
+    private const int WatchOffset = 28;
 
     private readonly MemoryMappedFile _file;
     private readonly MemoryMappedViewAccessor _view;
@@ -84,14 +85,44 @@ public sealed class ControlPage : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(hitLimit);
         // Off first, so no hit of the previous mutant lands in the new count.
         ActiveMutant = 0;
+        StopWatching();
         Write(HitLimitOffset, hitLimit);
         Write(ActiveHitsOffset, 0);
-        Write(LimitReachedOffset, 0);
+        Write(StopReasonOffset, 0);
         ActiveMutant = mutantId;
     }
 
+    /// <summary>
+    /// Counts the hits of every mutant's code from now on, and stops the run once one goes past its limit in
+    /// <paramref name="limits"/> (by mutant id). For a run that takes too long: a loop that is endless now need not hold the active mutant.
+    /// </summary>
+    internal void StartWatching(IReadOnlyList<int> limits)
+    {
+        // The counters start below zero, so that the runtime only has to look for one that is not.
+        for (int i = 0; i <= _mutantCount; i++)
+        {
+            Write(HeaderSize + ((long)i * sizeof(int)), -limits[i]);
+        }
+
+        Write(WatchOffset, 1);
+        Write(CaptureOffset, 1);
+    }
+
+    /// <summary>Ends <see cref="StartWatching"/>.</summary>
+    internal void StopWatching()
+    {
+        if (_view.ReadInt32(WatchOffset) != 0)
+        {
+            Write(CaptureOffset, 0);
+            Write(WatchOffset, 0);
+        }
+    }
+
     /// <summary>True when the active mutant went past its hit limit since <see cref="Activate"/>.</summary>
-    public bool HitLimitReached => _view.ReadInt32(LimitReachedOffset) != 0;
+    public bool HitLimitReached => StopReason != HitLimitCause.None;
+
+    /// <summary>What made the runtime stop the active mutant since <see cref="Activate"/>.</summary>
+    internal HitLimitCause StopReason => (HitLimitCause)_view.ReadInt32(StopReasonOffset);
 
     /// <summary>How many times the active mutant's code was reached since <see cref="Activate"/> (stops at the limit).</summary>
     public int ActiveHits => _view.ReadInt32(ActiveHitsOffset);
@@ -144,4 +175,20 @@ public sealed class ControlPage : IDisposable
         _view.Dispose();
         _file.Dispose();
     }
+}
+
+/// <summary>What stopped a mutant; the numbers are those the runtime writes.</summary>
+internal enum HitLimitCause
+{
+    /// <summary>Nothing did.</summary>
+    None,
+
+    /// <summary>Its code ran more often than its hit limit allows.</summary>
+    Hits,
+
+    /// <summary>Its code called itself until the stack was almost full.</summary>
+    Stack,
+
+    /// <summary>The code of another mutant ran more often than its limit allows.</summary>
+    Watch,
 }

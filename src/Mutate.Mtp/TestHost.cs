@@ -23,6 +23,9 @@ public abstract class TestHost : IAsyncDisposable
     /// <summary>The test application this host runs.</summary>
     public string TestApplication { get; }
 
+    /// <summary>Limits each request to the classes of its tests; null when the test framework cannot do that.</summary>
+    internal XunitClassSelection? Classes { get; set; }
+
     /// <summary>The host's process id.</summary>
     public abstract int ProcessId { get; }
 
@@ -43,6 +46,9 @@ public abstract class TestHost : IAsyncDisposable
     /// already running have to finish; replacing the host costs about as much as this.
     /// </summary>
     internal static readonly TimeSpan StopGrace = TimeSpan.FromSeconds(2);
+
+    /// <summary>When a stopped run should have ended, unless a test of it is stuck.</summary>
+    private static readonly TimeSpan s_stopsSoon = TimeSpan.FromMilliseconds(100);
 
     /// <summary>Held by the request being served. Never disposed: a run that killed the host still releases it on the way out.</summary>
     private protected SemaphoreSlim Gate { get; } = new(1, 1);
@@ -78,7 +84,11 @@ public abstract class TestHost : IAsyncDisposable
     /// one request at a time, and tests left over from this run would mix with the next one. When <paramref name="timeout"/> passes first, the host is killed and
     /// <see cref="HostTimeoutException"/> is thrown: a mutant that loops forever ignores cancellation.
     /// </summary>
-    public async Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, CancellationToken cancellationToken)
+    public Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, CancellationToken cancellationToken) =>
+        RunAsync(testIds, stopAtFirstFailure, timeout, loopWatch: null, cancellationToken);
+
+    /// <summary>As above; a run that is still going when <paramref name="loopWatch"/> says so is watched for an endless loop.</summary>
+    internal async Task<HostRunResult> RunAsync(IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, TimeSpan timeout, LoopWatch? loopWatch, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -91,7 +101,18 @@ public abstract class TestHost : IAsyncDisposable
             Task run = SendRunAsync(current, testIds, stopAtFirstFailure, cancellationToken);
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task limit = Task.Delay(timeout, timer.Token);
-            Task finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
+            Task finished;
+            if (loopWatch is { } loops && loops.After < timeout)
+            {
+                Task late = Task.Delay(loops.After, timer.Token);
+                finished = await Task.WhenAny(run, failed, late).ConfigureAwait(false);
+                if (finished == late && late.IsCompletedSuccessfully)
+                {
+                    Page.StartWatching(loops.HitLimits);
+                }
+            }
+
+            finished = await Task.WhenAny(run, failed, limit).ConfigureAwait(false);
             while (finished == limit && limit.IsCompletedSuccessfully && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
             {
                 limit = Task.Delay(extra, timer.Token);
@@ -110,24 +131,37 @@ public abstract class TestHost : IAsyncDisposable
             // Every result of a run arrives before its end.
             bool stopped = failed.IsCompleted;
             TimeSpan elapsed = watch.Elapsed;
+            HitLimitCause stopReason = Page.StopReason;
             if (stopped)
             {
                 // Off first, so tests that are still running don't loop in the mutant or reach its hit limit.
                 Page.ActiveMutant = 0;
-                await StopRunAsync(run, cancellationToken).ConfigureAwait(false);
+                Task stop = StopRunAsync(run, cancellationToken);
+                if (loopWatch is { } left && await Task.WhenAny(stop, Task.Delay(s_stopsSoon, cancellationToken)).ConfigureAwait(false) != stop)
+                {
+                    // A test that ran beside the failed one can be in a loop that the mutant made endless and that goes on without it.
+                    Page.StartWatching(left.HitLimits);
+                }
+
+                await stop.ConfigureAwait(false);
             }
             else
             {
                 await run.ConfigureAwait(false);
             }
 
-            return new HostRunResult(current.Results, stopped, elapsed);
+            return new HostRunResult(current.Results, stopped, elapsed) { StopReason = stopReason };
         }
         finally
         {
             Gate.Release();
         }
     }
+
+    /// <summary>When to look for an endless loop that does not hold the active mutant, and how many hits make one.</summary>
+    /// <param name="After">How long the run may take before.</param>
+    /// <param name="HitLimits">How often each mutant's code may run after that, by mutant id.</param>
+    internal readonly record struct LoopWatch(TimeSpan After, IReadOnlyList<int> HitLimits);
 
     /// <summary>
     /// How much longer a run at its time limit may go on; zero or less when it is over. A run whose tests still finish is slow

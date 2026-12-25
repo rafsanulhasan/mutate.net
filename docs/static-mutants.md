@@ -37,7 +37,8 @@ not static, but still runs every test in a fresh process, since its load-time ef
 Without `--ignore-static`, a static mutant that something reaches runs every test, and:
 
 - **C# and F#**: a fresh test host (Microsoft.Testing.Platform or VSTest) started with the mutant already active, so the
-  static initializer sees it.
+  static initializer sees it. For a static field or property with an initializer, the coverage pass also records which tests read it
+  (since preview8), and only those run. When that cannot be told, every test runs, as for static constructors.
 - **Python**: a fresh `pytest` process instead of a warm worker.
 - **Java**: a fresh JVM.
 - **PHP**: a fresh PHP process.

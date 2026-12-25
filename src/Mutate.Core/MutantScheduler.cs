@@ -23,8 +23,8 @@ public sealed class SchedulerOptions
 
     /// <summary>
     /// Automatic concurrency while the mutants run: every <see cref="IdleCheckInterval"/> that leaves cores idle adds
-    /// processes, up to <see cref="MaxConcurrency"/>. For the languages whose coverage pass says nothing about it,
-    /// because it runs in one process.
+    /// processes, up to <see cref="MaxConcurrency"/>. The coverage pass says nothing about it in the languages that run
+    /// it in one process, and too little in .NET, where the mutants' tests may wait more than all tests together.
     /// </summary>
     public bool AddWhenIdle { get; init; }
 
@@ -655,7 +655,9 @@ public static class MutantScheduler
             bool oncePerProcess = mutant.Static || processStateIds.Contains(mutant.Id);
             // Code that runs once per process ran during whichever test touched its type first, so per-test
             // coverage says little about it: in a fresh process any test that touches the type runs it again.
-            IReadOnlyList<TestCoverage> tests = atLoad || (reached && oncePerProcess)
+            // Unless the coverage pass recorded who depends on it, and that did not change from one run to the next.
+            bool known = mutant.CoveredByReads && !processStateIds.Contains(mutant.Id);
+            IReadOnlyList<TestCoverage> tests = atLoad || (reached && oncePerProcess && !known)
                 ? coverage.Tests
                 : byMutant.TryGetValue(mutant.Id, out List<TestCoverage>? covering) ? covering : [];
             mutant.CoveringTests = tests.Count;

@@ -187,6 +187,8 @@ internal static class SolutionRun
         using var session = new MutateNet.CSharp.Loading.ProjectLoadSession();
         ILanguageModule module = host.CSharp(new DotnetModuleOptions(options.Properties, UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session));
         var architecture = ArchitectureTestSelection.Find([.. testApplications.Values], options.ArchitectureTests);
+        // Goes on while the mutants are placed; the runners wait for whatever they need of it. Never fails.
+        _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => t.Name)]) : null;
         int nextId = 1;
         foreach (Target target in targets)
         {
@@ -467,6 +469,7 @@ internal static class SolutionRun
                 TestFilter = testFilter,
                 PropertySeed = context.Options.PropertySeed,
                 HitCountsVary = mutated.Any(t => t.ThreadedTests || t.BrowserTests),
+                Precompiler = context.Options.Precompiler,
                 PlaywrightTimeout = context.Options.PlaywrightTimeout,
                 PlaywrightTimeoutSet = CliApp.PlaywrightTimeoutPrinter(steps, application, context.Options.PlaywrightTimeout),
                 PropertyInputsFixed = CliApp.PropertyInputsPrinter(steps, application, context.Options.PropertySeed),

@@ -172,6 +172,79 @@ public class RuntimeSwitchTests : RuntimeCopy
     }
 
     [Fact]
+    public void The_exception_has_no_stack_trace_that_a_test_framework_would_report()
+    {
+        using ControlPage page = Attach(3);
+        page.Activate(1, hitLimit: 1);
+        Is(1);
+
+        Assert.Equal("", Assert.ThrowsAny<Exception>(() => Is(1)).StackTrace);
+    }
+
+    [Fact]
+    public void Code_that_calls_itself_is_stopped_before_the_stack_is_full()
+    {
+        using ControlPage page = Attach(3);
+        page.Activate(1, hitLimit: int.MaxValue);
+        var isActive = Control.GetMethod("Is")!.CreateDelegate<Func<int, bool>>();
+        Exception? thrown = null;
+        var thread = new Thread(() => thrown = Record.Exception(() => Recurse(isActive)), 512 * 1024);
+        thread.Start();
+        thread.Join();
+
+        Assert.Equal(Namespace + "HitLimitException", thrown?.GetType().FullName);
+        Assert.True(page.HitLimitReached);
+        Assert.Equal(HitLimitCause.Stack, page.StopReason);
+
+        static int Recurse(Func<int, bool> isActive) => isActive(1) ? Recurse(isActive) + 1 : 0;
+    }
+
+    [Fact]
+    public void Another_mutants_code_past_its_limit_stops_the_run_while_it_is_watched()
+    {
+        using ControlPage page = Attach(3);
+        page.Activate(1, hitLimit: 1000);
+        page.StartWatching([10, 10, 3, 10]);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.False(Is(2));
+        }
+
+        Exception exception = Assert.ThrowsAny<Exception>(() => Is(2));
+        Assert.Equal(Namespace + "HitLimitException", exception.GetType().FullName);
+        Assert.ThrowsAny<Exception>(() => Is(2));
+        // The mutant itself cannot go on either, and the first reason stays.
+        Assert.ThrowsAny<Exception>(() => Is(1));
+        Assert.Equal(HitLimitCause.Watch, page.StopReason);
+
+        // A test that is still in the loop once the mutant is off is stopped too, until the watch ends.
+        page.ActiveMutant = 0;
+        Assert.ThrowsAny<Exception>(() => Is(2));
+        page.StopWatching();
+        Assert.False(Is(2));
+    }
+
+    [Fact]
+    public void Reads_of_a_field_are_recorded_for_all_its_mutants_and_its_initializer_is_not()
+    {
+        System.Reflection.MethodInfo read = Control.GetMethod("Read")!.MakeGenericMethod(typeof(string));
+        Assert.Equal("a", read.Invoke(null, ["a", 1, 2]));
+        Call("StartCoverage");
+        Assert.Equal("a", read.Invoke(null, ["a", 2, 3]));
+        Assert.Equal(new[] { 2, 3 }, Call("StopCoverage"));
+
+        using ControlPage page = Attach(3);
+        read.Invoke(null, ["a", 1, 3]);
+        Assert.Equal([], page.ReadHits());
+        page.StartCoverage();
+        read.Invoke(null, ["a", 1, 2]);
+        page.ActiveMutant = 3;
+        Assert.True((bool)Call("IsUnrecorded", 3)!);
+        Assert.False((bool)Call("IsUnrecorded", 2)!);
+        Assert.Equal([1, 2], page.StopCoverage());
+    }
+
+    [Fact]
     public void A_hit_counter_stops_at_the_largest_number()
     {
         string path;

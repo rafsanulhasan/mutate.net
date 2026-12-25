@@ -205,11 +205,11 @@ public sealed class RunOptionsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("csharp", false, 1000)]
-    [InlineData("fsharp", false, 1000)]
-    [InlineData("js", true, null)]
-    [InlineData("python", true, 1000)]
-    public void A_run_adds_what_it_learned_to_the_schedulers_options(string component, bool addWhenIdle, int? max)
+    [InlineData("csharp", 1000)]
+    [InlineData("fsharp", 1000)]
+    [InlineData("js", null)]
+    [InlineData("python", 1000)]
+    public void A_run_adds_what_it_learned_to_the_schedulers_options(string component, int? max)
     {
         CliApp.RunOptions options = CliApp.ParseRunOptions(
             CommandLine.Parse([
@@ -222,7 +222,7 @@ public sealed class RunOptionsTests : IDisposable
 
         SchedulerOptions run = options.ForRun(threadedTests: true, cache, inScope, "main", completion, component);
 
-        Assert.Equal((7, max ?? Environment.ProcessorCount, addWhenIdle), (run.Concurrency, run.MaxConcurrency, run.AddWhenIdle));
+        Assert.Equal((7, max ?? Environment.ProcessorCount, true), (run.Concurrency, run.MaxConcurrency, run.AddWhenIdle));
         Assert.Equal((2.5, TimeSpan.FromSeconds(30), 6.0, LoopDetection.HitLimit), (run.TimeoutFactor, run.TimeoutBase, run.HitLimitFactor, run.LoopDetection));
         Assert.Equal((7, TimeSpan.FromMinutes(2), true, 2, 9), (run.MaxMutants, run.TimeBudget, run.IgnoreStatic, run.ConfirmKills, run.MaxTestStages));
         Assert.Equal("Not changed since main, and no earlier result applies.", run.OutOfScopeReason);
@@ -265,15 +265,16 @@ public sealed class RunOptionsTests : IDisposable
     }
 
     [Theory]
-    [InlineData(1, 1, 1, 2)]
-    [InlineData(5, 5, 2, 10)]
-    [InlineData(16, 16, 8, 24)]
-    [InlineData(64, 16, 32, 24)]
-    public void Hosts_start_per_core_for_dotnet_and_per_two_cores_elsewhere(int processors, int dotnet, int others, int most)
+    [InlineData(1, 1, 1, 3, 2)]
+    [InlineData(5, 5, 2, 15, 10)]
+    [InlineData(16, 16, 8, 24, 24)]
+    [InlineData(64, 16, 32, 24, 24)]
+    public void Hosts_start_per_core_for_dotnet_and_per_two_cores_elsewhere(int processors, int dotnet, int others, int mostDotnet, int mostOthers)
     {
         Assert.Equal(dotnet, CliApp.DefaultConcurrency(csharp: true, processors));
         Assert.Equal(others, CliApp.DefaultConcurrency(csharp: false, processors));
-        Assert.Equal(most, CliApp.AutoMaxConcurrency(processors));
+        Assert.Equal(mostDotnet, CliApp.AutoMaxConcurrency(csharp: true, processors));
+        Assert.Equal(mostOthers, CliApp.AutoMaxConcurrency(csharp: false, processors));
     }
 
     [Fact]
@@ -346,6 +347,14 @@ public sealed class RunOptionsTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(limit), options.TimeoutBase(threadedTests: false, browserTests: true));
         Assert.Equal(TimeSpan.FromSeconds(limit), options.ForRun(true, null, null, null, new RunCompletion(), "csharp", browserTests: true).TimeoutBase);
     }
+
+    [Theory]
+    [InlineData(false, null, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public void Tests_are_compiled_ahead_of_time_unless_that_is_turned_off(bool option, bool? config, bool expected) =>
+        Assert.Equal(expected, CliApp.ParseRunOptions(CommandLine.Parse(option ? ["--no-precompile"] : []), new MutateConfig { Precompile = config }, _box.Root, out _)!.Precompiler is not null);
 
     [Fact]
     public void A_given_limit_also_holds_for_browser_tests() =>
