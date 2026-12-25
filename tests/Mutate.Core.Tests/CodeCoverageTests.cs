@@ -1,3 +1,4 @@
+using System.Text.Json;
 namespace MutateNet.Core.Tests;
 
 public sealed class CodeCoverageTests
@@ -27,10 +28,10 @@ public sealed class CodeCoverageTests
     {
         CoverageFigure one = new(1, 2), two = new(3, 5);
 
-        Assert.Equal(new CoverageFigure(4, 7), CoverageFigure.Add(one, two));
-        Assert.Same(one, CoverageFigure.Add(one, null));
-        Assert.Same(two, CoverageFigure.Add(null, two));
-        Assert.Null(CoverageFigure.Add(null, null));
+        Assert.Equal(new CoverageFigure(4, 7), CoverageFigure.Sum([one, two]));
+        Assert.Equal(one, CoverageFigure.Sum([one, null]));
+        Assert.Equal(two, CoverageFigure.Sum([null, two]));
+        Assert.Null(CoverageFigure.Sum([null, null]));
     }
 
     [Fact]
@@ -225,7 +226,7 @@ public sealed class CodeCoverageTests
             {
               "note": "",
               "files": {
-                "a.go": { "lines": [[3, 1], [4, 0], [5, 2]], "branches": [["3:0", 3, 1], ["3:1", 3, 0]], "methods": [["Add:3", 1], ["Sub:9", 0]] },
+                "a.go": { "lines": [[3, 1], [4, 0], [5, 2]], "branches": [["3:0", 3, 1], ["3:1", 3, 0], ["3:2", 3, 1]], "methods": [["Add:3", 1], ["Sub:9", 0], ["Mul:12", 4]] },
                 "b.go": {}, "c.go": { "lines": [[1, 1]] }
               }
             }
@@ -233,7 +234,7 @@ public sealed class CodeCoverageTests
 
         ReportCoverage report = CodeCoverage.Parse(Json).ToReport();
 
-        Assert.Equal("lines 75.0% (3/4) · branches 50.0% (1/2) · methods 50.0% (1/2)", report.Text());
+        Assert.Equal("lines 75.0% (3/4) · branches 66.7% (2/3) · methods 66.7% (2/3)", report.Text());
         Assert.Null(report.Note);
         Assert.Equal(["a.go", "c.go"], report.Files!.Select(f => f.Path));
         Assert.Equal(["4"], report.Files![0].UncoveredLines);
@@ -248,5 +249,19 @@ public sealed class CodeCoverageTests
 
         Assert.Equal("lines 0.0% (0/1) · branches not measured · methods not measured", report.Text());
         Assert.Equal("Half of it.", report.Note);
+    }
+
+    [Theory]
+    [InlineData("[1, 1, 0]", true)]
+    [InlineData("[1, 0]", true)]
+    [InlineData("[1, 1]", false)]
+    public void Reports_for_agents_name_the_files_with_gaps(string lines, bool gap)
+    {
+        // A line that no test runs and one whose ways only partly ran: one of each is a gap too.
+        string files = $$"""{ "files": { "a.go": { "lines": [{{string.Join(", ", JsonSerializer.Deserialize<int[]>(lines)!.Select((n, i) => $"[{i + 1}, {n}]"))}}]{{(lines == "[1, 0]" ? ", \"branches\": [[\"a\", 1, 1], [\"b\", 1, 0]]" : "")}} } } }""";
+        MutationReport report = MutationReport.Create(
+            "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "go", [Sample.Mutant(1, MutantStatus.Killed)])], coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = CodeCoverage.Parse(files) });
+
+        Assert.Equal(gap, ToonReport.Create(report).Contains("coverageGaps", StringComparison.Ordinal));
     }
 }

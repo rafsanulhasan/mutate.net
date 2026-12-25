@@ -109,7 +109,7 @@ public static class LlvmCoverage
     /// <summary>How often each line's branches are in the output: the places of the branches repeat.</summary>
     private static Dictionary<(string File, int Line), int> Copies(string json, Func<string, string?> fileOf)
     {
-        var all = new Dictionary<(string File, int Line), (int Count, HashSet<string> Places)>();
+        var all = new Dictionary<(string File, int Line), List<string>>();
         using JsonDocument document = JsonDocument.Parse(json);
         foreach (JsonElement file in document.RootElement.GetProperty("data")[0].GetProperty("files").EnumerateArray())
         {
@@ -126,7 +126,7 @@ public static class LlvmCoverage
             }
         }
 
-        return all.ToDictionary(p => p.Key, p => p.Value.Count % p.Value.Places.Count == 0 ? p.Value.Count / p.Value.Places.Count : 1);
+        return all.ToDictionary(p => p.Key, p => Math.DivRem(p.Value.Count, p.Value.Distinct(StringComparer.Ordinal).Count()) is (var copies, 0) ? copies : 1);
 
         void Add(string name, JsonElement from, JsonElement? use)
         {
@@ -138,13 +138,12 @@ public static class LlvmCoverage
             foreach (JsonElement branch in branches.EnumerateArray())
             {
                 (string File, int Line) key = (name, (use ?? branch)[0].GetInt32());
-                if (!all.TryGetValue(key, out (int Count, HashSet<string> Places) known))
+                if (!all.TryGetValue(key, out List<string>? places))
                 {
-                    known = (0, []);
+                    all[key] = places = [];
                 }
 
-                known.Places.Add(string.Join(',', branch.EnumerateArray().Take(4).Concat(use?.EnumerateArray().Take(2) ?? []).Select(n => n.GetRawText())));
-                all[key] = (known.Count + 1, known.Places);
+                places.Add(string.Join(',', branch.EnumerateArray().Take(4).Concat(use?.EnumerateArray().Take(2) ?? []).Select(n => n.GetRawText())));
             }
         }
     }

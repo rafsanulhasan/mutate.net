@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.Testing;
 
 namespace MutateNet.Core.Tests;
 
@@ -69,6 +70,7 @@ public sealed class LlvmCoverageTests
     [InlineData("[4,5,4,9,0,1,0,0,4],[4,15,4,19,3,0,0,0,4]")]
     // A count that does not fit: better too many than wrong ones.
     [InlineData("[4,5,4,9,0,1,0,0,4],[4,5,4,9,0,1,0,0,4],[4,5,4,9,3,0,0,0,4]")]
+    [InlineData("[4,5,4,9,0,1,0,0,4],[4,15,4,19,0,1,0,0,4],[4,5,4,9,3,0,0,0,4],[4,15,4,19,0,1,0,0,4],[4,5,4,9,3,0,0,0,4]")]
     public void Other_branches_of_a_line_stay_apart(string? branches)
     {
         ReportFileCoverage file = Assert.Single(Read(branches is null ? null : Json(branches)).Files!);
@@ -102,7 +104,7 @@ public sealed class LlvmCoverageTests
     public async Task A_tool_that_fails_is_named()
     {
         string work = Directory.CreateTempSubdirectory("mutate-llvm-").FullName;
-        using var tool = new MutateNet.Testing.FakeCommand(new MutateNet.Testing.FakeAnswer { ExitCode = 1, Error = "no counts\n" });
+        using var tool = new FakeCommand(new FakeAnswer { ExitCode = 1, Error = "no counts\n" });
         try
         {
             foreach (string file in Directory.GetFiles(Path.GetDirectoryName(tool.FilePath)!))
@@ -119,5 +121,62 @@ public sealed class LlvmCoverageTests
         {
             Directory.Delete(work, recursive: true);
         }
+    }
+
+    [Fact]
+    public void Each_file_has_its_own_functions_and_branches()
+    {
+        const string Two = "SF:/work/a.c\nFN:3,main\nFN:5,main\nFNDA:0,main\nDA:3,1\nBRDA:3,0,0,1\nBRDA:3,0,1,1\nend_of_record\nSF:/work/b.c\nFN:7,g\nFNDA:4,main\nFNDA:4,g\nDA:7,1\nBRDA:7,0,0,0\nend_of_record\n";
+        var coverage = new CodeCoverage();
+
+        LlvmCoverage.Read(new LlvmCoverage.Export(Two, null), path => path[6..], (file, line) => (file, line) == ("a.c", 3), coverage);
+
+        IReadOnlyList<ReportFileCoverage> files = coverage.ToReport().Files!;
+        // The last place of a name counts, so main is not in the line that is left out.
+        Assert.Equal(new CoverageFigure(0, 1), files[0].Methods);
+        Assert.Equal((new CoverageFigure(1, 1), new CoverageFigure(0, 1)), (files[1].Methods, files[1].Branches));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_counts_are_merged_and_exported(bool branches)
+    {
+        string root = Directory.CreateTempSubdirectory("mutate-llvm-").FullName, bin = Path.Combine(root, "bin"), work = Path.Combine(root, "work");
+        try
+        {
+            Directory.CreateDirectory(work);
+            using FakeCommand tools = FakeCommand.Tools(bin, ["llvm-profdata", "llvm-cov"],
+                new FakeAnswer { WhenArgument = "--format=lcov", Output = "lcov" },
+                new FakeAnswer { WhenArgument = "--skip-functions", Output = "json" },
+                new FakeAnswer { WhenArgument = "merge" });
+
+            LlvmCoverage.Export export = await new CallersContext().CheckAsync(() => LlvmCoverage.ExportAsync(bin, ["1.profraw", "2.profraw"], ["b/a.o", @"b\b.o"], branches, work, TestContext.Current.CancellationToken));
+
+            Assert.Equal(("lcov", branches ? "json" : null), (export.Lcov.Trim(), export.Json?.Trim()));
+            string merged = $"--instr-profile={Path.Combine(work, "counts.profdata")}", programs = "@" + Path.Combine(work, "programs.txt");
+            Assert.Equal(["merge", "-sparse", "--failure-mode=all", $"--input-files={Path.Combine(work, "counts.txt")}", "-o", Path.Combine(work, "counts.profdata")], tools.Calls[0].Arguments);
+            Assert.Equal(
+                branches ? [["export", "--format=lcov", merged, programs], ["export", "--skip-functions", merged, programs]] : [["export", "--format=lcov", merged, programs]],
+                tools.Calls.Skip(1).Select(c => c.Arguments).OrderBy(a => a[1], StringComparer.Ordinal));
+            Assert.Equal(["1.profraw", "2.profraw"], await File.ReadAllLinesAsync(Path.Combine(work, "counts.txt"), TestContext.Current.CancellationToken));
+            Assert.Equal(["\"--object\" \"b/a.o\"", "\"--object\" \"b/b.o\""], await File.ReadAllLinesAsync(Path.Combine(work, "programs.txt"), TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Arguments_are_required()
+    {
+        var export = new LlvmCoverage.Export("", null);
+        await Assert.ThrowsAsync<ArgumentNullException>("counts", () => LlvmCoverage.ExportAsync("", null!, [], false, "", TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<ArgumentNullException>("programs", () => LlvmCoverage.ExportAsync("", [], null!, false, "", TestContext.Current.CancellationToken));
+        Assert.Throws<ArgumentNullException>("export", () => LlvmCoverage.Read(null!, p => p, (_, _) => false, new CodeCoverage()));
+        Assert.Throws<ArgumentNullException>("fileOf", () => LlvmCoverage.Read(export, null!, (_, _) => false, new CodeCoverage()));
+        Assert.Throws<ArgumentNullException>("isLeftOut", () => LlvmCoverage.Read(export, p => p, null!, new CodeCoverage()));
+        Assert.Throws<ArgumentNullException>("coverage", () => LlvmCoverage.Read(export, p => p, (_, _) => false, null!));
     }
 }
