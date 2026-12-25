@@ -56,7 +56,7 @@ mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and
   file and a test filter. **preview6 adopted ideas 6 to 11 and 13**: agent and CI output, budgets, static
   mutants, equivalent-mutant filters, a stronger mutator profile, a TypeScript checker and F# support. **preview7
   adopts the last two**, 12 and 14: kill confirmation and suggested tests. It also brings the F# mutators level with C#
-  (223 ids with every profile in preview7 and 230 now, against 30 in preview6 and Sabota's 9 categories).
+  (223 ids with every profile in preview7 and 235 now, against 30 in preview6 and Sabota's 9 categories).
 
 ## How it was measured
 
