@@ -111,7 +111,7 @@ internal static partial class DashboardApp
 
         WebApplication app = builder.Build();
         await app.Services.GetRequiredService<IReportStore>().InitializeAsync(CancellationToken.None).ConfigureAwait(false);
-        await app.Services.GetRequiredService<ProjectStore>().InitializeAsync(CancellationToken.None).ConfigureAwait(false);
+        app.Services.GetRequiredService<ProjectStore>().Initialize();
         if (!keys.HasKeys)
         {
             LogNoKeys(app.Logger);

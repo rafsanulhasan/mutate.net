@@ -153,7 +153,7 @@ public sealed class AddedProjectTests : IDisposable
         await using TestDashboard dashboard = await TestDashboard.StartAsync(true, b => b.Services.AddSingleton(new GitClient([], protocols: "file")));
         // Only the checks on the address keep "file" out.
         ProjectStore store = dashboard.App.Services.GetRequiredService<ProjectStore>();
-        await store.AddAsync(new ProjectSource("app", ProjectKind.Repository, new Uri(_folder).AbsoluteUri, "", "", "", DateTimeOffset.UtcNow), Token);
+        store.Add(new ProjectSource("app", ProjectKind.Repository, new Uri(_folder).AbsoluteUri, "", "", "", DateTimeOffset.UtcNow));
 
         await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
         AddedProject added = await dashboard.SettledAsync("app");
@@ -353,7 +353,7 @@ public sealed class AddedProjectTests : IDisposable
     {
         string folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(location, _folder));
         await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Projects:Folders", _folder));
-        await dashboard.App.Services.GetRequiredService<ProjectStore>().AddAsync(new ProjectSource("app", ProjectKind.Folder, folder, "", directory, "", DateTimeOffset.UtcNow), Token);
+        dashboard.App.Services.GetRequiredService<ProjectStore>().Add(new ProjectSource("app", ProjectKind.Folder, folder, "", directory, "", DateTimeOffset.UtcNow));
 
         await dashboard.ActAsync(HttpMethod.Post, "/api/checks/app");
 
@@ -364,7 +364,7 @@ public sealed class AddedProjectTests : IDisposable
     public async Task A_project_that_breaks_the_check_is_logged_and_the_next_is_looked_at()
     {
         await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Projects:Folders", _folder));
-        await dashboard.App.Services.GetRequiredService<ProjectStore>().AddAsync(new ProjectSource("bad", ProjectKind.Folder, "a\0b", "", "", "", DateTimeOffset.UtcNow), Token);
+        dashboard.App.Services.GetRequiredService<ProjectStore>().Add(new ProjectSource("bad", ProjectKind.Folder, "a\0b", "", "", "", DateTimeOffset.UtcNow));
 
         await dashboard.ActAsync(HttpMethod.Post, "/api/checks/bad");
         await AddFolderAsync(dashboard);
@@ -442,18 +442,18 @@ public sealed class AddedProjectTests : IDisposable
         await using var dashboard = new ListeningDashboard();
         dashboard.Settings["Dashboard:Projects:CheckMinutes"] = "0";
         await dashboard.StartAsync();
-        await dashboard.Services.GetRequiredService<ProjectStore>().AddAsync(new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", DateTimeOffset.UtcNow), Token);
+        dashboard.Services.GetRequiredService<ProjectStore>().Add(new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", DateTimeOffset.UtcNow));
         WriteReport("mutate-report.json", TestDashboard.Report(1, 0));
 
         await dashboard.RestartAsync();
 
         ProjectStore projects = dashboard.Services.GetRequiredService<ProjectStore>();
-        for (int i = 0; i < 400 && (await projects.GetAsync("app", Token))!.State.CheckedAt is null; i++)
+        for (int i = 0; i < 400 && projects.Get("app")!.State.CheckedAt is null; i++)
         {
             await Task.Delay(50, Token);
         }
 
-        Assert.Equal(1, (await projects.GetAsync("app", Token))!.State.Reports);
+        Assert.Equal(1, projects.Get("app")!.State.Reports);
     }
 
     [Fact]

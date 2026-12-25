@@ -4,7 +4,7 @@ using MutateNet.Core;
 
 namespace MutateNet.Dashboard;
 
-/// <summary>Keeps reports in one SQLite file: simple to back up, nothing else to run.</summary>
+/// <summary>Keeps reports in one SQLite file: simple to back up, nothing else to run. SQLite has no asynchronous calls, so each task has ended.</summary>
 internal sealed class SqliteReportStore : IReportStore
 {
     private const string Columns = "id, project, version, module, uploaded_at, total, killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending, tool_version, hit_limit";
@@ -17,15 +17,15 @@ internal sealed class SqliteReportStore : IReportStore
         _connectionString = new SqliteConnectionStringBuilder { DataSource = _path, Mode = SqliteOpenMode.ReadWriteCreate }.ToString();
     }
 
-    public async Task InitializeAsync(CancellationToken cancellationToken)
+    public Task InitializeAsync(CancellationToken cancellationToken)
     {
         if (Path.GetDirectoryName(_path) is { Length: > 0 } directory)
         {
             Directory.CreateDirectory(directory);
         }
 
-        await using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await ExecuteAsync(connection, """
+        using SqliteConnection connection = Open();
+        Execute(connection, """
             PRAGMA journal_mode = WAL;
             CREATE TABLE IF NOT EXISTS reports (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,21 +47,23 @@ internal sealed class SqliteReportStore : IReportStore
                 report TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS reports_key ON reports (project, version, module, id);
-            """, cancellationToken).ConfigureAwait(false);
-        await using SqliteCommand columns = connection.CreateCommand();
+            """);
+        using SqliteCommand columns = connection.CreateCommand();
         columns.CommandText = "SELECT COUNT(*) FROM pragma_table_info('reports') WHERE name = 'hit_limit'";
-        if (Convert.ToInt64(await columns.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture) == 0)
+        if (Convert.ToInt64(columns.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
         {
             // A database from before hit limits were counted on their own: its timeouts include them.
-            await ExecuteAsync(connection, "ALTER TABLE reports ADD COLUMN hit_limit INTEGER NOT NULL DEFAULT 0", cancellationToken).ConfigureAwait(false);
+            Execute(connection, "ALTER TABLE reports ADD COLUMN hit_limit INTEGER NOT NULL DEFAULT 0");
         }
+
+        return Task.CompletedTask;
     }
 
-    public async Task<long> SaveAsync(ReportUpload upload, CancellationToken cancellationToken)
+    public Task<long> SaveAsync(ReportUpload upload, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(upload);
-        await using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using SqliteCommand command = connection.CreateCommand();
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO reports (project, version, module, uploaded_at, total, killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending, tool_version, hit_limit, report)
             VALUES ($project, $version, $module, $uploadedAt, $total, $killed, $survived, $timeout, $noCoverage, $compileError, $runtimeError, $ignored, $pending, $toolVersion, $hitLimit, $report);
@@ -84,25 +86,25 @@ internal sealed class SqliteReportStore : IReportStore
         command.Parameters.AddWithValue("$pending", s.Pending);
         command.Parameters.AddWithValue("$toolVersion", upload.ToolVersion);
         command.Parameters.AddWithValue("$report", upload.Json);
-        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false), CultureInfo.InvariantCulture);
+        return Task.FromResult(Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture));
     }
 
-    public async Task<StoredReport?> GetLatestAsync(string project, string version, string module, CancellationToken cancellationToken)
+    public Task<StoredReport?> GetLatestAsync(string project, string version, string module, CancellationToken cancellationToken)
     {
-        await using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using SqliteCommand command = connection.CreateCommand();
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
         command.CommandText = $"SELECT {Columns}, report FROM reports WHERE project = $project AND version = $version AND module = $module ORDER BY id DESC LIMIT 1";
         command.Parameters.AddWithValue("$project", project);
         command.Parameters.AddWithValue("$version", version);
         command.Parameters.AddWithValue("$module", module);
-        await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        return await reader.ReadAsync(cancellationToken).ConfigureAwait(false) ? ReadReport(reader) : null;
+        using SqliteDataReader reader = command.ExecuteReader();
+        return Task.FromResult(reader.Read() ? ReadReport(reader) : null);
     }
 
-    public async Task<IReadOnlyList<StoredReport>> GetLatestPerModuleAsync(string project, string version, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<StoredReport>> GetLatestPerModuleAsync(string project, string version, CancellationToken cancellationToken)
     {
-        await using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using SqliteCommand command = connection.CreateCommand();
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
         command.CommandText = $"""
             SELECT {Columns}, report FROM reports WHERE id IN (
                 SELECT MAX(id) FROM reports WHERE project = $project AND version = $version GROUP BY module)
@@ -111,19 +113,19 @@ internal sealed class SqliteReportStore : IReportStore
         command.Parameters.AddWithValue("$project", project);
         command.Parameters.AddWithValue("$version", version);
         var reports = new List<StoredReport>();
-        await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        using SqliteDataReader reader = command.ExecuteReader();
+        while (reader.Read())
         {
             reports.Add(ReadReport(reader));
         }
 
-        return reports;
+        return Task.FromResult<IReadOnlyList<StoredReport>>(reports);
     }
 
-    public async Task<IReadOnlyList<ScorePoint>> GetHistoryAsync(string project, string version, string? module, int limit, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ScorePoint>> GetHistoryAsync(string project, string version, string? module, int limit, CancellationToken cancellationToken)
     {
-        await using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using SqliteCommand command = connection.CreateCommand();
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
         command.CommandText = $"""
             SELECT * FROM (
                 SELECT {Columns} FROM reports WHERE project = $project AND version = $version {(module is null ? "" : "AND module = $module")}
@@ -136,20 +138,20 @@ internal sealed class SqliteReportStore : IReportStore
         // Not in the query, and so not looked at, without a module.
         command.Parameters.AddWithValue("$module", module);
         var points = new List<ScorePoint>();
-        await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        using SqliteDataReader reader = command.ExecuteReader();
+        while (reader.Read())
         {
             MutationScore score = ReadScore(reader);
             points.Add(new ScorePoint(ReadTime(reader), reader.GetString(3), score.Score, score.CoveredScore, score.Killed, score.Survived, score.Timeout, score.HitLimit, score.CompileError, score.NoCoverage, score.Total, reader.GetString(14)));
         }
 
-        return points;
+        return Task.FromResult<IReadOnlyList<ScorePoint>>(points);
     }
 
-    public async Task<IReadOnlyList<ProjectSummary>> ListProjectsAsync(CancellationToken cancellationToken)
+    public Task<IReadOnlyList<ProjectSummary>> ListProjectsAsync(CancellationToken cancellationToken)
     {
-        await using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using SqliteCommand command = connection.CreateCommand();
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
         command.CommandText = $"""
             SELECT {Columns},
                 (SELECT COUNT(DISTINCT version) FROM reports c WHERE c.project = r.project),
@@ -158,19 +160,19 @@ internal sealed class SqliteReportStore : IReportStore
             ORDER BY id DESC
             """;
         var projects = new List<ProjectSummary>();
-        await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        using SqliteDataReader reader = command.ExecuteReader();
+        while (reader.Read())
         {
             projects.Add(new ProjectSummary(reader.GetString(1), reader.GetInt32(16), reader.GetInt32(17), ReadTime(reader), reader.GetString(2), reader.GetString(3), ReadScore(reader).Score));
         }
 
-        return projects;
+        return Task.FromResult<IReadOnlyList<ProjectSummary>>(projects);
     }
 
-    public async Task<IReadOnlyList<VersionSummary>> ListVersionsAsync(string project, CancellationToken cancellationToken)
+    public Task<IReadOnlyList<VersionSummary>> ListVersionsAsync(string project, CancellationToken cancellationToken)
     {
-        await using SqliteConnection connection = await OpenAsync(cancellationToken).ConfigureAwait(false);
-        await using SqliteCommand command = connection.CreateCommand();
+        using SqliteConnection connection = Open();
+        using SqliteCommand command = connection.CreateCommand();
         command.CommandText = $"""
             SELECT {Columns}, (SELECT COUNT(*) FROM reports c WHERE c.project = r.project AND c.version = r.version AND c.module = r.module)
             FROM reports r WHERE id IN (SELECT MAX(id) FROM reports WHERE project = $project GROUP BY version, module)
@@ -178,28 +180,28 @@ internal sealed class SqliteReportStore : IReportStore
             """;
         command.Parameters.AddWithValue("$project", project);
         var versions = new List<VersionSummary>();
-        await using SqliteDataReader reader = await command.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
-        while (await reader.ReadAsync(cancellationToken).ConfigureAwait(false))
+        using SqliteDataReader reader = command.ExecuteReader();
+        while (reader.Read())
         {
             MutationScore score = ReadScore(reader);
             versions.Add(new VersionSummary(reader.GetString(2), reader.GetString(3), score.Score, score.Total, reader.GetInt32(16), ReadTime(reader)));
         }
 
-        return versions;
+        return Task.FromResult<IReadOnlyList<VersionSummary>>(versions);
     }
 
-    private async Task<SqliteConnection> OpenAsync(CancellationToken cancellationToken)
+    private SqliteConnection Open()
     {
         var connection = new SqliteConnection(_connectionString);
-        await connection.OpenAsync(cancellationToken).ConfigureAwait(false);
+        connection.Open();
         return connection;
     }
 
-    private static async Task ExecuteAsync(SqliteConnection connection, string sql, CancellationToken cancellationToken)
+    private static void Execute(SqliteConnection connection, string sql)
     {
-        await using SqliteCommand command = connection.CreateCommand();
+        using SqliteCommand command = connection.CreateCommand();
         command.CommandText = sql;
-        await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+        command.ExecuteNonQuery();
     }
 
     private static StoredReport ReadReport(SqliteDataReader reader) =>

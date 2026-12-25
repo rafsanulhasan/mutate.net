@@ -11,7 +11,7 @@ internal sealed partial class ServerDashboardData(
     public async Task<HomeData> HomeAsync() => new(
         Info,
         await reports.ListProjectsAsync(CancellationToken.None).ConfigureAwait(false),
-        [.. (await projects.ListAsync(CancellationToken.None).ConfigureAwait(false)).Select(Show)],
+        [.. projects.List().Select(Show)],
         live.List());
 
     public async Task<ProjectData> ProjectAsync(string project, string? version)
@@ -21,7 +21,7 @@ internal sealed partial class ServerDashboardData(
         return new ProjectData(
             Info, versions, selected,
             selected is null ? [] : await reports.GetHistoryAsync(project, selected, null, HistoryLimit, CancellationToken.None).ConfigureAwait(false),
-            await projects.GetAsync(project, CancellationToken.None).ConfigureAwait(false) is { } added ? Show(added) : null,
+            projects.Get(project) is { } added ? Show(added) : null,
             [.. live.List().Where(r => r.Run.Project == project)]);
     }
 
@@ -34,7 +34,11 @@ internal sealed partial class ServerDashboardData(
 
     public Task<LiveRunDetails?> LiveRunAsync(string id) => Task.FromResult(live.Get(id));
 
-    public async Task<ActionResult> AddAsync(string key, NewProject project)
+    public Task<ActionResult> AddAsync(string key, NewProject project) => Task.FromResult(Add(key, project));
+
+    public Task<ActionResult> ActAsync(string key, string project, ProjectAction action) => Task.FromResult(Act(key, project, action));
+
+    private ActionResult Add(string key, NewProject project)
     {
         if (Refusal(key) is { } refusal)
         {
@@ -47,7 +51,7 @@ internal sealed partial class ServerDashboardData(
             return new ActionResult(StatusCodes.Status400BadRequest, null, problem);
         }
 
-        if (!await projects.AddAsync(source, CancellationToken.None).ConfigureAwait(false))
+        if (!projects.Add(source))
         {
             return new ActionResult(StatusCodes.Status409Conflict, null, $"There is a project {source.Project} already. Give this one another name, or remove that one first.");
         }
@@ -57,14 +61,14 @@ internal sealed partial class ServerDashboardData(
         return new ActionResult(StatusCodes.Status201Created, source.Project, null);
     }
 
-    public async Task<ActionResult> ActAsync(string key, string project, ProjectAction action)
+    private ActionResult Act(string key, string project, ProjectAction action)
     {
         if (Refusal(key) is { } refusal)
         {
             return refusal;
         }
 
-        if (await projects.GetAsync(project, CancellationToken.None).ConfigureAwait(false) is not { } added)
+        if (projects.Get(project) is not { } added)
         {
             return new ActionResult(StatusCodes.Status404NotFound, null, $"No project {project} was added to this dashboard.");
         }
@@ -74,16 +78,15 @@ internal sealed partial class ServerDashboardData(
             return new ActionResult(StatusCodes.Status403Forbidden, null, "This dashboard does not run mutation tests: its setting Runs:Enabled is off.");
         }
 
-        bool done = action is ProjectAction.Check or ProjectAction.Run
-            ? worker.Enqueue(project, action == ProjectAction.Run)
-            : await worker.RemoveAsync(added.Source, action == ProjectAction.RemoveWithReports, CancellationToken.None).ConfigureAwait(false);
-        if (!done)
+        bool later = action is ProjectAction.Check or ProjectAction.Run;
+        string? busy = later ? worker.Enqueue(project, action == ProjectAction.Run) : worker.Remove(added.Source, action == ProjectAction.RemoveWithReports);
+        if (busy is not null)
         {
-            return new ActionResult(StatusCodes.Status409Conflict, null, $"{project} is busy ({worker.Activity(project) ?? "just a moment"}). Try again when that is done.");
+            return new ActionResult(StatusCodes.Status409Conflict, null, $"{project} is busy ({busy}). Try again when that is done.");
         }
 
         LogAction(logger, action, project);
-        return new ActionResult(action is ProjectAction.Check or ProjectAction.Run ? StatusCodes.Status202Accepted : StatusCodes.Status200OK, project, null);
+        return new ActionResult(later ? StatusCodes.Status202Accepted : StatusCodes.Status200OK, project, null);
     }
 
     private ActionResult? Refusal(string key) =>

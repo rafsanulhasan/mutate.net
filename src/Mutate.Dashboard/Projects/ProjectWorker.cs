@@ -13,35 +13,58 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
 {
     private readonly Channel<string> _checks = Channel.CreateUnbounded<string>();
     private readonly Channel<string> _runs = Channel.CreateUnbounded<string>();
-    private readonly ConcurrentDictionary<string, string> _activity = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Doing> _activity = new(StringComparer.Ordinal);
 
     private const string WaitingToCheck = "waiting to be checked", Checking = "checking", WaitingToRun = "waiting to run", Running = "running mutation tests", Removing = "being removed";
 
-    /// <summary>What happens to a project at this moment, or null.</summary>
-    public string? Activity(string project) => _activity.GetValueOrDefault(project);
-
-    /// <summary>Asks for a look or a run; false when something is already going on.</summary>
-    public bool Enqueue(string project, bool run) =>
-        _activity.TryAdd(project, run ? WaitingToRun : WaitingToCheck) && (run ? _runs : _checks).Writer.TryWrite(project);
-
-    /// <summary>Forgets a project and deletes what the dashboard made for it; false when something is going on with it.</summary>
-    public async Task<bool> RemoveAsync(ProjectSource source, bool withReports, CancellationToken cancellationToken)
+    // Two of the same words are not the same, so that who began can be told.
+    private sealed class Doing(string words)
     {
-        if (!_activity.TryAdd(source.Project, Removing))
+        public string Words { get; } = words;
+    }
+
+    /// <summary>What happens to a project at this moment, or null.</summary>
+    public string? Activity(string project) => _activity.GetValueOrDefault(project)?.Words;
+
+    /// <summary>Asks for a look or a run.</summary>
+    /// <returns>Null, or what is already going on with the project.</returns>
+    public string? Enqueue(string project, bool run)
+    {
+        string? busy = Begin(project, run ? WaitingToRun : WaitingToCheck);
+        if (busy is null)
         {
-            return false;
+            (run ? _runs : _checks).Writer.TryWrite(project);
+        }
+
+        return busy;
+    }
+
+    /// <summary>Forgets a project and deletes what the dashboard made for it.</summary>
+    /// <returns>Null, or what is going on with the project, so that it stays.</returns>
+    public string? Remove(ProjectSource source, bool withReports)
+    {
+        if (Begin(source.Project, Removing) is { } busy)
+        {
+            return busy;
         }
 
         try
         {
-            await projects.RemoveAsync(source.Project, withReports, cancellationToken).ConfigureAwait(false);
+            projects.Remove(source.Project, withReports);
             DeleteFolder(DataFolder(source));
-            return true;
+            return null;
         }
         finally
         {
             _activity.TryRemove(source.Project, out _);
         }
+    }
+
+    private string? Begin(string project, string activity)
+    {
+        var mine = new Doing(activity);
+        Doing now = _activity.GetOrAdd(project, mine);
+        return ReferenceEquals(now, mine) ? null : now.Words;
     }
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) => Task.WhenAll(
@@ -55,7 +78,7 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
         {
             while (true)
             {
-                foreach (TrackedProject project in await projects.ListAsync(stoppingToken).ConfigureAwait(false))
+                foreach (TrackedProject project in projects.List())
                 {
                     Enqueue(project.Source.Project, run: false);
                 }
@@ -81,9 +104,9 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
             {
                 try
                 {
-                    if (await projects.GetAsync(project, stoppingToken).ConfigureAwait(false) is { } tracked)
+                    if (projects.Get(project) is { } tracked)
                     {
-                        _activity[project] = activity;
+                        _activity[project] = new Doing(activity);
                         await work(tracked.Source, stoppingToken).ConfigureAwait(false);
                     }
                 }
@@ -117,7 +140,7 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
             error = ex.Message;
         }
 
-        await projects.SetCheckedAsync(source.Project, time.GetUtcNow(), commit, found, error, cancellationToken).ConfigureAwait(false);
+        projects.SetChecked(source.Project, time.GetUtcNow(), commit, found, error);
     }
 
     private async Task RunAsync(ProjectSource source, CancellationToken cancellationToken)
@@ -141,7 +164,7 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
             error = ex.Message;
         }
 
-        await projects.SetRunAsync(source.Project, time.GetUtcNow(), error, log, cancellationToken).ConfigureAwait(false);
+        projects.SetRun(source.Project, time.GetUtcNow(), error, log);
     }
 
     /// <summary>A project's files, ready to be read.</summary>
@@ -172,8 +195,8 @@ internal sealed partial class ProjectWorker(ProjectStore projects, GitClient git
             version = FolderVersion.Of(root);
         }
 
-        string? directory = source.Directory.Length == 0 ? root : SafePath.Find(root, source.Directory);
-        return directory is not null && Directory.Exists(directory)
+        string? directory = SafePath.Find(root, source.Directory);
+        return Directory.Exists(directory)
             ? new Place(root, directory, version, commit)
             : throw new ProjectException($"There is no folder {source.Directory} in it.");
     }

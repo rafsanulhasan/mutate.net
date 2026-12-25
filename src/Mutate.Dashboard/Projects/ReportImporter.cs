@@ -88,31 +88,32 @@ internal sealed class ReportImporter(IReportStore store, DashboardOptions option
 
     private static IEnumerable<string> Find(string directory)
     {
-        var folders = new Queue<(string Path, int Depth)>([(directory, 0)]);
-        while (folders.TryDequeue(out (string Path, int Depth) at))
+        DirectoryInfo[] folders = [new(directory)];
+        for (int depth = 0; depth <= MaxDepth; depth++)
         {
-            FileSystemInfo[] entries;
-            try
+            foreach (DirectoryInfo folder in folders)
             {
-                entries = new DirectoryInfo(at.Path).GetFileSystemInfos();
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                continue;
+                var report = new FileInfo(Path.Combine(folder.FullName, FileName));
+                if (report.Exists && report.LinkTarget is null)
+                {
+                    yield return report.FullName;
+                }
             }
 
-            foreach (FileSystemInfo entry in entries.OrderBy(e => e.Name, StringComparer.Ordinal))
-            {
-                if (entry is FileInfo && entry.Name == FileName && entry.LinkTarget is null)
-                {
-                    yield return entry.FullName;
-                }
-                // Not into .mutate's own folders: they hold copies of the project.
-                else if (entry is DirectoryInfo && at.Depth < MaxDepth && !s_skipped.Contains(entry.Name) && Path.GetFileName(at.Path) != OutputFolder && entry.LinkTarget is null)
-                {
-                    folders.Enqueue((entry.FullName, at.Depth + 1));
-                }
-            }
+            // Not into .mutate's own folders: they hold copies of the project.
+            folders = [.. folders.Where(f => f.Name != OutputFolder).SelectMany(Below)];
+        }
+    }
+
+    private static IEnumerable<DirectoryInfo> Below(DirectoryInfo folder)
+    {
+        try
+        {
+            return folder.GetDirectories().Where(f => !s_skipped.Contains(f.Name) && f.LinkTarget is null).OrderBy(f => f.Name, StringComparer.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
         }
     }
 
@@ -125,20 +126,11 @@ internal sealed class ReportImporter(IReportStore store, DashboardOptions option
         {
             var files = new Dictionary<string, string>(StringComparer.Ordinal);
             sources[project.Path] = files;
-            if (ProjectFolder(root, project.Path) is not { } folder)
+            string? folder = ProjectFolder(root, project.Path);
+            foreach (ReportFile file in folder is null ? [] : project.Files)
             {
-                continue;
-            }
-
-            foreach (ReportFile file in project.Files)
-            {
-                if (SafePath.Find(root, Path.Combine(folder, file.Path.Replace('\\', '/'))) is not { } path || !File.Exists(path) || new FileInfo(path).Length > left)
-                {
-                    continue;
-                }
-
                 // Else it is shown without its source.
-                if (ReadableFile.Text(path) is { } text)
+                if (SafePath.Find(root, Path.Combine(folder!, file.Path.Replace('\\', '/'))) is { } path && Size(path) <= left && ReadableFile.Text(path) is { } text)
                 {
                     files[file.Path] = text;
                     left -= text.Length;
@@ -156,12 +148,15 @@ internal sealed class ReportImporter(IReportStore store, DashboardOptions option
     internal static string? ProjectFolder(string root, string projectPath)
     {
         string? found = SafePath.Find(root, projectPath);
-        string[] parts = projectPath.Split('/', '\\');
-        for (int skip = 1; found is null && skip < parts.Length; skip++)
+        string[] parts = projectPath.Split(['/', '\\'], StringSplitOptions.RemoveEmptyEntries);
+        for (int skip = 0; found is null && skip < parts.Length; skip++)
         {
-            found = parts[skip].Length == 0 ? null : SafePath.Find(root, string.Join('/', parts[skip..]));
+            found = SafePath.Find(root, string.Join('/', parts[skip..]));
         }
 
-        return found is null || Directory.Exists(found) ? found : Path.GetDirectoryName(found);
+        return Directory.Exists(found) ? found : Path.GetDirectoryName(found);
     }
+
+    // None for what is not a file.
+    private static long? Size(string path) => new FileInfo(path) is { Exists: true } file ? file.Length : null;
 }
