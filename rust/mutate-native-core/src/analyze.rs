@@ -158,7 +158,13 @@ impl Program<'_> {
         for (&(file, line, column, class), members) in &groups {
             let path = self.paths[file as usize].as_ref().unwrap();
             let source = &self.sources[path];
-            let chain = source.chain(line, column);
+            // A number there that no condition compares is none of the operands' numbers.
+            let chain = source.chain(line, column).filter(|c| {
+                !c.from_operand || !matches!(class, Class::Integer(_)) || {
+                    let conditions = self.conditions(file, source, c, &groups);
+                    members.iter().any(|i| conditions.iter().any(|c| code[*c].compares == Some(*i)))
+                }
+            });
             if let (Some(chain), Class::Integer(value)) = (&chain, class) {
                 // A number compared there belongs to the operand the comparison was compiled from.
                 let conditions = self.conditions(file, source, chain, &groups);
@@ -364,12 +370,13 @@ impl Program<'_> {
                 let of_bool = |i: &usize| code[*i].is_of_bool(code);
                 return match of(&[Kind::Equality]) {
                     equal if equal.is_empty() => {
-                        let place = members.first().and_then(|i| self.image.debug.row(code[*i].address));
-                        let inverted = code.iter().any(|c| {
-                            c.classes.contains(&Class::BitXor)
-                                && c.inverts
-                                && self.image.debug.row(c.address).map(|r| (r.file, r.line, r.column))
-                                    == place.map(|r| (r.file, r.line, r.column))
+                        let file = members.first().and_then(|i| self.image.debug.row(code[*i].address)).map(|r| r.file);
+                        // gcc places the inversion at the `!` and the condition that tests the result at the `if`.
+                        let inverted = code.iter().filter(|c| c.inverts && c.classes.contains(&Class::BitXor)).any(|c| {
+                            self.image.debug.row(c.address).filter(|r| Some(r.file) == file).is_some_and(|r| {
+                                let at = source.expression(r.line, r.column);
+                                at.iter().any(|t| t.kind == Kind::Not && expression.iter().any(|o| o.start == t.start))
+                            })
                         });
                         // Without the `!` of a bool the value is as it was before: whatever made it a bool stays.
                         (of(&[Kind::Not]), if inverted { Vec::new() } else { members })
@@ -646,6 +653,11 @@ mod tests {
                 "11:43 + -",
                 "12:43 < >=",
                 "12:43 < <=",
+                "14:11 >= >",
+                "14:11 >= <",
+                "14:23 <= >",
+                "14:23 <= <",
+                "21:9 ! ",
             ];
             assert_eq!(shown, expected, "{program}");
 

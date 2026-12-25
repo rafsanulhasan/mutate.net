@@ -51,6 +51,8 @@ pub struct Chain {
     /// Where it starts, with an `if` before it, and ends.
     pub start: usize,
     pub end: usize,
+    /// The place it was found from is where its first operand starts, so it can be that operand's own.
+    pub from_operand: bool,
 }
 
 pub struct Source {
@@ -148,14 +150,23 @@ impl Source {
         }
     }
 
-    /// The condition an `&&` or `||` at a place belongs to, or that starts there with its `if` or bracket, with everything that is joined to it.
+    /// The condition an `&&` or `||` at a place belongs to, or that starts there with its `if`, bracket or first operand, with everything
+    /// that is joined to it. clang places the last branch of a condition at that operand.
     pub fn chain(&self, line: u32, column: u32) -> Option<Chain> {
         let place = self.lines.get((line as usize).checked_sub(1)?)? + (column as usize).checked_sub(1)?;
         let mut at = self.tokens.partition_point(|t| t.start < place);
         let token = self.tokens.get(at).filter(|t| t.start == place)?;
+        let operand = at;
+        let mut from_operand = false;
         if !self.joins(token) {
             at += matches!(self.text_of(token), "if" | "while") as usize;
-            at = self.joint_inside(at)?;
+            at = match self.joint_inside(at) {
+                Some(joint) => joint,
+                None => {
+                    from_operand = true;
+                    self.joint_behind(operand)?
+                }
+            };
         }
 
         let (first, end) = loop {
@@ -181,7 +192,20 @@ impl Source {
             operands: operands.into_iter().map(|(_, t)| t).collect(),
             start: self.tokens[keyword].start,
             end: self.tokens[end].start,
+            from_operand,
         })
+    }
+
+    /// The first `&&` or `||` behind the token an expression starts with.
+    fn joint_behind(&self, start: usize) -> Option<usize> {
+        let end = self.outside(start, 1)?;
+        let mut depth = 0;
+        let joint = (start..end).find(|i| {
+            let token = &self.tokens[*i];
+            depth += (token.kind == Kind::Open) as i32 - (token.kind == Kind::Close) as i32;
+            depth == 0 && self.joins(token)
+        })?;
+        (self.outside(joint, -1)? == start).then_some(joint)
     }
 
     /// The first `&&` or `||` directly in the brackets that open at a token.
@@ -633,6 +657,11 @@ mod tests {
         assert_eq!(chain(nested, "if"), chain(nested, "|| e"));
         assert_eq!(chain(nested, "(a"), chain(nested, "|| e"));
         assert_eq!(chain("if (f(a && b)) c;", "if"), None);
+        // clang places the last branch at the first operand.
+        assert_eq!(chain("if (c >= 'a' && c <= 'z') d;", "c >="), is(">= <=", "if (c >= 'a' && c <= 'z'"));
+        assert_eq!(chain("return f(a && b) > 1 || c;", "f("), is("> _", "f(a && b) > 1 || c"));
+        assert_eq!(chain("if (c >= 'a' && c <= 'z') d;", "c <="), None);
+        assert_eq!(chain("if (c >= 'a') d && e;", "c >="), None);
         assert_eq!(chain("return a > 3 && b < 9;", "<"), None);
     }
 
