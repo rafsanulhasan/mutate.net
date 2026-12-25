@@ -40,7 +40,7 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
         string? solution = commandLine.Value("--solution") is { } s ? Path.GetFullPath(s, currentDirectory) : null;
         if (given.Count > 0 || solution is not null)
         {
-            return given.Count == 0 || (given.Count == 1 && solution is null && !IsPattern(given[0]) && !ReferencesSeveral(given[0], currentDirectory))
+            return given.Count == 0 || (given.Count == 1 && solution is null && !IsPattern(given[0]) && !ReferencesSeveral(Path.GetFullPath(given[0], currentDirectory)))
                 ? null
                 : Resolve(solution, given, currentDirectory, out error, language);
         }
@@ -56,15 +56,15 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
 
         if (config.Project is { } project)
         {
-            return IsPattern(project) || ReferencesSeveral(project, baseDirectory) ? Resolve(null, [project], baseDirectory, out error, language) : null;
+            return IsPattern(project) || ReferencesSeveral(Path.GetFullPath(project, baseDirectory)) ? Resolve(null, [project], baseDirectory, out error, language) : null;
         }
 
-        if (config.Solution is null && CliApp.FindSolution(commandLine, config, baseDirectory, currentDirectory, language) is null)
+        if (CliApp.FindSolution(commandLine, config, baseDirectory, currentDirectory, language) is null)
         {
             // Nothing says what to mutate: what is here, else what the named test projects reference.
             if (CliApp.FindProject(currentDirectory, language) is { } found)
             {
-                return ReferencesSeveral(found, currentDirectory) ? Resolve(null, [found], currentDirectory, out error, language) : null;
+                return ReferencesSeveral(found) ? Resolve(null, [found], currentDirectory, out error, language) : null;
             }
 
             IReadOnlyList<string> tests = Tests(commandLine, config, baseDirectory, currentDirectory, out error);
@@ -136,11 +136,19 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
     public ProjectSelection? Only(string language)
     {
         bool dotnet = language is "csharp" or "fsharp";
-        IReadOnlyList<string> all = dotnet && Solution is not null && Dotnet.Count == 0 && File.Exists(Solution) ? Listed(Solution) : Projects;
-        string[] mine = [.. all.Where(p => InstalledComponents.ForProject(p) == language)];
-        return mine.Length == all.Count && (mine.Length > 0 || (Solution is not null && language == "csharp")) ? this
-            : mine.Length > 0 ? new ProjectSelection(dotnet ? Solution : null, mine, dotnet ? TestProjects : [])
-            : null;
+        IReadOnlyList<string>? listed = dotnet && Solution is not null && Dotnet.Count == 0 ? Listed(Solution) : null;
+        string[] mine = [.. (listed ?? Projects).Where(p => InstalledComponents.ForProject(p) == language)];
+        if (mine.Length == listed?.Count && (language == "csharp" || mine.Length > 0))
+        {
+            // The whole solution; one that lists nothing is left to the run, which says why.
+            mine = [];
+        }
+        else if (mine.Length == 0)
+        {
+            return null;
+        }
+
+        return dotnet ? new ProjectSelection(Solution, mine, TestProjects) : new ProjectSelection(null, mine, []);
     }
 
     private static ProjectSelection? Named(MutateConfig config, string baseDirectory, string? language, out string? error) =>
@@ -269,8 +277,8 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
 
     private static bool IsTest(string project) => CliApp.IsDotnet(project) && MutateNet.Mtp.TestProjects.LooksLikeTestProject(project);
 
-    private static bool ReferencesSeveral(string value, string from) =>
-        ProjectFile(Path.GetFullPath(value, from)) is { } project
+    private static bool ReferencesSeveral(string path) =>
+        ProjectFile(path) is { } project
         && CliApp.IsDotnet(project)
         && MutateNet.Mtp.TestProjects.IsTestProject(project)
         && MutateNet.Mtp.TestProjects.References(project).Count(r => !IsTest(r)) > 1;
@@ -314,20 +322,15 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
     private static IEnumerable<string> Folders(string root)
     {
         yield return root;
-        foreach (string child in Directory.EnumerateDirectories(root, "*", new EnumerationOptions { IgnoreInaccessible = true }))
-        {
-            string name = Path.GetFileName(child);
-            if (name.StartsWith('.') || s_skippedFolders.Contains(name, StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
 
-            foreach (string folder in Folders(child))
-            {
-                yield return folder;
-            }
+        // The options leave out hidden folders, and those that this user may not read.
+        foreach (string folder in Directory.EnumerateDirectories(root, "*", new EnumerationOptions()).Where(d => !IsSkipped(Path.GetFileName(d))).SelectMany(Folders))
+        {
+            yield return folder;
         }
     }
+
+    private static bool IsSkipped(string folder) => folder.StartsWith('.') || s_skippedFolders.Contains(folder, StringComparer.OrdinalIgnoreCase);
 
     /// <summary>What the values with a leading <c>!</c> leave out: by relative path, folder, file name or name.</summary>
     private static Func<string, bool> Excluded(IEnumerable<string> given, string from)
@@ -336,7 +339,7 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
         return project =>
         {
             string relative = Path.GetRelativePath(from, project);
-            string[] forms = [relative, Path.GetDirectoryName(relative) ?? "", Path.GetFileName(project), Path.GetFileNameWithoutExtension(project)];
+            string[] forms = [relative, Path.GetDirectoryName(relative)!, Path.GetFileName(project), Path.GetFileNameWithoutExtension(project)];
             return globs.Any(g => forms.Any(g.IsMatch));
         };
     }

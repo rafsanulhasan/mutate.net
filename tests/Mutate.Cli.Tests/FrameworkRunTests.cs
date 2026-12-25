@@ -36,6 +36,59 @@ public sealed class FrameworkRunTests : IDisposable
         Assert.Equal(expected, _cli.BuiltTests.Select(b => b.Properties["TargetFramework"]).Distinct());
     }
 
+    /// <summary>Test projects with other frameworks each, of which the second takes longer to look up.</summary>
+    private Task<(IReadOnlyList<TestBuild>? Builds, string? Error)> PlanAsync(params string[] asked)
+    {
+        CliHost host = _cli.Host with
+        {
+            TestFrameworks = async (project, _, token) =>
+            {
+                if (project == "b/B.csproj")
+                {
+                    await Task.Delay(100, token);
+                    return new TestProjectFrameworks(["net9.0", "net11.0-ios"], ["net9.0"], []);
+                }
+
+                return new TestProjectFrameworks(["net10.0"], ["net10.0"], ["net10.0"]);
+            },
+        };
+        return FrameworkRun.PlanAsync(["a/A.csproj", "b/B.csproj"], asked, new Dictionary<string, string>(), host, new StepReporter(TextWriter.Null, false, host.Time), TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("net10.0", "A (net10.0), B")]
+    [InlineData("net9.0", "A, B (net9.0)")]
+    [InlineData("net9.0 net10.0", "A (net10.0), B (net9.0)")]
+    [InlineData("all", "A (net10.0), B")]
+    [InlineData("net10.0 net8.0", "--framework net8.0: no test project targets it (A targets net10.0; B targets net9.0, net11.0-ios).")]
+    [InlineData("net11.0-ios", "--framework net11.0-ios: its tests do not run as a program on this machine (docs/platforms.md).")]
+    public async Task Each_test_project_runs_for_the_frameworks_it_has(string asked, string expected)
+    {
+        (IReadOnlyList<TestBuild>? builds, string? error) = await PlanAsync(asked.Split(' '));
+
+        (error ?? string.Join(", ", builds!.Select(b => b.Name))).ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("all net10.0", "net11.0", "net10.0")]
+    [InlineData("all", "net11.0", "net11.0")]
+    [InlineData("net9.0 net10.0", "net11.0", "net9.0")]
+    [InlineData("", null, null)]
+    public void The_project_prefers_the_framework_asked_for(string asked, string? property, string? expected)
+    {
+        var properties = new Dictionary<string, string>();
+        if (property is not null)
+        {
+            properties["TargetFramework"] = property;
+        }
+
+        FrameworkSelection selection = FrameworkRun.Selection(["a.dll"], properties, asked.Split(' ', StringSplitOptions.RemoveEmptyEntries));
+
+        Assert.Multiple(
+            () => selection.Preferred.ShouldBe(expected),
+            () => selection.TestApplications.ShouldBe(["a.dll"]));
+    }
+
     [Theory]
     [InlineData("net8.0", "--framework net8.0: no test project targets it (Shop.Tests targets net9.0, net10.0, net11.0, net11.0-android).")]
     [InlineData("net11.0-android", "--framework net11.0-android: its tests do not run as a program on this machine (docs/platforms.md).")]
@@ -83,6 +136,53 @@ public sealed class FrameworkRunTests : IDisposable
         }
 
         FrameworkRun.ByFramework(applications, a => a, _cli.Write("src/Shop/Shop.csproj", project)).Count.ShouldBe(groups);
+    }
+
+    [Fact]
+    public void Tests_are_one_group_when_the_build_of_one_of_them_is_not_known()
+    {
+        string project = _cli.PathOf("src", "Shop", "Shop.csproj");
+        string known = _cli.PathOf("a", "Tests.dll");
+        Directory.CreateDirectory(_cli.PathOf("a"));
+        File.Copy(typeof(CliApp).Assembly.Location, _cli.PathOf("a", "Shop.dll"));
+
+        Assert.Multiple(
+            // One test project alone says nothing that needs a framework.
+            () => FrameworkRun.ByFramework([known], a => a, project).ShouldHaveSingleItem().ShouldSatisfyAllConditions(g => g.Key.ShouldBeNull(), g => g.ShouldBe([known])),
+            () => FrameworkRun.ByFramework([known, _cli.PathOf("b", "Tests.dll")], a => a, project).ShouldHaveSingleItem().ShouldSatisfyAllConditions(g => g.Key.ShouldBeNull(), g => g.Count().ShouldBe(2)),
+            () => FrameworkRun.ByFramework(["x", known], a => a == "x" ? null : a, project).ShouldHaveSingleItem().Key.ShouldBeNull(),
+            () => FrameworkRun.ByFramework([known, known], a => a, project).ShouldHaveSingleItem().Key.ShouldNotBeNull(),
+            () => FrameworkRun.ByFramework(Array.Empty<string>(), a => a, project).ShouldBeEmpty());
+    }
+
+    [Theory]
+    [InlineData("<A><AssemblyName>One</AssemblyName><AssemblyName> Two </AssemblyName><Other>Three</Other></A>", "Two")]
+    [InlineData("<A><AssemblyName>$(MSBuildProjectName).Core</AssemblyName></A>", "Shop.Core")]
+    [InlineData("<A><AssemblyName></AssemblyName></A>", "Shop")]
+    [InlineData("<A />", "Shop")]
+    public void The_name_of_a_projects_assembly(string project, string expected) =>
+        FrameworkRun.AssemblyName(_cli.Write("src/Shop/Shop.csproj", project)).ShouldBe(expected);
+
+    [Theory]
+    [InlineData("net11.0", "", "", "  Shop: mutated for net11.0\n")]
+    [InlineData("net11.0", "net10.0 net9.0", "", "  Shop: mutated for net11.0; code that only net10.0, net9.0 compiles has no mutants\n")]
+    [InlineData("net11.0", "net10.0", "net10.0", "  Shop: mutated for net11.0, net10.0\n")]
+    [InlineData(null, "", "", "")]
+    public void Says_which_frameworks_were_mutated(string? framework, string others, string second, string expected)
+    {
+        using var output = new StringWriter();
+        MutationBuildResult Of(string? name, Mutant mutant) => new()
+        {
+            ProjectName = "Shop", ProjectPath = "Shop.csproj", Language = "csharp", Mutants = [mutant], Timings = Timings(), TargetFramework = name,
+            OtherTargetFrameworks = others.Split(' ', StringSplitOptions.RemoveEmptyEntries),
+        };
+        Mutant first = Mutant(1);
+
+        FrameworkRun.Tell([Of(framework, first), .. second.Length > 0 ? [Of(second, Mutant(2))] : (MutationBuildResult[])[]], new StepReporter(output, false, _cli.Time));
+
+        Assert.Multiple(
+            () => _cli.Plain(output.ToString()).Replace("[#] ", "", StringComparison.Ordinal).ShouldBe(expected),
+            () => first.TargetFramework.ShouldBe(framework));
     }
 
     [Fact]
@@ -176,6 +276,18 @@ public sealed class FrameworkRunTests : IDisposable
         Mutant merged = FrameworkRun.Merge([[a], [b]]).ShouldHaveSingleItem();
 
         (merged.Status, merged.StatusReason).ShouldBe((expected, reason));
+    }
+
+    [Fact]
+    public void The_reason_of_the_verdict_stays()
+    {
+        Mutant a = Mutant(1, MutantStatus.Survived);
+        a.StatusReason = "static";
+        Mutant b = a.WithId(2);
+        b.Status = MutantStatus.NoCoverage;
+        (a.TargetFramework, b.TargetFramework) = ("net11.0", "net10.0");
+
+        FrameworkRun.Merge([[a], [b]]).ShouldHaveSingleItem().StatusReason.ShouldBe("net11.0: Survived; net10.0: NoCoverage. static");
     }
 }
 

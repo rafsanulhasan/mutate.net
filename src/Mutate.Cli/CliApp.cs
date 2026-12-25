@@ -2018,7 +2018,7 @@ public static class CliApp
                 return true;
             }
 
-            language = files.LanguagesWithTargets.FirstOrDefault() ?? files.SharedTargetLanguage();
+            language = files.TargetLanguages.SingleOrDefault();
         }
 
         language ??= ConfigFiles.LanguageOf(currentDirectory)
@@ -2030,7 +2030,7 @@ public static class CliApp
     /// The projects of a run, and the language whose settings it uses: null when they are in several languages, which then
     /// use their own. A run of C# and F# alone uses those of C#, and those of F# for what they say about F# files and tests.
     /// </summary>
-    private static bool TrySelectProjects(CommandLine commandLine, ConfigFiles files, string currentDirectory, ref string? language, out ProjectSelection? selection, out string? error)
+    internal static bool TrySelectProjects(CommandLine commandLine, ConfigFiles files, string currentDirectory, ref string? language, out ProjectSelection? selection, out string? error)
     {
         selection = null;
         error = null;

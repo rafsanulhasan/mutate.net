@@ -186,6 +186,185 @@ public sealed class ConfigFilesTests : IDisposable
     }
 
     [Fact]
+    public void Every_language_has_a_name_and_a_component() =>
+        ConfigFiles.Languages.Select(l => (l.Name, l.Component, ConfigFiles.NameOf(l.Component))).ShouldBe(
+        [
+            ("csharp", "csharp", "csharp"), ("fsharp", "fsharp", "fsharp"), ("javascript", "js", "javascript"), ("python", "python", "python"), ("go", "go", "go"),
+            ("rust", "rust", "rust"), ("java", "java", "java"), ("cpp", "cpp", "cpp"), ("php", "php", "php"),
+        ]);
+
+    [Theory]
+    [InlineData("""{ "project": "a.csproj" }""", "csharp", false)]
+    [InlineData("""{ "project": "a.csproj", "languages": { "csharp": { "project": "b.csproj" } } }""", "csharp", false)]
+    [InlineData("""{ "project": "a.csproj", "languages": { "go": { "project": "go" } } }""", "go csharp", true)]
+    [InlineData("""{ "projects": ["a.csproj"] }""", "", true)]
+    [InlineData("""{ "languages": null, "projects": [] }""", "", false)]
+    public async Task Knows_the_languages_that_have_something_to_mutate(string settings, string languages, bool several)
+    {
+        _box.Write("mutate.json", settings);
+
+        ConfigFiles files = await ReadAsync();
+
+        (string.Join(' ', files.TargetLanguages), files.NamesSeveralProjects).ShouldBe((languages, several));
+    }
+
+    [Fact]
+    public async Task A_language_without_settings_does_not_hide_the_next_one()
+    {
+        _box.Write("mutate.json", """{ "languages": { "go": null, "csharp": { "concurrency": 3 } }, "nope": 1 }""");
+
+        ConfigFiles files = await ReadAsync();
+
+        Assert.Multiple(
+            () => files.ConfigFor("csharp").Concurrency.ShouldBe(3),
+            () => files.Notes.ShouldBe(["mutate.json: there is no setting \"nope\", so it has no effect."]));
+    }
+
+    [Fact]
+    public async Task A_solution_is_for_csharp()
+    {
+        _box.Write("mutate.json", """{ "solution": "All.slnx" }""");
+
+        ConfigFiles files = await ReadAsync();
+
+        (files.ConfigFor("csharp").Solution, files.ConfigFor("js").Solution, files.SharedTargetLanguage()).ShouldBe(("All.slnx", null, "csharp"));
+    }
+
+    [Fact]
+    public void Settings_from_elsewhere_name_their_file()
+    {
+        Assert.Multiple(
+            () => ConfigFiles.Of(new MutateConfig { Concurrency = 2 }, _box.Root, _box.PathOf("stryker-config.json")).Names.ShouldBe("stryker-config.json"),
+            () => ConfigFiles.Of(new MutateConfig(), _box.Root).Names.ShouldBe(""));
+    }
+
+    [Fact]
+    public void The_language_of_a_path()
+    {
+        _box.Write("both/A.csproj", """<Project><ItemGroup><ProjectReference Include="B.fsproj" /></ItemGroup></Project>""");
+        _box.Write("both/B.fsproj", "<Project />");
+        _box.Write("go/go.mod");
+
+        string? Of(string path, string? preferred = null) => ConfigFiles.LanguageOf(_box.PathOf(path), preferred);
+
+        Assert.Multiple(
+            () => Of("both").ShouldBe("csharp"),
+            () => Of("both", "fsharp").ShouldBe("fsharp"),
+            () => Of("both", "go").ShouldBe("csharp"),
+            () => Of("go", "fsharp").ShouldBe("go"),
+            // It references an F# project, but is no test of it.
+            () => Of("both/A.csproj").ShouldBe("csharp"),
+            () => Of("Any.slnx").ShouldBe("csharp"),
+            () => Of("notes.txt").ShouldBeNull());
+    }
+
+    [Theory]
+    [InlineData("""{ "project": "go" }""", "--project fs/Tax.fsproj", "fsharp")]
+    [InlineData("""{ "project": "go" }""", "--solution All.slnx", "csharp")]
+    [InlineData("""{ "project": "go" }""", "--project fs/*", null)]
+    [InlineData("""{ "project": "go" }""", "--project fs/* --project fs/Tax.fsproj", null)]
+    [InlineData("""{ "project": "go" }""", "--project fs --project fs/Tax.fsproj", null)]
+    [InlineData("""{ "project": "go" }""", "", "go")]
+    [InlineData("""{ "languages": { "go": { "project": "go" } } }""", "", "go")]
+    [InlineData("""{ "projects": ["go"] }""", "", null)]
+    // Compiled files take the place of the projects; the folder's own project is their source.
+    [InlineData("""{ "project": "go" }""", "--wasm a.wasm", "fsharp")]
+    [InlineData("""{ "projects": ["go"] }""", "--native a.so", "fsharp")]
+    [InlineData("{}", "", "fsharp")]
+    [InlineData("{}", "--language fsharp --solution All.slnx", "fsharp")]
+    [InlineData("{}", "--language fsharp --project cs", "cs is csharp, not fsharp.")]
+    [InlineData("{}", "--language go --solution All.slnx", "All.slnx is csharp, not go.")]
+    public async Task The_language_whose_settings_a_run_uses(string settings, string args, string? expected)
+    {
+        _box.Write("mutate.json", settings);
+        _box.Write("Here.fsproj", "<Project />");
+        _box.Write("Here.slnx", "<Solution />");
+        _box.Write("cs/Shop.csproj", "<Project />");
+        _box.Write("fs/Tax.fsproj", "<Project />");
+        _box.Write("go/go.mod");
+
+        bool found = CliApp.TrySelectLanguage(Parse(args), await ReadAsync(), _box.Root, out string? language, out string? error);
+
+        (found, error ?? language).ShouldBe((error is null, expected));
+    }
+
+    [Theory]
+    [InlineData(1, "csharp")]
+    [InlineData(2, null)]
+    [InlineData(0, null)]
+    public async Task One_solution_in_the_folder_says_the_language(int solutions, string? expected)
+    {
+        for (int i = 0; i < solutions; i++)
+        {
+            _box.Write($"{i}.slnx", "<Solution />");
+        }
+
+        CliApp.TrySelectLanguage(Parse(""), await ReadAsync(), _box.Root, out string? language, out _).ShouldBeTrue();
+
+        language.ShouldBe(expected);
+    }
+
+    private static CommandLine Parse(string args) => CommandLine.Parse(["run", .. args.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
+
+    [Theory]
+    [InlineData("--project cs --project fs", "csharp", "csharp fsharp")]
+    [InlineData("--project fs --project fs2", "fsharp", "fsharp")]
+    [InlineData("--project cs --project go", null, "csharp go")]
+    [InlineData("--solution All.slnx --project cs --language csharp", "csharp", "csharp")]
+    // One language of a solution that the settings name, from their own folder.
+    [InlineData("--language csharp", "csharp", "csharp")]
+    public async Task The_language_of_the_projects_given(string args, string? expected, string components)
+    {
+        WriteProjects("""<Solution><Project Path="cs/Shop.csproj" /><Project Path="fs/Tax.fsproj" /></Solution>""");
+        _box.Write("ci/mutate.json", """{ "solution": "../All.slnx" }""");
+        ConfigFiles files = await ReadAsync("ci/mutate.json");
+        CommandLine commandLine = Parse(args);
+        CliApp.TrySelectLanguage(commandLine, files, _box.Root, out string? language, out _).ShouldBeTrue();
+
+        bool selected = CliApp.TrySelectProjects(commandLine, files, _box.Root, ref language, out ProjectSelection? selection, out string? error);
+
+        Assert.Multiple(
+            () => (selected, error, language).ShouldBe((true, null, expected)),
+            () => string.Join(' ', selection!.Components).ShouldBe(components));
+    }
+
+    private void WriteProjects(string solution)
+    {
+        _box.Write("All.slnx", solution);
+        _box.Write("cs/Shop.csproj", "<Project />");
+        _box.Write("fs/Tax.fsproj", "<Project />");
+        _box.Write("fs2/Vat.fsproj", "<Project />");
+        _box.Write("go/go.mod");
+    }
+
+    private const string OneFolder = "Compiled code (--wasm, --native, --llvm) is mutated with one --project, the folder with its sources.";
+
+    [Theory]
+    [InlineData("""{ "wasm": ["a"] }""", "--project go --project cs", OneFolder)]
+    [InlineData("""{ "native": ["a"] }""", "--project go --project cs", OneFolder)]
+    [InlineData("""{ "llvm": "a.ll" }""", "--project go --project cs", OneFolder)]
+    [InlineData("{}", "--wasm a.wasm --project go/*", OneFolder)]
+    [InlineData("""{ "languages": { "go": { "projects": ["go"], "wasm": ["a"] } } }""", "--language go", OneFolder)]
+    [InlineData("""{ "languages": { "go": { "projects": ["go"], "wasm": ["a"] } } }""", "--language go --project go", null)]
+    [InlineData("""{ "wasm": ["a"] }""", "--project go", null)]
+    // One language of several is no choice between them and compiled code.
+    [InlineData("""{ "languages": { "csharp": { "project": "cs" }, "rust": { "wasm": ["a"] } } }""", "--language csharp", null)]
+    [InlineData("""{ "languages": { "csharp": { "project": "cs" }, "rust": { "wasm": ["a"] } } }""", "--project fs/*", null)]
+    [InlineData("""{ "languages": { "csharp": { "project": "cs" }, "rust": { "wasm": ["a"] } } }""", "--solution all.txt", null)]
+    public async Task Compiled_code_goes_with_one_folder_of_sources(string settings, string args, string? expected)
+    {
+        WriteProjects("<Solution />");
+        _box.Write("mutate.json", settings);
+        ConfigFiles files = await ReadAsync();
+        CommandLine commandLine = Parse(args);
+        CliApp.TrySelectLanguage(commandLine, files, _box.Root, out string? language, out _).ShouldBeTrue();
+
+        CliApp.TrySelectProjects(commandLine, files, _box.Root, ref language, out _, out string? error).ShouldBe(expected is null);
+
+        error.ShouldBe(expected);
+    }
+
+    [Fact]
     public async Task A_run_uses_the_settings_of_its_projects_language()
     {
         _box.Write("cs/Shop.csproj", "<Project />");

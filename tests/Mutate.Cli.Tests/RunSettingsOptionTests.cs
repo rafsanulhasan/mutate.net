@@ -7,7 +7,7 @@ namespace MutateNet.Cli.Tests;
 /// <summary>Which .runsettings file a run uses, with fake builds and tests: the option, the setting and the project's own.</summary>
 public sealed class RunSettingsOptionTests : IDisposable
 {
-    private const string Fast = "<RunSettings><RunConfiguration><TestCaseFilter>Category=Fast</TestCaseFilter></RunConfiguration><LoggerRunSettings /></RunSettings>";
+    private const string Fast = "<RunSettings><RunConfiguration><TestCaseFilter>Category=Fast</TestCaseFilter></RunConfiguration><DataCollectionRunSettings /><LoggerRunSettings /></RunSettings>";
 
     private readonly CliSandbox _cli = new();
 
@@ -42,7 +42,7 @@ public sealed class RunSettingsOptionTests : IDisposable
         Assert.Equal(given, Used.RunSettings?.Path);
         Assert.Equal("(Name~A)&(Category=Fast)", Used.TestFilter?.Expression);
         Assert.Contains("  Shop.Tests: settings from given.runsettings\n", output, StringComparison.Ordinal);
-        Assert.Contains("Shop.Tests: not used from given.runsettings: LoggerRunSettings", output, StringComparison.Ordinal);
+        Assert.Contains("Shop.Tests: not used from given.runsettings: LoggerRunSettings, DataCollectionRunSettings\n", output, StringComparison.Ordinal);
         Assert.DoesNotContain("note:", output, StringComparison.Ordinal);
     }
 
@@ -124,6 +124,50 @@ public sealed class RunSettingsOptionTests : IDisposable
         (_, string output, _) = await RunAsync("--runsettings", "given.runsettings");
 
         Assert.Contains("note: the test framework of Shop.Tests does not read .runsettings files. Only the environment variables and the TestCaseFilter in it have an effect.\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task What_is_not_used_is_said_only_when_there_is_something()
+    {
+        _cli.Write("given.runsettings", "<RunSettings />");
+
+        (_, string output, _) = await RunAsync("--runsettings", "given.runsettings", "--verbose");
+
+        Assert.Multiple(
+            () => output.ShouldContain("settings from given.runsettings\n", Case.Sensitive),
+            () => output.ShouldNotContain("not used from"));
+    }
+
+    [Fact]
+    public async Task Filters_are_named_with_or_without_what_they_say()
+    {
+        TestFilter given = TestFilter.Parse("Name=A");
+        RunSettings settings = RunSettings.Load(_cli.Write("own.runsettings", Fast));
+        RunSettings none = RunSettings.Load(_cli.Write("none.runsettings", "<RunSettings />"));
+        var selection = new RunSettingsSelection();
+        TestBuild[] tests = [new("Plain"), new("First"), new("Second")];
+        CliHost host = _cli.Host with
+        {
+            ProjectRunSettings = (project, _, _) => Task.FromResult(new ProjectRunSettings(null, project switch
+            {
+                "Plain" => _cli.PathOf("none.runsettings"),
+                "First" => _cli.PathOf("own.runsettings"),
+                _ => _cli.Write("second.runsettings", Fast),
+            })),
+        };
+        selection.Prepare(tests, new Dictionary<string, string>(), host, TestContext.Current.CancellationToken);
+        foreach (TestBuild test in tests)
+        {
+            (await selection.FindAsync(test, test.Project + ".dll", new StepReporter(TextWriter.Null, false, _cli.Time))).ShouldBeNull();
+        }
+
+        Assert.Multiple(
+            () => RunSettingsSelection.DescribeFilter(given, settings, withExpression: false).ShouldBe("--test-filter with TestCaseFilter of own.runsettings"),
+            () => RunSettingsSelection.DescribeFilter(given, settings, withExpression: true).ShouldBe("--test-filter \"Name=A\" with TestCaseFilter \"Category=Fast\" of own.runsettings"),
+            () => RunSettingsSelection.DescribeFilter(given, none, withExpression: false).ShouldBe("--test-filter"),
+            () => RunSettingsSelection.DescribeFilter(null, null, withExpression: false).ShouldBe(""),
+            // The first of the test projects that has one.
+            () => selection.DescribeFilter(null, tests.Select(t => t.Project + ".dll")).ShouldBe("TestCaseFilter \"Category=Fast\" of own.runsettings"));
     }
 
     [Theory]

@@ -28,6 +28,9 @@ internal sealed class ConfigFiles
         ("rust", "rust"), ("java", "java"), ("cpp", "cpp"), ("php", "php"),
     ];
 
+    private static readonly Dictionary<string, string> s_components = Languages.ToDictionary(l => l.Name, l => l.Component, StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> s_names = Languages.ToDictionary(l => l.Component, l => l.Name, StringComparer.Ordinal);
+
     // Other names people may give a language's file or section.
     private static readonly string[] s_otherNames = ["cs", "fs", "js", "typescript", "ts", "py", "golang", "rs", "c", "c++", "cxx", "assembly", "asm"];
 
@@ -98,15 +101,17 @@ internal sealed class ConfigFiles
     /// <summary>The components of the languages whose own section or file says what to mutate.</summary>
     public IEnumerable<string> LanguagesWithTargets => Languages.Select(l => l.Component).Where(HasOwnTarget);
 
+    /// <summary>The components of all languages that the settings name projects or compiled files for.</summary>
+    public IReadOnlyList<string> TargetLanguages => [.. ((string?[])[.. LanguagesWithTargets, SharedTargetLanguage()]).OfType<string>().Distinct()];
+
     /// <summary>Whether the settings name a list of projects, or projects in more than one language.</summary>
-    public bool NamesSeveralProjects =>
-        IsSet(_shared, "projects") || LanguagesWithTargets.Append(SharedTargetLanguage()).OfType<string>().Distinct().Count() > 1;
+    public bool NamesSeveralProjects => IsSet(_shared, "projects") || TargetLanguages.Count > 1;
 
     /// <summary>Whether the settings name compiled files, for any language.</summary>
-    public bool NamesCompiledFiles => _own.Values.Append(_shared).Any(s => s_compiledFiles.Any(key => IsSet(s, key)));
+    public bool NamesCompiledFiles => ((JsonObject[])[.. _own.Values, _shared]).Any(s => s_compiledFiles.Any(key => IsSet(s, key)));
 
     /// <summary>The name of a component's language in the settings files.</summary>
-    public static string NameOf(string component) => Languages.FirstOrDefault(l => l.Component == component).Name ?? component;
+    public static string NameOf(string component) => s_names[component];
 
     /// <summary>The names of the languages, for messages.</summary>
     public static string LanguageNames => string.Join(", ", Languages.Select(l => l.Name));
@@ -279,13 +284,17 @@ internal sealed class ConfigFiles
     private string? Find(string name)
     {
         string[] found = [.. s_extensions.Select(e => Path.Combine(BaseDirectory, name + e)).Where(File.Exists)];
-        return found.Length < 2 ? found.FirstOrDefault()
-            : throw new InvalidDataException($"{BaseDirectory} has both {name}.json and {name}.toon. Keep one of them, or pick one with --config.");
+        return found switch
+        {
+            [] => null,
+            [string one] => one,
+            _ => throw new InvalidDataException($"{BaseDirectory} has both {name}.json and {name}.toon. Keep one of them, or pick one with --config."),
+        };
     }
 
     /// <summary>The component of a file named mutate.&lt;language&gt;.json or .toon.</summary>
     private static string? LanguageOfFile(string path) =>
-        Languages.FirstOrDefault(l => s_extensions.Any(e => string.Equals(Path.GetFileName(path), $"mutate.{l.Name}{e}", StringComparison.OrdinalIgnoreCase))).Component;
+        Path.GetFileName(path).ToLowerInvariant().Split('.') is ["mutate", string name, "json" or "toon"] ? s_components.GetValueOrDefault(name) : null;
 
     private void AddSections(string file, JsonNode sections)
     {
@@ -297,9 +306,9 @@ internal sealed class ConfigFiles
         foreach ((string name, JsonNode? section) in map)
         {
             string where = $"{file}, {LanguagesKey}.{name}";
-            if (Languages.FirstOrDefault(l => l.Name == name).Component is not { } component)
+            if (!s_components.TryGetValue(name, out string? component))
             {
-                string hint = InstalledComponents.ForLanguage(name) is { } other && Languages.Any(l => l.Component == other) ? $"Use \"{NameOf(other)}\"" : $"Use {LanguageNames}";
+                string hint = InstalledComponents.ForLanguage(name) is { } other && s_names.ContainsKey(other) ? $"Use \"{NameOf(other)}\"" : $"Use {LanguageNames}";
                 throw new InvalidDataException($"{file}: \"{LanguagesKey}\" has no language \"{name}\". {hint}.");
             }
 
@@ -387,8 +396,7 @@ internal sealed class ConfigFiles
         catch (JsonException ex)
         {
             // The message ends with a place in the bytes of a copy of the settings, which says nothing about the file.
-            int place = ex.Message.IndexOf(" | LineNumber:", StringComparison.Ordinal);
-            throw new InvalidDataException($"{where}: {(place < 0 ? ex.Message : ex.Message[..place])}", ex);
+            throw new InvalidDataException($"{where}: {ex.Message.Split(" | LineNumber:")[0]}", ex);
         }
 
         foreach ((string key, JsonNode? _) in settings)
