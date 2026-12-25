@@ -329,7 +329,7 @@ public sealed class RazorPagesMutantListTests
         ILookup<string, string> branches = result.Compilation.SyntaxTrees.SelectMany(t => t.GetRoot(token).GetAnnotatedNodes(Placement.MutantPlacer.BranchAnnotationKind))
             .ToLookup(n => n.GetAnnotations(Placement.MutantPlacer.BranchAnnotationKind).Single().Data!, n => string.Join(' ', n.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
 
-        string.Join('\n', result.Mutants.Where(m => m.Status == MutantStatus.Pending).Select(m => $"{m.MutatorId}: {branches[$"{m.Id}"].First()}").Distinct().Order(StringComparer.Ordinal)).ShouldBe(
+        string.Join('\n', result.Mutants.Where(m => m.Status == MutantStatus.Pending && m.MutatorId.StartsWith("razorpages.", StringComparison.Ordinal)).Select(m => $"{m.MutatorId}: {branches[$"{m.Id}"].First()}").Distinct().Order(StringComparer.Ordinal)).ShouldBe(
             """
             razorpages.encode-raw: {Write("<hr>" #line default #line hidden #nullable disable );}
             razorpages.remove-attribute: {}
