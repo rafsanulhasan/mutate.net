@@ -390,6 +390,7 @@ public sealed class CallMutantTests
             let b (xs: Partitioner<int>) (o: ParallelOptions) = Parallel.ForEach(xs, o, fun x -> ignore x)
             let c (xs: int[]) (t: CancellationToken) = Parallel.ForEachAsync(xs, t, fun x _ -> ValueTask.CompletedTask)
             let d (xs: int list) = Parallel.ForEach(source = xs, body = fun x -> ignore x)
+            let e (xs: int list) = Parallel.ForEach(xs, body = fun x -> ignore x)
             """,
             """
             parallel.first-item-only: Parallel.ForEach(xs, fun x -> ignore x) -> Parallel.ForEach(Seq.truncate 1 (xs), fun x -> ignore x) as Parallel.ForEach(global.MutateNet.Runtime.MutantParallel.FirstItem(xs), fun x -> ignore x)

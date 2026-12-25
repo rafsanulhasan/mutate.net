@@ -42,19 +42,20 @@ internal sealed class CompilerCommand
     /// </summary>
     public static async Task<CompilerCommand> ReadAsync(string project, IReadOnlyDictionary<string, string> properties, string dotnetCommand, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         string directory = Path.GetDirectoryName(project)!;
-        JsonElement? document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken).ConfigureAwait(false);
+        JsonElement? document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken);
         if (document is not { } built || !File.Exists(Property(built, "TargetPath")) || Arguments(built).Count == 0)
         {
             ProcessResult build = await ProcessRunner.RunAsync(
                 // The framework goes in as -f: as a property it would reach the restore of every referenced project.
-                dotnetCommand, ["build", project, "-nologo", "-v:q", .. properties.SelectMany<KeyValuePair<string, string>, string>(p => TargetFrameworks.IsProperty(p.Key) ? ["-f", p.Value] : [$"-p:{p.Key}={p.Value}"])], directory, null, null, cancellationToken).ConfigureAwait(false);
+                dotnetCommand, ["build", project, "-nologo", "-v:q", .. properties.SelectMany<KeyValuePair<string, string>, string>(p => TargetFrameworks.IsProperty(p.Key) ? ["-f", p.Value] : [$"-p:{p.Key}={p.Value}"])], directory, null, null, cancellationToken);
             if (build.ExitCode != 0)
             {
                 throw new InvalidOperationException($"Building {Path.GetFileName(project)} failed (exit code {build.ExitCode}):{Environment.NewLine}{(build.Output + build.Error).Trim()}");
             }
 
-            document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken).ConfigureAwait(false);
+            document = await DesignTimeBuildAsync(project, properties, dotnetCommand, cancellationToken);
         }
 
         if (document is not { } answer)

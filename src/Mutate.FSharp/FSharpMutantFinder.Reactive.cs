@@ -23,7 +23,7 @@ internal sealed partial class FSharpMutantFinder
         string name = called.idText;
         string text = Text(app.Range);
         string source = text[..(Span(called.idRange).Start - Span(app.Range).Start)].TrimEnd();
-        if (source is not [.. { Length: > 0 }, '.'])
+        if (!source.EndsWith('.'))
         {
             return;
         }
@@ -88,7 +88,7 @@ internal sealed partial class FSharpMutantFinder
     /// <summary>False for the swaps that this overload's twin does not have.</summary>
     private static bool Fits(FSharpFunctionUse use, string from, string to, IReadOnlyList<SynExpr> arguments, bool isStatic)
     {
-        string[] types = [.. use.Parameters.Select(p => FSharpTypes.Name(FSharpTypes.Strip(p.Type)) ?? "")];
+        string?[] types = [.. use.Parameters.Select(p => FSharpTypes.Name(FSharpTypes.Strip(p.Type)))];
         return (from, to) switch
         {
             ("Merge", "Switch") => arguments.Count == 0 && !isStatic,
@@ -102,11 +102,11 @@ internal sealed partial class FSharpMutantFinder
         };
     }
 
-    /// <summary>The operators System.Reactive has: the table holds those of other libraries too.</summary>
+    /// <summary>The operators System.Reactive has, besides those named above: the table holds those of other libraries too.</summary>
     private static readonly HashSet<string> s_rxNames = new(StringComparer.Ordinal)
     {
-        "All", "Aggregate", "Any", "CombineLatest", "Concat", "First", "FirstAsync", "FirstOrDefault", "FirstOrDefaultAsync", "Last", "LastAsync",
-        "LastOrDefault", "LastOrDefaultAsync", "Max", "MaxBy", "Merge", "Min", "MinBy", "Scan", "Skip", "SkipLast", "SkipUntil", "SkipWhile", "Take",
+        "Aggregate", "Any", "CombineLatest", "First", "FirstAsync", "FirstOrDefault", "FirstOrDefaultAsync", "Last", "LastAsync",
+        "LastOrDefault", "LastOrDefaultAsync", "Max", "MaxBy", "Merge", "Min", "MinBy", "Scan", "Skip", "SkipLast", "SkipWhile", "Take",
         "TakeLast", "TakeUntil", "TakeWhile", "Zip",
     };
 
@@ -120,7 +120,7 @@ internal sealed partial class FSharpMutantFinder
     private static bool ReturnsStream(FSharpType function)
     {
         FSharpType type = FSharpTypes.Strip(function);
-        return type.GenericArguments.Count > 0 && FSharpTypes.Name(FSharpTypes.Strip(type.GenericArguments[^1])) == "System.IObservable";
+        return type.GenericArguments is [.., var result] && FSharpTypes.Name(FSharpTypes.Strip(result)) == "System.IObservable";
     }
 
     /// <summary>For <c>xs.Publish().RefCount()</c>: Publish, and the text of <c>xs</c>.</summary>

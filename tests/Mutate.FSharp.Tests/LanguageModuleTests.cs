@@ -158,7 +158,7 @@ public sealed class LanguageModuleTests : IDisposable
     {
         Frameworks("net8.0;net10.0");
 
-        MutationBuildResult result = await BuildForAsync(FrameworkSelection.Default, new() { ["targetframework"] = "net8.0" });
+        MutationBuildResult result = await BuildForAsync(FrameworkSelection.Default, new() { ["Configuration"] = "Release", ["targetframework"] = "net8.0" });
 
         Assert.Multiple(
             () => result.Errors.ShouldBeEmpty(),
@@ -435,6 +435,23 @@ public sealed class LanguageModuleTests : IDisposable
         Mutant mutant = Assert.Single(FSharpLanguageModule.CreateMutants("M.fs", source, FSharpCode.Find(source), 1));
 
         Assert.Equal(new SourceLocation(3, 5, 4, 8, 25, 9), mutant.Location);
+    }
+
+    [Fact]
+    public void A_mutant_that_leaves_tasks_running_or_keeps_a_value_from_being_filled_needs_a_host_of_its_own()
+    {
+        const string source = """
+            module M
+            open System.Threading.Tasks
+            let mutable table : string = null
+            let all (a: Task) (b: Task) = Task.WhenAll(a, b)
+            let fill (a: int) = if isNull table || a > 3 then table <- "x"
+            let plain (a: int) = a > 4
+            """;
+
+        List<Mutant> mutants = FSharpLanguageModule.CreateMutants("M.fs", source, FSharpCode.Find(source, id => id is "async.whenall-to-whenany" or "rel.gt-to-ge", typed: true), 1);
+
+        mutants.Select(m => (m.OriginalText, m.NeedsFreshHost)).ShouldBe([("Task.WhenAll(a, b)", true), ("a > 3", true), ("a > 4", false)]);
     }
 
     [Fact]

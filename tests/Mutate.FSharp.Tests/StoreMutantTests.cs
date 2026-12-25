@@ -109,9 +109,15 @@ public sealed class StoreMutantTests
                 [<Fluxor.ReducerMethodAttribute>]
                 static member Sometimes(state: State, action: int) = if action > 0 then { state with Count = action } else state
                 static member NotOne(state: State, action: int) = { state with Count = action }
+                [<System.Obsolete("old"); ReducerMethod>]
+                static member Helped(state: State, action: char) =
+                    let helper (state: State) = { state with Count = 8; Name = "" }
+                    helper state
             type ByClass() =
                 inherit Reducer<State, int>()
                 override _.Reduce(state, action) = { state with Count = action }
+                member _.Reduce(state: State, action: string) = { state with Name = action }
+                member _.Next(state: State, action: int) = { state with Count = action }
             type Effects() =
                 [<EffectMethod>]
                 member _.Load(action: int, dispatcher: IDispatcher) : Task = Task.Delay(action)
@@ -135,6 +141,7 @@ public sealed class StoreMutantTests
             store.reducer.drop-update: 1 -> state.Count
             store.reducer.drop-update: action -> state.Name
             store.reducer.ignore-action: { state with Count = action } -> state
+            store.reducer.ignore-action: helper state -> state
             store.reducer.ignore-action: { state with Count = action } -> state
             store.effect.ignore-action: Task.Delay(action) -> Task.CompletedTask as System.Threading.Tasks.Task.CompletedTask
             store.effect.ignore-action: task { dispatcher.Dispatch(action) } :> Task -> Task.CompletedTask as System.Threading.Tasks.Task.CompletedTask
@@ -262,6 +269,9 @@ public sealed class StoreMutantTests
                 let extended (msg: Msg) (model: Model) =
                     let next = { model with Count = 5 }
                     next, Cmd.none
+                let bracketed (msg: Msg) (model: Model) = (model), Cmd.none
+                let reset () : Model * Cmd<Msg> = { Count = 9; Name = "" }, Cmd.none
+                let whatever _ (model: Model) : Model * Cmd<Msg> = { model with Count = 10 }, Cmd.none
             """,
             """
             store.effect.drop-command: Cmd.ofMsg msg -> Cmd.none as []
@@ -275,6 +285,7 @@ public sealed class StoreMutantTests
             store.reducer.drop-update: "" -> model.Name
             store.reducer.drop-update: 5 -> model.Count
             store.reducer.ignore-action: next -> model
+            store.reducer.ignore-action: { model with Count = 10 } -> model
             """,
             "store.*");
 

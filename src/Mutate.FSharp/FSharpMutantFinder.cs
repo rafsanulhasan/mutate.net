@@ -71,7 +71,7 @@ internal sealed partial class FSharpMutantFinder
     private readonly HashSet<object> _skipped = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Line ranges (1-based, inclusive) of string literals that span lines: text that must not be moved.</summary>
-    private readonly List<(int First, int Last)> _multiLineStrings = [];
+    private readonly List<(int First, int Last)> _multiLineStrings = new();
 
     /// <summary>The computation expression whose statements are being walked, or null in plain code.</summary>
     private string? _computation;
@@ -299,7 +299,7 @@ internal sealed partial class FSharpMutantFinder
                 return;
             case SynExpr.ComputationExpr computation:
                 // The builder in front of the braces names it: see App.
-                string kind = _builders.GetValueOrDefault(computation, "");
+                string kind = _builders.GetValueOrDefault(computation, nameof(computation));
                 if (kind != "query")
                 {
                     // query { } becomes an expression tree: the switch would be part of the query.

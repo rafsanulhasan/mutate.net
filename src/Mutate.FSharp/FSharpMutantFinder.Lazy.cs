@@ -2,6 +2,7 @@ using System.Collections;
 using System.Reflection;
 using FSharp.Compiler.Symbols;
 using FSharp.Compiler.Syntax;
+using Microsoft.FSharp.Collections;
 using Range = FSharp.Compiler.Text.Range;
 
 namespace MutateNet.FSharp;
@@ -41,7 +42,7 @@ internal sealed partial class FSharpMutantFinder
     /// Where the names of values stand that live on though the checker calls them local: <c>static let</c>, and what a function
     /// that is returned keeps (<c>let cache = Dictionary() in fun key -> ...</c>).
     /// </summary>
-    private readonly HashSet<(int Line, int Column)> _kept = [];
+    private readonly HashSet<(int Line, int Column)> _kept = new();
 
     /// <summary>The local names whose value was read from shared state, by where they stand.</summary>
     private readonly Dictionary<(int Line, int Column), (HashSet<string> State, Range Value)> _readBefore = [];
@@ -122,13 +123,7 @@ internal sealed partial class FSharpMutantFinder
 
     private void AddFill(SynExpr whole, IEnumerable<object?> deciding, Range[] ranges, IEnumerable<object?> rest, Range? function)
     {
-        object?[] conditions = [.. deciding.SelectMany(d => Descendants(d, intoFunctions: true).Prepend(d))];
-        if (conditions.Any(c => Filled(c) is not null))
-        {
-            _fills.Add(new Fill(whole.Range, ranges, function)); // if seen.Add item then: asks and fills
-            return;
-        }
-
+        object?[] conditions = [.. deciding.SelectMany(d => Whole(d, intoFunctions: true))];
         HashSet<string> read = [.. conditions.SelectMany(SharedState)];
         var values = new List<Range>(ranges);
         foreach ((HashSet<string> state, Range value) in conditions.OfType<SynExpr>().Select(ReadBefore).OfType<(HashSet<string>, Range)>())
@@ -137,7 +132,8 @@ internal sealed partial class FSharpMutantFinder
             values.Add(value);
         }
 
-        if (read.Count > 0 && rest.SelectMany(r => Descendants(r, intoFunctions: true).Prepend(r)).Any(n => Filled(n) is { } filled && read.Contains(filled)))
+        // if seen.Add item then: asks and fills
+        if (conditions.Any(c => Filled(c) is not null) || read.Overlaps(rest.SelectMany(r => Whole(r, intoFunctions: true)).Select(Filled).OfType<string>()))
         {
             _fills.Add(new Fill(whole.Range, [.. values], function));
         }
@@ -150,7 +146,7 @@ internal sealed partial class FSharpMutantFinder
     {
         foreach ((Ident name, SynExpr value) in Names(bindings))
         {
-            HashSet<string> state = [.. Descendants(value, intoFunctions: false).Prepend(value).SelectMany(SharedState)];
+            HashSet<string> state = [.. Whole(value, intoFunctions: false).SelectMany(SharedState)];
             if (state.Count > 0 && Unparenthesize(value) is not (SynExpr.Lambda or SynExpr.MatchLambda))
             {
                 _readBefore[Place(name)] = (state, value.Range);
@@ -236,7 +232,7 @@ internal sealed partial class FSharpMutantFinder
         SynExpr.App { isInfix: false } app when Method(app) is { } method && (s_adding.Contains(method.Name) || s_filling.Contains(method.Name)) => method.Collection,
         SynExpr.DotIndexedSet set => Collection(set.objectExpr),
         SynExpr.Set { targetExpr: SynExpr.App entry } => Collection(entry.funcExpr),
-        SynExpr.NamedIndexedPropertySet set => set.longDotId.LongIdent.Select(SharedState).OfType<string>().LastOrDefault(),
+        SynExpr.NamedIndexedPropertySet set => State(set.longDotId.LongIdent),
         _ => null,
     };
 
@@ -246,19 +242,23 @@ internal sealed partial class FSharpMutantFinder
         SynExpr function = app.funcExpr is SynExpr.TypeApp typed ? typed.expr : app.funcExpr;
         return function switch
         {
-            SynExpr.LongIdent { longDotId: var names } when names.LongIdent.Length > 1 && s_adding.Union(s_filling).Contains(LastIdent(names.LongIdent).idText) =>
-                (LastIdent(names.LongIdent).idText, names.LongIdent.SkipLast(1).Select(SharedState).OfType<string>().LastOrDefault()),
+            SynExpr.LongIdent { longDotId: var names } => (LastIdent(names.LongIdent).idText, State(names.LongIdent.SkipLast(1))),
             SynExpr.DotGet get => (LastIdent(get.longDotId.LongIdent).idText, Collection(get.expr)),
             _ => null,
         };
     }
 
-    private string? Collection(SynExpr expression) => SharedState(Unparenthesize(expression)).LastOrDefault();
+    private string? Collection(SynExpr expression) => State(IdentsOf(Unparenthesize(expression)));
 
-    private IEnumerable<string> SharedState(object? expression) => expression switch
+    private IEnumerable<string> SharedState(object? expression) => IdentsOf(expression).Select(SharedState).OfType<string>();
+
+    /// <summary>The shared state in <c>Module.cache.Entries</c>: only one of the names can be it, since what follows belongs to it.</summary>
+    private string? State(IEnumerable<Ident> names) => names.Select(SharedState).OfType<string>().ToArray() is [.., var state] ? state : null;
+
+    private static FSharpList<Ident> IdentsOf(object? expression) => expression switch
     {
-        SynExpr.Ident ident => new[] { SharedState(ident.ident) }.OfType<string>(),
-        SynExpr.LongIdent longIdent => longIdent.longDotId.LongIdent.Select(SharedState).OfType<string>(),
+        SynExpr.Ident ident => [ident.ident],
+        SynExpr.LongIdent longIdent => longIdent.longDotId.LongIdent,
         _ => [],
     };
 
@@ -282,6 +282,9 @@ internal sealed partial class FSharpMutantFinder
 
         return Declared(name) is { } declared && _kept.Contains(declared) ? $"{declared.Line}:{declared.Column}" : null;
     }
+
+    /// <summary>A node and all syntax below it.</summary>
+    private static IEnumerable<object?> Whole(object? node, bool intoFunctions) => [node, .. Descendants(node, intoFunctions)];
 
     /// <summary>All syntax below a node, without the insides of functions unless <paramref name="intoFunctions"/>.</summary>
     private static IEnumerable<object> Descendants(object? node, bool intoFunctions)

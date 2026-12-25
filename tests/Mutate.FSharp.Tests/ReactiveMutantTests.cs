@@ -162,6 +162,7 @@ public sealed class ReactiveMutantTests
             module M
             open System
             open System.Collections.Generic
+            open System.Reactive.Concurrency
             open System.Reactive.Linq
             let listed (a: IObservable<int>) (list: IEnumerable<int>) = a.Zip(list, (fun x y -> x + y))
             let streams (list: IEnumerable<IObservable<int>>) = Observable.Zip(list)
@@ -169,12 +170,21 @@ public sealed class ReactiveMutantTests
             let by (a: IObservable<int>) (b: IObservable<int>) = a.Sample(b)
             let late (a: IObservable<int>) = a.SkipUntil(DateTimeOffset.Now)
             let flat (a: IObservable<int>) (b: IObservable<int>) = System.Reactive.Linq.Observable.SelectMany(a, (fun (x: int) -> b))
+            let some (a: IObservable<int>) = System.Reactive.Linq.Observable.Take(a, 1)
+            let until (a: IObservable<int>) = a.TakeUntil(DateTimeOffset.Now, Scheduler.Default)
+            let below (a: IObservable<int>) =
+                a
+                    .Do(fun x -> ())
             """,
             """
             rx.zip-to-combine-latest: Observable.Zip(list) -> Observable.CombineLatest(list)
             rx.merge-to-concat: Observable.Merge(inner) -> Observable.Concat(inner)
             rx.remove-throttle: a.Sample(b) -> a.AsObservable()
             rx.skip-until-to-take-until: a.SkipUntil(DateTimeOffset.Now) -> a.TakeUntil(DateTimeOffset.Now)
+            rx.take-to-skip: System.Reactive.Linq.Observable.Take(a, 1) -> System.Reactive.Linq.Observable.Skip(a, 1)
+            rx.take-until-to-skip-until: a.TakeUntil(DateTimeOffset.Now, Scheduler.Default) -> a.SkipUntil(DateTimeOffset.Now, Scheduler.Default)
+            rx.remove-take-until: a.TakeUntil(DateTimeOffset.Now, Scheduler.Default) -> a.AsObservable()
+            rx.remove-tap: a\n        .Do(fun x -> ()) -> a.AsObservable()
             """,
             "rx.*");
 
@@ -237,6 +247,7 @@ public sealed class ReactiveMutantTests
                 [ a.Subscribe(show, fail, stop); a.Subscribe(show, stop); a.Subscribe(show, onError = fail) ]
             let functions (a: IObservable<int>) (show: int -> unit) (fail: exn -> unit) (stop: unit -> unit) = a.Subscribe(show, fail, stop)
             let ended (s: IDisposable) (all: CompositeDisposable) = s.DisposeWith(all)
+            let named (a: IObservable<int>) (show: Action<int>) (stop: Action) = ObservableExtensions.Subscribe(a, show, stop)
             let observed (o: ObserverBase<int>) (e: exn) = o.OnError(e)
             let own (f: Feed) (d: CompositeDisposable) (e: exn) =
                 f.Subscribe(ignore, ignore)
@@ -250,6 +261,7 @@ public sealed class ReactiveMutantTests
             rx.drop-error-handler: a.Subscribe(show, fail, stop) -> a.Subscribe(show, stop)
             rx.drop-completed-handler: a.Subscribe(show, fail, stop) -> a.Subscribe(show, fail)
             rx.leak-subscription: s.DisposeWith(all) -> s
+            rx.drop-completed-handler: ObservableExtensions.Subscribe(a, show, stop) -> ObservableExtensions.Subscribe(a, show)
             rx.error-to-completed: o.OnError(e) -> o.OnCompleted()
             """,
             "rx.*");
@@ -267,6 +279,8 @@ public sealed class ReactiveMutantTests
             let counted (a: IObservable<int>) = a.Publish().RefCount(2)
             let multicast (a: IObservable<int>) (s: System.Reactive.Subjects.ISubject<int, int>) = a.Multicast(s).RefCount()
             let qualified (a: IObservable<int>) = Observable.Publish(a).RefCount()
+            let publish (a: IObservable<int>) = a.Publish()
+            let own (a: IObservable<int>) = publish(a).RefCount()
             """,
             """
             rx.remove-share: a.Publish().RefCount() -> a.AsObservable()

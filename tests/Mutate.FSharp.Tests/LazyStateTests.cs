@@ -74,6 +74,7 @@ public sealed class LazyStateTests
     // Asked before, kept in a variable.
     [InlineData("let found, v = cache.TryGetValue a\n    if found && b > 3 then v\n    else\n        cache[a] <- load ()\n        cache[a]", "b > 3", true)]
     [InlineData("let (found: bool), v = cache.TryGetValue a\n    if found && b > 3 then v\n    else\n        cache[a] <- load ()\n        cache[a]", "b > 3", true)]
+    [InlineData("let (found, _) = cache.TryGetValue a\n    if not found || b > 3 then cache[a] <- load ()\n    \"\"", "b > 3", true)]
     // Set as a property, and a function in the condition.
     [InlineData("if not (cache.ContainsKey a) || b > 3 then cache.Item(a) <- load ()\n    \"\"", "b > 3", true)]
     [InlineData("if [ 1 ] |> List.exists (fun x -> b > 3 && cache.ContainsKey x) |> not then cache[a] <- load ()\n    \"\"", "b > 3", true)]
@@ -141,6 +142,14 @@ public sealed class LazyStateTests
     // Filled by a function in the branch.
     [InlineData("if isNull table || b > 3 then [ 1 ] |> List.iter (fun _ -> table <- load ())", "b > 3", true)]
     // Read before.
+    [InlineData("List.iter (function x -> if isNull table || b > 3 then table <- load ()) [ 1 ]", "b > 3", true)]
+    [InlineData("{| Filled = (if isNull table || b > 3 then table <- load ()) |} |> ignore", "b > 3", true)]
+    // The code that fills it runs once, which the coverage pass sees.
+    [InlineData("match cached with\n    | Some _ -> ()\n    | None -> cached <- Some (string (b + 5))", "b + 5", false)]
+    [InlineData("task {\n        match! System.Threading.Tasks.Task.FromResult cached with\n        | Some _ -> ()\n        | _ -> cached <- Some (string (b + 5)) } |> ignore", "b + 5", false)]
+    // A value of its own says nothing about the shared one.
+    [InlineData("let limit = b + 5\n    if isNull table || limit > 3 then table <- load ()", "b + 5", false)]
+    [InlineData("let limit = load () + string (b + 5)\n    if isNull table || limit = \"\" then table <- load ()", "b + 5", false)]
     [InlineData("let current = table\n    if isNull current || b > 3 then table <- load ()", "b > 3", true)]
     [InlineData("let current = table + string (a + 5)\n    if current = \"\" then table <- load ()", "a + 5", true)]
     [InlineData("let current : string = (table)\n    if current.Length = 0 || b > 3 then table <- load ()", "b > 3", true)]

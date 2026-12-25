@@ -1,6 +1,5 @@
 using FSharp.Compiler.Symbols;
 using FSharp.Compiler.Syntax;
-using Microsoft.FSharp.Collections;
 using Range = FSharp.Compiler.Text.Range;
 
 namespace MutateNet.FSharp;
@@ -82,7 +81,6 @@ internal sealed partial class FSharpMutantFinder
 
     private void NextModelAndCommand(SynExpr value, bool once)
     {
-        value = Unparenthesize(value);
         if (value is SynExpr.Tuple { isStruct: false } tuple && tuple.exprs.Length == 2)
         {
             if (_store is not null)
@@ -124,12 +122,11 @@ internal sealed partial class FSharpMutantFinder
 
         foreach (SynExprRecordField field in record.recordFields.OfType<SynExprRecordFieldOrSpread.Field>().Select(f => f.field))
         {
-            FSharpList<Ident> path = field.fieldName.Item1.LongIdent;
-            if (field.expr is { Value: var value } && path.Length > 0)
+            // The field may be written with its record or module in front (Model.Count), or go into a nested record (Inner.Count).
+            if (field.expr is { Value: var value } && field.fieldName.Item1.LongIdent is [var changed])
             {
-                // The field may be written with its record or module in front (Model.Count), or go into a nested record (Inner.Count).
-                string old = $"{store.State}.{LastIdent(path).idText}";
-                if (path.Length == 1 && Text(value.Range) != old)
+                string old = $"{store.State}.{changed.idText}";
+                if (Text(value.Range) != old)
                 {
                     Add(value.Range, "store.reducer.drop-update", old, null, once);
                 }
