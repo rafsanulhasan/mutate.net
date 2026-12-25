@@ -48,6 +48,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--bytecode off|generated|all` (`"bytecodeMutation"`) for Java projects: `generated` also mutates, in the compiled classes, what the source mutants
   do not reach: the code of Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. `all` mutates every class there instead of in
   source. 28 `bytecode.*` mutators, off by default. Experimental. See [docs/java.md](docs/java.md#mutating-the-compiled-classes).
+- Settings for each language: under `"languages"` in `mutate.json`, or in a file of their own such as `mutate.csharp.json`. The language's file wins
+  over its part of `mutate.json`, and that over the top level. Existing `mutate.json` files work as before. Each file has a JSON schema, and
+  `init --language <name>` writes one. See [docs/configuration.md](docs/configuration.md).
+- The same settings files in TOON, for AI agents: `mutate.toon` and `mutate.csharp.toon`. `init --config mutate.toon` writes one.
+- `--language <name>` picks the language to mutate when the settings or the folder have projects in several.
+- A run notes settings that do not exist or are not for the language, and so have no effect. They were ignored silently.
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
@@ -72,6 +78,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- `init` and `migrate` leave empty lists out of the files they write.
 - C# and F#: a mutant that keeps a static field or module value from being filled when it is first needed (`s_table ??= Load();` or
   `if isNull table then table <- load ()` removed) could survive or be killed depending on what ran before it in the same test process. It now
   gets a new process.
