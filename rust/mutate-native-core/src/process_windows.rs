@@ -363,19 +363,25 @@ fn go_to(thread: HANDLE, at: u64) -> Result<()> {
 mod tests {
     use std::path::Path;
 
+    use object::Object;
+
     use super::*;
-    use crate::image::Image;
+
+    /// Where a program starts. It may have no debug information, as those of Windows.
+    fn entry(program: &Path) -> u64 {
+        object::File::parse(&*std::fs::read(program).unwrap()).unwrap().entry()
+    }
 
     fn shell(script: &str, watch: bool, timeout: Duration) -> Ended {
         let program = Path::new(r"C:\Windows\System32\cmd.exe");
-        let image = Image::read(program).unwrap();
+        let entry = entry(program);
         run(&Launch {
             program,
             directory: Path::new(r"C:\Windows"),
             arguments: &["/d".to_string(), "/c".to_string(), script.to_string()],
             patches: &[],
-            watch: if watch { std::slice::from_ref(&image.entry) } else { &[] },
-            entry: image.entry,
+            watch: if watch { std::slice::from_ref(&entry) } else { &[] },
+            entry,
             functions: &[],
             limit_memory: true,
             timeout,
@@ -416,14 +422,14 @@ mod tests {
     #[test]
     fn an_error_window_of_the_c_runtime_ends_the_program() {
         let program = std::env::current_exe().unwrap();
-        let image = Image::read(&program).unwrap();
+        let entry = entry(&program);
         let ended = run(&Launch {
             program: &program,
             directory: Path::new(r"C:\Windows"),
             arguments: &["--ignored", "--exact", "process_windows::tests::error_window"].map(String::from),
             patches: &[],
             watch: &[],
-            entry: image.entry,
+            entry,
             functions: &[],
             limit_memory: true,
             timeout: LONG,
