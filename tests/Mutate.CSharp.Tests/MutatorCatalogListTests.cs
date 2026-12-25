@@ -55,6 +55,8 @@ public sealed class MutatorCatalogListTests
         assign.xor-to-or (assignment, Default): ^= → |=
         async.configure-await-capture (async, Default): ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)
         async.configure-await-release (async, Default): ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)
+        async.whenall-to-whenany (async, Default): Task.WhenAll() → Task.WhenAny()
+        async.whenany-to-whenall (async, Default): Task.WhenAny() → Task.WhenAll()
         bit.and-to-or (bitwise, Default): & → |
         bit.or-to-and (bitwise, Default): | → &
         bit.shl-to-shr (bitwise, Default): << → >>
@@ -216,6 +218,9 @@ public sealed class MutatorCatalogListTests
         null.coalesce-left (null, Default): a ?? b → a
         null.coalesce-right (null, Default): a ?? b → b
         null.coalesce-swap (null, Default): a ?? b → b ?? a
+        parallel.first-item-only (parallel, Default): Parallel.ForEach and Parallel.ForEachAsync handle only the first item
+        parallel.ignore-failures (parallel, Default): the exceptions of Parallel.ForEachAsync are lost
+        parallel.one-at-a-time (parallel, Strong): Parallel.ForEach and Parallel.ForEachAsync run one item at a time
         pattern.and-to-or (pattern, Default): P and Q → P or Q
         pattern.ge-to-gt (pattern, Default): is >= x → is > x
         pattern.ge-to-lt (pattern, Default): is >= x → is < x

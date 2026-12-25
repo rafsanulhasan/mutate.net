@@ -335,6 +335,53 @@ public sealed class CallMutantTests
             "async.*", "bool.*");
 
     [Fact]
+    public void WhenAll_and_WhenAny_called_and_piped_into() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System.Threading.Tasks
+            let a (t: Task) (u: Task<int>) = Task.WhenAll(t, u)
+            let b (ts: Task<int> list) =
+                ts
+                |> Seq.map id
+                |> Task.WhenAll
+                |> Async.AwaitTask
+            let c (ts: Task[]) = Task.WhenAny ts
+            type Own() =
+                member _.WhenAll(ts: Task[]) = ts
+            let d (o: Own) (ts: Task[]) = o.WhenAll ts
+            """,
+            """
+            async.whenall-to-whenany: Task.WhenAll(t, u) -> Task.WhenAny(t, u) as global.MutateNet.Runtime.MutantParallel.WhenFirst(t, u)
+            async.whenall-to-whenany: ts\n    |> Seq.map id\n    |> Task.WhenAll -> ts\n    |> Seq.map id\n    |> Task.WhenAny as ts\n    |> Seq.map id\n    |> global.MutateNet.Runtime.MutantParallel.WhenFirst
+            async.whenany-to-whenall: Task.WhenAny ts -> Task.WhenAll ts as global.MutateNet.Runtime.MutantParallel.WhenLast ts
+            """,
+            "async.*");
+
+    [Fact]
+    public void Parallel_loops() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System.Collections.Concurrent
+            open System.Threading
+            open System.Threading.Tasks
+            let a (xs: int list) = Parallel.ForEach(xs, fun x -> ignore x)
+            let b (xs: Partitioner<int>) (o: ParallelOptions) = Parallel.ForEach(xs, o, fun x -> ignore x)
+            let c (xs: int[]) (t: CancellationToken) = Parallel.ForEachAsync(xs, t, fun x _ -> ValueTask.CompletedTask)
+            let d (xs: int list) = Parallel.ForEach(source = xs, body = fun x -> ignore x)
+            """,
+            """
+            parallel.first-item-only: Parallel.ForEach(xs, fun x -> ignore x) -> Parallel.ForEach(Seq.truncate 1 (xs), fun x -> ignore x) as Parallel.ForEach(global.MutateNet.Runtime.MutantParallel.FirstItem(xs), fun x -> ignore x)
+            parallel.one-at-a-time: Parallel.ForEach(xs, fun x -> ignore x) -> Parallel.ForEach(xs, ParallelOptions(MaxDegreeOfParallelism = 1), fun x -> ignore x) as Parallel.ForEach(xs, global.MutateNet.Runtime.MutantParallel.OneAtATimeUntil(System.Threading.CancellationToken.None), fun x -> ignore x)
+            parallel.one-at-a-time: Parallel.ForEach(xs, o, fun x -> ignore x) -> Parallel.ForEach(xs, ParallelOptions(MaxDegreeOfParallelism = 1), fun x -> ignore x) as Parallel.ForEach(xs, global.MutateNet.Runtime.MutantParallel.OneAtATime(o), fun x -> ignore x)
+            parallel.first-item-only: Parallel.ForEachAsync(xs, t, fun x _ -> ValueTask.CompletedTask) -> Parallel.ForEachAsync(Seq.truncate 1 (xs), t, fun x _ -> ValueTask.CompletedTask) as Parallel.ForEachAsync(global.MutateNet.Runtime.MutantParallel.FirstItem(xs), t, fun x _ -> ValueTask.CompletedTask)
+            parallel.one-at-a-time: Parallel.ForEachAsync(xs, t, fun x _ -> ValueTask.CompletedTask) -> Parallel.ForEachAsync(xs, ParallelOptions(MaxDegreeOfParallelism = 1), fun x _ -> ValueTask.CompletedTask) as Parallel.ForEachAsync(xs, global.MutateNet.Runtime.MutantParallel.OneAtATimeUntil(t), fun x _ -> ValueTask.CompletedTask)
+            parallel.ignore-failures: Parallel.ForEachAsync(xs, t, fun x _ -> ValueTask.CompletedTask) -> Parallel.ForEachAsync(xs, t, fun x _ -> ValueTask.CompletedTask) (* exceptions ignored *) as Parallel.ForEachAsync(xs, t, fun x _ -> ValueTask.CompletedTask) |> global.MutateNet.Runtime.MutantParallel.IgnoreFailures
+            """,
+            "parallel.*");
+
+    [Fact]
     public void Specific_exceptions_become_plain_ones() =>
         FSharpCode.HasMutants(
             """

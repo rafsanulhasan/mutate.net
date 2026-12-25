@@ -632,7 +632,7 @@ public static class MutationEngine
             OriginalText = OriginalText(razor, mutation),
             ReplacementText = ReplacementText(mutation),
             RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
-            NeedsFreshHost = needsFreshHost,
+            NeedsFreshHost = needsFreshHost || LeftoverTasks.Leaves(mutation.MutatorId),
         };
 
     /// <summary>Where the mutated code is written: in the tree, or in the <c>.razor</c> file the tree was generated from.</summary>

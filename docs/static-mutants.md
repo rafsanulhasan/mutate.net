@@ -34,6 +34,9 @@ keeps the value empty only shows in a process that has not filled it yet. Such a
 marked static, and `--ignore-static` does not leave it out. In F# this covers `let mutable` values and `ref` cells of a module, `static let
 mutable` and static properties, filled after an `if`, a `match` or in the function given to `defaultWith` or `orElseWith`.
 
+**Tasks left running** (C# and F#): `Task.WhenAll` → `Task.WhenAny` can leave tasks running after the test, so it gets a fresh process too, to keep
+them away from the mutants after it. It is not marked static either.
+
 A mutant reached both at load time and by tests (a "hybrid": a function called at the top level and by a test) is
 not static, but still runs every test in a fresh process, since its load-time effect only shows there.
 
