@@ -15,7 +15,7 @@ public sealed class ServiceManagerTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private WindowsServiceManager Windows(bool eventSource = false) => new(
-        _runner,
+        _runner.Mock,
         new EventSources(source => { _events.Add($"Exists {source}"); return eventSource; }, (source, log) => _events.Add($"Create {source} in {log}"), source => _events.Add($"Delete {source}")),
         _root) { Sleep = _waits.Add };
 
@@ -26,7 +26,7 @@ public sealed class ServiceManagerTests : IDisposable
     [Fact]
     public void Systemd_installs_for_a_user_of_its_own()
     {
-        var manager = new SystemdServiceManager(_runner, _root);
+        var manager = new SystemdServiceManager(_runner.Mock, _root);
         string settings = Path.Combine(_root, "etc", "mutate-dashboard"), data = Path.Combine(_root, "var/lib", "mutate-dashboard");
         Assert.Equal(new ServicePaths(settings, data), manager.Paths);
         _runner.Answers["id -u mutate-dashboard"] = (1, "no such user");
@@ -56,7 +56,7 @@ public sealed class ServiceManagerTests : IDisposable
     [Fact]
     public void Systemd_starts_stops_and_removes_the_unit()
     {
-        var manager = new SystemdServiceManager(_runner, _root);
+        var manager = new SystemdServiceManager(_runner.Mock, _root);
         manager.Install(Program);
         _runner.Calls.Clear();
 
@@ -85,21 +85,22 @@ public sealed class ServiceManagerTests : IDisposable
     public void A_Windows_service_that_does_not_run_is_stopped(int state, bool stopped)
     {
         _runner.Query = () => (0, $"        TYPE               : 10  X\r\n        STATE              : {state}  X\r\n");
-        IServiceManager manager = new WindowsServiceManager(_runner, EventSources.System, _root);
+        IServiceManager manager = new WindowsServiceManager(_runner.Mock, EventSources.System, _root);
 
-        Assert.Equal(stopped ? ServiceState.Stopped : ServiceState.Running, manager.GetState());
-        Assert.Null(manager.Note);
+        Assert.Multiple(
+            () => Should.NotThrow(manager.GetState).ShouldBe(stopped ? ServiceState.Stopped : ServiceState.Running),
+            () => manager.Note.ShouldBeNull());
     }
 
     [Fact]
     public void Systemd_runs_a_users_dashboard_without_root()
     {
         var folders = new UserFolders(_root, Path.Combine(_root, "config"), Path.Combine(_root, "100% data"));
-        var manager = new SystemdServiceManager(_runner, home: folders);
+        var manager = new SystemdServiceManager(_runner.Mock, home: folders);
         string settings = Path.Combine(folders.Settings, "mutate-dashboard"), data = Path.Combine(folders.Data, "mutate-dashboard");
         Assert.Equal(new ServicePaths(settings, data), manager.Paths);
         Assert.Contains("loginctl enable-linger", manager.Note, StringComparison.Ordinal);
-        Assert.Null(new SystemdServiceManager(_runner, _root).Note);
+        Assert.Null(new SystemdServiceManager(_runner.Mock, _root).Note);
 
         manager.Install(Program);
 
@@ -135,12 +136,12 @@ public sealed class ServiceManagerTests : IDisposable
     {
         _runner.Answers["id -u"] = (0, "501");
         _runner.Answers["launchctl print gui/501/net.mutate.dashboard"] = (113, "");
-        var manager = new LaunchdServiceManager(_runner, _root, forUser: true);
+        var manager = new LaunchdServiceManager(_runner.Mock, _root, forUser: true);
         string settings = Path.Combine(_root, "Library/Application Support", "mutate-dashboard"), logs = Path.Combine(_root, "Library/Logs", "mutate-dashboard");
         string plist = Path.Combine(_root, "Library/LaunchAgents", "net.mutate.dashboard.plist");
         Assert.Equal(new ServicePaths(settings, Path.Combine(settings, "data")), manager.Paths);
         Assert.Equal("It starts when you sign in, and stops when you sign out.", manager.Note);
-        Assert.Null(new LaunchdServiceManager(_runner, _root).Note);
+        Assert.Null(new LaunchdServiceManager(_runner.Mock, _root).Note);
 
         manager.Install(Program);
         manager.Start();
@@ -160,7 +161,7 @@ public sealed class ServiceManagerTests : IDisposable
     [Fact]
     public void Launchd_installs_a_daemon_that_only_root_can_change()
     {
-        var manager = new LaunchdServiceManager(_runner, _root);
+        var manager = new LaunchdServiceManager(_runner.Mock, _root);
         string settings = Path.Combine(_root, "Library/Application Support", "mutate-dashboard"), logs = Path.Combine(_root, "Library/Logs", "mutate-dashboard");
         string plist = Path.Combine(_root, "Library/LaunchDaemons", "net.mutate.dashboard.plist");
         Assert.Equal(new ServicePaths(settings, Path.Combine(settings, "data")), manager.Paths);
@@ -213,7 +214,7 @@ public sealed class ServiceManagerTests : IDisposable
     public void Launchd_loads_and_unloads_the_daemon()
     {
         const string print = "launchctl print system/net.mutate.dashboard";
-        var manager = new LaunchdServiceManager(_runner, _root);
+        var manager = new LaunchdServiceManager(_runner.Mock, _root);
         Assert.Equal(ServiceState.NotInstalled, manager.GetState());
         Assert.Empty(_runner.Calls);
         manager.Install(Program);
@@ -275,7 +276,7 @@ public sealed class ServiceManagerTests : IDisposable
     [Fact]
     public void Windows_keeps_its_files_in_ProgramData() =>
         Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "mutate-dashboard"),
-            new WindowsServiceManager(_runner, EventSources.System).Paths.SettingsDirectory);
+            new WindowsServiceManager(_runner.Mock, EventSources.System).Paths.SettingsDirectory);
 
     private void States(params int[] states)
     {
