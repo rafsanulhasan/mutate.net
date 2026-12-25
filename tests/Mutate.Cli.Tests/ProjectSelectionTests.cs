@@ -155,6 +155,8 @@ public sealed class ProjectSelectionTests : IDisposable
     [InlineData("""{ "languages": { "csharp": { "project": "both" }, "fsharp": { "project": "both" } } }""", "both/C.csproj both/F.fsproj")]
     [InlineData("""{ "projects": ["nowhere", "cs"] }""", "Project not found: ~/nowhere")]
     [InlineData("""{ "solution": "Broken.slnx", "languages": { "fsharp": { "project": "fs" } } }""", "fs/Tax.fsproj")]
+    [InlineData("""{ "solution": "Missing.slnx", "languages": { "fsharp": { "project": "fs" } } }""", "fs/Tax.fsproj")]
+    [InlineData("""{ "solution": "Folder.slnx", "languages": { "fsharp": { "project": "fs" } } }""", "fs/Tax.fsproj")]
     [InlineData("""{ "languages": { "csharp": { "project": "nowhere" }, "fsharp": { "project": "fs" } } }""", "Project not found: ~/nowhere")]
     [InlineData("""{ "languages": { "csharp": { "project": "fs/Tax.fsproj" }, "fsharp": { "project": "fs" } } }""", "mutate.json: the settings for csharp name no csharp project.")]
     public async Task Settings_name_projects_for_all_languages_and_for_each(string settings, string expected)
@@ -240,6 +242,7 @@ public sealed class ProjectSelectionTests : IDisposable
         _cli.Write("web/package.json", "{}");
         _cli.Write("go/go.mod", "module shop");
         _cli.Write("Broken.slnx", "<Solution>");
+        Directory.CreateDirectory(_cli.PathOf("Folder.slnx")); // cannot be read as a file
         _cli.Write("All.slnx", """<Solution><Project Path="cs/Shop.csproj" /><Project Path="fs/Tax.fsproj" /></Solution>""");
     }
 }

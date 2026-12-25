@@ -36,6 +36,7 @@ public sealed class HttpDashboardDataTests
     [Theory]
     [InlineData("<html>")]
     [InlineData(null)]
+    [InlineData("too late")]
     public async Task Without_an_answer_it_says_so(string? answer)
     {
         ActionResult result = await Data(answer!).ActAsync("key", "app", ProjectAction.Check);
@@ -66,6 +67,7 @@ public sealed class HttpDashboardDataTests
             asked.Add($"{request.Method} {request.RequestUri!.PathAndQuery} {key}" + (request.Content is null ? "" : " " + await request.Content.ReadAsStringAsync(cancellationToken)));
             return answer is null
                 ? throw new HttpRequestException("no network")
+                : answer == "too late" ? throw new TaskCanceledException("no answer in time")
                 : new HttpResponseMessage(status) { Content = new StringContent(answer, Encoding.UTF8, "application/json") };
         }
     }

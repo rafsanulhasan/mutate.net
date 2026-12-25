@@ -151,6 +151,7 @@ public sealed class TargetFrameworkTests : IDisposable
     [InlineData("{ broken", 0, "")]
     [InlineData("{}", 0, "")]
     [InlineData("nothing", 0, "")]
+    [InlineData("""{ "Properties": [] }""", 0, "")]
     public async Task One_framework_or_no_answer(string output, int exitCode, string expected)
     {
         using var dotnet = new FakeCommand(new FakeAnswer { Output = output, ExitCode = exitCode });

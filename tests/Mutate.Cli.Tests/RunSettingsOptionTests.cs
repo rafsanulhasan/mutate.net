@@ -92,6 +92,10 @@ public sealed class RunSettingsOptionTests : IDisposable
         Assert.Equal((CliApp.UsageError, "The .runsettings file ~/gone.runsettings does not exist. (--runsettings, or \"runSettings\" in mutate.json)\n"), (exit, error));
         Assert.Empty(_cli.BuiltTests);
 
+        (exit, _, error) = await RunAsync("--runsettings", "a\0b");
+        Assert.Equal(CliApp.UsageError, exit);
+        Assert.EndsWith(" (--runsettings, or \"runSettings\" in mutate.json)\n", error, StringComparison.Ordinal);
+
         ProjectNames("gone.runsettings");
         (exit, _, error) = await RunAsync();
         Assert.Equal((CliApp.Failure, "Shop.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist. Pass another with --runsettings, or --runsettings none to run without it.\n"), (exit, error));

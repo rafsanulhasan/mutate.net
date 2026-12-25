@@ -337,5 +337,6 @@ public sealed class RazorMutantListTests
         }
 
         Assert.Null(MutateNet.CSharp.Razor.RazorDocument.ReadFile(path));
+        Assert.Null(MutateNet.CSharp.Razor.RazorDocument.ReadFile(Path.GetTempPath())); // a folder: no access
     }
 }

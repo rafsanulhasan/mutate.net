@@ -84,14 +84,24 @@ public sealed class ServiceCommandTests : IDisposable
         Assert.False(File.Exists(file));
     }
 
-    [Fact]
-    public void A_key_that_cannot_be_written_is_not_kept()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_key_that_cannot_be_written_is_not_kept(bool noAccess)
     {
         var manager = new FakeManager(_root);
         string folder = Path.Combine(_root, "folder");
-        File.WriteAllText(folder, "");
+        string keyFile = Path.Combine(folder, "key.txt");
+        if (noAccess)
+        {
+            Directory.CreateDirectory(keyFile); // a folder cannot be written as a file
+        }
+        else
+        {
+            File.WriteAllText(folder, "");
+        }
 
-        (int exitCode, _, string error) = Run(manager, "install", "--key-file", Path.Combine(folder, "key.txt"));
+        (int exitCode, _, string error) = Run(manager, "install", "--key-file", keyFile);
 
         Assert.Equal(1, exitCode);
         Assert.NotEmpty(error);
