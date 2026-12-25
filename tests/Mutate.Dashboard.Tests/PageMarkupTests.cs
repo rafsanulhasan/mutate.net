@@ -247,6 +247,52 @@ public sealed class PageMarkupTests : BunitContext
     }
 
     [Fact]
+    public async Task A_folder_typed_before_the_choice_of_a_repository_is_not_sent()
+    {
+        _data.AddAsync(null!, null!).ReturnsForAnyArgs(new ActionResult(400, null, "No."));
+        IRenderedComponent<AddPage> page = At<AddPage>("add");
+        page.FindAll("input[type=radio]")[1].Change("on");
+        page.Find("#folder").Change("/srv/shop");
+        page.FindAll("input[type=radio]")[0].Change("on");
+        page.Find("#address").Change("https://github.com/acme/app");
+        page.Find("form").Submit();
+
+        await _data.Received(1).AddAsync("", new NewProject(null, null, "https://github.com/acme/app", null, null, null));
+    }
+
+    [Theory]
+    [InlineData(3, 4, "75")]
+    [InlineData(2, 3, "66")]
+    [InlineData(5, 5, "100")]
+    public void How_far_a_run_is(int done, int toTest, string percent)
+    {
+        IRenderedComponent<LiveProgress> progress = Render<LiveProgress>(p => p.Add(x => x.View, Run(done: done) with { ToTest = toTest }).Add(x => x.Dashboard, s_info));
+
+        progress.Find("[role=progressbar]").GetAttribute("aria-valuenow").ShouldBe(percent);
+    }
+
+    [Fact]
+    public void A_score_with_a_fraction_is_drawn_to_a_tenth()
+    {
+        ScorePoint[] history = [new(s_now, "", 66.66, 66.66, 1, 2, 3, 4, 5, 6, 7, "1.0.0")];
+
+        IRenderedComponent<ScoreChart> chart = Render<ScoreChart>(p => p.Add(x => x.History, history).Add(x => x.Dashboard, s_info));
+
+        chart.Find("circle").GetAttribute("cy").ShouldBe("78.7");
+    }
+
+    [Fact]
+    public void Whether_somebody_signed_in_does_not_change_while_a_page_is_open()
+    {
+        _data.HomeAsync().Returns(new HomeData(s_info, [], [], []));
+
+        IRenderedComponent<Routes> routes = At<Routes>("", p => p.Add(r => r.SignedIn, true));
+
+        CascadingValue<bool> signedIn = routes.FindComponent<CascadingValue<bool>>().Instance;
+        (signedIn.Name, signedIn.Value, signedIn.IsFixed).ShouldBe(("SignedIn", true, true));
+    }
+
+    [Fact]
     public void The_form_waits_for_the_browser_to_take_over()
     {
         Interactive(false);

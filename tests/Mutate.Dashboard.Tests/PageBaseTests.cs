@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MutateNet.Core;
 using MutateNet.Dashboard.Pages;
@@ -68,6 +69,41 @@ public sealed class PageBaseTests : BunitContext
 
         await _watch.Received(1).DisposeAsync();
         page.Instance.Loads.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task A_page_that_closes_ends_its_watch()
+    {
+        IRenderedComponent<Probe> page = Render<Probe>();
+        await _watch.DidNotReceive().DisposeAsync();
+
+        await page.Instance.DisposeAsync();
+
+        await _watch.Received(1).DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_run_read_again_loses_the_results_that_are_gone()
+    {
+        static LiveResult Result(int id) => new(id, "Calc.cs", id, "arith", "+ to -", "Killed", null);
+        Navigation.NavigateTo("live/1");
+        _data.LiveRunAsync("1").Returns(new LiveRunDetails(Run(), [Result(1), Result(2)]));
+        IRenderedComponent<LiveRunPage> page = Render<LiveRunPage>(p => p.Add(x => x.Id, "1"));
+        page.FindAll("tbody tr").Count.ShouldBe(2);
+
+        _data.LiveRunAsync("1").Returns(new LiveRunDetails(Run(), [Result(3)]));
+        await page.InvokeAsync(LastWatch<Func<Task>>(2));
+
+        page.FindAll("tbody tr .where").Select(w => w.TextContent).ShouldBe(["Calc.cs:3"]);
+    }
+
+    [Fact]
+    public void A_run_that_is_not_there_yet_has_a_title()
+    {
+        Navigation.NavigateTo("live/1");
+        IRenderedComponent<LiveRunPage> page = Render<LiveRunPage>(p => p.Add(x => x.Id, "1"));
+
+        Render(page.FindComponent<PageTitle>().Instance.ChildContent!).Markup.ShouldBe("Live run");
     }
 
     [Fact]
@@ -181,6 +217,8 @@ public sealed class PageBaseTests : BunitContext
         var project = new TaskCompletionSource<ProjectData>();
         _data.HomeAsync().Returns(home.Task);
         _data.ProjectAsync("app", null).Returns(project.Task);
+        // Still beginning, so that the page does not read a second time.
+        _feed.WatchAsync(null, null!, null!).ReturnsForAnyArgs(new TaskCompletionSource<IAsyncDisposable>().Task);
         IRenderedComponent<DynamicComponent> page = Render<DynamicComponent>(p => p.Add(x => x.Type, type));
         await Tell(new LiveRunNews(Run(), []));
 

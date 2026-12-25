@@ -136,6 +136,19 @@ public sealed class LiveWatchTests
             () => scope.ServiceProvider.GetRequiredService<AdminKey>().Value.ShouldBe(""));
     }
 
+    [Fact]
+    public async Task The_browsers_client_reaches_the_network()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(Substitute.For<NavigationManager>());
+        services.AddPages(new Uri("http://127.0.0.1:1/"));
+        await using ServiceProvider provider = services.BuildServiceProvider();
+        await using AsyncServiceScope scope = provider.CreateAsyncScope();
+        HttpClient http = scope.ServiceProvider.GetRequiredService<HttpClient>();
+
+        await Should.ThrowAsync<HttpRequestException>(() => http.GetAsync(new Uri("health", UriKind.Relative), TestContext.Current.CancellationToken));
+    }
+
     private static async Task UntilAsync(Func<bool> done)
     {
         for (int i = 0; i < 400 && !done(); i++)

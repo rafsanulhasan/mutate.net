@@ -1,11 +1,17 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+using MutateNet.Core;
+using Shouldly;
 
 namespace MutateNet.Dashboard.Tests;
 
 /// <summary>What the pages in the browser ask the dashboard for.</summary>
 public sealed class HttpDashboardDataTests
 {
+    private static readonly DateTimeOffset s_now = new(2026, 12, 24, 5, 6, 0, TimeSpan.Zero);
+
     private readonly List<string> _asked = [];
 
     private HttpDashboardData Data(string answer, HttpStatusCode status = HttpStatusCode.OK) =>
@@ -20,8 +26,9 @@ public sealed class HttpDashboardDataTests
     {
         ActionResult result = await Data("""{ "status": 200, "project": "a/b" }""").ActAsync("key", "a/b", action);
 
-        Assert.Equal(new ActionResult(200, "a/b", null), result);
-        Assert.Equal(asked, Assert.Single(_asked));
+        Assert.Multiple(
+            () => result.ShouldBe(new ActionResult(200, "a/b", null)),
+            () => _asked.ShouldBe([asked]));
     }
 
     [Fact]
@@ -29,8 +36,9 @@ public sealed class HttpDashboardDataTests
     {
         ActionResult result = await Data("""{ "status": 400, "error": "No." }""", HttpStatusCode.BadRequest).AddAsync("key", new NewProject("app", "/srv/app", null, null, null, null));
 
-        Assert.Equal(new ActionResult(400, null, "No."), result);
-        Assert.Equal("""POST /base/api/sources key {"name":"app","folder":"/srv/app","repository":null,"branch":null,"directory":null,"arguments":null}""", Assert.Single(_asked));
+        Assert.Multiple(
+            () => result.ShouldBe(new ActionResult(400, null, "No.")),
+            () => _asked.ShouldBe(["""POST /base/api/sources key {"name":"app","folder":"/srv/app","repository":null,"branch":null,"directory":null,"arguments":null}"""]));
     }
 
     [Theory]
@@ -39,10 +47,13 @@ public sealed class HttpDashboardDataTests
     [InlineData("too late")]
     public async Task Without_an_answer_it_says_so(string? answer)
     {
-        ActionResult result = await Data(answer!).ActAsync("key", "app", ProjectAction.Check);
+        ActionResult result = null!;
 
-        Assert.Equal((0, null), (result.Status, result.Project));
-        Assert.StartsWith("The dashboard did not answer: ", result.Error, StringComparison.Ordinal);
+        await Should.NotThrowAsync(async () => result = await Data(answer!).ActAsync("key", "app", ProjectAction.Check));
+
+        Assert.Multiple(
+            () => (result.Status, result.Project).ShouldBe((0, null)),
+            () => result.Error!.ShouldStartWith("The dashboard did not answer: "));
     }
 
     [Theory]
@@ -52,12 +63,32 @@ public sealed class HttpDashboardDataTests
     {
         ReportData? report = await Data("""{ "uploadedAt": "2026-12-24T05:06:00Z", "score": 75, "modules": ["core"] }""").ReportAsync("a/b", "main", module);
 
-        Assert.Equal((75, "core"), (report!.Score, Assert.Single(report.Modules)));
-        Assert.Equal(asked, Assert.Single(_asked));
+        Assert.Multiple(
+            () => report!.Score.ShouldBe(75),
+            () => report!.Modules.ShouldBe(["core"]),
+            () => _asked.ShouldBe([asked]));
     }
 
     [Fact]
-    public async Task A_run_that_is_not_there_is_null() => Assert.Null(await Data("", HttpStatusCode.NotFound).LiveRunAsync("1"));
+    public async Task A_run_that_is_not_there_is_null() =>
+        (await Data("""{ "error": "No live run 1." }""", HttpStatusCode.NotFound).LiveRunAsync("1")).ShouldBeNull();
+
+    [Fact]
+    public async Task Each_page_asks_for_its_own_data()
+    {
+        var info = new DashboardInfo("1.0.0", 80, 60, true, true);
+        var run = new LiveRunView(new LiveRunStart("a/b", "app", "main", null, "1.0.0", s_now), LiveState.Running, "testing", 1, 4, LiveCounts.None, null, s_now);
+
+        await Assert.MultipleAsync(
+            async () => (await Answered(new HomeData(info, [], [], [run]), PagesJsonContext.Default.HomeData).HomeAsync()).Live.ShouldBe([run]),
+            async () => (await Answered(new ProjectData(info, [], "v/1", [], null, []), PagesJsonContext.Default.ProjectData).ProjectAsync("a/b", "v/1")).Selected.ShouldBe("v/1"),
+            async () => (await Answered<IReadOnlyList<LiveRunView>>([run], PagesJsonContext.Default.IReadOnlyListLiveRunView).LiveRunsAsync()).ShouldBe([run]),
+            async () => (await Answered(new LiveRunDetails(run, []), PagesJsonContext.Default.LiveRunDetails).LiveRunAsync("a/b"))!.View.ShouldBe(run));
+
+        _asked.ShouldBe(["GET /base/api/pages/home ", "GET /base/api/pages/project?project=a%2Fb&version=v%2F1 ", "GET /base/api/live ", "GET /base/api/live/a%2Fb "]);
+    }
+
+    private HttpDashboardData Answered<T>(T answer, JsonTypeInfo<T> type) => Data(JsonSerializer.Serialize(answer, type));
 
     private sealed class Answers(List<string> asked, HttpStatusCode status, string? answer) : HttpMessageHandler
     {
