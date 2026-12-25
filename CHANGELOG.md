@@ -72,6 +72,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
   caller. No dependencies, for any test framework. Not published yet.
+- C# and F#: five mutators for parallel tasks. `Task.WhenAll` ↔ `Task.WhenAny`, and for `Parallel.ForEach` and `Parallel.ForEachAsync`: only the first
+  item, one item at a time (strong profile), and for `ForEachAsync` its exceptions lost. See [docs/parallel-tasks.md](docs/parallel-tasks.md).
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`; `Bank.BackOffice`, the Bank's back office with Razor Pages.
 
 ### Changed
