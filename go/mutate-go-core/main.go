@@ -5,6 +5,8 @@
 //	    [--exclude-mutator <id>]... [--skip <id,id,...>]
 //	    JSON on stdout: { files, mutants, errors, placed: { <file>: [[id, start, end], ...] }, packages }.
 //	    With --out, the instrumented files (and a switch file per mutated package) are written there.
+//	mutate-go-core coverage --root <module dir> --profile <file> [--mutate <glob>]...
+//	    The lines and functions of a coverage profile of "go test", in the JSON of CodeCoverage.Parse.
 //	mutate-go-core list-mutators
 package main
 
@@ -28,9 +30,9 @@ import (
 )
 
 type options struct {
-	root, out, goTool string
-	mutate, exclude   []string
-	skip              map[int]bool
+	root, out, goTool, profile string
+	mutate, exclude            []string
+	skip                       map[int]bool
 }
 
 func parseArgs(args []string) (options, error) {
@@ -47,7 +49,7 @@ func parseArgs(args []string) (options, error) {
 		v := ""
 		var err error
 		switch arg {
-		case "--root", "--out", "--go", "--mutate", "--exclude-mutator", "--skip":
+		case "--root", "--out", "--go", "--profile", "--mutate", "--exclude-mutator", "--skip":
 			if v, err = value(); err != nil {
 				return o, err
 			}
@@ -61,6 +63,8 @@ func parseArgs(args []string) (options, error) {
 			o.out = v
 		case "--go":
 			o.goTool = v
+		case "--profile":
+			o.profile = v
 		case "--mutate":
 			o.mutate = append(o.mutate, v)
 		case "--exclude-mutator":
@@ -323,10 +327,10 @@ func contains(list []string, s string) bool {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: mutate-go-core instrument|list-mutators --root <dir> [--out <dir>]")
+		return fmt.Errorf("usage: mutate-go-core instrument|coverage|list-mutators --root <dir> [--out <dir>]")
 	}
 	switch args[0] {
-	case "instrument":
+	case "instrument", "coverage":
 		o, err := parseArgs(args[1:])
 		if err != nil {
 			return err
@@ -334,7 +338,11 @@ func run(args []string) error {
 		if o.root == "" {
 			return fmt.Errorf("--root is required")
 		}
-		result, err := instrument(o)
+		work := instrument
+		if args[0] == "coverage" {
+			work = coverage
+		}
+		result, err := work(o)
 		if err != nil {
 			return err
 		}
@@ -345,7 +353,7 @@ func run(args []string) error {
 		}
 		return nil
 	}
-	return fmt.Errorf("unknown command %s; use instrument or list-mutators", args[0])
+	return fmt.Errorf("unknown command %s; use instrument, coverage or list-mutators", args[0])
 }
 
 func main() {

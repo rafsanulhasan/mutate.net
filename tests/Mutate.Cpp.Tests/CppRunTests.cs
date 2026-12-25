@@ -121,4 +121,121 @@ public sealed class CppRunTests : IDisposable
 
         Assert.StartsWith("CTest finds no tests in this project.", Assert.Single(result.Errors), StringComparison.Ordinal);
     }
+
+    private async Task<(CppLanguageModule Module, ReportCoverage Report)> MeasureAsync(string fixture, string? filter = null, string? compiler = null)
+    {
+        CppEngine engine = (await BuildAsync(HandEdits.Fixture("c-calculator"), "probe", MutationFilter.All with { ExcludeFiles = ["**"] })).Module.Engine;
+        var module = new CppLanguageModule(engine) { Variables = compiler is null ? new Dictionary<string, string>() : new Dictionary<string, string> { ["CMAKE_CXX_COMPILER"] = compiler } };
+        string output = Path.Combine(_root, "out");
+        MutationBuildResult result = await module.BuildAsync(new MutationBuildRequest(HandEdits.Fixture(fixture), output, MutationFilter.All), TestContext.Current.CancellationToken);
+        Assert.Empty(result.Errors);
+        Assert.True(module.Configured.IsCompletedSuccessfully);
+        return (module, (await CppCodeCoverage.MeasureAsync(module, HandEdits.Fixture(fixture), MutationFilter.All, filter is null ? null : TestFilter.Parse(filter), output, TestContext.Current.CancellationToken)).ToReport());
+    }
+
+    [Theory]
+    [InlineData("c-calculator", "lines 89.3% (25/28) · branches 81.3% (13/16) · methods 80.0% (4/5)", "src/calculator.c", "Name=add")]
+    [InlineData("cpp-calculator", "lines 100.0% (32/32) · branches 90.0% (18/20) · methods 100.0% (7/7)", "src/calculator.cpp src/calculator.hpp", "Name=account")]
+    public async Task Coverage_is_what_gcov_tells_of_the_code_without_mutants(string fixture, string figures, string files, string filter)
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "GCC is the usual compiler on Linux only.");
+        (_, ReportCoverage report) = await MeasureAsync(fixture);
+
+        Assert.Equal((figures, null), (report.Text(), report.Note));
+        Assert.Equal(files, string.Join(' ', report.Files!.Select(f => f.Path)));
+
+        // The counts of the run before are gone.
+        (_, ReportCoverage none) = await MeasureAsync(fixture, filter);
+        Assert.True(none.Lines!.Covered < report.Lines!.Covered);
+    }
+
+    [Fact]
+    public async Task Clang_has_counters_of_its_own()
+    {
+        string? clang = Tree.ToolPath.Find("clang++", null, Environment.GetEnvironmentVariable);
+        Assert.SkipWhen(clang is null, "Clang was not found.");
+        string source = Path.Combine(_root, "a.cpp");
+        await File.WriteAllTextAsync(source, "int main() { return 0; }\n", TestContext.Current.CancellationToken);
+        Assert.SkipUnless(await RunAsync(clang!, _root, "-fprofile-instr-generate", source), "Clang's profile library is not installed.");
+
+        (_, ReportCoverage report) = await MeasureAsync("cpp-calculator", compiler: clang);
+
+        Assert.Equal(("lines 92.9% (39/42) · branches 90.9% (20/22) · methods 85.7% (6/7)", null), (report.Text(), report.Note));
+    }
+
+    [Fact]
+    public void Gcovs_text_is_read_as_a_person_reads_the_code()
+    {
+        const string Text = """
+                    -:    0:Source:src/a.cpp
+                    -:    0:Graph:a.gcno
+                    -:    1:#include "b.hpp"
+            function _Z1fi called 2 returned 100% blocks executed 100%
+                    2:    3:int f(int x) {
+                   2*:    4:  if (g(x)) return h();
+            call    0 returned 2
+            branch  1 taken 2 (fallthrough)
+            branch  2 taken 0 (throw)
+            branch  3 taken 0 (fallthrough)
+            branch  4 taken 2
+            unconditional  5 taken 2
+                #####:    5:  return 1;
+                =====:    6:}
+            function _GLOBAL__sub_I_x called 1 returned 100% blocks executed 100%
+                    1:    8:X x;
+            function _ZN1AD0Ev called 0 returned 0% blocks executed 0%
+            function _ZN1AD2Ev called 1 returned 100% blocks executed 100%
+                    1:    9:A::~A() { }
+                =====:   10:  catch (...) { log(); }
+                    -:    0:Source:/usr/include/vector
+            function _Zv called 1 returned 100% blocks executed 100%
+                    1:   20:void v();
+            branch  0 taken 1
+            """;
+        var coverage = new CodeCoverage();
+
+        CppCodeCoverage.ReadGcov(Text, "/p", "/p", new HashSet<string> { "src/a.cpp" }, coverage);
+
+        ReportFileCoverage file = Assert.Single(coverage.ToReport().Files!);
+        Assert.Equal((4, 6), (file.Lines!.Covered, file.Lines.Total));
+        Assert.Equal((1, 2), (file.Branches!.Covered, file.Branches.Total));
+        Assert.Equal((2, 2), (file.Methods!.Covered, file.Methods.Total));
+        Assert.Equal(["5", "10"], file.UncoveredLines);
+        Assert.Equal(["4"], file.PartlyCoveredLines);
+    }
+
+    [Fact]
+    public async Task A_GoogleTest_program_runs_once_and_test_by_test_after_a_crash()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Skip("The stand-in for a GoogleTest program is a shell script.");
+            return;
+        }
+
+        string log = Path.Combine(_root, "log.txt");
+        string program = Path.Combine(_root, "tests");
+        await File.WriteAllTextAsync(
+            program,
+            $"#!/bin/sh\n# --gtest_list_tests\ncase \"$*\" in *list_tests*) printf 'S.\\n  A\\n  B\\n'; exit;; esac\necho \"$* $LLVM_PROFILE_FILE\" >> '{log}'\ncase \"$*\" in *S.A:S.B*) exit $CODE;; esac\n",
+            TestContext.Current.CancellationToken);
+        File.SetUnixFileMode(program, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+
+        Assert.Equal(["--gtest_filter=S.A:S.B counts", "x counts"], await RunOnceAsync("1"));
+        Assert.Equal(["--gtest_filter=S.A counts", "--gtest_filter=S.A:S.B counts", "--gtest_filter=S.B counts", "x counts"], await RunOnceAsync("134"));
+
+        async Task<IEnumerable<string>> RunOnceAsync(string exitCode)
+        {
+            File.Delete(log);
+            CTest test = new() { Name = "all", Command = [program], Directory = _root, Environment = new Dictionary<string, string?> { ["CODE"] = exitCode } };
+            await using var runner = new CppTestRunner(new CppTestRunnerOptions
+            {
+                Setup = new CppTestSetup([test, test with { Name = "other", Command = [program, "x"], WillFail = true }], 0, ""),
+                CoverageDirectory = _root,
+                Environment = new Dictionary<string, string?> { ["LLVM_PROFILE_FILE"] = "counts" },
+            });
+            await runner.RunOnceAsync(TestContext.Current.CancellationToken);
+            return (await File.ReadAllLinesAsync(log, TestContext.Current.CancellationToken)).Order(StringComparer.Ordinal);
+        }
+    }
 }

@@ -6,13 +6,16 @@
 //                                                                                         -> JSON lines (see server.mjs)
 //     runners: vitest, jest, mocha, jasmine, karma, cucumber, tap, command (default: from package.json)
 //   mutate-js instrument ... --checker typescript [--checker-batch <n>]  -> also type-checks every mutant (ts-checker.mjs)
+//   mutate-js coverage --root <dir> --out <file> [the options of "test"]
+//                                     -> runs all tests once and writes the lines, branches and functions they ran (coverage.mjs)
 //   mutate-js list-mutators
 // `vitest` and `jest` are kept as shorthands for `test --runner vitest|jest`.
-import { existsSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { catalog } from './mutators.mjs';
 import { analyzeProject, findFiles } from './project.mjs';
+import { measureCoverage } from './coverage.mjs';
 import { serve } from './server.mjs';
 import { startVitestRunner } from './vitest-runner.mjs';
 import { startJestRunner } from './jest-runner.mjs';
@@ -35,6 +38,7 @@ function parseArgs(argv) {
     else if (arg === '--runner-config') options.config = path.resolve(options.root ?? '.', value());
     else if (arg === '--node-arg') options.nodeArgs.push(value());
     else if (arg === '--test-file') options.testFiles.push(value());
+    else if (arg === '--out') options.out = path.resolve(value());
     else if (arg === '--command') options.command = value();
     else if (arg === '--checker') options.checker = value();
     else if (arg === '--ts-checker') options.checker = 'typescript';
@@ -106,6 +110,14 @@ switch (command) {
   case 'test':
     await serve(() => startRunner(options));
     break;
+  case 'coverage': {
+    const files = findFiles(options.root, options.mutate);
+    const result = await measureCoverage({ root: options.root, files, start: (project) => startRunner({ ...options, project }) });
+    writeFileSync(options.out, JSON.stringify(result));
+    // A runner may keep the process alive.
+    process.exit(0);
+    break;
+  }
   case 'vitest':
   case 'jest':
     await serve(() => startRunner({ ...options, runner: command }));
@@ -114,6 +126,6 @@ switch (command) {
     for (const m of catalog) process.stdout.write(`${m.id}\t${m.description}\n`);
     break;
   default:
-    process.stderr.write('Usage: mutate-js instrument|test|list-mutators --root <dir> [--runner <name>] [--mutate <glob>]... [--checker typescript]\n');
+    process.stderr.write('Usage: mutate-js instrument|test|coverage|list-mutators --root <dir> [--runner <name>] [--mutate <glob>]... [--checker typescript]\n');
     process.exit(2);
 }

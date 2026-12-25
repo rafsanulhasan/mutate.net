@@ -63,9 +63,7 @@ public sealed record TreeEngine(string CorePath)
         string json = await RunAsync(
             [
                 "instrument", "--language", what.Language, "--root", what.Root, "--out", what.OutputDirectory,
-                .. what.Sources.SelectMany(s => (string[])["--source", s]),
-                .. what.Filter.IncludeFiles.SelectMany(g => (string[])["--mutate", g]),
-                .. what.Filter.ExcludeFiles.SelectMany(g => (string[])["--mutate", "!" + g]),
+                .. SelectionArguments(what.Sources, what.Filter),
                 .. what.Filter.ExcludeMutators.SelectMany(m => (string[])["--exclude-mutator", m]),
                 "--skip", string.Join(',', skip),
             ],
@@ -73,6 +71,25 @@ public sealed record TreeEngine(string CorePath)
             cancellationToken).ConfigureAwait(false);
         return TreeOutput.Parse(json);
     }
+
+    /// <summary>The files of a project that can hold mutants, sorted; paths are relative to its folder.</summary>
+    /// <param name="language"><c>java</c>, <c>c</c>, <c>cpp</c> or <c>php</c>.</param>
+    /// <param name="root">The project's folder.</param>
+    /// <param name="sources">The folders and files with production code; empty for all.</param>
+    /// <param name="filter">Which files take part.</param>
+    /// <param name="cancellationToken">Stops the engine.</param>
+    public async Task<IReadOnlyList<string>> FilesAsync(string language, string root, IReadOnlyList<string> sources, MutationFilter filter, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        return JsonSerializer.Deserialize<string[]>(await RunAsync(["files", "--language", language, "--root", root, .. SelectionArguments(sources, filter)], root, cancellationToken).ConfigureAwait(false))!;
+    }
+
+    private static IEnumerable<string> SelectionArguments(IReadOnlyList<string> sources, MutationFilter filter) =>
+    [
+        .. sources.SelectMany(s => (string[])["--source", s]),
+        .. filter.IncludeFiles.SelectMany(g => (string[])["--mutate", g]),
+        .. filter.ExcludeFiles.SelectMany(g => (string[])["--mutate", "!" + g]),
+    ];
 
     private async Task<string> RunAsync(IEnumerable<string> arguments, string workingDirectory, CancellationToken cancellationToken)
     {

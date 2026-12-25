@@ -17,15 +17,13 @@ const SEPARATOR = '\u001f';
 const fileOf = (id) => id.slice(0, id.indexOf(SEPARATOR));
 const nameOf = (id) => id.slice(id.indexOf(SEPARATOR) + 1);
 
-export async function startJestRunner({ root, mutate = [], excludeMutators = [], environmentFile, transformerFile }) {
+export async function startJestRunner({ root, mutate = [], excludeMutators = [], environmentFile, transformerFile, project = analyzeProject(root, findFiles(root, mutate), { excludeMutators }) }) {
   // Use the project's own Jest, so its version and configuration apply.
   const requireFromProject = createRequire(path.join(root, 'package.json'));
   const jestPath = requireFromProject.resolve('jest');
   const jest = requireFromProject(jestPath);
   const { readConfig } = createRequire(jestPath)('jest-config');
 
-  const files = findFiles(root, mutate);
-  const project = analyzeProject(root, files, { excludeMutators });
   const { projectConfig } = await readConfig({ $0: 'mutate-js', _: [] }, root);
 
   const runtime = createRuntime();
@@ -39,7 +37,7 @@ export async function startJestRunner({ root, mutate = [], excludeMutators = [],
     onTest: () => {},
     instrument: (file) => instrumentFile(project, file),
     // Numbering runs across files, so a file's instrumented code depends on every file's mutants.
-    salt: createHash('sha256').update(JSON.stringify(project.mutants.map((m) => [m.id, m.key, m.status]))).digest('hex'),
+    salt: createHash('sha256').update(project.salt ?? JSON.stringify(project.mutants.map((m) => [m.id, m.key, m.status]))).digest('hex'),
   };
   globalThis[Symbol.for('mutate-net')] = state;
 

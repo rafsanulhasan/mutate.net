@@ -117,4 +117,87 @@ public sealed class PhpRunTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(project, "vendor", "autoload.php"), "<?php", TestContext.Current.CancellationToken);
         Assert.StartsWith("PHPUnit is not installed", Assert.Single((await BuildAsync(project)).Result.Errors), StringComparison.Ordinal);
     }
+
+    private Task<CodeCoverage> MeasureAsync(PhpEngine engine, string project, string? filter = null, MutationFilter? files = null) => PhpCodeCoverage.MeasureAsync(
+        engine, project, files ?? MutationFilter.All, filter is null ? null : TestFilter.Parse(filter), Path.Combine(_root, Guid.NewGuid().ToString("n")), TestContext.Current.CancellationToken);
+
+    private static async Task<bool> HasAsync(PhpEngine engine, string extension) =>
+        (await ProcessRunner.RunAsync(engine.PhpPath, ["-r", $"exit(extension_loaded('{extension}') ? 0 : 1);"], ".", null, null, TestContext.Current.CancellationToken)).ExitCode == 0;
+
+    [Fact]
+    public async Task Xdebug_tells_lines_branches_and_methods()
+    {
+        PhpEngine engine = Engine();
+        Assert.SkipUnless(await HasAsync(engine, "xdebug"), "Xdebug is not installed.");
+        string project = await ProjectAsync();
+
+        ReportCoverage report = (await MeasureAsync(engine, project)).ToReport();
+
+        Assert.Equal("lines 95.0% (19/20) · branches 95.5% (21/22) · methods 87.5% (7/8)", report.Text());
+        Assert.Null(report.Note);
+        Assert.Equal("src/Calculator.php", Assert.Single(report.Files!).Path);
+
+        // Only the constructor and add().
+        ReportCoverage some = (await MeasureAsync(engine, project, "FullyQualifiedName=Calculator.Tests.CalculatorTest.testAdds")).ToReport();
+        Assert.Equal((2, 8), (some.Methods!.Covered, some.Methods.Total));
+
+        Assert.True((await MeasureAsync(engine, project, files: MutationFilter.All with { ExcludeFiles = ["src/**"] })).IsEmpty);
+    }
+
+    [Fact]
+    public async Task PCOV_tells_lines_and_methods()
+    {
+        PhpEngine engine = Engine();
+        Assert.SkipUnless(!OperatingSystem.IsWindows() && await HasAsync(engine, "pcov"), "PCOV is not installed.");
+        string project = await ProjectAsync();
+
+        // The same PHP without Xdebug's ini file.
+        ProcessResult ini = await ProcessRunner.RunAsync(engine.PhpPath, ["-r", "echo php_ini_scanned_files();"], ".", null, null, TestContext.Current.CancellationToken);
+        string settings = Path.Combine(_root, "ini");
+        Directory.CreateDirectory(settings);
+        foreach (string file in ini.Output.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(f => !f.Contains("xdebug", StringComparison.Ordinal)))
+        {
+            File.Copy(file, Path.Combine(settings, Path.GetFileName(file)));
+        }
+
+        string php = Path.Combine(_root, "php");
+        await File.WriteAllTextAsync(php, $"#!/bin/sh\nPHP_INI_SCAN_DIR=\"{settings}$PHP_INI_SCAN_DIR\" exec '{engine.PhpPath}' \"$@\"\n", TestContext.Current.CancellationToken);
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(php, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+
+        ReportCoverage report = (await MeasureAsync(engine with { PhpPath = php }, project)).ToReport();
+
+        Assert.Equal("lines 95.0% (19/20) · branches not measured · methods 87.5% (7/8)", report.Text());
+        Assert.Equal(PhpCodeCoverage.NoBranches, report.Note);
+    }
+
+    [Fact]
+    public async Task Without_an_extension_the_report_says_which_to_install()
+    {
+        using var php = new FakeCommand(new FakeAnswer());
+
+        CodeCoverage coverage = await MeasureAsync(new PhpEngine(new TreeEngine("core"), php.FilePath), _root);
+
+        Assert.Equal(PhpCodeCoverage.NoDriver, coverage.ToReport().Note);
+    }
+
+    [Fact]
+    public async Task Without_a_result_the_reason_is_what_PHPUnit_said()
+    {
+        using var php = new FakeCommand(new FakeAnswer { WhenArgument = "-r", Output = "xdebug" }, new FakeAnswer { ExitCode = 255, Error = "Fatal error\n" });
+        using var core = new FakeCommand(new FakeAnswer { Output = "[]" });
+        string project = Path.Combine(_root, "project");
+        Directory.CreateDirectory(project);
+        await File.WriteAllTextAsync(Path.Combine(project, "composer.json"), "{}", TestContext.Current.CancellationToken);
+        var engine = new PhpEngine(new TreeEngine(core.FilePath), php.FilePath);
+
+        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => MeasureAsync(engine, project));
+
+        Assert.Equal("PHPUnit gave no coverage (exit code 255): Fatal error", error.Message);
+        // The list of tests comes first.
+        await Assert.ThrowsAsync<InvalidOperationException>(() => MeasureAsync(engine, project, "Name=a"));
+        Assert.Equal(["measure", "coverage"], php.Calls.Where(c => c.Arguments.Contains("measure") || c.Arguments.Contains("coverage")).Select(c => c.Arguments.First(a => a is "measure" or "coverage")));
+    }
 }

@@ -4,8 +4,8 @@ using MutateNet.Mtp;
 namespace MutateNet.Cli;
 
 /// <summary>
-/// Measures the line, branch and method coverage of a run's C# and F# projects next to the rest of the run: it starts once the
-/// tests are built, while the mutants are placed, so that it costs little time. Disposing it stops what still runs.
+/// Measures the line, branch and method coverage of a run's projects next to the rest of the run: it starts while the mutants
+/// are placed, for C# and F# once the tests are built, so that it costs little time. Disposing it stops what still runs.
 /// </summary>
 internal sealed class CodeCoverageRun : IAsyncDisposable
 {
@@ -43,6 +43,29 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
         TestSandbox.TryDeleteDirectory(folder);
         var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         return new CodeCoverageRun(stop, MeasureAsync(all, folder, settings, host, stop.Token), folder);
+    }
+
+    /// <summary>Starts to measure a project in a language besides C# and F#.</summary>
+    public static CodeCoverageRun Start(LanguageCoverageRequest request, CliApp.RunOptions options, bool keepWork, CliHost host, CancellationToken cancellationToken)
+    {
+        string folder = Path.Combine(request.OutputDirectory, FolderName);
+        TestSandbox.TryDeleteDirectory(folder);
+        var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        return new CodeCoverageRun(stop, MeasureAsync(), folder);
+
+        async Task<Dictionary<string, CodeCoverage>> MeasureAsync()
+        {
+            using (options.Scheduler.Timings?.Measure("code coverage"))
+            {
+                CodeCoverage coverage = await host.LanguageCoverage(request, stop.Token).ConfigureAwait(false);
+                if (!keepWork)
+                {
+                    TestSandbox.TryDeleteDirectory(folder);
+                }
+
+                return new Dictionary<string, CodeCoverage>(StringComparer.OrdinalIgnoreCase) { [request.Project] = coverage };
+            }
+        }
     }
 
     /// <summary>

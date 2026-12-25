@@ -191,4 +191,46 @@ public sealed class CodeCoverageTests
         Assert.Throws<ArgumentNullException>("ranges", () => ReportFileCoverage.Expand(null!));
         Assert.Throws<ArgumentNullException>("other", () => new CodeCoverage().Merge(null!));
     }
+
+    [Fact]
+    public void Not_measured_has_only_the_reason()
+    {
+        ReportCoverage report = CodeCoverage.NotMeasured("No tool.").ToReport();
+
+        Assert.False(report.Measured);
+        Assert.Equal("No tool.", report.Note);
+        Assert.Null(report.Files);
+    }
+
+    [Fact]
+    public void What_the_engines_write_is_read()
+    {
+        const string Json = """
+            {
+              "note": "",
+              "files": {
+                "a.go": { "lines": [[3, 1], [4, 0], [5, 2]], "branches": [["3:0", 3, 1], ["3:1", 3, 0]], "methods": [["Add:3", 1], ["Sub:9", 0]] },
+                "b.go": {}, "c.go": { "lines": [[1, 1]] }
+              }
+            }
+            """;
+
+        ReportCoverage report = CodeCoverage.Parse(Json).ToReport();
+
+        Assert.Equal("lines 75.0% (3/4) · branches 50.0% (1/2) · methods 50.0% (1/2)", report.Text());
+        Assert.Null(report.Note);
+        Assert.Equal(["a.go", "c.go"], report.Files!.Select(f => f.Path));
+        Assert.Equal(["4"], report.Files![0].UncoveredLines);
+        Assert.Equal(["3"], report.Files[0].PartlyCoveredLines);
+        Assert.Equal(["c.go"], CodeCoverage.Parse(Json, new HashSet<string> { "c.go", "d.go" }).ToReport().Files!.Select(f => f.Path));
+    }
+
+    [Fact]
+    public void An_engine_can_say_what_it_cannot_tell()
+    {
+        ReportCoverage report = CodeCoverage.Parse("""{ "note": "Half of it.", "branches": false, "methods": false, "files": { "a": { "lines": [[1, 0]] } } }""").ToReport();
+
+        Assert.Equal("lines 0.0% (0/1) · branches not measured · methods not measured", report.Text());
+        Assert.Equal("Half of it.", report.Note);
+    }
 }

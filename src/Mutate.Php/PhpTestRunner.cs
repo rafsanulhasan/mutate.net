@@ -137,7 +137,8 @@ public sealed class PhpTestRunner : ITestRunner
         return new CoverageResult(tests, [.. statics.Keys], [.. statics.Values]) { RunOverhead = overhead };
     }
 
-    private static TestInfo InfoOf(JsonProperty test)
+    /// <summary>What a test filter sees of a test.</summary>
+    internal static TestInfo InfoOf(JsonProperty test)
     {
         string name = test.Name.Replace('\\', '.').Replace("::", ".", StringComparison.Ordinal);
         return new TestInfo(
@@ -333,7 +334,7 @@ public sealed class PhpTestRunner : ITestRunner
     }
 
     /// <summary>PHP writes an empty map as an empty list.</summary>
-    private static JsonProperty[] Properties(JsonElement map) => map.ValueKind == JsonValueKind.Object ? [.. map.EnumerateObject()] : [];
+    internal static JsonProperty[] Properties(JsonElement map) => map.ValueKind == JsonValueKind.Object ? [.. map.EnumerateObject()] : [];
 
     /// <summary>How often each mutant was reached; a map whose keys happen to be 0, 1, 2, ... comes as a list.</summary>
     private static Dictionary<int, int> Counts(JsonElement counts) =>

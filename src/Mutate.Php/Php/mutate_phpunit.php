@@ -3,6 +3,8 @@
 //
 //   coverage <result file>               runs every test once and writes, per test, the mutants it reached
 //   once <request file> <result file>    runs one request in this process
+//   measure <request file> <result file> runs the tests once with PHPUnit's code coverage: the request is
+//                                        {"tests": [ids] or null for all, "sources": [paths], "branches": bool}
 //   serve <class list>                   loads the classes in the list, then answers requests: one JSON line each on
 //                                        standard input, run in a fork of this process, one line back
 //
@@ -346,6 +348,69 @@ function mutate_net_fork(array $request): array
     return $line === false ? ['status' => 'crashed', 'test' => null] : json_decode($line, true);
 }
 
+/**
+ * Reads what PHPUnit's coverage found: lines, branches when Xdebug told them, and functions and methods.
+ *
+ * @param object $coverage SebastianBergmann\CodeCoverage\CodeCoverage
+ */
+function mutate_net_measured(object $coverage, bool $branches): array
+{
+    $root = realpath(getcwd()) . DIRECTORY_SEPARATOR;
+    $name = static fn (string $file): string => str_replace('\\', '/', str_starts_with($file, $root) ? substr($file, strlen($root)) : $file);
+    $get = static fn (array|object $from, string $key): mixed => is_array($from) ? $from[$key] : $from->$key;
+    $files = [];
+    $unknown = 0;
+    foreach ($coverage->getData()->lineCoverage() as $file => $lines) {
+        $found = ['lines' => [], 'branches' => [], 'methods' => []];
+        foreach ($lines as $line => $tests) {
+            if ($tests !== null) {
+                $found['lines'][] = [$line, $tests === [] ? 0 : 1];
+            }
+        }
+
+        $files[$name($file)] = $found;
+    }
+
+    $named = [];
+    foreach ($coverage->getReport() as $node) {
+        if (!$node instanceof SebastianBergmann\CodeCoverage\Node\File) {
+            continue;
+        }
+
+        $methods = $node->functions();
+        $named += $methods;
+        foreach ([...array_values($node->classes()), ...array_values($node->traits())] as $class) {
+            array_push($methods, ...array_values($get($class, 'methods')));
+        }
+
+        foreach ($methods as $method) {
+            if ($get($method, 'executableLines') > 0) {
+                $files[$name($node->pathAsString())]['methods'][] = [(string) $get($method, 'startLine'), $get($method, 'executedLines') > 0 ? 1 : 0];
+            }
+        }
+    }
+
+    if ($branches) {
+        // Xdebug finds the branches of a file when PHP loads it.
+        $unknown = count(array_filter(array_diff_key($coverage->getData()->lineCoverage(), $coverage->getData()->functionCoverage())));
+        foreach ($coverage->getData()->functionCoverage() as $file => $functions) {
+            foreach ($functions as $function => $data) {
+                // As PHPUnit: only of functions and methods, not of closures and of code outside them.
+                if (str_contains($function, '{') || (!str_contains($function, '->') && !isset($named[$function]))) {
+                    continue;
+                }
+
+                foreach ($get($data, 'branches') as $id => $branch) {
+                    $files[$name($file)]['branches'][] = ["$function:$id", $get($branch, 'line_start'), $get($branch, 'hit') === [] ? 0 : 1];
+                }
+            }
+        }
+    }
+
+    $note = $unknown === 0 ? '' : "The branches of $unknown " . ($unknown === 1 ? 'file' : 'files') . ' are missing: no test loads ' . ($unknown === 1 ? 'it.' : 'them.');
+    return ['note' => $note, 'branches' => $branches, 'files' => (object) $files];
+}
+
 [, $mode, $first] = $argv;
 $second = $argv[3] ?? null;
 $_SERVER['argv'] = $argv = ['phpunit'];
@@ -371,6 +436,29 @@ if ($mode === 'coverage') {
         'broken' => $run->broken,
         'loaded' => array_values($classes),
     ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
+} elseif ($mode === 'measure') {
+    $request = json_decode((string) file_get_contents($first), true);
+    $report = $second . '.php';
+    $arguments = ['phpunit', '--do-not-cache-result', '--coverage-php', $report];
+    foreach ($request['sources'] as $source) {
+        array_push($arguments, '--coverage-filter', $source);
+    }
+
+    if ($request['branches']) {
+        $arguments[] = '--path-coverage';
+    }
+
+    if (($filter = mutate_net_filter($request['tests'])) !== null) {
+        array_push($arguments, '--filter', $filter);
+    }
+
+    // A test may end the process, and older versions of PHPUnit do.
+    register_shutdown_function(static function () use ($report, $second, $request): void {
+        if (is_file($report)) {
+            file_put_contents($second, json_encode(mutate_net_measured(require $report, $request['branches']), JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
+        }
+    });
+    class_exists(PHPUnit\TextUI\Application::class) ? (new PHPUnit\TextUI\Application())->run($arguments) : (new PHPUnit\TextUI\Command())->run($arguments, false);
 } elseif ($mode === 'once') {
     $request = json_decode((string) file_get_contents($first), true);
     mutate_net_request($request, static function (array $answer) use ($second): void {

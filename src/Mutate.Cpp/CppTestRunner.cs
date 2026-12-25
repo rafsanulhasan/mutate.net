@@ -21,10 +21,13 @@ public sealed class CppTestRunnerOptions
     public TestFilter? TestFilter { get; init; }
 
     /// <summary>How many test programs run at a time in the coverage pass.</summary>
-    public int Concurrency { get; init; } = Environment.ProcessorCount;
+    public int Concurrency { get; init; } = System.Environment.ProcessorCount;
 
     /// <summary>The limit for one test in the coverage pass.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(10);
+
+    /// <summary>More environment variables for the tests.</summary>
+    internal IReadOnlyDictionary<string, string?> Environment { get; init; } = new Dictionary<string, string?>();
 }
 
 /// <summary>
@@ -63,22 +66,7 @@ public sealed partial class CppTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
-        var tests = new List<(string Id, TestProgram Program)>();
-        foreach (CTest test in _options.Setup.Tests)
-        {
-            tests.AddRange((await SplitAsync(test, cancellationToken).ConfigureAwait(false)).Select(p => (p.Filter is null || p.Test.Name.EndsWith(p.Filter, StringComparison.Ordinal) ? p.Test.Name : $"{p.Test.Name} > {p.Filter}", p)));
-        }
-
-        if (_options.TestFilter is { } selected)
-        {
-            int found = tests.Count;
-            tests.RemoveAll(t => !selected.Matches(new TestInfo(t.Program.Filter ?? t.Id, t.Id, [.. t.Program.Test.Labels.Select(l => new KeyValuePair<string, string>("Category", l))])));
-            if (tests.Count == 0)
-            {
-                throw new NoTestsSelectedException(found);
-            }
-        }
-
+        List<(string Id, TestProgram Program)> tests = await SelectAsync(cancellationToken).ConfigureAwait(false);
         if (Directory.Exists(_options.CoverageDirectory))
         {
             Directory.Delete(_options.CoverageDirectory, recursive: true);
@@ -122,6 +110,49 @@ public sealed partial class CppTestRunner : ITestRunner
         }
 
         return new CoverageResult(covered, []);
+    }
+
+    /// <summary>Runs the selected tests once, without a mutant and in as few processes as they allow.</summary>
+    internal async Task RunOnceAsync(CancellationToken cancellationToken)
+    {
+        List<(string Id, TestProgram Program)> tests = await SelectAsync(cancellationToken).ConfigureAwait(false);
+        using var gate = new SemaphoreSlim(_options.Concurrency);
+        await Task.WhenAll(tests.GroupBy(t => t.Program.Group ?? "\0" + t.Id, t => t.Program, StringComparer.Ordinal).SelectMany(g =>
+            (g.First().Filter is null ? (IEnumerable<string?>)[null] : Filters(g.Select(p => p.Filter!))).Select(filter => GatedAsync(gate, async () =>
+            {
+                ProcessResult run = await RunAsync(g.First().Test, filter, null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+                if (filter is not null && g.Skip(1).Any() && (run.TimedOut || run.ExitCode is not (0 or 1)))
+                {
+                    // A crash takes the counts of the other tests with it.
+                    foreach (TestProgram alone in g)
+                    {
+                        await RunAsync(alone.Test, alone.Filter, null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+                    }
+                }
+
+                return true;
+            }, cancellationToken)))).ConfigureAwait(false);
+    }
+
+    private async Task<List<(string Id, TestProgram Program)>> SelectAsync(CancellationToken cancellationToken)
+    {
+        var tests = new List<(string Id, TestProgram Program)>();
+        foreach (CTest test in _options.Setup.Tests)
+        {
+            tests.AddRange((await SplitAsync(test, cancellationToken).ConfigureAwait(false)).Select(p => (p.Filter is null || p.Test.Name.EndsWith(p.Filter, StringComparison.Ordinal) ? p.Test.Name : $"{p.Test.Name} > {p.Filter}", p)));
+        }
+
+        if (_options.TestFilter is { } selected)
+        {
+            int found = tests.Count;
+            tests.RemoveAll(t => !selected.Matches(new TestInfo(t.Program.Filter ?? t.Id, t.Id, [.. t.Program.Test.Labels.Select(l => new KeyValuePair<string, string>("Category", l))])));
+            if (tests.Count == 0)
+            {
+                throw new NoTestsSelectedException(found);
+            }
+        }
+
+        return tests;
     }
 
     private static async Task<T> GatedAsync<T>(SemaphoreSlim gate, Func<Task<T>> run, CancellationToken cancellationToken)
@@ -305,6 +336,11 @@ public sealed partial class CppTestRunner : ITestRunner
             ["MUTATE_COUNT"] = coverage is null ? null : _options.Setup.MutantCount.ToString(CultureInfo.InvariantCulture),
             ["MUTATE_HIT_LIMIT"] = hitLimit > 0 ? hitLimit.ToString(CultureInfo.InvariantCulture) : null,
         };
+        foreach ((string name, string? value) in _options.Environment)
+        {
+            environment[name] = value;
+        }
+
         IEnumerable<string> arguments = filter is null ? test.Command.Skip(1) : [.. test.Command.Skip(1), FilterArgument + filter];
         return ProcessRunner.RunAsync(test.Command[0], arguments, test.Directory, environment, timeout, cancellationToken);
     }

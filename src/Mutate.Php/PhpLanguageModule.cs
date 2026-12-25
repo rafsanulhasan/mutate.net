@@ -11,7 +11,7 @@ namespace MutateNet.Php;
 /// </summary>
 public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
 {
-    private static readonly HashSet<string> s_notCopied = new(StringComparer.Ordinal) { "node_modules", ".idea", ".vscode", ".phpunit.cache" };
+    internal static readonly HashSet<string> NotCopied = new(StringComparer.Ordinal) { "node_modules", ".idea", ".vscode", ".phpunit.cache" };
     private IReadOnlyList<MutatorDescriptor>? _mutators;
 
     /// <summary>The project file name that marks a PHP project.</summary>
@@ -82,13 +82,8 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
                 Directory.Delete(sandbox, recursive: true);
             }
 
-            TreeBuild.Copy(root, sandbox, Path.GetFullPath(request.OutputDirectory), s_notCopied);
-            await TreeResources.WriteAsync(typeof(PhpLanguageModule).Assembly, ["mutate_runtime.php", "mutate_phpunit.php", "mutate_check.php"], runtime, cancellationToken).ConfigureAwait(false);
-            Directory.CreateDirectory(Path.Combine(runtime, "ini"));
-            await File.WriteAllTextAsync(
-                Path.Combine(runtime, "ini", "mutate.ini"),
-                $"auto_prepend_file=\"{Path.Combine(runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\n",
-                cancellationToken).ConfigureAwait(false);
+            TreeBuild.Copy(root, sandbox, Path.GetFullPath(request.OutputDirectory), NotCopied);
+            await WriteRuntimeAsync(runtime, cancellationToken).ConfigureAwait(false);
         }
 
         TreeOutput output;
@@ -124,6 +119,17 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
             ArtifactPath = sandbox,
             Timings = timings,
         };
+    }
+
+    /// <summary>Writes mutate.net's PHP files and the ini file that loads the switch.</summary>
+    internal static async Task WriteRuntimeAsync(string runtime, CancellationToken cancellationToken)
+    {
+        await TreeResources.WriteAsync(typeof(PhpLanguageModule).Assembly, ["mutate_runtime.php", "mutate_phpunit.php", "mutate_check.php"], runtime, cancellationToken).ConfigureAwait(false);
+        Directory.CreateDirectory(Path.Combine(runtime, "ini"));
+        await File.WriteAllTextAsync(
+            Path.Combine(runtime, "ini", "mutate.ini"),
+            $"auto_prepend_file=\"{Path.Combine(runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\n",
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Parses the instrumented files with PHP's own parser.</summary>

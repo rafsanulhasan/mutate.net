@@ -11,6 +11,7 @@
     <PackageReference Include="xunit.v3.mtp-v2" />
     <Using Include="Xunit" />
     <Compile Include="..\HandEdits.cs" Link="HandEdits.cs" />
+    <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.Php\Mutate.Php.csproj" />

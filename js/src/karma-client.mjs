@@ -41,7 +41,7 @@ export function karmaClient(createRuntime, limitMessage, stateUrl) {
   };
   karma.complete = function (summary = {}) {
     testStarts(null);
-    return complete.call(karma, { ...summary, mutate: { staticHits, between, limitReached: runtime.limitReached } });
+    return complete.call(karma, { ...summary, mutate: { staticHits, between, limitReached: runtime.limitReached, covered: Object.keys(window.__mutate$c ?? {}).filter((id) => id !== 'hit') } });
   };
 
   function hookJasmine(env) {

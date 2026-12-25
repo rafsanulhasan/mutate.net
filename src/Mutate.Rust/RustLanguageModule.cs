@@ -89,16 +89,7 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
         string package = Path.GetFullPath(Path.Combine(sandbox, Path.GetRelativePath(workspace, root)));
         using (timings.Measure("copy"))
         {
-            if (Directory.Exists(sandbox))
-            {
-                Directory.Delete(sandbox, recursive: true);
-            }
-
-            Copy(workspace, sandbox, Path.GetFullPath(request.OutputDirectory));
-            foreach (string copied in Directory.EnumerateFiles(sandbox, ProjectFileName, SearchOption.AllDirectories))
-            {
-                OutsidePaths.MakeAbsolute(copied, Path.Combine(workspace, Path.GetRelativePath(sandbox, copied)), workspace, DependencyFolder());
-            }
+            CopyWorkspace(workspace, sandbox, Path.GetFullPath(request.OutputDirectory));
         }
 
         string[] rootArguments = [.. crateRoots.SelectMany(r => new[] { "--crate-root", Path.GetRelativePath(root, r).Replace('\\', '/') })];
@@ -254,6 +245,21 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
         }
 
         return (mutants, errors, placed);
+    }
+
+    /// <summary>Makes a fresh copy of a workspace. Dependencies on folders outside it keep pointing there.</summary>
+    internal static void CopyWorkspace(string workspace, string to, string outputDirectory)
+    {
+        if (Directory.Exists(to))
+        {
+            Directory.Delete(to, recursive: true);
+        }
+
+        Copy(workspace, to, outputDirectory);
+        foreach (string copied in Directory.EnumerateFiles(to, ProjectFileName, SearchOption.AllDirectories))
+        {
+            OutsidePaths.MakeAbsolute(copied, Path.Combine(workspace, Path.GetRelativePath(to, copied)), workspace, DependencyFolder());
+        }
     }
 
     /// <summary>Copies a folder, leaving out build output, version control and the run's own output.</summary>
