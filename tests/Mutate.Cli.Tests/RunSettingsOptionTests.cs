@@ -1,0 +1,125 @@
+using MutateNet.Core;
+using MutateNet.Mtp;
+using static MutateNet.Cli.Tests.Fakes;
+
+namespace MutateNet.Cli.Tests;
+
+/// <summary>Which .runsettings file a run uses, with fake builds and tests: the option, the setting and the project's own.</summary>
+public sealed class RunSettingsOptionTests : IDisposable
+{
+    private const string Fast = "<RunSettings><RunConfiguration><TestCaseFilter>Category=Fast</TestCaseFilter></RunConfiguration><LoggerRunSettings /></RunSettings>";
+
+    private readonly CliSandbox _cli = new();
+
+    public RunSettingsOptionTests()
+    {
+        _cli.WriteShop();
+        // The tests run through an adapter that reads the file.
+        _cli.Write("tests/Shop.Tests/bin/NUnit3.TestAdapter.dll");
+    }
+
+    public void Dispose() => _cli.Dispose();
+
+    private Task<(int Exit, string Output, string Error)> RunAsync(params string[] args) =>
+        _cli.RunAsync(["--project", "src/Shop/Shop.csproj", "--concurrency", "1", "--reporter", "json", .. args]);
+
+    private MtpTestRunnerOptions Used => Assert.Single(_cli.RunnerOptions);
+
+    private void ProjectNames(string file) => _cli.NamedRunSettings["Shop.Tests"] = new ProjectRunSettings(null, _cli.PathOf(file));
+
+    [Theory]
+    [InlineData("--runsettings")]
+    [InlineData("--settings")]
+    public async Task The_option_names_a_file_and_wins_over_the_rest(string option)
+    {
+        string given = _cli.Write("given.runsettings", Fast);
+        _cli.Write("mutate.json", """{ "runSettings": "missing.runsettings" }""");
+        ProjectNames("missing.runsettings");
+
+        (int exit, string output, string error) = await RunAsync(option, "given.runsettings", "--test-filter", "Name~A", "--verbose");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Equal(given, Used.RunSettings?.Path);
+        Assert.Equal("(Name~A)&(Category=Fast)", Used.TestFilter?.Expression);
+        Assert.Contains("  Shop.Tests: settings from given.runsettings\n", output, StringComparison.Ordinal);
+        Assert.Contains("Shop.Tests: not used from given.runsettings: LoggerRunSettings", output, StringComparison.Ordinal);
+        Assert.DoesNotContain("note:", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task The_setting_is_relative_to_its_file()
+    {
+        string given = _cli.Write("ci/given.runsettings", Fast);
+        _cli.Write("ci/mutate.json", """{ "project": "../src/Shop/Shop.csproj", "runSettings": "given.runsettings" }""");
+
+        (int exit, _, string error) = await _cli.RunAsync("--config", "ci/mutate.json", "--reporter", "json");
+
+        Assert.Equal((0, ""), (exit, error));
+        Assert.Equal(given, Used.RunSettings?.Path);
+        Assert.Equal("Category=Fast", Used.TestFilter?.Expression);
+    }
+
+    [Fact]
+    public async Task Without_either_the_project_decides()
+    {
+        string own = _cli.Write("own.runsettings", Fast);
+        ProjectNames("own.runsettings");
+
+        (int exit, string output, _) = await RunAsync();
+
+        Assert.Equal(0, exit);
+        Assert.Equal(own, Used.RunSettings?.Path);
+        Assert.Contains("  Shop.Tests: settings from own.runsettings, which the project names\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task None_leaves_out_the_projects_file()
+    {
+        ProjectNames("missing.runsettings");
+
+        (int exit, string output, _) = await RunAsync("--runsettings", "none");
+
+        Assert.Equal(0, exit);
+        Assert.Null(Used.RunSettings);
+        Assert.Null(Used.TestFilter);
+        Assert.DoesNotContain("runsettings", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_file_that_cannot_be_used_stops_the_run()
+    {
+        (int exit, _, string error) = await RunAsync("--runsettings", "gone.runsettings");
+        Assert.Equal((CliApp.UsageError, "The .runsettings file ~/gone.runsettings does not exist. (--runsettings, or \"runSettings\" in mutate.json)\n"), (exit, error));
+        Assert.Empty(_cli.BuiltTests);
+
+        ProjectNames("gone.runsettings");
+        (exit, _, error) = await RunAsync();
+        Assert.Equal((CliApp.Failure, "Shop.Tests.csproj names a .runsettings file that cannot be used. The .runsettings file ~/gone.runsettings does not exist. Pass another with --runsettings, or --runsettings none to run without it.\n"), (exit, error));
+        Assert.Empty(_cli.RunnerOptions);
+    }
+
+    [Fact]
+    public async Task A_framework_that_does_not_read_the_file_is_pointed_out()
+    {
+        File.Delete(_cli.PathOf("tests", "Shop.Tests", "bin", "NUnit3.TestAdapter.dll"));
+        _cli.Write("given.runsettings", "<RunSettings />");
+
+        (_, string output, _) = await RunAsync("--runsettings", "given.runsettings");
+
+        Assert.Contains("note: the test framework of Shop.Tests does not read .runsettings files. Only the environment variables and the TestCaseFilter in it have an effect.\n", output, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(null, "TestCaseFilter \"Category=Fast\" of given.runsettings matches none of the 12 tests found.")]
+    [InlineData("Name=A", "--test-filter \"Name=A\" with TestCaseFilter \"Category=Fast\" of given.runsettings matches none of the 12 tests found.")]
+    public async Task Filters_that_match_no_test_are_named(string? filter, string message)
+    {
+        _cli.Write("given.runsettings", Fast);
+        _cli.Runner.Coverage = () => new CoverageResult([], []) { Discovered = 12 };
+
+        (int exit, _, string error) = await RunAsync(["--runsettings", "given.runsettings", .. filter is null ? Array.Empty<string>() : ["--test-filter", filter]]);
+
+        Assert.Equal(CliApp.UsageError, exit);
+        Assert.StartsWith(message, error, StringComparison.Ordinal);
+    }
+}

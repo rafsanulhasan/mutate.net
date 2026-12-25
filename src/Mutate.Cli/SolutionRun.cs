@@ -215,6 +215,7 @@ internal static class SolutionRun
         {
             using (context.Options.Scheduler.Timings?.Measure("build tests"))
             {
+                options.RunSettings.Prepare(testBuilds, options.Properties, host, cancellationToken);
                 await BuildTestsAsync(context, usedTests, testBuilds, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -537,6 +538,12 @@ internal static class SolutionRun
                 failures[build] = missing;
                 context.Error.WriteLine(missing);
             }
+            else if (await context.Options.RunSettings.FindAsync(build, application, steps).ConfigureAwait(false) is { } settingsError)
+            {
+                applications.Remove(build);
+                failures[build] = settingsError;
+                context.Error.WriteLine(settingsError);
+            }
         }
     }
 
@@ -562,7 +569,8 @@ internal static class SolutionRun
 
         // One runner per test project, over a sandbox with every mutated assembly its output holds.
         TestSandbox.TryDeleteDirectory(Path.Combine(context.Options.OutputDirectory, "work"));
-        TestFilter? testFilter = context.Options.TestFilter;
+        TestFilter? commandLineFilter = context.Options.TestFilter;
+        RunSettingsSelection runSettings = context.Options.RunSettings;
         var fingerprints = new TestFingerprints();
         var runners = new List<IsolatedRunner>();
         var reaches = new List<HashSet<int>>();
@@ -586,6 +594,8 @@ internal static class SolutionRun
                 continue;
             }
 
+            RunSettings? settings = runSettings.For(application);
+            TestFilter? testFilter = runSettings.Filter(commandLineFilter, application);
             string[] assemblies = [.. reached.Select(i => mutated[i].Result!.ArtifactPath!)];
             steps.Detail($"test project: {test.Project}{(test.Framework is null ? "" : $" for {test.Framework}")} ({string.Join(", ", reached.Select(i => mutated[i].Name))})");
             runners.Add(new IsolatedRunner(test, context.Host.DotnetRunner(new MtpTestRunnerOptions
@@ -599,6 +609,7 @@ internal static class SolutionRun
                 Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
                 KeepWorkingDirectory = commandLine.Has("--keep-work"),
                 TestFilter = testFilter,
+                RunSettings = settings,
                 PropertySeed = context.Options.PropertySeed,
                 HitCountsVary = mutated.Any(t => t.ThreadedTests || t.BrowserTests),
                 Precompiler = context.Options.Precompiler,
@@ -606,11 +617,11 @@ internal static class SolutionRun
                 PlaywrightTimeoutSet = CliApp.PlaywrightTimeoutPrinter(steps, application, context.Options.PlaywrightTimeout),
                 PropertyInputsFixed = CliApp.PropertyInputsPrinter(steps, application, context.Options.PropertySeed),
                 LeaveOut = architecture.For(application),
-                CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter, context.Host.Time),
+                CoverageProgress = CliApp.CoverageProgressPrinter(steps, testFilter is null ? null : RunSettingsSelection.DescribeFilter(commandLineFilter, settings, withExpression: false), context.Host.Time),
                 Timings = baseOptions.Timings,
             })));
             reaches.Add(reached);
-            if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, fingerprints, context.Host) is { } architectureRunner)
+            if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, fingerprints, settings, context.Host) is { } architectureRunner)
             {
                 runners.Add(new IsolatedRunner(test, architectureRunner));
                 reaches.Add(reached);
@@ -716,7 +727,7 @@ internal static class SolutionRun
             }
             catch (NoTestsSelectedException ex)
             {
-                context.Error.WriteLine($"--test-filter \"{testFilter?.Expression}\" matches none of the {ex.Discovered} tests found. Check the names with 'dotnet test --list-tests', or loosen the filter.");
+                context.Error.WriteLine($"{runSettings.DescribeFilter(commandLineFilter, applications.Values)} matches none of the {ex.Discovered} tests found. Check the names with 'dotnet test --list-tests', or loosen the filter.");
                 return (CliApp.UsageError, null);
             }
         }

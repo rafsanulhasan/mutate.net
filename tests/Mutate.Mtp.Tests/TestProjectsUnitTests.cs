@@ -300,6 +300,23 @@ public sealed class TestProjectsUnitTests : IDisposable
         Assert.Null(await TestProjects.BuiltTargetPathAsync(dotnet.FilePath, "a.csproj", s_release, Token));
     }
 
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task The_run_settings_a_project_names_are_read_without_building(int exitCode, bool found)
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer
+        {
+            Output = """{"Properties":{"VSTestSetting":"","RunSettingsFilePath":"a.runsettings","TestingPlatformCommandLineArguments":""}}""",
+            ExitCode = exitCode,
+        });
+
+        ProjectRunSettings named = await TestProjects.RunSettingsAsync(dotnet.FilePath, PathOf("a.csproj"), s_release, Token);
+
+        Assert.Equal(found ? new ProjectRunSettings(PathOf("a.runsettings"), PathOf("a.runsettings")) : ProjectRunSettings.None, named);
+        Assert.Equal(["msbuild", PathOf("a.csproj"), "-nologo", "-getProperty:VSTestSetting,RunSettingsFilePath,TestingPlatformCommandLineArguments", "-p:Configuration=Release"], dotnet.Calls.Single().Arguments);
+    }
+
     [Fact]
     public async Task Giving_up_a_build_ends_it()
     {

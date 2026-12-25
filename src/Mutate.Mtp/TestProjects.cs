@@ -289,6 +289,21 @@ public static class TestProjects
         return exitCode == 0 && targetPath is not null && File.Exists(targetPath) && !WasmTestApplication.Is(targetPath) ? targetPath : null;
     }
 
+    /// <summary>
+    /// The .runsettings files that a test project names for its own runs, read by evaluating the project without building
+    /// it. None when it cannot be evaluated.
+    /// </summary>
+    public static Task<ProjectRunSettings> RunSettingsAsync(string projectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken) =>
+        RunSettingsAsync(Dotnet, projectPath, properties, cancellationToken);
+
+    internal static async Task<ProjectRunSettings> RunSettingsAsync(string dotnet, string projectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    {
+        var args = new List<string> { "msbuild", projectPath, "-nologo", "-getProperty:VSTestSetting,RunSettingsFilePath,TestingPlatformCommandLineArguments" };
+        args.AddRange(properties.Select(p => $"-p:{p.Key}={p.Value}"));
+        (int exitCode, string output) = await RunAsync(dotnet, args, null, cancellationToken).ConfigureAwait(false);
+        return exitCode == 0 ? RunSettings.FromProperties(output, projectPath) : ProjectRunSettings.None;
+    }
+
     private static readonly string[] s_testPackages = ["Microsoft.NET.Test.Sdk", "xunit", "MSTest", "NUnit", "TUnit", "Microsoft.Testing.Platform"];
 
     /// <summary>The Microsoft.Testing.Platform client drives test hosts from outside, so a project that uses it holds no tests.</summary>

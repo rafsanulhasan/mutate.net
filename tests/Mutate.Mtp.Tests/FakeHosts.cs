@@ -171,6 +171,9 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
 
     public Func<int, TimeSpan?> Cpu { get; set; } = _ => TimeSpan.Zero;
 
+    /// <summary>The .runsettings file each host was started with.</summary>
+    public ConcurrentBag<RunSettings?> Settings { get; } = [];
+
     public ConcurrentDictionary<string, JsonElement>? VsTestCases { get; private set; }
 
     public bool IsVsTestProject(string testApplication)
@@ -183,14 +186,16 @@ internal sealed class FakePlatforms(params FakeTest[] tests) : ITestPlatforms
 
     public TimeSpan? CpuTime(int processId) => Cpu(processId);
 
-    public async Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, CancellationToken cancellationToken)
+    public async Task<TestHost> StartMtpAsync(string testApplication, ControlPage page, RunSettings? settings, CancellationToken cancellationToken)
     {
+        Settings.Add(settings);
         await StartsAfter;
         return await Start("mtp", testApplication, page, MtpFails);
     }
 
-    public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, CancellationToken cancellationToken)
+    public Task<TestHost> StartVsTestAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, CancellationToken cancellationToken)
     {
+        Settings.Add(settings);
         Assert.Same(VsTestCases ??= testCases, testCases);
         return Start("vstest", testApplication, page, _ => false);
     }

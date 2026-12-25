@@ -51,6 +51,7 @@ internal sealed class CommandLine
         ["--property-seed"] = "--property-seed",
         ["--playwright-timeout-ms"] = "--playwright-timeout-ms",
         ["--test-filter"] = "--test-filter", ["--test-case-filter"] = "--test-filter",
+        ["--runsettings"] = "--runsettings", ["--settings"] = "--runsettings",
         ["--architecture-tests"] = "--architecture-tests",
         ["--incremental-file"] = "--incremental-file",
         ["--reporter"] = "--reporter", ["-r"] = "--reporter",

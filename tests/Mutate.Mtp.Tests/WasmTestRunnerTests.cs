@@ -55,6 +55,34 @@ public sealed class WasmTestRunnerTests : IDisposable
         Assert.Contains("--maximum-failed-tests", request.RootElement.GetProperty("arguments").EnumerateArray().Select(a => a.GetString()));
     }
 
+    [Fact]
+    public async Task The_run_settings_add_environment_variables_but_not_those_of_the_run()
+    {
+        Answer(Outcome(exitCode: 0, running: ["A"]));
+        string file = Path.Combine(_root, "test.runsettings");
+        await File.WriteAllTextAsync(file, "<RunSettings><RunConfiguration><EnvironmentVariables><REGION>EU</REGION><MUTATE_ACTIVE_MUTANT>1</MUTATE_ACTIVE_MUTANT></EnvironmentVariables></RunConfiguration></RunSettings>", TestContext.Current.CancellationToken);
+        await using WasmTestRunner runner = Runner(settings: RunSettings.Load(file));
+
+        await runner.RunMutantAsync(7, ["A"], TimeSpan.FromMinutes(1), freshHost: false, TestContext.Current.CancellationToken);
+
+        using JsonDocument request = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(_root, "work", "1.request.json"), TestContext.Current.CancellationToken));
+        JsonElement environment = request.RootElement.GetProperty("environment");
+        Assert.Equal("EU", environment.GetProperty("REGION").GetString());
+        Assert.Equal("7", environment.GetProperty("MUTATE_ACTIVE_MUTANT").GetString());
+    }
+
+    [Fact]
+    public void No_framework_reads_the_run_settings_file_in_WebAssembly()
+    {
+        File.WriteAllText(Path.Combine(_root, "MSTest.TestAdapter.dll"), "");
+        string app = Path.Combine(_root, "App.dll");
+        Assert.True(RunSettings.IsReadByFramework(app));
+
+        File.WriteAllText(Path.Combine(_root, "dotnet.native.wasm"), "");
+
+        Assert.False(RunSettings.IsReadByFramework(app));
+    }
+
     [Theory]
     [InlineData(0, null, null, 0, MutantStatus.Survived, null)]
     [InlineData(2, "A", null, 0, MutantStatus.Killed, "A")]
@@ -129,12 +157,12 @@ public sealed class WasmTestRunnerTests : IDisposable
     private void Answer(string outcome) =>
         _node.Answer(new FakeAnswer { FileArgument = Path.Combine(_root, "work", "1.request.json"), FileText = outcome });
 
-    private WasmTestRunner Runner(string? mutated = null)
+    private WasmTestRunner Runner(string? mutated = null, RunSettings? settings = null)
     {
         string work = Path.Combine(_root, "work");
         Directory.CreateDirectory(work);
         return new WasmTestRunner(
-            new MtpTestRunnerOptions { TestApplicationPath = Path.Combine(_root, "App.dll"), MutatedAssemblyPath = mutated, MutantCount = 9, WorkingDirectory = work, KeepWorkingDirectory = true },
+            new MtpTestRunnerOptions { TestApplicationPath = Path.Combine(_root, "App.dll"), MutatedAssemblyPath = mutated, MutantCount = 9, WorkingDirectory = work, RunSettings = settings, KeepWorkingDirectory = true },
             _node.FilePath);
     }
 }

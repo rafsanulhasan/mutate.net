@@ -1033,6 +1033,31 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task The_run_settings_reach_every_host_and_the_fingerprint()
+    {
+        string file = Path.Combine(_output.Output, "shop.runsettings");
+        await File.WriteAllTextAsync(file, "<RunSettings />", Token);
+        RunSettings settings = RunSettings.Load(file);
+        var platforms = new FakePlatforms(new FakeTest("a")) { IsVsTest = true };
+        MtpTestRunnerOptions options = Options(fingerprint: _ => "mark");
+        await using MtpTestRunner runner = NewRunner(new MtpTestRunnerOptions
+        {
+            TestApplicationPath = options.TestApplicationPath,
+            MutatedAssemblyPath = options.MutatedAssemblyPath,
+            MutantCount = options.MutantCount,
+            WorkingDirectory = options.WorkingDirectory,
+            Concurrency = 1,
+            Fingerprint = options.Fingerprint,
+            RunSettings = settings,
+        }, platforms);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        Assert.Equal($"mark|runsettings={settings.Fingerprint}", Assert.Single(coverage.Tests).Fingerprint);
+        Assert.Same(settings, Assert.Single(platforms.Settings));
+    }
+
+    [Fact]
     public async Task The_fingerprint_names_the_seed_when_a_property_library_was_fixed()
     {
         Dictionary<string, string?> marks = new() { ["a"] = "mark", ["b"] = null };

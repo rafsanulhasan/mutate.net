@@ -42,8 +42,7 @@ public sealed class ConsoleTextTests : IDisposable
     [Fact]
     public void The_coverage_pass_shows_every_tenth_or_every_15_seconds()
     {
-        Assert.True(TestFilter.TryParse("Name=A", out TestFilter? filter, out _));
-        CliApp.CoverageProgressPrinter(new StepReporter(_output, verbose: false), filter, _time)(new CoverageProgress("A.Tests", 0, 5, 9));
+        CliApp.CoverageProgressPrinter(new StepReporter(_output, verbose: false), "--test-filter", _time)(new CoverageProgress("A.Tests", 0, 5, 9));
         Action<CoverageProgress> print = CliApp.CoverageProgressPrinter(new StepReporter(_output, verbose: false), null, _time);
         void At(int done, int seconds)
         {
