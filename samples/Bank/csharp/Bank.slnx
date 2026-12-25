@@ -5,6 +5,7 @@
     <Project Path="src/Bank.Infrastructure/Bank.Infrastructure.csproj" />
     <Project Path="src/Bank.Contracts/Bank.Contracts.csproj" />
     <Project Path="src/Bank.Operations/Bank.Operations.csproj" />
+    <Project Path="src/Bank.BackOffice/Bank.BackOffice.csproj" />
     <Project Path="src/Bank.Api/Bank.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -12,6 +13,7 @@
     <Project Path="tests/Bank.Application.UnitTests/Bank.Application.UnitTests.csproj" />
     <Project Path="tests/Bank.Api.Tests/Bank.Api.Tests.csproj" />
     <Project Path="tests/Bank.Architecture.Tests/Bank.Architecture.Tests.csproj" />
+    <Project Path="tests/Bank.BackOffice.Tests/Bank.BackOffice.Tests.csproj" />
     <Project Path="tests/Bank.Contracts.IL.Tests/Bank.Contracts.IL.Tests.csproj" />
     <Project Path="tests/Bank.Domain.TUnit.Tests/Bank.Domain.TUnit.Tests.csproj" />
     <Project Path="tests/Bank.Domain.XunitV3.Tests/Bank.Domain.XunitV3.Tests.csproj" />

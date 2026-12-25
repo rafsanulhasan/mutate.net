@@ -1,0 +1,2 @@
+@model Product
+<span class="price @(Model.Price > 10 ? "high" : "low")">@Model.Price EUR</span>
