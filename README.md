@@ -22,7 +22,7 @@ which share one engine on tree-sitter, and hand-written [assembly](docs/assembly
 > lists, and PHP projects run on warm PHPUnit workers: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
 > Hand-written [assembly](docs/assembly.md) (GNU assembler and NASM) in CMake projects is mutated along with the C and C++.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
-> So are test programs in machine code (Rust, C, C++, Go; Linux x64, experimental), with [`--native`](docs/native.md),
+> So are test programs in machine code (Rust, C, C++, Go; Linux on x64 and Arm64, experimental), with [`--native`](docs/native.md),
 > and C, C++ and Rust in LLVM IR while their own build compiles them (Linux and macOS, experimental), with [`--llvm`](docs/llvm.md).
 > F# projects compile their mutants with the project's own fsc and run on the same test hosts: point it at an `.fsproj`.
 > See [docs/milestones/m4.md](docs/milestones/m4.md), [m5](docs/milestones/m5.md), [m7](docs/milestones/m7.md), [m8](docs/milestones/m8.md) and [m9](docs/milestones/m9.md).
@@ -147,7 +147,7 @@ cargo test --no-run --target wasm32-wasip1
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --wasm "target/wasm32-wasip1/**/*.wasm"
 ```
 
-For a compiled test program in machine code (Linux x64, with debug information; see [docs/native.md](docs/native.md)):
+For a compiled test program in machine code (Linux on x64 or Arm64, with debug information; see [docs/native.md](docs/native.md)):
 
 ```sh
 cd samples/Calculator/rust
@@ -1198,7 +1198,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (Linux x64 done); a sign-in to read the dashboard
+  and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (Linux on x64 and Arm64 done); a sign-in to read the dashboard
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, `.runsettings`, a list of

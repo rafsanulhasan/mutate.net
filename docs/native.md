@@ -1,6 +1,6 @@
 # Mutating machine code
 
-> Experimental, and for now only on Linux with x64.
+> Experimental, and for now only on Linux with x64 or Arm64. The Arm64 part ran in an emulated machine, not yet on a real one.
 
 `--native` mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
 of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied. Each mutant is shown at its line in the
@@ -62,6 +62,10 @@ Every change has to fit into the bytes of the instruction it replaces:
 
 - `*` on whole numbers becomes `+`, not `/`, and `%` has no mutant.
 - A number grows only where the instruction has room for it. Floating-point numbers do not change.
+- On Arm64 a 0 that is only stored or compared often has no mutant, since no instruction holds it.
+- `a + b` can become `b - a`: a compiler may swap the two sides of a sum, and the machine code does not say which was first.
+- On x64 the opposite of a floating-point comparison is also true for NaN: `a < b` becomes `!(a < b)`. On Arm64 it is `a >= b`.
+- Of `a > 1 && b < 2` each comparison has its own mutants only when the compiler kept all of them. Otherwise it has none there.
 - Lines of assembly files (`.s`, `.S`, `.asm`) have no mutants here, only the C, C++, Rust or Go around them.
   Their source can be mutated: see [assembly.md](assembly.md).
 - Calls are removed only when the function returns nothing.

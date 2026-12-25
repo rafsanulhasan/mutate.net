@@ -6,14 +6,13 @@
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use anyhow::Result;
-use iced_x86::{ConditionCode, Mnemonic, OpKind};
 use mutate_debug_core::files::{Files, Sources};
 use mutate_debug_core::mutants::{Candidate, Mutant, matches, number};
-use mutate_debug_core::source::{self, Kind, Source, Token};
+use mutate_debug_core::source::{self, Chain, Kind, Source, Token};
 use serde::Serialize;
 
 use crate::image::Image;
-use crate::x64::{self, Class, Insn, Patch};
+use crate::insn::{Class, Compared, Insn, Patch, Processor, Use, decode, text};
 
 /// Counts of the instructions looked at, to show how much the compiler added.
 #[derive(Default, Serialize)]
@@ -121,7 +120,7 @@ impl Program<'_> {
 
     fn function(&self, start: u64, end: u64, statistics: &mut Statistics) -> Vec<Found> {
         let Some(bytes) = self.image.bytes(start, end) else { return Vec::new() };
-        let code = x64::decode(start, bytes);
+        let code = decode(self.image.processor, start, bytes);
         // The instructions that can come from one place and one kind of operator, in the order of the code.
         let mut groups: BTreeMap<(u32, u32, u32, Class), Vec<usize>> = BTreeMap::new();
         let mut panics = HashSet::new();
@@ -151,10 +150,62 @@ impl Program<'_> {
         }
 
         let mut found = Vec::new();
-        for ((file, line, column, class), members) in groups {
+        for (&(file, line, column, class), members) in &groups {
             let path = self.paths[file as usize].as_ref().unwrap();
             let source = &self.sources[path];
-            let expression = source.expression(line, column);
+            let chain = source.chain(line, column);
+            if let (Some(chain), Class::Integer(value)) = (&chain, class) {
+                // A number compared there belongs to the operand the comparison was compiled from.
+                let conditions = self.conditions(file, source, chain, &groups);
+                for i in members {
+                    let condition = conditions.iter().find(|c| code[**c].compares == Some(*i));
+                    let operator = condition.and_then(|c| joined(chain, &conditions, *c, &code));
+                    match operator.and_then(|t| source.number_beside(&t, value)) {
+                        Some(token) => {
+                            found.extend(self.candidates(class, &code, *i, source, &token).into_iter().map(|(c, p)| (path.clone(), c, p)))
+                        }
+                        None => statistics.no_operator += 1,
+                    }
+                }
+
+                continue;
+            }
+
+            if matches!(class, Class::Relational | Class::Equality)
+                && let Some(chain) = chain
+            {
+                let conditions = self.conditions(file, source, &chain, &groups);
+                for i in members {
+                    let fits = |t: &Token| match class {
+                        Class::Relational => t.kind == Kind::Relational,
+                        _ => matches!(t.kind, Kind::Equality | Kind::Not),
+                    };
+                    // A stored result that is tested again is no operator of its own, see pair.
+                    match joined(&chain, &conditions, *i, &code).filter(|t| fits(t) && !code[*i].is_of_bool(&code)) {
+                        Some(token) => {
+                            found.extend(self.candidates(class, &code, *i, source, &token).into_iter().map(|(c, p)| (path.clone(), c, p)))
+                        }
+                        None => statistics.no_operator += 1,
+                    }
+                }
+
+                continue;
+            }
+
+            let mut expression = source.expression(line, column);
+            // What starts before an && does not reach behind it.
+            if column > 0
+                && let Some(joint) = expression.iter().position(|t| matches!(source.text_of(t), "&&" | "||"))
+            {
+                expression.truncate(joint);
+            }
+
+            // A place at an operator between two operands is that operator's own: the additions a compiler makes of x * 10
+            // are not the + behind it.
+            if column > 0 && !matches!(class, Class::Integer(_) | Class::Call(_)) && expression.first().is_some_and(|t| is_binary(t.kind)) {
+                expression.truncate(1);
+            }
+
             let (mut tokens, mut members) = self.pair(class, members.clone(), &code, source, &expression);
             // gcc places a condition at the bracket around it, or at the if.
             if tokens.is_empty() && matches!(class, Class::Relational | Class::Equality) {
@@ -182,6 +233,25 @@ impl Program<'_> {
         found
     }
 
+    /// The conditions compiled from operands joined by && and ||, in the order of the code.
+    fn conditions(&self, file: u32, source: &Source, chain: &Chain, groups: &BTreeMap<(u32, u32, u32, Class), Vec<usize>>) -> Vec<usize> {
+        let (first, last) = (source.place(chain.start), source.place(chain.end));
+        let mut found: Vec<usize> = groups
+            .range((file, first.0, first.1, Class::Additive)..(file, last.0, last.1, Class::Additive))
+            .filter(|((_, line, column, class), _)| {
+                // A comparison inside an operand, such as an argument, is not one of the operands.
+                let inner = source
+                    .expression(*line, *column)
+                    .first()
+                    .is_some_and(|t| is_comparison(t.kind) && !chain.operands.iter().flatten().any(|o| o.start == t.start));
+                *column > 0 && matches!(class, Class::Relational | Class::Equality) && !inner
+            })
+            .flat_map(|(_, members)| members.iter().copied())
+            .collect();
+        found.sort_unstable();
+        found
+    }
+
     /// The operators a place's instructions of one class can come from, and those instructions.
     fn pair(&self, class: Class, members: Vec<usize>, code: &[Insn], source: &Source, expression: &[Token]) -> (Vec<Token>, Vec<usize>) {
         let of = |kinds: &[Kind]| expression.iter().filter(|t| kinds.contains(&t.kind)).copied().collect::<Vec<_>>();
@@ -198,9 +268,9 @@ impl Program<'_> {
                     || expression.iter().any(|t| t.kind == Kind::Name && source.text_of(t).starts_with(char::is_uppercase));
                 // An optimizer walks through an array beside the sum: by a step the source does not have, or by a
                 // difference where the source only adds.
-                let own = |i: &usize| match step(&code[*i]) {
+                let own = |i: &usize| match code[*i].step {
                     Some(v) => named || written(v),
-                    None => !(adds_only && code[*i].instruction.mnemonic() == Mnemonic::Sub),
+                    None => !(adds_only && code[*i].subtracts),
                 };
                 return (tokens, members.into_iter().filter(own).collect());
             }
@@ -216,38 +286,44 @@ impl Program<'_> {
             Class::Equality => {
                 // A comparison's result is often stored as a bool and tested again: that is the same operator, and changing
                 // both would change nothing.
-                let of_bool = |i: &usize| code[*i].compares.is_some_and(|c| tests_bool(&code[c]));
+                let of_bool = |i: &usize| code[*i].is_of_bool(code);
                 return match of(&[Kind::Equality]) {
                     equal if equal.is_empty() => {
                         let place = members.first().and_then(|i| self.image.debug.row(code[*i].address));
                         let inverted = code.iter().any(|c| {
                             c.classes.contains(&Class::BitXor)
-                                && inverts(c)
+                                && c.inverts
                                 && self.image.debug.row(c.address).map(|r| (r.file, r.line, r.column))
                                     == place.map(|r| (r.file, r.line, r.column))
                         });
-                        (of(&[Kind::Not]), members.into_iter().filter(|i| !inverted || !of_bool(i)).collect())
+                        // Without the `!` of a bool the value is as it was before: whatever made it a bool stays.
+                        (of(&[Kind::Not]), if inverted { Vec::new() } else { members })
                     }
                     equal => (equal, members.into_iter().filter(|i| !of_bool(i)).collect()),
                 };
             }
             Class::BitXor => match of(&[Kind::BitXor]) {
-                xor if xor.is_empty() => return (of(&[Kind::Not]), members.into_iter().filter(|i| inverts(&code[*i])).collect()),
+                xor if xor.is_empty() => return (of(&[Kind::Not]), members.into_iter().filter(|i| code[*i].inverts).collect()),
                 xor => xor,
             },
             Class::Integer(value) => {
                 let masks = !of(&[Kind::BitAnd]).is_empty();
+                // Arm64 loads the 10 of x % 10 for a product, also when the division itself is done without one.
+                let line = |i: &Insn| self.image.debug.row(i.address).map(|r| (r.file, r.line));
+                let here = members.first().and_then(|i| line(&code[*i]));
+                let divides =
+                    self.image.processor != Processor::Arm64 || code.iter().any(|c| c.classes.contains(&Class::Divide) && line(c) == here);
                 // What a number was compiled to depends on the operators beside it.
                 let fits = |m: &usize, i: usize| {
                     let before = i.checked_sub(1).map(|i| expression[i].kind);
                     let is_comparison = |kind| matches!(kind, Some(Kind::Relational | Kind::Equality));
-                    match code[*m].instruction.mnemonic() {
+                    match code[*m].uses {
                         // A comparison holds its number, and a mov makes the comparison's own result.
-                        Mnemonic::Cmp => is_comparison(before) || is_comparison(expression.get(i + 1).map(|t| t.kind)),
-                        Mnemonic::Mov | Mnemonic::Xor => !is_comparison(before),
+                        Use::Compares => is_comparison(before) || is_comparison(expression.get(i + 1).map(|t| t.kind)),
+                        Use::Loads => !is_comparison(before) && (divides || !matches!(before, Some(Kind::Divide | Kind::Remainder))),
                         // The product in a remainder and the mask in x % 2 == 1 are not the source's.
-                        Mnemonic::Imul => !matches!(before, Some(Kind::Divide | Kind::Remainder)),
-                        Mnemonic::And => masks,
+                        Use::Multiplies => !matches!(before, Some(Kind::Divide | Kind::Remainder)),
+                        Use::Masks => masks,
                         _ => true,
                     }
                 };
@@ -297,12 +373,12 @@ impl Program<'_> {
 
     fn candidates(&self, class: Class, code: &[Insn], i: usize, source: &Source, token: &Token) -> Vec<(Candidate, Option<Patch>)> {
         let insn = &code[i];
-        let text = source.text_of(token);
+        let operator = source.text_of(token);
         let mut found = Vec::new();
         let mut add = |mutator, replacement: String, patch: Option<Patch>| {
             let description = patch.as_ref().map_or(String::new(), |patch| {
                 let old = code.iter().find(|c| c.address == patch.address).map_or(&insn.bytes, |c| &c.bytes);
-                format!("{} to {}", x64::text(patch.address, old), x64::text(patch.address, &patch.bytes))
+                format!("{} to {}", text(self.image.processor, patch.address, old), text(self.image.processor, patch.address, &patch.bytes))
             });
             found.push((
                 Candidate { mutator, token_start: token.start, token_end: token.end, replacement_text: replacement, description },
@@ -310,52 +386,52 @@ impl Program<'_> {
             ));
         };
         match class {
-            Class::Additive if text.contains('+') => add("native.arith.add-to-sub", text.replace('+', "-"), x64::swap_additive(insn)),
-            Class::Additive => add("native.arith.sub-to-add", text.replace('-', "+"), x64::swap_additive(insn)),
-            Class::Multiply => match x64::change_multiply(insn) {
-                Some((true, patch)) => add("native.arith.mul-to-div", text.replace('*', "/"), Some(patch)),
-                Some((false, patch)) => add("native.arith.mul-to-add", text.replace('*', "+"), Some(patch)),
-                None => add("native.arith.mul-to-add", text.replace('*', "+"), None),
+            Class::Additive if operator.contains('+') => add("native.arith.add-to-sub", operator.replace('+', "-"), insn.swap_additive()),
+            Class::Additive => add("native.arith.sub-to-add", operator.replace('-', "+"), insn.swap_additive()),
+            Class::Multiply => match insn.change_multiply() {
+                Some((true, patch)) => add("native.arith.mul-to-div", operator.replace('*', "/"), Some(patch)),
+                Some((false, patch)) => add("native.arith.mul-to-add", operator.replace('*', "+"), Some(patch)),
+                None => add("native.arith.mul-to-add", operator.replace('*', "+"), None),
             },
             Class::Divide if token.kind == Kind::Remainder => {}
-            Class::Divide => add("native.arith.div-to-mul", text.replace('/', "*"), Some(x64::change_divide(insn))),
-            Class::BitAnd => add("native.bitwise.and-to-or", text.replace('&', "|"), x64::change_bitwise(insn)),
-            Class::BitOr => add("native.bitwise.or-to-and", text.replace('|', "&"), x64::change_bitwise(insn)),
-            Class::BitXor if token.kind == Kind::Not => add("native.unary.not-removal", String::new(), Some(x64::remove(insn))),
-            Class::BitXor => add("native.bitwise.xor-to-and", text.replace('^', "&"), x64::change_bitwise(insn)),
-            Class::ShiftLeft => add("native.bitwise.shl-to-shr", text.replace('<', ">"), x64::change_shift(insn)),
-            Class::ShiftRight => add("native.bitwise.shr-to-shl", text.replace('>', "<"), x64::change_shift(insn)),
-            Class::Negate => add("native.unary.negate-removal", String::new(), Some(x64::remove(insn))),
+            Class::Divide => add("native.arith.div-to-mul", operator.replace('/', "*"), insn.change_divide()),
+            Class::BitAnd => add("native.bitwise.and-to-or", operator.replace('&', "|"), insn.change_bitwise()),
+            Class::BitOr => add("native.bitwise.or-to-and", operator.replace('|', "&"), insn.change_bitwise()),
+            Class::BitXor if token.kind == Kind::Not => add("native.unary.not-removal", String::new(), insn.remove()),
+            Class::BitXor => add("native.bitwise.xor-to-and", operator.replace('^', "&"), insn.change_bitwise()),
+            Class::ShiftLeft => add("native.bitwise.shl-to-shr", operator.replace('<', ">"), insn.change_shift()),
+            Class::ShiftRight => add("native.bitwise.shr-to-shl", operator.replace('>', "<"), insn.change_shift()),
+            Class::Negate => add("native.unary.negate-removal", String::new(), insn.remove()),
             Class::Equality => {
-                let (id, new) = match text {
+                let (id, new) = match operator {
                     "==" => ("native.compare.eq-to-ne", "!="),
                     "!=" => ("native.compare.ne-to-eq", "=="),
                     _ => ("native.unary.not-removal", ""),
                 };
-                add(id, new.to_string(), Some(x64::negate_condition(insn)));
+                add(id, new.to_string(), insn.negate_condition());
             }
             Class::Relational => {
-                let (boundary_id, boundary, negated_id, negated) = match text {
+                let (boundary_id, boundary, negated_id, negated) = match operator {
                     "<" => ("native.compare.lt-to-le", "<=", "native.compare.lt-to-ge", ">="),
                     "<=" => ("native.compare.le-to-lt", "<", "native.compare.le-to-gt", ">"),
                     ">" => ("native.compare.gt-to-ge", ">=", "native.compare.gt-to-le", "<="),
                     _ => ("native.compare.ge-to-gt", ">", "native.compare.ge-to-lt", "<"),
                 };
                 add(boundary_id, boundary.to_string(), boundary_patch(code, i, source, token));
-                add(negated_id, negated.to_string(), Some(x64::negate_condition(insn)));
+                add(negated_id, negated.to_string(), insn.reverse_order(code));
             }
             Class::Integer(_) if token.kind == Kind::True => {
-                add("native.boolean.true-to-false", "false".to_string(), x64::set_immediate(insn, 0))
+                add("native.boolean.true-to-false", "false".to_string(), insn.set_immediate(0))
             }
             Class::Integer(_) if token.kind == Kind::False => {
-                add("native.boolean.false-to-true", "true".to_string(), x64::set_immediate(insn, 1))
+                add("native.boolean.false-to-true", "true".to_string(), insn.set_immediate(1))
             }
             // The other constants come from instructions that hold them; a register is cleared as a whole.
             Class::Integer(value) => {
-                let literal = source::integer(text).unwrap_or(0);
+                let literal = source::integer(operator).unwrap_or(0);
                 let new = if literal == value as i128 { value.checked_add(1) } else { value.checked_sub(1) };
-                let new = new.filter(|_| x64::immediate(&insn.instruction).is_some());
-                add("native.number.increment", (literal + 1).to_string(), new.and_then(|n| x64::set_immediate(insn, n)));
+                let new = new.filter(|_| insn.immediate.is_some());
+                add("native.number.increment", (literal + 1).to_string(), new.and_then(|n| insn.set_immediate(n)));
             }
             Class::Call(_) => {
                 let end = source.call_end(token).unwrap_or(token.end);
@@ -365,9 +441,9 @@ impl Program<'_> {
                         token_start: token.start,
                         token_end: end,
                         replacement_text: String::new(),
-                        description: format!("call {text} removed"),
+                        description: format!("call {operator} removed"),
                     },
-                    Some(x64::remove(insn)),
+                    insn.remove(),
                 ));
             }
         }
@@ -376,62 +452,128 @@ impl Program<'_> {
     }
 }
 
-/// The constant an instruction adds or subtracts.
-fn step(insn: &Insn) -> Option<i64> {
-    match insn.instruction.mnemonic() {
-        Mnemonic::Inc | Mnemonic::Dec => Some(1),
-        Mnemonic::Lea => Some(insn.instruction.memory_displacement64() as i64),
-        _ => x64::immediate(&insn.instruction),
-    }
+fn is_binary(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::Additive
+            | Kind::Multiply
+            | Kind::Divide
+            | Kind::Remainder
+            | Kind::BitAnd
+            | Kind::BitOr
+            | Kind::BitXor
+            | Kind::ShiftLeft
+            | Kind::ShiftRight
+    ) || is_comparison(kind)
 }
 
-/// `test $1, %al`: the value is a bool, which mostly a comparison made.
-fn tests_bool(insn: &Insn) -> bool {
-    insn.instruction.mnemonic() == Mnemonic::Test && insn.instruction.op1_kind() == OpKind::Immediate8 && insn.instruction.immediate8() == 1
+fn is_comparison(kind: Kind) -> bool {
+    matches!(kind, Kind::Relational | Kind::Equality)
 }
 
-/// `!x` on a bool.
-fn inverts(insn: &Insn) -> bool {
-    insn.instruction.mnemonic() == Mnemonic::Xor && matches!(x64::immediate(&insn.instruction), Some(1 | -1))
+/// The comparison a condition placed at an `&&` or `||` comes from. clang places the condition of the operand before it
+/// there, gcc also that of the one behind it or of another; both compile the operands in their order.
+fn joined(chain: &Chain, conditions: &[usize], i: usize, code: &[Insn]) -> Option<Token> {
+    let of_values: Vec<usize> = conditions.iter().filter(|i| !code[**i].is_of_bool(code)).copied().collect();
+    let aligned = [conditions, &of_values].into_iter().find(|c| c.len() == chain.operands.len())?;
+    chain.operands[aligned.iter().position(|c| *c == i)?]
 }
 
 /// A comparison with the case that both are equal on the other side. Compilers write `x < 5` as `x <= 4` too: then the
 /// condition says one thing and the source another, and it is the constant that has to change.
 fn boundary_patch(code: &[Insn], i: usize, source: &Source, token: &Token) -> Option<Patch> {
-    use ConditionCode::{ae, b, ge, l, ns, s};
-    let condition = code[i].instruction.condition_code();
+    let order = code[i].order()?;
     let compare = &code[code[i].compares?];
-    let constant = match compare.instruction.mnemonic() {
-        Mnemonic::Cmp => x64::immediate(&compare.instruction),
-        // Compares with 0, which is nowhere to be changed.
-        Mnemonic::Test => Some(0),
-        _ => None,
+    let compared = compare.compared();
+    let constant = match compared {
+        Compared::Zero => 0,
+        Compared::Constant(value) => value,
+        // The sign of a difference is no order, since it can overflow. Arm64 has it for `<` of floating-point numbers too.
+        Compared::Value if order.is_sign => return None,
+        Compared::Value | Compared::Float => return code[i].move_boundary(),
     };
-    let is_test = compare.instruction.mnemonic() == Mnemonic::Test;
-    if matches!(condition, s | ns) {
-        // Without an overflow a sign is an order: js becomes jle, jns becomes jg.
-        return is_test.then(|| x64::sign_to_order(&code[i]));
-    }
-
-    let Some(constant) = constant else { return x64::move_boundary(&code[i]) };
     let at = source.tokens.partition_point(|t| t.start < token.start);
     let literal = |t: Option<&Token>| t.is_some_and(|t| t.kind == Kind::Number);
     // A constant is on the right in machine code, and nearly always in the source.
     let on_left = at > 0 && literal(source.tokens.get(at - 1)) && !literal(source.tokens.get(at + 1));
-    let excludes_equal = matches!(condition, l | ge | b | ae);
     let expected = match source.text_of(token) {
         "<" | ">=" => !on_left,
         _ => on_left,
     };
-    if excludes_equal == expected {
-        return x64::move_boundary(&code[i]);
+    if order.excludes_equal == expected {
+        // Without an overflow a sign is an order: js becomes jle, jns becomes jg.
+        return match order.is_sign {
+            true if constant == 0 => code[i].sign_to_order(),
+            true => None,
+            false => code[i].move_boundary(),
+        };
     }
 
-    // Another condition may read the same comparison.
+    // Another condition may read the same comparison, and a sign goes only with 0.
     let shared = code.iter().filter(|c| c.compares == code[i].compares).count() > 1;
-    if is_test || shared {
+    if compared == Compared::Zero || order.is_sign || shared {
         return None;
     }
 
-    x64::set_immediate(compare, if excludes_equal { constant.checked_sub(1)? } else { constant.checked_add(1)? })
+    compare.set_immediate(if order.excludes_equal { constant.checked_sub(1)? } else { constant.checked_add(1)? })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    /// The operators with a mutant in a program of tests/programs, as line:column, without the numbers.
+    fn mutants(program: &str) -> Vec<(String, String)> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs");
+        let image = Image::read(&root.join(program)).unwrap();
+        let files = Files::new(&mutate_debug_core::debug::normalize(&root), &[]).unwrap();
+        let analysis = analyze(&[image], &files, &["native.number.*".to_string()]).unwrap();
+        assert!(analysis.mutants.iter().all(|m| m.instructions == 1), "{program}: an operator took the instructions of another");
+        analysis
+            .mutants
+            .iter()
+            .map(|m| {
+                (
+                    format!("{}:{} {} {}", m.location.start_line, m.location.start_column, m.original_text, m.replacement_text),
+                    m.description.clone(),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn every_compiler_gives_joined_comparisons_their_own_mutants() {
+        for program in ["gcc-x64", "clang-x64", "gcc-arm64", "clang-arm64"] {
+            let mutants = mutants(program);
+            let shown: Vec<&str> = mutants.iter().map(|(m, _)| m.as_str()).filter(|m| !m.contains('*')).collect();
+            let expected = [
+                "2:41 > >=",
+                "2:41 > <=",
+                "2:50 < >=",
+                "2:50 < <=",
+                "2:59 != ==",
+                "3:41 > >=",
+                "3:41 > <=",
+                "3:50 < >=",
+                "3:50 < <=",
+                "3:57 ! ",
+                "5:12 >= >",
+                "5:12 >= <",
+                "5:28 <= >",
+                "5:28 <= <",
+                "9:14 < >=",
+                "9:14 < <=",
+                "11:43 + -",
+                "12:43 < >=",
+                "12:43 < <=",
+            ];
+            assert_eq!(shown, expected, "{program}");
+
+            // The first condition of a line is the one of its first operand.
+            let first = |line: &str| mutants.iter().find(|(m, _)| m.starts_with(line)).unwrap().1.clone();
+            let (all, any) = if program.ends_with("x64") { ("jle", "jg") } else { ("b.le", "b.gt") };
+            assert!(first("2:41").starts_with(all) && first("3:41").starts_with(any), "{program}: {} {}", first("2:41"), first("3:41"));
+        }
+    }
 }

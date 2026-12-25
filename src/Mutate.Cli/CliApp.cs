@@ -174,7 +174,7 @@ public static class CliApp
                                         any that exits with 0 when it passes. --project names the folder with the
                                         sources (default: the current one). A glob takes the newest build of
                                         each module: "target/wasm32-wasip1/**/*.wasm". Repeatable. See docs/wasm.md.
-              --native <file>           Mutate this program's machine code (Linux x64, built with debug information)
+              --native <file>           Mutate this program's machine code (Linux on x64 or Arm64, built with debug information)
                                         instead of sources: a test program from Rust, C, C++ or Go, or any program
                                         that exits with 0 when it passes. Otherwise as --wasm:
                                         "target/debug/**/shop-*". Repeatable. See docs/native.md.
