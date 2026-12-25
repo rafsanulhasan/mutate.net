@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -53,6 +54,10 @@ public sealed class DashboardAppTests
         Assert.EndsWith(".xml", Assert.Single(Directory.GetFiles(folder)), StringComparison.Ordinal);
         Assert.Single(new KeyFolder(folder).GetAllElements());
         Assert.Empty(new KeyFolder(Path.Combine(folder, "none")).GetAllElements());
+        var keys = new KeyFolder(Path.Combine(folder, "more"));
+        keys.StoreElement(new XElement("old"), "one");
+        keys.StoreElement(new XElement("new"), "one"); // takes its place
+        keys.GetAllElements().ShouldHaveSingleItem().Name.LocalName.ShouldBe("new");
         if (!OperatingSystem.IsWindows())
         {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(folder));

@@ -59,7 +59,7 @@ internal sealed class GitClient(IReadOnlyList<GitCredential> credentials, string
         const string symbolic = "ref: refs/heads/";
         string? version = branch.Length > 0 ? branch : null;
         (string Commit, string Reference)? found = null;
-        foreach (string[] parts in listed.Split('\n').Select(line => line.TrimEnd('\r').Split('\t')).Where(parts => parts.Length == 2))
+        foreach (string[] parts in listed.Split('\n').Select(line => line.Split('\t')).Where(parts => parts.Length == 2))
         {
             if (parts[0].StartsWith("ref: ", StringComparison.Ordinal))
             {

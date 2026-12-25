@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
@@ -281,7 +282,7 @@ public sealed class ReadAccessTests
         Assert.DoesNotContain("Sign out", (await dashboard.GetAsync("/")).Text, StringComparison.Ordinal);
     }
 
-    private static HubConnection Hub(TestDashboard dashboard, string? key) =>
+    private static HubConnection Hub(TestDashboard dashboard, string? key, string? cookie = null) =>
         new HubConnectionBuilder().WithUrl("http://localhost/" + LiveRun.HubPath, options =>
         {
             options.Transports = HttpTransportType.LongPolling;
@@ -289,6 +290,11 @@ public sealed class ReadAccessTests
             if (key is not null)
             {
                 options.Headers[DashboardApp.ApiKeyHeader] = key;
+            }
+
+            if (cookie is not null)
+            {
+                options.Headers["Cookie"] = cookie;
             }
         }).Build();
 
@@ -311,6 +317,27 @@ public sealed class ReadAccessTests
         await reader.InvokeAsync(LiveFeed.Watch, "1", Token);
         Assert.Contains("upload key", (await Assert.ThrowsAsync<HubException>(() =>
             reader.InvokeAsync(LiveRun.Start, new LiveRunStart("2", "app", "main", null, "1.0.0", DateTimeOffset.UtcNow), Token))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_page_stops_watching_when_its_sign_in_expires()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(
+            true,
+            builder => builder.Services.PostConfigureAll<CookieAuthenticationOptions>(o => (o.ExpireTimeSpan, o.SlidingExpiration) = (TimeSpan.FromSeconds(3), false)),
+            ("Dashboard:ReadKeys", ReadKey));
+        string cookie = Cookie(await SignInAsync(dashboard, ReadKey)).Split(';')[0];
+        await using HubConnection page = Hub(dashboard, null, cookie);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        page.Closed += _ =>
+        {
+            closed.SetResult();
+            return Task.CompletedTask;
+        };
+        await page.StartAsync(Token);
+        await page.InvokeAsync(LiveFeed.Watch, null, Token);
+
+        await Should.NotThrowAsync(() => closed.Task.WaitAsync(TimeSpan.FromSeconds(15), Token));
     }
 
     private sealed class Answers(HttpResponseMessage answer) : HttpMessageHandler

@@ -246,7 +246,7 @@ internal static partial class DashboardApp
             Results.Json(await data.ProjectAsync(project, version), PagesJsonContext.Default.ProjectData));
         pages.MapGet("/report", async (string project, string version, string? module, ServerDashboardData data) =>
             Results.Json(await data.ReportAsync(project, version, module), PagesJsonContext.Default.ReportData!));
-        app.MapHub<LiveHub>("/" + LiveRun.HubPath, o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization(ReadAccess.HubPolicy);
+        app.MapHub<LiveHub>(LiveRun.HubPath, o => o.CloseOnAuthenticationExpiration = true).RequireAuthorization(ReadAccess.HubPolicy);
     }
 
     private static void MapPages(WebApplication app)
