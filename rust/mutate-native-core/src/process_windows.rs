@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, DBG_CONTINUE, DBG_EXCEPTION_NOT_HANDLED, EXCEPTION_BREAKPOINT, HANDLE, WAIT_FAILED, WAIT_OBJECT_0,
+    CloseHandle, DBG_CONTINUE, DBG_EXCEPTION_NOT_HANDLED, EXCEPTION_BREAKPOINT, HANDLE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
 use windows_sys::Win32::System::Diagnostics::Debug::{
     CONTEXT, CONTEXT_CONTROL_AMD64, CREATE_PROCESS_DEBUG_EVENT, CREATE_THREAD_DEBUG_EVENT, ContinueDebugEvent, DEBUG_EVENT,
@@ -22,16 +22,26 @@ use windows_sys::Win32::System::Diagnostics::Debug::{
     WaitForDebugEvent, WriteProcessMemory,
 };
 use windows_sys::Win32::System::JobObjects::{
-    AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
-    JOB_OBJECT_LIMIT_PROCESS_MEMORY, JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation, SetInformationJobObject,
-    TerminateJobObject,
+    AssignProcessToJobObject, CreateJobObjectW, IsProcessInJob, JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION,
+    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
+    JobObjectExtendedLimitInformation, SetInformationJobObject, TerminateJobObject,
 };
 use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtectEx};
-use windows_sys::Win32::System::Threading::{CREATE_SUSPENDED, DEBUG_ONLY_THIS_PROCESS, PROCESS_BASIC_INFORMATION, WaitForSingleObject};
+use windows_sys::Win32::System::Threading::{
+    CREATE_SUSPENDED, DEBUG_ONLY_THIS_PROCESS, OpenProcess, PROCESS_BASIC_INFORMATION, PROCESS_QUERY_INFORMATION, WaitForSingleObject,
+};
+use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId};
+use windows_sys::w;
 
 use crate::process::{Ended, Launch, MEMORY_LIMIT, OUTPUT_LIMIT};
 
 const BREAKPOINT: u8 = 0xCC; // int3
+const DIALOG: *const u16 = w!("#32770"); // the class of every message box
+const ERROR_TITLE: *const u16 = w!("Microsoft Visual C++ Runtime Library");
+/// How often a running program is looked at for an error window.
+const LOOK: Duration = Duration::from_millis(50);
+/// What a program ends with when abort() is not stopped by a window.
+const ABORTED: u32 = 3;
 
 #[link(name = "ntdll")]
 unsafe extern "system" {
@@ -66,14 +76,40 @@ impl Job {
         Ok(job)
     }
 
-    fn end(&self) {
-        unsafe { TerminateJobObject(self.0.as_raw_handle(), 1) };
+    fn end(&self, code: u32) {
+        unsafe { TerminateJobObject(self.0.as_raw_handle(), code) };
+    }
+
+    /// Whether one of its programs shows the error window of Microsoft's C runtime. The debug runtime opens it for a
+    /// failed assertion, abort(), a broken heap and the checks of /RTC, and the program waits for someone to answer.
+    fn shows_error(&self) -> bool {
+        let mut window = std::ptr::null_mut();
+        loop {
+            window = unsafe { FindWindowExW(std::ptr::null_mut(), window, DIALOG, ERROR_TITLE) };
+            if window.is_null() {
+                return false;
+            }
+
+            let (mut id, mut inside) = (0, 0);
+            unsafe {
+                GetWindowThreadProcessId(window, &mut id);
+                let process = OpenProcess(PROCESS_QUERY_INFORMATION, 0, id);
+                if !process.is_null() {
+                    IsProcessInJob(process, self.0.as_raw_handle(), &mut inside);
+                    CloseHandle(process);
+                }
+            }
+
+            if inside != 0 {
+                return true;
+            }
+        }
     }
 }
 
 impl Drop for Job {
     fn drop(&mut self) {
-        self.end();
+        self.end(1);
     }
 }
 
@@ -166,10 +202,14 @@ pub fn run(launch: &Launch) -> Result<Ended> {
             bail!("the program does not go on (status {resumed:#x})");
         }
 
-        match unsafe { WaitForSingleObject(process, millis(deadline)) } {
-            WAIT_OBJECT_0 => Some(stopped.child.wait()?),
-            WAIT_FAILED => return Err(Error::last_os_error()).context("waiting for the program"),
-            _ => None,
+        loop {
+            match unsafe { WaitForSingleObject(process, millis(deadline.min(Instant::now() + LOOK))) } {
+                WAIT_OBJECT_0 => break Some(stopped.child.wait()?),
+                WAIT_FAILED => return Err(Error::last_os_error()).context("waiting for the program"),
+                WAIT_TIMEOUT if Instant::now() >= deadline => break None,
+                _ if job.shows_error() => job.end(ABORTED),
+                _ => {}
+            }
         }
     };
     let elapsed = start.elapsed();
@@ -234,7 +274,7 @@ fn watch(program: &Stopped, launch: &Launch, job: &Job, deadline: Instant, reach
 
             late = true;
             last = Instant::now() + Duration::from_secs(10);
-            job.end();
+            job.end(1);
             continue;
         }
 
@@ -261,7 +301,7 @@ fn watch(program: &Stopped, launch: &Launch, job: &Job, deadline: Instant, reach
                     };
                     if let Err(error) = prepare() {
                         failed = Some(error);
-                        job.end();
+                        job.end(1);
                     }
                 }
                 CREATE_THREAD_DEBUG_EVENT => {
@@ -364,6 +404,33 @@ mod tests {
             assert!(ended.status.is_none());
             assert!(ended.elapsed < Duration::from_secs(5), "{:?}", ended.elapsed);
         }
+    }
+
+    #[test]
+    #[ignore = "the next test starts it, as a program that waits for an answer"]
+    fn error_window() {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ABORTRETRYIGNORE, MessageBoxW};
+        unsafe { MessageBoxW(std::ptr::null_mut(), w!("abort() has been called"), ERROR_TITLE, MB_ABORTRETRYIGNORE) };
+    }
+
+    #[test]
+    fn an_error_window_of_the_c_runtime_ends_the_program() {
+        let program = std::env::current_exe().unwrap();
+        let image = Image::read(&program).unwrap();
+        let ended = run(&Launch {
+            program: &program,
+            directory: Path::new(r"C:\Windows"),
+            arguments: &["--ignored", "--exact", "process_windows::tests::error_window"].map(String::from),
+            patches: &[],
+            watch: &[],
+            entry: image.entry,
+            functions: &[],
+            limit_memory: true,
+            timeout: LONG,
+        })
+        .unwrap();
+        assert_eq!(ended.status.unwrap().code(), Some(ABORTED as i32), "{}", ended.output);
+        assert!(ended.elapsed < Duration::from_secs(20), "{:?}", ended.elapsed);
     }
 
     #[test]
