@@ -10,6 +10,9 @@ internal sealed class ScriptedFramework : ITestFramework, IDataProducer
 {
     private static readonly string[] s_tests = ["b-passes", "a-fails", "skipped", "errors", "times-out", "environment", "waits-for-cancel", "ignores-cancel", "crashes", "c-passes"];
 
+    /// <summary>An assembly that is only there in the tests of code coverage: "shops" calls the Run method of its Shop class.</summary>
+    private static string ShopPath => Path.Combine(AppContext.BaseDirectory, "Shop.dll");
+
     public string Uid => "scripted";
 
     public string Version => "1.0";
@@ -40,7 +43,7 @@ internal sealed class ScriptedFramework : ITestFramework, IDataProducer
                 // A test is there only once it is discovered, not when it is said to run or when it is a group.
                 await PublishAsync("group");
                 await PublishAsync("running", InProgressTestNodeStateProperty.CachedInstance);
-                foreach (string test in s_tests)
+                foreach (string test in File.Exists(ShopPath) ? [.. s_tests, "shops"] : s_tests)
                 {
                     await PublishAsync(test, DiscoveredTestNodeStateProperty.CachedInstance,
                         new TestFileLocationProperty("Tests.cs", new LinePositionSpan(new LinePosition(3, 0), new LinePosition(5, 0))),
@@ -72,6 +75,9 @@ internal sealed class ScriptedFramework : ITestFramework, IDataProducer
                 return new FailedTestNodeStateProperty(new InvalidOperationException("no"), "no");
             case "errors":
                 return new ErrorTestNodeStateProperty("broken");
+            case "shops":
+                System.Reflection.Assembly.LoadFrom(ShopPath).GetType("Shop", throwOnError: true)!.GetMethod("Run")!.Invoke(null, null);
+                break;
             case "times-out":
                 return new TimeoutTestNodeStateProperty("late");
             case "skipped":

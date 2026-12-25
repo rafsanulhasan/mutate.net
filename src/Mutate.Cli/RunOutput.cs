@@ -206,6 +206,15 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
                 json.WriteNull("notCounted");
             }
 
+            if (Report?.Coverage is { Measured: true } coverage)
+            {
+                json.WriteStartObject("codeCoverage");
+                WriteNumberOrNull(json, "lines", coverage.Lines?.Percent);
+                WriteNumberOrNull(json, "branches", coverage.Branches?.Percent);
+                WriteNumberOrNull(json, "methods", coverage.Methods?.Percent);
+                json.WriteEndObject();
+            }
+
             if (Testing is { } testing)
             {
                 json.WriteNumber("tests", testing.Tests);

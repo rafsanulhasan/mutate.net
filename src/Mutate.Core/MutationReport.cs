@@ -58,6 +58,12 @@ public sealed class MutationReport
     public int? EquivalentFiltered { get; init; }
 
     /// <summary>
+    /// The line, branch and method coverage of the original code, over every project. Null when it was not measured, and in reports from
+    /// before 1.0.0-preview8.
+    /// </summary>
+    public ReportCoverage? Coverage { get; init; }
+
+    /// <summary>
     /// Builds a report from build results, recording <paramref name="thresholds"/> (default: high 80, low 60, break
     /// off) and, from <paramref name="testing"/>, whether a budget left the run incomplete.
     /// </summary>
@@ -68,7 +74,8 @@ public sealed class MutationReport
     /// <param name="thresholds">The score thresholds.</param>
     /// <param name="testing">What the test phase did, when tests ran.</param>
     /// <param name="timings">Where the run spent its time beyond the build phases; added to the phases as <c>run:</c> entries.</param>
-    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null, SchedulerResult? testing = null, RunTimings? timings = null)
+    /// <param name="coverage">The code coverage of each project, by its path.</param>
+    public static MutationReport Create(string toolVersion, DateTimeOffset startedAt, DateTimeOffset endedAt, IReadOnlyList<MutationBuildResult> results, MutationThresholds? thresholds = null, SchedulerResult? testing = null, RunTimings? timings = null, IReadOnlyDictionary<string, CodeCoverage>? coverage = null)
     {
         ArgumentNullException.ThrowIfNull(results);
         var projects = new List<ReportProject>(results.Count);
@@ -83,6 +90,7 @@ public sealed class MutationReport
             projects.Add(new ReportProject(result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath, result.Errors, files)
             {
                 EquivalentMutants = result.EquivalentMutants.Count > 0 ? result.EquivalentMutants : null,
+                Coverage = coverage?.GetValueOrDefault(result.ProjectPath)?.ToReport(),
             });
             phases.AddRange(result.Timings.Samples.Select(p => new ReportPhase($"{result.ProjectName}:{p.Name}", p.Duration.TotalMilliseconds)
             {
@@ -106,6 +114,7 @@ public sealed class MutationReport
             Projects = projects,
             Score = score,
             EquivalentFiltered = results.Sum(r => r.EquivalentMutants.Count),
+            Coverage = ReportCoverage.Sum(projects),
             Percentages = ReportPercentages.From(score),
             Thresholds = ReportThresholds.From(thresholds ?? MutationThresholds.Default, score.Score),
             Incomplete = testing?.Incomplete == true,
@@ -154,6 +163,7 @@ public sealed class MutationReport
             Projects = projects,
             Score = score,
             EquivalentFiltered = reports.Sum(r => r.EquivalentFiltered ?? 0),
+            Coverage = ReportCoverage.Sum(projects),
             Percentages = ReportPercentages.From(score),
             Thresholds = ReportThresholds.From(thresholds, score.Score),
             Incomplete = reports.Any(r => r.Incomplete),
@@ -238,6 +248,9 @@ public sealed record ReportProject(string Name, string Path, string Language, st
 {
     /// <summary>The mutants the equivalent-mutant filters dropped in this project; null when there were none.</summary>
     public IReadOnlyList<EquivalentMutant>? EquivalentMutants { get; init; }
+
+    /// <summary>The project's line, branch and method coverage, with each file's. Null when it was not measured.</summary>
+    public ReportCoverage? Coverage { get; init; }
 }
 
 /// <summary>A mutated file.</summary>

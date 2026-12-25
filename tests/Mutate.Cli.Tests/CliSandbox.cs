@@ -56,6 +56,11 @@ internal sealed partial class CliSandbox : IDisposable
                 RunnerOptions.Enqueue(options);
                 return Runners.TryGetValue(Path.GetFileNameWithoutExtension(options.TestApplicationPath), out ITestRunner? runner) ? runner : Runner;
             },
+            CodeCoverage = (request, token) =>
+            {
+                CoverageRequests.Enqueue(request);
+                return Coverage(request, token);
+            },
             ArchitectureRunner = _ => throw new InvalidOperationException("No architecture tests were expected."),
             JavaScriptRunner = _ => Runner,
             RustRunner = _ => Runner,
@@ -93,6 +98,12 @@ internal sealed partial class CliSandbox : IDisposable
     public List<DotnetModuleOptions> ModuleOptions { get; } = [];
 
     public ConcurrentQueue<MtpTestRunnerOptions> RunnerOptions { get; } = [];
+
+    public ConcurrentQueue<DotnetCoverageRequest> CoverageRequests { get; } = [];
+
+    /// <summary>What a run of the tests over the original code covers: nothing is known, unless a test says so.</summary>
+    public Func<DotnetCoverageRequest, CancellationToken, Task<IReadOnlyDictionary<string, CodeCoverage>>> Coverage { get; set; } =
+        (_, _) => Task.FromResult<IReadOnlyDictionary<string, CodeCoverage>>(new Dictionary<string, CodeCoverage>());
 
     public string PathOf(params string[] parts) => Path.Combine([Root, .. parts]);
 

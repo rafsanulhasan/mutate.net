@@ -356,6 +356,14 @@ public sealed class RunOptionsTests : IDisposable
     public void Tests_are_compiled_ahead_of_time_unless_that_is_turned_off(bool option, bool? config, bool expected) =>
         Assert.Equal(expected, CliApp.ParseRunOptions(CommandLine.Parse(option ? ["--no-precompile"] : []), new MutateConfig { Precompile = config }, _box.Root, out _)!.Precompiler is not null);
 
+    [Theory]
+    [InlineData(false, null, true)]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public void Code_coverage_is_measured_unless_that_is_turned_off(bool option, bool? config, bool expected) =>
+        Assert.Equal(expected, CliApp.ParseRunOptions(CommandLine.Parse(option ? ["--no-code-coverage"] : []), new MutateConfig { CodeCoverage = config }, _box.Root, out _)!.CodeCoverage);
+
     [Fact]
     public void A_given_limit_also_holds_for_browser_tests() =>
         Assert.Equal(TimeSpan.FromSeconds(3), CliApp.ParseRunOptions(CommandLine.Parse(["--timeout-ms", "3000"]), new MutateConfig(), _box.Root, out _)!.TimeoutBase(threadedTests: false, browserTests: true));

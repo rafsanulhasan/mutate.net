@@ -7,7 +7,7 @@ namespace MutateNet.Core.Tests;
 
 public sealed partial class PdfTests
 {
-    private static string Pdf(MutationReport report, Func<ReportProject, string, string?>? readSource = null)
+    internal static string Pdf(MutationReport report, Func<ReportProject, string, string?>? readSource = null)
     {
         using var stream = new MemoryStream();
         PdfReport.Write(report, stream, readSource ?? ((_, _) => null));

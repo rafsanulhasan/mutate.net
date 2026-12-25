@@ -22,6 +22,14 @@ Thresholds: high 90% · low 65.5% · break 12.25% · **passed**
 | Runtime error | 1 |
 | Ignored | 1 |
 
+| Code coverage | Covered | Total | % |
+| --- | ---: | ---: | ---: |
+| Lines | 5 | 7 | 71.4% |
+| Branches | 1 | 2 | 50.0% |
+| Methods | 3 | 4 | 75.0% |
+
+Bank.Api: No <branches> here.
+
 2 verdicts were reused from an earlier run (result cache or incremental file).
 
 3 static mutants (code that runs once per process): 1 tested against every test, 1.2 s of test time, 1 ignored (--ignore-static)

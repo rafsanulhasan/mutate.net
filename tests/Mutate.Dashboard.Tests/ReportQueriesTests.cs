@@ -39,7 +39,7 @@ public sealed class ReportQueriesTests
             StartedAt = s_start.AddHours(id),
             EndedAt = s_start.AddHours(id + 1),
             Phases = [new ReportPhase(module, id)],
-            Projects = made.Projects,
+            Projects = [.. made.Projects.Select(p => p with { Coverage = new ReportCoverage { Lines = new CoverageFigure(killed, killed + survived) } })],
             Score = made.Score,
         };
         var sources = new Dictionary<string, IReadOnlyDictionary<string, string>> { [path] = new Dictionary<string, string> { ["Calc.cs"] = $"// {module}" } };
@@ -103,6 +103,7 @@ public sealed class ReportQueriesTests
         Assert.Equal([new ReportPhase("core", 5), new ReportPhase("web", 2)], report.Phases);
         Assert.Equal(["/src/core.csproj", "/src/web.csproj"], report.Projects.Select(p => p.Path));
         Assert.Equal(latest.Score, report.Score);
+        Assert.Equal(new CoverageFigure(3, 8), report.Coverage!.Lines);
         Assert.Equal(["// core", "// web"], new[] { "core", "web" }.Select(m => sources[$"/src/{m}.csproj"]["Calc.cs"]));
     }
 
