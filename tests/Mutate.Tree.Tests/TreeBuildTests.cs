@@ -344,4 +344,46 @@ public sealed class TreeBuildTests : IDisposable
             throw;
         }
     }
+
+    private int[] BlamedIn(string text, PlacedMutant[] placed, params SourceError[] errors)
+    {
+        File.WriteAllText(Path.Combine(_root, "t.c"), text);
+        var output = new TreeOutput([.. placed.Select(p => Mutant(p.Id))], [], [], new Dictionary<string, IReadOnlyList<PlacedMutant>> { ["t.c"] = placed });
+        return [.. TreeBuild.Blame(errors, output, _root).Keys.Order()];
+    }
+
+    [Fact]
+    public void The_last_line_needs_no_line_end() =>
+        BlamedIn("a\nb + c", [new(1, 0..1, 0..1, 0..7), new(2, 2..3, 2..7, 0..7)], new SourceError("t.c", 2, 1, "x")).ShouldBe([2]);
+
+    [Fact]
+    public void Without_a_column_every_mutant_that_touches_the_line_goes()
+    {
+        //                 0123 4567 8901
+        const string text = "aaa\nbbb\nccc\n";
+        PlacedMutant[] placed = [new(1, 1..5, 1..5, 0..12), new(2, 5..6, 5..6, 0..12), new(3, 8..9, 8..9, 0..12), new(4, 0..4, 0..4, 0..12)];
+
+        // 1 goes over the line end; 3 starts and 4 ends where the line does.
+        BlamedIn(text, placed, new SourceError("t.c", 2, 0, "x")).ShouldBe([1, 2]);
+    }
+
+    [Fact]
+    public void Of_mutants_in_each_other_the_smallest_goes() =>
+        BlamedIn("0123456789", [new(1, 0..10, 0..10, 0..10), new(2, 6..9, 6..9, 0..10)], new SourceError("t.c", 1, 8, "x")).ShouldBe([2]);
+
+    [Fact]
+    public void A_function_that_ends_before_the_line_is_not_blamed() =>
+        BlamedIn("aaa\nbbb\n", [new(1, 0..1, 0..1, 0..4), new(2, 4..5, 4..5, 4..8)], new SourceError("t.c", 2, 3, "x")).ShouldBe([2]);
+
+    [Fact]
+    public void A_missing_constant_no_line_names_can_be_any_value() => Blamed(new SourceError("a.c", 1, 1, "constant")).ShouldBe([4, 5]);
+
+    [Fact]
+    public void A_value_in_a_file_that_is_gone_has_no_name()
+    {
+        File.WriteAllText(Path.Combine(_root, "use.c"), "case LIMIT:");
+        var output = new TreeOutput([Mutant(1, once: true)], [], [], new Dictionary<string, IReadOnlyList<PlacedMutant>> { ["gone.c"] = [new(1, 0..0, 0..0, 0..0)] });
+
+        TreeBuild.Blame([new SourceError("use.c", 1, 0, "constant")], output, _root).Keys.ShouldBe([1]);
+    }
 }

@@ -157,15 +157,18 @@ public static partial class TreeBuild
                 int lineStart = lines[error.Line - 1];
                 int lineEnd = error.Line < lines.Length ? lines[error.Line] : text.Length;
                 int at = lineStart + error.Column - 1;
-                PlacedMutant[] near = error.Column > 0 ? Smallest(placed, p => p.Code, at) : [];
-                if (near.Length == 0 && error.Column > 0)
-                {
-                    near = Smallest(placed, p => p.Site, at);
-                }
-
-                if (near.Length == 0 && error.Column == 0)
+                PlacedMutant[] near;
+                if (error.Column == 0)
                 {
                     near = [.. placed.Where(p => p.Code.Start.Value < lineEnd && p.Code.End.Value > lineStart)];
+                }
+                else
+                {
+                    near = Smallest(placed, p => p.Code, at);
+                    if (near.Length == 0)
+                    {
+                        near = Smallest(placed, p => p.Site, at);
+                    }
                 }
 
                 foreach (PlacedMutant p in near)
@@ -204,30 +207,23 @@ public static partial class TreeBuild
     /// </summary>
     private static Mutant[] Named(Mutant[] once, IReadOnlyList<SourceError> errors, TreeOutput output, string directory)
     {
-        var texts = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         var names = new HashSet<string>(StringComparer.Ordinal);
-        foreach (SourceError error in errors.Where(e => e.File.Length > 0 && e.Line > 0))
+        foreach (SourceError error in errors.Where(e => e.Line > 0))
         {
-            byte[]? text = Text(error.File);
-            int[] lines = text is null ? [] : LineStarts(text);
+            byte[] text = Text(error.File);
+            int[] lines = LineStarts(text);
             if (error.Line <= lines.Length)
             {
-                int end = error.Line < lines.Length ? lines[error.Line] : text!.Length;
-                names.UnionWith(Words(text!, lines[error.Line - 1]..end));
+                int end = error.Line < lines.Length ? lines[error.Line] : text.Length;
+                names.UnionWith(Words(text, lines[error.Line - 1]..end));
             }
         }
 
-        Dictionary<int, HashSet<string>> members = output.Placed
-            .SelectMany(f => f.Value.Select(p => (p.Id, Words: Text(f.Key) is { } text ? Words(text, p.Member) : [])))
-            .Where(p => once.Any(m => m.Id == p.Id))
-            .ToDictionary(p => p.Id, p => p.Words);
-        Mutant[] named = [.. once.Where(m => members[m.Id].Overlaps(names))];
+        HashSet<int> namedIds = [.. output.Placed.SelectMany(f => f.Value.Where(p => Words(Text(f.Key), p.Member).Overlaps(names))).Select(p => p.Id)];
+        Mutant[] named = [.. once.Where(m => namedIds.Contains(m.Id))];
         return named.Length > 0 ? named : once;
 
-        byte[]? Text(string file) =>
-            texts.TryGetValue(file, out byte[]? known) ? known
-            : File.Exists(Path.Combine(directory, file)) ? texts[file] = File.ReadAllBytes(Path.Combine(directory, file))
-            : null;
+        byte[] Text(string file) => File.Exists(Path.Combine(directory, file)) ? File.ReadAllBytes(Path.Combine(directory, file)) : Array.Empty<byte>();
 
         static HashSet<string> Words(byte[] text, Range range) =>
             [.. WordPattern().Matches(System.Text.Encoding.UTF8.GetString(text.AsSpan(range))).Select(m => m.Value).Where(w => w is not ("static" or "final" or "public" or "private" or "protected" or "int" or "long" or "case" or "String" or "mutatenet" or "Switch" or "on" or "char" or "short" or "byte" or "boolean" or "true" or "false"))];
@@ -239,14 +235,11 @@ public static partial class TreeBuild
     /// <summary>The mutants whose range holds <paramref name="at"/> and is the shortest that does.</summary>
     private static PlacedMutant[] Smallest(IReadOnlyList<PlacedMutant> placed, Func<PlacedMutant, Range> range, int at)
     {
-        PlacedMutant[] around = [.. placed.Where(p => range(p).Start.Value <= at && at < range(p).End.Value)];
-        if (around.Length == 0)
-        {
-            return around;
-        }
-
-        int least = around.Min(p => Length(range(p)));
-        return [.. around.Where(p => Length(range(p)) == least)];
+        IGrouping<int, PlacedMutant>? shortest = placed
+            .Where(p => range(p).Start.Value <= at && at < range(p).End.Value)
+            .GroupBy(p => Length(range(p)))
+            .MinBy(g => g.Key);
+        return shortest is null ? [] : [.. shortest];
 
         static int Length(Range r) => r.End.Value - r.Start.Value;
     }

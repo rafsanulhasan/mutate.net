@@ -70,6 +70,12 @@ public sealed class FakeReply
     /// <summary>What it writes to standard error.</summary>
     public string Error { get; set; } = "";
 
+    /// <summary>Closes standard output for good before it waits, so that its reader sees the end while it still runs.</summary>
+    public bool ClosesOutput { get; set; }
+
+    /// <summary>Closes standard error for good before it waits.</summary>
+    public bool ClosesError { get; set; }
+
     /// <summary>How long it waits before it answers.</summary>
     public int DelayMilliseconds { get; set; }
 

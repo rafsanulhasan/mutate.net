@@ -27,10 +27,10 @@ public static partial class CompiledFiles
         var glob = new Glob(Path.GetRelativePath(directory, path));
         return !Directory.Exists(directory)
             ? []
-            : [.. Directory.EnumerateFiles(directory, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
+            : [.. Directory.EnumerateFiles(directory, "*", new EnumerationOptions { RecurseSubdirectories = true })
                 .Where(file => glob.IsMatch(Path.GetRelativePath(directory, file)) && kind.IsProgram(file))
                 .GroupBy(DisplayName, StringComparer.Ordinal)
-                .Select(builds => builds.OrderByDescending(File.GetLastWriteTimeUtc).ThenBy(file => file, StringComparer.Ordinal).First())
+                .Select(builds => builds.Order(StringComparer.Ordinal).MaxBy(File.GetLastWriteTimeUtc)!)
                 .Order(StringComparer.Ordinal)];
     }
 

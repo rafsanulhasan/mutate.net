@@ -232,4 +232,38 @@ public sealed class CompiledTestRunnerTests : IDisposable
         await using CompiledTestRunner runner = Create();
         (await Should.ThrowAsync<ArgumentNullException>(() => runner.RunMutantAsync(1, null!, TimeSpan.Zero, freshHost: false, TestContext.Current.CancellationToken))).ParamName.ShouldBe("testIds");
     }
+
+    [Fact]
+    public async Task What_an_engine_says_after_its_last_answer_is_in_the_error()
+    {
+        await using CompiledTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply { ClosesOutput = true, DelayMilliseconds = 300, Error = "stack overflow\n", ExitCode = 3 });
+
+        (await Should.ThrowAsync<CompiledRunFailedException>(() => RunAsync(runner, "0:a"))).Message.ShouldBe("mutate-wasm-core stopped: stack overflow");
+        _core.Inputs[0].ShouldStartWith("{\"id\":", Case.Sensitive); // no byte order mark
+    }
+
+    [Fact]
+    public async Task An_answer_nobody_asked_for_is_passed_over()
+    {
+        FakeReply twice = Coverage("a");
+        twice.Output += twice.Output;
+        await using CompiledTestRunner runner = Create(List("a"), twice, Run("a", "failed"));
+
+        (await RunAsync(runner, "0:a").WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).Status.ShouldBe(MutantStatus.Killed);
+    }
+
+    [Fact]
+    public async Task Disposing_of_the_runner_ends_a_test_that_runs()
+    {
+        CompiledTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply());
+        Task<MutantRunResult> running = RunAsync(runner, "0:a");
+        while (_core.Inputs.Count < 3)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        await runner.DisposeAsync();
+
+        (await Should.ThrowAsync<CompiledRunFailedException>(() => running.WaitAsync(TimeSpan.FromSeconds(20)))).Message.ShouldStartWith("mutate-wasm-core stopped:", Case.Sensitive);
+    }
 }

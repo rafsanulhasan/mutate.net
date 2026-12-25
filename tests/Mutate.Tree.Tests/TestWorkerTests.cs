@@ -100,4 +100,30 @@ public sealed class TestWorkerTests
         (await caller.CheckAsync(() => worker.ReadAsync(Token))).ShouldBe("yes");
         await caller.CheckAsync(worker.StopAsync);
     }
+
+    [Fact]
+    public async Task Stopping_it_waits_until_it_is_gone()
+    {
+        using var program = new FakeCommand(new FakeAnswer { Replies = [new FakeReply { ClosesError = true, Output = "@@mutate closed\n" }] });
+        TestWorker worker = Start(program);
+        await worker.SendAsync("go", Token);
+        await worker.ReadAsync(Token);
+        int id = program.Starts.ShouldHaveSingleItem().ProcessId;
+
+        await worker.StopAsync();
+
+        Should.Throw<ArgumentException>(() => System.Diagnostics.Process.GetProcessById(id));
+    }
+
+    [Fact]
+    public async Task A_long_request_leaves_the_callers_context_alone()
+    {
+        using var program = new FakeCommand(new FakeAnswer { DelayMilliseconds = 300, Replies = [new FakeReply()] });
+        TestWorker worker = Start(program);
+
+        // More than fits in the pipe, so sending has to wait for the program.
+        (await new CallersContext().CheckAsync(() => worker.SendAsync(new string('x', 1_000_000), Token))).ShouldBeTrue();
+
+        await worker.StopAsync();
+    }
 }

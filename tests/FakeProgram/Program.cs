@@ -59,14 +59,21 @@ return exitCode;
 
 void Write(string text, string errorText)
 {
-    error.Write(Encoding.UTF8.GetBytes(errorText));
-    output.Write(Encoding.UTF8.GetBytes(text));
-    output.Flush();
+    if (errorText.Length > 0)
+    {
+        error.Write(Encoding.UTF8.GetBytes(errorText));
+    }
+
+    if (text.Length > 0)
+    {
+        output.Write(Encoding.UTF8.GetBytes(text));
+        output.Flush();
+    }
 }
 
 int? Serve(FakeReply[] replies)
 {
-    using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
+    using var input = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false), detectEncodingFromByteOrderMarks: false); // a byte order mark is part of the line
     while (input.ReadLine() is { } line)
     {
         Save("line", line);
@@ -75,6 +82,18 @@ int? Serve(FakeReply[] replies)
         if (reply is null)
         {
             continue;
+        }
+
+        if (reply.ClosesOutput)
+        {
+            output.Dispose();
+            StandardStream.Close(1);
+        }
+
+        if (reply.ClosesError)
+        {
+            error.Dispose();
+            StandardStream.Close(2);
         }
 
         Thread.Sleep(reply.DelayMilliseconds);

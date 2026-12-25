@@ -181,7 +181,7 @@ public sealed class CompiledTestRunner : ITestRunner
             {
                 json.WriteNumber("mutant", mutantId);
                 json.WriteNumber("hitLimit", hitLimit);
-            }, limit < left ? limit : left, cancellationToken);
+            }, TimeSpan.FromTicks(Math.Min(limit.Ticks, left.Ticks)), cancellationToken);
             total += Elapsed(answer);
             return answer.GetProperty("outcome").GetString()!;
         }
@@ -234,7 +234,6 @@ public sealed class CompiledTestRunner : ITestRunner
 
     private async Task ReadAsync(Process process)
     {
-        await OffContext.Leave();
         while (await process.StandardOutput.ReadLineAsync() is { } line)
         {
             using JsonDocument answer = JsonDocument.Parse(line);
@@ -246,12 +245,9 @@ public sealed class CompiledTestRunner : ITestRunner
 
         await process.WaitForExitAsync();
         _ended = true;
-        foreach (int id in _waiting.Keys)
+        foreach (TaskCompletionSource<JsonElement> waiting in _waiting.Values)
         {
-            if (_waiting.TryRemove(id, out TaskCompletionSource<JsonElement>? waiting))
-            {
-                waiting.SetException(Ended());
-            }
+            waiting.TrySetException(Ended()); // AskAsync may have done so by now
         }
     }
 
@@ -266,7 +262,6 @@ public sealed class CompiledTestRunner : ITestRunner
     /// <summary>Sends a request and waits for its answer; <paramref name="subject"/> names it in an error.</summary>
     private async Task<JsonElement> AskAsync(Action<Utf8JsonWriter> write, string subject, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         int id = Interlocked.Increment(ref _lastRequest);
         using var request = new MemoryStream();
         using (var json = new Utf8JsonWriter(request))
@@ -283,7 +278,6 @@ public sealed class CompiledTestRunner : ITestRunner
         try
         {
             await _process!.StandardInput.WriteLineAsync(Encoding.UTF8.GetString(request.ToArray()));
-            await _process.StandardInput.FlushAsync(CancellationToken.None);
         }
         catch (IOException)
         {
@@ -294,9 +288,9 @@ public sealed class CompiledTestRunner : ITestRunner
             _writing.Release();
         }
 
-        if (_ended && _waiting.TryRemove(id, out _))
+        if (_ended)
         {
-            throw Ended();
+            waiting.TrySetException(Ended()); // the reader may have ended before it could see this request
         }
 
         JsonElement answer = await waiting.Task.WaitAsync(cancellationToken);
@@ -310,13 +304,12 @@ public sealed class CompiledTestRunner : ITestRunner
     {
         if (_process is { } process)
         {
-            _process = null;
-            ProcessRunner.Stop(process); // it holds nothing worth an orderly end, and a test may still run
-            await _reading.ConfigureAwait(false);
-            process.Dispose();
+            using (process)
+            {
+                ProcessRunner.Stop(process); // it holds nothing worth an orderly end, and a test may still run
+                await _reading.ConfigureAwait(false);
+            }
         }
-
-        _writing.Dispose();
     }
 }
 

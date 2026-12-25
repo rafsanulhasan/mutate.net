@@ -95,4 +95,20 @@ public sealed class TreeEngineTests : IDisposable
         (await Should.ThrowAsync<InvalidOperationException>(() => engine.InstrumentAsync(What(), [], Token))).Message.ShouldBe("mutate-tree-core failed: bad syntax");
         (await Should.ThrowAsync<ArgumentNullException>(() => engine.InstrumentAsync(null!, [], Token))).ParamName.ShouldBe("what");
     }
+
+    [Fact]
+    public async Task It_lists_the_files_that_can_hold_mutants()
+    {
+        using var core = new FakeCommand(new FakeAnswer { Output = """["a.c","src/b.c"]""", DelayMilliseconds = 50 });
+        var engine = new TreeEngine(core.FilePath);
+
+        IReadOnlyList<string> files = await new CallersContext().CheckAsync(() => engine.FilesAsync("c", _root, ["src"], new MutationFilter { IncludeFiles = ["*.c"], ExcludeFiles = ["x.c"] }, Token));
+
+        FakeCall call = core.Calls.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => files.ShouldBe(["a.c", "src/b.c"]),
+            () => call.Arguments.ShouldBe(["files", "--language", "c", "--root", _root, "--source", "src", "--mutate", "*.c", "--mutate", "!x.c"]),
+            () => call.Directory.ShouldBe(_root));
+        (await Should.ThrowAsync<ArgumentNullException>(() => engine.FilesAsync("c", _root, [], null!, Token))).ParamName.ShouldBe("filter");
+    }
 }

@@ -13,12 +13,12 @@ public sealed class TestWorker
     private const string Mark = "@@mutate ";
     private readonly OutputTail _log = new();
     private readonly Process _process;
-    private readonly Task _errors;
+    private readonly Task _ending;
 
     private TestWorker(Process process)
     {
         _process = process;
-        _errors = ReadErrorsAsync();
+        _ending = ReadErrorsAsync();
     }
 
     /// <summary>The last lines it wrote, besides its answers.</summary>
@@ -57,11 +57,9 @@ public sealed class TestWorker
     /// <summary>Sends a request; false when the process has ended.</summary>
     public async Task<bool> SendAsync(string request, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         try
         {
-            await _process.StandardInput.WriteLineAsync(request.AsMemory(), cancellationToken);
-            await _process.StandardInput.FlushAsync(cancellationToken);
+            await _process.StandardInput.WriteLineAsync(request.AsMemory(), cancellationToken).ConfigureAwait(false);
             return true;
         }
         catch (IOException)
@@ -91,20 +89,22 @@ public sealed class TestWorker
     /// <summary>Kills the process with everything it started, and waits for the rest of its log.</summary>
     public async Task StopAsync()
     {
-        await OffContext.Leave();
-        Kill();
-        await _errors;
-        await _process.WaitForExitAsync();
-        _process.Dispose();
+        using (_process)
+        {
+            ProcessRunner.Stop(_process);
+            await _ending.ConfigureAwait(false);
+        }
     }
 
-    private void Kill() => ProcessRunner.Stop(_process);
-
+    /// <summary>Reads the errors until the process ends.</summary>
     private async Task ReadErrorsAsync()
     {
-        while (await _process.StandardError.ReadLineAsync().ConfigureAwait(false) is { } line)
+        await OffContext.Leave();
+        while (await _process.StandardError.ReadLineAsync() is { } line)
         {
             _log.Add(line);
         }
+
+        await _process.WaitForExitAsync();
     }
 }

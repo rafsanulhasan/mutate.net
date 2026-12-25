@@ -183,4 +183,12 @@ public sealed class CompiledEngineTests : IDisposable
             () => CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x", "*.wasm")).ShouldBe([others[0], first, others[1]]),
             () => CompiledFiles.Find(CompiledKind.Wasm, Path.Combine(_root, "x")).ShouldBeEmpty());
     }
+
+    [Fact]
+    public void A_path_without_wildcards_is_taken_whatever_its_name()
+    {
+        string file = Touch("module.bin");
+
+        CompiledFiles.Find(CompiledKind.Wasm, file).ShouldBe([file]);
+    }
 }
