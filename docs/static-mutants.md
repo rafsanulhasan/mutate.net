@@ -34,6 +34,11 @@ keeps the value empty only shows in a process that has not filled it yet. Such a
 marked static, and `--ignore-static` does not leave it out. In F# this covers `let mutable` values and `ref` cells of a module, `static let
 mutable` and static properties, filled after an `if`, a `match` or in the function given to `defaultWith` or `orElseWith`.
 
+The same goes for a static cache that is filled entry by entry: `TryGetValue`, `ContainsKey` or a similar check before `cache[key] = value` or
+`cache.Add(...)`, `GetOrAdd` and `GetOrCreate`, `if (seen.Add(item))`, and a function that is returned together with its own cache (memoize). Code
+that only runs when an entry is already there runs every test in a fresh process. Not found: a cache in an instance field, also when the object itself
+is shared (a singleton), and one that is checked in one method and filled in another.
+
 **Tasks left running** (C# and F#): `Task.WhenAll` → `Task.WhenAny` can leave tasks running after the test, so it gets a fresh process too, to keep
 them away from the mutants after it. It is not marked static either.
 

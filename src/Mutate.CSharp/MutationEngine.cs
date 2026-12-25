@@ -159,6 +159,7 @@ public static class MutationEngine
         var perTree = new List<GeneratedMutation>[targets.Length];
         var keys = new MutantKey[targets.Length][];
         var equivalent = new List<FilteredMutation>?[targets.Length];
+        var lazyState = new LazyStaticState?[targets.Length];
         using (timings.Measure("generate"))
         {
             Func<string, bool> enabled = MutatorSelection.For(options.Filter);
@@ -170,6 +171,7 @@ public static class MutationEngine
                 equivalent[i] = options.Filter.KeepEquivalent ? null : [];
                 perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, equivalent[i], filterEnabled, razor[i], cancellationToken);
                 keys[i] = MutantKeys.Compute(relativePaths[i], perTree[i]);
+                lazyState[i] = perTree[i].Count == 0 ? null : LazyStaticState.Find(model, cancellationToken);
             });
         }
 
@@ -195,13 +197,12 @@ public static class MutationEngine
         for (int i = 0; i < targets.Length; i++)
         {
             SyntaxTree tree = allTrees[targets[i]];
-            SemanticModel model = compilation.GetSemanticModel(tree);
             placed[i] = new(perTree[i].Count);
             for (int j = 0; j < perTree[i].Count; j++)
             {
                 GeneratedMutation mutation = perTree[i][j];
                 int id = options.FirstMutantId + mutants.Count;
-                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, LazyStaticState.IsKeptFromFilling(mutation.Mutated, model, cancellationToken));
+                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, lazyState[i]!.IsKeptFromFilling(mutation.Mutated));
                 mutants.Add(mutant);
                 if (mutation.Suppressed)
                 {
