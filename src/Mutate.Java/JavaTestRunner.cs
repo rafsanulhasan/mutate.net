@@ -37,7 +37,7 @@ public sealed class JavaTestRunner : ITestRunner
     private readonly string _testList;
     private readonly ConcurrentBag<TestWorker> _idle = [];
     private readonly Dictionary<string, int> _numbers = new(StringComparer.Ordinal);
-    private string[] _tests = [];
+    private string[] _tests = Array.Empty<string>();
 
     /// <summary>Creates a runner.</summary>
     public JavaTestRunner(JavaTestRunnerOptions options)
@@ -146,10 +146,10 @@ public sealed class JavaTestRunner : ITestRunner
         }
 
         await File.WriteAllLinesAsync(_testList, _tests, cancellationToken);
-        Dictionary<int, int> statics = Hits(lines["static"].First()[0]);
+        Dictionary<int, int> statics = Hits(lines["static"].Single()[0]);
         return new CoverageResult(tests, [.. statics.Keys], [.. statics.Values])
         {
-            ProcessStateMutantIds = [.. lines["state"].First()[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(i => int.Parse(i, CultureInfo.InvariantCulture))],
+            ProcessStateMutantIds = [.. lines["state"].Single()[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(i => int.Parse(i, CultureInfo.InvariantCulture))],
         };
     }
 

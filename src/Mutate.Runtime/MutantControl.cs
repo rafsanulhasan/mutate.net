@@ -345,17 +345,11 @@ namespace MutateNet.Runtime.Source
         internal static int* Allocate(Stream output)
         {
             int slots = MutantCount + 1;
-            int* page = (int*)global::System.Runtime.InteropServices.Marshal.AllocHGlobal(ControlHeaderSize + slots * 4);
-            for (int i = 0; i < ControlHeaderSize / 4 + slots; i++)
-            {
-                page[i] = 0;
-            }
-
-            page[0] = ControlMagic;
-            page[1] = ReadNumber(ActiveMutantVariable);
-            page[2] = ReadNumber(CaptureCoverageVariable);
-            page[3] = MutantCount;
-            page[4] = ReadNumber(HitLimitVariable);
+            byte[] empty = new byte[ControlHeaderSize + slots * 4];
+            int* page = (int*)global::System.Runtime.InteropServices.Marshal.AllocHGlobal(empty.Length);
+            int[] header = { ControlMagic, ReadNumber(ActiveMutantVariable), ReadNumber(CaptureCoverageVariable), MutantCount, ReadNumber(HitLimitVariable) };
+            global::System.Runtime.InteropServices.Marshal.Copy(empty, 0, (IntPtr)page, empty.Length);
+            global::System.Runtime.InteropServices.Marshal.Copy(header, 0, (IntPtr)page, header.Length);
             s_pageHits = slots;
             byte[] line = global::System.Text.Encoding.UTF8.GetBytes(HeapPagePrefix + ((long)page).ToString() + " " + slots.ToString() + "\n");
             output.Write(line, 0, line.Length);

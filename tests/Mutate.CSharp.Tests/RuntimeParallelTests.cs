@@ -78,8 +78,9 @@ public sealed class RuntimeParallelTests
     }
 
     [Fact]
-    public async Task With_a_single_task_that_failed_nothing_fails_as_before() =>
-        await Should.NotThrowAsync(() => Soon(MutantParallel.WhenLast(Task.FromException(new FormatException("bad")))));
+    public async Task With_a_single_task_that_failed_nothing_fails_as_before() => await Assert.MultipleAsync(
+        () => Should.NotThrowAsync(() => Soon(MutantParallel.WhenLast(Task.FromException(new FormatException("bad"))))),
+        () => Should.NotThrowAsync(() => Soon(MutantParallel.WhenLast(Task.FromException<int>(new FormatException("bad"))))));
 
     [Fact]
     public void A_loop_gets_only_its_first_item()

@@ -125,7 +125,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
     {
         string module = Path.GetDirectoryName(script)!;
         string gradle = Program("gradle", "gradlew", module) ?? throw new InvalidOperationException("Gradle was not found. Put gradle on the PATH, or add the Gradle wrapper (gradlew) to the project.");
-        Dictionary<string, List<string>> info = await GradleInfoAsync(gradle, module, work, [], cancellationToken);
+        Dictionary<string, List<string>> info = await GradleInfoAsync(gradle, module, work, "", cancellationToken);
         return new JavaProject
         {
             Name = info["name"][0],
@@ -140,7 +140,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
         List<string> Of(string kind) => info.GetValueOrDefault(kind, []);
     }
 
-    private static async Task<Dictionary<string, List<string>>> GradleInfoAsync(string gradle, string module, string work, IReadOnlyList<string> artifacts, CancellationToken cancellationToken)
+    private static async Task<Dictionary<string, List<string>>> GradleInfoAsync(string gradle, string module, string work, string artifacts, CancellationToken cancellationToken)
     {
         await TreeResources.WriteAsync(typeof(JavaBuildTool).Assembly, ["mutate.init.gradle"], work, cancellationToken);
         string answer = Path.Combine(work, "gradle.txt");
@@ -149,7 +149,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
             gradle,
             ["-q", "--console=plain", "--no-configuration-cache", "--init-script", Path.Combine(work, "mutate.init.gradle"), "-p", module, "mutateNetInfo"],
             module,
-            new Dictionary<string, string?> { ["MUTATE_PROJECT"] = module, ["MUTATE_INFO"] = answer, ["MUTATE_ARTIFACTS"] = string.Join(',', artifacts) },
+            new Dictionary<string, string?> { ["MUTATE_PROJECT"] = module, ["MUTATE_INFO"] = answer, ["MUTATE_ARTIFACTS"] = artifacts },
             cancellationToken);
         return File.Exists(answer)
             ? (await File.ReadAllLinesAsync(answer, cancellationToken)).Select(l => l.Split('\t', 2)).GroupBy(l => l[0], l => l[1], StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal)
@@ -203,7 +203,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
         }
         else
         {
-            resolved = (await GradleInfoAsync(Program("gradle", "gradlew", module)!, module, work, artifacts, cancellationToken)).GetValueOrDefault("extra", []);
+            resolved = (await GradleInfoAsync(Program("gradle", "gradlew", module)!, module, work, key, cancellationToken)).GetValueOrDefault("extra", []);
         }
 
         await File.WriteAllLinesAsync(known, [key, .. resolved], cancellationToken);

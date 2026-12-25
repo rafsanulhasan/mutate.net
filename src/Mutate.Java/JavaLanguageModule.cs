@@ -64,16 +64,10 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             }
 
             IReadOnlyList<string> platform;
-            IReadOnlyList<string> library = [];
             string harness = Path.Combine(work, "harness");
             using (timings.Measure("prepare"))
             {
                 platform = await tool.PlatformAsync(manifest, project, work, cancellationToken);
-                if (Bytecode != BytecodeMutationMode.Off)
-                {
-                    library = await tool.ResolveAsync(manifest, "bytecode", [JavaBytecode.Library], work, cancellationToken);
-                }
-
                 await TreeResources.WriteAsync(typeof(JavaLanguageModule).Assembly, ["Switch.java", "Bytecode.java", "MutateBytecode.java", "MutateCompiler.java", "MutateRunner.java"], harness, cancellationToken);
                 compiler = TestWorker.Start(engine.JavaPath, ["-XX:+UseSerialGC", "-Duser.language=en", Path.Combine(harness, "MutateCompiler.java")], root, new Dictionary<string, string?>());
             }
@@ -126,6 +120,7 @@ public sealed class JavaLanguageModule(JavaEngine engine) : ILanguageModule
             {
                 using (timings.Measure("bytecode"))
                 {
+                    IReadOnlyList<string> library = await tool.ResolveAsync(manifest, "bytecode", [JavaBytecode.Library], work, cancellationToken);
                     int first = output.Mutants.Select(m => m.Id).DefaultIfEmpty(0).Max() + 1;
                     (IReadOnlyList<Mutant> mutants, IReadOnlyList<string> warnings) = await new JavaBytecode(engine, Bytecode)
                         .PlaceAsync(root, project, library, harness, classes, first, request.Filter, cancellationToken);

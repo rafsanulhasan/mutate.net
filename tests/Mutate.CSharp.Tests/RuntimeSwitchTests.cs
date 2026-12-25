@@ -424,7 +424,10 @@ public class RuntimeSwitchTests : RuntimeCopy
             Assert.Multiple(
                 () => Is(1).ShouldBeFalse(),
                 () => Should.NotThrow(() => Is(2)).ShouldBeTrue(),
-                () => Should.Throw<Exception>(() => Is(2)).GetType().Name.ShouldBe("HitLimitException"));
+                () => Should.Throw<Exception>(() => Is(2)).GetType().Name.ShouldBe("HitLimitException"),
+                () => Should.NotThrow(() => Call("StartCoverage")),
+                () => Is(3).ShouldBeFalse(),
+                () => Call("StopCoverage").ShouldBe(new[] { 3 }));
         }
 
         [Fact]

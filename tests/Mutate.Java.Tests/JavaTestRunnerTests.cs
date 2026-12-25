@@ -265,4 +265,25 @@ public sealed class JavaTestRunnerTests : IDisposable
 
         static Task RunNullAsync(JavaTestRunner runner) => runner.RunMutantAsync(1, null!, s_long, freshHost: false, TestContext.Current.CancellationToken);
     }
+
+    [Fact]
+    public async Task The_Java_file_of_a_test_comes_first()
+    {
+        File.WriteAllText(Path.ChangeExtension(Source, ".kt"), "");
+        await using var runner = new JavaTestRunner(Options());
+
+        (await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken)).Tests[0].SourceFile.ShouldBe(Source);
+    }
+
+    [Fact]
+    public async Task The_classpath_is_written_once()
+    {
+        await using JavaTestRunner runner = await CoveredAsync();
+        string classpath = Path.Combine(Work, "classpath.args");
+        File.WriteAllText(classpath, "kept");
+
+        (await RunAsync(runner)).Status.ShouldBe(MutantStatus.Survived);
+
+        File.ReadAllText(classpath).ShouldBe("kept");
+    }
 }

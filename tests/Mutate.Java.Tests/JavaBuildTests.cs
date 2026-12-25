@@ -137,7 +137,14 @@ public sealed class JavaBuildTests : IDisposable
             () => (setup.Directory, setup.TestClassPattern, setup.MutantCount, setup.Preview).ShouldBe((Project, JavaBuildTool.SurefireClasses, 2, false)),
             () => setup.Classpath.ShouldBe(classpath),
             () => setup.TestClasses.ShouldBe([tests]),
-            () => setup.TestSources.ShouldBe([Path.Combine(Project, "src", "test", "java")]));
+            () => setup.TestSources.ShouldBe([Path.Combine(Project, "src", "test", "java")]),
+            () => Directory.Exists(classes).ShouldBeTrue());
+        JavaCoverageSetup original = module.CoverageSetup!;
+        Assert.Multiple(
+            () => original.Manifest.ShouldBe(Path.Combine(Project, "pom.xml")),
+            () => original.Sources.ShouldBe(["src/main/java"]),
+            () => original.Classes.ShouldBe([own]),
+            () => original.Classpath.ShouldBe([runner, tests, own, Junit, Launcher, classes]));
     }
 
     [Theory]
@@ -148,6 +155,7 @@ public sealed class JavaBuildTests : IDisposable
         IReadOnlyList<string> options = JavaLanguageModule.Options(version, new ClassVersion(version, Preview: named), [], _root);
 
         Assert.Multiple(
+            () => options.Count.ShouldBe(named ? 20 : 18),
             () => options.Contains("-proc:full").ShouldBe(named),
             () => options.Contains("--enable-preview").ShouldBe(named),
             () => Directory.Exists(Path.Combine(_root, "none")).ShouldBeTrue(),
@@ -161,7 +169,46 @@ public sealed class JavaBuildTests : IDisposable
 
         (await BuildAsync()).Errors.ShouldBeEmpty();
 
-        Request(Work).ShouldContain("21");
+        Assert.Multiple(
+            () => Request(Work).ShouldContain("21"),
+            () => Request(Work).ShouldNotContain("--enable-preview"));
+    }
+
+    [Fact]
+    public async Task A_compiler_that_fails_without_an_error_says_no_more()
+    {
+        File.WriteAllText(Errors, "");
+        Java(Says(Errors));
+
+        (await BuildAsync()).Errors.ShouldBe(["The mutated project does not compile, and the errors are not in a mutant:", ""]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Classpaths_of_an_earlier_build_do_not_count(bool stale)
+    {
+        Directory.CreateDirectory(Work);
+        if (stale)
+        {
+            File.WriteAllText(Path.Combine(Work, "classpath.txt"), Junit + Path.PathSeparator + Launcher);
+        }
+
+        _tool.Answer(new FakeAnswer());
+
+        (await BuildAsync()).Errors.ShouldBe(["The project has no JUnit 5, JUnit 4 or TestNG among its test dependencies."]);
+    }
+
+    [Fact]
+    public async Task Jars_that_Maven_does_not_name_stop_the_build()
+    {
+        string platform = Path.Combine(Work, "platform");
+        Directory.CreateDirectory(platform);
+        File.WriteAllText(Path.Combine(platform, "classpath.txt"), Launcher);
+        Maven(Junit, new FakeAnswer { WhenArgument = Path.Combine(platform, "pom.xml") });
+
+        await Should.ThrowAsync<FileNotFoundException>(() => new JavaBuildTool(new JavaEngine(new TreeEngine(_core.FilePath), _java.FilePath) { Variable = _ => null })
+            .ResolveAsync(Path.Combine(Project, "pom.xml"), "platform", ["g:a:1"], Work, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -240,13 +287,31 @@ public sealed class JavaBuildTests : IDisposable
         (await BuildAsync(project: Project)).Errors.ShouldBe(["Gradle was not found. Put gradle on the PATH, or add the Gradle wrapper (gradlew) to the project."]);
     }
 
-    [Fact]
-    public async Task A_program_on_the_path_builds_a_project_without_a_wrapper()
+    [Theory]
+    [InlineData("mvn")]
+    [InlineData("gradle")]
+    public async Task A_program_on_the_path_builds_a_project_without_a_wrapper(string name)
     {
         string wrapper = OperatingSystem.IsWindows() ? "mvnw.cmd" : "mvnw";
+        bool maven = name == "mvn";
+        if (maven)
+        {
+            string platform = Path.Combine(Work, "platform");
+            Maven(Junit, new FakeAnswer { WhenArgument = Path.Combine(platform, "pom.xml"), FilePath = Path.Combine(platform, "classpath.txt"), FileText = Launcher });
+        }
+        else
+        {
+            File.Delete(Path.Combine(Project, "pom.xml"));
+            File.WriteAllText(Path.Combine(Project, "build.gradle"), "");
+            string answer = Path.Combine(Work, "gradle.txt");
+            _tool.Answer(
+                new FakeAnswer { WhenVariable = "MUTATE_ARTIFACTS=", FilePath = answer, FileText = $"name\tshop\nsources\t{Main}\ntest\t{Junit}\n" },
+                new FakeAnswer { FilePath = answer, FileText = $"extra\t{Launcher}\n" });
+        }
+
         string bin = Path.Combine(_root, "bin");
         Directory.CreateDirectory(bin);
-        string program = Path.Combine(bin, OperatingSystem.IsWindows() ? "mvn.cmd" : "mvn");
+        string program = Path.Combine(bin, OperatingSystem.IsWindows() ? name + ".cmd" : name);
         File.WriteAllText(program, (OperatingSystem.IsWindows() ? "" : "#!/bin/sh\n") + File.ReadAllText(Path.Combine(Project, wrapper)));
         File.Delete(Path.Combine(Project, wrapper));
         if (!OperatingSystem.IsWindows())
@@ -256,8 +321,38 @@ public sealed class JavaBuildTests : IDisposable
 
         var module = new JavaLanguageModule(new JavaEngine(new TreeEngine(_core.FilePath), _java.FilePath) { Variable = v => v == "PATH" ? bin : null });
 
-        (await BuildAsync(module)).Errors.ShouldBeEmpty();
-        _tool.Calls.ShouldHaveSingleItem();
+        (await BuildAsync(module, Project)).Errors.ShouldBeEmpty();
+        Assert.Multiple(
+            () => _tool.Calls.Count.ShouldBe(2),
+            () => module.Tests!.Classpath[^1].ShouldBe(Launcher));
+    }
+
+    [Fact]
+    public async Task What_a_Gradle_project_does_not_name_is_left_out()
+    {
+        File.WriteAllText(Path.Combine(Project, "build.gradle"), "");
+        Script(OperatingSystem.IsWindows() ? "gradlew.bat" : "gradlew");
+        string answer = Path.Combine(Work, "gradle.txt");
+        _tool.Answer(new FakeAnswer { FilePath = answer, FileText = $"name\tshop\nsources\t{Main}\ncompile\tc.jar\ntest\t{Junit}\n" });
+        JavaLanguageModule module = Create();
+
+        (await BuildAsync(module, Path.Combine(Project, "build.gradle"))).Errors.ShouldBeEmpty();
+
+        string[] compile = Request(Work);
+        Assert.Multiple(
+            () => compile[Array.IndexOf(compile, "-cp") + 1].ShouldBe("c.jar"),
+            () => module.CoverageSetup!.Classes.ShouldBeEmpty(),
+            () => module.Tests!.Classpath[^1].ShouldBe(Junit));
+    }
+
+    [Fact]
+    public async Task Every_folder_without_code_is_named()
+    {
+        File.WriteAllText(Path.Combine(Project, "build.gradle"), "");
+        Script(OperatingSystem.IsWindows() ? "gradlew.bat" : "gradlew");
+        _tool.Answer(new FakeAnswer { FilePath = Path.Combine(Work, "gradle.txt"), FileText = $"name\tshop\nsources\tone\nsources\ttwo\ntest\t{Junit}\ntest\t{Launcher}\n" });
+
+        (await BuildAsync(project: Path.Combine(Project, "build.gradle"))).Errors.ShouldBe(["one, two does not exist: there is no code to mutate."]);
     }
 
     [Fact]
@@ -345,7 +440,7 @@ public sealed class JavaBuildTests : IDisposable
         Script(OperatingSystem.IsWindows() ? "gradlew.bat" : "gradlew");
         string answer = Path.Combine(Work, "gradle.txt");
         _tool.Answer(
-            new FakeAnswer { WhenVariable = "MUTATE_ARTIFACTS=", FilePath = answer, FileText = $"name\tgradle-shop\nsources\t{Main}\ntestSources\ttests\ntestClasses\ttc\ncompile\tc.jar\ntest\t{Junit}\n" },
+            new FakeAnswer { WhenVariable = "MUTATE_ARTIFACTS=", FilePath = answer, FileText = $"name\tgradle-shop\nsources\t{Main}\ntestSources\ttests\nclasses\town\ntestClasses\ttc\ncompile\tc.jar\ntest\t{Junit}\n" },
             new FakeAnswer { FilePath = answer, FileText = $"extra\t{Launcher}\nextra\tmore.jar\n" });
         JavaLanguageModule module = Create();
 
@@ -357,6 +452,8 @@ public sealed class JavaBuildTests : IDisposable
             () => module.Tests!.TestSources.ShouldBe(["tests"]),
             () => module.Tests!.TestClasses.ShouldBe(["tc"]),
             () => module.Tests!.TestClassPattern.ShouldBe(""),
+            () => module.CoverageSetup!.Classes.ShouldBe(["own"]),
+            () => Request(Work).ShouldContain("own" + Path.PathSeparator + "c.jar"),
             () => module.Tests!.Classpath.TakeLast(3).ShouldBe([Junit, Launcher, "more.jar"]));
         FakeCall info = _tool.Calls[0];
         Assert.Multiple(
@@ -380,6 +477,8 @@ public sealed class JavaBuildTests : IDisposable
         Directory.CreateDirectory(generated);
         File.WriteAllText(Path.Combine(kotlin, "B.kt"), "val a = 1\nval b = a + 2\n");
         File.WriteAllText(Path.Combine(kotlin, "notes.txt"), "");
+        File.WriteAllText(Path.Combine(kotlin, "a.kt"), "");
+        File.WriteAllText(Path.Combine(kotlin, "Skipped.kt"), "");
         File.WriteAllText(Path.Combine(generated, "G.java"), "class G {}");
         File.WriteAllText(Path.Combine(generated, "Skipped.java"), "class S {}");
         string library = Path.Combine(Work, "bytecode");
@@ -390,12 +489,12 @@ public sealed class JavaBuildTests : IDisposable
             {
                 WhenArgument = request,
                 FilePath = Path.Combine(Harness, "bytecode-mutants.txt"),
-                FileText = "3\tbytecode.arith.add-to-sub\tsrc/main/kotlin/B.kt\t18\t5\t1\ta\\t- 2\ta + b\\\\\tm()\nwarning\tno\\nlines\n4\tbytecode.number.increment\tsrc/main/kotlin/B.kt\t10\t3\t0\tx\ty\tm()\n",
+                FileText = "3\tbytecode.arith.add-to-sub\tsrc/main/kotlin/B.kt\t18\t5\t1\ta\\t- 2\ta + b\\\\\tm()\nwarning\tno\\nlines\n4\tbytecode.number.increment\tsrc/main/kotlin/B.kt\t0\t3\t0\tx\ty\tm()\n",
             },
             Compiler("ready 21"));
         JavaLanguageModule module = Create(mode);
 
-        MutationBuildResult result = await BuildAsync(module, filter: new MutationFilter { ExcludeFiles = ["**/Skipped.java"], ExcludeMutators = ["bytecode.string.*"] });
+        MutationBuildResult result = await BuildAsync(module, filter: new MutationFilter { IncludeFiles = ["src/**", "target/**"], ExcludeFiles = ["**/Skipped.java", "**/Skipped.kt"], ExcludeMutators = ["bytecode.string.*"] });
 
         Assert.Multiple(
             () => result.Errors.ShouldBeEmpty(),
@@ -409,7 +508,7 @@ public sealed class JavaBuildTests : IDisposable
             () => (mutant.OriginalText, mutant.ReplacementText, mutant.RunsOncePerProcess, mutant.Origin, mutant.Status).ShouldBe(("a + 2", "a\t- 2", true, "bytecode", MutantStatus.Pending)));
         Mutant second = result.Mutants[^1];
         Assert.Multiple(
-            () => (second.Location, second.RunsOncePerProcess).ShouldBe((new SourceLocation(2, 1, 2, 4, 10, 3), false)),
+            () => (second.Location, second.RunsOncePerProcess).ShouldBe((new SourceLocation(1, 1, 1, 4, 0, 3), false)),
             () => second.Key.ShouldNotBe(mutant.Key),
             () => module.Tests!.MutantCount.ShouldBe(4),
             () => Request(Work).ShouldContain(Path.Combine(Harness, "Bytecode.java")));
@@ -418,6 +517,7 @@ public sealed class JavaBuildTests : IDisposable
         Assert.Multiple(
             () => place.Arguments.ShouldBe(["-XX:+UseSerialGC", "-Duser.language=en", "-cp", "asm.jar" + Path.PathSeparator + "asm-tree.jar", Path.Combine(Harness, "MutateBytecode.java"), request]),
             () => Path.GetFileName(place.Directory).ShouldBe("shop"));
+        File.ReadAllText(Path.Combine(library, "pom.xml")).ShouldContain("<artifactId>asm-tree</artifactId>", Case.Sensitive);
         string[] lines = File.ReadAllLines(request);
         string classes = Path.Combine(Work, "classes");
         Assert.Multiple(
@@ -428,6 +528,7 @@ public sealed class JavaBuildTests : IDisposable
                     $"classes\t{classes}", $"classes\t{Path.Combine(Target, "classes")}",
                     $"source\t{kind}\tsrc/main/java/A.java\t{Path.Combine(Main, "A.java")}",
                     $"source\tall\tsrc/main/kotlin/B.kt\t{Path.Combine(kotlin, "B.kt")}",
+                    $"source\tall\tsrc/main/kotlin/a.kt\t{Path.Combine(kotlin, "a.kt")}",
                     $"source\tall\ttarget/generated-sources/G.java\t{Path.Combine(generated, "G.java")}",
                 ]));
 
@@ -470,11 +571,70 @@ public sealed class JavaBuildTests : IDisposable
             () => module.Mutators.Select(m => m.Id).ShouldBe(["arith.plus-to-minus", .. JavaBytecode.Mutators.Select(m => m.Id)]),
             () => module.Mutators.ShouldBeSameAs(module.Mutators),
             () => _core.Calls.ShouldHaveSingleItem(),
-            () => JavaBytecode.Mutators.Count.ShouldBe(28),
-            () => Assert.All(JavaBytecode.Mutators, m => (m.Id.StartsWith("bytecode.", StringComparison.Ordinal), m.Description.StartsWith("Compiled classes: ", StringComparison.Ordinal), m.Group).ShouldBe((true, true, "bytecode"))));
+            () => _core.Calls[0].Arguments.ShouldContain("java"),
+            () => Assert.All(JavaBytecode.Mutators, m => m.Group.ShouldBe("bytecode")),
+            () => string.Join('\n', JavaBytecode.Mutators.Select(m => $"{m.Id}: {m.Description}")).ShouldBe(
+                """
+                bytecode.arith.add-to-sub: Compiled classes: a + b → a - b, x++ → x--
+                bytecode.arith.sub-to-add: Compiled classes: a - b → a + b, x-- → x++
+                bytecode.arith.mul-to-div: Compiled classes: a * b → a / b
+                bytecode.arith.div-to-mul: Compiled classes: a / b → a * b
+                bytecode.arith.rem-to-mul: Compiled classes: a % b → a * b
+                bytecode.bitwise.and-to-or: Compiled classes: a & b → a | b
+                bytecode.bitwise.or-to-and: Compiled classes: a | b → a & b
+                bytecode.bitwise.xor-to-and: Compiled classes: a ^ b → a & b
+                bytecode.bitwise.shl-to-shr: Compiled classes: a << b → a >> b
+                bytecode.bitwise.shr-to-shl: Compiled classes: a >> b, a >>> b → a << b
+                bytecode.unary.negate-removal: Compiled classes: -x → x
+                bytecode.compare.lt-to-le: Compiled classes: a < b → a <= b
+                bytecode.compare.lt-to-ge: Compiled classes: a < b → a >= b
+                bytecode.compare.le-to-lt: Compiled classes: a <= b → a < b
+                bytecode.compare.le-to-gt: Compiled classes: a <= b → a > b
+                bytecode.compare.gt-to-ge: Compiled classes: a > b → a >= b
+                bytecode.compare.gt-to-le: Compiled classes: a > b → a <= b
+                bytecode.compare.ge-to-gt: Compiled classes: a >= b → a > b
+                bytecode.compare.ge-to-lt: Compiled classes: a >= b → a < b
+                bytecode.compare.eq-to-ne: Compiled classes: a == b → a != b
+                bytecode.compare.ne-to-eq: Compiled classes: a != b → a == b
+                bytecode.condition.negate: Compiled classes: Generated methods: a condition → its opposite
+                bytecode.number.increment: Compiled classes: 10 → 11, -10 → -11
+                bytecode.boolean.true-to-false: Compiled classes: true → false
+                bytecode.boolean.false-to-true: Compiled classes: false → true
+                bytecode.string.to-empty: Compiled classes: "text" → ""
+                bytecode.string.empty-to-text: Compiled classes: "" → "mutate.net"
+                bytecode.call.remove-void: Compiled classes: Removes the call of one of the project's methods that return nothing
+                """.ReplaceLineEndings("\n")));
     }
 
     [Fact]
     public async Task A_request_is_required() =>
         (await Should.ThrowAsync<ArgumentNullException>(() => Create().BuildAsync(null!, TestContext.Current.CancellationToken))).ParamName.ShouldBe("request");
+
+    [Theory]
+    [InlineData("target/generated-sources")]
+    [InlineData("build/generated/sources/annotationProcessor")]
+    [InlineData("build/generated/source/kapt")]
+    [InlineData("build/generated/ksp/main")]
+    public void Annotation_processors_write_to_the_folders_of_their_build_tool(string folder)
+    {
+        string path = Path.Combine(_root, "module", folder);
+        Directory.CreateDirectory(path);
+
+        JavaBytecode.GeneratedSources(Path.Combine(_root, "module")).ShouldBe([path]);
+    }
+
+    [Theory]
+    [InlineData("kotlin")]
+    [InlineData("scala")]
+    [InlineData("groovy")]
+    public void Other_languages_have_a_folder_next_to_Java(string language)
+    {
+        string path = Path.Combine(Project, "src", "main", language);
+        Directory.CreateDirectory(path);
+
+        JavaBytecode.OtherSources(Of(Main)).ShouldBe([path]);
+        JavaBytecode.OtherSources(Of(Path.Combine(Project, "src", "main", "code"))).ShouldBeEmpty();
+
+        static JavaProject Of(string source) => new() { Name = "", Sources = [source], TestSources = [], Classes = [], TestClasses = [], CompileClasspath = [], TestClasspath = [] };
+    }
 }

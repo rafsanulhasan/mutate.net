@@ -34,14 +34,13 @@ public static class JavaCodeCoverage
         ArgumentNullException.ThrowIfNull(tests);
         await OffContext.Leave();
         Directory.CreateDirectory(work);
-        Directory.CreateDirectory(tools);
         IReadOnlyList<string> jars = await new JavaBuildTool(engine)
             .ResolveAsync(setup.Manifest, "jacoco", [$"org.jacoco:org.jacoco.agent:{Version}", $"org.jacoco:org.jacoco.cli:{Version}"], tools, cancellationToken);
 
         // The agent is a file inside its jar.
         string agent = Path.Combine(work, Agent);
         await using (System.IO.Compression.ZipArchive archive = await System.IO.Compression.ZipFile.OpenReadAsync(
-            jars.First(j => JavaBuildTool.ArtifactOf(j) == "org.jacoco.agent"), cancellationToken))
+            jars.Single(j => JavaBuildTool.ArtifactOf(j) == "org.jacoco.agent"), cancellationToken))
         {
             await using Stream from = await archive.GetEntry(Agent)!.OpenAsync(cancellationToken);
             await using FileStream to = File.Create(agent);
@@ -139,7 +138,7 @@ public static class JavaCodeCoverage
         return coverage;
 
         string? FileOf(XElement package, XAttribute? name) =>
-            (string?)package.Attribute("name") is { Length: > 0 } folder ? known.GetValueOrDefault($"{folder}/{(string?)name}") : known.GetValueOrDefault((string?)name ?? "");
+            name is null ? null : known.GetValueOrDefault((string?)package.Attribute("name") is { Length: > 0 } folder ? $"{folder}/{name.Value}" : name.Value);
         static int Number(XElement element, string name) => int.Parse((string)element.Attribute(name)!, CultureInfo.InvariantCulture);
     }
 

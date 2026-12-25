@@ -130,4 +130,41 @@ public sealed class JavaCodeCoverageTests : IDisposable
         (await Should.ThrowAsync<ArgumentNullException>(() => JavaCodeCoverage.MeasureAsync(engine, null!, tests, MutationFilter.All, null, Work, Tools, token))).ParamName.ShouldBe("setup");
         (await Should.ThrowAsync<ArgumentNullException>(() => JavaCodeCoverage.MeasureAsync(engine, setup, null!, MutationFilter.All, null, Work, Tools, token))).ParamName.ShouldBe("tests");
     }
+
+    [Fact]
+    public void A_report_is_read_by_package_and_file()
+    {
+        const string xml = """
+            <report><group name="all">
+              <package name="shop">
+                <class name="shop/Gone" sourcefilename="Gone.java"><method name="m" desc="()V"><counter type="METHOD" missed="0" covered="1"/></method></class>
+                <class name="shop/Cart" sourcefilename="Cart.java">
+                  <method name="add" desc="(I)V"><counter type="LINE" missed="1" covered="0"/><counter type="METHOD" missed="0" covered="1"/></method>
+                  <method name="add" desc="()V"><counter type="LINE" missed="0" covered="1"/><counter type="METHOD" missed="1" covered="0"/></method>
+                  <method name="end" desc="()V"><counter type="METHOD" missed="1" covered="0"/></method>
+                </class>
+                <sourcefile name="Gone.java"><line nr="1" mi="0" ci="1" mb="0" cb="0"/></sourcefile>
+                <sourcefile name="Cart.java"><line nr="3" mi="0" ci="2" mb="3" cb="1"/><line nr="4" mi="2" ci="0" mb="0" cb="0"/></sourcefile>
+              </package>
+              <package name="">
+                <class name="Lambda"><method name="m" desc="()V"/></class>
+                <class name="Main" sourcefilename="Main.java"><method name="main" desc="()V"><counter type="METHOD" missed="0" covered="1"/></method></class>
+              </package>
+            </group></report>
+            """;
+
+        ReportCoverage report = JavaCodeCoverage.Read(xml, ["src", "src/more", "other"], ["src/shop/Cart.java", "src/more/Main.java", "src2/shop/Gone.java"]).ToReport();
+
+        report.Files!.Select(f => (f.Path, f.Lines, f.Branches, f.Methods)).ShouldBe(
+            [
+                ("src/more/Main.java", new CoverageFigure(0, 0), new CoverageFigure(0, 0), new CoverageFigure(1, 1)),
+                ("src/shop/Cart.java", new CoverageFigure(1, 2), new CoverageFigure(1, 4), new CoverageFigure(1, 3)),
+            ],
+            ignoreOrder: true);
+        report.Files!.Single(f => f.Path == "src/shop/Cart.java").UncoveredLines.ShouldBe(["4"]);
+    }
+
+    [Fact]
+    public void Sources_can_be_in_the_projects_own_folder() =>
+        JavaCodeCoverage.Read(Xml, ["."], ["shop/Cart.java"]).ToReport().Lines.ShouldBe(new CoverageFigure(1, 1));
 }
