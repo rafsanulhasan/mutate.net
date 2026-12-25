@@ -470,4 +470,6 @@ let main _ =
     show "threadAfterFreeAwait" threadAfterFreeAwait
     show "older" (fun () -> string (older { Name = "Bo"; Age = 3; Active = true }).Age)
     show "culture" (fun () -> culture 1234)
+    show "elmish" Stores.elmish
+    show "fluxor" Stores.fluxor
     0

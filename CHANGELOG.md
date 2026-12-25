@@ -43,6 +43,10 @@ its own notes in [docs/release-notes](docs/release-notes).
 - **Razor Pages and MVC views**: `.cshtml` files are mutated, their C# and their markup, and reported at their place in the file. 14
   `razorpages.*` mutators (11 by default) for output, partial views, sections, attributes, tag helpers and what a page handler answers. See
   [docs/razor-pages.md](docs/razor-pages.md). `init` writes `**/*.cshtml` for a project with such files.
+- **Stores**: `store.*` mutators for Fluxor (C#, F#), Elmish (F#), Redux, Redux Toolkit, Reselect, `useReducer`, NgRx, redux-observable and redux-saga
+  (JavaScript and TypeScript), Yew and Yewdux (Rust) and Bubble Tea (Go): ignored actions, members that keep their old value, a state that is
+  changed instead of copied, missing cases and slices, skipped effects, middleware, and selectors without memoization. They turn on by themselves. The Calculator
+  sample has such a store in each of the five languages. See [docs/stores.md](docs/stores.md).
 - `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
@@ -97,6 +101,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- Go modules with `replace example.com/m => ../m`, and Rust crates with a `path` dependency outside their workspace, did not build in a run,
+  because the copy of the project could not find the folder next to it.
 - C# projects with several target frameworks: the first in the list was mutated, whatever the tests used, so a new MAUI app did not
   compile and other runs failed before the first mutant. Verdicts are stored for each framework.
 - `init --project` given several times names them all.

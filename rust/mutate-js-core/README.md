@@ -13,6 +13,7 @@ cargo test
 | --- | --- |
 | `src/mutators.rs` | The mutator catalog: the same ids and descriptions as `js/src/mutators.mjs` |
 | `src/regex.rs` | The `regex.*` pattern mutations: the same algorithm as `js/src/regex.mjs` |
+| `src/store.rs` | The `store.*` mutations for Redux, NgRx and other stores: the same algorithm as `js/src/store.mjs` |
 | `src/analyze.rs` | Parses a file and finds its mutants, with the Babel engine's placement rules |
 | `src/place.rs` | Places every mutant in the source as text (mutant schemata) |
 | `src/project.rs` | Finds the files, numbers the mutants across them, builds the JSON |

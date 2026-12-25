@@ -13,7 +13,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="Every\EveryMutator.fs;Every\Every.fsproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Every\EveryMutator.fs;Every\Fluxor.fs;Every\Stores.fs;Every\Every.fsproj" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />

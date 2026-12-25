@@ -110,7 +110,7 @@ pub fn catalog() -> Vec<(String, String)> {
         out.push((id.to_string(), description.to_string()));
     }
 
-    for (id, description) in crate::regex::CATALOG {
+    for (id, description) in crate::regex::CATALOG.iter().chain(crate::store::CATALOG) {
         out.push((id.to_string(), description.to_string()));
     }
 

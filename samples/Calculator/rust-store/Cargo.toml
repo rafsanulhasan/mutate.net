@@ -1,0 +1,11 @@
+[package]
+name = "calculator-store"
+version = "0.1.0"
+edition = "2024"
+description = "The calculator as reducers, for Yew's use_reducer and for Yewdux."
+publish = false
+
+[dependencies]
+calculator = { path = "../rust" }
+yew = "0.23"
+yewdux = "0.13"

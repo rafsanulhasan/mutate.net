@@ -61,7 +61,7 @@ mutants run in a fresh test host, as C# static initializers do.
 
 ## Mutators
 
-F# has 228 mutators: every C# mutator whose syntax exists in F#, under the same id (but for numbers, `number.*`, and list and array literals, `collection.*`), so `--exclude-mutator` and
+F# has 235 mutators: every C# mutator whose syntax exists in F#, seven for Fluxor and Elmish ([stores.md](stores.md)) included, under the same id (but for numbers, `number.*`, and list and array literals, `collection.*`), so `--exclude-mutator` and
 `mutate.json` entries work for both. [mutators.md](mutators.md#f) lists them all, with the C# ones F# has no use for
 and why. `dotnet mutate list-mutators --language fsharp` prints them too.
 

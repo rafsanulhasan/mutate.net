@@ -42,6 +42,12 @@ dotnet mutate --project Calculator -t Calculator.UnitTests -t Calculator.Integra
 To mutate Java, C and C++ with the unit tests alone, add `--test-filter "Category!=integration"`; for PHP, `--test-filter Calculator.Tests.Unit` or
 `--test-filter Bank.Tests.Unit`.
 
+### Stores
+
+The Calculator also has its state in a store, to try the mutators for [Redux, Fluxor and other stores](../docs/stores.md) on: Fluxor in
+`csharp/Calculator.Store`, Elmish in `fsharp/Calculator.Store`, Redux Toolkit in `typescript-store`, Bubble Tea in `go-terminal`, and Yew and
+Yewdux in `rust-store`. Each uses the calculator of its language and has its own tests. They are not part of the benchmarks.
+
 ### Assembly
 
 The C versions have part of their code in assembly as well, for Linux on x64: the Calculator's arithmetic, statistics and number bases in
