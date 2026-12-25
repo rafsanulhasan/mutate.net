@@ -63,6 +63,13 @@ public sealed class Mutant
     public bool CoveredByReads { get; set; }
 
     /// <summary>
+    /// True when only a process that has not run the code yet shows the mutant, though its tests run the code every time: one that keeps a
+    /// static field from being filled when it is first needed. The tests that reach it are run in a fresh host.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool NeedsFreshHost { get; init; }
+
+    /// <summary>
     /// True for a static mutant: one whose code runs once per process, while the process starts or loads the code
     /// (C# static constructors, static initializers and module initializers; JavaScript top-level module code;
     /// Python import-time code; Go package-level variable initializers and <c>init</c> functions). Per-test coverage

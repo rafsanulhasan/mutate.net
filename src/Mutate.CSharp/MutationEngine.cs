@@ -195,12 +195,13 @@ public static class MutationEngine
         for (int i = 0; i < targets.Length; i++)
         {
             SyntaxTree tree = allTrees[targets[i]];
+            SemanticModel model = compilation.GetSemanticModel(tree);
             placed[i] = new(perTree[i].Count);
             for (int j = 0; j < perTree[i].Count; j++)
             {
                 GeneratedMutation mutation = perTree[i][j];
                 int id = options.FirstMutantId + mutants.Count;
-                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation);
+                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, LazyStaticState.IsKeptFromFilling(mutation.Mutated, model, cancellationToken));
                 mutants.Add(mutant);
                 if (mutation.Suppressed)
                 {
@@ -619,7 +620,7 @@ public static class MutationEngine
     private static bool IsMember(SyntaxNode node) =>
         node is MemberDeclarationSyntax and not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax;
 
-    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation) =>
+    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation, bool needsFreshHost) =>
         new()
         {
             Id = id,
@@ -631,6 +632,7 @@ public static class MutationEngine
             OriginalText = OriginalText(razor, mutation),
             ReplacementText = ReplacementText(mutation),
             RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
+            NeedsFreshHost = needsFreshHost,
         };
 
     /// <summary>Where the mutated code is written: in the tree, or in the <c>.razor</c> file the tree was generated from.</summary>

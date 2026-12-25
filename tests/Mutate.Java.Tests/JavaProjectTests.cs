@@ -8,7 +8,7 @@ public sealed class JavaProjectTests : IDisposable
 
     private string Pom(string folder, string content = "")
     {
-        string path = Path.Combine(_root, folder);
+        string path = Path.GetFullPath(folder, _root);
         Directory.CreateDirectory(path);
         File.WriteAllText(Path.Combine(path, "pom.xml"), $"<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><parent><artifactId>parent</artifactId></parent><artifactId>{Path.GetFileName(path)}</artifactId>{content}</project>");
         return path;

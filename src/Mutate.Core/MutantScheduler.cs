@@ -682,7 +682,9 @@ public static class MutantScheduler
             }
 
             if (options.Cache is { } cache && cache.TryReuse(mutant, tests, out MutantStatus status, out string? killingTest, out string? reason)
-                && (status != MutantStatus.HitLimit || HitLimit(0, options) > 0))
+                && (status != MutantStatus.HitLimit || HitLimit(0, options) > 0)
+                // Up to preview7 it was tested in a warm host, where it could survive by chance.
+                && !(status == MutantStatus.Survived && mutant.NeedsFreshHost))
             {
                 Settle(mutant, status, reason, killingTest);
                 mutant.Reused = true;
@@ -700,7 +702,7 @@ public static class MutantScheduler
             TestCoverage[] ordered = [.. tests.OrderBy(t => t.Duration).ThenBy(t => t.TestId, StringComparer.Ordinal)];
             int hitLimit = hitCounts is null ? 0 : HitLimit(hitCounts.GetValueOrDefault(mutant.Id), options);
             // Code reached at load time (static, or also by tests) only runs again with the mutant active in a new process.
-            bool freshHost = oncePerProcess || atLoad || tests.Any(t => !t.Repeatable);
+            bool freshHost = oncePerProcess || atLoad || mutant.NeedsFreshHost || tests.Any(t => !t.Repeatable);
             // A fresh process per request would cost a host start per stage: those run in one request.
             IReadOnlyList<int> stages = freshHost
                 ? [ordered.Length]

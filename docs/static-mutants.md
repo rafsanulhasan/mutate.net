@@ -29,6 +29,10 @@ The core marks a mutant static in two ways, so every language gets the same trea
    the test files or discovered the tests), and by no test. This is how JavaScript's top-level module code is found
    (`export const LIMIT = 2 * 50`), and it also catches Python import-time code and C# code that test discovery runs.
 
+**Fields filled on first use** (C#): `s_table ??= Load();` or `if (s_table == null) { s_table = Load(); }` is not static, but a mutant that keeps
+the field empty only shows in a process that has not filled it yet. Such a mutant runs the tests that reach it in a fresh process. It is not
+marked static, and `--ignore-static` does not leave it out.
+
 A mutant reached both at load time and by tests (a "hybrid": a function called at the top level and by a test) is
 not static, but still runs every test in a fresh process, since its load-time effect only shows there.
 
