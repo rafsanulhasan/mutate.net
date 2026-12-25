@@ -15,29 +15,31 @@ internal sealed record Checkout(string Commit, string Version);
 /// <param name="protocols">The protocols git may use, separated by colons.</param>
 internal sealed class GitClient(IReadOnlyList<GitCredential> credentials, string command = "git", string protocols = "https:http:ssh")
 {
-    private static readonly TimeSpan s_lookLimit = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan s_fetchLimit = TimeSpan.FromMinutes(15);
+
+    /// <summary>How long a command may take that only looks.</summary>
+    internal TimeSpan LookLimit { get; init; } = TimeSpan.FromMinutes(1);
 
     /// <summary>Brings <paramref name="folder"/> to the newest commit of a branch or tag, or of the default branch when it is empty.</summary>
     public async Task<Checkout> UpdateAsync(string address, string branch, string folder, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(folder);
         string[] wanted = branch.Length == 0 ? ["HEAD"] : [$"refs/heads/{branch}", $"refs/tags/{branch}"];
-        string listed = await GitAsync(folder, s_lookLimit, cancellationToken, ["ls-remote", "--symref", "--", address, .. wanted]).ConfigureAwait(false);
+        string listed = await GitAsync(folder, LookLimit, cancellationToken, ["ls-remote", "--symref", "--", address, .. wanted]).ConfigureAwait(false);
         (string commit, string reference, string version) = Newest(listed, branch)
             ?? throw new ProjectException(branch.Length == 0 ? "The repository has no commits." : $"The repository has no branch or tag '{branch}'.");
 
         // A copy has the hash of its repository, SHA-1 or SHA-256, for good. A repository moved to the other needs a new one.
         string format = commit.Length == 64 ? "sha256" : "sha1";
         string own = Path.Combine(folder, ".git");
-        if (Directory.Exists(own) && (await RunAsync(folder, s_lookLimit, cancellationToken, "rev-parse", "--show-object-format").ConfigureAwait(false)).Output.Trim() != format)
+        if (Directory.Exists(own) && (await RunAsync(folder, LookLimit, cancellationToken, "rev-parse", "--show-object-format").ConfigureAwait(false)).Output.Trim() != format)
         {
             ProjectWorker.DeleteFolder(own);
         }
 
         if (!Directory.Exists(own))
         {
-            await GitAsync(folder, s_lookLimit, cancellationToken, "init", "--quiet", "--template=", "--object-format=" + format).ConfigureAwait(false);
+            await GitAsync(folder, LookLimit, cancellationToken, "init", "--quiet", "--template=", "--object-format=" + format).ConfigureAwait(false);
         }
         else if (await HeadAsync(folder, cancellationToken).ConfigureAwait(false) == commit)
         {
@@ -74,7 +76,7 @@ internal sealed class GitClient(IReadOnlyList<GitCredential> credentials, string
 
     private async Task<string?> HeadAsync(string folder, CancellationToken cancellationToken)
     {
-        ProcessResult result = await RunAsync(folder, s_lookLimit, cancellationToken, "rev-parse", "--verify", "--quiet", "HEAD").ConfigureAwait(false);
+        ProcessResult result = await RunAsync(folder, LookLimit, cancellationToken, "rev-parse", "--verify", "--quiet", "HEAD").ConfigureAwait(false);
         return result.ExitCode == 0 ? result.Output.Trim() : null;
     }
 

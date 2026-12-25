@@ -284,6 +284,9 @@ public sealed class ServiceCommandTests : IDisposable
         Assert.Equal(edited, File.ReadAllText(paths.SettingsFile));
         Assert.Equal("http://b", ServiceSettings.ReadUrls(paths));
 
+        File.WriteAllText(paths.SettingsFile, "{}");
+        Assert.Null(ServiceSettings.ReadUrls(paths));
+
         File.WriteAllText(paths.SettingsFile, "[]");
         Assert.Equal($"{paths.SettingsFile} is not a JSON object.", Assert.Throws<System.Text.Json.JsonException>(() => ServiceSettings.ReadUrls(paths)).Message);
     }

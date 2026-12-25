@@ -3,10 +3,13 @@ using MutateNet.Core;
 
 namespace MutateNet.CSharp.Tests;
 
-/// <summary>The property.* mutators, which FsCheck and CsCheck tests turn on.</summary>
-public sealed class PropertyMutatorTests
+/// <summary>
+/// The mutated source. Every test mutates it again: a result that tests share is made once per process, and then each mutant of
+/// the code that makes it needs a new process and every test (see docs/static-mutants.md).
+/// </summary>
+public abstract class PropertySample
 {
-    private const string Source = """
+    private protected const string Source = """
         using System;
         using System.Collections.Concurrent;
         using System.Collections.Generic;
@@ -145,17 +148,21 @@ public sealed class PropertyMutatorTests
 
     private static readonly MutationFilter s_property = MutationFilter.All with { Profile = MutatorProfile.Default, IncludeMutators = ["property.*"] };
 
-    private static readonly Lazy<CSharpMutationResult> s_result = new(() => TestCompiler.Mutate(Source, s_property));
+    private protected CSharpMutationResult Result => field ??= TestCompiler.Mutate(Source, s_property);
 
-    private static Mutant[] Of(string id, string? original = null) =>
-        [.. s_result.Value.Mutants.Where(m => m.MutatorId == "property." + id && (original is null || m.OriginalText.Contains(original, StringComparison.Ordinal)))];
+    private protected Mutant[] Of(string id, string? original = null) =>
+        [.. Result.Mutants.Where(m => m.MutatorId == "property." + id && (original is null || m.OriginalText.Contains(original, StringComparison.Ordinal)))];
 
-    private static object? Call(Mutant? mutant, string method, params object?[] args)
+    private protected object? Call(Mutant? mutant, string method, params object?[] args)
     {
-        using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
+        using MutatedAssembly assembly = TestCompiler.Load(Result);
         return assembly.Call(mutant?.Id ?? 0, "Sample.P", method, args);
     }
+}
 
+/// <summary>The property.* mutators, which FsCheck and CsCheck tests turn on.</summary>
+public sealed class PropertyMutatorTests : PropertySample
+{
     [Fact]
     public void They_are_off_until_included_whatever_the_profile_or_level()
     {
@@ -169,7 +176,7 @@ public sealed class PropertyMutatorTests
     public void An_assembly_without_them_does_not_get_their_runtime()
     {
         using MutatedAssembly without = TestCompiler.Load(TestCompiler.Mutate(Source));
-        using MutatedAssembly with = TestCompiler.Load(s_result.Value);
+        using MutatedAssembly with = TestCompiler.Load(Result);
 
         Assert.Null(without.Assembly.GetType("MutateNet.Runtime.PropertyMutants"));
         Assert.NotNull(with.Assembly.GetType("MutateNet.Runtime.PropertyMutants"));
@@ -178,8 +185,8 @@ public sealed class PropertyMutatorTests
     [Fact]
     public void Every_mutator_finds_its_code_and_compiles_without_rollback()
     {
-        Assert.Empty(s_result.Value.UnresolvedErrors);
-        Assert.Equal(0, s_result.Value.RollbackRounds);
+        Assert.Empty(Result.UnresolvedErrors);
+        Assert.Equal(0, Result.RollbackRounds);
         Assert.Equal(
             [
                 "property.algebra.reverse-compare", "property.algebra.swap-arguments", "property.algebra.swap-operands",
@@ -191,7 +198,7 @@ public sealed class PropertyMutatorTests
                 "property.specification.wrong-state",
                 "property.stateful.keep-first-value", "property.stateful.other-end",
             ],
-            s_result.Value.Mutants.Select(m => m.MutatorId).Where(id => id.StartsWith("property.", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal));
+            Result.Mutants.Select(m => m.MutatorId).Where(id => id.StartsWith("property.", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -247,7 +254,7 @@ public sealed class PropertyMutatorTests
     [Fact]
     public void Equality_mutants_break_the_contract_of_Equals_and_GetHashCode()
     {
-        using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
+        using MutatedAssembly assembly = TestCompiler.Load(Result);
         Type pair = assembly.Assembly.GetType("Sample.Pair", throwOnError: true)!;
         object New(int a, int b) => Activator.CreateInstance(pair, a, b)!;
         bool Equal(object x, object y) => (bool)pair.GetMethod("Equals", [pair])!.Invoke(x, [y])!;
@@ -282,7 +289,7 @@ public sealed class PropertyMutatorTests
     public sealed class ThreadsMeet;
 
     [Collection(nameof(ThreadsMeet))]
-    public sealed class WithThreads
+    public sealed class WithThreads : PropertySample
     {
         [Fact]
         public void Parallel_mutants_fail_every_time_when_threads_meet()
@@ -305,7 +312,7 @@ public sealed class PropertyMutatorTests
         [Fact]
         public void Performance_mutant_takes_longer_and_returns_the_same()
         {
-            using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
+            using MutatedAssembly assembly = TestCompiler.Load(Result);
             Mutant slow = Of("performance.slow-down", "i < n").Single();
             // The fastest of a few calls: any one of them can be held up by whatever else the machine does.
             TimeSpan Fastest(int mutant) => Enumerable.Range(0, 5).Min(_ =>

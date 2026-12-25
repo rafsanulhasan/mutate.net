@@ -501,6 +501,127 @@ public sealed class AddedProjectTests : IDisposable
     }
 
     [Fact]
+    public async Task A_repository_without_a_current_branch_is_shown_by_its_commit()
+    {
+        string commit = new('a', 40), copy = Path.Combine(_folder, "copy");
+        Directory.CreateDirectory(Path.Combine(copy, ".git"));
+        using var git = new FakeCommand(
+            new FakeAnswer { WhenArgument = "ls-remote", Output = $"ref: refs/remotes/origin/main\tHEAD\n{commit}\tHEAD\n" },
+            new FakeAnswer { WhenArgument = "--show-object-format", Output = "sha1" },
+            new FakeAnswer { WhenArgument = "--verify", Output = commit + "\n" });
+
+        Assert.Equal(new Checkout(commit, commit), await new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", copy, Token));
+        Assert.Equal(3, git.Calls.Count);
+    }
+
+    [Fact]
+    public async Task A_copy_that_was_never_finished_is_filled()
+    {
+        Git(_folder, "init", "-q");
+        Git(_folder, "commit", "-q", "--allow-empty", "-m", "one");
+        string copy = Directory.CreateDirectory(Path.Combine(_folder, "copy")).FullName;
+        Git(copy, "init", "-q");
+
+        Checkout checkout = await new GitClient([], protocols: "file").UpdateAsync(new Uri(_folder).AbsoluteUri, "", copy, Token);
+
+        Assert.Equal(new Checkout(Git(_folder, "rev-parse", "HEAD"), "trunk"), checkout);
+        Assert.Equal(checkout.Commit, Git(copy, "rev-parse", "HEAD"));
+    }
+
+    [Theory]
+    [InlineData("fatal: Authentication failed for 'https://host/app'", true)]
+    [InlineData("fatal: could not read Username for 'https://host'", true)]
+    [InlineData("fatal: the remote end hung up", false)]
+    public async Task What_git_says_is_passed_on(string says, bool signIn)
+    {
+        using var git = new FakeCommand(new FakeAnswer { Error = says + "\n", ExitCode = 128 });
+
+        ProjectException failed = await Assert.ThrowsAsync<ProjectException>(() => new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", _folder, Token));
+
+        Assert.StartsWith($"git ls-remote failed: {says}", failed.Message, StringComparison.Ordinal);
+        Assert.Equal(signIn, failed.Message.Contains("put a token in the dashboard's settings", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(1000, "")]
+    [InlineData(1001, "…")]
+    public async Task Only_the_beginning_of_a_long_message_of_git_is_shown(int length, string end)
+    {
+        using var git = new FakeCommand(new FakeAnswer { Error = new string('x', length), ExitCode = 1 });
+
+        ProjectException failed = await Assert.ThrowsAsync<ProjectException>(() => new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", _folder, Token));
+
+        Assert.Equal($"git ls-remote failed: {new string('x', 1000)}{end}", failed.Message);
+    }
+
+    [Fact]
+    public async Task Git_does_not_get_forever()
+    {
+        using var git = new FakeCommand(new FakeAnswer { DelayMilliseconds = 60_000 });
+        var client = new GitClient([], git.FilePath) { LookLimit = TimeSpan.FromMinutes(0.01) };
+
+        ProjectException failed = await Assert.ThrowsAsync<ProjectException>(() => client.UpdateAsync("https://host/app", "", _folder, Token));
+
+        Assert.Equal($"git ls-remote took longer than {0.01} minutes.", failed.Message);
+    }
+
+    [Theory]
+    [InlineData(20_000, "")]
+    [InlineData(20_001, "…")]
+    public async Task Only_the_end_of_a_long_output_of_a_run_is_kept(int length, string start)
+    {
+        using var mutate = new FakeCommand(new FakeAnswer { Output = new string('x', length - 1) + "!" });
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Runs:Command", $"\"{mutate.FilePath}\""), ("Dashboard:Runs:Enabled", "true"));
+        MutationRunner runner = dashboard.App.Services.GetRequiredService<MutationRunner>();
+
+        RunOutcome outcome = await runner.RunAsync(new ProjectSource("app", ProjectKind.Folder, _folder, "", "", "", DateTimeOffset.UtcNow), "main", _folder, Path.Combine(_folder, "out"), Token);
+
+        Assert.Equal(start + new string('x', 19_999) + "!", outcome.Log);
+    }
+
+    [Fact]
+    public async Task Without_a_command_in_the_settings_the_installed_program_is_looked_for()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+        string[][] commands = [.. dashboard.App.Services.GetRequiredService<MutationRunner>().Commands()];
+
+        Assert.All(commands, c => Assert.Single(c));
+        Assert.Equal(["dotnet-mutate", "mutate"], commands.Take(2).Select(c => c[0]));
+        Assert.EndsWith(Path.Combine(".dotnet", "tools", "dotnet-mutate"), commands[2][0], StringComparison.Ordinal);
+        Assert.Equal(3, commands.Length);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ref: refs/heads/a//b")]
+    public void A_version_must_be_a_name(string head)
+    {
+        Write(".git/HEAD", head);
+
+        Assert.Equal(ReportPath.IsValidName("a//b") && head.Length > 0 ? "a//b" : "local", FolderVersion.Of(_folder));
+    }
+
+    [Fact]
+    public async Task Copies_and_output_can_be_kept_elsewhere()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:Projects:Data", _folder));
+        Assert.Equal(_folder, dashboard.App.Services.GetRequiredService<DashboardOptions>().ProjectData);
+        await using TestDashboard beside = await TestDashboard.StartAsync();
+        Assert.Equal(Path.Combine(Path.GetDirectoryName(beside.Database)!, "projects"), beside.App.Services.GetRequiredService<DashboardOptions>().ProjectData);
+
+        Assert.Equal(400, (await dashboard.ActAsync(HttpMethod.Post, "/api/sources", "null")).Status);
+    }
+
+    [Fact]
+    public void The_place_of_a_project_on_another_machine_is_found_by_its_end()
+    {
+        Write("src/App/App.csproj", "");
+
+        Assert.Equal(Path.Combine(_folder, "src", "App"), ReportImporter.ProjectFolder(_folder, "/home//ci/src/App/App.csproj"));
+        Assert.Null(ReportImporter.ProjectFolder(_folder, "/home/ci/Other.csproj/"));
+    }
+
+    [Fact]
     public void A_folder_that_is_not_there_need_not_be_deleted()
     {
         string gone = Path.Combine(_folder, "gone");

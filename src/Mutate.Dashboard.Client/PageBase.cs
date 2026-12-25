@@ -142,8 +142,9 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
         try
         {
             using var timer = new PeriodicTimer(s_poll);
-            while (await timer.WaitForNextTickAsync(_closed.Token))
+            while (true)
             {
+                await timer.WaitForNextTickAsync(_closed.Token);
                 if (Busy)
                 {
                     try

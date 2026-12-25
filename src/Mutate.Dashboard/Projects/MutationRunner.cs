@@ -66,7 +66,8 @@ internal sealed class MutationRunner(DashboardOptions options, ApiKeyValidator k
         throw new ProjectException("The dashboard's machine has no mutate.net on the PATH. Install it there for the account the dashboard runs as, or name the program in the setting Runs:Command.");
     }
 
-    private IEnumerable<string[]> Commands() => options.RunCommand.Length > 0
+    // The program of the settings, or the names and the place that the installers give it.
+    internal IEnumerable<string[]> Commands() => options.RunCommand.Length > 0
         ? [[.. CommandArguments.Split(options.RunCommand) ?? [options.RunCommand]]]
         :
         [

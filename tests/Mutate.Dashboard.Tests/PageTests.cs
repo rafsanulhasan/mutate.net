@@ -344,6 +344,55 @@ public sealed class PageTests : BunitContext
         Assert.Empty(page.FindAll("#folder"));
     }
 
+    [Fact]
+    public void An_added_project_shows_its_branch_and_folder_and_that_it_was_not_checked_yet()
+    {
+        _data.Project = new ProjectData(s_info, [], null, [], Added() with { Branch = "release/1", Directory = "src/App", Reports = 1, Commit = null }, []);
+        string text = At<ProjectPage>("projects/app").Find("dl").TextContent;
+        Assert.Contains("https://github.com/acme/app · release/1 · src/App", text, StringComparison.Ordinal);
+        Assert.Contains("2026-12-24 05:06 UTC, 1 report there", text, StringComparison.Ordinal);
+
+        _data.Project = _data.Project with { Added = Added() with { CheckedAt = null, Commit = "0123" } };
+        Assert.Contains("not yet", At<ProjectPage>("projects/app").Find("dl").TextContent, StringComparison.Ordinal);
+        _data.Project = _data.Project with { Added = Added() with { Commit = "0123" } };
+        Assert.Contains("UTC at 0123, 0 reports there", At<ProjectPage>("projects/app").Find("dl").TextContent, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_run_of_one_module_names_it_and_a_run_that_just_began_has_no_results()
+    {
+        LiveRunView view = Run() with { Phase = "", ToTest = 0, Done = 0, Counts = LiveCounts.None };
+        view = view with { Run = view.Run with { Module = "core" } };
+        _data.Home = new HomeData(s_info, [], [], [view]);
+        _data.Live = new LiveRunDetails(view, []);
+
+        Assert.Equal("app main (core)", At<HomePage>("").Find("a.live .title").TextContent);
+        IRenderedComponent<LiveRunPage> page = At<LiveRunPage>("live/1", p => p.Add(x => x.Id, "1"));
+        Assert.Equal("app main (core)", page.Find("h1").TextContent);
+        Assert.Equal("Running", page.Find(".live-line .muted").TextContent.Trim());
+        Assert.Equal("0", page.Find("[role=progressbar]").GetAttribute("aria-valuenow"));
+        Assert.Equal("No mutant tested yet.", page.Find(".empty").TextContent);
+        page.FindAll(".tabs button")[1].Click();
+        Assert.Equal("None so far.", page.Find(".empty").TextContent);
+    }
+
+    [Fact]
+    public async Task A_page_where_nothing_goes_on_does_not_ask_again()
+    {
+        IRenderedComponent<LiveRunsPage> page = At<LiveRunsPage>("live");
+        _data.Home = new HomeData(s_info, [], [], [Run()]);
+
+        await Task.Delay(TimeSpan.FromSeconds(2.5), Xunit.TestContext.Current.CancellationToken);
+
+        Assert.Empty(page.FindAll("a.live"));
+    }
+
+    [Theory]
+    [InlineData("reports/app/main?module=a", "reports/", "app/main")]
+    [InlineData("Reports/app#top", "reports/", "app")]
+    [InlineData("projects/app", "reports/", "")]
+    public void The_rest_of_an_address_is_what_comes_after_the_page(string address, string page, string rest) => Assert.Equal(rest, Links.Rest(address, page));
+
     [Theory]
     [InlineData(LiveState.Waiting, null, "Lost the connection, waiting for it to come back")]
     [InlineData(LiveState.Lost, null, "Stopped without a word")]
