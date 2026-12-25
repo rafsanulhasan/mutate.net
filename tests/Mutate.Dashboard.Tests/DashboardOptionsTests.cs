@@ -18,6 +18,12 @@ public sealed class DashboardOptionsTests
             Assert.Empty(options.ProjectApiKeys);
             Assert.Equal((80, 60), (options.HighThreshold, options.LowThreshold));
             Assert.Equal(52_428_800, options.MaxReportBytes);
+            Assert.Multiple(
+                () => options.AdminKeys.ShouldBeEmpty(),
+                () => options.ReadKeys.ShouldBeEmpty(),
+                () => options.ProjectFolders.ShouldBeEmpty(),
+                () => options.GitCredentials.ShouldBeEmpty(),
+                () => (options.ProjectData, options.RunCommand, options.RunTimeout, options.CheckInterval).ShouldBe(("", "", TimeSpan.FromHours(2), TimeSpan.FromMinutes(15))));
         }
     }
 
@@ -30,6 +36,13 @@ public sealed class DashboardOptionsTests
         Assert.Equal((90.5, 50), (options.HighThreshold, options.LowThreshold));
         Assert.Equal(1000, options.MaxReportBytes);
     }
+
+    [Theory]
+    [InlineData("30", 30)]
+    [InlineData("50000", 43_200)]
+    [InlineData("0", 120)]
+    public void A_run_has_a_limit(string minutes, int expected) =>
+        Read(("Runs:TimeoutMinutes", minutes)).RunTimeout.ShouldBe(TimeSpan.FromMinutes(expected));
 
     [Fact]
     public void Keys_are_a_list_or_one_value_with_commas_and_blank_ones_do_not_count()

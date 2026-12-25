@@ -65,11 +65,15 @@ public sealed class ServiceCommandTests : IDisposable
     {
         var manager = new FakeManager(_root);
         string file = Path.Combine(_root, "new", "first-install.txt");
+        // Of an earlier try: anyone could read that one.
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, "old");
 
         (int exitCode, string output, _) = Run(manager, "install", "--key-file", file);
 
         Assert.Equal(0, exitCode);
         string key = File.ReadAllLines(file)[^1];
+        File.ReadAllLines(file).ShouldBe(["Upload key of the mutate.net dashboard (MUTATE_DASHBOARD_API_KEY for uploads). Store it somewhere safe and delete this file.", key]);
         Assert.Equal(ApiKeyValidator.HashForConfig(key), (string?)Settings(manager)["Dashboard"]!["ApiKeys"]![0]);
         Assert.DoesNotContain(key, output, StringComparison.Ordinal);
         Assert.Contains($"Upload key: in {file}.", output, StringComparison.Ordinal);
@@ -413,6 +417,22 @@ public sealed class ServiceCommandTests : IDisposable
         Directory.CreateDirectory(Path.Combine(_root, "run", "systemd", "system"));
 
         Assert.Equal(Path.Combine(folders.Settings, "mutate-dashboard"), Assert.IsType<SystemdServiceManager>(Manager(windows: false, macOS: false)).Paths.SettingsDirectory);
+    }
+
+    [Theory]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, true)]
+    public void Only_the_service_of_the_machine_needs_an_administrator(bool user, bool administrator, bool mayChange)
+    {
+        var folders = new UserFolders(Path.Combine(_root, "me"), Path.Combine(_root, "me", "settings"), Path.Combine(_root, "me", "data"));
+
+        (IServiceManager? manager, bool may) = ServiceCommand.For(user, administrator, windows: false, macOS: true, folders, _root);
+
+        Assert.Multiple(
+            () => may.ShouldBe(mayChange),
+            () => manager!.Paths.SettingsDirectory.StartsWith(folders.Home, StringComparison.Ordinal).ShouldBe(user));
     }
 
     [Fact]

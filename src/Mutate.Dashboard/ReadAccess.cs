@@ -68,7 +68,12 @@ internal static class ReadAccessSetup
     }
 
     // Of a request or, on a hub, of the connection that calls a method.
-    private static HttpContext? Request(object? resource) => resource as HttpContext ?? (resource as HubInvocationContext)?.Context.GetHttpContext();
+    private static HttpContext? Request(object? resource) => resource switch
+    {
+        HttpContext request => request,
+        HubInvocationContext call => call.Context.GetHttpContext(),
+        _ => null,
+    };
 
     /// <summary>The sign-in page and what its form and the sign-out button send. Plain HTML that needs no script.</summary>
     public static void MapSignIn(this WebApplication app)

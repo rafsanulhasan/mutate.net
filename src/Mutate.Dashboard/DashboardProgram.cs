@@ -30,19 +30,15 @@ internal sealed class DashboardProgram(TextWriter output, TextWriter error, bool
 
             // 'mutate-dashboard service install' and friends: run it in the background, started with the machine.
             case ["service", .. var serviceArgs]:
-                bool user = serviceArgs.Contains(ServiceCommand.UserOption);
-                return ServiceCommand.Run([.. serviceArgs.Where(a => a != ServiceCommand.UserOption)],
-                    user ? ServiceCommand.UserManagerOf(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserFolders.Current)
-                        : ServiceCommand.ManagerOf(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()),
-                    user || Environment.IsPrivilegedProcess, ServiceCommand.ProgramPath(Environment.ProcessPath), output, error);
+                (IServiceManager? manager, bool mayChange) = ServiceCommand.For(serviceArgs.Contains(ServiceCommand.UserOption), Environment.IsPrivilegedProcess, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserFolders.Current);
+                return ServiceCommand.Run([.. serviceArgs.Where(a => a != ServiceCommand.UserOption)], manager, mayChange, ServiceCommand.ProgramPath(Environment.ProcessPath), output, error);
         }
 
         using TextWriter? log = OpenLog(args);
         if (log is not null)
         {
             // The console's logger writes there too.
-            Console.SetOut(log);
-            Console.SetError(log);
+            Array.ForEach<Action<TextWriter>>([Console.SetOut, Console.SetError], set => set(log));
         }
 
         try

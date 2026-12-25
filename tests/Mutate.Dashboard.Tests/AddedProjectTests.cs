@@ -161,6 +161,8 @@ public sealed class AddedProjectTests : IDisposable
         (added.Error, added.Reports, added.Commit).ShouldBe((null, 1, Git(_folder, "rev-parse", "HEAD")));
         (await dashboard.GetAsync("/api/reports/app/trunk")).Text.ShouldContain("class One;", Case.Sensitive);
 
+        string leftOver = Path.Combine(Directory.GetDirectories(Path.Combine(Path.GetDirectoryName(dashboard.Database)!, "projects")).ShouldHaveSingleItem(), "repository", "left.txt");
+        await File.WriteAllTextAsync(leftOver, "", Token);
         Write("Calc.cs", "class Two;");
         WriteReport("mutate-report.json", TestDashboard.Report(1, 0, "Calc.csproj"), DateTimeOffset.UtcNow.AddSeconds(1));
         Git(_folder, "commit", "-q", "-a", "-m", "two");
@@ -168,6 +170,7 @@ public sealed class AddedProjectTests : IDisposable
         added = await dashboard.SettledAsync("app");
 
         added.Commit.ShouldBe(Git(_folder, "rev-parse", "HEAD"));
+        File.Exists(leftOver).ShouldBeFalse();
         (await dashboard.GetAsync("/api/reports/app/trunk")).Text.ShouldContain("class Two;", Case.Sensitive);
 
         // Removed with its copy, but not its reports.
@@ -203,7 +206,75 @@ public sealed class AddedProjectTests : IDisposable
         Assert.Equal("2", variables["GIT_CONFIG_COUNT"]);
         Assert.Equal("http.https://git.acme.example/.extraHeader", variables["GIT_CONFIG_KEY_1"]);
         Assert.Equal("Authorization: Basic bWU6c2VjcmV0", variables["GIT_CONFIG_VALUE_1"]);
-        Assert.Equal("0", variables["GIT_TERMINAL_PROMPT"]);
+    }
+
+    [Fact]
+    public void Git_asks_nobody_and_is_not_confused_by_the_variables_of_the_dashboard()
+    {
+        const string Ssh = "GIT_SSH_COMMAND";
+        string? before = Environment.GetEnvironmentVariable(Ssh);
+        try
+        {
+            Environment.SetEnvironmentVariable(Ssh, null);
+            Dictionary<string, string?> plain = new GitClient([]).Variables();
+            Environment.SetEnvironmentVariable(Ssh, "ssh -i key");
+            Dictionary<string, string?> own = new GitClient([]).Variables();
+
+            Assert.Multiple(
+                () => plain.OrderBy(v => v.Key, StringComparer.Ordinal).Select(v => $"{v.Key}={v.Value ?? "(none)"}").ShouldBe([
+                    "GCM_INTERACTIVE=never", "GIT_ALLOW_PROTOCOL=https:http:ssh", "GIT_ASKPASS=(none)", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=core.longpaths", "GIT_CONFIG_VALUE_0=true",
+                    "GIT_DIR=(none)", "GIT_INDEX_FILE=(none)", "GIT_LFS_SKIP_SMUDGE=1", "GIT_SSH_COMMAND=ssh -o BatchMode=yes", "GIT_TERMINAL_PROMPT=0", "GIT_WORK_TREE=(none)", "SSH_ASKPASS=(none)"]),
+                () => own.ShouldNotContainKey(Ssh));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(Ssh, before);
+        }
+    }
+
+    [Theory]
+    [InlineData("", "HEAD")]
+    [InlineData("v1", "refs/heads/v1 refs/tags/v1")]
+    public async Task Git_is_asked_for_what_was_chosen(string branch, string asked)
+    {
+        using var git = new FakeCommand(new FakeAnswer());
+
+        ProjectException none = await Should.ThrowAsync<ProjectException>(() => new GitClient([], git.FilePath).UpdateAsync("https://host/app", branch, _folder, Token));
+
+        Assert.Multiple(
+            () => none.Message.ShouldBe(branch.Length == 0 ? "The repository has no commits." : "The repository has no branch or tag 'v1'."),
+            () => string.Join(' ', git.Calls.ShouldHaveSingleItem().Arguments).ShouldBe("ls-remote --symref -- https://host/app " + asked));
+    }
+
+    [Theory]
+    [InlineData("", "main")]
+    [InlineData("v1", "v1")]
+    public async Task The_first_name_that_git_tells_counts(string branch, string version)
+    {
+        string commit = new('a', 40), copy = Path.Combine(_folder, "copy");
+        Directory.CreateDirectory(Path.Combine(copy, ".git"));
+        using var git = new FakeCommand(
+            new FakeAnswer { WhenArgument = "ls-remote", Output = $"ref: refs/heads/main\tHEAD\r\n{commit}\tHEAD\r\nref: refs/heads/other\tHEAD\r\n" },
+            new FakeAnswer { WhenArgument = "--show-object-format", Output = "sha1" },
+            new FakeAnswer { WhenArgument = "--verify", Output = commit });
+
+        (await new GitClient([], git.FilePath).UpdateAsync("https://host/app", branch, copy, Token)).ShouldBe(new Checkout(commit, version));
+    }
+
+    [Fact]
+    public async Task A_copy_whose_commit_git_does_not_know_is_fetched()
+    {
+        string commit = new('a', 40), copy = Path.Combine(_folder, "copy");
+        Directory.CreateDirectory(Path.Combine(copy, ".git"));
+        using var git = new FakeCommand(
+            new FakeAnswer { WhenArgument = "ls-remote", Output = $"{commit}\tHEAD\n" },
+            new FakeAnswer { WhenArgument = "--show-object-format", Output = "sha1" },
+            new FakeAnswer { WhenArgument = "--verify", Output = commit, ExitCode = 1 },
+            new FakeAnswer());
+
+        await new GitClient([], git.FilePath).UpdateAsync("https://host/app", "", copy, Token);
+
+        git.Calls.Select(c => c.Arguments[0]).ShouldBe(["ls-remote", "rev-parse", "rev-parse", "fetch", "checkout", "clean", "rev-parse"]);
     }
 
     [Fact]
@@ -652,6 +723,7 @@ public sealed class AddedProjectTests : IDisposable
         var keys = new ApiKeyValidator(new DashboardOptions());
         string key = keys.Lend("app");
 
+        key.ShouldMatch("^[0-9a-f]{48}$");
         Assert.True(keys.IsValid("app", key));
         Assert.False(keys.IsValid("other", key));
         Assert.False(keys.IsAdmin(key));

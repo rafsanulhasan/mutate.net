@@ -18,7 +18,7 @@ internal static class GitAddress
         {
             // user@host:path. One letter before the colon is a Windows drive.
             int colon = address.IndexOf(':', StringComparison.Ordinal);
-            string host = colon < 0 ? "" : address[..colon];
+            string host = colon == -1 ? "" : address[..colon];
             return host.Length > 1 && !host.Contains('/', StringComparison.Ordinal) && !host.Contains('\\', StringComparison.Ordinal) && !host.Contains("@-", StringComparison.Ordinal) && address.Length > colon + 1
                 ? null
                 : Help;

@@ -19,6 +19,7 @@ internal static partial class DashboardApp
     public const string SettingsOption = "--settings";
 
     private const int HistoryLimit = 200;
+    private const string PagesPath = "/" + HttpDashboardData.Root;
 
     /// <summary>The dashboard's version.</summary>
     public static string Version { get; } =
@@ -239,7 +240,7 @@ internal static partial class DashboardApp
         app.MapGet("/api/live/{id}", async (string id, ServerDashboardData data) =>
             await data.LiveRunAsync(id) is { } run ? Results.Json(run, PagesJsonContext.Default.LiveRunDetails) : Error(StatusCodes.Status404NotFound, $"No live run {id}."));
 
-        RouteGroupBuilder pages = app.MapGroup("/" + HttpDashboardData.Root);
+        RouteGroupBuilder pages = app.MapGroup(PagesPath);
         pages.MapGet("/home", async (ServerDashboardData data) => Results.Json(await data.HomeAsync(), PagesJsonContext.Default.HomeData));
         pages.MapGet("/project", async (string project, string? version, ServerDashboardData data) =>
             Results.Json(await data.ProjectAsync(project, version), PagesJsonContext.Default.ProjectData));
