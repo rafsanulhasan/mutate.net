@@ -131,7 +131,7 @@ public sealed class StrykerReport
     private static string Language(string path, string projectLanguage) => Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".cs" => "csharp",
-        ".razor" => "cshtml",
+        ".razor" or ".cshtml" => "cshtml",
         ".ts" or ".tsx" or ".mts" or ".cts" => "typescript",
         ".js" or ".jsx" or ".mjs" or ".cjs" => "javascript",
         ".rs" => "rust",

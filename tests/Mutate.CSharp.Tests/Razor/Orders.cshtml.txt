@@ -1,0 +1,66 @@
+@page "{id:int?}"
+@model OrdersModel
+@inject Microsoft.Extensions.Hosting.IHostEnvironment Env
+@{
+    ViewData["Title"] = "Orders";
+    int local = Model.Count + 5;
+}
+<h1 class="title" data-x='one'>Orders &amp; more</h1>
+
+<p title="@Model.Name" class="wide @(Model.Count > 3 ? "big" : "small") end" hidden="@(Model.Count == 0)">@Model.Count of @(Model.Count + 1): @Model.Name</p>
+@if (Model.Message is not null)
+{
+    <div class="alert" role="status">@Model.Message</div>
+}
+<form method="post" asp-page-handler="Save" asp-route-id="@Model.Count" asp-antiforgery="true">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <label asp-for="Name"></label>
+    <input asp-for="Name" class="form-control" disabled="@(Model.Count > 9)" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+    <select asp-for="Count" asp-items="Model.Kinds"><option value="">None</option></select>
+    <button type="submit" disabled>Save</button>
+</form>
+<ul>
+    @foreach (string item in Model.Items)
+    {
+        <partial name="_Row" model="item" />
+        <li><a asp-page="Orders" asp-route-id="@local" title="Go @item">@item <b>x</b></a></li>
+    }
+</ul>
+@await Html.PartialAsync("_Row", "z")
+@Html.Raw("<hr>")
+@Html.DisplayFor(m => m.Name)
+@Total(3)
+<badge level="local * 2" text="Hi @Model.Name" />
+<vc:cart size="4"></vc:cart>
+@await Component.InvokeAsync("Cart", new { size = 5 })
+<environment include="Development"><i>dev</i></environment>
+<img src="~/a.png" asp-append-version="true" alt="logo" />
+@{ await Html.RenderPartialAsync("_Row", "q"); }
+@* mutate-disable-next-line *@
+<small>@Env.EnvironmentName</small>
+@section Scripts {
+    <script src="~/x.js"></script>
+    <script>var n = @Model.Count;</script>
+}
+<!-- <b>old</b> -->
+<style>.a { color: red }</style>
+<p data-id="@Model.Count" id=plain>me@@example.com</p>
+<p lang=@Model.Name class="@if (Model.Count > 1) { <text>many</text> }">é</p>
+@switch (Model.Count)
+{
+    case 1:
+        <i>One</i>
+        break;
+    default:
+        <i>@Model.Count.ToString("N")</i>
+        break;
+}
+@* <vc:cart size="1"></vc:cart> *@
+<note level="7" text="@Model.Name"></note>
+@if (Model.Items is [var first, ..]) { <u title="@(int.TryParse(first, out int parsed) ? "a" : "b")">@parsed</u> }
+@functions {
+    private string Total(int n) => n > 1 ? "many" : "one";
+    private void Row(string s) { <em>@s</em> }
+}
+@{ Row("e"); }

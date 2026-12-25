@@ -20,8 +20,9 @@ namespace MutateNet.CSharp;
 /// <param name="Description">Human-readable description.</param>
 /// <param name="Suppressed">True when an inline comment disables this mutator here.</param>
 /// <param name="Shape">How the mutant is placed: by switching the site, or by changing its value in place.</param>
-/// <param name="RazorSpan">Where the mutated code is in the <c>.razor</c> file, for a tree Razor generated.</param>
+/// <param name="RazorSpan">Where the mutated code is in the <c>.razor</c> or <c>.cshtml</c> file, for a tree Razor generated.</param>
 /// <param name="Shown">The replacement as reports show it; null shows the code.</param>
+/// <param name="AlsoRemoved">Other statements that do not run while the mutant is active; null for none.</param>
 internal sealed record GeneratedMutation(
     SyntaxNode Site,
     SyntaxNode SiteReplacement,
@@ -32,7 +33,8 @@ internal sealed record GeneratedMutation(
     bool Suppressed,
     MutationShape Shape = MutationShape.Replace,
     TextSpan? RazorSpan = null,
-    string? Shown = null);
+    string? Shown = null,
+    IReadOnlyList<SyntaxNode>? AlsoRemoved = null);
 
 /// <summary>A mutation an equivalent-mutant filter dropped, with the filter's id.</summary>
 internal sealed record FilteredMutation(GeneratedMutation Mutation, string FilterId);
@@ -79,7 +81,7 @@ internal static partial class MutantGenerator
                 markup.Clear();
                 if (razor is not null && mutator is IRazorMutator markupMutator)
                 {
-                    markupMutator.Mutate(node, razor, markup);
+                    markupMutator.Mutate(node, razor, model, markup, cancellationToken);
                     buffer.AddRange(markup.Select(m => m.Candidate));
                 }
                 else
@@ -120,6 +122,11 @@ internal static partial class MutantGenerator
                         }
                     }
 
+                    if (candidate.AlsoRemoved is { } others && others.Any(PlacementGuards.DeclaresVariables))
+                    {
+                        continue; // what follows may read the variable
+                    }
+
                     MutationShape shape = MutationShape.Replace;
                     if (placeability == Placeability.InPlaceOnly && (shape = InPlaceShape(candidate, model, cancellationToken)) == MutationShape.Replace)
                     {
@@ -128,7 +135,7 @@ internal static partial class MutantGenerator
 
                     if (TryCreate(candidate, mutator.RequiresTypeCheck && shape == MutationShape.Replace, model, cancellationToken) is { } created)
                     {
-                        GeneratedMutation generated = (shape == MutationShape.Replace ? created : created with { Shape = shape }) with { RazorSpan = razorSpan, Shown = candidate.Shown };
+                        GeneratedMutation generated = (shape == MutationShape.Replace ? created : created with { Shape = shape }) with { RazorSpan = razorSpan, Shown = candidate.Shown, AlsoRemoved = candidate.AlsoRemoved };
                         if (equivalent is not null
                             && EquivalentMutantFilters.Match(candidate, model, isFilterEnabled, cancellationToken) is { } filterId)
                         {
@@ -329,7 +336,7 @@ internal static partial class MutantGenerator
         return map;
     }
 
-    // The same in a .razor file: a C# comment in @code, or "@* mutate-disable-next-line ... *@" in markup.
+    // The same in a .razor or .cshtml file: a C# comment in @code, or "@* mutate-disable-next-line ... *@" in markup.
     [GeneratedRegex(@"^\s*(?://|@\*)\s*mutate-disable-next-line\b(?<ids>.*?)(?:--.*)?(?:\*@\s*)?$", RegexOptions.CultureInvariant)]
     private static partial Regex RazorSuppressionPattern();
 

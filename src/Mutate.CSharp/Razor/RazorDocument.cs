@@ -56,13 +56,15 @@ internal enum RenderCallKind
 internal readonly record struct RenderCall(RenderCallKind Kind, TextSpan Span);
 
 /// <summary>
-/// One <c>.razor</c> file behind a tree the Razor source generator produced. It tells the C# a person wrote (the
+/// One <c>.razor</c> or <c>.cshtml</c> file behind a tree the Razor source generator produced. It tells the C# a person wrote (the
 /// generator copies it and maps it with <c>#line</c>) from generated plumbing, and finds where in the <c>.razor</c> file
 /// a node or a render tree call comes from. A position counts as mapped only when the <c>.razor</c> file really has the
 /// token's text there, so nothing is ever reported at a wrong place.
 /// </summary>
 internal sealed partial class RazorDocument
 {
+    private const string ViewOutput = "_cshtml.g.cs";
+
     private readonly SyntaxTree _tree;
     private readonly Dictionary<InvocationExpressionSyntax, RenderCall> _calls = [];
 
@@ -72,7 +74,14 @@ internal sealed partial class RazorDocument
         Path = path;
         Text = text;
         Source = text.ToString();
-        ReadRenderCalls(tree.GetRoot(cancellationToken), cancellationToken);
+        if (IsView(path))
+        {
+            ReadViews(tree.GetRoot(cancellationToken), cancellationToken);
+        }
+        else
+        {
+            ReadRenderCalls(tree.GetRoot(cancellationToken), cancellationToken);
+        }
     }
 
     /// <summary>The <c>.razor</c> file's path, as the generator recorded it.</summary>
@@ -83,13 +92,17 @@ internal sealed partial class RazorDocument
 
     private string Source { get; }
 
-    /// <summary>True for a path the Razor source generator gives a component's code (<c>Pages_Index_razor.g.cs</c>, <c>..._razor.decl.g.cs</c>).</summary>
+    /// <summary>
+    /// True for a path the Razor source generator gives the code of a component (<c>Pages_Index_razor.g.cs</c>,
+    /// <c>..._razor.decl.g.cs</c>) or of a page or view (<c>Index_cshtml.g.cs</c>).
+    /// </summary>
     public static bool IsRazorOutput(string path) =>
-        path.EndsWith("_razor.g.cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith("_razor.decl.g.cs", StringComparison.OrdinalIgnoreCase);
+        path.EndsWith("_razor.g.cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith("_razor.decl.g.cs", StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(ViewOutput, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The path of the <c>.razor</c> file <paramref name="tree"/> was generated from, or null when it is not a component's
-    /// code (or only repeats <c>_Imports.razor</c>).
+    /// The path of the <c>.razor</c> or <c>.cshtml</c> file <paramref name="tree"/> was generated from, or null when it is not
+    /// Razor's code (or only repeats <c>_Imports.razor</c> or <c>_ViewImports.cshtml</c>).
     /// </summary>
     public static string? SourcePath(SyntaxTree tree, CancellationToken cancellationToken)
     {
@@ -98,6 +111,7 @@ internal sealed partial class RazorDocument
             return null;
         }
 
+        string extension = tree.FilePath.EndsWith(ViewOutput, StringComparison.OrdinalIgnoreCase) ? ".cshtml" : ".razor";
         for (DirectiveTriviaSyntax? directive = tree.GetRoot(cancellationToken).GetFirstDirective(); directive is not null; directive = directive.GetNextDirective())
         {
             string? file = directive switch
@@ -107,7 +121,7 @@ internal sealed partial class RazorDocument
                 LineDirectiveTriviaSyntax line => line.File.ValueText,
                 _ => null,
             };
-            if (file is not null && file.EndsWith(".razor", StringComparison.OrdinalIgnoreCase) && !IsImports(file))
+            if (file is not null && file.EndsWith(extension, StringComparison.OrdinalIgnoreCase) && !IsImports(file))
             {
                 return file;
             }
@@ -161,7 +175,8 @@ internal sealed partial class RazorDocument
     }
 
     private static bool IsImports(string file) =>
-        file.Replace('\\', '/').EndsWith("/_Imports.razor", StringComparison.OrdinalIgnoreCase) || file.Equals("_Imports.razor", StringComparison.OrdinalIgnoreCase);
+        file[(file.LastIndexOfAny(['/', '\\']) + 1)..] is var name
+        && (name.Equals("_Imports.razor", StringComparison.OrdinalIgnoreCase) || name.Equals("_ViewImports.cshtml", StringComparison.OrdinalIgnoreCase));
 
     private TextSpan? Map(SyntaxToken token)
     {
@@ -368,7 +383,7 @@ internal sealed partial class RazorDocument
         return result;
     }
 
-    private TextSpan? FindAttribute(string name, int tag, SyntaxNode value)
+    private TextSpan? FindAttribute(string name, int tag, SyntaxNode? value)
     {
         // The name as written after whitespace in the opening tag: class=, @onclick=, @bind-value=, a bare @onclick:preventDefault.
         string bind = name == "@bind" ? @"(?:-[\w]+)?" : "";
