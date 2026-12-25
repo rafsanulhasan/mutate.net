@@ -92,6 +92,10 @@ public sealed class MutatorListTests
             checked.remove [checked, default] Checked.int x → int x (and the Checked operators)
             async.configure-await-capture [async, default] ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)
             async.configure-await-release [async, default] ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)
+            async.whenall-to-whenany [async, default] Task.WhenAll() → Task.WhenAny()
+            async.whenany-to-whenall [async, default] Task.WhenAny() → Task.WhenAll()
+            parallel.first-item-only [parallel, default] Parallel.ForEach and Parallel.ForEachAsync handle only the first item
+            parallel.ignore-failures [parallel, default] the exceptions of Parallel.ForEachAsync are lost
             linq.first-to-last [linq, default] List.head, First() → List.last, Last()
             linq.first-to-firstordefault [linq, default] List.head, First() → FirstOrDefault()
             linq.last-to-first [linq, default] List.last, Last() → List.head, First()
@@ -200,6 +204,13 @@ public sealed class MutatorListTests
             linq.intersectby-to-unionby [linq, default] IntersectBy() → UnionBy()
             linq.prepend-to-append [linq, default] Prepend() → Append()
             linq.append-to-prepend [linq, default] Append() → Prepend()
+            store.reducer.ignore-action [store, default] a reducer or an Elmish update returns the state it was given
+            store.reducer.drop-update [store, default] a reducer or an Elmish update keeps the old value of one field of the state
+            store.effect.ignore-action [store, default] an effect does nothing: it returns Task.CompletedTask
+            store.effect.drop-command [store, default] model, Cmd.ofMsg m → model, Cmd.none
+            store.dispatch.twice [store, strong] dispatch an action two times
+            store.middleware.allow-action [store, default] MayDispatchAction returns true
+            store.middleware.block-action [store, default] MayDispatchAction returns false
             constant.increment [constant, all] n → n + 1
             constant.negate [constant, all] n → -n
             switch.remove-arm [switch, strong] remove a match arm (not the _ arm)
@@ -213,6 +224,7 @@ public sealed class MutatorListTests
             culture.invariant-to-current [culture, strong] CultureInfo.InvariantCulture → CultureInfo.CurrentCulture
             culture.current-to-invariant [culture, strong] CultureInfo.CurrentCulture → CultureInfo.InvariantCulture
             culture.remove-provider [culture, strong] drop an IFormatProvider argument: x.ToString(c) → x.ToString()
+            parallel.one-at-a-time [parallel, strong] Parallel.ForEach and Parallel.ForEachAsync run one item at a time
             argument.remove-optional [argument, strong] drop an argument to an optional parameter: M(a, b) → M(a)
             return.default [return, strong] the returned value → the default of its type (0, false, None)
             return.empty-string [return, strong] a returned string → ""

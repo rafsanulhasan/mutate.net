@@ -90,15 +90,18 @@ string-method and collection-expression mutators. Note that Stryker.NET's own de
 | `culture.invariant-to-current`, `culture.current-to-invariant` | strong | `CultureInfo.InvariantCulture` ↔ `CultureInfo.CurrentCulture` (and `CurrentUICulture`), and the `NumberFormatInfo` and `DateTimeFormatInfo` `InvariantInfo` ↔ `CurrentInfo`. |
 | `culture.remove-provider` | strong | Drops an `IFormatProvider` argument when an overload without it exists: `x.ToString("N2", c)` → `x.ToString("N2")`, `int.Parse(s, c)` → `int.Parse(s)`. |
 | `argument.remove-optional` | strong | Drops an argument that binds to an optional parameter (the last positional one, or any named one), so the default applies. Only when the call still binds to the same method, never when the argument already equals the default, and never for caller-info or format-provider parameters. |
+| `parallel.one-at-a-time` | strong | `Parallel.ForEach` and `Parallel.ForEachAsync` run with `MaxDegreeOfParallelism = 1`. See [parallel-tasks.md](parallel-tasks.md). |
 | `return.default` | strong | The returned value → `default(T)` (0, `false`, `null`) for value types, nullable types and type parameters. |
 | `return.empty-string` | strong | A returned string → `""`. |
 | `return.empty-collection` | strong | A returned array, `IEnumerable<T>`, `IReadOnlyList<T>`, `IReadOnlyCollection<T>`, `ICollection<T>` or `IList<T>` → `Array.Empty<T>()`; a returned `List<T>`, `HashSet<T>`, `Dictionary<K, V>` (and other concrete `System.Collections.*` collections) → `new T()`. |
 | `exception.to-base` | strong | `throw new ArgumentException(m)` → `throw new Exception(m)` (a leading string argument is kept as the message), in throw statements and throw expressions. Removing a throw is the default `statement.remove-throw`. |
 | `arch.skip-layer`, `arch.peer-dependency`, `arch.dependent-dependency`, `arch.package-dependency`, `arch.drop-interface-prefix`, `arch.make-mutable`, `arch.remove-attribute` | strong | Break a design rule, for architecture tests only (six more `arch.*` run by default). See [architecture-tests.md](architecture-tests.md). |
 | `blazor.remove-markup`, `blazor.remove-static-attribute`, `blazor.remove-key`, `blazor.remove-render-mode` | strong | Removes static text or elements, a plain HTML attribute, `@key` or `@rendermode` from a `.razor` file. See [blazor.md](blazor.md). |
+| `razorpages.remove-text`, `razorpages.remove-static-attribute`, `razorpages.skip-encoding` | strong | Removes static text or a plain HTML attribute from a `.cshtml` file, or writes a value without encoding it. See [razor-pages.md](razor-pages.md). |
+| `store.dispatch.twice` | strong | Sends a Fluxor action two times. See [stores.md](stores.md). |
 
 F# has these mutators too, in its own syntax (`<>` for `!=`, a `match` arm, `{ x with A = 1 }`, `raise (XException m)`
-and `invalidArg`). It lacks the `arch.*`, `blazor.*` and `playwright.*` ones, `switch.remove-section` (F# has one `match`), and
+and `invalidArg`). It lacks the `arch.*`, `blazor.*`, `razorpages.*` and `playwright.*` ones, `switch.remove-section` (F# has one `match`), and
 `constant.zero-to-one` and `constant.to-zero`, which it has as `number.zero-to-one` and `number.to-zero` in the default
 profile.
 [mutators.md](mutators.md) lists both languages' mutators in full.

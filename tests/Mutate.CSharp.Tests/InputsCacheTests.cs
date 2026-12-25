@@ -85,7 +85,7 @@ public sealed class InputsCacheTests : IDisposable
         }
 
         string props = Write("Directory.Build.props", "<Props />");
-        string start = $"1\n{typeof(InputsCache).Assembly.ManifestModule.ModuleVersionId}\n";
+        string start = $"{CompilationInputs.FormatVersion}\n{typeof(InputsCache).Assembly.ManifestModule.ModuleVersionId}\n";
 
         Assert.Equal(
             Hash($"{start}A=1\nb=2\n{_project}\n<Project />{props}\n<Props />no-assets\n"),
@@ -229,6 +229,13 @@ public sealed class InputsCacheTests : IDisposable
             }
 
             [Generator]
+            public sealed class Foldered : IIncrementalGenerator
+            {
+                public void Initialize(IncrementalGeneratorInitializationContext context) =>
+                    context.RegisterSourceOutput(context.CompilationProvider, (output, _) => output.AddSource("Pages/Shared/Foldered.g.cs", "public static class Foldered;"));
+            }
+
+            [Generator]
             public sealed class Silent : IIncrementalGenerator
             {
                 public void Initialize(IncrementalGeneratorInitializationContext context) => context.RegisterSourceOutput(context.CompilationProvider, (output, _) => { });
@@ -329,7 +336,7 @@ public sealed class InputsCacheTests : IDisposable
         CSharpCompilation rebuilt = InputsCache.Rebuild(inputs, token);
 
         Assert.Equal(("f", "s", "App", "App.Assembly", Path.Combine(_root, "App.Assembly.dll")), (inputs.Fingerprint, inputs.SourceSetHash, inputs.ProjectName, inputs.AssemblyName, inputs.OutputPath));
-        Assert.Equal(["Gen.Describe"], inputs.GeneratorTypes);
+        Assert.Equal(["Gen.Describe", "Gen.Foldered"], inputs.GeneratorTypes.Order(StringComparer.Ordinal)); // Foldered's file has folders in its name, as Razor's have
         Assert.Equal([Path.Combine(_root, "Gen.dll")], inputs.GeneratorAssemblies);
         Assert.Equal("App.Assembly", rebuilt.AssemblyName);
         // Whatever the workspace set on its own (the strong name provider and such) is not part of the inputs.
@@ -354,8 +361,8 @@ public sealed class InputsCacheTests : IDisposable
             rebuilt.References.OfType<PortableExecutableReference>().Select(r => Path.GetFileName(r.FilePath)).Order(StringComparer.Ordinal));
         Assert.Equal(Errors(loaded), Errors(rebuilt)); // only what the mix of signing options above causes
 
-        // The generator that produced code runs again, with the additional file and its options.
-        Assert.Equal(loaded.SyntaxTrees.Select(t => t.ToString()), rebuilt.SyntaxTrees.Select(t => t.ToString()));
+        // The generators that produced code run again, with the additional file and its options.
+        Assert.Equal(loaded.SyntaxTrees.Select(t => t.ToString()).Order(StringComparer.Ordinal), rebuilt.SyntaxTrees.Select(t => t.ToString()).Order(StringComparer.Ordinal));
         var values = (string)((IFieldSymbol)rebuilt.GetTypeByMetadataName("Described")!.GetMembers("Values").Single()).ConstantValue!;
         Assert.StartsWith("data/round/body/", values, StringComparison.Ordinal);
         Assert.Contains("build_property.shape", values, StringComparison.Ordinal);
@@ -380,7 +387,7 @@ public sealed class InputsCacheTests : IDisposable
         Assert.Empty(loaded.Warnings);
         Assert.Equal(("App", _project, "App.Assembly", Path.Combine(_root, "App.Assembly.dll")), (loaded.Name, loaded.ProjectPath, loaded.AssemblyName, loaded.OutputPath));
         Assert.Empty(loaded.Warnings);
-        Assert.Equal("Described.g.cs", Path.GetFileName(Assert.Single(loaded.GeneratorOutput)));
-        Assert.Contains(loaded.Compilation.SyntaxTrees, t => t.FilePath == loaded.GeneratorOutput.Single());
+        Assert.Equal(["Described.g.cs", "Foldered.g.cs"], loaded.GeneratorOutput.Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.All(loaded.GeneratorOutput, f => Assert.Contains(loaded.Compilation.SyntaxTrees, t => t.FilePath == f));
     }
 }

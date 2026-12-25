@@ -41,7 +41,8 @@ dotnet mutate                                   # test project folder: mutates t
 dotnet mutate --project src/MyLib/MyLib.csproj  # or name the project; its test projects are found
 dotnet mutate --since main                      # only mutants in files changed since main
 dotnet mutate --incremental                     # reuse verdicts from mutate-incremental.json (commit or CI-cache it)
-dotnet mutate --solution app.slnx               # every C# project of a solution, one report
+dotnet mutate --solution app.slnx               # every C# and F# project of a solution, one report
+dotnet mutate --project src/A --project src/B   # several projects (globs too); also -t for several test projects
 dotnet mutate --test-filter "Category!=Slow"    # run only some tests (dotnet test --filter syntax)
 dotnet mutate --break-at 70                     # exit with code 3 when the score is below 70
 dotnet mutate --project web/package.json        # JavaScript/TypeScript, any StrykerJS test runner
@@ -52,7 +53,7 @@ dotnet mutate --project pom.xml                 # experimental: Java; also CMake
 It writes `.mutate/mutate-report.html` (and JSON, optionally Markdown, PDF and more) and prints the score, the survivors and
 where the time went. Every report shows each outcome as a count and a percentage of all mutants, and the score
 against the thresholds: `--threshold-high` (default 80), `--threshold-low` (default 60) and `--break-at` (`-b`; a
-lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "break": 50 }` in `mutate.json`. Settings can live in a `mutate.json` (`dotnet mutate init` writes one); the command line wins.
+lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "break": 50 }` in `mutate.json`. Settings can live in a `mutate.json` (`dotnet mutate init` writes one), with a part or a file such as `mutate.csharp.json` for each language, in JSON or TOON; the command line wins. See [settings files](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/configuration.md).
 
 ```json
 {
@@ -97,8 +98,10 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
 - **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
   limits a run to what a branch changed; `--incremental` keeps the verdicts in a portable
   `mutate-incremental.json` that CI and fresh clones reuse (`--force` retests everything).
-- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every C# project of a solution with
+- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every C# and F# project of a solution with
   one build and one shared pool of test hosts, and writes one report.
+- **Several projects and test projects:** `--project` and `--test-project` can be repeated and take globs, in any mix of languages. One
+  test project can test several assemblies, and several can test one.
 - **Choose the tests:** `--test-filter` takes `dotnet test --filter` syntax (`FullyQualifiedName~Orders`,
   `Category=Fast`, ...) and means the same for xUnit, MSTest, NUnit and TUnit. Large suites run their coverage
   pass in batches, with progress.
@@ -139,6 +142,8 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
   one design rule each (a layer uses the one above it, a sealed class is unsealed), so a missing rule shows as a survivor.
 - **Blazor components:** `.razor` files are mutated, C# and markup, with mutators for event handlers, `@bind`,
   component parameters, output and rendering, and tested with bUnit.
+- **Razor Pages and MVC views:** `.cshtml` files are mutated, C# and markup, with mutators for output, partial views, sections,
+  tag helpers and the answers of page handlers.
 - **Stryker.NET configs run as they are** (see below), and `migrate` converts them to `mutate.json`.
 - **Reviewable suppressions** with `// mutate-disable-next-line <mutators> -- reason`.
 
@@ -151,18 +156,19 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 
 | Language | Mutators | Groups |
 | --- | ---: | --- |
-| C# | 233 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`), Playwright calls (6) |
+| C# | 243 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`, `Task.WhenAll` ↔ `Task.WhenAny`), parallel loops, Playwright calls (6), Fluxor stores (6) |
 | C#, Blazor | 17 | event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; static markup, `@key` and `@rendermode` are opt-in |
-| C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
+| C#, Razor Pages and MVC views | 14 | output, encoding, attributes, partial views, sections, tag helpers, redirects, errors and route values of page handlers; static text, plain attributes and unencoded output are opt-in |
+| C#, opt-in | 43 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
 | C#, for FsCheck and CsCheck tests | 17 | swapped arguments and operands, the other end of a list, statement order, wrong state, removed locks and atomic operations, `Equals` and `GetHashCode`, rounding, slower loops |
 | C#, for Playwright tests | 9 | hidden elements, disabled controls, lost roles, labels, links, failed and hidden HTTP errors, redirects, `RequireAuthorization` |
 | C#, for architecture tests | 13 | dependencies between layers, projects and packages, `sealed`, `internal`, names, namespaces, immutability, attributes (6 by default, 7 with the `strong` profile) |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
-| F# | 185 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`) |
-| F#, opt-in | 38 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions |
-| JavaScript/TypeScript | 72 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14) |
-| Rust | 58 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards |
-| Go | 40 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue` |
+| F# | 195 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`, `Task.WhenAll` ↔ `Task.WhenAny`), parallel loops, Fluxor and Elmish (6) |
+| F#, opt-in | 40 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions |
+| JavaScript/TypeScript | 85 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14), stores: Redux, NgRx, redux-saga (13) |
+| Rust | 59 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards, Yew reducers |
+| Go | 42 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue`, Bubble Tea updates and commands |
 | Python | 79 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda` |
 | Java (experimental) | 57 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue`, `BigDecimal` and `BigInteger` arithmetic |
 | C and C++ (experimental) | 51 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue` |

@@ -339,6 +339,105 @@ let threadAfterFreeAwait () =
 
     if after.Result = before then "same thread" else "another thread"
 
+// Several tasks at once
+let allResults () =
+    task {
+        let! results = Task.WhenAll(Task.FromResult 1, Task.FromResult 2)
+        return String.Join(",", results)
+    }
+
+let allPiped () =
+    task {
+        let! results =
+            [ 3; 4 ]
+            |> Seq.map (fun n -> Task.FromResult n)
+            |> Task.WhenAll
+
+        return String.Join(",", results)
+    }
+
+let allFail () =
+    task {
+        do! Task.WhenAll([ Task.CompletedTask; Task.FromException(FormatException()) ])
+        return "no failure"
+    }
+
+let anyResult () =
+    task {
+        let! first = Task.WhenAny [| Task.FromResult 5; Task.FromResult 6 |]
+        return first.Result
+    }
+
+let anyPlain () =
+    task {
+        let! first = Task.WhenAny(Task.CompletedTask, Task.FromException(FormatException()))
+        return string first.IsCompleted
+    }
+
+let eachItem () =
+    let seen = ConcurrentBag<int>()
+
+    Parallel.ForEach(
+        [ 1; 2; 3 ],
+        fun item ->
+            seen.Add item
+            seen.Add(item + 1)
+    )
+    |> ignore
+
+    seen.Count
+
+let mostAtOnce () =
+    let running = ref 0
+    let most = ref 0
+
+    Parallel
+        .ForEachAsync([ 1; 2 ], ParallelOptions(MaxDegreeOfParallelism = 2), fun _ token ->
+            ValueTask(
+                task {
+                    let now = Interlocked.Increment running
+                    lock most (fun () -> most.Value <- max most.Value now)
+                    do! Task.Delay(100, token)
+                    Interlocked.Decrement running |> ignore
+                }
+                :> Task
+            ))
+        .Wait()
+
+    most.Value
+
+let stream () =
+    { new IAsyncEnumerable<int> with
+        member _.GetAsyncEnumerator _ =
+            let next = ref 0
+
+            { new IAsyncEnumerator<int> with
+                member _.Current = next.Value
+
+                member _.MoveNextAsync() =
+                    next.Value <- next.Value + 1
+                    ValueTask<bool>(next.Value <= 4)
+
+                member _.DisposeAsync() = ValueTask() } }
+
+let eachOfStream () =
+    let seen = ConcurrentBag<int>()
+
+    task {
+        do!
+            Parallel.ForEachAsync(stream (), fun item _ ->
+                seen.Add item
+                ValueTask())
+
+        return seen.Count
+    }
+
+let eachFails () =
+    task {
+        do! Parallel.ForEachAsync([ 1 ], CancellationToken.None, fun _ _ -> raise (FormatException()))
+        return "no failure"
+    }
+
 module Streams =
     open System.Reactive.Concurrency
     open System.Reactive.Disposables
@@ -423,10 +522,21 @@ let main _ =
     show "compute" (fun () -> compute (async { return 1 }) |> Async.RunSynchronously)
     show "load" (fun () -> string (load(Task.Delay(1).ContinueWith(fun (_: Task) -> 1)).Result))
     show "loadValue" (fun () -> (loadValue (ValueTask<string> "v") ValueTask.CompletedTask).Result)
+    show "allResults" (fun () -> allResults().Result)
+    show "allPiped" (fun () -> allPiped().Result)
+    show "allFail" (fun () -> allFail().GetAwaiter().GetResult())
+    show "anyResult" (fun () -> string (anyResult().Result))
+    show "anyPlain" (fun () -> anyPlain().GetAwaiter().GetResult())
+    show "eachItem" (fun () -> string (eachItem ()))
+    show "mostAtOnce" (fun () -> string (mostAtOnce ()))
+    show "eachOfStream" (fun () -> string (eachOfStream().Result))
+    show "eachFails" (fun () -> eachFails().GetAwaiter().GetResult())
     show "threadAfterAwait" threadAfterAwait
     show "threadAfterFreeAwait" threadAfterFreeAwait
     show "older" (fun () -> string (older { Name = "Bo"; Age = 3; Active = true }).Age)
     show "culture" (fun () -> culture 1234)
+    show "elmish" Stores.elmish
+    show "fluxor" Stores.fluxor
 
     show "listen" (fun () ->
         Streams.show (fun a _ seen ->

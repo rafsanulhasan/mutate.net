@@ -4,6 +4,8 @@ using MutateNet.CSharp.Mutators.Blazor;
 using MutateNet.CSharp.Mutators.Playwright;
 using MutateNet.CSharp.Mutators.Property;
 using MutateNet.CSharp.Mutators.Reactive;
+using MutateNet.CSharp.Mutators.RazorPages;
+using MutateNet.CSharp.Mutators.Store;
 using MutateNet.CSharp.Mutators.Strong;
 
 namespace MutateNet.CSharp.Mutators;
@@ -63,6 +65,7 @@ internal sealed class MutatorCatalog
         new InitializerMutator(),
         new MethodSwapMutator(),
         new AsyncMutator(),
+        new ParallelTaskMutator(),
         new CheckedMutator(),
         new RegexMutator(),
 
@@ -92,6 +95,10 @@ internal sealed class MutatorCatalog
         new ComponentMutator(),
         new RazorMarkupMutator(),
 
+        // Razor Pages: their handlers, then the markup of .cshtml files, MVC views included.
+        new PageHandlerMutator(),
+        new ViewMutator(),
+
         // Code that uses Playwright, then what its tests see of an app: on when the test projects use it (TestLibraryMutators).
         new PlaywrightApiMutator(),
         new ServerMutator(),
@@ -101,6 +108,9 @@ internal sealed class MutatorCatalog
         new RxMutator(),
         new ReactiveUIMutator(),
         new ReactiveUIBindingMutator(),
+        // Fluxor stores: reducers, then dispatching, effects and middleware.
+        new ReducerMutator(),
+        new DispatchMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

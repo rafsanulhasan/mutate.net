@@ -13,6 +13,7 @@ mod project;
 mod regex;
 mod rxjs;
 mod stats;
+mod store;
 
 #[global_allocator]
 static ALLOCATOR: stats::Counting = stats::Counting;

@@ -40,6 +40,8 @@ pub const BINARY: &[OperatorSwap] = &[
 ];
 
 pub const FN_VALUE: &str = "fn.body-to-value";
+/// Yew's `Reducible` and Yewdux's `Reducer`.
+pub const IGNORE_ACTION: &str = "store.reducer.ignore-action";
 pub const NOT_REMOVAL: &str = "unary.not-removal";
 pub const NEGATE_REMOVAL: &str = "unary.negate-removal";
 pub const TRUE_TO_FALSE: &str = "bool.true-to-false";
@@ -65,6 +67,7 @@ pub fn catalog() -> Vec<(&'static str, String)> {
         (ARM_REMOVAL, "remove a match arm when a wildcard arm follows".to_string()),
         (GUARD_TO_TRUE, "match guard to true".to_string()),
         (GUARD_TO_FALSE, "match guard to false".to_string()),
+        (IGNORE_ACTION, "a Yew or Yewdux reducer returns the state it was given".to_string()),
     ]);
     all.extend(
         crate::reactive::CATALOG

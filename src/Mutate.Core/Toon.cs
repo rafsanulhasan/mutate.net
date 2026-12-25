@@ -6,14 +6,14 @@ using System.Text.Json.Nodes;
 namespace MutateNet.Core;
 
 /// <summary>
-/// Encodes JSON data as TOON (Token-Oriented Object Notation, https://github.com/toon-format/spec), a compact,
+/// Reads and writes JSON data as TOON (Token-Oriented Object Notation, https://github.com/toon-format/spec), a compact,
 /// line-based text form of JSON for language models: an array of uniform objects is written as one header with the
 /// field names and one row per object. Follows version 4.4 of the specification with its default options (two
 /// spaces per level, comma as the delimiter).
 /// </summary>
-public static class Toon
+public static partial class Toon
 {
-    /// <summary>The version of the TOON specification the encoder follows.</summary>
+    /// <summary>The version of the TOON specification the encoder and the decoder follow.</summary>
     public const string SpecVersion = "4.4";
 
     private const string Indent = "  ";

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MutateNet.Core;
 
 namespace MutateNet.Rust;
@@ -10,7 +11,7 @@ namespace MutateNet.Rust;
 /// not compile (an operator the type lacks, a default value the type cannot build) is found from the compiler's
 /// error spans, left out and marked a compile error, and the build runs again. The artifact is the copy.
 /// </summary>
-public sealed class RustLanguageModule(RustEngine engine) : ILanguageModule
+public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageModule
 {
     private const int MaxBuilds = 10;
     private IReadOnlyList<MutatorDescriptor>? _mutators;
@@ -94,6 +95,10 @@ public sealed class RustLanguageModule(RustEngine engine) : ILanguageModule
             }
 
             Copy(workspace, sandbox, Path.GetFullPath(request.OutputDirectory));
+            foreach (string copied in Directory.EnumerateFiles(sandbox, ProjectFileName, SearchOption.AllDirectories))
+            {
+                OutsidePaths.MakeAbsolute(copied, Path.Combine(workspace, Path.GetRelativePath(sandbox, copied)), workspace, DependencyFolder());
+            }
         }
 
         string[] rootArguments = [.. crateRoots.SelectMany(r => new[] { "--crate-root", Path.GetRelativePath(root, r).Replace('\\', '/') })];
@@ -292,4 +297,8 @@ public sealed class RustLanguageModule(RustEngine engine) : ILanguageModule
                 .Select(parts => new MutatorDescriptor(parts[0], parts[0].Split('.')[0], parts.Length > 1 ? parts[1] : parts[0])),
         ];
     }
+
+    /// <summary>The folder in <c>shared = { path = "../shared" }</c>.</summary>
+    [GeneratedRegex(@"\bpath\s*=\s*[""'](?<path>\.\.?[/\\][^""']*)")]
+    internal static partial Regex DependencyFolder();
 }

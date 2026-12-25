@@ -46,17 +46,17 @@ mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and
 - **FsCheck and CsCheck tests get the same generated inputs in every run** (preview7), which Stryker.NET does not do:
   on a small library where few inputs reach one branch, no verdict changed in 8 runs, against 5 of 11 with
   Stryker.NET 5.2.0 on CsCheck and 3 of 11 on FsCheck. See [performance.md](performance.md#fscheck-and-cscheck-tests).
-- **mutate.net has the most C# mutators** (233 ids by default, 274 with `--mutator-profile all`, plus 37 IL
+- **mutate.net has the most C# mutators** (243 ids by default, 286 with `--mutator-profile all`, plus 37 IL
   mutators and, in preview7, 17 for Blazor, 17 for FsCheck and CsCheck tests and 13 for architecture tests,
-  and since then 15 for Playwright: 367 in total,
+  and since then 15 for Playwright, 14 for Razor Pages and MVC views, 5 for parallel tasks and 7 for Fluxor: 393 in total,
   against Stryker.NET's 26), and supports Stryker.NET's mutation levels. [mutators.md](mutators.md) lists them by language.
-  For JavaScript it has 72 ids against StrykerJS's 18 mutators, regex mutators included since preview5.
+  For JavaScript it has 85 ids, 13 of them for Redux and other stores, against StrykerJS's 18 mutators, regex mutators included since preview5.
 - **preview5 adopted the five top ideas** below (hit limit, thresholds, the Stryker report format, JS regex
   mutators, solution-wide runs) and added an own dashboard, IL mutation of generated code, a portable incremental
   file and a test filter. **preview6 adopted ideas 6 to 11 and 13**: agent and CI output, budgets, static
   mutants, equivalent-mutant filters, a stronger mutator profile, a TypeScript checker and F# support. **preview7
   adopts the last two**, 12 and 14: kill confirmation and suggested tests. It also brings the F# mutators level with C#
-  (223 ids with every profile, against 30 in preview6 and Sabota's 9 categories).
+  (223 ids with every profile in preview7 and 235 now, against 30 in preview6 and Sabota's 9 categories).
 
 ## How it was measured
 
@@ -377,7 +377,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Incremental runs | Result cache, `--since`, portable incremental file (preview5) | `--since`, baseline | `--since`; opt-in `--reuse` from its run history | Incremental file | `--since`, baseline | No | Git diff only |
 | Score thresholds, failing exit code | Yes (preview5), shown in every report | Yes | Yes | Yes | Yes | No (by design) | Exit codes 0 to 3 |
 | Mutant or time budget | `--max-mutants`, `--time-budget` (preview6) | No | Per-mutant timeout | No | No | Per-mutant timeout | `--max-mutants`, total budget |
-| Solution-wide run | `--solution`, `--project-filter` (preview5) | `--solution` | Several projects in one run | n/a | `--solution`, `--all-projects` | No | No |
+| Solution-wide run | `--solution`, `--project-filter` (preview5); several projects and test projects, of several languages, in one run (preview8) | `--solution` | Several projects in one run | n/a | `--solution`, `--all-projects` | No | No |
 | Equivalent-mutant filters | 11 filters, compile check per mutant (preview6) | Compile check | Compile check; skips logging, debug code and disposal | Checker plugins | 5 filters | Build check | No |
 | Reports | JSON, HTML, Markdown, Stryker schema, own dashboard (preview5), GitHub job summary, JSON summary on stdout (preview6), TOON, PDF (preview7) | JSON, HTML, dashboard | HTML, Stryker schema, live terminal view, early desktop window | JSON, HTML, dashboard, and more | JSON, HTML, dashboard | Console, HTML, Markdown, GitHub summary | Text, JSON |
 | Report format | Own JSON schema, and mutation-testing-report-schema (preview5) | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | Own | Own |
@@ -393,6 +393,10 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Architecture tests (NetArchTest, ArchUnitNET) | Found on their own, 13 `arch.*` mutators, run on the original assembly (preview7) | No mutators for them | No mutators for them | n/a | No mutators for them | No mutators for them | No mutators for them |
 | Playwright for .NET tests | 9 mutators that a browser notices, 6 for page objects, 5 s instead of 30 s waits (after preview7) | No mutators for them | No mutators for them (not in its documentation) | n/a | No mutators for them | No mutators for them | No mutators for them |
 | Blazor `.razor` files | C# and markup, 17 `blazor.*` mutators, tested with bUnit (preview7) | No (`.cs` and code-behind only) | Not checked | n/a | Not tried | Not tried | Not tried |
+| Razor Pages and MVC views (`.cshtml`) | C# and markup, 14 `razorpages.*` mutators, tested over HTTP (after preview7) | No (`.cs` only) | Not checked | n/a | Not tried | Not tried | Not tried |
+| Several target frameworks | The one the tests load is found; `--framework`, repeatable or `all`, for one report over several (after preview7) | One, with `--target-framework` | Not checked | n/a | Not checked | Not checked | Not checked |
+| MAUI apps | Through tests for `net11.0` or the Windows framework; no device tests (after preview7) | Not tried | Not tried | n/a | Not tried | Not tried | Not tried |
+| Tests inside browser WebAssembly | MSTest under Node.js (after preview7) | Not tried | Not tried | n/a | Not tried | Not tried | Not tried |
 | TypeScript type check | `--ts-checker` (preview6) | n/a | n/a | Checker plugin | n/a | n/a | n/a |
 | Phase timings | `--timings` (preview6) | No | Yes | No | No | No | No |
 | Install | .NET tool; also installers for Windows (.exe, .msi), Debian/Ubuntu (.deb) and macOS (.pkg, not tested on a Mac) and install scripts for every system, with a choice of languages, test runners, frameworks, reporters and tools; all but the .deb without an administrator (preview7). winget, apt, Homebrew and npm packages are built and not published yet | .NET tool | .NET tool | npm | .NET tool | .NET tool | .NET tool |
@@ -402,8 +406,9 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 
 | Tool | Mutators | What they cover |
 | --- | --- | --- |
-| mutate.net, C# | 227 ids in 20 groups by default (preview5; 140 in preview3), 268 with `--mutator-profile all` (preview6), plus 37 `il.*` with `--il`, plus 13 `arch.*` for architecture tests (preview7; 6 by default). With the Blazor, property-test and Playwright ids, 367 in total | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code |
+| mutate.net, C# | 227 ids in 20 groups by default (preview5; 140 in preview3), 268 with `--mutator-profile all` (preview6), plus 37 `il.*` with `--il`, plus 13 `arch.*` for architecture tests (preview7; 6 by default). With the Blazor, Razor Pages, property-test and Playwright ids, and 5 for parallel tasks and 7 for stores after preview7, 393 in total | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait, WhenAll ↔ WhenAny), parallel (loops); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code |
 | mutate.net, C#, FsCheck and CsCheck tests | 17 `property.*` ids (preview7), on when such tests are found | algebra (3), stateful (2), metamorphic, specification, parallel (3), equality (3), regression (3), performance |
+| mutate.net, stores | `store.*` ids (after preview7): 7 for C# (Fluxor), 7 for F# (Fluxor, Elmish), 13 for JS/TS (Redux, Redux Toolkit, `useReducer`, NgRx, redux-saga), 1 for Rust (Yew), 2 for Go (Bubble Tea) | reducers, effects, dispatch, middleware, entity adapters, selectors ([stores.md](stores.md)) |
 | mutate.net, C#, Playwright | 15 `playwright.*` ids (after preview7), 9 of them on when Playwright tests are found | page (5): visibility, controls, roles, labels, links; server (4): failed answers, hidden errors, redirects, authorization; api (6): assertions, actions, state, elements, filters |
 | Stryker.NET 5.2.0 | 26 | Binary expression, boolean, negate condition, conditional, assignment, prefix and postfix unary, checked, string, string empty, string method, string method to constant, interpolated string, LINQ, math, collection expression, array creation, initializer, object creation, block, statement, null coalescing, regex, is-pattern, relational and binary patterns |
 | Mutato 0.9.10 | 17 kinds seen on the C# Bank by default, and 17 command-line options that add more (3 of them for F# only) | Comparison, equality, logical, arithmetic, assignment, update, unary, boolean, string, string method, return value, initializer value, forced condition, pattern, block removal, LINQ, data table; opt-in: guards, assignments, calls, numbers, `Math`, date and time units, null handling and more |
@@ -412,9 +417,10 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Walker 0.1.0-preview.3 | 6 | Conditional boundary, equality, null handling, boolean logic, return value, arithmetic, plus custom faults from a manifest |
 | Faultify 0.2.0 | 9 analyzers | Arithmetic, comparison, logical and bitwise opcodes, boolean branches, boolean, number and string constants, arrays, variables, all on IL |
 | mutate.net, Blazor | 13 more ids by default, 4 more with `strong` (preview7) | Event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, dynamic attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; opt-in: static markup and attributes, `@key`, `@rendermode` |
-| mutate.net, F# | 185 ids by default (preview7; 30 in preview6), 223 with `--mutator-profile all` | The C# set where F# has the syntax: arith, rel, eq, logic, bit, unary, conditional, bool, null (options), pattern, string (25), math (51), linq (43, the `List`, `Seq`, `Array` and `Set` functions included), regex (14), number, collection, initializer, statement, block, checked, async (ConfigureAwait) |
+| mutate.net, Razor Pages and MVC views | 11 more ids by default, 3 more with `strong` (after preview7) | Output, raw HTML, dynamic attributes, partial views, sections, tag helpers and their attributes, redirects, errors and route values of page handlers; opt-in: static text and attributes, output without encoding |
+| mutate.net, F# | 185 ids by default (preview7; 30 in preview6), 223 with `--mutator-profile all`; 195 and 235 after preview7 | The C# set where F# has the syntax: arith, rel, eq, logic, bit, unary, conditional, bool, null (options), pattern, string (25), math (51), linq (43, the `List`, `Seq`, `Array` and `Set` functions included), regex (14), number, collection, initializer, statement, block, checked, async (ConfigureAwait, WhenAll ↔ WhenAny), parallel (loops) |
 | Sabota 0.5.2 (F#) | 9 categories | Arithmetic, boolean, conditional, control flow, equality, option, relational boundary and reversal, return list value, plus custom union-case swaps |
-| mutate.net, JS/TS | 72 ids in 19 groups (preview5; 58 before) | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14) |
+| mutate.net, JS/TS | 85 ids in 20 groups (72 in preview5) | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14) |
 | StrykerJS 10.2.0 | 18 | Arithmetic, array declaration, arrow function, assignment, bitwise, block statement, boolean literal, conditional expression, empty expression, equality, logical, method expression, object literal, optional chaining, regex, string literal, unary, update |
 
 Mutants each tool made on `tests/fixtures/Calculator`: stryker-netx with `--mutation-profile All` 177 (27 of them

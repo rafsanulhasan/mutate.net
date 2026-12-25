@@ -9,6 +9,8 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
+using MutateNet.Core;
+using Platform = Microsoft.CodeAnalysis.Platform;
 
 namespace MutateNet.CSharp.Loading;
 
@@ -35,6 +37,10 @@ internal static class InputsCache
 
     public static string CachePath(string projectPath) =>
         Path.Combine(Path.GetDirectoryName(projectPath)!, "obj", "mutate", Path.GetFileNameWithoutExtension(projectPath) + ".inputs.json");
+
+    /// <summary>Where the inputs for one of several target frameworks go: beside each other, so that switching costs no load.</summary>
+    public static string CachePath(string projectPath, string? framework) =>
+        framework is null ? CachePath(projectPath) : Path.Combine(Path.GetDirectoryName(CachePath(projectPath))!, framework, Path.GetFileName(CachePath(projectPath)));
 
     /// <summary>Hashes everything that can change the compiler inputs, except the source file list.</summary>
     public static string Fingerprint(string projectPath, IReadOnlyDictionary<string, string>? properties)
@@ -91,14 +97,35 @@ internal static class InputsCache
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
-    public static async Task<CompilationInputs?> TryReadAsync(string projectPath, string fingerprint, string sourceSetHash, CancellationToken cancellationToken)
+    public static Task<CompilationInputs?> TryReadAsync(string projectPath, string fingerprint, string sourceSetHash, CancellationToken cancellationToken) =>
+        TryReadAsync(projectPath, fingerprint, sourceSetHash, FrameworkSelection.Default, cancellationToken);
+
+    /// <summary>The valid saved inputs for the target framework that <paramref name="selection"/> picks, or null.</summary>
+    public static async Task<CompilationInputs?> TryReadAsync(string projectPath, string fingerprint, string sourceSetHash, FrameworkSelection selection, CancellationToken cancellationToken)
     {
-        string path = CachePath(projectPath);
-        if (!File.Exists(path))
+        foreach (string path in Saved(projectPath))
         {
-            return null;
+            if (await ReadFileAsync(path, fingerprint, sourceSetHash, cancellationToken).ConfigureAwait(false) is { } inputs
+                && (inputs.TargetFramework is null || inputs.TargetFramework == selection.Pick(inputs.AssemblyName, inputs.TargetFrameworks)))
+            {
+                return inputs;
+            }
         }
 
+        return null;
+    }
+
+    private static IEnumerable<string> Saved(string projectPath)
+    {
+        string path = CachePath(projectPath);
+        string directory = Path.GetDirectoryName(path)!;
+        return Directory.Exists(directory)
+            ? new[] { path }.Concat(Directory.EnumerateDirectories(directory).Order(StringComparer.Ordinal).Select(d => Path.Combine(d, Path.GetFileName(path)))).Where(File.Exists)
+            : [];
+    }
+
+    private static async Task<CompilationInputs?> ReadFileAsync(string path, string fingerprint, string sourceSetHash, CancellationToken cancellationToken)
+    {
         try
         {
             await using FileStream stream = File.OpenRead(path);
@@ -124,7 +151,7 @@ internal static class InputsCache
 
     public static async Task WriteAsync(string projectPath, CompilationInputs inputs, CancellationToken cancellationToken)
     {
-        string path = CachePath(projectPath);
+        string path = CachePath(projectPath, inputs.TargetFramework);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";
         await using (FileStream stream = File.Create(temp))
@@ -137,8 +164,7 @@ internal static class InputsCache
 
     public static void Delete(string projectPath)
     {
-        string path = CachePath(projectPath);
-        if (File.Exists(path))
+        foreach (string path in Saved(projectPath).ToArray())
         {
             File.Delete(path);
         }
@@ -153,7 +179,7 @@ internal static class InputsCache
         {
             Fingerprint = fingerprint,
             SourceSetHash = sourceSetHash,
-            ProjectName = project.Name,
+            ProjectName = ProjectLoader.NameOf(project),
             AssemblyName = project.AssemblyName,
             OutputPath = project.OutputFilePath,
             LanguageVersion = (int)parse.SpecifiedLanguageVersion,
@@ -197,13 +223,19 @@ internal static class InputsCache
             }
         }
 
-        // Generated documents live at <generator assembly>/<generator type>/<hint name>. Remember which
-        // generators produced code so a warm load runs only those.
+        // Generated documents live at <generator assembly>/<generator type>/<hint name>, and a hint name can have
+        // folders of its own (Razor names Pages/Index.cshtml "Pages/Index_cshtml.g.cs"). Remember which generators
+        // produced code so a warm load runs only those.
         var generatorTypes = new HashSet<string>(StringComparer.Ordinal);
         var generatorAssemblies = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (SourceGeneratedDocument generated in await project.GetSourceGeneratedDocumentsAsync(cancellationToken).ConfigureAwait(false))
         {
             string typeDirectory = Path.GetDirectoryName(generated.FilePath)!;
+            foreach (char _ in generated.HintName.Where(c => c is '/' or '\\'))
+            {
+                typeDirectory = Path.GetDirectoryName(typeDirectory)!;
+            }
+
             generatorTypes.Add(Path.GetFileName(typeDirectory));
             generatorAssemblies.Add(Path.GetFileName(Path.GetDirectoryName(typeDirectory)!));
         }

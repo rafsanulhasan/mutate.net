@@ -34,7 +34,8 @@ an unknown option, and a full disk end the run without it. The default, `text`, 
 | --- | --- |
 | `exitCode`, `result` | The process exit code and its name: `passed`, `failed`, `usage-error`, `score-below-break`, `incomplete`, `survivors`. |
 | `complete`, `incompleteReasons` | False, with the reasons, when the run stopped before testing every mutant. |
-| `kind`, `target` | `project` or `solution`, and its file. |
+| `kind`, `target` | `project` or `solution`, and its file. A run over a list of projects has the kind `projects` and no `target`. |
+| `targets` | The project files of a run over several projects; for a solution run, only those named next to it. |
 | `score`, `coveredScore` | Percentages rounded to two decimals; null when no mutant was tested (`--no-test`). |
 | `thresholds` | High, low and break, the score's level (`good`, `warning`, `danger`) and whether it passed break. |
 | `counts` | Mutants per outcome. `total` is their sum. |
@@ -82,6 +83,11 @@ Code that stops a run early marks it incomplete through `RunCompletion.MarkIncom
 
 `--reporter toon` writes the whole report to `<output>/mutate-report.toon` in TOON, a compact text form of JSON for
 language models (about a quarter of the tokens of `mutate-report.json` on our own code). See [reports.md](reports.md#toon).
+
+## Settings in TOON
+
+An agent can write the settings in TOON too: `mutate.toon` instead of `mutate.json`, with the same names. See
+[configuration.md](configuration.md#toon-for-ai-agents).
 
 ## Querying a report
 

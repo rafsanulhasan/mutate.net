@@ -130,6 +130,7 @@ public sealed class JavaScriptLanguageModule(NodeEngine engine) : ILanguageModul
                 ReplacementText = m.GetProperty("replacementText").GetString()!,
                 Status = status,
                 StatusReason = m.TryGetProperty("statusReason", out JsonElement reason) ? reason.GetString() : null,
+                RunsOncePerProcess = m.TryGetProperty("static", out JsonElement isStatic) && isStatic.GetBoolean(),
             });
         }
 

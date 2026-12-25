@@ -16,6 +16,10 @@
     <ProjectReference Include="..\Mutate.Core\Mutate.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Runs test applications compiled to WebAssembly under Node.js. -->
+    <EmbeddedResource Include="Wasm\run-tests.mjs" LogicalName="run-tests.mjs" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Mutate.Cli.Tests" />
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
     <InternalsVisibleTo Include="Mutate.Mtp.Tests" />

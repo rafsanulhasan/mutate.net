@@ -132,7 +132,7 @@ public static class MutationEngine
         var fileFilter = new FileFilter(options.ProjectDirectory, options.Filter);
         SyntaxTree[] allTrees = [.. compilation.SyntaxTrees];
 
-        // Razor compiles a .razor file to a generated tree that maps back to it: those trees stand for the .razor files.
+        // Razor compiles a .razor or .cshtml file to a generated tree that maps back to it: those trees stand for the files.
         var razorByTree = new Dictionary<int, RazorDocument>();
         for (int i = 0; i < allTrees.Length && options.IlMutation != IlMutationMode.All; i++)
         {
@@ -161,6 +161,7 @@ public static class MutationEngine
         var perTree = new List<GeneratedMutation>[targets.Length];
         var keys = new MutantKey[targets.Length][];
         var equivalent = new List<FilteredMutation>?[targets.Length];
+        var lazyState = new LazyStaticState?[targets.Length];
         using (timings.Measure("generate"))
         {
             Func<string, bool> enabled = MutatorSelection.For(options.Filter);
@@ -172,6 +173,7 @@ public static class MutationEngine
                 equivalent[i] = options.Filter.KeepEquivalent ? null : [];
                 perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, equivalent[i], filterEnabled, razor[i], cancellationToken);
                 keys[i] = MutantKeys.Compute(relativePaths[i], perTree[i]);
+                lazyState[i] = perTree[i].Count == 0 ? null : LazyStaticState.Find(model, cancellationToken);
             });
         }
 
@@ -197,13 +199,12 @@ public static class MutationEngine
         for (int i = 0; i < targets.Length; i++)
         {
             SyntaxTree tree = allTrees[targets[i]];
-            SemanticModel model = compilation.GetSemanticModel(tree);
             placed[i] = new(perTree[i].Count);
             for (int j = 0; j < perTree[i].Count; j++)
             {
                 GeneratedMutation mutation = perTree[i][j];
                 int id = options.FirstMutantId + mutants.Count;
-                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, LazyStaticState.IsKeptFromFilling(mutation.Mutated, model, cancellationToken));
+                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, lazyState[i]!.IsKeptFromFilling(mutation.Mutated));
                 mutants.Add(mutant);
                 if (mutation.Suppressed)
                 {
@@ -539,6 +540,16 @@ public static class MutationEngine
         Dictionary<SyntaxNode, FieldMutants> reads, HashSet<int> coveredByReads, CancellationToken cancellationToken)
     {
         var sites = new Dictionary<SyntaxNode, List<PlacedMutation>>();
+        void Add(SyntaxNode site, PlacedMutation placed)
+        {
+            if (!sites.TryGetValue(site, out List<PlacedMutation>? list))
+            {
+                sites[site] = list = [];
+            }
+
+            list.Add(placed);
+        }
+
         foreach (var (id, mutation) in mutations)
         {
             if (excluded.Contains(id))
@@ -546,12 +557,11 @@ public static class MutationEngine
                 continue;
             }
 
-            if (!sites.TryGetValue(mutation.Site, out List<PlacedMutation>? list))
+            Add(mutation.Site, new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape, coveredByReads.Contains(id)));
+            foreach (SyntaxNode statement in mutation.AlsoRemoved ?? [])
             {
-                sites[mutation.Site] = list = [];
+                Add(statement, new PlacedMutation(id, SyntaxFactory.Block()));
             }
-
-            list.Add(new PlacedMutation(id, mutation.SiteReplacement, mutation.Shape, coveredByReads.Contains(id)));
         }
 
         SyntaxNode root = MutantPlacer.Place(tree.GetRoot(cancellationToken), sites, reads);
@@ -642,7 +652,7 @@ public static class MutationEngine
             OriginalText = OriginalText(razor, mutation),
             ReplacementText = ReplacementText(mutation),
             RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
-            NeedsFreshHost = needsFreshHost,
+            NeedsFreshHost = needsFreshHost || LeftoverTasks.Leaves(mutation.MutatorId),
         };
 
     /// <summary>Where the mutated code is written: in the tree, or in the <c>.razor</c> file the tree was generated from.</summary>

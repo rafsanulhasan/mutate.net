@@ -2,6 +2,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using MutateNet.Core;
+using MutateNet.CSharp.Mutators.Store;
 
 namespace MutateNet.CSharp.Mutators.Strong;
 
@@ -17,7 +18,7 @@ internal sealed class WithExpressionMutator : IMutator
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
         var with = (WithExpressionSyntax)node;
-        if (with.Initializer.Expressions.Count > 0)
+        if (with.Initializer.Expressions.Count > 0 && !ReducerMutator.Covers(with, model, cancellationToken))
         {
             output.Add(new(with, with.Expression.WithoutTrivia(), s_remove.Id, s_remove.Description));
         }

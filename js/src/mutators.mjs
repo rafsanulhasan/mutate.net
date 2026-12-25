@@ -5,6 +5,7 @@
 import * as t from '@babel/types';
 import { mutatePattern, quoteString, regexCatalog } from './regex.mjs';
 import { isRxjsNamespace, observerMutations, rxjsCallMutations, rxjsCatalog } from './rxjs.mjs';
+import { storeCatalog, storeMutations } from './store.mjs';
 
 const binarySwaps = {
   '+': [['arith.plus-to-minus', '-']],
@@ -94,6 +95,7 @@ export const catalog = [
   { id: 'statement.jump-removal', description: 'remove return;, throw, break or continue' },
   { id: 'block.removal', description: 'empty a function, if, else, loop or try body' },
   ...regexCatalog,
+  ...storeCatalog,
   ...rxjsCatalog,
 ];
 
@@ -212,6 +214,7 @@ export function expressionMutations(path, rxjs = null) {
     out.push({ id: 'arrow.to-undefined', replacement: () => t.identifier('undefined') });
   }
 
+  out.push(...storeMutations(path));
   return out;
 }
 

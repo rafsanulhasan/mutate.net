@@ -5,11 +5,11 @@ language but assembly; each language's own section lists what it has on top. A c
 
 | Language | Mutators | Common | Own section |
 | --- | --- | --- | --- |
-| C# | 367 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
-| F# | 223 | 22 | [F#](#f) |
-| JavaScript and TypeScript | 72 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
-| Rust | 58 | 22 | [Rust](#rust) |
-| Go | 40 | 22 | [Go](#go) |
+| C# | 393 | 22 | [C#](#c), and [IL mutators](#il-mutators) with `--il` |
+| F# | 235 | 22 | [F#](#f) |
+| JavaScript and TypeScript | 85 | 22 | [JavaScript and TypeScript](#javascript-and-typescript) |
+| Rust | 59 | 22 | [Rust](#rust) |
+| Go | 42 | 22 | [Go](#go) |
 | Python | 79 | 22 | [Python](#python) |
 | Java | 85 | 22 | [Java](#java), and [bytecode mutators](#java-bytecode-mutators) with `--bytecode` |
 | C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
@@ -21,11 +21,13 @@ language but assembly; each language's own section lists what it has on top. A c
 
 - `dotnet mutate list-mutators --language <csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm>` prints the same lists.
 - `--exclude-mutator <id or group.*>` turns mutators off, in every language.
-- C#'s 367 are 274 for any project, 37 for compiled code (`il.*`), and four sets that wait for what they are made for:
-  17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 17 for FsCheck and CsCheck tests (`property.*`,
+- C#'s 393 are 286 for any project, 37 for compiled code (`il.*`), and five sets that wait for what they are made for:
+  17 for Blazor components (`blazor.*`, [blazor.md](blazor.md)), 14 for Razor Pages and MVC views (`razorpages.*`,
+  [razor-pages.md](razor-pages.md)), 17 for FsCheck and CsCheck tests (`property.*`,
   [property-testing.md](property-testing.md)), 13 for architecture tests (`arch.*`,
   [architecture-tests.md](architecture-tests.md)) and 9 for Playwright tests (`playwright.page.*` and `playwright.server.*`,
   [playwright.md](playwright.md)).
+- `store.*` are for Redux, Fluxor and other stores: [stores.md](stores.md).
 - **Profile** and **Level** say when a C# or F# mutator runs: `default` ones always, `strong` and `all` ones with
   `--mutator-profile` or `--include-mutator`; levels are for `--mutation-level`. See
   [mutator-profiles.md](mutator-profiles.md). The other languages run all of theirs.
@@ -98,6 +100,7 @@ The [Common Mutators](#common-mutators), and these.
 |  | `assign.shr-to-ushr`, `assign.ushr-to-shr` | \>\>= ↔ \>\>\>= | default | Standard |
 | `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
+|  | `async.whenall-to-whenany`, `async.whenany-to-whenall` | Task.WhenAll() ↔ Task.WhenAny() | default | Standard |
 | `bit` | `bit.shl-to-ushr`, `bit.ushr-to-shl` | \<\< ↔ \>\>\> | default | Basic |
 |  | `bit.shr-to-ushr`, `bit.ushr-to-shr` | \>\> ↔ \>\>\> | default | Basic |
 |  | `bit.xor-to-not` | a ^ b → \~(a ^ b) | default | Basic |
@@ -201,6 +204,9 @@ The [Common Mutators](#common-mutators), and these.
 | `null` | `null.coalesce-left` | a ?? b → a | default | Basic |
 |  | `null.coalesce-right` | a ?? b → b | default | Basic |
 |  | `null.coalesce-swap` | a ?? b → b ?? a | default | Basic |
+| `parallel` | `parallel.first-item-only` | Parallel.ForEach and Parallel.ForEachAsync handle only the first item | default | Standard |
+|  | `parallel.ignore-failures` | the exceptions of Parallel.ForEachAsync are lost | default | Standard |
+|  | `parallel.one-at-a-time` | Parallel.ForEach and Parallel.ForEachAsync run one item at a time | strong | Advanced |
 | `pattern` | `pattern.and-to-or`, `pattern.or-to-and` | P and Q ↔ P or Q | default | Basic |
 |  | `pattern.ge-to-gt`, `pattern.gt-to-ge` | is \>= x ↔ is \> x | default | Basic |
 |  | `pattern.ge-to-lt`, `pattern.lt-to-ge` | is \>= x ↔ is \< x | default | Basic |
@@ -240,6 +246,20 @@ The [Common Mutators](#common-mutators), and these.
 | `property.specification` | `property.specification.wrong-state` | State.A → State.B where a state is assigned, returned or passed on | tests | tests |
 | `property.stateful` | `property.stateful.keep-first-value` | d\[key\] = value → d.TryAdd(key, value): a second write to a key is lost | tests | tests |
 |  | `property.stateful.other-end` | add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast | tests | tests |
+| `razorpages` | `razorpages.encode-raw` | @Html.Raw(x) → @x, which encodes the HTML in x | default | Standard |
+|  | `razorpages.page-instead-of-error` | NotFound(), Forbid(), BadRequest() → Page() | default | Standard |
+|  | `razorpages.redirect-instead-of-page` | Page() → RedirectToPage(): the form's values and errors are lost | default | Standard |
+|  | `razorpages.remove-attribute` | remove an HTML attribute whose value has C# in it | default | Standard |
+|  | `razorpages.remove-output` | do not render @expression | default | Standard |
+|  | `razorpages.remove-partial` | do not render a partial view or a view component | default | Standard |
+|  | `razorpages.remove-route-values` | RedirectToPage("Edit", new \{ id \}) → RedirectToPage("Edit") | default | Standard |
+|  | `razorpages.remove-section` | do not define @section Name \{ ... \} | default | Standard |
+|  | `razorpages.remove-static-attribute` | remove a plain HTML attribute: class="total" | strong | Advanced |
+|  | `razorpages.remove-tag-helper-attribute` | do not pass an attribute to a tag helper: asp-route-id="@Model.Id" | default | Standard |
+|  | `razorpages.remove-text` | remove static text | strong | Advanced |
+|  | `razorpages.skip-encoding` | @text → @Html.Raw(text), which lets HTML in the text through | strong | Advanced |
+|  | `razorpages.skip-redirect` | RedirectToPage("Index") → Page(): no redirect after a post | default | Standard |
+|  | `razorpages.skip-tag-helper` | render an element without its tag helper: \<input asp-for="Name"\> → \<input\> | default | Standard |
 | `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |
 |  | `regex.class-child-removal` | remove one member of a character class (\[abc\] → \[bc\]) | default | Advanced |
 |  | `regex.class-negation` | \[abc\] ↔ \[^abc\] | default | Advanced |
@@ -279,6 +299,13 @@ The [Common Mutators](#common-mutators), and these.
 |  | `statement.remove-void-call` | remove a call to a void method | default | Standard |
 |  | `statement.remove-yield-break` | remove yield break | default | Standard |
 |  | `statement.remove-yield-return` | remove yield return | default | Standard |
+| `store.dispatch` | `store.dispatch.skip` | do not dispatch: () =\> dispatcher.Dispatch(action) → () =\> \{ \} | default | Standard |
+|  | `store.dispatch.twice` | dispatch an action two times | strong | Advanced |
+| `store.effect` | `store.effect.ignore-action` | an effect does nothing: =\> api.LoadAsync() → =\> Task.CompletedTask | default | Standard |
+| `store.middleware` | `store.middleware.allow-action` | MayDispatchAction returns true | default | Standard |
+|  | `store.middleware.block-action` | MayDispatchAction returns false | default | Standard |
+| `store.reducer` | `store.reducer.drop-update` | a reducer keeps the old value of one member of the state | default | Standard |
+|  | `store.reducer.ignore-action` | a reducer returns the state it was given | default | Standard |
 | `string` | `string.elementat-to-nul` | s.ElementAt(i) → '\\0' | default | Advanced |
 |  | `string.empty-field-to-filled` | string.Empty → "mutate.net" | default | Standard |
 |  | `string.empty-to-filled` | "" → "mutate.net" | default | Standard |
@@ -351,6 +378,7 @@ alone is in [fsharp.md](fsharp.md).
 | `argument` | `argument.remove-optional` | drop an argument to an optional parameter: M(a, b) → M(a) | strong | Advanced |
 | `async` | `async.configure-await-capture` | ConfigureAwait(false) → resume on the caller's context (always, when a context is captured) | default | Standard |
 |  | `async.configure-await-release` | ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured) | default | Standard |
+|  | `async.whenall-to-whenany`, `async.whenany-to-whenall` | Task.WhenAll() ↔ Task.WhenAny() | default | Standard |
 | `bit` | `bit.xor-to-not` | a ^^^ b → \~\~\~(a ^^^ b) | default | Basic |
 | `block` | `block.remove` | \{ body \} → () (or the default value) | default | Basic |
 | `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true | default | Standard |
@@ -433,6 +461,9 @@ alone is in [fsharp.md](fsharp.md).
 |  | `null.coalesce-right` | defaultArg a b, Option.defaultValue b a → b | default | Basic |
 | `number` | `number.to-zero` | a number literal → 0 | default | Standard |
 |  | `number.zero-to-one` | 0 → 1 | default | Standard |
+| `parallel` | `parallel.first-item-only` | Parallel.ForEach and Parallel.ForEachAsync handle only the first item | default | Standard |
+|  | `parallel.ignore-failures` | the exceptions of Parallel.ForEachAsync are lost | default | Standard |
+|  | `parallel.one-at-a-time` | Parallel.ForEach and Parallel.ForEachAsync run one item at a time | strong | Advanced |
 | `pattern` | `pattern.and-to-or`, `pattern.or-to-and` | \| P & Q ↔ \| P \| Q | default | Basic |
 |  | `pattern.negate` | x :? T → not (x :? T) | default | Basic |
 | `regex` | `regex.anchor-removal` | remove an anchor (^, \$, \\b, ...) | default | Advanced |
@@ -468,6 +499,13 @@ alone is in [fsharp.md](fsharp.md).
 |  | `statement.remove-throw` | remove a raise, failwith, invalidArg, invalidOp or nullArg in statement position | default | Standard |
 |  | `statement.remove-void-call` | remove a call that returns unit | default | Standard |
 |  | `statement.remove-yield-return` | remove a yield or yield! | default | Standard |
+| `store.dispatch` | `store.dispatch.twice` | dispatch an action two times | strong | Advanced |
+| `store.effect` | `store.effect.drop-command` | model, Cmd.ofMsg m → model, Cmd.none | default | Standard |
+|  | `store.effect.ignore-action` | an effect does nothing: it returns Task.CompletedTask | default | Standard |
+| `store.middleware` | `store.middleware.allow-action` | MayDispatchAction returns true | default | Standard |
+|  | `store.middleware.block-action` | MayDispatchAction returns false | default | Standard |
+| `store.reducer` | `store.reducer.drop-update` | a reducer or an Elmish update keeps the old value of one field of the state | default | Standard |
+|  | `store.reducer.ignore-action` | a reducer or an Elmish update returns the state it was given | default | Standard |
 | `string` | `string.elementat-to-nul` | s.ElementAt i → '\\000' | default | Advanced |
 |  | `string.empty-field-to-filled` | String.Empty → "mutate.net" | default | Standard |
 |  | `string.empty-to-filled` | "" → "mutate.net" | default | Standard |
@@ -511,8 +549,10 @@ alone is in [fsharp.md](fsharp.md).
 | `constant.zero-to-one`, `constant.to-zero` | F# has the same changes as `number.zero-to-one` and `number.to-zero`, in the default profile. |
 | `il.*` | `--il` reads C# projects only. |
 | `blazor.*` | Razor components (`.razor` files) are C#. |
+| `razorpages.*` | Razor Pages and views (`.cshtml` files) are C#. |
 | `arch.*` | Finding the source of a type uses Roslyn, which reads C# only. In a run over an F# project architecture tests are left out. |
 | `playwright.*` | Razor components, ASP.NET Core endpoints and Playwright calls are read from C# syntax. The shorter wait of `--playwright-timeout-ms` works for Playwright tests of an F# project too. |
+| `store.dispatch.skip` | `statement.remove-void-call` covers it: in F# the call in `fun () -> dispatcher.Dispatch action` is one it removes. |
 | `property.*` | Written for C# syntax. FsCheck tests of an F# project run, with the ordinary F# mutators. |
 
 ## JavaScript and TypeScript
@@ -561,6 +601,19 @@ The [Common Mutators](#common-mutators), and these.
 | `statement` | `statement.call-removal` | remove a call statement |
 |  | `statement.expression-removal` | remove an assignment or increment statement |
 |  | `statement.jump-removal` | remove return;, throw, break or continue |
+| `store.dispatch` | `store.dispatch.drop-unwrap` | dispatch(thunk()).unwrap() → dispatch(thunk()) |
+| `store.effect` | `store.effect.ignore-action` | an effect does not react to an action: ofType(a, b) → ofType(b) |
+|  | `store.effect.reject-to-fulfill` | a failed thunk succeeds: rejectWithValue(error) → error |
+|  | `store.effect.skip` | a saga does not run an effect: yield put(action) → yield undefined |
+| `store.entity` | `store.entity.other-operation` | an entity adapter adds instead of upserting or setting, or the other way round |
+| `store.middleware` | `store.middleware.block-action` | middleware does not pass an action on: next(action) → undefined |
+| `store.reducer` | `store.reducer.drop-case` | remove addCase, addMatcher or addDefaultCase, or an action of an on(...) |
+|  | `store.reducer.drop-slice` | remove a reducer from combineReducers, configureStore or provideStore |
+|  | `store.reducer.drop-state-spread` | \{ ...state, a: 1 \} → \{ a: 1 \} |
+|  | `store.reducer.drop-update` | \{ ...state, a: 1, b: 2 \} → \{ ...state, b: 2 \} |
+|  | `store.reducer.ignore-action` | a reducer returns the state it was given |
+|  | `store.reducer.mutate-state` | \{ ...state, a: 1 \} → Object.assign(state, \{ a: 1 \}), which changes the old state |
+| `store.selector` | `store.selector.no-memo` | a createSelector that builds an object or array builds a new one on every call |
 | `string` | `string.empty-to-text` | "" → "mutate.net" |
 |  | `string.template-to-empty` | \`text\` → \`\` |
 |  | `string.to-empty` | "text" → "" |
@@ -600,6 +653,7 @@ The [Common Mutators](#common-mutators), and these.
 | `rel` | `rel.gt-to-eq` | \> → == |
 |  | `rel.gt-to-lt`, `rel.lt-to-gt` | \> ↔ \< |
 |  | `rel.lt-to-eq` | \< → == |
+| `store.reducer` | `store.reducer.ignore-action` | a Yew or Yewdux reducer returns the state it was given |
 <!-- /mutators -->
 
 ## Go
@@ -621,6 +675,8 @@ The [Common Mutators](#common-mutators), and these.
 | `loop` | `loop.break-to-continue` | break → continue in a loop |
 | `rel` | `rel.gt-to-le` | \> → \<= |
 |  | `rel.lt-to-ge` | \< → \>= |
+| `store.effect` | `store.effect.drop-command` | a returned tea.Cmd → nil |
+| `store.reducer` | `store.reducer.ignore-action` | a case of a Bubble Tea Update returns the model it was given |
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
 <!-- /mutators -->
 

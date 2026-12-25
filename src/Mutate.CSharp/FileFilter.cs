@@ -51,7 +51,7 @@ internal sealed class FileFilter
     }
 
     /// <summary>
-    /// The path of the <c>.razor</c> file <paramref name="tree"/> was generated from, when that file is in the project and
+    /// The path of the <c>.razor</c> or <c>.cshtml</c> file <paramref name="tree"/> was generated from, when that file is in the project and
     /// matches the globs; null for any other tree.
     /// </summary>
     public string? IncludedRazorFile(SyntaxTree tree, CancellationToken cancellationToken) =>

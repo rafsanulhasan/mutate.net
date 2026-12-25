@@ -61,7 +61,7 @@ mutants run in a fresh test host, as C# static initializers do.
 
 ## Mutators
 
-F# has 223 mutators: every C# mutator whose syntax exists in F#, under the same id (but for numbers, `number.*`, and list and array literals, `collection.*`), so `--exclude-mutator` and
+F# has 235 mutators: every C# mutator whose syntax exists in F#, seven for Fluxor and Elmish ([stores.md](stores.md)) included, under the same id (but for numbers, `number.*`, and list and array literals, `collection.*`), so `--exclude-mutator` and
 `mutate.json` entries work for both. [mutators.md](mutators.md#f) lists them all, with the C# ones F# has no use for
 and why. `dotnet mutate list-mutators --language fsharp` prints them too.
 
@@ -75,6 +75,7 @@ and why. `dotnet mutate list-mutators --language fsharp` prints them too.
 | Literals and strings | `true` ↔ `false`, `"text"` ↔ `""`, `$"..."` → `""`, a number → `0` and `0` → `1` in its own type, `ToUpper` ↔ `ToLower`, `Trim()` → `""`, `String.IsNullOrEmpty` checks, ... |
 | Math and regex | `floor` ↔ `ceil`, `min` ↔ `max`, `sin` → `cos`, ... and their `Math` and `MathF` methods; the patterns of `Regex` calls (the same engine as C#) |
 | Async | `ConfigureAwait(false)` and `ConfigureAwait(true)` on tasks and value tasks, on by default, as for C# ([how to kill them](configure-await.md)) |
+| Parallel tasks | `Task.WhenAll` ↔ `Task.WhenAny`; `Parallel.ForEach` and `Parallel.ForEachAsync` over the first item only, with their exceptions lost (`ForEachAsync`), or one item at a time (strong profile); [how to kill them](parallel-tasks.md) |
 | Strong profile | the rest of the relational matrix, match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, `StringComparison`, optional arguments, exception types |
 
 Profiles and levels (`--mutator-profile`, `--mutation-level`) work as for C#; see
@@ -97,7 +98,6 @@ several lines where moving them would change the string.
   get a warning and only the changes that need no types.
 - **Equivalent-mutant filters** ([equivalent-mutants.md](equivalent-mutants.md)) are C# only, and
   `// mutate-disable-next-line` comments are not read in F# files.
-- **Solutions.** `--solution` mutates C# projects only; run F# projects one at a time with `--project`.
 - **Signature files** (`.fsi`) are compiled as they are; their implementation files are mutated.
 - **Test fingerprints** for the result cache and the incremental file: an F# test file is fingerprinted as a
   whole, so any edit to it re-tests every mutant its tests cover (C# tests are fingerprinted per class). C# test

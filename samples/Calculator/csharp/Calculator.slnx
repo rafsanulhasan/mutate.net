@@ -4,4 +4,6 @@
   <Project Path="Calculator.UnitTests/Calculator.UnitTests.csproj" />
   <Project Path="Calculator.IntegrationTests/Calculator.IntegrationTests.csproj" />
   <Project Path="Calculator.PlaywrightTests/Calculator.PlaywrightTests.csproj" />
+  <Project Path="Calculator.Store/Calculator.Store.csproj" />
+  <Project Path="Calculator.Store.Tests/Calculator.Store.Tests.csproj" />
 </Solution>

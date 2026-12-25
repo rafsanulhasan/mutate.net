@@ -14,6 +14,21 @@ public class SwedenTests
     public void Swedish_vat() => Assert.Equal(25, Rates.Vat("SE"));
 }
 
+// One after the other: Prices has a plain dictionary, which two threads can break.
+[Collection("Prices")]
+public class PriceTests
+{
+    [Fact]
+    public void A_pear_costs_400() => Assert.Equal(400, Prices.Of("pear"));
+}
+
+[Collection("Prices")]
+public class SamePriceTests
+{
+    [Fact]
+    public void A_pear_costs_the_same_again() => Assert.Equal(400, Prices.Of("pear"));
+}
+
 public class TicketTests
 {
     // Holds only the first time in a process.

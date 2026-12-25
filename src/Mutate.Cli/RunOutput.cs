@@ -39,11 +39,17 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
     /// <summary>Exit with <see cref="CliApp.SurvivorsFound"/> when any mutant survived.</summary>
     public bool FailOnSurvivors { get; set; }
 
-    /// <summary><c>project</c> or <c>solution</c>.</summary>
+    /// <summary><c>project</c>, <c>solution</c>, or <c>projects</c> for a list.</summary>
     public string Kind { get; set; } = "project";
 
-    /// <summary>The project or solution file.</summary>
+    /// <summary>The project or solution file; null for a list, whose projects are <see cref="Targets"/>.</summary>
     public string? Target { get; set; }
+
+    /// <summary>The files of a run over a list of projects.</summary>
+    public IReadOnlyList<string> Targets { get; set; } = [];
+
+    /// <summary>Reads the source of a file in the report, for the reports that show code.</summary>
+    public Func<ReportProject, string, string?> ReadSource { get; set; } = CliApp.ReadSource;
 
     /// <summary>The report, once written.</summary>
     public MutationReport? Report { get; set; }
@@ -142,6 +148,17 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
             if (Target is not null)
             {
                 json.WriteString("target", Target);
+            }
+
+            if (Targets.Count > 0)
+            {
+                json.WriteStartArray("targets");
+                foreach (string target in Targets)
+                {
+                    json.WriteStringValue(target);
+                }
+
+                json.WriteEndArray();
             }
 
             MutationScore? score = Report?.Score;

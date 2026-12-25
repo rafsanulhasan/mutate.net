@@ -148,12 +148,13 @@ public sealed class CommandTests : IDisposable
     [Theory]
     [InlineData("Shop.csproj", null, """["**/*.cs"]""")]
     [InlineData("Shop.csproj", "Pages/Index.razor", """["**/*.cs","**/*.razor"]""")]
+    [InlineData("Shop.csproj", "Pages/Index.cshtml", """["**/*.cs","**/*.cshtml"]""")]
     [InlineData("Shop.fsproj", null, """["**/*.fs"]""")]
-    [InlineData("package.json", null, "[]")]
-    [InlineData("Cargo.toml", null, "[]")]
-    [InlineData("go.mod", null, "[]")]
-    [InlineData("pyproject.toml", null, "[]")]
-    public async Task Init_writes_a_config_for_the_project_in_the_folder(string project, string? other, string mutate)
+    [InlineData("package.json", null, null)]
+    [InlineData("Cargo.toml", null, null)]
+    [InlineData("go.mod", null, null)]
+    [InlineData("pyproject.toml", null, null)]
+    public async Task Init_writes_a_config_for_the_project_in_the_folder(string project, string? other, string? mutate)
     {
         _box.Write(project);
         if (other is not null)
@@ -167,10 +168,9 @@ public sealed class CommandTests : IDisposable
             {
               "$schema": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
               "project": "{{project}}",
-              "wasm": [], "native": [], "llvmProgram": [], "projectFilter": [], "output": ".mutate", "mutate": {{mutate}},
-              "excludeMutators": [], "includeMutators": [], "disableEquivalentFilters": [], "testProjects": [], "testFiles": [], "testNodeArgs": [],
-              "thresholds": { "high": 80, "low": 60, "break": 0 },
-              "reporters": [], "msBuildProperties": {}
+              "output": ".mutate",
+              {{(mutate is null ? "" : $"\"mutate\": {mutate},")}}
+              "thresholds": { "high": 80, "low": 60, "break": 0 }
             }
             """);
     }
@@ -213,6 +213,49 @@ public sealed class CommandTests : IDisposable
 
         Assert.Equal((0, "Wrote ~/mutate.json\n", ""), await _box.RunAsync("init", "--force"));
         Assert.NotEqual("mine", _box.Read("mutate.json"));
+    }
+
+    [Theory]
+    [InlineData("csharp", "csharp", "Shop.csproj", """, "mutate": ["**/*.cs"]""")]
+    [InlineData("F#", "fsharp", "Shop.fsproj", """, "mutate": ["**/*.fs"]""")]
+    [InlineData("typescript", "javascript", "package.json", "")]
+    public async Task Init_writes_the_file_of_a_language(string language, string name, string project, string mutate)
+    {
+        _box.Write("Shop.csproj");
+        _box.Write("package.json");
+        _box.Write(project);
+        _box.Write("mutate.json", "mine");
+
+        Assert.Equal((0, $"Wrote ~/mutate.{name}.json\n", ""), await _box.RunAsync("init", "--language", language));
+
+        AssertConfig($"mutate.{name}.json", $$"""
+            {
+              "$schema": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.{{name}}.schema.json",
+              "project": "{{project}}"{{mutate}}
+            }
+            """);
+        Assert.Equal("mine", _box.Read("mutate.json"));
+        Assert.Equal((2, "", "Unknown language 'cobol'. Use csharp, fsharp, javascript, python, go, rust, java, cpp, php.\n"), await _box.RunAsync("init", "--language", "cobol"));
+    }
+
+    [Fact]
+    public async Task Init_writes_toon_when_the_name_says_so()
+    {
+        _box.Write("Shop.csproj");
+
+        Assert.Equal((0, "Wrote ~/mutate.toon\n", ""), await _box.RunAsync("init", "--config", "mutate.toon"));
+
+        Assert.Equal("""
+            project: Shop.csproj
+            output: .mutate
+            mutate[1]: **/*.cs
+            thresholds:
+              high: 80
+              low: 60
+              break: 0
+
+            """.ReplaceLineEndings("\n"), _box.Read("mutate.toon"));
+        Assert.Equal((1, "", "~/mutate.toon already exists. Delete it first: mutate.net reads the JSON or the TOON file, not both.\n"), await _box.RunAsync("init", "--force"));
     }
 
     private const string Stryker = """{ "stryker-config": { "project": "Shop.csproj" } }""";

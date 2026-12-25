@@ -247,6 +247,26 @@ cd samples/Bank/csharp
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.Operations
 ```
 
+### Razor Pages and MVC views
+
+`.cshtml` files are mutated too, C# and markup, and tested by asking the page over HTTP (`WebApplicationFactory`). The
+`razorpages.*` mutators remove an `@expression`, a partial view, a section or a dynamic attribute, render an element without
+its tag helpers (a form loses its action, a link its address), and change how a page handler answers: no redirect after a post,
+the page instead of `NotFound()`. If your `mutate.json` lists only `**/*.cs`, add `**/*.cshtml`. See
+[docs/razor-pages.md](docs/razor-pages.md).
+
+```powershell
+cd samples/Bank/csharp
+dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --project src/Bank.BackOffice -t tests/Bank.BackOffice.Tests
+```
+
+### MAUI, browser WebAssembly and several target frameworks
+
+mutate.net mutates the target framework that your tests load. A MAUI app needs `net11.0` among its frameworks, as for any unit test;
+its shared code is then mutated on Windows and Linux, and code for Windows with tests for the Windows framework. Tests that need an Android, iOS or Mac
+Catalyst device do not run. Test projects for `net11.0-browser` run inside WebAssembly, under Node.js. `--framework net10.0
+--framework net11.0` (or `all`) tests several frameworks in one report. See [docs/platforms.md](docs/platforms.md).
+
 ### Choosing tests
 
 For C# and F#, `--test-filter <expr>` (Stryker's name `--test-case-filter` works too; `"testFilter"` in mutate.json) runs only the
@@ -351,6 +371,20 @@ test, 2.1 s of test time`). `--ignore-static` (`"ignoreStatic": true`) skips the
 does: they become `Ignored` ("static mutant (--ignore-static)") and leave the score. See
 [docs/static-mutants.md](docs/static-mutants.md).
 
+### Several projects and test projects
+
+`--project` and `--test-project` can be repeated and take globs (`"projects"` and `"testProjects"` in `mutate.json`):
+
+```powershell
+dotnet mutate --project src/Orders --project src/Billing                      # their test projects are found
+dotnet mutate --project tests/Shop.Tests                                      # every project this test project references
+dotnet mutate --project src/Orders -t tests/Orders.UnitTests -t tests/Orders.IntegrationTests
+dotnet mutate --project "src/**/*.csproj" --project "!src/Legacy/**" --project web/package.json
+```
+
+Each test project runs once, for all the projects it references, and one report and one score cover everything, in any mix of
+languages. See [docs/several-projects.md](docs/several-projects.md).
+
 ### Solution-wide runs
 
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
@@ -361,7 +395,7 @@ dotnet mutate run --solution app.slnx --project-filter "src/**" --project-filter
 ```
 
 Run from a folder that holds one `.sln` or `.slnx` and no single project, `dotnet mutate` picks the solution by
-itself. Every C# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
+itself. Every C# and F# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
 in `.Tests` or `.Test`) is mutated, and each runs the test projects that reference it, directly or through another project.
 The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
 project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
@@ -387,9 +421,26 @@ arguments or config, 3 score below `--break-at`, 4 the run is incomplete (cancel
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs),
 `report survivors` and `report mutant <id>` (query an existing report), and `report suggest-tests` (asks Claude for tests
 that kill survivors).
-Run with `--help` for every option. Options can also come from `mutate.json` (editors complete it, from its
-[schema](schema/mutate.schema.json)), or from another file given with
-`--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins.
+Run with `--help` for every option.
+
+### Settings files
+
+Options can also come from `mutate.json` (editors complete it, from its [schema](schema/mutate.schema.json)), or from another file given with
+`--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins. In a repository with several languages, settings for one of
+them go under `"languages"` in the same file, or in a file of their own such as `mutate.csharp.json`:
+
+```json
+{
+  "thresholds": { "break": 50 },
+  "languages": {
+    "csharp": { "project": "src/Shop/Shop.csproj", "mutatorProfile": "strong" },
+    "javascript": { "project": "web/package.json", "testRunner": "vitest" }
+  }
+}
+```
+
+The same files can be written in TOON for AI agents (`mutate.toon`, `mutate.csharp.toon`). [docs/configuration.md](docs/configuration.md) says
+which file wins and which files are read. Most settings at once:
 
 ```json
 {
@@ -403,7 +454,7 @@ Run with `--help` for every option. Options can also come from `mutate.json` (ed
   "mutationLevel": null,
   "includeMutators": ["return.*"],
   "msBuildProperties": { "Configuration": "Debug" },
-  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj"],
+  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj", "tests/Integration/**/*.csproj"],
   "concurrency": 4,
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
@@ -609,11 +660,11 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 
 | Language | Mutators | Of them |
 | --- | ---: | --- |
-| C# | 367 | 233 by default, 41 opt-in, 37 for IL (`--il`), 17 for Blazor, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
-| F# | 223 | 185 by default, 38 opt-in |
-| JavaScript and TypeScript | 72 | |
-| Rust | 58 | |
-| Go | 40 | |
+| C# | 393 | 243 by default, 43 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
+| F# | 235 | 195 by default, 40 opt-in |
+| JavaScript and TypeScript | 85 | |
+| Rust | 59 | |
+| Go | 42 | |
 | Python | 79 | |
 | Java | 85 | experimental: 57 in source, 28 for compiled classes (`--bytecode`) |
 | C and C++ | 51 | experimental |
@@ -659,8 +710,11 @@ The C# set covers what Stryker.NET mutates, and more:
 | Statements | remove a call, assignment, increment or await; remove `return;`, `throw`, `break`, `continue`; `break` ↔ `continue` |
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below); [how to kill them](docs/configure-await.md) |
+| Parallel tasks | `Task.WhenAll` ↔ `Task.WhenAny`; `Parallel.ForEach` and `Parallel.ForEachAsync` over the first item only, with their exceptions lost (`ForEachAsync`), or one item at a time (strong profile); [how to kill them](docs/parallel-tasks.md) |
 | Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
+| Razor Pages, MVC views | remove `@expression`, `<partial>` or `asp-route-id="@Model.Id"`; `<form asp-page="Edit">` → `<form>`; `RedirectToPage("Index")` → `Page()`; `NotFound()` → `Page()` ([all of them](docs/razor-pages.md#the-mutators)) |
+| Stores | for Fluxor: a reducer returns the old state or drops one member, an action is not dispatched, an effect does nothing, `MayDispatchAction` → `true`, `false` ([all of them](docs/stores.md#c-fluxor)) |
 | Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
@@ -777,8 +831,8 @@ mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filt
 ### F#
 
 The F# set (`dotnet mutate list-mutators --language fsharp`) has every C# mutator whose syntax exists in F#, under
-the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 223 mutators from preview7,
-30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
+the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 235 mutators, 223 in preview7
+and 30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
 See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 
 | Group | Examples |
@@ -788,6 +842,7 @@ See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 | Collections and LINQ | `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, `[ a; b ]` → `[]`, `[]` → a list with one default element |
 | Literals, strings, math, regex | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0`, `0` → `1`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
 | Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)` |
+| Stores | Fluxor and Elmish: `{ model with A = 1 }, Cmd.ofMsg m` → `model, Cmd.ofMsg m` and `{ model with A = 1 }, Cmd.none` ([all of them](docs/stores.md#f-fluxor-and-elmish)) |
 | `strong` profile | match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, optional arguments, exception types |
 
 ### JavaScript and TypeScript
@@ -803,6 +858,7 @@ The Babel and the Rust engine find the same mutants:
 | Literals | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, `` `text` `` → ``` `` ```, `[a]` → `[]`, `[]` → `["mutate.net"]`, `{ a: 1 }` → `{}` |
 | Calls | `some` ↔ `every`, `startsWith` ↔ `endsWith`, `min` ↔ `max`, ...; `xs.filter(f)`, `xs.sort()`, `s.trim()`, `xs.slice(1)` → the receiver; `a?.b` → `a.b` |
 | Functions | `() => x` → `() => undefined` |
+| Stores | Redux, Redux Toolkit, `useReducer`, NgRx and redux-saga: `{ ...state, a: 1 }` → `state`, `{ a: 1 }` or a change of the old state; remove a case, a slice or an effect; a selector without memoization ([all of them](docs/stores.md#javascript-and-typescript)) |
 | Statements and blocks | remove a call, assignment, increment, `return;`, `throw`, `break` or `continue`; empty a function, `if`, `else`, loop or `try` body |
 | Regex | in `/ab+c/g` literals and string patterns of `new RegExp("...")` / `RegExp("...")`, the 14 `regex.*` mutators of the C# set: remove an anchor (`^`, `$`, `\b`), remove a quantifier or make it lazy or change its bounds (`a+` → `a`, `a+?`, `a{2,}`), negate a class, remove a member or widen it (`[a-z]` → `[^a-z]`, `[b-z]`, `[\w\W]`), `\d` ↔ `\D`, `\d` → `d` or `[\d\D]`, `\p{L}` ↔ `\P{L}`, `(a)` → `(?:a)`, `(?=a)` ↔ `(?!a)`; flags stay, and a result that is not a valid regex is dropped |
 
@@ -817,6 +873,7 @@ swaps Stryker makes:
 | Operators | `+` → `*`; `-` → `/`; `*` → `+`; `/` → `%`; `%` → `+`; `<` → `>`, `==`; `>` → `<`, `==`; the same and the common changes for `+=` and the other compound assignments |
 | Boolean | `true` ↔ `false` |
 | Match | remove an arm when a `_` arm follows; a guard → `true`, `false` |
+| Stores | a Yew or Yewdux reducer returns the state it was given ([more](docs/stores.md#rust-yew-and-yewdux)) |
 
 Tests, `#[cfg(test)]` code, `const` items and `const fn`, macro bodies and `#[mutants::skip]` items are left alone.
 A mutant that does not compile (a `-` on a `String`, a `Default::default()` for a type without `Default`) is found
@@ -831,6 +888,7 @@ from go/types so every mutant compiles (`+` → `-` is not tried on strings):
 | --- | --- |
 | Relational and bitwise | `<` → `>=`, `>` → `<=`, `&^` → `&` |
 | Statements | `x++` ↔ `x--`, `+=` ↔ `-=` and the other compound assignments, `x += y` → `x = y`, `break` → `continue` in a loop |
+| Bubble Tea | a message is ignored, a returned `tea.Cmd` → `nil` ([more](docs/stores.md#go-bubble-tea)) |
 
 ### Python
 
@@ -1197,7 +1255,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Redux, Fluxor and other stores](docs/stores.md) (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See
