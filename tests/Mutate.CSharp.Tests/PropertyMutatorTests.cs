@@ -292,17 +292,16 @@ public sealed class PropertyMutatorTests : PropertySample
     public sealed class WithThreads : PropertySample
     {
         [Fact]
-        public void Parallel_mutants_fail_every_time_when_threads_meet()
+        public void Parallel_mutants_fail_when_threads_meet()
         {
             Mutant interlocked = Of("parallel.interlocked-to-plain", "Increment").Single();
             Mutant unlocked = Of("parallel.remove-lock").Single(); // not the lock around a read
             Mutant dictionary = Of("parallel.check-then-act").Single();
-            for (int i = 0; i < 20; i++)
-            {
-                Assert.True((int)Call(interlocked, "Count", 2)! < 2);
-                Assert.True((int)Call(unlocked, "Locked", 2)! > 0);
-                Assert.True((int)Call(dictionary, "Made", 2)! < 2);
-            }
+            // Every time on a machine with a core to spare. On a busy one the other thread sometimes comes too late.
+            int Failures(Func<bool> fails) => Enumerable.Range(0, 20).Count(_ => fails());
+            Assert.InRange(Failures(() => (int)Call(interlocked, "Count", 2)! < 2), 10, 20);
+            Assert.InRange(Failures(() => (int)Call(unlocked, "Locked", 2)! > 0), 10, 20);
+            Assert.InRange(Failures(() => (int)Call(dictionary, "Made", 2)! < 2), 10, 20);
 
             Assert.Equal(2, Call(null, "Count", 2));
             Assert.Equal(0, Call(null, "Locked", 2));

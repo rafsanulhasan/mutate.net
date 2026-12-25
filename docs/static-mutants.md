@@ -41,7 +41,7 @@ is shared (a singleton), and one that is checked in one method and filled in ano
 
 **Results that tests share.** The same is true when a test keeps a result for the other tests, such as `static readonly Lazy<Result> s_result = new(() =>
 Run(...))`. The code behind it runs in one test only, whichever comes first, so every mutant it reaches runs every test in a fresh process. In
-mutate.net's own C# project one such field did that to a fifth of the mutants. If the result is quick to make, let every test make its own.
+mutate.net's own C# project one such field did that to 1,329 of 8,167 mutants. If the result is quick to make, let every test make its own.
 
 **Tasks left running** (C# and F#): `Task.WhenAll` → `Task.WhenAny` can leave tasks running after the test, so it gets a fresh process too, to keep
 them away from the mutants after it. It is not marked static either.
