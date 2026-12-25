@@ -186,4 +186,139 @@ public sealed class StoreMutantTests
             """,
             "",
             "store.*");
+
+    /// <summary>Functions that are nearly one of a store: another type, name, number of parameters or return value.</summary>
+    [Fact]
+    public void Functions_that_are_almost_part_of_a_store() =>
+        FSharpCode.HasMutants(
+            Fluxor + """
+            type Reducers() =
+                [<ReducerMethod>]
+                static member OtherType(state: State, action: int) = action + 1
+                [<ReducerMethod>]
+                static member Unnamed((_: State), action: int) = { Count = action; Name = "" }
+                [<ReducerMethod>]
+                static member Nothing() = { Count = 1; Name = "" }
+                [<ReducerMethod>]
+                static member Thrown(state: State, action: int) : State = if action > 1 then failwith "no" else raise (System.Exception())
+                [<ReducerMethod>]
+                static member Nested(state: State, action: int) = (((if action > 0 then ({ state with Count = 7 }) else (state))))
+            type Effects() =
+                [<EffectMethod>]
+                member _.Counted(action: int, dispatcher: IDispatcher) : Task<int> = Task.FromResult(action)
+                [<EffectMethod>]
+                member _.Unit(action: int, dispatcher: IDispatcher) = ()
+                [<EffectMethod>]
+                member _.Steps(action: int, dispatcher: IDispatcher) : Task =
+                    dispatcher.Dispatch(action)
+                    Task.Delay(action)
+            type Gate() =
+                inherit Middleware()
+                override _.MayDispatchAction(action) = if action :? int then false else action :? string
+            type Deep() =
+                inherit Gate()
+                override _.MayDispatchAction(action) = action :? char
+            type Own() =
+                member _.MayDispatchAction(action: obj) = action :? int
+                member _.Reduce(state: State, action: int) = { state with Count = action }
+                abstract HandleAsync: int -> Task
+                default _.HandleAsync(action) = Task.Delay(action)
+            type OwnChild() =
+                inherit Own()
+                override _.HandleAsync(action) = Task.Delay(action)
+                override _.ToString() = "own"
+            """,
+            """
+            store.reducer.ignore-action: { state with Count = 7 } -> state
+            store.dispatch.twice: dispatcher.Dispatch(action) -> (dispatcher.Dispatch(action); dispatcher.Dispatch(action))
+            store.middleware.allow-action: action :? string -> true
+            store.middleware.block-action: action :? string -> false
+            store.middleware.allow-action: action :? char -> true
+            store.middleware.block-action: action :? char -> false
+            """,
+            "store.*");
+
+    [Fact]
+    public void Functions_that_are_almost_an_update_of_Elmish() =>
+        FSharpCode.HasMutants(
+            Elmish + """
+            module Program =
+                let struct' (msg: Msg) (model: Model) = struct (model, [ 1 ])
+                let three (msg: Msg) (model: Model) = model, Cmd.ofMsg msg, 1
+                let numbers (msg: Msg) (model: Model) = model, [ 1 ]
+                let functions (msg: Msg) (model: Model) = model, [ fun (x: int) -> x ]
+                let returning (msg: Msg) (model: Model) = model, [ fun (d: Msg -> int) -> () ]
+                let answering (msg: Msg) (model: Model) = model, [ fun (d: Msg -> unit) -> 1 ]
+                let unnamed (msg: Msg) ({ Count = n }: Model) = { Count = n + 1; Name = "" }, Cmd.ofMsg msg
+                let failing (msg: Msg) (model: Model) : Model * Cmd<Msg> = failwith "no"
+                let thrown (msg: Msg) (model: Model) : Model * Cmd<Msg> = failwith "no", Cmd.ofMsg msg
+                let pair ((msg: Msg), (model: Model)) = { model with Name = "p" }, Cmd.ofMsg msg
+                let other (msg: Msg) (model: Model) : Model * Cmd<Msg> = pair (msg, model)
+                let two (before: Model) (after: Model) = { after with Count = before.Count }, Cmd.none
+                let copied (msg: Msg) (model: Model) =
+                    let old = model
+                    { old with Count = 1; Name = "" }, Cmd.none
+                let named (msg: Msg) (model: Model) = { model with Model.Count = 1; Name = "" }, Cmd.none
+                let extended (msg: Msg) (model: Model) =
+                    let next = { model with Count = 5 }
+                    next, Cmd.none
+            """,
+            """
+            store.effect.drop-command: Cmd.ofMsg msg -> Cmd.none as []
+            store.effect.drop-command: Cmd.ofMsg msg -> Cmd.none as []
+            store.reducer.ignore-action: { model with Name = "p" } -> model
+            store.effect.drop-command: Cmd.ofMsg msg -> Cmd.none as []
+            store.reducer.ignore-action: pair (msg, model) -> model, Cmd.none as (model, [])
+            store.reducer.ignore-action: { after with Count = before.Count } -> after
+            store.reducer.ignore-action: { old with Count = 1; Name = "" } -> model
+            store.reducer.ignore-action: { model with Model.Count = 1; Name = "" } -> model
+            store.reducer.drop-update: "" -> model.Name
+            store.reducer.drop-update: 5 -> model.Count
+            store.reducer.ignore-action: next -> model
+            """,
+            "store.*");
+
+    /// <summary>Only an update that takes a message and the model, in a file that uses Elmish.</summary>
+    [Theory]
+    [InlineData("let update (msg: int) (model: Model) = { model with Count = msg }", "Elmish", true)]
+    [InlineData("let update (msg: int) (model: Model) = { model with Count = msg }", "Elmisj", false)]
+    [InlineData("let upside (msg: int) (model: Model) = { model with Count = msg }", "Elmish", false)]
+    [InlineData("let update (model: Model) = { model with Count = 1 }", "Elmish", false)]
+    [InlineData("let update (a: int) (msg: int) (model: Model) = { model with Count = msg }", "Elmish", false)]
+    [InlineData("let update (model: Model) (msg: int) = { model with Count = msg }", "Elmish", false)]
+    [InlineData("let update (msg: int) (model: Model) = msg", "Elmish", false)]
+    [InlineData("let update (msg: int) ({ Count = n }: Model) = { Count = n; Name = \"\" }", "Elmish", false)]
+    public void An_update_without_commands_is_known_by_its_name_and_its_parameters(string function, string library, bool found) =>
+        FSharpCode.Find($"module App // {library}\ntype Model = {{ Count: int; Name: string }}\n{function}\n", id => id.StartsWith("store.", StringComparison.Ordinal), typed: true)
+            .Count.ShouldBe(found ? 1 : 0);
+
+    /// <summary>Dispatched on the store itself or by an action over several lines, which cannot be written twice.</summary>
+    [Fact]
+    public void Dispatching() =>
+        FSharpCode.HasMutants(
+            """
+            namespace Fluxor
+            type IDispatcher = abstract Dispatch: action: obj -> unit
+            type Dispatcher() =
+                member _.Dispatch(action: obj) = ()
+            type IStore =
+                inherit IDispatcher
+            type Own() = member _.Dispatch(action: obj) = ()
+            namespace App
+            open Fluxor
+            module M =
+                let run (d: Dispatcher) (i: IDispatcher) (s: IStore) (o: Own) =
+                    d.Dispatch("a")
+                    i.Dispatch 1
+                    s.Dispatch("b")
+                    o.Dispatch("c")
+                    d.Dispatch(
+                        "d")
+            """,
+            """
+            store.dispatch.twice: d.Dispatch("a") -> (d.Dispatch("a"); d.Dispatch("a"))
+            store.dispatch.twice: i.Dispatch 1 -> (i.Dispatch 1; i.Dispatch 1)
+            store.dispatch.twice: s.Dispatch("b") -> (s.Dispatch("b"); s.Dispatch("b"))
+            """,
+            "store.*");
 }
