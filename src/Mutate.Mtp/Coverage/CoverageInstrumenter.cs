@@ -50,7 +50,6 @@ internal sealed partial class CoverageInstrumenter
             using ModuleDefinition module = ModuleDefinition.ReadModule(assemblyPath, new ReaderParameters
             {
                 InMemory = true,
-                ReadSymbols = true,
                 SymbolReaderProvider = new DefaultSymbolReaderProvider(throwIfNoSymbol: false),
                 AssemblyResolver = resolver,
             });
@@ -64,7 +63,7 @@ internal sealed partial class CoverageInstrumenter
                 return $"{name} is not a pure .NET assembly.";
             }
 
-            var files = new ProjectFiles(projectPath);
+            var files = new ProjectFiles(projectPath, module);
             FieldReference page = AddProbeType(module, out Instruction size);
             bool any = false;
             if (!IsExcluded(module.Assembly))
@@ -202,7 +201,7 @@ internal sealed partial class CoverageInstrumenter
             ids.Add(_probes.Count);
         }
 
-        foreach ((Instruction start, SequencePoint point) in points.Where(p => !p.Value.IsHidden).OrderBy(p => p.Key.Offset))
+        foreach ((Instruction start, SequencePoint point) in points.Where(p => !p.Value.IsHidden))
         {
             if (files.Find(point.Document.Url) is { } file)
             {
@@ -211,12 +210,9 @@ internal sealed partial class CoverageInstrumenter
         }
 
         // Numbered within the method and line, so that builds for other frameworks give the same names.
-        var ordinals = new Dictionary<(string File, int Line), int>();
-        foreach ((Instruction jump, SequencePoint point) in branches)
+        foreach ((int ordinal, (Instruction jump, SequencePoint point)) in branches.GroupBy(b => (b.Point.Document.Url, b.Point.StartLine)).SelectMany(line => line.Index()))
         {
             string file = files.Find(point.Document.Url)!;
-            int ordinal = ordinals.GetValueOrDefault((file, point.StartLine));
-            ordinals[(file, point.StartLine)] = ordinal + 1;
             Instruction[] ways = [jump.Next, .. jump.Operand as Instruction[] ?? [(Instruction)jump.Operand]];
             for (int way = 0; way < ways.Length; way++)
             {
@@ -249,7 +245,9 @@ internal sealed partial class CoverageInstrumenter
     /// <summary>Where a jump ends up when it only leads to other jumps, unless they are statements (<c>continue</c>).</summary>
     private static Instruction Destination(Instruction instruction, IDictionary<Instruction, SequencePoint> points)
     {
-        for (int i = 0; i < 100 && instruction.OpCode.Code is Code.Br or Code.Br_S && !(points.TryGetValue(instruction, out SequencePoint? point) && !point.IsHidden); i++)
+        // An endless loop without a statement in it leads to itself.
+        var seen = new HashSet<Instruction>();
+        while (instruction.OpCode.Code is Code.Br or Code.Br_S && !(points.TryGetValue(instruction, out SequencePoint? point) && !point.IsHidden) && seen.Add(instruction))
         {
             instruction = (Instruction)instruction.Operand;
         }
@@ -404,26 +402,34 @@ internal sealed partial class CoverageInstrumenter
     }
 
     /// <summary>Which source files count, and their paths in the report.</summary>
-    private sealed class ProjectFiles(string projectPath)
+    private sealed class ProjectFiles
     {
-        private readonly string _directory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
-        private readonly Dictionary<string, string?> _known = new(StringComparer.Ordinal);
+        private readonly string _directory;
+        private readonly Dictionary<string, string?> _paths;
+
+        public ProjectFiles(string projectPath, ModuleDefinition module)
+        {
+            _directory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
+            _paths = module.GetTypes().SelectMany(t => t.Methods).SelectMany(m => m.DebugInformation.SequencePoints).Select(p => p.Document.Url)
+                .Distinct(StringComparer.Ordinal).ToDictionary(d => d, PathOf, StringComparer.Ordinal);
+        }
 
         /// <summary>The path relative to the project, with forward slashes, or null for a file that is left out.</summary>
-        public string? Find(string document)
+        public string? Find(string document) => _paths[document];
+
+        private string? PathOf(string document)
         {
-            if (!_known.TryGetValue(document, out string? path))
+            if (Locate(document) is not { } file)
             {
-                _known[document] = path = Locate(document) is { } file ? Path.GetRelativePath(_directory, file).Replace('\\', '/') : null;
-                // Generated files, and sources that a NuGet package brought along.
-                if (path is not null && (path.StartsWith("obj/", StringComparison.OrdinalIgnoreCase)
-                    || (path.StartsWith("..", StringComparison.Ordinal) && path.Contains("/contentFiles/", StringComparison.OrdinalIgnoreCase))))
-                {
-                    _known[document] = path = null;
-                }
+                return null;
             }
 
-            return path;
+            // Generated files, and sources that a NuGet package brought along.
+            string path = Path.GetRelativePath(_directory, file).Replace('\\', '/');
+            return path.StartsWith("obj/", StringComparison.OrdinalIgnoreCase)
+                || (path.StartsWith("..", StringComparison.Ordinal) && path.Contains("/contentFiles/", StringComparison.OrdinalIgnoreCase))
+                ? null
+                : path;
         }
 
         private string? Locate(string document)
