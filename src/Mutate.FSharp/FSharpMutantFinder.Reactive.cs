@@ -57,8 +57,8 @@ internal sealed partial class FSharpMutantFinder
             return;
         }
 
-        bool isStatic = source == "Observable" || source.EndsWith(".Observable", StringComparison.Ordinal);
-        if (name == "RefCount" && arguments.Count == 0 && ReceiverCall(app) is ("Publish" or "Replay", { } shared))
+        bool isStatic = IsObservableClass(source);
+        if (name == "RefCount" && arguments.Count == 0 && ReceiverCall(app) is ("Publish" or "Replay", { } shared) && !IsObservableClass(shared))
         {
             Add(app.Range, ReactiveOperators.RemoveShare.Id, shared + ".AsObservable()", null, once);
         }
@@ -81,6 +81,9 @@ internal sealed partial class FSharpMutantFinder
             Add(app.Range, removal, source + ".AsObservable()", null, once);
         }
     }
+
+    /// <summary>True for the class in <c>Observable.Merge(a, b)</c>, where a stream stands in <c>a.Merge(b)</c>.</summary>
+    private static bool IsObservableClass(string source) => source == "Observable" || source.EndsWith(".Observable", StringComparison.Ordinal);
 
     /// <summary>False for the swaps that this overload's twin does not have.</summary>
     private static bool Fits(FSharpFunctionUse use, string from, string to, IReadOnlyList<SynExpr> arguments, bool isStatic)

@@ -12,13 +12,16 @@
     <!-- What the test sources of the rx.* mutators are compiled against. -->
     <PackageReference Include="FSharp.Control.Reactive" />
     <PackageReference Include="System.Reactive" />
+    <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3.mtp-v2" />
+    <Using Include="Shouldly" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Every\EveryMutator.fs;Every\Fluxor.fs;Every\Stores.fs;Every\Every.fsproj" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\ShouldSucceed.cs" Link="ShouldSucceed.cs" />
     <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
   </ItemGroup>
   <ItemGroup>
