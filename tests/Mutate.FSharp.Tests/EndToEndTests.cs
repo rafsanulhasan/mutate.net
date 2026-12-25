@@ -93,6 +93,16 @@ public sealed class EndToEndTests : IDisposable
                     let found = List.ofSeq (load ()).Keys
                     names <- Some found
                     found
+
+            let private prices = System.Collections.Generic.Dictionary<string, int>()
+
+            let price (item: string) =
+                match prices.TryGetValue item with
+                | true, known -> known
+                | _ ->
+                    let found = item.Length * 100
+                    prices[item] <- found
+                    found
             """);
         string tests = Write("Rates.Tests/Rates.Tests.fsproj", Project("Tests.fs", """
             <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
@@ -111,6 +121,12 @@ public sealed class EndToEndTests : IDisposable
 
             [<Fact>]
             let ``Two countries`` () = Assert.Equal(2, List.length (Rates.countries ()))
+
+            [<Fact>]
+            let ``A pear costs 400`` () = Assert.Equal(400, Rates.price "pear")
+
+            [<Fact>]
+            let ``A pear costs the same again`` () = Assert.Equal(400, Rates.price "pear")
             """);
         string application = await TestProjects.BuildAsync(tests, new Dictionary<string, string>(), cancellationToken);
 

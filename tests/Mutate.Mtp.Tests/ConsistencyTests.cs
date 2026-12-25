@@ -78,6 +78,8 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         Assert.Contains("20 + 5 -> 20 - 5: Killed", forward);
         Assert.Contains("s_table ??= Load(); -> {\r\n}: Killed", forward);
         Assert.Contains("s_last + 1 -> s_last - 1: Killed", forward);
+        // Only seen by a process that has not looked the price up yet.
+        Assert.Contains("s_prices.TryGetValue(item, out int known) -> !(s_prices.TryGetValue(item, out int known)): Killed", forward);
     }
 
     private async Task<string[]> VerdictsAsync(int concurrency, bool reverse)
@@ -86,6 +88,25 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         await using MtpTestRunner runner = sample.NewRunner(concurrency);
         await MutantScheduler.RunAsync(reverse ? [.. mutants.Reverse()] : mutants, runner, new SchedulerOptions { Concurrency = concurrency }, null, TestContext.Current.CancellationToken);
         return [.. mutants.Select(m => $"{m.OriginalText} -> {m.ReplacementText}: {m.Status}")];
+    }
+
+    [Theory]
+    [InlineData("s_table ??= Load();", "{\r\n}", "vat")]
+    [InlineData("s_prices.TryGetValue(item, out int known)", "!(s_prices.TryGetValue(item, out int known))", "pear")]
+    public async Task Only_a_fresh_process_shows_a_mutant_that_keeps_a_cache_from_being_filled(string original, string replacement, string tests)
+    {
+        await using MtpTestRunner runner = sample.NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        string[] covering = [.. coverage.Tests.Where(t => t.DisplayName.Contains(tests, StringComparison.Ordinal)).Select(t => t.TestId)];
+        int mutant = MutantOf(original, replacement);
+
+        MutantRunResult warm = await runner.RunMutantAsync(mutant, covering, TimeSpan.FromSeconds(30), freshHost: false, TestContext.Current.CancellationToken);
+        MutantRunResult fresh = await runner.RunMutantAsync(mutant, covering, TimeSpan.FromSeconds(30), freshHost: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, covering.Length);
+        Assert.Equal((MutantStatus.Survived, MutantStatus.Killed), (warm.Status, fresh.Status));
+        // So the engine asks for one.
+        Assert.True(sample.Mutants.Single(m => m.Id == mutant).NeedsFreshHost);
     }
 
     [Fact]

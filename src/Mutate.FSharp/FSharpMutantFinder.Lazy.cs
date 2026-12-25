@@ -8,10 +8,10 @@ namespace MutateNet.FSharp;
 
 /// <summary>
 /// Finds the mutants that keep code from filling a value of the whole process the first time it is needed, such as
-/// <c>if isNull table then table &lt;- load ()</c> removed.
+/// <c>if isNull table then table &lt;- load ()</c> removed, or a <c>match cache.TryGetValue key with</c> that adds what is missing.
 /// </summary>
 /// <remarks>
-/// A process that filled the value before shows no difference, so in a warm test host such a mutant survives or not depending on
+/// A process that filled the value, or added that entry, before shows no difference, so in a warm test host such a mutant survives or not depending on
 /// what ran there earlier. The coverage pass does not see it either: the code runs as often in every run, and only the code it
 /// calls runs less.
 /// </remarks>
@@ -19,6 +19,15 @@ internal sealed partial class FSharpMutantFinder
 {
     /// <summary>The functions that call the function they are given when there is no value yet.</summary>
     private static readonly HashSet<string> s_fallbacks = new(StringComparer.Ordinal) { "defaultWith", "orElseWith" };
+
+    /// <summary>The methods that put something into the collection they are called on.</summary>
+    private static readonly HashSet<string> s_adding = new(StringComparer.Ordinal)
+    {
+        "Add", "TryAdd", "AddRange", "AddOrUpdate", "AddFirst", "AddLast", "Insert", "Push", "Enqueue", "Set", "UnionWith",
+    };
+
+    /// <summary>The methods that fill what is missing by themselves.</summary>
+    private static readonly HashSet<string> s_filling = new(StringComparer.Ordinal) { "GetOrAdd", "GetOrCreate", "GetOrCreateAsync", "GetOrCreateValue" };
 
     /// <summary>Code that fills a value once.</summary>
     /// <param name="Whole">All of it.</param>
@@ -28,8 +37,14 @@ internal sealed partial class FSharpMutantFinder
 
     private readonly List<Fill> _fills = [];
 
-    /// <summary>Where the names of the file's <c>static let mutable</c> values stand: the checker does not say that they are static.</summary>
-    private readonly HashSet<(int Line, int Column)> _staticLets = [];
+    /// <summary>
+    /// Where the names of values stand that live on though the checker calls them local: <c>static let</c>, and what a function
+    /// that is returned keeps (<c>let cache = Dictionary() in fun key -> ...</c>).
+    /// </summary>
+    private readonly HashSet<(int Line, int Column)> _kept = [];
+
+    /// <summary>The local names whose value was read from shared state, by where they stand.</summary>
+    private readonly Dictionary<(int Line, int Column), (HashSet<string> State, Range Value)> _readBefore = [];
 
     private void FindFills(ParsedInput.ImplFile file)
     {
@@ -62,14 +77,15 @@ internal sealed partial class FSharpMutantFinder
                 FindFills(binding.expr, binding.expr.Range);
                 return;
             case SynMemberDefn.LetBindings { isStatic: true } lets:
-                foreach (SynBinding binding in lets.bindings.Where(b => b.isMutable))
+                Keep(lets.bindings);
+                break;
+            case SynExpr.LetOrUse letOrUse:
+                if (ReturnsFunction(letOrUse))
                 {
-                    if (binding.headPat is SynPat.Named { ident.ident.idRange: var name })
-                    {
-                        _staticLets.Add((name.StartLine, name.StartColumn));
-                    }
+                    Keep(letOrUse.Item.Bindings);
                 }
 
+                RememberReads(letOrUse.Item.Bindings);
                 break;
             case SynExpr.IfThenElse ifThenElse:
                 AddFill(ifThenElse, [ifThenElse.ifExpr], [ifThenElse.ifExpr.Range], [ifThenElse.thenExpr, ifThenElse.elseExpr], function);
@@ -84,6 +100,10 @@ internal sealed partial class FSharpMutantFinder
                 // table |> Option.defaultWith (fun () -> ... table <- Some loaded ...)
                 SynExpr[] parts = [.. Descendants(app, intoFunctions: false).OfType<SynExpr>()];
                 AddFill(app, [.. parts.Where(p => p is SynExpr.Ident or SynExpr.LongIdent)], [], [.. parts.OfType<SynExpr.Lambda>().Select(Body)], function);
+                break;
+            case SynExpr.App { isInfix: false } app when Method(app) is { } method && s_filling.Contains(method.Name) && method.Collection is not null:
+                // cache.GetOrAdd(key, load): the key decides, the function given runs once.
+                _fills.Add(new Fill(app.Range, [.. Arguments(app.argExpr).Where(a => Unparenthesize(a) is not SynExpr.Lambda).Select(a => a.Range)], function));
                 break;
         }
 
@@ -102,12 +122,85 @@ internal sealed partial class FSharpMutantFinder
 
     private void AddFill(SynExpr whole, IEnumerable<object?> deciding, Range[] ranges, IEnumerable<object?> rest, Range? function)
     {
-        HashSet<string> read = [.. deciding.SelectMany(d => Descendants(d, intoFunctions: true).Prepend(d)).SelectMany(ProcessState)];
-        if (read.Count > 0 && rest.SelectMany(r => Descendants(r, intoFunctions: true).Prepend(r)).Any(n => Assigned(n) is { } filled && read.Contains(filled)))
+        object?[] conditions = [.. deciding.SelectMany(d => Descendants(d, intoFunctions: true).Prepend(d))];
+        if (conditions.Any(c => Filled(c) is not null))
         {
-            _fills.Add(new Fill(whole.Range, ranges, function));
+            _fills.Add(new Fill(whole.Range, ranges, function)); // if seen.Add item then: asks and fills
+            return;
+        }
+
+        HashSet<string> read = [.. conditions.SelectMany(SharedState)];
+        var values = new List<Range>(ranges);
+        foreach ((HashSet<string> state, Range value) in conditions.OfType<SynExpr>().Select(ReadBefore).OfType<(HashSet<string>, Range)>())
+        {
+            read.UnionWith(state);
+            values.Add(value);
+        }
+
+        if (read.Count > 0 && rest.SelectMany(r => Descendants(r, intoFunctions: true).Prepend(r)).Any(n => Filled(n) is { } filled && read.Contains(filled)))
+        {
+            _fills.Add(new Fill(whole.Range, [.. values], function));
         }
     }
+
+    private void Keep(IEnumerable<SynBinding> bindings) => _kept.UnionWith(Names(bindings).Select(n => Place(n.Name)));
+
+    /// <summary><c>let found, value = cache.TryGetValue key</c>: a check of <c>found</c> is one of the cache.</summary>
+    private void RememberReads(IEnumerable<SynBinding> bindings)
+    {
+        foreach ((Ident name, SynExpr value) in Names(bindings))
+        {
+            HashSet<string> state = [.. Descendants(value, intoFunctions: false).Prepend(value).SelectMany(SharedState)];
+            if (state.Count > 0 && Unparenthesize(value) is not (SynExpr.Lambda or SynExpr.MatchLambda))
+            {
+                _readBefore[Place(name)] = (state, value.Range);
+            }
+        }
+    }
+
+    private (HashSet<string>, Range)? ReadBefore(SynExpr expression)
+    {
+        Ident? name = expression switch
+        {
+            SynExpr.Ident ident => ident.ident,
+            SynExpr.LongIdent { longDotId: var names } => names.LongIdent[0],
+            _ => null,
+        };
+        return name is { } used && Declared(used) is { } declared && _readBefore.TryGetValue(declared, out var before)
+            ? before
+            : null;
+    }
+
+    /// <summary>Where a local name is declared.</summary>
+    private (int Line, int Column)? Declared(Ident name) =>
+        // The member's own DeclarationLocation throws for what other assemblies declare; the symbol's is null there.
+        _symbols.Function(name.idRange)?.Member is { IsModuleValueOrMember: false } member && ((FSharpSymbol)member).DeclarationLocation is { Value: var declared }
+            ? (declared.StartLine, declared.StartColumn)
+            : null;
+
+    private static (int Line, int Column) Place(Ident name) => (name.idRange.StartLine, name.idRange.StartColumn);
+
+    /// <summary>The names that bindings without parameters give, with the value each is taken from.</summary>
+    private static IEnumerable<(Ident Name, SynExpr Value)> Names(IEnumerable<SynBinding> bindings) =>
+        bindings.Where(b => b.valData.SynValInfo.CurriedArgInfos.IsEmpty).SelectMany(b => Names(b.headPat).Select(n => (n, b.expr)));
+
+    private static IEnumerable<Ident> Names(SynPat pattern) => pattern switch
+    {
+        SynPat.Named named => [named.ident.ident],
+        SynPat.Paren paren => Names(paren.pat),
+        SynPat.Typed typed => Names(typed.pat),
+        SynPat.Tuple tuple => tuple.elementPats.SelectMany(Names),
+        _ => [],
+    };
+
+    private static bool ReturnsFunction(SynExpr expression) => expression switch
+    {
+        SynExpr.LetOrUse letOrUse => ReturnsFunction(letOrUse.Item.Body),
+        SynExpr.Sequential sequential => ReturnsFunction(sequential.expr2),
+        SynExpr.Paren paren => ReturnsFunction(paren.expr),
+        SynExpr.Lambda or SynExpr.MatchLambda => true,
+        _ => false,
+    };
 
     /// <summary>
     /// True when a change from <paramref name="start"/> to <paramref name="end"/> holds such code, or is part of what decides
@@ -128,33 +221,50 @@ internal sealed partial class FSharpMutantFinder
     /// <summary>The body as written; <c>body</c> itself is a desugared copy.</summary>
     private static SynExpr Body(SynExpr.Lambda lambda) => lambda.parsedData is { } parsed ? parsed.Value.Item2 : lambda.body;
 
-    /// <summary>The value an assignment fills (<c>x &lt;- v</c>, <c>cell.Value &lt;- v</c> or <c>cell := v</c>), when it lives as long as the process.</summary>
-    private string? Assigned(object? node) => node switch
+    /// <summary>
+    /// The shared state that code fills: a value it assigns (<c>x &lt;- v</c>, <c>cell.Value &lt;- v</c>, <c>cell := v</c>), or a
+    /// collection it puts something in (<c>cache[key] &lt;- v</c>, <c>cache.Add(key, v)</c>).
+    /// </summary>
+    private string? Filled(object? node) => node switch
     {
-        SynExpr.LongIdentSet set => Target([.. set.longDotId.LongIdent]),
-        SynExpr.App { funcExpr: SynExpr.App { isInfix: true } inner } when OperatorName(inner.funcExpr) == "op_ColonEquals" => ProcessState(Unparenthesize(inner.argExpr)).LastOrDefault(),
+        SynExpr.LongIdentSet { longDotId: var target } => target.LongIdent.ToArray() switch
+        {
+            [.., var cell, { idText: "Value" }] when SharedState(cell) is { } state => state,
+            [.., var last] => SharedState(last),
+            _ => null,
+        },
+        SynExpr.App { funcExpr: SynExpr.App { isInfix: true } inner } when OperatorName(inner.funcExpr) == "op_ColonEquals" => Collection(inner.argExpr),
+        SynExpr.App { isInfix: false } app when Method(app) is { } method && (s_adding.Contains(method.Name) || s_filling.Contains(method.Name)) => method.Collection,
+        SynExpr.DotIndexedSet set => Collection(set.objectExpr),
+        SynExpr.Set { targetExpr: SynExpr.App entry } => Collection(entry.funcExpr),
+        SynExpr.NamedIndexedPropertySet set => set.longDotId.LongIdent.Select(SharedState).OfType<string>().LastOrDefault(),
         _ => null,
     };
 
-    private string? Target(Ident[] names)
+    /// <summary>The method in <c>cache.Add(key, value)</c>, and the shared state it is called on.</summary>
+    private (string Name, string? Collection)? Method(SynExpr.App app)
     {
-        if (ProcessState(names[^1]) is { } state)
+        SynExpr function = app.funcExpr is SynExpr.TypeApp typed ? typed.expr : app.funcExpr;
+        return function switch
         {
-            return state;
-        }
-
-        return names is [.., var cell, { idText: "Value" }] ? ProcessState(cell) : null;
+            SynExpr.LongIdent { longDotId: var names } when names.LongIdent.Length > 1 && s_adding.Union(s_filling).Contains(LastIdent(names.LongIdent).idText) =>
+                (LastIdent(names.LongIdent).idText, names.LongIdent.SkipLast(1).Select(SharedState).OfType<string>().LastOrDefault()),
+            SynExpr.DotGet get => (LastIdent(get.longDotId.LongIdent).idText, Collection(get.expr)),
+            _ => null,
+        };
     }
 
-    private IEnumerable<string> ProcessState(object? expression) => expression switch
+    private string? Collection(SynExpr expression) => SharedState(Unparenthesize(expression)).LastOrDefault();
+
+    private IEnumerable<string> SharedState(object? expression) => expression switch
     {
-        SynExpr.Ident ident => new[] { ProcessState(ident.ident) }.OfType<string>(),
-        SynExpr.LongIdent longIdent => longIdent.longDotId.LongIdent.Select(ProcessState).OfType<string>(),
+        SynExpr.Ident ident => new[] { SharedState(ident.ident) }.OfType<string>(),
+        SynExpr.LongIdent longIdent => longIdent.longDotId.LongIdent.Select(SharedState).OfType<string>(),
         _ => [],
     };
 
-    /// <summary>What a name stands for, when it is a mutable value, a reference cell or a property that all code in the process shares.</summary>
-    private string? ProcessState(Ident name)
+    /// <summary>What a name stands for, when it is a value or property that all code in the process shares.</summary>
+    private string? SharedState(Ident name)
     {
         if (_symbols.Function(name.idRange)?.Member is not { } member)
         {
@@ -166,17 +276,12 @@ internal sealed partial class FSharpMutantFinder
             return member.IsInstanceMember ? null : $"{member.DeclaringEntity?.Value.DisplayName}.{member.DisplayName}";
         }
 
-        // Values of a referenced assembly have no place in the source, and the member's own property throws for them.
-        if (((FSharpSymbol)member).DeclarationLocation?.Value is not { } declared)
+        if (member.IsModuleValueOrMember)
         {
-            return null;
+            return member.CurriedParameterGroups.Count == 0 ? member.FullName : null;
         }
 
-        bool shared = member.IsModuleValueOrMember && member.CurriedParameterGroups.Count == 0;
-        bool isStatic = shared || _staticLets.Contains((declared.StartLine, declared.StartColumn));
-        return isStatic && (member.IsMutable || FSharpTypes.Name(FSharpTypes.Strip(member.FullType)) == "Microsoft.FSharp.Core.FSharpRef")
-            ? $"{declared.FileName}:{declared.StartLine}:{declared.StartColumn}"
-            : null;
+        return Declared(name) is { } declared && _kept.Contains(declared) ? $"{declared.Line}:{declared.Column}" : null;
     }
 
     /// <summary>All syntax below a node, without the insides of functions unless <paramref name="intoFunctions"/>.</summary>
