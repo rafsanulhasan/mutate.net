@@ -70,7 +70,7 @@ namespace MutateNet.Runtime.Source
 
         // The mapped control page, or null. The acquired pointer keeps the mapping alive for the life of the process.
         private static int s_pageHits;
-        private static int* s_page = AttachFromEnvironment();
+        private static int* s_page = AttachTo(Environment.GetEnvironmentVariable(ControlFileVariable));
 
         /// <summary>
         /// True when the given mutant is the active one. Placed mutants call this on every evaluation,
@@ -199,11 +199,12 @@ namespace MutateNet.Runtime.Source
                 }
 
                 Volatile.Write(ref page[2], 1);
-                return;
             }
-
-            Array.Clear(s_hits, 0, s_hits.Length);
-            Volatile.Write(ref s_capture, true);
+            else
+            {
+                Array.Clear(s_hits, 0, s_hits.Length);
+                Volatile.Write(ref s_capture, true);
+            }
         }
 
         /// <summary>Stops recording and returns the ids of every mutant reached since the last start.</summary>
@@ -245,26 +246,16 @@ namespace MutateNet.Runtime.Source
 
         private static int[] Collect(byte[] hits)
         {
-            int count = 0;
+            global::System.Collections.Generic.List<int> reached = new global::System.Collections.Generic.List<int>();
             for (int i = 1; i < hits.Length; i++)
             {
                 if (hits[i] != 0)
                 {
-                    count++;
+                    reached.Add(i);
                 }
             }
 
-            int[] result = new int[count];
-            int next = 0;
-            for (int i = 1; i < hits.Length && next < count; i++)
-            {
-                if (hits[i] != 0)
-                {
-                    result[next++] = i;
-                }
-            }
-
-            return result;
+            return reached.ToArray();
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -345,13 +336,13 @@ namespace MutateNet.Runtime.Source
             throw new HitLimitException();
         }
 
-        private static int* AttachFromEnvironment()
+        internal static int* AttachTo(string path)
         {
-            string path = Environment.GetEnvironmentVariable(ControlFileVariable);
-            return path == HeapPage ? Allocate() : Map(path); // without the variable: no such file
+            // Not through Console.Out, which test frameworks replace.
+            return path == HeapPage ? Allocate(Console.OpenStandardOutput()) : Map(path); // without the variable: no such file
         }
 
-        private static int* Allocate()
+        internal static int* Allocate(Stream output)
         {
             int slots = MutantCount + 1;
             int* page = (int*)global::System.Runtime.InteropServices.Marshal.AllocHGlobal(ControlHeaderSize + slots * 4);
@@ -366,14 +357,8 @@ namespace MutateNet.Runtime.Source
             page[3] = MutantCount;
             page[4] = ReadNumber(HitLimitVariable);
             s_pageHits = slots;
-            // Not through Console.Out, which test frameworks replace.
             byte[] line = global::System.Text.Encoding.UTF8.GetBytes(HeapPagePrefix + ((long)page).ToString() + " " + slots.ToString() + "\n");
-            using (Stream output = Console.OpenStandardOutput())
-            {
-                output.Write(line, 0, line.Length);
-                output.Flush();
-            }
-
+            output.Write(line, 0, line.Length);
             return page;
         }
 
@@ -381,32 +366,26 @@ namespace MutateNet.Runtime.Source
         {
             try
             {
-                if (!File.Exists(path))
-                {
-                    return null;
-                }
-
                 // The runner keeps the file open too, so share it both ways.
                 FileStream stream = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
                 MemoryMappedFile file = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, false);
                 MemoryMappedViewAccessor view = file.CreateViewAccessor(0, 0, MemoryMappedFileAccess.ReadWrite);
-                long capacity = view.Capacity;
-                byte* pointer = null;
-                view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
-                int* page = (int*)(pointer + view.PointerOffset);
-                int hitSlots = capacity >= ControlHeaderSize ? Volatile.Read(ref page[3]) + 1 : 0;
-                if (capacity < ControlHeaderSize || Volatile.Read(ref page[0]) != ControlMagic
-                    || hitSlots < MutantCount + 1 || capacity < ControlHeaderSize + (long)hitSlots * 4)
+                int hitSlots = view.ReadInt32(12) + 1;
+                if (view.ReadInt32(0) != ControlMagic || hitSlots < MutantCount + 1 || stream.Length < ControlHeaderSize + (long)hitSlots * 4)
                 {
-                    view.SafeMemoryMappedViewHandle.ReleasePointer();
-                    view.Dispose();
-                    file.Dispose();
+                    using (file)
+                    {
+                        view.Dispose();
+                    }
+
                     return null;
                 }
 
                 // The pointer stays acquired, so the view is never unmapped, even after a later attach.
+                byte* pointer = null;
+                view.SafeMemoryMappedViewHandle.AcquirePointer(ref pointer);
                 s_pageHits = hitSlots;
-                return page;
+                return (int*)pointer; // the view begins where the file does
             }
             catch (Exception)
             {
@@ -505,26 +484,26 @@ namespace MutateNet.Runtime.Source
         public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable ResumeOffCapturedContext(global::System.Threading.Tasks.Task task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : ((global::System.Threading.Tasks.Task)PassThrough(task, context)).ConfigureAwait(false);
+            return (context == null ? task : PassThrough(task, context)).ConfigureAwait(context == null);
         }
 
         public static global::System.Runtime.CompilerServices.ConfiguredTaskAwaitable<T> ResumeOffCapturedContext<T>(global::System.Threading.Tasks.Task<T> task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : PassThrough(task, context).ConfigureAwait(false);
+            return (context == null ? task : PassThrough(task, context)).ConfigureAwait(context == null);
         }
 
 #if NETCOREAPP || NETSTANDARD2_1_OR_GREATER
         public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable ResumeOffCapturedContext(global::System.Threading.Tasks.ValueTask task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask(PassThrough(task.AsTask(), context)).ConfigureAwait(false);
+            return (context == null ? task : new global::System.Threading.Tasks.ValueTask(PassThrough(task.AsTask(), context))).ConfigureAwait(context == null);
         }
 
         public static global::System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable<T> ResumeOffCapturedContext<T>(global::System.Threading.Tasks.ValueTask<T> task)
         {
             object context = CapturedContext();
-            return context == null ? task.ConfigureAwait(true) : new global::System.Threading.Tasks.ValueTask<T>(PassThrough(task.AsTask(), context)).ConfigureAwait(false);
+            return (context == null ? task : new global::System.Threading.Tasks.ValueTask<T>(PassThrough(task.AsTask(), context))).ConfigureAwait(context == null);
         }
 #endif
 
@@ -542,10 +521,10 @@ namespace MutateNet.Runtime.Source
         }
 
         /// <summary>A task that ends as the given one does, but only once the context has run what is posted to it.</summary>
-        private static global::System.Threading.Tasks.Task<bool> PassThrough(global::System.Threading.Tasks.Task task, object context)
+        private static global::System.Threading.Tasks.Task PassThrough(global::System.Threading.Tasks.Task task, object context)
         {
-            global::System.Threading.Tasks.TaskCompletionSource<bool> passed =
-                new global::System.Threading.Tasks.TaskCompletionSource<bool>(global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+            global::System.Threading.Tasks.TaskCompletionSource<object> passed =
+                new global::System.Threading.Tasks.TaskCompletionSource<object>(global::System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
             task.ContinueWith(
                 delegate(global::System.Threading.Tasks.Task done)
                 {
@@ -553,7 +532,7 @@ namespace MutateNet.Runtime.Source
                     {
                         if (done.IsFaulted) passed.TrySetException(done.Exception.InnerExceptions);
                         else if (done.IsCanceled) passed.TrySetCanceled();
-                        else passed.TrySetResult(true);
+                        else passed.TrySetResult(null);
                     });
                 },
                 CancellationToken.None,
@@ -687,7 +666,7 @@ namespace MutateNet.Runtime.Source
             }
 
             await global::System.Threading.Tasks.Task.WhenAll(ends).ConfigureAwait(false);
-            await global::System.Threading.Tasks.Task.WhenAll(all).ConfigureAwait(false);
+            global::System.Threading.Tasks.Task.WhenAll(all).GetAwaiter().GetResult(); // all have ended: fails as they did
             return last;
         }
 

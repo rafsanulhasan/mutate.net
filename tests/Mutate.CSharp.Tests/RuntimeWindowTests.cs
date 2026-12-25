@@ -177,6 +177,28 @@ public sealed class RuntimeWindowTests : RuntimeCopy
         }
     }
 
+    [Theory]
+    [InlineData(0, 50)]
+    [InlineData(20, 50)]
+    [InlineData(21, 5000)]
+    [InlineData(2000, 5000)]
+    [InlineData(2001, null)]
+    public void The_window_after_so_many_hits_is_a_part_of_a_second(int hits, int? part) =>
+        Type("PropertyMutants").GetMethod("WindowAfter", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [hits]).ShouldBe(part is { } p ? Stopwatch.Frequency / p : 0L);
+
+    [Fact]
+    public void Everyone_who_came_has_left()
+    {
+        Update increment = Increment;
+        int number = 0;
+        for (int round = 0; round < 30; round++)
+        {
+            Together(() => increment(ref number), () => increment(ref number), () => increment(ref number));
+        }
+
+        Type("PropertyMutants").GetField("s_inside", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null).ShouldBe(0);
+    }
+
     [Fact]
     public void Of_two_threads_in_a_section_without_its_lock_exactly_one_fails()
     {

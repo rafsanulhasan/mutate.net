@@ -406,6 +406,54 @@ public class RuntimeSwitchTests : RuntimeCopy
         public void An_empty_name_is_no_page() =>
             With("MUTATE_CONTROL_FILE", "", () => Assert.False((bool)Get("IsAttached")!));
 
+        [Fact]
+        public void Where_no_file_can_be_mapped_the_page_is_in_memory()
+        {
+            Environment.SetEnvironmentVariable("MUTATE_ACTIVE_MUTANT", "2");
+            Environment.SetEnvironmentVariable("MUTATE_HIT_LIMIT", "1");
+            try
+            {
+                With("MUTATE_CONTROL_FILE", "heap", () => Get("IsAttached").ShouldBe(true));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("MUTATE_ACTIVE_MUTANT", null);
+                Environment.SetEnvironmentVariable("MUTATE_HIT_LIMIT", null);
+            }
+
+            Assert.Multiple(
+                () => Is(1).ShouldBeFalse(),
+                () => Should.NotThrow(() => Is(2)).ShouldBeTrue(),
+                () => Should.Throw<Exception>(() => Is(2)).GetType().Name.ShouldBe("HitLimitException"));
+        }
+
+        [Fact]
+        public void A_page_in_memory_says_where_it_is_and_begins_empty()
+        {
+            var output = new MemoryStream();
+            Get("Active").ShouldBe(0); // read before the variables are there
+            Environment.SetEnvironmentVariable("MUTATE_ACTIVE_MUTANT", "3");
+            Environment.SetEnvironmentVariable("MUTATE_HIT_LIMIT", "7");
+            Environment.SetEnvironmentVariable("MUTATE_CAPTURE_COVERAGE", "1");
+            try
+            {
+                Control.GetMethod("Allocate", BindingFlags.Static | BindingFlags.NonPublic)!.Invoke(null, [output]);
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("MUTATE_ACTIVE_MUTANT", null);
+                Environment.SetEnvironmentVariable("MUTATE_HIT_LIMIT", null);
+                Environment.SetEnvironmentVariable("MUTATE_CAPTURE_COVERAGE", null);
+            }
+
+            string line = System.Text.Encoding.UTF8.GetString(output.ToArray());
+            line.ShouldMatch(@"\A##mutate-page \d+ 4\n\z");
+            nint page = nint.Parse(line.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture);
+            int[] numbers = new int[8 + 4];
+            System.Runtime.InteropServices.Marshal.Copy(page, numbers, 0, numbers.Length);
+            numbers.ShouldBe([0x4D555432, 3, 1, 3, 7, 0, 0, 0, 0, 0, 0, 0]);
+        }
+
         private static void With(string variable, string? value, Action run)
         {
             string? before = Environment.GetEnvironmentVariable(variable);
