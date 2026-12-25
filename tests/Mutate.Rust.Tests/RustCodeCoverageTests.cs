@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MutateNet.Core;
 using MutateNet.Testing;
 
@@ -49,6 +50,43 @@ public sealed class RustCodeCoverageTests : IDisposable
 
         Assert.Equal(RustCodeCoverage.NoTools, coverage.ToReport().Note);
         Assert.Equal(["--print", "target-libdir"], Assert.Single(cargo.Calls).Arguments);
+    }
+
+    [Theory]
+    [InlineData(0, null)]
+    [InlineData(101, "cargo metadata failed: no workspace")]
+    public async Task A_package_without_tests_has_no_figures(int exitCode, string? error)
+    {
+        string package = Path.Combine(_root, "package"), bin = Path.Combine(_root, "toolchain", "bin");
+        Directory.CreateDirectory(package);
+        Directory.CreateDirectory(bin);
+        string manifest = Path.Combine(package, RustLanguageModule.ProjectFileName);
+        await File.WriteAllTextAsync(manifest, "[package]\nname = \"a\"\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(LlvmCoverage.Tool(bin, "llvm-cov"), "", TestContext.Current.CancellationToken);
+        using var cargo = new FakeCommand(
+            new FakeAnswer { WhenArgument = "target-libdir", Output = Path.Combine(_root, "toolchain", "lib") },
+            new FakeAnswer
+            {
+                WhenArgument = "metadata",
+                ExitCode = exitCode,
+                Error = "no workspace\n",
+                Output = JsonSerializer.Serialize(new { workspace_root = package, target_directory = "t", packages = new[] { new { name = "a", manifest_path = manifest, targets = Array.Empty<string>() } } }),
+            },
+            new FakeAnswer());
+        File.Copy(cargo.FilePath, Path.Combine(Path.GetDirectoryName(cargo.FilePath)!, Platform.Executable("rustc", OperatingSystem.IsWindows())));
+
+        Task<CodeCoverage> measuring = RustCodeCoverage.MeasureAsync(
+            new RustEngine("core", cargo.FilePath), manifest, MutationFilter.All, Path.Combine(_root, "work"), Path.Combine(_root, "target"), TestContext.Current.CancellationToken);
+
+        if (error is null)
+        {
+            Assert.Equal("No test of the package ran.", (await measuring).ToReport().Note);
+            Assert.True(File.Exists(Path.Combine(_root, "work", "src", RustLanguageModule.ProjectFileName)));
+        }
+        else
+        {
+            Assert.Equal(error, (await Assert.ThrowsAsync<InvalidOperationException>(() => measuring)).Message);
+        }
     }
 
     [Fact]

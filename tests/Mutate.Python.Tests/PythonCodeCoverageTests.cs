@@ -51,9 +51,10 @@ public sealed class PythonCodeCoverageTests : IDisposable
         using var core = new FakeCommand(new FakeAnswer { Output = "[]" });
         string project = Path.Combine(_root, "project");
         Directory.CreateDirectory(project);
+        await File.WriteAllTextAsync(Path.Combine(project, "pyproject.toml"), "", TestContext.Current.CancellationToken);
 
         InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => PythonCodeCoverage.MeasureAsync(new PythonEngine(core.FilePath, python.FilePath), project, MutationFilter.All, Path.Combine(_root, "work"), TestContext.Current.CancellationToken));
+            () => PythonCodeCoverage.MeasureAsync(new PythonEngine(core.FilePath, python.FilePath), Path.Combine(project, "pyproject.toml"), MutationFilter.All, Path.Combine(_root, "work"), TestContext.Current.CancellationToken));
 
         Assert.Equal("pytest gave no figures (exit code 4): bad option", error.Message);
     }
