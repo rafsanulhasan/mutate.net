@@ -16,11 +16,8 @@ use std::time::Instant;
 
 use anyhow::{Context, Result, bail};
 
-use crate::process::{Ended, Launch};
+use crate::process::{Ended, Launch, MEMORY_LIMIT, OUTPUT_LIMIT};
 
-const OUTPUT_LIMIT: usize = 1 << 20;
-/// Some mutants allocate without end.
-const MEMORY_LIMIT: u64 = 4 << 30;
 #[cfg(target_arch = "x86_64")]
 const BREAKPOINT: [u8; 1] = [0xCC]; // int3
 #[cfg(target_arch = "aarch64")]

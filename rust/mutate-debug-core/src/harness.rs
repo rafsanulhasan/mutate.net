@@ -27,7 +27,7 @@ impl Harness {
                 return Harness::Go;
             }
 
-            if name.contains("7testing8UnitTest3RunEv") {
+            if name.contains("7testing8UnitTest3RunEv") || name.contains("?Run@UnitTest@testing@@") || name == "testing::UnitTest::Run" {
                 found = Harness::GoogleTest;
             }
         }
@@ -105,6 +105,7 @@ mod tests {
         assert_eq!(detect(&["_ZN4test16test_main_static17h0123E"]), Harness::LibTest);
         assert_eq!(detect(&["testing.(*M).Run"]), Harness::Go);
         assert_eq!(detect(&["_ZN7testing8UnitTest3RunEv", "main"]), Harness::GoogleTest);
+        assert_eq!(detect(&["?Run@UnitTest@testing@@QEAAHXZ"]), Harness::GoogleTest);
         assert_eq!(detect(&["main", "test_main"]), Harness::Program);
     }
 }

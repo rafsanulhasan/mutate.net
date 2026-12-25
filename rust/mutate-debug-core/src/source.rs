@@ -3,6 +3,8 @@
 //! instruction comes from; this finds the operator there. An instruction whose place holds no operator it could have
 //! been compiled from was made by the compiler (an address, a stack frame, a bounds check) and is not mutated.
 
+use std::ops::Range;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
     /// `+`, `-` and their assignments, between two operands.
@@ -293,6 +295,69 @@ impl Source {
         end == Some(tokens.len() - 1)
     }
 
+    /// The brackets behind the first `for` or `while` of a line.
+    pub fn loop_head(&self, line: &[Token]) -> Option<Range<usize>> {
+        let keyword = line.iter().position(|t| matches!(self.text_of(t), "for" | "while"))?;
+        let open = line.get(keyword + 1).filter(|t| t.kind == Kind::Open)?;
+        Some(open.start..self.call_end(&line[keyword])?)
+    }
+
+    /// Tokens of a line with the operators in the order they are computed in: `*` before the `+` it belongs to, brackets
+    /// before what is around them, and `+=` last. Compilers mostly keep to that order. The rest stays out.
+    pub fn computed(&self, tokens: &[Token]) -> Vec<Token> {
+        let mut found = Vec::new();
+        let mut waiting: Vec<(u32, Token)> = Vec::new();
+        for token in tokens {
+            let text = self.text_of(token);
+            let rank = match token.kind {
+                Kind::Open => {
+                    waiting.push((0, *token));
+                    continue;
+                }
+                Kind::Close | Kind::Stop | Kind::Other if !self.joins(token) => {
+                    while let Some((rank, last)) = waiting.pop() {
+                        if rank == 0 {
+                            if token.kind != Kind::Close {
+                                waiting.push((rank, last));
+                            }
+
+                            break;
+                        }
+
+                        found.push(last);
+                    }
+
+                    continue;
+                }
+                // They stand before what they change.
+                Kind::Not | Kind::Negate => {
+                    waiting.push((12, *token));
+                    continue;
+                }
+                Kind::Number | Kind::True | Kind::False | Kind::Name => continue,
+                _ if text == "++" || text == "--" => 11,
+                Kind::Relational => 4,
+                Kind::Equality => 3,
+                Kind::Close | Kind::Stop | Kind::Other => 2,
+                _ if text.ends_with('=') => 1,
+                Kind::Multiply | Kind::Divide | Kind::Remainder => 10,
+                Kind::Additive => 9,
+                Kind::ShiftLeft | Kind::ShiftRight => 8,
+                Kind::BitAnd => 7,
+                Kind::BitXor => 6,
+                Kind::BitOr => 5,
+            };
+            while waiting.last().is_some_and(|(last, _)| *last >= rank) {
+                found.extend(waiting.pop().map(|(_, t)| t));
+            }
+
+            waiting.push((rank, *token));
+        }
+
+        found.extend(waiting.into_iter().rev().filter(|(rank, _)| *rank > 0).map(|(_, t)| t));
+        found
+    }
+
     /// The end of a call whose name is at `token`: its closing bracket.
     pub fn call_end(&self, token: &Token) -> Option<usize> {
         let at = self.tokens.partition_point(|t| t.start < token.end);
@@ -569,6 +634,19 @@ mod tests {
         assert_eq!(chain(nested, "(a"), chain(nested, "|| e"));
         assert_eq!(chain("if (f(a && b)) c;", "if"), None);
         assert_eq!(chain("return a > 3 && b < 9;", "<"), None);
+    }
+
+    #[test]
+    fn a_line_is_computed_from_the_inside_out() {
+        let computed = |text: &str| {
+            let source = Source::new(text.to_string());
+            let found = source.computed(&source.expression(1, 0));
+            found.iter().map(|t| format!("{}{}", source.text_of(t), t.start)).collect::<Vec<_>>().join(" ")
+        };
+        assert_eq!(computed("s = a - (b + c) * d;"), "+11 *16 -6");
+        assert_eq!(computed("s += a - b + c;"), "-7 +11 +=2");
+        assert_eq!(computed("if a < b && !f(c - 1) || d == e {"), "<5 -17 !12 &&9 ==27 ||22");
+        assert_eq!(computed("for (i = 0; i < n; i++) t = u - v;"), "<14 ++20 -30");
     }
 
     fn kinds(text: &str) -> Vec<(Kind, String)> {

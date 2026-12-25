@@ -36,7 +36,7 @@ the same names with `_` instead of `-`, in `ADDLOCAL` and `REMOVE`.
 
 | Group | Names |
 | --- | --- |
-| Languages | `csharp`, `fsharp` (brings C#), `js`, `python`, `go`, `rust`, `java`, `cpp` (C, C++ and assembly), `php`, `wasm` (compiled WebAssembly), `native` (machine code, Linux on x64 and Arm64), `llvm` (LLVM IR, Linux and macOS) |
+| Languages | `csharp`, `fsharp` (brings C#), `js`, `python`, `go`, `rust`, `java`, `cpp` (C, C++ and assembly), `php`, `wasm` (compiled WebAssembly), `native` (machine code, Linux on x64 and Arm64, Windows on x64), `llvm` (LLVM IR, Linux and macOS) |
 | .NET test runners | `dotnet-runner-mtp`, `dotnet-runner-vstest` |
 | .NET test frameworks | `dotnet-framework-xunit`, `-nunit`, `-mstest`, `-tunit`, `-bunit`, `-property` (FsCheck, CsCheck), `-architecture` (NetArchTest, ArchUnitNET), each after `dotnet-framework` |
 | JavaScript test runners | `js-runner-vitest`, `js-runner-jest`, `js-runner-karma`, `js-runner-tap`, `js-runner-command` |

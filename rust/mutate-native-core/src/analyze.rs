@@ -7,12 +7,13 @@ use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use anyhow::Result;
 use mutate_debug_core::files::{Files, Sources};
+use mutate_debug_core::harness::Harness;
 use mutate_debug_core::mutants::{Candidate, Mutant, matches, number};
 use mutate_debug_core::source::{self, Chain, Kind, Source, Token};
 use serde::Serialize;
 
 use crate::image::Image;
-use crate::insn::{Class, Compared, Insn, Patch, Processor, Use, decode, text};
+use crate::insn::{Class, Compared, Flow, Insn, Patch, Processor, Use, decode, text};
 
 /// Counts of the instructions looked at, to show how much the compiler added.
 #[derive(Default, Serialize)]
@@ -27,6 +28,10 @@ pub struct Statistics {
     /// The ones that became part of a mutant.
     pub placed: usize,
 }
+
+/// The functions Rust and Go call when one of their own checks fails.
+const CHECKS: &[&str] =
+    &["panic_bounds_check", "panic_const", "panicking::panic_misaligned", "panicking::panic_null", "slice_index", "runtime.panic"];
 
 #[derive(Default)]
 pub struct Analysis {
@@ -212,13 +217,41 @@ impl Program<'_> {
                 (tokens, members) = self.pair(class, members, &code, source, &source.condition(line, column));
             }
 
+            // With only a line, its operators and instructions have to be told apart by their order.
+            if column == 0 && !matches!(class, Class::Call(_)) {
+                members.retain(|i| !self.is_check(&code, *i));
+                if !matches!(class, Class::Integer(_)) {
+                    let inverted =
+                        code.iter().any(|c| c.inverts && self.image.debug.row(c.address).is_some_and(|r| (r.file, r.line) == (file, line)));
+                    tokens = source
+                        .computed(&expression)
+                        .into_iter()
+                        .filter(|t| {
+                            tokens.iter().any(|o| o.start == t.start) || (class == Class::Equality && t.kind == Kind::Not && !inverted)
+                        })
+                        .collect();
+                }
+
+                // The order in which C and C++ compute a call's arguments is up to the compiler.
+                let is_unordered =
+                    tokens.len() > 1 && matches!(class, Class::Integer(_)) && !matches!(path.rsplit('.').next(), Some("rs" | "go" | "zig"));
+                if is_unordered || !self.is_in_order(&tokens, members.len(), source, &expression) {
+                    // Changing other copies of the line alone would be no change of the source.
+                    for (token, i) in tokens.iter().zip(members.iter().cycle()) {
+                        found.extend(self.candidates(class, &code, *i, source, token).into_iter().map(|(c, _)| (path.clone(), c, None)));
+                    }
+
+                    tokens.clear();
+                }
+            }
+
             if tokens.is_empty() {
                 statistics.no_operator += if matches!(class, Class::Call(_)) { 0 } else { members.len() };
                 continue;
             }
 
             // A bounds, overflow or zero check compares before the code's own comparison does.
-            let checks = if matches!(class, Class::Relational | Class::Equality) && panics.contains(&(file, line, column)) {
+            let checks = if column > 0 && matches!(class, Class::Relational | Class::Equality) && panics.contains(&(file, line, column)) {
                 members.len().saturating_sub(tokens.len())
             } else {
                 0
@@ -231,6 +264,48 @@ impl Program<'_> {
         }
 
         found
+    }
+
+    /// A line's operators of one kind, in the order they are computed in, can be matched with as many instructions.
+    fn is_in_order(&self, tokens: &[Token], instructions: usize, source: &Source, line: &[Token]) -> bool {
+        if tokens.is_empty() || instructions == 0 {
+            return true;
+        }
+
+        // Compilers put the head of a loop before or after what it repeats.
+        if let Some(head) = source.loop_head(line)
+            && tokens.iter().any(|t| head.contains(&t.start))
+            && tokens.iter().any(|t| t.start >= head.end)
+        {
+            return false;
+        }
+
+        // Go also writes calls out in place, which compiles their lines again. Where && joins values that no operator
+        // compares, a count tells nothing then.
+        let copies = instructions / tokens.len();
+        let is_joined = line.iter().any(|t| matches!(source.text_of(t), "&&" | "||"));
+        copies * tokens.len() == instructions && (copies == 1 || (self.image.harness == Harness::Go && !is_joined))
+    }
+
+    /// The condition is a check of the compiler's own: one way it goes on to a function that panics for an index out of
+    /// bounds, a division by zero or an overflow.
+    fn is_check(&self, code: &[Insn], i: usize) -> bool {
+        let Flow::Condition(target) = code[i].flow else { return false };
+        let target = code.binary_search_by_key(&target, |c| c.address).ok();
+        target.into_iter().chain([i + 1]).any(|start| {
+            for insn in code[start..].iter().take(12) {
+                if let Some(Class::Call(function)) = insn.classes.iter().find(|c| matches!(c, Class::Call(_))) {
+                    let name = self.image.functions.get(function).map_or("", |n| n.as_str());
+                    return CHECKS.iter().any(|check| name.contains(check)) && !name.contains("gopanic");
+                }
+
+                if insn.flow != Flow::Next {
+                    return false;
+                }
+            }
+
+            false
+        })
     }
 
     /// The conditions compiled from operands joined by && and ||, in the order of the code.
@@ -339,8 +414,10 @@ impl Program<'_> {
                         _ => None,
                     };
                     // x - 5 is compiled as it is or as x + -5.
+                    // A sum, though, never loads the opposite of its number.
+                    let of_sum = |m: &usize| !(subtracted && value < 0) || code[*m].classes.contains(&Class::Additive);
                     if literal.is_some_and(|v| (v == value as i128 && (!negative || subtracted)) || (negative && -v == value as i128))
-                        && members.iter().any(|m| fits(m, i))
+                        && members.iter().any(|m| fits(m, i) && of_sum(m))
                     {
                         places.push(i);
                         literals.push(*token);
@@ -526,7 +603,9 @@ mod tests {
     /// The operators with a mutant in a program of tests/programs, as line:column, without the numbers.
     fn mutants(program: &str) -> Vec<(String, String)> {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/programs");
-        let image = Image::read(&root.join(program)).unwrap();
+        let mut image = Image::read(&root.join(program)).unwrap();
+        // clang writes full paths into a program database.
+        image.debug.files = image.debug.files.iter().map(|f| root.join(f.file_name().unwrap())).collect();
         let files = Files::new(&mutate_debug_core::debug::normalize(&root), &[]).unwrap();
         let analysis = analyze(&[image], &files, &["native.number.*".to_string()]).unwrap();
         assert!(analysis.mutants.iter().all(|m| m.instructions == 1), "{program}: an operator took the instructions of another");
@@ -544,7 +623,7 @@ mod tests {
 
     #[test]
     fn every_compiler_gives_joined_comparisons_their_own_mutants() {
-        for program in ["gcc-x64", "clang-x64", "gcc-arm64", "clang-arm64"] {
+        for program in ["gcc-x64", "clang-x64", "gcc-arm64", "clang-arm64", "windows-x64.exe"] {
             let mutants = mutants(program);
             let shown: Vec<&str> = mutants.iter().map(|(m, _)| m.as_str()).filter(|m| !m.contains('*')).collect();
             let expected = [
@@ -572,7 +651,7 @@ mod tests {
 
             // The first condition of a line is the one of its first operand.
             let first = |line: &str| mutants.iter().find(|(m, _)| m.starts_with(line)).unwrap().1.clone();
-            let (all, any) = if program.ends_with("x64") { ("jle", "jg") } else { ("b.le", "b.gt") };
+            let (all, any) = if program.contains("x64") { ("jle", "jg") } else { ("b.le", "b.gt") };
             assert!(first("2:41").starts_with(all) && first("3:41").starts_with(any), "{program}: {} {}", first("2:41"), first("3:41"));
         }
     }

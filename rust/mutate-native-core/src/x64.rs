@@ -5,7 +5,7 @@ use iced_x86::{
 };
 use iced_x86::{InstructionInfoFactory, RflagsBits};
 
-use crate::insn::{Class, Compared, Insn, Order, Patch, Raw, Use};
+use crate::insn::{Class, Compared, Flow, Insn, Order, Patch, Raw, Use};
 
 /// The instruction as iced reads it.
 fn read(insn: &Insn) -> &Instruction {
@@ -38,6 +38,11 @@ pub fn decode(address: u64, bytes: &[u8]) -> Vec<Insn> {
                 && instruction.op1_kind() == OpKind::Immediate8
                 && instruction.immediate8() == 1,
             inverts: instruction.mnemonic() == Mnemonic::Xor && matches!(immediate, Some(1 | -1)),
+            flow: match instruction.flow_control() {
+                FlowControl::Next => Flow::Next,
+                FlowControl::ConditionalBranch => Flow::Condition(instruction.near_branch_target()),
+                _ => Flow::Other,
+            },
             raw: Raw::X64(instruction),
         });
     }

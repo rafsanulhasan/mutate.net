@@ -65,7 +65,7 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 | **Languages** / C and C++ | CTest and GoogleTest, with [assembly](assembly.md) (experimental) | `cpp` |
 | **Languages** / PHP | PHPUnit (experimental) | `php` |
 | **Languages** / WebAssembly | Compiled modules (`--wasm`), with the runtime for their tests | `wasm` |
-| **Languages** / Machine code | Compiled programs (`--native`), Linux on x64 and Arm64 for now | `native` |
+| **Languages** / Machine code | Compiled programs (`--native`), Linux (x64, Arm64) and Windows (x64) for now | `native` |
 | **Languages** / LLVM IR | clang and cargo builds (`--llvm`), Linux and macOS only for now | `llvm` |
 | **Reporters** | HTML | `reporter-html` |
 | | Markdown | `reporter-markdown` |

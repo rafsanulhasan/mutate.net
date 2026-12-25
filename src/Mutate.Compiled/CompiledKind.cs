@@ -19,13 +19,13 @@ public sealed class CompiledKind
     public static CompiledKind Wasm { get; } = new("wasm", "WebAssembly", "WebAssembly module", path => path.EndsWith(".wasm", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Programs in machine code. The engine changes them in memory while it starts them.</summary>
-    public static CompiledKind Native { get; } = new("native", "machine code", "Program", IsNativeProgram);
+    public static CompiledKind Native { get; } = new("native", "machine code", "Program", path => IsNativeProgram(path, OperatingSystem.IsWindows()));
 
     /// <summary>
     /// The LLVM IR that clang and rustc make on the way to machine code. It exists only while they run, so the engine
     /// is given the project's build command instead of files.
     /// </summary>
-    public static CompiledKind Llvm { get; } = new("llvm", "LLVM IR", "Program", IsNativeProgram);
+    public static CompiledKind Llvm { get; } = new("llvm", "LLVM IR", "Program", path => IsNativeProgram(path, OperatingSystem.IsWindows()));
 
     /// <summary>Every kind.</summary>
     public static IReadOnlyList<CompiledKind> All { get; } = [Wasm, Native, Llvm];
@@ -51,16 +51,24 @@ public sealed class CompiledKind
     /// <summary>Whether a file a glob found is one of this kind.</summary>
     internal Func<string, bool> IsProgram { get; }
 
-    /// <summary>An executable ELF file: a build folder also holds libraries and object files.</summary>
-    private static bool IsNativeProgram(string path)
+    /// <summary>
+    /// An executable ELF file, or an <c>.exe</c> on Windows: a build folder also holds libraries, object files and debug
+    /// information.
+    /// </summary>
+    internal static bool IsNativeProgram(string path, bool windows)
     {
-        if (Path.GetExtension(path) is ".so" or ".o" || (!OperatingSystem.IsWindows() && (System.IO.File.GetUnixFileMode(path) & UnixFileMode.UserExecute) == 0))
+        bool named = windows
+            ? Path.GetExtension(path).Equals(".exe", StringComparison.OrdinalIgnoreCase)
+            : Path.GetExtension(path) is not (".so" or ".o") && (OperatingSystem.IsWindows() || (System.IO.File.GetUnixFileMode(path) & UnixFileMode.UserExecute) != 0);
+        if (!named)
         {
             return false;
         }
 
+        ReadOnlySpan<byte> expected = windows ? "MZ"u8 : "\u007fELF"u8;
+
         using FileStream file = System.IO.File.OpenRead(path);
-        Span<byte> start = stackalloc byte[4];
-        return file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && start.SequenceEqual("\u007fELF"u8);
+        Span<byte> start = stackalloc byte[expected.Length];
+        return file.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) == start.Length && start.SequenceEqual(expected);
     }
 }
