@@ -20,7 +20,7 @@ public sealed class LiveReporterTests : IDisposable
     public void Dispose() => _cli.Dispose();
 
     private LiveReporter Reporter() =>
-        new(new LiveRunStart("1", "app", "main", null, "1", DateTimeOffset.UnixEpoch), _dashboard, _warnings.Enqueue, TimeSpan.Zero);
+        new(new LiveRunStart("1", "app", "main", null, "1", DateTimeOffset.UnixEpoch), _dashboard.Connection, _warnings.Enqueue, TimeSpan.Zero);
 
     [Fact]
     public async Task It_says_what_happens_and_leaves_nothing_out()
@@ -34,16 +34,17 @@ public sealed class LiveReporterTests : IDisposable
             reporter.Report(new SchedulerProgress(mutant.Id, mutants.Length, mutant));
         }
 
-        await reporter.EndAsync(3);
+        await Should.NotThrowAsync(() => reporter.EndAsync(3));
 
-        Assert.Equal("1", Assert.IsType<LiveRunStart>(_dashboard.Sent.First()).Id);
-        Assert.Equal(new LiveRunEnd("1", 3), _dashboard.Sent.Last());
         LiveRunUpdate[] updates = [.. _dashboard.Sent.OfType<LiveRunUpdate>()];
-        Assert.Equal(Enumerable.Range(1, 250), updates.SelectMany(u => u.Results).Select(r => r.Id));
-        Assert.All(updates, u => Assert.InRange(u.Results.Count, 0, LiveRun.MaxResults));
-        Assert.Equal((250, 250, 200, 50, 301), (updates[^1].Done, updates[^1].ToTest, updates[^1].Counts.Killed, updates[^1].Counts.Survived, updates[^1].Phase.Length));
-        Assert.True(_dashboard.Disposed);
-        Assert.Empty(_warnings);
+        Assert.Multiple(
+            () => _dashboard.Sent.First().ShouldBeOfType<LiveRunStart>().Id.ShouldBe("1"),
+            () => _dashboard.Sent.Last().ShouldBe(new LiveRunEnd("1", 3)),
+            () => updates.SelectMany(u => u.Results).Select(r => r.Id).ShouldBe(Enumerable.Range(1, 250)),
+            () => updates.ShouldAllBe(u => u.Results.Count <= LiveRun.MaxResults),
+            () => (updates[^1].Done, updates[^1].ToTest, updates[^1].Counts.Killed, updates[^1].Counts.Survived, updates[^1].Phase.Length).ShouldBe((250, 250, 200, 50, 301)),
+            () => _warnings.ShouldBeEmpty());
+        await _dashboard.Connection.Received(1).DisposeAsync();
     }
 
     [Fact]
@@ -55,11 +56,12 @@ public sealed class LiveReporterTests : IDisposable
         reporter.NextPart(2);
         reporter.Report(new SchedulerProgress(1, 3, Mutant(1, MutantStatus.Survived)));
 
-        await reporter.EndAsync(0);
+        await Should.NotThrowAsync(() => reporter.EndAsync(0));
 
         LiveRunUpdate[] updates = [.. _dashboard.Sent.OfType<LiveRunUpdate>()];
-        Assert.Equal([1, 2, 3], updates.SelectMany(u => u.Results).Select(r => r.Id));
-        Assert.Equal((3, 5), (updates[^1].Done, updates[^1].ToTest));
+        Assert.Multiple(
+            () => updates.SelectMany(u => u.Results).Select(r => r.Id).ShouldBe([1, 2, 3]),
+            () => (updates[^1].Done, updates[^1].ToTest).ShouldBe((3, 5)));
     }
 
     [Fact]
@@ -69,12 +71,13 @@ public sealed class LiveReporterTests : IDisposable
         LiveReporter reporter = Reporter();
         reporter.Report(new SchedulerProgress(1, 1, Mutant(1, MutantStatus.Killed)));
         await _dashboard.Failed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        await reporter.EndAsync(0);
+        await Should.NotThrowAsync(() => reporter.EndAsync(0));
 
-        Assert.Equal("the dashboard does not get live results, trying again every 5 seconds: gone", Assert.Single(_warnings));
-        Assert.Equal(2, _dashboard.Sent.OfType<LiveRunStart>().Count());
-        Assert.Equal(1, Assert.Single(_dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results)).Id);
-        Assert.IsType<LiveRunEnd>(_dashboard.Sent.Last());
+        Assert.Multiple(
+            () => _warnings.ShouldHaveSingleItem().ShouldBe("the dashboard does not get live results, trying again every 5 seconds: gone"),
+            () => _dashboard.Sent.OfType<LiveRunStart>().Count().ShouldBe(2),
+            () => _dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).ShouldHaveSingleItem().Id.ShouldBe(1),
+            () => _dashboard.Sent.Last().ShouldBeOfType<LiveRunEnd>());
     }
 
     [Fact]
@@ -83,10 +86,11 @@ public sealed class LiveReporterTests : IDisposable
         _dashboard.Fail = _ => new LiveRefusedException("no.");
         LiveReporter reporter = Reporter();
         reporter.Phase("testing");
-        await reporter.EndAsync(0);
+        await Should.NotThrowAsync(() => reporter.EndAsync(0));
 
-        Assert.Equal("the dashboard does not show this run live: no.", Assert.Single(_warnings));
-        Assert.Empty(_dashboard.Sent);
+        Assert.Multiple(
+            () => _warnings.ShouldHaveSingleItem().ShouldBe("the dashboard does not show this run live: no."),
+            () => _dashboard.Sent.ShouldBeEmpty());
     }
 
     [Fact]
@@ -95,8 +99,8 @@ public sealed class LiveReporterTests : IDisposable
         _dashboard.Hangs = true;
         LiveReporter reporter = Reporter();
         reporter.Phase("testing");
-        await reporter.EndAsync(0).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
-        Assert.Empty(_dashboard.Sent);
+        await Should.NotThrowAsync(() => reporter.EndAsync(0).WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken));
+        _dashboard.Sent.ShouldBeEmpty();
     }
 
     [Theory]
@@ -113,13 +117,16 @@ public sealed class LiveReporterTests : IDisposable
             System.Net.Sockets.NetworkStream stream = client.GetStream();
             Assert.NotEqual(0, await stream.ReadAsync(new byte[4096], TestContext.Current.CancellationToken));
             await stream.WriteAsync(System.Text.Encoding.ASCII.GetBytes($"HTTP/1.1 {(int)answer} No\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"), TestContext.Current.CancellationToken);
-            Exception failed = await Assert.ThrowsAnyAsync<Exception>(() => connecting);
+            Exception failed = await Should.ThrowAsync<Exception>(() => connecting);
 
-            Assert.Equal(old ? "it has no live view: update it to preview8 or later." : null, (failed as LiveRefusedException)?.Message);
-            Assert.Equal(old ? null : answer, (failed as HttpRequestException)?.StatusCode);
+            Assert.Multiple(
+                () => (failed as LiveRefusedException)?.Message.ShouldBe("it has no live view: update it to preview8 or later."),
+                () => (failed as HttpRequestException)?.StatusCode.ShouldBe(answer),
+                () => (failed is LiveRefusedException).ShouldBe(old),
+                () => (failed is HttpRequestException).ShouldBe(!old));
         }
 
-        Assert.False(connection.IsConnected);
+        connection.IsConnected.ShouldBeFalse();
     }
 
     [Theory]
@@ -145,20 +152,22 @@ public sealed class LiveReporterTests : IDisposable
 
         (int exit, _, string error) = await _cli.RunAsync(["--project", "src/Shop/Shop.csproj", .. options.Split(' ', StringSplitOptions.RemoveEmptyEntries)]);
 
-        Assert.Equal(0, exit);
-        Assert.Equal(transport is null ? null : ("https://d", "key", transport), _dashboard.Connected);
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => _dashboard.Connected.ShouldBe(transport is null ? null : ("https://d", "key", transport)));
         if (transport is null)
         {
-            Assert.Equal("", error);
+            error.ShouldBeEmpty();
             return;
         }
 
         // Live also uploads the report at the end, which the page needs.
-        Assert.StartsWith("warning: dashboard upload to https://d for p v failed", error, StringComparison.Ordinal);
-        LiveRunStart start = Assert.IsType<LiveRunStart>(_dashboard.Sent.First());
-        Assert.Equal(("p", "v", "m"), (start.Project, start.Version, start.Module));
-        Assert.Equal(1, _dashboard.Sent.OfType<LiveRunUpdate>().Last().Counts.Killed);
-        Assert.Equal(new LiveRunEnd(start.Id, 0), _dashboard.Sent.Last());
+        LiveRunStart start = _dashboard.Sent.First().ShouldBeOfType<LiveRunStart>();
+        Assert.Multiple(
+            () => error.ShouldStartWith("warning: dashboard upload to https://d for p v failed", Case.Sensitive),
+            () => (start.Project, start.Version, start.Module).ShouldBe(("p", "v", "m")),
+            () => _dashboard.Sent.OfType<LiveRunUpdate>().Last().Counts.Killed.ShouldBe(1),
+            () => _dashboard.Sent.Last().ShouldBe(new LiveRunEnd(start.Id, 0)));
     }
 
     [Fact]
@@ -166,9 +175,10 @@ public sealed class LiveReporterTests : IDisposable
     {
         (int exit, _, string error) = await _cli.RunAsync("--project", "src/Shop/Shop.csproj", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
 
-        Assert.Equal(0, exit);
-        Assert.Contains(DashboardReporter.ApiKeyVariable, Assert.Single(error.Split('\n', StringSplitOptions.RemoveEmptyEntries)), StringComparison.Ordinal);
-        Assert.Null(_dashboard.Connected);
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => error.Split('\n', StringSplitOptions.RemoveEmptyEntries).ShouldHaveSingleItem().ShouldContain(DashboardReporter.ApiKeyVariable, Case.Sensitive),
+            () => _dashboard.Connected.ShouldBeNull());
     }
 
     [Fact]
@@ -177,10 +187,12 @@ public sealed class LiveReporterTests : IDisposable
         _cli.Module.Build = _ => throw new NotSupportedException("Something nobody thought of.");
         _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
 
-        await Assert.ThrowsAsync<NotSupportedException>(RunLiveAsync);
+        NotSupportedException failure = await Should.ThrowAsync<NotSupportedException>(RunLiveAsync);
 
-        Assert.Equal(CliApp.Failure, Assert.IsType<LiveRunEnd>(_dashboard.Sent.Last()).ExitCode);
-        Assert.True(_dashboard.Disposed);
+        Assert.Multiple(
+            () => failure.Message.ShouldBe("Something nobody thought of."),
+            () => _dashboard.Sent.Last().ShouldBeOfType<LiveRunEnd>().ExitCode.ShouldBe(CliApp.Failure));
+        await _dashboard.Connection.Received(1).DisposeAsync();
     }
 
     [Fact]
@@ -191,8 +203,9 @@ public sealed class LiveReporterTests : IDisposable
 
         (int exit, _, string error) = await RunLiveAsync();
 
-        Assert.Equal(0, exit);
-        Assert.Contains("warning: the dashboard does not show this run live: no.\n", error, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => error.ShouldContain("warning: the dashboard does not show this run live: no.\n", Case.Sensitive));
     }
 
     private Task<(int Exit, string Output, string Error)> RunLiveAsync() =>
@@ -203,7 +216,8 @@ public sealed class LiveReporterTests : IDisposable
     {
         (int exit, _, string error) = await _cli.RunAsync("--project", "src/Shop/Shop.csproj", "--dashboard-live-transport", "pigeon");
 
-        Assert.Equal(CliApp.UsageError, exit);
-        Assert.Contains("Unknown live transport 'pigeon'. Use auto, websocket or http.", error, StringComparison.Ordinal);
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.UsageError),
+            () => error.ShouldContain("Unknown live transport 'pigeon'. Use auto, websocket or http.", Case.Sensitive));
     }
 }

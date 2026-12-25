@@ -340,10 +340,11 @@ public sealed class ProjectsRunTests : IDisposable
 
         (int exit, _, _) = await RunAsync("--project", "web", "--project", "other/web", "--time-budget", "1h", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
 
-        Assert.Equal(CliApp.Success, exit);
         LiveRunUpdate last = dashboard.Sent.OfType<LiveRunUpdate>().Last();
-        Assert.Equal((4, 4), (last.Done, last.ToTest));
-        Assert.Equal([1, 2, 3, 4], dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).Select(r => r.Id).Order());
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.Success),
+            () => (last.Done, last.ToTest).ShouldBe((4, 4)),
+            () => dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).Select(r => r.Id).Order().ShouldBe([1, 2, 3, 4]));
     }
 
     [Fact]

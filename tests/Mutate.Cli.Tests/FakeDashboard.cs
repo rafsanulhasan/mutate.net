@@ -3,10 +3,24 @@ using MutateNet.Core;
 
 namespace MutateNet.Cli.Tests;
 
-/// <summary>A dashboard that keeps what a live run sends.</summary>
-internal sealed class FakeDashboard : ILiveConnection
+/// <summary>A mocked connection to a dashboard, which keeps what a live run sends.</summary>
+internal sealed class FakeDashboard
 {
     private int _calls;
+    private bool _connected;
+
+    public FakeDashboard()
+    {
+        Connection.IsConnected.Returns(_ => _connected);
+        Connection.ConnectAsync(Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            _connected = true;
+            return Hangs ? Task.Delay(Timeout.Infinite, call.Arg<CancellationToken>()) : Task.CompletedTask;
+        });
+        Connection.SendAsync(Arg.Any<string>(), Arg.Any<object>(), Arg.Any<CancellationToken>()).Returns(call => Send(call.Arg<string>(), call.ArgAt<object>(1)));
+    }
+
+    public ILiveConnection Connection { get; } = Substitute.For<ILiveConnection>();
 
     public ConcurrentQueue<object> Sent { get; } = [];
 
@@ -19,40 +33,24 @@ internal sealed class FakeDashboard : ILiveConnection
 
     public bool Hangs { get; set; }
 
-    public bool Disposed { get; private set; }
-
-    public bool IsConnected { get; private set; }
-
-    public FakeDashboard Connect(string dashboard, string apiKey, LiveTransport transport)
+    public ILiveConnection Connect(string dashboard, string apiKey, LiveTransport transport)
     {
         Connected = (dashboard, apiKey, transport.ToString());
-        return this;
+        return Connection;
     }
 
-    public Task ConnectAsync(CancellationToken cancellationToken)
-    {
-        IsConnected = true;
-        return Hangs ? Task.Delay(Timeout.Infinite, cancellationToken) : Task.CompletedTask;
-    }
-
-    public Task SendAsync(string method, object message, CancellationToken cancellationToken)
+    private Task Send(string method, object message)
     {
         if (Fail(_calls++) is { } failure)
         {
-            IsConnected = false;
+            _connected = false;
             Failed.TrySetResult();
             throw failure;
         }
 
-        Assert.Equal(message switch { LiveRunStart => LiveRun.Start, LiveRunUpdate => LiveRun.Update, _ => LiveRun.End }, method);
+        method.ShouldBe(message switch { LiveRunStart => LiveRun.Start, LiveRunUpdate => LiveRun.Update, _ => LiveRun.End });
         Sent.Enqueue(message);
         return Task.CompletedTask;
-    }
-
-    public ValueTask DisposeAsync()
-    {
-        Disposed = true;
-        return ValueTask.CompletedTask;
     }
 }
 

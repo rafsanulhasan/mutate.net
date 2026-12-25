@@ -595,11 +595,12 @@ public sealed class SolutionCommandTests : IDisposable
 
         (int exit, string output, _) = await RunAsync("--timings", "--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
 
-        Assert.Equal(0, exit);
-        Assert.Contains("build tests", output[output.IndexOf("Phase timings", StringComparison.Ordinal)..], StringComparison.Ordinal);
         LiveRunUpdate last = dashboard.Sent.OfType<LiveRunUpdate>().Last();
-        Assert.Equal((4, 4, 3, 1), (last.Done, last.ToTest, last.Counts.Killed, last.Counts.Survived));
-        Assert.Equal([1, 2, 3, 4], dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).Select(r => r.Id).Order());
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => output[output.IndexOf("Phase timings", StringComparison.Ordinal)..].ShouldContain("build tests", Case.Sensitive),
+            () => (last.Done, last.ToTest, last.Counts.Killed, last.Counts.Survived).ShouldBe((4, 4, 3, 1)),
+            () => dashboard.Sent.OfType<LiveRunUpdate>().SelectMany(u => u.Results).Select(r => r.Id).Order().ShouldBe([1, 2, 3, 4]));
     }
 
     [Fact]
