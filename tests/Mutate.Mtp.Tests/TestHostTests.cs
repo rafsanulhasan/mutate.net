@@ -232,4 +232,38 @@ public sealed class TestHostTests : IDisposable
 
         host.Killed.ShouldBeTrue();
     }
+
+    [Fact]
+    public async Task A_run_that_ends_in_time_is_not_watched_for_a_loop()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.BeforeRun = _ => Task.Delay(200, Token);
+
+        (await host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(s_long, [1, 1, 1, 1]), Token)).Tests.ShouldHaveSingleItem();
+
+        host.Captures.ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(60)]
+    public async Task A_run_whose_limit_comes_before_the_watch_is_not_watched(int more)
+    {
+        FakeHost host = NewHost(new FakeTest("a"));
+        host.BeforeRun = _ => Task.Delay(Timeout.Infinite, Token);
+        TimeSpan limit = TimeSpan.FromMilliseconds(200);
+
+        await Should.ThrowAsync<HostTimeoutException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, limit, new TestHost.LoopWatch(limit + TimeSpan.FromSeconds(more), [1, 1, 1, 1]), Token));
+
+        host.Killed.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_host_that_cannot_stop_after_a_failure_fails_the_run()
+    {
+        await using FakeHost host = NewHost(new FakeTest("a", Runs: _ => TestOutcome.Failed));
+        host.StopsAfter = _ => throw new HostFailedException("gone");
+
+        (await Should.ThrowAsync<HostFailedException>(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(s_long, [1, 1, 1, 1]), Token))).Message.ShouldBe("gone");
+    }
 }

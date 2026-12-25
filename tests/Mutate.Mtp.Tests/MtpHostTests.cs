@@ -203,6 +203,7 @@ public sealed class MtpHostTests : IDisposable
         await host.DisposeAsync();
 
         Assert.True(process.WaitForExit(30_000));
+        File.Exists(Path.Combine(_root, "ended")).ShouldBeTrue("It is asked to end, not killed.");
         Assert.Throws<ObjectDisposedException>(() => host.Page.ActiveMutant);
     }
 

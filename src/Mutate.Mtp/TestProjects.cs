@@ -19,12 +19,7 @@ public static class TestProjects
     public static IReadOnlyList<string> Find(string projectPath, Action<string>? log = null)
     {
         string project = Path.GetFullPath(projectPath);
-        string projectDirectory = Path.GetDirectoryName(project)!;
-        string root = Path.GetDirectoryName(projectDirectory) ?? projectDirectory;
-        if (Path.GetFileName(root) is "src" or "source" && Path.GetDirectoryName(root) is { } above)
-        {
-            root = above;
-        }
+        string root = SearchRoot(project);
 
         var found = new List<string>();
         foreach (string candidate in Enumerate(root, depth: 4))
@@ -53,6 +48,14 @@ public static class TestProjects
         }
 
         return tests;
+    }
+
+    /// <summary>The folder to search for the tests of a project: the one above its folder, or above src/.</summary>
+    internal static string SearchRoot(string project)
+    {
+        string projectDirectory = Path.GetDirectoryName(project)!;
+        string root = Path.GetDirectoryName(projectDirectory) ?? projectDirectory;
+        return Path.GetFileName(root) is "src" or "source" && Path.GetDirectoryName(root) is { } above ? above : root;
     }
 
     /// <summary>
@@ -124,16 +127,19 @@ public static class TestProjects
 
         IReadOnlyList<string> runnable = TargetFrameworks.Runnable(frameworks, await TargetFrameworks.RuntimesAsync(dotnet, cancellationToken), windows);
         return runnable.Count > 0
-            ? TargetFrameworks.Find(runnable, properties.FirstOrDefault(p => TargetFrameworks.IsProperty(p.Key)).Value) ?? runnable[0]
+            ? TargetFrameworks.Find(runnable, properties.LastOrDefault(p => TargetFrameworks.IsProperty(p.Key)).Value) ?? runnable[0]
             : throw new InvalidOperationException(CannotRun(testProjectPath, frameworks));
     }
 
     /// <summary>The target frameworks of a test project, and which of them this machine can run.</summary>
-    public static async Task<TestProjectFrameworks> FrameworksAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    public static Task<TestProjectFrameworks> FrameworksAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken) =>
+        FrameworksAsync(Dotnet, testProjectPath, properties, cancellationToken);
+
+    internal static async Task<TestProjectFrameworks> FrameworksAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
         await OffContext.Leave();
-        (IReadOnlyList<string> all, _) = await TargetFrameworks.ReadAsync(Dotnet, testProjectPath, properties, cancellationToken);
-        IReadOnlyList<Version> runtimes = await TargetFrameworks.RuntimesAsync(Dotnet, cancellationToken);
+        (IReadOnlyList<string> all, _) = await TargetFrameworks.ReadAsync(dotnet, testProjectPath, properties, cancellationToken);
+        IReadOnlyList<Version> runtimes = await TargetFrameworks.RuntimesAsync(dotnet, cancellationToken);
         IReadOnlyList<string> runnable = TargetFrameworks.Runnable(all, runtimes, OperatingSystem.IsWindows());
         return new TestProjectFrameworks(all, runnable, [.. runnable.Where(f => TargetFramework.TryParse(f, out TargetFramework? framework) && TargetFrameworks.Installed(framework, runtimes))]);
     }

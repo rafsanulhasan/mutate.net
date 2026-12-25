@@ -11,6 +11,8 @@ namespace MutateNet.Mtp;
 /// </remarks>
 public static partial class TestSandbox
 {
+    private const string Everything = "*";
+
     // Files a test never writes to: linking them is safe and is where the space goes.
     private static readonly HashSet<string> LinkableExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -120,10 +122,10 @@ public static partial class TestSandbox
     /// <summary>Read-only files (copied from a read-only output, never linked) would stop the delete on Windows: makes them writable.</summary>
     internal static string Writable(string directory)
     {
-        foreach (string file in Directory.EnumerateFiles(directory, "*", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(directory, Everything, SearchOption.AllDirectories))
         {
             FileAttributes attributes = File.GetAttributes(file);
-            if ((attributes & FileAttributes.ReadOnly) != 0)
+            if (attributes.HasFlag(FileAttributes.ReadOnly))
             {
                 File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
             }
@@ -135,13 +137,13 @@ public static partial class TestSandbox
     private static void CopyDirectory(string source, string target, string[] skip, Func<string, string, bool> link, Counter counter)
     {
         Directory.CreateDirectory(target);
-        foreach (string directory in Directory.EnumerateDirectories(source, "*", SearchOption.AllDirectories))
+        foreach (string directory in Directory.EnumerateDirectories(source, Everything, SearchOption.AllDirectories))
         {
             Directory.CreateDirectory(Path.Combine(target, Path.GetRelativePath(source, directory)));
         }
 
         bool canLink = true;
-        foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
+        foreach (string file in Directory.EnumerateFiles(source, Everything, SearchOption.AllDirectories))
         {
             string destination = Path.Combine(target, Path.GetRelativePath(source, file));
             if (skip.Contains(destination, StringComparer.OrdinalIgnoreCase))

@@ -262,6 +262,9 @@ public sealed class WasmTestRunnerTests : IDisposable
         Answer(Outcome(exitCode: null, crash: "crash", running: ["A"], output: "last words"));
         (await CoverageErrorAsync(Runner(filter: "Category=Fast"))).ShouldBe($"App: the tests in WebAssembly ran no tests to judge by (exit code 0):{line}crash{line}last words");
 
+        Answer(Outcome(exitCode: 0, crash: "crash", running: ["A"]));
+        (await CoverageErrorAsync(Runner())).ShouldStartWith("App: the tests in WebAssembly ran no tests to judge by (exit code 0):", Case.Sensitive);
+
         File.Delete(Path.Combine(_root, "work", "1.outcome.json"));
         _node.Answer(new FakeAnswer { Output = "out\n", Error = "error\n", ExitCode = 9 });
         (await CoverageErrorAsync(Runner(filter: "Category=Fast"))).ShouldBe($"App: the tests in WebAssembly ran no tests to judge by (exit code 9):{line}out{line}error");
@@ -304,5 +307,22 @@ public sealed class WasmTestRunnerTests : IDisposable
         Should.Throw<ArgumentNullException>(() => new WasmTestRunner(null!, "node")).ParamName.ShouldBe("options");
         await using WasmTestRunner runner = Runner();
         (await Should.ThrowAsync<ArgumentNullException>(() => runner.RunMutantAsync(1, null!, TimeSpan.Zero, freshHost: false, TestContext.Current.CancellationToken))).ParamName.ShouldBe("testIds");
+    }
+
+    [Fact]
+    public async Task Runs_at_the_same_time_have_files_of_their_own()
+    {
+        const int Lanes = 4;
+        using var together = new Barrier(Lanes);
+        _node.Answer(new FakeAnswer { ExitCode = 1 });
+        await using WasmTestRunner runner = Runner();
+
+        await Task.WhenAll(Enumerable.Range(0, Lanes).Select(_ => Task.Factory.StartNew(() =>
+        {
+            together.SignalAndWait(TimeSpan.FromSeconds(30)).ShouldBeTrue();
+            runner.RunMutantAsync(1, ["A"], TimeSpan.FromMinutes(1), freshHost: false, TestContext.Current.CancellationToken).GetAwaiter().GetResult();
+        }, TestContext.Current.CancellationToken, TaskCreationOptions.LongRunning, TaskScheduler.Default)));
+
+        Directory.GetFiles(Path.Combine(_root, "work"), "*.request.json").Length.ShouldBe(Lanes);
     }
 }

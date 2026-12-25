@@ -45,6 +45,9 @@ internal sealed class FakeHost : TestHost
     /// <summary>When set, this host takes a moment to end; what it does before that ends at once.</summary>
     public bool DisposesLater { get; set; }
 
+    /// <summary>What this host waits for before it has ended.</summary>
+    public Task DisposesAfter { get; set; } = Task.CompletedTask;
+
     public bool Killed { get; private set; }
 
     public bool Disposed { get; private set; }
@@ -167,7 +170,7 @@ internal sealed class FakeHost : TestHost
         _view.Dispose();
         _file.Dispose();
         Page.Dispose();
-        return EndsLater || DisposesLater ? new ValueTask(CallersContext.Unfinished(true)) : ValueTask.CompletedTask;
+        return EndsLater || DisposesLater ? new ValueTask(CallersContext.Unfinished(true)) : new ValueTask(DisposesAfter);
     }
 }
 

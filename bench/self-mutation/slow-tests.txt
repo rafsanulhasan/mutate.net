@@ -48,7 +48,6 @@ GeneratedCodeTests.*
 RazorPagesSampleTests.*
 ReactiveSampleTests.*
 TestProjectsTests.Builds_a_test_project_that_was_never_built
-TestProjectsUnitTests.The_real_dotnet_answers_too
 ProjectLoadingTests.*
 ParallelTaskTests.The_mutant_does_the_same_on_every_run
 RustCodeCoverageTests.Lines_and_functions_are_those_the_tests_run

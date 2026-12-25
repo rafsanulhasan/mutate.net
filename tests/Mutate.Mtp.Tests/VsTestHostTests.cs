@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using System.Text.Json;
 using MutateNet.Testing;
 
@@ -204,7 +206,7 @@ public sealed class VsTestHostTests
         string directory = Path.Combine(Path.GetTempPath(), "out");
         string application = Path.Combine(directory, "Shop.Tests.dll");
 
-        ProcessStartInfo info = VsTestHost.StartInfo(application, 4711, "page.ctl", hostPath);
+        ProcessStartInfo info = VsTestHost.StartInfo(application, 4711, "page.ctl", name => name == "DOTNET_HOST_PATH" ? hostPath : "other");
 
         Assert.Equal(program, info.FileName);
         Assert.Equal(directory, info.WorkingDirectory);
@@ -681,5 +683,38 @@ public sealed class VsTestHostTests
         VsTestHost host = await fake.StartAsync(Token);
 
         await new CallersContext().CheckAsync(host.KillAsync);
+    }
+
+    [Fact]
+    public async Task A_host_that_connected_and_then_ended_did_connect()
+    {
+        await using var fake = new FakeVsTestHost(new FakeAnswer());
+        TcpClient? client = null;
+        Process Launch(int port)
+        {
+            client = new TcpClient();
+            client.Connect(IPAddress.Loopback, port);
+            Process process = fake.StartProgram();
+            process.WaitForExit();
+            client.Close();
+            return process;
+        }
+
+        HostFailedException ex = await Should.ThrowAsync<HostFailedException>(
+            () => VsTestHost.StartAsync(fake.Application, fake.Page, fake.TestCases, null, Launch, TimeSpan.FromMinutes(1), Token));
+
+        ex.Message.ShouldNotContain("before connecting back");
+    }
+
+    [Fact]
+    public async Task A_host_is_asked_to_end_once()
+    {
+        await using var fake = new FakeVsTestHost();
+        VsTestHost host = await fake.StartAsync(Token);
+
+        await Task.WhenAll(host.DisposeAsync().AsTask(), host.DisposeAsync().AsTask());
+        await host.DisposeAsync();
+
+        fake.Received.Count(m => m.Contains("TestSession.Terminate", StringComparison.Ordinal)).ShouldBe(1);
     }
 }

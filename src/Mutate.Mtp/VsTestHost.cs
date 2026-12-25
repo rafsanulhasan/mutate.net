@@ -114,7 +114,7 @@ public sealed class VsTestHost : TestHost
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(testCases);
         return StartAsync(testApplication, page, testCases, settings,
-            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable("DOTNET_HOST_PATH"), settings))!, s_connectionTimeout, cancellationToken);
+            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable, settings))!, s_connectionTimeout, cancellationToken);
     }
 
     /// <summary>
@@ -152,7 +152,6 @@ public sealed class VsTestHost : TestHost
                 Task exited = process.WaitForExitAsync(limit.Token);
                 if (await Task.WhenAny(accept, exited) == exited && exited.IsCompletedSuccessfully)
                 {
-                    Observe(accept);
                     throw new HostFailedException($"testhost exited with code {process.ExitCode} before connecting back. {string.Join(Environment.NewLine, errors)}");
                 }
 
@@ -296,7 +295,6 @@ public sealed class VsTestHost : TestHost
         {
             // Still busy, or gone. The failure seen before stands; the host does not.
             IsReusable = false;
-            Observe(run);
         }
     }
 
@@ -334,10 +332,10 @@ public sealed class VsTestHost : TestHost
     }
 
     /// <summary>The command that starts VSTest's host for a test application.</summary>
-    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, string? dotnetHostPath, RunSettings? settings = null)
+    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, Func<string, string?> variable, RunSettings? settings = null)
     {
         string directory = Path.GetDirectoryName(testApplication)!;
-        var info = new ProcessStartInfo(dotnetHostPath is { Length: > 0 } ? dotnetHostPath : "dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
+        var info = new ProcessStartInfo(variable("DOTNET_HOST_PATH") is { Length: > 0 } dotnet ? dotnet : "dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
         foreach (string arg in (string[])
         [
             "exec",
@@ -665,7 +663,7 @@ public sealed class VsTestHost : TestHost
                 return null;
             }
 
-            length |= (one[0] & 0x7F) << shift;
+            length += (one[0] & 0x7F) << shift;
             if ((one[0] & 0x80) == 0)
             {
                 break;

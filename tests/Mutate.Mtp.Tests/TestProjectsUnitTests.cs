@@ -241,6 +241,7 @@ public sealed class TestProjectsUnitTests : IDisposable
         InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, project, s_release, null, Token));
 
         Assert.StartsWith("a.csproj targets net11.0-android, net11.0-ios, whose tests do not run as a program on this machine:", ex.Message, StringComparison.Ordinal);
+        ex.Message.ShouldContain("Android, iOS and Mac Catalyst tests need a device or an emulator, Windows ones Windows.", Case.Sensitive);
         Assert.Contains("docs/platforms.md", ex.Message, StringComparison.Ordinal);
     }
 
@@ -377,13 +378,40 @@ public sealed class TestProjectsUnitTests : IDisposable
     {
         string project = PathOf("a.csproj");
         await File.WriteAllTextAsync(project, "<Project><PropertyGroup><TargetPath>gone.dll</TargetPath></PropertyGroup></Project>", Token);
-        var none = new Dictionary<string, string>();
 
-        Assert.Null(await TestProjects.BuiltTargetPathAsync(project, none, Token));
-        (int exitCode, string output) = await TestProjects.BuildSolutionAsync(PathOf("gone.sln"), none, Token);
-        Assert.NotEqual(0, exitCode);
-        Assert.Contains("gone.sln", output, StringComparison.Ordinal);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => TestProjects.BuildAsync(PathOf("gone.csproj"), none, Token));
+        Assert.Null(await TestProjects.BuiltTargetPathAsync(project, s_none, Token));
+    }
+
+    private static readonly Dictionary<string, string> s_none = [];
+
+    [Fact]
+    public async Task The_real_dotnet_builds_a_solution()
+    {
+        (int exitCode, string output) = await TestProjects.BuildSolutionAsync(PathOf("gone.sln"), s_none, Token);
+
+        Assert.Multiple(
+            () => exitCode.ShouldNotBe(0),
+            () => output.ShouldContain("gone.sln", Case.Sensitive));
+    }
+
+    [Fact]
+    public async Task The_real_dotnet_builds_a_project() =>
+        (await Should.ThrowAsync<InvalidOperationException>(() => TestProjects.BuildAsync(PathOf("gone.csproj"), s_none, Token))).Message.ShouldContain(PathOf("gone.csproj"), Case.Sensitive);
+
+    [Fact]
+    public async Task The_real_dotnet_names_the_run_settings()
+    {
+        string project = Write("a.csproj", "<PropertyGroup><RunSettingsFilePath>a.runsettings</RunSettingsFilePath></PropertyGroup>");
+
+        (await TestProjects.RunSettingsAsync(project, s_none, Token)).VsTest.ShouldBe(PathOf("a.runsettings"));
+    }
+
+    [Fact]
+    public async Task The_real_dotnet_names_the_frameworks()
+    {
+        string project = Write("a.csproj", "<PropertyGroup><TargetFrameworks>net11.0-android;net11.0</TargetFrameworks></PropertyGroup>");
+
+        (await TestProjects.FrameworksAsync(project, s_none, Token)).All.ShouldBe(["net11.0-android", "net11.0"]);
     }
 
     [Fact]
@@ -438,7 +466,8 @@ public sealed class TestProjectsUnitTests : IDisposable
                     "-p:WasmFingerprintDotnetJs=false", "-p:CompressionEnabled=false", $"-p:PublishDir={Path.Combine(_root, "bin", "mutate-wasm")}{Path.DirectorySeparatorChar}"]),
             () => WasmTestApplication.PublishArguments("a", output, "net11.0-browser", ["-p:A=b"]).Take(7).ShouldBe(["publish", "a", "-nologo", "-v:q", "-f", "net11.0-browser", "-p:A=b"]));
 
-        Task<string> BuildAsync() => TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", s_release, null, Token);
+        // The framework goes with -f alone: as a property it would reach the projects it references.
+        Task<string> BuildAsync() => TestProjects.BuildAsync(dotnet.FilePath, "a.csproj", new Dictionary<string, string>(s_release) { ["TargetFramework"] = "net11.0-browser" }, null, Token);
 
         async Task<string> ErrorAsync() => (await Should.ThrowAsync<InvalidOperationException>(BuildAsync)).Message;
     }
@@ -448,5 +477,60 @@ public sealed class TestProjectsUnitTests : IDisposable
     {
         (await WasmTestApplication.NodeProblemAsync(PathOf("no-node"), Token))!.ShouldNotBeEmpty();
         Should.Throw<ArgumentNullException>(() => WasmTestApplication.Node(null!)).ParamName.ShouldBe("variable");
+    }
+
+    [Fact]
+    public async Task A_solution_is_built_for_the_frameworks_of_each_project()
+    {
+        using var dotnet = new FakeCommand(new FakeAnswer());
+
+        await TestProjects.BuildSolutionAsync(dotnet.FilePath, "a.slnx", new Dictionary<string, string>(s_release) { ["TargetFramework"] = "net11.0" }, null, Token);
+
+        dotnet.Calls.Single().Arguments.ShouldBe(["build", "a.slnx", "-nologo", "-v:q", "-p:Configuration=Release"]);
+    }
+
+    [Fact]
+    public async Task A_project_with_one_framework_is_built_once()
+    {
+        using var dotnet = new FakeCommand(Frameworks(""), new FakeAnswer { Output = "\n" });
+
+        await Should.ThrowAsync<InvalidOperationException>(() => TestProjects.BuildAsync(dotnet.FilePath, Write("a.csproj"), s_release, null, Token));
+
+        dotnet.Calls.Select(c => c.Arguments[0]).ShouldBe(["build", "msbuild"]);
+    }
+
+    [Fact]
+    public async Task The_last_framework_asked_for_counts_as_it_does_for_MSBuild()
+    {
+        using var dotnet = new FakeCommand(Frameworks("net10.0;net11.0"), new FakeAnswer { WhenArgument = "--list-runtimes", Output = s_runtimes });
+        Dictionary<string, string> properties = new() { ["TargetFramework"] = "net11.0", ["targetframework"] = "net10.0" };
+
+        (await TestProjects.ChooseFrameworkAsync(dotnet.FilePath, "a.csproj", properties, windows: false, Token)).ShouldBe("net10.0");
+    }
+
+    [Fact]
+    public async Task The_frameworks_of_a_project_are_told_apart_by_what_runs_here()
+    {
+        using var dotnet = new FakeCommand(Frameworks("net11.0-android;net9.0;net10.0;net11.0"), new FakeAnswer { WhenArgument = "--list-runtimes", Output = s_runtimes });
+
+        TestProjectFrameworks frameworks = await new CallersContext().CheckAsync(() => TestProjects.FrameworksAsync(dotnet.FilePath, "a.csproj", s_release, Token));
+
+        Assert.Multiple(
+            () => frameworks.All.ShouldBe(["net11.0-android", "net9.0", "net10.0", "net11.0"]),
+            () => frameworks.Runnable.ShouldNotContain("net11.0-android"),
+            () => frameworks.Installed.ShouldBe(["net10.0", "net11.0"], ignoreOrder: true));
+    }
+
+    [Theory]
+    [InlineData("shop/src/Shop/Shop.csproj", "shop")]
+    [InlineData("shop/source/Shop/Shop.csproj", "shop")]
+    [InlineData("shop/Shop/Shop.csproj", "shop")]
+    [InlineData("src/Shop/Shop.csproj", "")]
+    [InlineData("Shop.csproj", "")]
+    public void Tests_are_searched_above_the_project(string project, string expected)
+    {
+        string drive = Path.GetPathRoot(_root)!;
+
+        TestProjects.SearchRoot(Path.Combine(drive, project)).TrimEnd(Path.DirectorySeparatorChar).ShouldBe(Path.Combine(drive, expected).TrimEnd(Path.DirectorySeparatorChar));
     }
 }

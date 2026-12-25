@@ -1496,4 +1496,217 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => coverage.ProcessStateMutantIds.ShouldBeEmpty(),
             () => coverage.Tests.ShouldHaveSingleItem().CoveredMutantIds.ShouldBe([1]));
     }
+
+    private const string Xunit = """
+        namespace Xunit.v3
+        {
+            public class XunitTestFrameworkDiscoverer
+            {
+                public System.Reflection.Assembly TestAssembly;
+                protected virtual System.Type[] GetExportedTypes() => TestAssembly.GetExportedTypes();
+            }
+        }
+        """;
+
+    [Fact]
+    public async Task Only_the_test_that_was_not_found_is_looked_for_everywhere()
+    {
+        StandIns.Compile(Path.Combine(_output.Output, "xunit.v3.core.dll"), Xunit);
+        var platforms = new FakePlatforms([.. new[] { "a", "b" }.Select(id => new FakeTest(
+            id,
+            new() { [1] = 1 },
+            Runs: h => id == "a" ? TestOutcome.Failed : h.Classes!.ClassesOf([id]) != "" ? null : TestOutcome.Passed) { Discovered = new DiscoveredTest(id, id, ClassName: "Shop.Tests") })]);
+        await using MtpTestRunner runner = NewRunner(Options(batchSize: 2), platforms);
+
+        await runner.RunCoveragePassAsync(Token);
+
+        FakeHost host = platforms.Hosts.Single();
+        Assert.Multiple(
+            () => host.Classes!.ClassesOf(["a"]).ShouldBe("Shop.Tests"),
+            () => host.Classes!.ClassesOf(["b"]).ShouldBeEmpty(),
+            // A failure says nothing of the tests after it.
+            () => host.Runs.ShouldBe([(0, "a,b", false), (0, "a,b", false), (0, "a,b", false)]));
+    }
+
+    [Fact]
+    public async Task A_test_that_names_no_class_is_not_run_again_when_it_reports_nothing()
+    {
+        StandIns.Compile(Path.Combine(_output.Output, "xunit.v3.core.dll"), Xunit);
+        var platforms = new FakePlatforms(new FakeTest("a", Runs: _ => null));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await runner.RunCoveragePassAsync(Token);
+
+        platforms.Hosts.Single().Runs.ShouldHaveSingleItem();
+    }
+
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(false, false, false)]
+    [InlineData(true, true, false)]
+    public async Task Classes_are_selected_for_xUnit_on_its_own_platform(bool vsTest, bool xunit, bool selected)
+    {
+        if (xunit)
+        {
+            StandIns.Compile(Path.Combine(_output.Output, "xunit.v3.core.dll"), Xunit);
+        }
+
+        var platforms = new FakePlatforms(new FakeTest("a")) { IsVsTest = vsTest };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await runner.WarmUpAsync(Token);
+
+        (platforms.Hosts.Single().Classes is not null).ShouldBe(selected);
+    }
+
+    [Fact]
+    public async Task The_watch_starts_well_after_the_tests_should_have_ended()
+    {
+        await using MtpTestRunner runner = NewRunner(Options(), new FakePlatforms(new FakeTest("a") { Duration = TimeSpan.FromHours(1) }, new FakeTest("b") { Duration = TimeSpan.FromHours(2) }));
+        runner.LoopWatchFor(["a"]).ShouldBeNull();
+        await runner.RunCoveragePassAsync(Token);
+
+        Assert.Multiple(
+            () => runner.LoopWatchFor(["a", "b"])!.Value.After.ShouldBe(TimeSpan.FromHours(9) + TimeSpan.FromMilliseconds(250)),
+            () => runner.LoopWatchFor(["unknown"])!.Value.After.ShouldBe(TimeSpan.FromMilliseconds(250)));
+    }
+
+    [Fact]
+    public void The_limits_of_a_loop_are_a_hundred_times_what_the_tests_need()
+    {
+        TestCoverage Test(string id, int[] mutants, int[]? counts) => new(id, id, true, TimeSpan.Zero, mutants, HitCounts: counts);
+
+        MtpTestRunner.LoopLimits([Test("a", [1, 2], [100, int.MaxValue]), Test("b", [1, 3], null), Test("c", [1], [1])], 3).ShouldBe([10_000, 10_100, int.MaxValue, 10_000]);
+    }
+
+    [Fact]
+    public async Task Counting_runs_every_selected_test_once_and_keeps_the_host()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a", Runs: _ => TestOutcome.Failed), new FakeTest("b"), new FakeTest("c"))
+        {
+            Configure = h => h.BeforeRun = host =>
+            {
+                host.Page.StartCoverage();
+                host.Hit(2, 3);
+                return Task.CompletedTask;
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(leaveOut: t => t.Id == "c"), platforms);
+
+        int[]? counts = await runner.CountAsync(Token);
+        await runner.CountAsync(Token);
+
+        Assert.Multiple(
+            () => counts.ShouldNotBeNull().Sum().ShouldBe(3),
+            () => platforms.Hosts.ShouldHaveSingleItem().Runs.ShouldBe([(0, "a,b", false), (0, "a,b", false)]));
+    }
+
+    [Fact]
+    public async Task Counting_without_a_test_starts_no_run()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a"));
+        await using MtpTestRunner runner = NewRunner(Options(filter: "Name=x"), platforms);
+
+        (await runner.CountAsync(Token)).ShouldBeNull();
+        platforms.Hosts.Single().Runs.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Counting_that_fails_costs_the_host()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a")) { Configure = h => h.BeforeRun = host => host.ProcessId == 101 ? throw new HostFailedException("gone") : Task.CompletedTask };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await Should.ThrowAsync<HostFailedException>(() => runner.CountAsync(Token));
+        (await Should.NotThrowAsync(() => runner.CountAsync(Token).WaitAsync(TimeSpan.FromSeconds(30), Token)).ContinueWith(_ => true, TaskScheduler.Default)).ShouldBeTrue();
+
+        platforms.Hosts.Select(h => h.Disposed).ShouldBe([true, false]);
+    }
+
+    [Fact]
+    public async Task Every_host_is_checked_before_the_doubtful_verdicts_are_named()
+    {
+        // Two hosts, each broken by mutant 3; the check of the second takes longer.
+        var platforms = new FakePlatforms(new FakeTest("a", Runs: host =>
+        {
+            if (host.ActiveMutant == 3)
+            {
+                host.State.Add("broken");
+            }
+
+            return host.State.Count > 0 ? TestOutcome.Failed : TestOutcome.Passed;
+        }))
+        {
+            Configure = h => h.BeforeRun = host => Task.Delay(host.ActiveMutant != 0 ? 0 : host.ProcessId == 101 ? 1 : 500, Token),
+        };
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 2), platforms);
+        await runner.WarmUpAsync(Token);
+        for (int mutant = 1; mutant < 3; mutant++)
+        {
+            await runner.RunMutantAsync(mutant, ["a"], s_long, Token);
+        }
+
+        platforms.Hosts.Select(h => h.Runs.Count).ShouldBe([1, 1]);
+        await runner.RunMutantAsync(3, ["a"], s_long, Token);
+        await runner.RunMutantAsync(3, ["a"], s_long, Token);
+
+        (await runner.FindDoubtfulVerdictsAsync(Token)).ShouldBe([1, 2, 3]);
+    }
+
+    [Fact]
+    public async Task Warming_up_fails_when_one_host_does_not_start()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a")) { MtpFails = start => start == 2 };
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 2), platforms);
+
+        await Should.ThrowAsync<HostFailedException>(() => runner.WarmUpAsync(Token));
+    }
+
+    [Fact]
+    public async Task The_runner_has_ended_when_every_host_has()
+    {
+        var ends = new TaskCompletionSource();
+        var platforms = new FakePlatforms(new FakeTest("a")) { Configure = h => h.DisposesAfter = h.ProcessId == 102 ? ends.Task : Task.CompletedTask };
+        MtpTestRunner runner = NewRunner(Options(concurrency: 2), platforms);
+        await runner.WarmUpAsync(Token);
+
+        Task ended = runner.DisposeAsync().AsTask();
+        await Task.WhenAny(ended, Task.Delay(300, Token));
+        ended.IsCompleted.ShouldBeFalse();
+        ends.SetResult();
+
+        await Should.NotThrowAsync(() => ended.WaitAsync(TimeSpan.FromSeconds(30), Token));
+    }
+
+    [Theory]
+    [InlineData("TimeoutSettings", "mark|playwright=2500", PlaywrightTimeoutsResult.Shortened)]
+    [InlineData("OtherSettings", "mark", PlaywrightTimeoutsResult.Unsupported)]
+    [InlineData(null, "mark", null)]
+    public async Task The_fingerprint_names_the_wait_that_Playwright_got(string? type, string fingerprint, PlaywrightTimeoutsResult? expected)
+    {
+        if (type is not null)
+        {
+            StandIns.Compile(Path.Combine(_output.Output, "Microsoft.Playwright.dll"), $"namespace Microsoft.Playwright.Core {{ public class {type} {{ public float Timeout() => 30000; }} }}");
+        }
+
+        PlaywrightTimeoutsResult? result = null;
+        MtpTestRunnerOptions options = Options();
+        await using MtpTestRunner runner = NewRunner(new MtpTestRunnerOptions
+        {
+            TestApplicationPath = options.TestApplicationPath,
+            MutatedAssemblyPath = options.MutatedAssemblyPath,
+            MutantCount = options.MutantCount,
+            WorkingDirectory = options.WorkingDirectory,
+            Concurrency = 1,
+            Fingerprint = _ => "mark",
+            PlaywrightTimeout = TimeSpan.FromSeconds(2.5),
+            PlaywrightTimeoutSet = r => result = r,
+        }, new FakePlatforms(new FakeTest("a")));
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        Assert.Multiple(
+            () => coverage.Tests.ShouldHaveSingleItem().Fingerprint.ShouldBe(fingerprint),
+            () => result.ShouldBe(expected));
+    }
 }

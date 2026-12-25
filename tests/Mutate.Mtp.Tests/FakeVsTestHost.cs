@@ -74,10 +74,13 @@ internal sealed class FakeVsTestHost : IAsyncDisposable
     /// <summary>True when the process has ended by now, or does so soon.</summary>
     public bool HasEnded() => Process!.WaitForExit(30_000);
 
+    /// <summary>Starts the process alone, without the other end of the protocol.</summary>
+    public Process StartProgram() =>
+        Process.Start(new ProcessStartInfo(_program.FilePath) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true })!;
+
     private Process Launch(int port)
     {
-        var info = new ProcessStartInfo(_program.FilePath) { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        Process started = Process.Start(info)!;
+        Process started = StartProgram();
         Launched = started;
         int lines = 0;
         started.ErrorDataReceived += (_, e) =>

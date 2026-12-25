@@ -281,7 +281,7 @@ public sealed class MtpTestRunner : ITestRunner
             });
 
         // What a request typically cost beyond its tests' own time: the framework's fixed cost per request.
-        TimeSpan[] overheads = [.. results.Select(r => r.Overhead < TimeSpan.Zero ? TimeSpan.Zero : r.Overhead).Order()];
+        TimeSpan[] overheads = [.. results.Select(r => TimeSpan.FromTicks(Math.Max(0, r.Overhead.Ticks))).Order()];
         double? utilization = window.Utilization(HostProcessIds(), minimumRequests: batches.Length, hosts: _options.Concurrency);
         if (utilization is { } u)
         {
@@ -313,13 +313,15 @@ public sealed class MtpTestRunner : ITestRunner
         {
             IReadOnlyList<DiscoveredTest> discovered = await host.DiscoverAsync(cancellationToken);
             string[] ids = [.. Select(discovered).Select(t => t.Id)];
-            if (ids.Length > 0)
+            int[]? counts = null;
+            if (ids is not [])
             {
                 await host.RunAsync(ids, stopAtFirstFailure: false, BatchTimeout(_options.CoverageTimeout, ids.Length), cancellationToken);
+                counts = host.Page.ReadHitCounts();
             }
 
             done = true;
-            return ids.Length == 0 ? null : host.Page.ReadHitCounts();
+            return counts;
         }
         finally
         {
@@ -340,9 +342,12 @@ public sealed class MtpTestRunner : ITestRunner
         var totals = new long[mutantCount + 1];
         foreach (TestCoverage test in tests)
         {
-            foreach ((int id, int count) in test.CoveredMutantIds.Zip(test.HitCounts ?? []))
+            if (test.HitCounts is { } counts)
             {
-                totals[id] += count;
+                foreach ((int id, int count) in test.CoveredMutantIds.Zip(counts))
+                {
+                    totals[id] += count;
+                }
             }
         }
 
@@ -350,7 +355,7 @@ public sealed class MtpTestRunner : ITestRunner
     }
 
     /// <summary>When to start looking for an endless loop: well after the tests should have ended. Null when their times are not known.</summary>
-    private TestHost.LoopWatch? LoopWatchFor(IReadOnlyList<string> testIds)
+    internal TestHost.LoopWatch? LoopWatchFor(IReadOnlyList<string> testIds)
     {
         if (_loopLimits is null)
         {
@@ -376,7 +381,7 @@ public sealed class MtpTestRunner : ITestRunner
         Interlocked.Increment(ref _coverageRequests);
         string[] ids = [.. batch.Select(t => t.Id)];
         HostRunResult run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken);
-        if (_classes is { } classes && run.Tests.Count < ids.Length && classes.ClassesOf(ids).Length > 0)
+        if (_classes is { } classes && run.Tests.Count < ids.Length && classes.ClassesOf(ids) != "")
         {
             // A test that is not found in the class it named: from now on it is looked for everywhere.
             classes.Forget(ids.Except(run.Tests.Select(t => t.Id)));
@@ -433,15 +438,12 @@ public sealed class MtpTestRunner : ITestRunner
         // Where time or the scheduler decides how often code runs, only code no longer reached at all says something.
         int[] processState = failedAgain.Count > 0 ? [] : [.. hits.Where((_, i) => countsAgain[i] < (_options.HitCountsVary ? Math.Min(counts[i], 1) : counts[i]))];
         int[] reachedLater = failedAgain.Count > 0 || _options.HitCountsVary ? [] : [.. hitsAgain.Except(hits)];
-        if (reachedLater.Length > 0)
+        // Which test reaches it first depends on what shares its host, so without this a run could take it for not covered.
+        int[] all = [.. hits, .. reachedLater];
+        int[] allCounts = [.. counts, .. Counts(host.Page, reachedLater)];
+        for (int i = 0; i < tests.Length; i++)
         {
-            // Which test reaches it first depends on what shares its host, so without this a run could take it for not covered.
-            int[] all = [.. hits, .. reachedLater];
-            int[] allCounts = [.. counts, .. Counts(host.Page, reachedLater)];
-            for (int i = 0; i < tests.Length; i++)
-            {
-                tests[i] = tests[i] with { CoveredMutantIds = all, HitCounts = i == 0 ? allCounts : null };
-            }
+            tests[i] = tests[i] with { CoveredMutantIds = all, HitCounts = i == 0 ? allCounts : null };
         }
 
         return new CoverageBatch(tests, overhead, [.. processState, .. reachedLater]);

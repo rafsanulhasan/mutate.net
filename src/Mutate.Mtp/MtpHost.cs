@@ -265,7 +265,7 @@ public sealed class MtpHost : TestHost
             }
         }
 
-        SelectClasses("");
+        SelectClasses([]);
         _client.TestNodesUpdated += Collect;
         try
         {
@@ -283,7 +283,7 @@ public sealed class MtpHost : TestHost
     /// <inheritdoc />
     private protected override Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
     {
-        SelectClasses(Classes?.ClassesOf(testIds) ?? "");
+        SelectClasses(testIds);
         // The client's own RunTestsAsync keeps the run id to itself, and the id is what tells this run's results
         // from an earlier run's.
         var request = new RunRequestArgs(run.Id, [.. testIds.Select(id => new TestNode { Uid = id, DisplayName = id })], GraphFilter: null);
@@ -294,9 +294,9 @@ public sealed class MtpHost : TestHost
     }
 
     /// <summary>Says in which classes xUnit looks for the tests of the next request; every class when empty. The host is idle, so nobody reads it now.</summary>
-    private void SelectClasses(string classes)
+    private void SelectClasses(IReadOnlyCollection<string> testIds)
     {
-        if (Classes is not null && _selectedClasses != classes)
+        if (Classes?.ClassesOf(testIds) is { } classes && _selectedClasses != classes)
         {
             File.WriteAllText(XunitClassSelection.FileFor(Page.Path), classes);
             _selectedClasses = classes;
@@ -324,7 +324,6 @@ public sealed class MtpHost : TestHost
         {
             // Still busy, or gone. The failure seen before stands; the host does not.
             IsReusable = false;
-            Observe(run);
         }
     }
 

@@ -48,8 +48,8 @@ public sealed class WasmTestRunner : ITestRunner
         }
 
         (WasmOutcome? outcome, ProcessResult process) = await RunAsync(mutantId: 0, hitLimit: 0, coverage: true, _options.CoverageTimeout, cancellationToken);
-        string[] names = outcome is null ? [] : [.. outcome.Running.Concat(outcome.Failed).Distinct(StringComparer.Ordinal)];
-        if (outcome is null || outcome.Crash is not null || names.Length == 0 || (outcome.ExitCode != 0 && outcome.Failed.Count == 0))
+        string[] names = outcome is null ? Array.Empty<string>() : [.. outcome.Running.Concat(outcome.Failed).Distinct(StringComparer.Ordinal)];
+        if (outcome is not { Crash: null } || names.Length == 0 || (outcome.ExitCode != 0 && outcome.Failed.Count == 0))
         {
             if (outcome is { Crash: null } && names.Length == 0 && _options.TestFilter is not null)
             {

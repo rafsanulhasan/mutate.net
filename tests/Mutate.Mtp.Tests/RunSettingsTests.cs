@@ -93,6 +93,7 @@ public sealed class RunSettingsTests : IDisposable
         // The run's own variables win.
         Assert.Equal(page, environment["MUTATE_CONTROL_FILE"]);
         Assert.Null(environment["TESTINGPLATFORM_EXPERIMENTAL_VSTEST_RUNSETTINGS"]);
+        environment["TESTINGPLATFORM_VSTESTBRIDGE_RUNSETTINGS_FILE"].ShouldBe(page + ".runsettings");
         XElement written = XElement.Load(environment["TESTINGPLATFORM_VSTESTBRIDGE_RUNSETTINGS_FILE"]!);
         Assert.Equal(["MaxCpuCount"], written.Element("RunConfiguration")!.Elements().Select(e => e.Name.LocalName));
         Assert.Equal(["RunConfiguration", "TestRunParameters", "MSTest", "RunSettingsDirectory"], written.Elements().Select(e => e.Name.LocalName));
@@ -101,7 +102,7 @@ public sealed class RunSettingsTests : IDisposable
     [Fact]
     public void VSTests_host_starts_with_the_environment_variables()
     {
-        ProcessStartInfo info = VsTestHost.StartInfo(Path.Combine(_root, "Shop.Tests.dll"), 1, "page.ctl", null, Load(Full.Replace("<EMPTY />", "<MUTATE_ACTIVE_MUTANT>3</MUTATE_ACTIVE_MUTANT>", StringComparison.Ordinal)));
+        ProcessStartInfo info = VsTestHost.StartInfo(Path.Combine(_root, "Shop.Tests.dll"), 1, "page.ctl", _ => null, Load(Full.Replace("<EMPTY />", "<MUTATE_ACTIVE_MUTANT>3</MUTATE_ACTIVE_MUTANT>", StringComparison.Ordinal)));
 
         Assert.Equal("open", info.Environment["SHOP"]);
         Assert.False(info.Environment.ContainsKey("MUTATE_ACTIVE_MUTANT"));
