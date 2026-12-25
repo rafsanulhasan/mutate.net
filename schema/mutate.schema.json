@@ -15,6 +15,13 @@
       "description": "The project to mutate, relative to the config file.",
       "type": "string"
     },
+    "projects": {
+      "description": "Several projects to mutate in one run with one report, relative to the config file: project files of any language, folders with one, or globs (src/**/*.csproj); a leading ! excludes. A test project stands for the projects it references. With \"solution\", the C# and F# projects of it to mutate.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
     "wasm": {
       "description": "Compiled WebAssembly modules to mutate instead of the project's sources, relative to the config file. A glob (target/wasm32-wasip1/**/*.wasm) takes the newest build of each module.",
       "type": "array",
@@ -41,11 +48,11 @@
       }
     },
     "solution": {
-      "description": "A .sln or .slnx, relative to the config file: mutate every C# project in it that is not a test project, and write one report. Takes the place of \"project\".",
+      "description": "A .sln or .slnx, relative to the config file: mutate every C# and F# project in it that is not a test project, and write one report. Takes the place of \"project\".",
       "type": "string"
     },
     "projectFilter": {
-      "description": "For a solution run: globs of the projects to mutate, matched against the project's path relative to the solution's folder or its name; a leading ! excludes. Empty: every C# project that is not a test project.",
+      "description": "For a run over a solution or several projects: globs of the projects to mutate, matched against the project's path relative to the solution's folder (without one, the config's) or its name; a leading ! excludes. Empty: every one that is not a test project.",
       "type": "array",
       "items": {
         "type": "string"
@@ -107,7 +114,7 @@
       }
     },
     "testProjects": {
-      "description": "Test projects to run, relative to the config file. Empty: the projects that reference the project.",
+      "description": "For C# and F#: test projects to run, relative to the config file: project files, folders with one, or globs; a leading ! excludes. Each runs for the projects it references. Empty: the test projects that reference the project.",
       "type": "array",
       "items": {
         "type": "string"
@@ -436,6 +443,9 @@
         "project": {
           "$ref": "#/properties/project"
         },
+        "projects": {
+          "$ref": "#/properties/projects"
+        },
         "solution": {
           "$ref": "#/properties/solution"
         },
@@ -566,6 +576,9 @@
         "project": {
           "$ref": "#/properties/project"
         },
+        "projects": {
+          "$ref": "#/properties/projects"
+        },
         "output": {
           "$ref": "#/properties/output"
         },
@@ -678,6 +691,9 @@
         "project": {
           "$ref": "#/properties/project"
         },
+        "projects": {
+          "$ref": "#/properties/projects"
+        },
         "output": {
           "$ref": "#/properties/output"
         },
@@ -784,6 +800,9 @@
         "project": {
           "$ref": "#/properties/project"
         },
+        "projects": {
+          "$ref": "#/properties/projects"
+        },
         "output": {
           "$ref": "#/properties/output"
         },
@@ -871,6 +890,9 @@
         },
         "project": {
           "$ref": "#/properties/project"
+        },
+        "projects": {
+          "$ref": "#/properties/projects"
         },
         "wasm": {
           "$ref": "#/properties/wasm"
@@ -962,6 +984,9 @@
         },
         "project": {
           "$ref": "#/properties/project"
+        },
+        "projects": {
+          "$ref": "#/properties/projects"
         },
         "wasm": {
           "$ref": "#/properties/wasm"
@@ -1060,6 +1085,9 @@
         "project": {
           "$ref": "#/properties/project"
         },
+        "projects": {
+          "$ref": "#/properties/projects"
+        },
         "output": {
           "$ref": "#/properties/output"
         },
@@ -1150,6 +1178,9 @@
         },
         "project": {
           "$ref": "#/properties/project"
+        },
+        "projects": {
+          "$ref": "#/properties/projects"
         },
         "wasm": {
           "$ref": "#/properties/wasm"
@@ -1253,6 +1284,9 @@
         },
         "project": {
           "$ref": "#/properties/project"
+        },
+        "projects": {
+          "$ref": "#/properties/projects"
         },
         "output": {
           "$ref": "#/properties/output"

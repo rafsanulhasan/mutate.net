@@ -47,6 +47,22 @@ public sealed class LiveReporterTests : IDisposable
     }
 
     [Fact]
+    public async Task The_next_projects_add_to_what_was_and_move_their_ids_up()
+    {
+        LiveReporter reporter = Reporter();
+        reporter.Report(new SchedulerProgress(1, 2, Mutant(1, MutantStatus.Killed)));
+        reporter.Report(new SchedulerProgress(2, 2, Mutant(2, MutantStatus.Killed)));
+        reporter.NextPart(2);
+        reporter.Report(new SchedulerProgress(1, 3, Mutant(1, MutantStatus.Survived)));
+
+        await reporter.EndAsync(0);
+
+        LiveRunUpdate[] updates = [.. _dashboard.Sent.OfType<LiveRunUpdate>()];
+        Assert.Equal([1, 2, 3], updates.SelectMany(u => u.Results).Select(r => r.Id));
+        Assert.Equal((3, 5), (updates[^1].Done, updates[^1].ToTest));
+    }
+
+    [Fact]
     public async Task After_a_lost_connection_it_begins_again_and_repeats_what_did_not_arrive()
     {
         _dashboard.Fail = n => n == 1 ? new IOException("gone") : null; // the first update

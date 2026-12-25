@@ -47,7 +47,7 @@ internal sealed partial class PageMutator : IRazorMutator
     {
     }
 
-    public void Mutate(SyntaxNode node, RazorDocument razor, List<(MutationCandidate Candidate, TextSpan Span)> output)
+    public void Mutate(SyntaxNode node, RazorDocument razor, SemanticModel model, List<(MutationCandidate Candidate, TextSpan Span)> output, CancellationToken cancellationToken)
     {
         if (node is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax invocation } statement)
         {

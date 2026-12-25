@@ -8,6 +8,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- Several projects and test projects in one run, with one report and one score: `--project` and `--test-project` can be repeated and take globs,
+  and `"projects"` in `mutate.json` is a list. One test project can test several assemblies, several test projects can test one,
+  and the projects can be of different languages. A test project given as the project stands for all the projects it references (it stopped
+  with an error when there were several). A language's own settings can have a list too, and a run mutates the projects of every language the
+  settings name. See [docs/several-projects.md](docs/several-projects.md).
+- `--solution` mutates F# projects too. Together with `--project`, it mutates only those projects of the solution; `--project` had no effect there before.
 - **Java, C, C++ and PHP**, all experimental: point `--project` at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`. Java runs on
   Maven or Gradle with JUnit 4, 5, 6 or TestNG; C and C++ on CMake with CTest and GoogleTest; PHP on PHPUnit 9 or later. 57, 51 and 65 mutators,
   per-test coverage, the hit limit, the result cache and all reports work as in the other languages. See [docs/java.md](docs/java.md),
@@ -34,6 +40,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   only a browser or an HTTP client notices (hidden elements, disabled controls, lost roles, labels, links, failed answers, hidden
   errors, redirects, authorization); six change page objects and other code that uses Playwright. See
   [docs/playwright.md](docs/playwright.md).
+- **Razor Pages and MVC views**: `.cshtml` files are mutated, their C# and their markup, and reported at their place in the file. 14
+  `razorpages.*` mutators (11 by default) for output, partial views, sections, attributes, tag helpers and what a page handler answers. See
+  [docs/razor-pages.md](docs/razor-pages.md). `init` writes `**/*.cshtml` for a project with such files.
 - `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
@@ -55,13 +64,13 @@ its own notes in [docs/release-notes](docs/release-notes).
 - **`.runsettings` files** for C# and F# tests, on VSTest and on Microsoft.Testing.Platform: the one that a test project names with `RunSettingsFilePath`
   is used, or the one of `--runsettings <file>` (`"runSettings"`). `none` uses none. Environment variables, `TestCaseFilter`, `TestRunParameters`, adapter folders and
   the MSTest, NUnit and xUnit v2 sections apply; loggers and data collectors do not run. See [docs/runsettings.md](docs/runsettings.md).
-- `--language <name>` picks the language to mutate when the settings or the folder have projects in several.
+- `--language <name>` keeps a run to one language when the settings or the folder have projects in several.
 - A run notes settings that do not exist or are not for the language, and so have no effect. They were ignored silently.
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
   caller. No dependencies, for any test framework. Not published yet.
-- Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`.
+- Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`; `Bank.BackOffice`, the Bank's back office with Razor Pages.
 
 ### Changed
 
@@ -81,6 +90,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- `init --project` given several times names them all.
+- Blazor projects whose `.razor` files all lie in folders (as in the .NET templates) lost their components in every run after the first, so
+  tests failed without a mutant.
 - `init` and `migrate` leave empty lists out of the files they write.
 - C# and F#: a mutant that keeps a static field or module value from being filled when it is first needed (`s_table ??= Load();` or
   `if isNull table then table <- load ()` removed) could survive or be killed depending on what ran before it in the same test process. It now

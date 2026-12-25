@@ -1,16 +1,18 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Xml.Linq;
 using MutateNet.Core;
 using MutateNet.CSharp;
 using MutateNet.CSharp.Il;
+using MutateNet.FSharp;
 using MutateNet.Mtp;
 
 namespace MutateNet.Cli;
 
 /// <summary>
-/// A run over every C# project of a solution. The solution is built once; each project that is not a test project
-/// is loaded (through one shared MSBuild workspace) and mutated with its own range of mutant ids; then every test
+/// A run over several C# and F# projects: those of a solution, or a list. They are built once; each project that is not a
+/// test project is loaded (through one shared MSBuild workspace) and mutated with its own range of mutant ids; then every test
 /// project runs once, from a sandbox that holds the mutated assembly of each project it references, in one pool of
 /// warm hosts under one concurrency budget, so a test project that covers several projects starts, discovers its
 /// tests and runs its coverage pass once. One report covers every project.
@@ -23,7 +25,7 @@ internal static class SolutionRun
         MutateConfig Config,
         string ConfigFiles,
         string BaseDirectory,
-        string Solution,
+        ProjectSelection Selection,
         CliApp.RunOptions Options,
         StepReporter Steps,
         TextWriter Output,
@@ -37,6 +39,21 @@ internal static class SolutionRun
 
         /// <summary>What the run reaches outside the tool.</summary>
         public required CliHost Host { get; init; }
+
+        /// <summary>What to mutate in F# projects; <see cref="Options"/> has the filter of the C# ones.</summary>
+        public required MutationFilter FSharpFilter { get; init; }
+
+        /// <summary>The settings for F#, whose test projects can be others than those for C#.</summary>
+        public required MutateConfig FSharpConfig { get; init; }
+
+        /// <summary>The solution, or null for a list of projects.</summary>
+        public string? Solution => Selection.Solution;
+
+        /// <summary>The folder that --project-filter's paths start from, and that git and the dashboard look at.</summary>
+        public string Directory => Path.GetDirectoryName(Solution ?? Selection.Dotnet[0])!;
+
+        /// <summary>What the run's lines call its projects.</summary>
+        public string Name => Solution is null ? "the projects given" : Path.GetFileName(Solution);
     }
 
     /// <summary>A project to mutate and what the run learned about it.</summary>
@@ -45,6 +62,8 @@ internal static class SolutionRun
         public string Path { get; } = path;
 
         public string Name { get; } = System.IO.Path.GetFileNameWithoutExtension(path);
+
+        public bool FSharp { get; } = FSharpLanguageModule.IsProject(path);
 
         /// <summary>Its own folder under the output directory, for the mutated assembly.</summary>
         public string Folder { get; } = folder;
@@ -61,6 +80,9 @@ internal static class SolutionRun
         /// <summary>Some of its tests drive a browser with Playwright.</summary>
         public bool BrowserTests { get; set; }
 
+        /// <summary>The file name of its assembly; without a build, the usual one.</summary>
+        public string AssemblyName => System.IO.Path.GetFileName(Result?.ArtifactPath) ?? Name + ".dll";
+
         public bool Mutated => Result is { ArtifactPath: not null, Errors.Count: 0 };
     }
 
@@ -72,47 +94,23 @@ internal static class SolutionRun
         CliHost host = context.Host;
         StepReporter steps = context.Steps;
         TextWriter error = context.Error;
-        string solution = context.Solution;
-        string solutionDirectory = Path.GetDirectoryName(solution)!;
+        string? solution = context.Solution;
+        string filterDirectory = solution is null ? context.BaseDirectory : context.Directory;
         string label = $"mutate.net {CliApp.Version}";
 
-        IReadOnlyList<string> listed;
-        try
+        if (Projects(context, filterDirectory) is not { } dotnet)
         {
-            listed = SolutionFile.ReadProjects(solution);
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            error.WriteLine($"{Path.GetFileName(solution)}: {ex.Message}");
             return CliApp.UsageError;
         }
 
-        // Split the solution into projects to mutate and test projects.
-        var csharp = new List<string>();
-        foreach (string project in listed)
-        {
-            if (!File.Exists(project))
-            {
-                steps.Line($"{Path.GetFileName(solution)} lists {Path.GetRelativePath(solutionDirectory, project)}, which does not exist; skipped.");
-            }
-            else if (!project.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase))
-            {
-                steps.Detail($"skipped {Path.GetFileName(project)}: only C# projects are mutated");
-            }
-            else
-            {
-                csharp.Add(project);
-            }
-        }
-
-        string[] testProjects = [.. csharp.Where(TestProjects.LooksLikeTestProject)];
+        string[] testProjects = [.. dotnet.Where(TestProjects.LooksLikeTestProject)];
         IEnumerable<string> patterns = commandLine.Values("--project-filter").Count > 0 ? commandLine.Values("--project-filter") : config.ProjectFilter;
         Func<string, bool> selected = ProjectFilter(
             [.. patterns.SelectMany(p => p.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))],
-            solutionDirectory);
+            filterDirectory);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var targets = new List<Target>();
-        foreach (string project in csharp.Except(testProjects, StringComparer.OrdinalIgnoreCase))
+        foreach (string project in dotnet.Except(testProjects, StringComparer.OrdinalIgnoreCase))
         {
             if (!selected(project))
             {
@@ -132,19 +130,38 @@ internal static class SolutionRun
 
         // Each project's test projects: those that reference it, directly or through another project.
         bool runTests = !commandLine.Has("--no-test");
-        IReadOnlyList<string> candidates = commandLine.Values("--test-project").Count > 0
-            ? [.. commandLine.Values("--test-project").Select(host.FullPath)]
-            : config.TestProjects.Count > 0
-                ? [.. config.TestProjects.Select(t => Path.GetFullPath(Path.Combine(context.BaseDirectory, t)))]
-                : testProjects;
+        IReadOnlyList<string> named = ProjectSelection.Tests(commandLine, config, context.BaseDirectory, host.CurrentDirectory, out string? testsError);
+        IReadOnlyList<string> namedForFSharp = ProjectSelection.Tests(commandLine, context.FSharpConfig, context.BaseDirectory, host.CurrentDirectory, out string? fsharpTestsError);
+        testsError ??= fsharpTestsError;
+        if (testsError is not null)
+        {
+            error.WriteLine(testsError);
+            return CliApp.UsageError;
+        }
+
+        IReadOnlyList<string> CandidatesFor(IReadOnlyList<string> given, bool fsharp) =>
+            given.Count > 0 ? given : solution is not null ? testProjects : FindTests(context, [.. targets.Where(t => t.FSharp == fsharp)]);
+        IReadOnlyList<string> forCSharp = targets.Any(t => !t.FSharp) ? CandidatesFor(named, fsharp: false) : [];
+        IReadOnlyList<string> forFSharp = targets.Any(t => t.FSharp) ? CandidatesFor(namedForFSharp, fsharp: true) : [];
+        string[] candidates = [.. forCSharp.Union(forFSharp, StringComparer.OrdinalIgnoreCase)];
+        bool IsNamed(string test) => named.Concat(namedForFSharp).Contains(test, StringComparer.OrdinalIgnoreCase);
         Dictionary<string, IReadOnlySet<string>> closures = candidates.ToDictionary(t => t, TestProjects.ReferenceClosure, StringComparer.OrdinalIgnoreCase);
         foreach (Target target in targets)
         {
-            target.TestProjects.AddRange(candidates.Where(t => closures[t].Contains(target.Path)));
+            target.TestProjects.AddRange((target.FSharp ? forFSharp : forCSharp).Where(t => closures[t].Contains(target.Path)));
+        }
+
+        foreach (string unused in runTests ? candidates.Where(t => IsNamed(t) && !targets.Any(p => closures[t].Contains(p.Path))) : [])
+        {
+            steps.Line($"{Path.GetFileNameWithoutExtension(unused)} references none of the projects to mutate; not run.");
         }
 
         steps.Detail($"config: {context.ConfigFiles}");
-        steps.Detail($"solution: {solution}");
+        if (solution is not null)
+        {
+            steps.Detail($"solution: {solution}");
+        }
+
         if (runTests)
         {
             foreach (Target untested in targets.Where(t => t.TestProjects.Count == 0))
@@ -158,8 +175,8 @@ internal static class SolutionRun
         if (targets.Count == 0)
         {
             error.WriteLine(runTests
-                ? $"No project in {Path.GetFileName(solution)} has a test project that references it. Check --project-filter, or pass --no-test to only build mutants."
-                : $"No project in {Path.GetFileName(solution)} to mutate. Check --project-filter.");
+                ? $"No project in {context.Name} has a test project that references it. Check --project-filter, or pass --no-test to only build mutants."
+                : $"No project in {context.Name} to mutate. Check --project-filter.");
             return CliApp.UsageError;
         }
 
@@ -169,7 +186,7 @@ internal static class SolutionRun
             steps.Detail($"project: {target.Path}{(runTests ? $" (tests: {string.Join(", ", target.TestProjects.Select(Path.GetFileNameWithoutExtension))})" : "")}");
         }
 
-        steps.Line($"{label}: {Path.GetFileName(solution)}: mutating {targets.Count} project(s){(runTests ? $" with {usedTests.Length} test project(s)" : "")}");
+        steps.Line($"{label}: {(solution is null ? "" : context.Name + ": ")}mutating {targets.Count} project(s){(runTests ? $" with {usedTests.Length} test project(s)" : "")}");
 
         // 1. Build: the whole solution once, then read each test project's output path. Should the solution not
         // build, the test projects build one by one, so a broken project only costs the projects that need it.
@@ -186,7 +203,9 @@ internal static class SolutionRun
 
         // 2. Load and mutate each project, one after another through one workspace, with ids that do not overlap.
         using var session = new MutateNet.CSharp.Loading.ProjectLoadSession();
-        ILanguageModule module = host.CSharp(new DotnetModuleOptions(options.Properties, UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session));
+        var moduleOptions = new DotnetModuleOptions(options.Properties, UseInputsCache: !commandLine.Has("--no-cache"), context.IlMutation, session);
+        ILanguageModule? csharp = targets.Any(t => !t.FSharp) ? host.CSharp(moduleOptions) : null;
+        ILanguageModule? fsharp = targets.Any(t => t.FSharp) ? host.FSharp(moduleOptions) : null;
         var architecture = ArchitectureTestSelection.Find([.. testApplications.Values], options.ArchitectureTests);
         // Goes on while the mutants are placed; the runners wait for whatever they need of it. Never fails.
         _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => t.Name)]) : null;
@@ -199,8 +218,12 @@ internal static class SolutionRun
                 continue;
             }
 
-            MutationFilter filter = options.Filter;
-            if (runTests)
+            MutationFilter filter = target.FSharp ? context.FSharpFilter : options.Filter;
+            if (runTests && target.FSharp)
+            {
+                target.BrowserTests = TestLibraryMutators.HasBrowserTests(TestLibraryMutators.Detect(target.TestProjects)); // F# has no mutators for them
+            }
+            else if (runTests)
             {
                 (filter, target.BrowserTests) = CliApp.IncludeTestLibraryMutators(filter, target.TestProjects, steps);
             }
@@ -210,7 +233,7 @@ internal static class SolutionRun
             {
                 MutationBuildResult result = await steps.StepAsync(
                     $"{label}: loading {Path.GetFileName(target.Path)} and placing mutants",
-                    () => module.BuildAsync(new MutationBuildRequest(target.Path, target.Folder, filter)
+                    () => (target.FSharp ? fsharp! : csharp!).BuildAsync(new MutationBuildRequest(target.Path, target.Folder, filter)
                     {
                         FirstMutantId = nextId,
                         ArchitectureTestApplications = [.. target.TestProjects.Where(testApplications.ContainsKey).Select(t => testApplications[t]).Where(architecture.Applications.Contains)],
@@ -255,7 +278,7 @@ internal static class SolutionRun
         string cachePath = Path.Combine(options.OutputDirectory, "mutate-cache.json");
         if (runTests && mutated.Any(t => t.Result!.Mutants.Any(m => m.Status == MutantStatus.Pending)))
         {
-            (int code, testing) = await TestAsync(context, mutated, usedTests, testApplications, testFailures, architecture, cachePath, cancellationToken).ConfigureAwait(false);
+            (int code, testing) = await TestAsync(context, targets, mutated, usedTests, testApplications, testFailures, architecture, cachePath, cancellationToken).ConfigureAwait(false);
             if (code != CliApp.Success)
             {
                 return code;
@@ -295,32 +318,14 @@ internal static class SolutionRun
         context.Run.Report = report;
         context.Run.ReportPaths = reportPaths;
         context.Run.Testing = testing;
+        context.Run.ReadSource = readSource;
         WriteSummary(context, targets, report, reportPaths, testing);
         if (context.CommandLine.Has("--timings") || context.Config.Timings == true)
         {
             context.Output.Write(TimingsReport.Format(results, testing, timings, options.Scheduler.Concurrency, host.Time.GetElapsedTime(context.Start)));
         }
 
-        if (options.Reporters.Contains(GitHubReporter.Name))
-        {
-            GitHubReporter.WriteAnnotations(report, context.Output, host.Variable, host.CurrentDirectory);
-        }
-        if (options.Reporters.Contains("dashboard"))
-        {
-            DashboardConfig dashboard = context.Config.Dashboard ?? new DashboardConfig();
-            await CliApp.UploadToDashboardAsync(
-                commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
-                commandLine.Value("--dashboard-project") ?? dashboard.Project,
-                commandLine.Value("--dashboard-version") ?? dashboard.Version,
-                commandLine.Value("--dashboard-module") ?? dashboard.Module,
-                Path.GetDirectoryName(context.Solution)!,
-                report,
-                context.Output,
-                error,
-                readSource,
-                host,
-                cancellationToken).ConfigureAwait(false);
-        }
+        await CliApp.PublishAsync(report, options.Reporters, commandLine, config, context.Directory, readSource, context.Output, error, host, cancellationToken).ConfigureAwait(false);
 
         if (targets.Any(t => t.Errors.Count > 0))
         {
@@ -344,6 +349,86 @@ internal static class SolutionRun
         return context.Run.ScoreExitCode(report, options.Thresholds, error);
     }
 
+    /// <summary>The run's C# and F# projects, test projects of a solution included; null, once it said why, when there are none to run.</summary>
+    private static IReadOnlyList<string>? Projects(Context context, string directory)
+    {
+        IReadOnlyList<string> given = context.Selection.Dotnet;
+        if (context.Solution is not { } solution)
+        {
+            return given;
+        }
+
+        IReadOnlyList<string> listed;
+        try
+        {
+            listed = SolutionFile.ReadProjects(solution);
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            context.Error.WriteLine($"{context.Name}: {ex.Message}");
+            return null;
+        }
+
+        string? noFSharp = context.Host.Components.MissingMessage("fsharp");
+        var projects = new List<string>();
+        foreach (string project in listed)
+        {
+            string name = Path.GetFileName(project);
+            if (!File.Exists(project))
+            {
+                context.Steps.Line($"{context.Name} lists {Path.GetRelativePath(directory, project)}, which does not exist; skipped.");
+            }
+            else if (!CliApp.IsDotnet(project))
+            {
+                context.Steps.Detail($"skipped {name}: only C# and F# projects are mutated");
+            }
+            else if (FSharpLanguageModule.IsProject(project) && noFSharp is not null && !TestProjects.LooksLikeTestProject(project))
+            {
+                context.Steps.Line($"skipped {name}: {noFSharp}");
+            }
+            else
+            {
+                projects.Add(project);
+            }
+        }
+
+        if (given.Count == 0)
+        {
+            return projects;
+        }
+
+        // Projects named together with the solution: only those are mutated, and the solution's test projects are theirs.
+        if (given.FirstOrDefault(g => !projects.Contains(g, StringComparer.OrdinalIgnoreCase)) is { } stranger)
+        {
+            context.Error.WriteLine($"{context.Name} does not list {Path.GetRelativePath(directory, stranger)}. Leave the solution out to run the projects on their own.");
+            return null;
+        }
+
+        return [.. projects.Where(p => TestProjects.LooksLikeTestProject(p) || given.Contains(p, StringComparer.OrdinalIgnoreCase))];
+    }
+
+    /// <summary>The test projects of a list: those named among the projects, and the ones found for each project that none of them references.</summary>
+    private static List<string> FindTests(Context context, List<Target> targets)
+    {
+        var found = new List<string>(context.Selection.TestProjects);
+        var covered = new HashSet<string>(found.SelectMany(TestProjects.ReferenceClosure), StringComparer.OrdinalIgnoreCase);
+        foreach (Target target in targets.Where(t => !covered.Contains(t.Path)))
+        {
+            found.AddRange(TestProjects.Find(target.Path, context.Steps.Detail));
+        }
+
+        return [.. found.Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    private static async Task<string> WriteTestSolutionAsync(Context context, string[] testProjects, CancellationToken cancellationToken)
+    {
+        string path = Path.Combine(context.Options.OutputDirectory, "projects", "tests.slnx");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var document = new XElement("Solution", testProjects.Select(t => new XElement("Project", new XAttribute("Path", t.Replace('\\', '/')))));
+        await File.WriteAllTextAsync(path, document.ToString(), cancellationToken).ConfigureAwait(false);
+        return path;
+    }
+
     /// <summary>
     /// Which projects the filter keeps. A pattern is matched against the project's path relative to the solution's
     /// folder, its file name and its name; a leading <c>!</c> excludes. With no include pattern, every project is in.
@@ -364,27 +449,34 @@ internal static class SolutionRun
         StepReporter steps = context.Steps;
         IReadOnlyDictionary<string, string> properties = context.Options.Properties;
         string label = $"mutate.net {CliApp.Version}";
-        (int exitCode, string buildOutput) = await steps.StepAsync(
-            $"{label}: building {Path.GetFileName(context.Solution)}",
-            () => context.Host.BuildSolution(context.Solution, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
-            cancellationToken).ConfigureAwait(false);
         var remaining = new List<string>(testProjects);
-        if (exitCode == 0)
+        // A list of projects builds through a solution of its test projects, so that what they share builds once. A
+        // single test project needs none.
+        if (context.Solution is not null || testProjects.Length > 1)
         {
-            string?[] paths = await Task.WhenAll(testProjects.Select(t => context.Host.BuiltTargetPath(t, properties, cancellationToken))).ConfigureAwait(false);
-            for (int i = 0; i < testProjects.Length; i++)
+            string solution = context.Solution ?? await WriteTestSolutionAsync(context, testProjects, cancellationToken).ConfigureAwait(false);
+            string name = context.Solution is null ? $"{testProjects.Length} test projects" : context.Name;
+            (int exitCode, string buildOutput) = await steps.StepAsync(
+                $"{label}: building {name}",
+                () => context.Host.BuildSolution(solution, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
+                cancellationToken).ConfigureAwait(false);
+            if (exitCode == 0)
             {
-                if (paths[i] is { } path)
+                string?[] paths = await Task.WhenAll(testProjects.Select(t => context.Host.BuiltTargetPath(t, properties, cancellationToken))).ConfigureAwait(false);
+                for (int i = 0; i < testProjects.Length; i++)
                 {
-                    applications[testProjects[i]] = path;
-                    remaining.Remove(testProjects[i]);
+                    if (paths[i] is { } path)
+                    {
+                        applications[testProjects[i]] = path;
+                        remaining.Remove(testProjects[i]);
+                    }
                 }
             }
-        }
-        else
-        {
-            steps.Line($"Building {Path.GetFileName(context.Solution)} failed; building the test projects one by one.");
-            steps.Detail(buildOutput.Trim());
+            else
+            {
+                steps.Line($"Building {name} failed; building the test projects one by one.");
+                steps.Detail(buildOutput.Trim());
+            }
         }
 
         // Projects whose output was not found (or a solution that did not build) go through a build of their own,
@@ -424,6 +516,7 @@ internal static class SolutionRun
 
     private static async Task<(int Code, SchedulerResult? Testing)> TestAsync(
         Context context,
+        List<Target> targets,
         Target[] mutated,
         string[] testProjects,
         Dictionary<string, string> applications,
@@ -456,7 +549,11 @@ internal static class SolutionRun
             }
 
             string outputFolder = Path.GetDirectoryName(application)!;
-            var reached = new HashSet<int>(Enumerable.Range(0, mutated.Length).Where(i => File.Exists(Path.Combine(outputFolder, Path.GetFileName(mutated[i].Result!.ArtifactPath!)))));
+            // Projects of different folders can make assemblies of one name: the one that is there is then the referenced project's.
+            HashSet<string> referenced = new(targets.Where(t => t.TestProjects.Contains(testProject, StringComparer.OrdinalIgnoreCase)).Select(t => t.AssemblyName), StringComparer.OrdinalIgnoreCase);
+            var reached = new HashSet<int>(Enumerable.Range(0, mutated.Length).Where(i =>
+                File.Exists(Path.Combine(outputFolder, mutated[i].AssemblyName))
+                && (mutated[i].TestProjects.Contains(testProject, StringComparer.OrdinalIgnoreCase) || !referenced.Contains(mutated[i].AssemblyName))));
             if (reached.Count == 0)
             {
                 continue;
@@ -509,7 +606,7 @@ internal static class SolutionRun
             HashSet<string> changed;
             try
             {
-                changed = await GitChanges.SinceAsync(Path.GetDirectoryName(context.Solution)!, since, cancellationToken).ConfigureAwait(false);
+                changed = await GitChanges.SinceAsync(context.Directory, since, cancellationToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
@@ -636,24 +733,33 @@ internal static class SolutionRun
         {
             ProjectName = target.Name,
             ProjectPath = target.Path,
-            Language = "csharp",
+            Language = target.FSharp ? "fsharp" : "csharp",
             Mutants = [],
             Errors = target.Errors,
             Timings = new PhaseTimings(),
         };
 
-    private static void WriteSummary(Context context, List<Target> targets, MutationReport report, IReadOnlyList<string> reportPaths, SchedulerResult? testing)
+    /// <summary>A line per project of a report: its mutants and score.</summary>
+    internal static string ProjectTable(MutationReport report)
     {
         var text = new StringBuilder();
-        MutationScore score = report.Score;
-        int width = Math.Max(8, targets.Max(t => t.Name.Length));
-        text.AppendLine(CultureInfo.InvariantCulture, $"Solution  {Path.GetFileName(context.Solution)}, {targets.Count} project(s)");
+        int width = Math.Max(8, report.Projects.Max(p => p.Name.Length));
         foreach (ReportProject project in report.Projects)
         {
             MutationScore own = MutationScore.From(project.Files.SelectMany(f => f.Mutants));
             string state = project.Errors.Count > 0 ? "  FAILED" : "";
             text.AppendLine(CultureInfo.InvariantCulture, $"  {project.Name.PadRight(width)}  {own.Total,5} mutants  {own.Killed,5} killed  {own.Survived,5} survived  score {CliApp.Percent(own.Score),6}{state}");
         }
+
+        return text.ToString();
+    }
+
+    private static void WriteSummary(Context context, List<Target> targets, MutationReport report, IReadOnlyList<string> reportPaths, SchedulerResult? testing)
+    {
+        var text = new StringBuilder();
+        MutationScore score = report.Score;
+        text.AppendLine(CultureInfo.InvariantCulture, $"{(context.Solution is null ? "Projects  " : $"Solution  {context.Name}, ")}{targets.Count}{(context.Solution is null ? "" : " project(s)")}");
+        text.Append(ProjectTable(report));
 
         EquivalentMutant[] equivalent = [.. report.Projects.SelectMany(p => p.EquivalentMutants ?? [])];
         if (equivalent.Length > 0)

@@ -113,7 +113,7 @@ internal sealed class ServerMutator : IMutator
     /// True when the expression is what a member returns, on its own or as a branch of <c>?:</c>, <c>??</c> or a switch
     /// expression, and that member may return any result (<c>IActionResult</c>, <c>ActionResult</c>, <c>ActionResult&lt;T&gt;</c>).
     /// </summary>
-    private static bool AnswersWithAnyResult(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken)
+    internal static bool AnswersWithAnyResult(ExpressionSyntax expression, SemanticModel model, CancellationToken cancellationToken)
     {
         SyntaxNode value = expression;
         while (value.Parent is ParenthesizedExpressionSyntax or SwitchExpressionArmSyntax

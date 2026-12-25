@@ -10,4 +10,7 @@ internal readonly record struct MutationCandidate(SyntaxNode Original, SyntaxNod
 {
     /// <summary>The replacement as reports show it, for one whose code means nothing to a reader; null shows the code.</summary>
     public string? Shown { get; init; }
+
+    /// <summary>Statements besides <see cref="Original"/> that do not run either while the mutant is active; null for none.</summary>
+    public IReadOnlyList<SyntaxNode>? AlsoRemoved { get; init; }
 }

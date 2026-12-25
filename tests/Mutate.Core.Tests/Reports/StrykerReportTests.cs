@@ -94,6 +94,7 @@ public sealed class StrykerReportTests
 
     [Theory]
     [InlineData("Page.razor", "cshtml")]
+    [InlineData("Page.cshtml", "cshtml")]
     [InlineData("a.TSX", "typescript")]
     [InlineData("a.mts", "typescript")]
     [InlineData("a.cts", "typescript")]

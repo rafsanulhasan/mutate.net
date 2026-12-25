@@ -19,8 +19,8 @@ A `mutate.json` from an earlier version works as before.
   "thresholds": { "high": 80, "low": 60, "break": 50 },
   "languages": {
     "csharp": {
-      "project": "src/Shop/Shop.csproj",
-      "testProjects": ["tests/Shop.Tests/Shop.Tests.csproj"],
+      "projects": ["src/Shop", "src/Billing"],
+      "testProjects": ["tests/**/*.csproj"],
       "mutatorProfile": "strong"
     },
     "javascript": {
@@ -62,7 +62,7 @@ From strongest to weakest:
 - An object (`thresholds`, `dashboard`, `msBuildProperties`) is merged: in the example above, JavaScript has `break` 70 and keeps `high` 80.
 - A list or any other value replaces the weaker one. Lists do not add up.
 - `null` brings the default back.
-- A setting unsets the ones it takes the place of: `project` and `solution`; `mutatorProfile` and `mutationLevel`; `wasm`, `native` and `llvm`.
+- A setting unsets the ones it takes the place of: `project`, `projects` and `solution`; `mutatorProfile` and `mutationLevel`; `wasm`, `native` and `llvm`.
 - On the command line, `--exclude-mutator`, `--include-mutator`, `--disable-equivalent-filter` and `--property` add to the files, as before.
 
 Paths are relative to the folder of the file. A setting that does not exist, or that is not for that language, has no effect, and the run
@@ -73,12 +73,25 @@ The path in `runSettings` names a [`.runsettings` file](runsettings.md) for the 
 ## Which language a run uses
 
 The language of the project that you name with `--project` or `--solution`; otherwise of the project that the settings name; otherwise of
-the project in the current folder. When the settings name projects in more than one language, pick one with `--language`:
+the project in the current folder.
+
+When the settings name projects in more than one language, one run mutates them all and writes one report
+([several projects in one run](several-projects.md)). `--language` keeps it to one:
 
 ```powershell
-dotnet mutate --language csharp
-dotnet mutate --language javascript
+dotnet mutate                        # every language the settings name
+dotnet mutate --language javascript  # only that one
 ```
+
+In a run of several languages:
+
+- Each project uses the settings of its language. C# and F# projects are tested together, so they share those of C#, except `mutate`,
+  the mutator settings and `testProjects`, which F# can have for itself.
+- The top level says what the whole run does: `output`, `reporters`, `thresholds`, `failOnSurvivors`, `maxMutants`, `timeBudget`,
+  `dashboard`. A run of only C# and F# takes these from C#'s settings.
+- A language with a `break` of its own, or with `failOnSurvivors`, is judged by it as well. The run fails when the whole or one language fails.
+- `project`, `projects` or `solution` in a language's part takes the place of that language's projects at the top level. The other languages keep theirs.
+- `wasm`, `native` and `llvm` are runs of their own, so settings that name them together with projects of other languages need `--language`.
 
 ## Which files are read
 

@@ -161,6 +161,25 @@ internal sealed class CommandLine
         return result;
     }
 
+    /// <summary>The same command line with other values for an option; none takes the option off.</summary>
+    public CommandLine With(string option, params IEnumerable<string> values)
+    {
+        var copy = new CommandLine { Command = Command };
+        copy.Positionals.AddRange(Positionals);
+        copy._flags.UnionWith(_flags);
+        foreach ((string name, List<string> own) in _options.Where(o => o.Key != option))
+        {
+            copy._options[name] = own;
+        }
+
+        if (values.ToList() is { Count: > 0 } given)
+        {
+            copy._options[option] = given;
+        }
+
+        return copy;
+    }
+
     public bool Has(string flag) => _flags.Contains(flag);
 
     public string? Value(string option) => _options.TryGetValue(option, out List<string>? values) ? values[^1] : null;
