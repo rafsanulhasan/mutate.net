@@ -564,6 +564,53 @@ fn skipped(attrs: &[syn::Attribute]) -> bool {
     })
 }
 
+/// The first and last lines of the tests and `#[cfg(test)]` items of a file, which coverage leaves out.
+pub fn test_lines(source: &str) -> Result<Vec<[usize; 2]>, String> {
+    #[derive(Default)]
+    struct Tests(Vec<[usize; 2]>);
+    impl Tests {
+        fn add(&mut self, attrs: &[syn::Attribute], item: &impl Spanned) -> bool {
+            let test = attrs.iter().any(|a| match &a.meta {
+                syn::Meta::Path(path) => path.segments.last().is_some_and(|s| s.ident == "test"),
+                syn::Meta::List(list) => list.path.is_ident("cfg") && list.tokens.to_string() == "test",
+                syn::Meta::NameValue(_) => false,
+            });
+            if test {
+                self.0.push([item.span().start().line, item.span().end().line]);
+            }
+
+            test
+        }
+    }
+
+    impl<'ast> Visit<'ast> for Tests {
+        fn visit_item_mod(&mut self, item: &'ast syn::ItemMod) {
+            if !self.add(&item.attrs, item) {
+                visit::visit_item_mod(self, item);
+            }
+        }
+
+        fn visit_item_fn(&mut self, item: &'ast syn::ItemFn) {
+            self.add(&item.attrs, item);
+        }
+
+        fn visit_item_impl(&mut self, item: &'ast syn::ItemImpl) {
+            if !self.add(&item.attrs, item) {
+                visit::visit_item_impl(self, item);
+            }
+        }
+
+        fn visit_impl_item_fn(&mut self, item: &'ast syn::ImplItemFn) {
+            self.add(&item.attrs, item);
+        }
+    }
+
+    let file = syn::parse_file(source).map_err(|e| format!("{}: {e}", e.span().start().line))?;
+    let mut tests = Tests::default();
+    tests.visit_file(&file);
+    Ok(tests.0)
+}
+
 fn generic_names(generics: &syn::Generics) -> HashSet<String> {
     generics.type_params().map(|p| p.ident.to_string()).collect()
 }
@@ -639,6 +686,13 @@ mod tests {
 
     fn found(source: &str) -> Vec<(&'static str, String)> {
         analyze(source, "src/lib.rs", &|_| true).expect("parses").mutations.iter().map(|m| (m.id, m.code.clone())).collect()
+    }
+
+    #[test]
+    fn finds_the_lines_of_tests() {
+        let source = "fn a() {}\n#[cfg(test)]\nmod tests {\n    #[test]\n    fn t() {}\n}\nmod m {\n    #[tokio::test]\n    async fn u() {}\n    #[doc = \"x\"]\n    fn b() {}\n}\n#[cfg(test)]\nimpl A {\n}\nimpl A {\n    #[cfg(test)]\n    fn c() {}\n    #[inline]\n    fn d() {}\n}\n#[cfg(not(test))]\nfn e() {}";
+        assert_eq!(test_lines(source), Ok(vec![[2, 6], [8, 9], [13, 15], [17, 18]]));
+        assert!(test_lines("fn a() {}\nfn (").is_err_and(|e| e.starts_with("2: ")));
     }
 
     #[test]

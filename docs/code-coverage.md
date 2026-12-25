@@ -1,7 +1,8 @@
 # Code coverage next to the mutation score
 
-Every report on a C# or F# project shows the line, branch and method coverage of the project next to its mutation score, new
-in 1.0.0-preview8. The figures are those a coverage tool such as [Coverlet](https://github.com/coverlet-coverage/coverlet) gives for the same tests.
+Every report shows the line, branch and method coverage of the project next to its mutation score, new in 1.0.0-preview8. It
+works for all languages that mutate.net mutates in their source code. The figures are those the language's usual coverage tool gives for the
+same tests, such as [Coverlet](https://github.com/coverlet-coverage/coverlet) for C#. Where a language's tools cannot tell a figure, the report says so.
 
 ```text
 Mutants   556: Killed 86.7% (482) · Survived 4.0% (22) · No coverage 9.4% (52)
@@ -12,7 +13,26 @@ Code coverage: lines 91.3% (390/427) · branches 92.9% (234/252) · methods 76.8
 Coverage says which code the tests run. The mutation score says which code they check. High coverage with a low score means tests
 that run the code without looking at the result.
 
-## What is counted
+## What each language has
+
+| Language | Lines | Branches | Methods | Measured with | What you need |
+| --- | --- | --- | --- | --- | --- |
+| C#, F# | Yes | Yes | Yes | Counters in a copy of the assembly, counted as Coverlet does | Nothing |
+| JavaScript, TypeScript | Yes | Yes | Yes | Counters in the code while it loads, placed as Istanbul does | Nothing |
+| Python | Yes | Yes | Yes | `sys.monitoring`, counted as coverage.py does | Python 3.12 or later |
+| Java | Yes | Yes | Yes | JaCoCo 0.8.16 | Nothing: Maven or Gradle fetches it once, as it does the project's packages |
+| C, C++ with GCC | Yes | Yes | Yes | GCC's own counters and `gcov` | `gcov`, which comes with GCC |
+| C, C++ with Clang | Yes | Yes | Yes | Clang's own counters and `llvm-cov` | `llvm-cov` and Clang's profile library (`libclang-rt-dev` on Debian and Ubuntu) |
+| PHP with Xdebug | Yes | Yes | Yes | PHPUnit's own coverage | Xdebug 3 or later |
+| PHP with PCOV | Yes | No | Yes | PHPUnit's own coverage | PCOV |
+| Go | Yes | No: Go counts statements only | Yes | `go test -cover` | Nothing |
+| Rust | Yes | No: stable Rust does not count them | Yes | The compiler's own counters, as cargo-llvm-cov does | `rustup component add llvm-tools` |
+| C, C++ with Visual C++ | No | No | No | The compiler has no such counters | |
+| Assembly, and compiled code (`--wasm`, `--native`, `--llvm`) | No | No | No | | |
+
+A report never guesses: without what it needs, a run ends as usual, and the line `Code coverage` says `not measured` and why.
+
+## What is counted in C# and F#
 
 | Figure | What it is |
 | --- | --- |
@@ -26,7 +46,24 @@ Left out, as in Coverlet:
 - generated files under `obj`, sources that come out of a NuGet package, and files that are not on the disk;
 - jumps the compiler adds on its own, for `await`, `yield`, `using` and lambdas.
 
+## What is counted in the other languages
+
+- **Files.** The files that mutate.net can mutate, so tests are not among them. `--mutate` narrows them. C# and F# report every file of the project.
+- **Lines** are lines on which a statement begins (JavaScript, TypeScript, Python, Go) or that have machine code or bytecode (Java, C, C++, Rust, PHP).
+- **Branches** are the ways a condition can go. In JavaScript and TypeScript each operand of `&&`, `||` and `??` is a branch and so is a default value, as
+  in Istanbul. In Python a branch is a jump from one line to another, as in coverage.py. In PHP it is a stretch of code without a jump in it, as in
+  Xdebug and PHPUnit.
+- **Methods** are functions and methods of which some line ran. PHPUnit counts a method only when all its lines ran, so its own figure can be lower.
+- **C++:** GCC sees two ways on after each call that can throw an exception. mutate.net leaves them out. Templates count once, whatever number of types
+  they are used with. With Clang, a function in a header that is never called counts as not covered; GCC does not see it.
+- **PHP with Xdebug:** branches are known only for files that some test loads. The report says how many files that leaves out.
+- **Rust:** code under `#[cfg(test)]` is not counted.
+- **Comments that leave code out** work in JavaScript and TypeScript (`istanbul ignore`, `c8 ignore`, `v8 ignore`), Python
+  (`# pragma: no cover`) and PHP (`@codeCoverageIgnore`). `GCOV_EXCL_LINE`, which lcov and gcovr read in C and C++, has no effect.
+
 ## How it is measured
+
+In every language the tests run once more, over the original code. The next paragraph is about C# and F#; the others are [below](#the-other-languages).
 
 The tests run once more over the original code, with counters placed in a copy of the built assembly. This happens in a test process
 and a folder of its own, while mutate.net places the mutants, so it takes little time: see
@@ -36,7 +73,21 @@ The same tests run as for the mutants: `--test-filter`, `--runsettings` and the 
 other tests reach is not covered. In a run with several test projects, a line is covered when any of them runs it. A failing
 test does not matter here; what it ran still counts.
 
-Turn it off with `--no-code-coverage` or `"codeCoverage": false` in `mutate.json`.
+Turn it off with `--no-code-coverage` or `"codeCoverage": false` in `mutate.json`, for all languages or for
+[one of them](configuration.md).
+
+### The other languages
+
+The measurement works on a copy of the project (JavaScript and TypeScript: with counters added in memory or in a copy, as the test runner needs it) and
+runs next to the rest of the run:
+
+- JavaScript, TypeScript, Python, Go, Rust and PHP start right away, while the mutants are placed. Rust compiles the project a second time, with
+  counters.
+- Java starts when the project is built. It uses the project's own classes, so nothing is compiled again.
+- C and C++ start when CMake has configured the project. The project is compiled a second time, with counters, on half of the processor cores.
+- Rust, C and C++ keep that second build in the output folder, so the next run compiles only what changed.
+
+`--test-filter` applies in Java, C, C++ and PHP, the languages that have it. With a filter, PHP runs the tests twice: first to learn their names.
 
 ## Where it shows
 
@@ -55,12 +106,13 @@ The thresholds and the exit code look at the mutation score only.
 
 ## Where there are no figures
 
-- **Other languages than C# and F#:** not measured yet. Their reports are as before.
-- **Tests that run in WebAssembly** (browser test projects): not measured.
+- **What a language's tools cannot tell**, or a tool that is missing: see [the table](#what-each-language-has).
+- **Browser tests in JavaScript** that run through something else than Karma: not measured.
+- **.NET tests that run in WebAssembly** (browser test projects): not measured.
 - **An assembly without debug symbols**, or with code that is not .NET code (C++/CLI): not measured.
 - **A test process that crashes or hangs** during the extra run: not measured. The mutants are tested all the same.
 
-In all but the first case the report says `not measured` and why.
+The report says `not measured` and why.
 
 ## Next to Coverlet
 
@@ -80,3 +132,17 @@ The lines are the same. The differences in the rest:
 - Coverlet counts two jumps that the compiler makes for each `await foreach`. mutate.net leaves them out.
 - Coverlet counts lambdas and closures without a line of their own as methods. mutate.net does not.
 - One branch in the Calculator and one in Bank.Domain are covered here and not in Coverlet. Why was not found out.
+
+## Next to the tools of the other languages
+
+Checked on the Calculator and Bank samples and on the test projects of mutate.net, on Linux, on 25 Dec 2026:
+
+| Language | Compared with | Lines | Branches | Methods |
+| --- | --- | --- | --- | --- |
+| Python | coverage.py, on Python 3.12, 3.13 and 3.14 | Same (377/379; Bank 3444/3538) | Same (148/148; Bank 741/814) | Not compared |
+| JavaScript, TypeScript | istanbul-lib-instrument, over 828 files | 802 files the same in all three; 26 differ by a few, most of them in functions that are values of class fields and in default values without a name | | |
+| C | gcovr | Same (490/495) | Same (323/336) | Same (69/69) |
+| C++ (GCC) | gcovr | Same (360/360) | 311/336; gcovr, which keeps one half of each exception branch, 407/432 | Same (61/61) |
+| PHP (Xdebug) | PHPUnit's own report | Same (251/251) | Same (299/301) | 53/53; PHPUnit 51/53, since it wants all lines of a method |
+| Java | The figures are JaCoCo's | | | |
+| Go, Rust | The figures are those of `go test -cover` and `llvm-cov`, by line | | | |

@@ -50,7 +50,6 @@ internal sealed class ConfigFiles
         ["propertySeed"] = s_dotnet,
         ["playwrightTimeoutMs"] = s_dotnet,
         ["precompile"] = s_dotnet,
-        ["codeCoverage"] = s_dotnet,
         ["runSettings"] = s_dotnet,
         ["msBuildProperties"] = [.. s_dotnet, "cpp"],
         ["testFilter"] = [.. s_dotnet, "java", "cpp", "php"],

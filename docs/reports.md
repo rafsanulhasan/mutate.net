@@ -14,7 +14,7 @@ The default is `json,html`.
 | `github` | the job summary, or `mutate-github-summary.md` | GitHub Actions; see [agent-output.md](agent-output.md) |
 | `dashboard` | (an upload) | The mutate.net dashboard; see [dashboard.md](dashboard.md) |
 
-For C# and F#, every format but `stryker` also shows the line, branch and method coverage of the project: see
+Every format but `stryker` also shows the line, branch and method coverage of the project: see
 [code-coverage.md](code-coverage.md).
 
 `toon` and `pdf` are new in 1.0.0-preview7. They work for every language and for solution runs.
@@ -49,7 +49,7 @@ projects[2]:
 - The columns up to `replacement` are always there. `coveringTests`, `killedBy`, `killConfirmed`, `reason`, `static`,
   `origin` and `reused` appear when at least one mutant in the run has a value for them, and then in every table.
 - `codeCoverage` has the line, branch and method coverage in percent, and a project's `coverageGaps` lists the lines no test
-  runs (`uncoveredLines`) and those with a branch that did not run (`partlyCoveredLines`). C# and F# only.
+  runs (`uncoveredLines`) and those with a branch that did not run (`partlyCoveredLines`).
 - Stable keys, end positions, test times and phase timings are only in `mutate-report.json`. `id` is the same in both,
   so `dotnet mutate report mutant <id>` shows the rest.
 

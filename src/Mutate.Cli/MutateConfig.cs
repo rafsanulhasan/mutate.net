@@ -235,8 +235,8 @@ public sealed class MutateConfig
     public bool? Precompile { get; set; }
 
     /// <summary>
-    /// C# and F#: measure the line, branch and method coverage of the original code for the reports, with one more run of the tests
-    /// (default true; false: <c>--no-code-coverage</c>).
+    /// Measure the line, branch and method coverage of the original code for the reports, with one more run of the tests, where the
+    /// language's tools can (default true; false: <c>--no-code-coverage</c>).
     /// </summary>
     public bool? CodeCoverage { get; set; }
 

@@ -27,8 +27,7 @@ const LIMIT_GRACE = 1000;
 /** A failed assertion in TAP output; "# TODO" and "# SKIP" ones do not fail the file. */
 const NOT_OK = /^\s*not ok\b(?!.*#\s*(?:TODO|SKIP))/im;
 
-function setUp({ root, mutate = [], excludeMutators = [] }) {
-  const project = analyzeProject(root, findFiles(root, mutate), { excludeMutators });
+function setUp({ root, mutate = [], excludeMutators = [], project = analyzeProject(root, findFiles(root, mutate), { excludeMutators }) }) {
   const sandbox = createSandbox(root, project);
   const children = new Set();
   process.on('exit', () => {

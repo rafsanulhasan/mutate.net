@@ -52,4 +52,5 @@ On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the 
 - Pest, Codeception and PHPSpec are not supported.
 - Tests are counted per method. The data sets of a data provider count as one test.
 - A mutant with a changed type under `strict_types` can end in a `TypeError`, which counts as a kill.
+- The [code coverage](code-coverage.md) in the report needs Xdebug or PCOV. Mutation testing itself needs neither.
 - Not tried on Windows or macOS. Windows has no `pcntl`, so every mutant would start its own process there.

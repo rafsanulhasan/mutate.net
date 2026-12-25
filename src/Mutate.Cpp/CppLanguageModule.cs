@@ -20,10 +20,17 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
 
     private static readonly string[] s_extensions = [".c", ".cc", ".cpp", ".cxx", ".c++", ".h", ".hh", ".hpp", ".hxx", ".h++", ".inl", ".ipp", ".tpp"];
 
+    private readonly TaskCompletionSource _configured = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private IReadOnlyList<MutatorDescriptor>? _mutators;
 
     /// <summary><c>c</c> when the last built project has only C files, <c>assembly</c> when all its mutants are in assembly files, else <c>cpp</c>.</summary>
     public string Language { get; private set; } = "cpp";
+
+    /// <summary>Completes when CMake has configured the project, with everything it fetches.</summary>
+    public Task Configured => _configured.Task;
+
+    /// <summary><c>c</c> or <c>cpp</c>: the language of the code besides assembly.</summary>
+    internal string CodeLanguage { get; private set; } = "cpp";
 
     /// <summary>The engine and CMake this module runs.</summary>
     public CppEngine Engine => engine;
@@ -68,11 +75,14 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
 
             string[] code = [.. Directory.EnumerateFiles(sandbox, "*", SearchOption.AllDirectories).Where(IsCode)];
             Language = code.Any(f => Path.GetExtension(f) is not (".c" or ".h") && !AssemblyInstrumenter.IsCode(f)) ? "cpp" : "c";
+            CodeLanguage = Language;
 
             using (timings.Measure("configure"))
             {
-                await ConfigureAsync(sandbox, build, cmake, cancellationToken).ConfigureAwait(false);
+                await ConfigureAsync(sandbox, build, Path.Combine(cmake, "mutate_net.cmake"), [], cancellationToken).ConfigureAwait(false);
             }
+
+            _configured.TrySetResult();
 
             string before = Path.Combine(work, "instrumented.txt");
             var assembly = new AssemblyInstrumentation(root, sandbox, request.Filter, await ProcessorAsync(build, cancellationToken).ConfigureAwait(false), Format());
@@ -88,7 +98,7 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
                 async (placed, token) =>
                 {
                     await RenewAsync(before, sandbox, placed.Placed.Keys, token).ConfigureAwait(false);
-                    return await CompileAsync(sandbox, build, token).ConfigureAwait(false);
+                    return await CompileAsync(sandbox, build, Environment.ProcessorCount, token).ConfigureAwait(false);
                 },
                 timings,
                 cancellationToken).ConfigureAwait(false);
@@ -159,10 +169,16 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
     private static partial Regex SystemProcessor();
 
     /// <summary>The folders the project was built in: they are not copied.</summary>
-    private static HashSet<string> BuildFolders(string root) =>
+    internal static HashSet<string> BuildFolders(string root) =>
         [.. Directory.EnumerateDirectories(root).Where(d => File.Exists(Path.Combine(d, "CMakeCache.txt"))).Select(d => Path.GetFileName(d))];
 
-    private async Task ConfigureAsync(string sandbox, string build, string cmake, CancellationToken cancellationToken)
+    /// <summary>Configures a copy of the project.</summary>
+    /// <param name="sandbox">The copy.</param>
+    /// <param name="build">The build folder, kept between runs.</param>
+    /// <param name="include">The CMake file to include after each <c>project()</c>.</param>
+    /// <param name="more">More arguments for CMake.</param>
+    /// <param name="cancellationToken">Stops CMake.</param>
+    internal async Task ConfigureAsync(string sandbox, string build, string include, IReadOnlyList<string> more, CancellationToken cancellationToken)
     {
         // CMake remembers the variables of an earlier run, also those that are no longer given.
         string given = Path.Combine(build, "mutate-net-variables.txt");
@@ -197,7 +213,8 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
                 .. engine.Variable("CMAKE_GENERATOR") is null && ToolPath.Find("ninja", null, engine.Variable) is not null ? (string[])["-G", "Ninja"] : [],
                 // Assertions stay on: many tests are made of them.
                 "-DCMAKE_BUILD_TYPE=Debug",
-                $"-DCMAKE_PROJECT_INCLUDE={Path.Combine(cmake, "mutate_net.cmake").Replace('\\', '/')}",
+                $"-DCMAKE_PROJECT_INCLUDE={include.Replace('\\', '/')}",
+                .. more,
                 .. Variables.Select(v => $"-D{v.Key}={v.Value}"),
             ],
             sandbox,
@@ -224,13 +241,14 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
         await File.WriteAllLinesAsync(list, current, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<CompileOutcome> CompileAsync(string sandbox, string build, CancellationToken cancellationToken)
+    /// <summary>Builds a configured copy.</summary>
+    internal async Task<CompileOutcome> CompileAsync(string sandbox, string build, int parallel, CancellationToken cancellationToken)
     {
         // Go on after an error, to find all mutants that do not compile in one build.
         string[] keepGoing = File.Exists(Path.Combine(build, "build.ninja")) ? ["--", "-k", "0"] : File.Exists(Path.Combine(build, "Makefile")) ? ["--", "-k"] : [];
         ProcessResult result = await ProcessRunner.RunAsync(
             engine.CMakePath,
-            ["--build", build, "--config", "Debug", "--parallel", Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture), .. keepGoing],
+            ["--build", build, "--config", "Debug", "--parallel", parallel.ToString(CultureInfo.InvariantCulture), .. keepGoing],
             build,
             new Dictionary<string, string?> { ["LC_ALL"] = "C", ["VSLANG"] = "1033" },
             null,
@@ -272,7 +290,8 @@ public sealed partial class CppLanguageModule(CppEngine engine) : ILanguageModul
         return errors.Count > 0 ? errors : uses;
     }
 
-    private async Task<IReadOnlyList<CTest>> ListTestsAsync(string build, CancellationToken cancellationToken)
+    /// <summary>The tests of a build.</summary>
+    internal async Task<IReadOnlyList<CTest>> ListTestsAsync(string build, CancellationToken cancellationToken)
     {
         ProcessResult result = await ProcessRunner.RunAsync(engine.CTestPath, ["--show-only=json-v1", "-C", "Debug"], build, null, null, cancellationToken).ConfigureAwait(false);
         if (result.ExitCode != 0)

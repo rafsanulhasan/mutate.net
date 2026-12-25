@@ -63,8 +63,7 @@ class Worker {
   }
 }
 
-export async function startWorkerRunner({ runner, root, mutate = [], excludeMutators = [], workerFile, config, nodeArgs = [], reloads = false }) {
-  const project = analyzeProject(root, findFiles(root, mutate), { excludeMutators });
+export async function startWorkerRunner({ runner, root, mutate = [], excludeMutators = [], workerFile, config, nodeArgs = [], reloads = false, project = analyzeProject(root, findFiles(root, mutate), { excludeMutators }) }) {
   const sandbox = createSandbox(root, project);
   let worker = null;
   let execArgv = nodeArgs;

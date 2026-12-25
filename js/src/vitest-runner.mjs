@@ -18,10 +18,8 @@ function mutatePlugin(project) {
   };
 }
 
-export async function startVitestRunner({ root, mutate = [], excludeMutators = [], setupFile, maxWorkers }) {
+export async function startVitestRunner({ root, mutate = [], excludeMutators = [], setupFile, maxWorkers, project = analyzeProject(root, findFiles(root, mutate), { excludeMutators }) }) {
   const { createVitest } = await import(pathToFileURL(resolveVitest(root)).href);
-  const files = findFiles(root, mutate);
-  const project = analyzeProject(root, files, { excludeMutators });
   const results = new Map();
   let onResult = null;
   const reporter = {

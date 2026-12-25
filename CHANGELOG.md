@@ -8,10 +8,11 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
-- **Line, branch and method coverage** next to the mutation score, for C# and F#: in the console summary, the HTML report (per file, with the
-  lines no test runs marked in the source), JSON, Markdown, PDF, TOON, `--format json` and the dashboard. The figures are counted as Coverlet does, with no
-  package to add. The tests run once more over the original code while the mutants are placed. `--no-code-coverage`
-  (`"codeCoverage": false`) turns it off. Other languages are not measured yet. See [docs/code-coverage.md](docs/code-coverage.md).
+- **Line, branch and method coverage** next to the mutation score, in every language whose tools can tell it: in the console summary, the HTML report (per file, with the
+  lines no test runs marked in the source), JSON, Markdown, PDF, TOON, `--format json` and the dashboard. The figures are counted as the language's usual tool does:
+  Coverlet for C# and F#, Istanbul for JavaScript and TypeScript, coverage.py for Python (3.12 or later), JaCoCo for Java, gcov or llvm-cov for C and C++,
+  PHPUnit for PHP (with Xdebug or PCOV). Go and Rust have lines and methods, and no branches. The report says why when a figure is missing. The tests run
+  once more over the original code, next to the rest of the run. `--no-code-coverage` (`"codeCoverage": false`) turns it off. See [docs/code-coverage.md](docs/code-coverage.md).
 - Several projects and test projects in one run, with one report and one score: `--project` and `--test-project` can be repeated and take globs,
   and `"projects"` in `mutate.json` is a list. One test project can test several assemblies, several test projects can test one,
   and the projects can be of different languages. A test project given as the project stands for all the projects it references (it stopped

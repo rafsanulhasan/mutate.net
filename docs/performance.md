@@ -257,6 +257,11 @@ times with and without it lay within each other's spread, for 5 to 7% more CPU t
 the mutants, since this run goes through them one process at a time; the run then says `measuring code coverage` while it waits.
 `--no-code-coverage` leaves it out.
 
+The other languages measure it with their own tools, also in one more run of the tests over the original code, next to the build of the mutants where the
+build tool allows it. On the Calculator that added 0.1 s or less in Go, Rust, Python and TypeScript, 0.1 s in C, 0.5 s in Java and 0.6 s in PHP. In C++ it
+added 7 s to a first run of 18 s, since the code is compiled a second time with coverage switched on. Later runs with the same output folder compile only what changed,
+and took as long with it as without.
+
 ### Tuning
 
 - **Survivors dominate**: narrow the run (`--mutate`, `--since`, `--test-filter "Category!=EndToEnd"` when the slow

@@ -185,5 +185,7 @@ async function run({ ids, bail, capture, mutant, hitLimit, recorder }) {
     }
   }
 
+  // A page cannot write the counters of a coverage run (coverage.mjs) to a file itself.
+  if (process.env.MUTATE_COVERED && page.covered) writeFileSync(path.join(process.env.MUTATE_COVERED, 'page'), page.covered.join(' '));
   return { staticHits: new Map(page.staticHits), limitReached: page.limitReached };
 }

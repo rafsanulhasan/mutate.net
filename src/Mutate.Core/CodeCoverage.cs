@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MutateNet.Core;
@@ -127,6 +128,55 @@ public sealed class CodeCoverage
 
     /// <summary>True when nothing was collected.</summary>
     public bool IsEmpty => _files.Count == 0;
+
+    /// <summary>Coverage without any figure, only why.</summary>
+    public static CodeCoverage NotMeasured(string why)
+    {
+        var coverage = new CodeCoverage();
+        coverage.AddNote(why);
+        return coverage;
+    }
+
+    /// <summary>
+    /// Reads what the engines and scripts of the other languages write:
+    /// <c>{"note": "...", "branches": false, "files": {"a.go": {"lines": [[3, 1]], "branches": [["3:0", 3, 0]], "methods": [["Add:3", 1]]}}}</c>.
+    /// The last number is 1 for what ran. <c>note</c> is optional; <c>branches</c> and <c>methods</c> next to <c>files</c> are false when they cannot be told.
+    /// </summary>
+    /// <param name="json">The text.</param>
+    /// <param name="only">The files to keep; null for all.</param>
+    public static CodeCoverage Parse(string json, IReadOnlySet<string>? only = null)
+    {
+        using JsonDocument document = JsonDocument.Parse(json);
+        JsonElement root = document.RootElement;
+        var coverage = new CodeCoverage { HasBranches = Has("branches"), HasMethods = Has("methods") };
+        if (root.TryGetProperty("note", out JsonElement note) && note.GetString() is { Length: > 0 } text)
+        {
+            coverage.AddNote(text);
+        }
+
+        foreach (JsonProperty file in root.GetProperty("files").EnumerateObject().Where(f => only?.Contains(f.Name) ?? true))
+        {
+            foreach (JsonElement line in Items(file, "lines"))
+            {
+                coverage.AddLine(file.Name, line[0].GetInt32(), line[1].GetInt32() > 0);
+            }
+
+            foreach (JsonElement branch in Items(file, "branches"))
+            {
+                coverage.AddBranch(file.Name, branch[0].GetString()!, branch[1].GetInt32(), branch[2].GetInt32() > 0);
+            }
+
+            foreach (JsonElement method in Items(file, "methods"))
+            {
+                coverage.AddMethod(file.Name, method[0].GetString()!, method[1].GetInt32() > 0);
+            }
+        }
+
+        return coverage;
+
+        bool Has(string kind) => !root.TryGetProperty(kind, out JsonElement value) || value.GetBoolean();
+        static IEnumerable<JsonElement> Items(JsonProperty file, string kind) => file.Value.TryGetProperty(kind, out JsonElement items) ? items.EnumerateArray() : [];
+    }
 
     /// <summary>Says why something is missing.</summary>
     public void AddNote(string note)
