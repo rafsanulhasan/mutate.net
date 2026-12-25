@@ -131,6 +131,10 @@ public sealed class SolutionCommandTests : IDisposable
         Assert.Equal(CliApp.Success, exit);
         Assert.Equal([_cli.PathOf("Shop.slnx")], _solutionBuilds.Select(b => b.Solution));
         Assert.Empty(_cli.BuiltTests);
+        (IReadOnlyList<string> applications, IReadOnlyCollection<string> mutatedNames) = Assert.Single(_cli.Precompiled);
+        Assert.Equal(["Bills.Tests.dll", "Shop.Tests.dll"], applications.Select(Path.GetFileName));
+        Assert.Equal(["Bills", "Shop"], mutatedNames);
+        Assert.Equal(["Bills.Tests.dll"], _cli.Module.Requests[0].Frameworks.TestApplications.Select(Path.GetFileName));
     }
 
     [Fact]
@@ -957,6 +961,106 @@ public sealed class SolutionCommandTests : IDisposable
         (_, string output, _) = await RunAsync();
 
         Assert.Equal(["  4/16 tested", "  8/16 tested", "  12/16 tested", "  16/16 tested"], output.Split('\n').Where(l => l.EndsWith(" tested", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task Only_tests_that_were_named_are_reported_as_unused()
+    {
+        _cli.WriteTestProject("Empty.Tests");
+        Solution("src/Bills/Bills.csproj", "src/Shop/Shop.csproj", "tests/Bills.Tests/Bills.Tests.csproj", "tests/Shop.Tests/Shop.Tests.csproj", "tests/Empty.Tests/Empty.Tests.csproj");
+
+        string found = (await RunAsync()).Output;
+        string named = (await RunAsync("-t", "tests/*")).Output;
+        string untested = (await RunAsync("-t", "tests/*", "--no-test")).Output;
+
+        Assert.Multiple(
+            () => found.ShouldNotContain("not run"),
+            () => named.Split('\n').Where(l => l.EndsWith("not run.", StringComparison.Ordinal)).ShouldBe(["Empty.Tests references none of the projects to mutate; not run."]),
+            () => untested.ShouldNotContain("not run"));
+    }
+
+    [Fact]
+    public async Task Frameworks_do_not_matter_without_tests()
+    {
+        _cli.Host = _cli.Host with { TestFrameworks = (_, _, _) => Task.FromResult(new TestProjectFrameworks(["net11.0"], ["net11.0"], ["net11.0"])) };
+
+        (int exit, _, string error) = await RunAsync("--no-test", "--framework", "net8.0");
+
+        (exit, error).ShouldBe((0, ""));
+    }
+
+    [Fact]
+    public async Task The_framework_of_each_build_is_named()
+    {
+        _cli.Host = _cli.Host with { TestFrameworks = (_, _, _) => Task.FromResult(new TestProjectFrameworks(["net11.0"], ["net11.0"], ["net11.0"])) };
+        _solutionBuild = (1, "broken");
+        _cli.Module.Build = request =>
+        {
+            MutationBuildResult built = Result(request, "csharp", Two(request));
+            return new MutationBuildResult { ProjectName = built.ProjectName, ProjectPath = built.ProjectPath, Language = "csharp", Mutants = built.Mutants, ArtifactPath = built.ArtifactPath, Timings = built.Timings, TargetFramework = "net11.0" };
+        };
+
+        (_, string output, _) = await RunAsync("--framework", "net11.0", "--verbose");
+
+        Assert.Multiple(
+            () => output.ShouldContain("mutate.net V: building Shop.Tests.csproj for net11.0\n", Case.Sensitive),
+            () => output.ShouldContain("  test project: ~/tests/Shop.Tests/Shop.Tests.csproj for net11.0 (Shop)\n", Case.Sensitive),
+            () => output.ShouldContain("  Shop: mutated for net11.0\n", Case.Sensitive));
+    }
+
+    [Fact]
+    public async Task Without_a_filter_the_coverage_pass_counts_the_tests()
+    {
+        _runners["Bills.Tests"].Coverage = () =>
+        {
+            _cli.RunnerOptions.First().CoverageProgress!(new CoverageProgress("Bills.Tests", 0, 5, 9));
+            return new CoverageResult([Test("Bills.Adds", 1, 2)], []);
+        };
+
+        (await RunAsync()).Output.ShouldContain("\n  Bills.Tests: 5 tests; coverage pass\n", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task One_project_with_browser_tests_gives_all_mutants_longer()
+    {
+        _cli.Write("tests/Bills.Tests/Bills.Tests.csproj", """<Project><ItemGroup><ProjectReference Include="../../src/Bills/Bills.csproj" /><PackageReference Include="Microsoft.Playwright" /></ItemGroup></Project>""");
+        CliApp.RunOptions options = CliApp.ParseRunOptions(CommandLine.Parse([]), new MutateConfig(), _cli.Root, out _)!;
+
+        await RunAsync();
+
+        TimeSpan limit = options.ForRun(false, null, null, null, new RunCompletion(), browserTests: true).TimeoutBase;
+        Assert.Multiple(
+            () => limit.ShouldBeGreaterThan(options.Scheduler.TimeoutBase),
+            () => _runners["Shop.Tests"].Runs.ShouldAllBe(r => r.Timeout > limit));
+    }
+
+    [Fact]
+    public async Task Projects_that_the_solution_does_not_have_are_named_from_the_first()
+    {
+        Project("One");
+        Project("Two");
+
+        (await RunAsync("--project", "src/One", "--project", "src/Two")).Error.ShouldStartWith("Shop.slnx does not list src/One/One.csproj.", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task FSharp_tests_of_CSharp_projects_run_without_FSharp_support()
+    {
+        _cli.Write("components/core", "Add {0}.");
+        _cli.Write("components/csharp");
+        _cli.Write("components/dotnet-runner-mtp");
+        _cli.Write("tests/Laws.Tests/Laws.Tests.fsproj", """<Project><ItemGroup><ProjectReference Include="../../src/Shop/Shop.csproj" /></ItemGroup></Project>""");
+        _cli.Write("tests/Laws.Tests/bin/Laws.Tests.dll");
+        _cli.Write("tests/Laws.Tests/bin/Shop.dll");
+        Solution("src/Shop/Shop.csproj", "tests/Laws.Tests/Laws.Tests.fsproj");
+        Runner("Laws.Tests", "Laws.Hold", [1, 2], killed: [1, 2]);
+
+        (int exit, string output, string error) = await RunAsync();
+
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, "")),
+            () => output.ShouldNotContain("skipped"),
+            () => _runners["Laws.Tests"].Runs.Count.ShouldBe(2));
     }
 
     [Fact]

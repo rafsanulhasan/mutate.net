@@ -1160,8 +1160,11 @@ public static class CliApp
             return await RunSeveralAsync(request, new ProjectSelection(null, [project], impliedTestProjects), steps, cancellationToken);
         }
 
-        // Goes on while the mutants are placed; the runner waits for whatever it needs of it. Never fails.
-        _ = testApplications.Count > 0 ? runOptions.Precompiler?.PrepareAsync(testApplications, [Path.GetFileNameWithoutExtension(project)]) : null;
+        if (runOptions.Precompiler is { } precompiler)
+        {
+            // Goes on while the mutants are placed; the runner waits for whatever it needs of it.
+            _ = host.Precompile(precompiler, testApplications, [Path.GetFileNameWithoutExtension(project)]);
+        }
 
         ILanguageModule module;
         try
@@ -1547,10 +1550,11 @@ public static class CliApp
         /// <param name="inScope">Which mutants <c>--since</c> keeps; null for all.</param>
         /// <param name="since">The git ref of <c>--since</c>.</param>
         /// <param name="completion">Where a run cut short is marked.</param>
-        /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it.</param>
+        /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it; null for C# and F# projects together.</param>
         /// <param name="browserTests">See <see cref="TimeoutBase"/>.</param>
-        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string component, bool browserTests = false) => new()
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false) => new()
         {
+            Clock = Scheduler.Clock,
             Concurrency = Scheduler.Concurrency,
             TimeoutFactor = Scheduler.TimeoutFactor,
             TimeoutBase = TimeoutBase(threadedTests, browserTests),
@@ -1800,6 +1804,7 @@ public static class CliApp
 
         var schedulerOptions = new SchedulerOptions
         {
+            Clock = host.Time,
             Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? defaultConcurrency ?? DefaultConcurrency(csharp: false, host.Processors),
             // An explicit --concurrency (or "concurrency") is kept as given.
             MaxConcurrency = commandLine.Value("--concurrency") is null && config.Concurrency is null ? autoMaxConcurrency : null,

@@ -205,11 +205,14 @@ public sealed class RunOptionsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("csharp", 1000)]
+    [InlineData(null, 1000)]
     [InlineData("fsharp", 1000)]
     [InlineData("js", null)]
     [InlineData("python", 1000)]
-    public void A_run_adds_what_it_learned_to_the_schedulers_options(string component, int? max)
+    [InlineData("wasm", null, 1)]
+    [InlineData("native", null, 1)]
+    [InlineData("llvm", null, 1)]
+    public void A_run_adds_what_it_learned_to_the_schedulers_options(string? component, int? max, int stages = 9)
     {
         CliApp.RunOptions options = CliApp.ParseRunOptions(
             CommandLine.Parse([
@@ -224,7 +227,7 @@ public sealed class RunOptionsTests : IDisposable
 
         Assert.Equal((7, max ?? Environment.ProcessorCount, true), (run.Concurrency, run.MaxConcurrency, run.AddWhenIdle));
         Assert.Equal((2.5, TimeSpan.FromSeconds(30), 6.0, LoopDetection.HitLimit), (run.TimeoutFactor, run.TimeoutBase, run.HitLimitFactor, run.LoopDetection));
-        Assert.Equal((7, TimeSpan.FromMinutes(2), true, 2, 9), (run.MaxMutants, run.TimeBudget, run.IgnoreStatic, run.ConfirmKills, run.MaxTestStages));
+        Assert.Equal((7, TimeSpan.FromMinutes(2), true, 2, stages), (run.MaxMutants, run.TimeBudget, run.IgnoreStatic, run.ConfirmKills, run.MaxTestStages));
         Assert.Equal("Not changed since main, and no earlier result applies.", run.OutOfScopeReason);
         Assert.Same(cache, run.Cache);
         Assert.Same(inScope, run.InScope);

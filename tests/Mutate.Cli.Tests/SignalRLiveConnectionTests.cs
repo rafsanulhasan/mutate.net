@@ -50,7 +50,8 @@ public sealed class SignalRLiveConnectionTests : IAsyncLifetime
 
     public async ValueTask DisposeAsync() => await _app.DisposeAsync();
 
-    private SignalRLiveConnection Connection(LiveTransport transport) => new(_app.Urls.Single() + "/", "key", transport);
+    /// <summary>As the tool makes it.</summary>
+    private ILiveConnection Connection(LiveTransport transport) => new CliHost().LiveConnection(_app.Urls.Single() + "/", "key", transport);
 
     private static LiveRunStart Start(string project) => new("1", project, "main", null, "1", DateTimeOffset.UnixEpoch);
 
@@ -60,7 +61,7 @@ public sealed class SignalRLiveConnectionTests : IAsyncLifetime
     [InlineData(nameof(LiveTransport.Http), "ServerSentEvents")]
     public async Task It_calls_the_hub_with_the_key_over_the_transport_asked_for(string transport, string used)
     {
-        await using SignalRLiveConnection connection = Connection(Enum.Parse<LiveTransport>(transport));
+        await using ILiveConnection connection = Connection(Enum.Parse<LiveTransport>(transport));
         bool before = connection.IsConnected;
 
         await Should.NotThrowAsync(() => connection.ConnectAsync(Token));
@@ -82,7 +83,7 @@ public sealed class SignalRLiveConnectionTests : IAsyncLifetime
     [InlineData("broken", "An unexpected error occurred invoking 'StartRun' on the server.")]
     public async Task A_refusal_says_why(string project, string reason)
     {
-        await using SignalRLiveConnection connection = Connection(LiveTransport.Auto);
+        await using ILiveConnection connection = Connection(LiveTransport.Auto);
         await connection.ConnectAsync(Token);
 
         (await Should.ThrowAsync<LiveRefusedException>(() => connection.SendAsync(LiveRun.Start, Start(project), Token))).Message.ShouldBe(reason);

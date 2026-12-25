@@ -86,8 +86,8 @@ internal static class SolutionRun
         /// <summary>Some of its tests drive a browser with Playwright.</summary>
         public bool BrowserTests { get; set; }
 
-        /// <summary>The file name of its assembly; without a build, the usual one.</summary>
-        public string AssemblyName => System.IO.Path.GetFileName(Result?.ArtifactPath) ?? Name + ".dll";
+        /// <summary>The file name of its assembly; without a build, what the project file says.</summary>
+        public string AssemblyName => System.IO.Path.GetFileName(Result?.ArtifactPath) ?? $"{FrameworkRun.AssemblyName(Path)}.dll";
 
         public bool Mutated => Result is { ArtifactPath: not null, Errors.Count: 0 };
     }
@@ -234,8 +234,12 @@ internal static class SolutionRun
             new CodeCoverageRun.Settings(options, architecture, commandLine.Has("--keep-work")),
             host,
             cancellationToken);
-        // Goes on while the mutants are placed; the runners wait for whatever they need of it. Never fails.
-        _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => Path.GetFileNameWithoutExtension(t.Path)).Distinct()]) : null;
+        if (options.Precompiler is { } precompiler)
+        {
+            // Goes on while the mutants are placed; the runners wait for whatever they need of it.
+            _ = host.Precompile(precompiler, [.. testApplications.Values], [.. targets.Select(t => Path.GetFileNameWithoutExtension(t.Path))]);
+        }
+
         int nextId = 1;
         foreach (Target target in targets)
         {
@@ -687,7 +691,7 @@ internal static class SolutionRun
             }
         }
 
-        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, "csharp", mutated.Any(t => t.BrowserTests));
+        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, browserTests: mutated.Any(t => t.BrowserTests));
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
         int lastShown = 0;

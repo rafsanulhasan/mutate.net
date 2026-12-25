@@ -210,6 +210,113 @@ public sealed class FrameworkRunTests : IDisposable
             () => output.ShouldContain("Shop", Case.Sensitive));
     }
 
+    /// <summary>Shop for two frameworks, whose tests see different code: mutant 2 is only in the newer build.</summary>
+    private void TwoBuilds(params string[] broken)
+    {
+        CliHost host = _cli.Host;
+        _cli.Host = host with
+        {
+            BuildTests = async (project, properties, token, log) =>
+            {
+                string framework = properties["TargetFramework"];
+                if (broken.Contains(framework))
+                {
+                    throw new InvalidOperationException($"{framework} is broken");
+                }
+
+                await host.BuildTests(project, properties, token, log);
+                string folder = Directory.CreateDirectory(_cli.PathOf("tests", "Shop.Tests", "bin", framework)).FullName;
+                File.Copy((framework == "net11.0" ? typeof(CliApp) : typeof(Assert)).Assembly.Location, Path.Combine(folder, "Shop.dll"), overwrite: true);
+                return Path.Combine(folder, "Shop.Tests.dll");
+            },
+        };
+    }
+
+    private async Task<ReportProject> ProjectAsync()
+    {
+        await using FileStream stream = File.OpenRead(_cli.PathOf(".mutate", "mutate-report.json"));
+        return (await MutationReport.ReadAsync(stream, TestContext.Current.CancellationToken))!.Projects.ShouldHaveSingleItem();
+    }
+
+    [Fact]
+    public async Task The_builds_of_a_project_are_one_project_in_the_report()
+    {
+        TwoBuilds();
+        int built = 0;
+        _cli.Module.Build = request =>
+        {
+            built++;
+            return new MutationBuildResult
+            {
+                ProjectName = "Store",
+                ProjectPath = request.ProjectPath,
+                Language = "csharp",
+                Mutants = [Mutant(request.FirstMutantId), .. built == 1 ? [Mutant(request.FirstMutantId + 1, line: 4)] : (Mutant[])[]],
+                EquivalentMutants = [new EquivalentMutant("Shop.cs", 7, "a.b", "equivalent.identity", "x", "y")],
+                ArtifactPath = Path.Combine(request.OutputDirectory, "Shop.dll"),
+                Timings = Timings(("load", 100 * built)),
+                TargetFramework = built == 1 ? "net11.0" : "net8.0",
+                LoadedFromCache = built == 1,
+            };
+        };
+
+        (int exit, string output, string error) = await RunAsync("--framework", "all", "--timings");
+
+        ReportProject project = await ProjectAsync();
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((CliApp.Success, "")),
+            () => (project.Name, project.Files.SelectMany(f => f.Mutants).Count(), project.EquivalentMutants!.Count).ShouldBe(("Store", 2, 1)),
+            () => _cli.Module.Requests.Select(r => Path.GetFileName(r.OutputDirectory)).ShouldBe(["Shop-net11.0", "Shop-net8.0"]),
+            // One line for both builds.
+            () => output.Split('\n').Count(l => l == "  Store: mutated for net11.0, net8.0").ShouldBe(1),
+            () => output.ShouldNotContain("mutated for net11.0\n"),
+            () => output.ShouldContain("testing 3 mutants of 1 project(s) with 1 test project(s)", Case.Sensitive),
+            () => output.ShouldContain("  Shop (net11.0)\n    load              100 ms\n  Shop (net8.0)\n    load              200 ms\n", Case.Sensitive),
+            () => output.ShouldContain("  load                          100 ms\n  load                          200 ms\n", Case.Sensitive));
+    }
+
+    [Fact]
+    public async Task A_build_that_fails_costs_the_project()
+    {
+        TwoBuilds();
+        _cli.Module.Build = request => request.FirstMutantId == 1
+            ? Result(request, "csharp", Mutant(1))
+            : throw new InvalidOperationException("no reference");
+
+        (int exit, _, string error) = await RunAsync("--framework", "all");
+
+        ReportProject project = await ProjectAsync();
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((CliApp.Failure, "Shop (net8.0): Shop (net8.0) could not be loaded: no reference\n1 of 1 project(s) failed; the report has the others' results.\n")),
+            () => project.Name.ShouldBe("Shop"),
+            () => project.Errors.ShouldBe(["net8.0: Shop (net8.0) could not be loaded: no reference"]));
+    }
+
+    [Fact]
+    public async Task Projects_that_fail_in_every_framework_count_once()
+    {
+        TwoBuilds();
+        _cli.Module.Build = _ => throw new InvalidOperationException("no reference");
+
+        (_, _, string error) = await RunAsync("--framework", "all");
+
+        error.ShouldEndWith("\n1 of 1 project(s) failed; the report has the others' results.\n", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task Tests_that_did_not_build_for_a_framework_cost_the_project_too()
+    {
+        TwoBuilds(broken: "net9.0");
+        _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
+
+        (int exit, _, string error) = await RunAsync("--framework", "net9.0", "--framework", "net10.0", "--framework", "net11.0");
+
+        Assert.Multiple(
+            () => exit.ShouldBe(CliApp.Failure),
+            () => error.ShouldContain(": Shop.Tests (net9.0): net9.0 is broken\n1 of 1 project(s) failed", Case.Sensitive),
+            () => error.Split('\n').Count(l => l.Contains("Shop.Tests (net9.0)", StringComparison.Ordinal)).ShouldBe(1));
+    }
+
     [Fact]
     public async Task Test_projects_of_different_frameworks_do_the_same_without_being_asked()
     {

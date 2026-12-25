@@ -56,6 +56,11 @@ internal sealed partial class CliSandbox : IDisposable
                 RunnerOptions.Enqueue(options);
                 return Runners.TryGetValue(Path.GetFileNameWithoutExtension(options.TestApplicationPath), out ITestRunner? runner) ? runner : Runner;
             },
+            Precompile = (_, applications, mutated) =>
+            {
+                Precompiled.Add((applications, mutated));
+                return Task.CompletedTask;
+            },
             CodeCoverage = (request, token) =>
             {
                 CoverageRequests.Enqueue(request);
@@ -93,6 +98,9 @@ internal sealed partial class CliSandbox : IDisposable
     public Dictionary<string, ITestRunner> Runners { get; } = [];
 
     public List<(string Project, IReadOnlyDictionary<string, string> Properties)> BuiltTests { get; } = [];
+
+    /// <summary>What was to be compiled ahead of time: the test applications, and the names of the mutated assemblies.</summary>
+    public List<(IReadOnlyList<string> Applications, IReadOnlyCollection<string> Mutated)> Precompiled { get; } = [];
 
     /// <summary>What building a test project fails with, by its name.</summary>
     public Dictionary<string, string> TestBuildFailures { get; } = [];
