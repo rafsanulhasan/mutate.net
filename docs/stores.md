@@ -159,4 +159,4 @@ NgRx was tried only on source text: its mutants are found and placed, and no NgR
   `--ts-checker` they become compile errors, which do not count ([typescript-checker.md](typescript-checker.md)).
 - Zustand, Pinia, Vuex, MobX, TimeWarp.State and ReduxSimple have no mutators of their own. The ordinary mutators work in their code.
 - Python, Java, PHP, C and C++ have none: no store library there has enough users.
-- Stream operators around effects (`switchMap`, `mergeMap`, ...) are not part of this group.
+- Stream operators around effects (`switchMap`, `mergeMap`, ...) are in a group of their own: [reactive.md](reactive.md).

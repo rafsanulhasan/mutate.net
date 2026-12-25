@@ -39,7 +39,7 @@ dotnet mutate --project . --test-filter "Category!=slow"
 
 ## Mutators
 
-65, listed in [mutators.md](mutators.md#php) and by `dotnet mutate list-mutators --language php`. On top of the common ones they change casts,
+101, 36 of them for RxPHP ([reactive.md](reactive.md)), listed in [mutators.md](mutators.md#php) and by `dotnet mutate list-mutators --language php`. On top of the common ones they change casts,
 `??`, `.`, `===`, `foreach` and integers, and unwrap functions such as `trim(x)`.
 
 ## Speed
