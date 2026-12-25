@@ -378,7 +378,7 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         // The same tests again, in the same host: code they now reach less often left something behind in the
-        // process, and a test that now fails only works in a fresh one.
+        // process, code they reach only now found it (a cached entry), and a test that now fails only works in a fresh one.
         host.Page.StartCoverage();
         HostRunResult again;
         try
@@ -391,7 +391,7 @@ public sealed class MtpTestRunner : ITestRunner
             return new CoverageBatch([.. tests.Select(t => t with { Repeatable = false })], overhead, [], HostLost: true);
         }
 
-        host.Page.StopCoverage();
+        int[] hitsAgain = host.Page.StopCoverage();
         int[] countsAgain = Counts(host.Page, hits);
         var failedAgain = again.Tests.Where(t => t.Outcome == TestOutcome.Failed).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         for (int i = 0; i < tests.Length; i++)
@@ -402,7 +402,19 @@ public sealed class MtpTestRunner : ITestRunner
         // A test that broke off early reached less for that reason alone.
         // Where time or the scheduler decides how often code runs, only code no longer reached at all says something.
         int[] processState = failedAgain.Count > 0 ? [] : [.. hits.Where((_, i) => countsAgain[i] < (_options.HitCountsVary ? Math.Min(counts[i], 1) : counts[i]))];
-        return new CoverageBatch(tests, overhead, processState);
+        int[] reachedLater = failedAgain.Count > 0 || _options.HitCountsVary ? [] : [.. hitsAgain.Except(hits)];
+        if (reachedLater.Length > 0)
+        {
+            // Which test reaches it first depends on what shares its host, so without this a run could take it for not covered.
+            int[] all = [.. hits, .. reachedLater];
+            int[] allCounts = [.. counts, .. Counts(host.Page, reachedLater)];
+            for (int i = 0; i < tests.Length; i++)
+            {
+                tests[i] = tests[i] with { CoveredMutantIds = all, HitCounts = i == 0 ? allCounts : null };
+            }
+        }
+
+        return new CoverageBatch(tests, overhead, [.. processState, .. reachedLater]);
     }
 
     /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>

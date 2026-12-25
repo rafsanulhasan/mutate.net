@@ -14,9 +14,9 @@ public sealed class ConfigSchemaTests
 
     private static readonly JsonObject s_schema = Load();
 
-    private static JsonObject Load([CallerFilePath] string thisFile = "")
+    private static JsonObject Load(string address = MutateConfig.SchemaAddress, [CallerFilePath] string thisFile = "")
     {
-        string id = new Uri(MutateConfig.SchemaAddress).AbsoluteUri;
+        string id = new Uri(address).AbsoluteUri;
         Assert.StartsWith(Address, id, StringComparison.Ordinal);
         string root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", ".."));
         return JsonNode.Parse(File.ReadAllText(Path.Combine(root, id[Address.Length..])))!.AsObject();
@@ -60,12 +60,33 @@ public sealed class ConfigSchemaTests
     public void The_schema_has_every_setting_of_the_config_with_its_type_and_no_other()
     {
         JsonNode config = CliJsonContext.Default.MutateConfig.GetJsonSchemaAsNode();
+        var shared = (JsonObject)s_schema.DeepClone();
+        Assert.True(shared["properties"]!.AsObject().Remove("languages"));
 
         // The property seed is read as any JSON value: a whole number or "random".
         Assert.Equal(
             Shape(config).Select(p => p == "propertySeed: any" ? "propertySeed: integer|string" : p).Order(StringComparer.Ordinal),
-            Shape(s_schema).Order(StringComparer.Ordinal));
+            Shape(shared).Order(StringComparer.Ordinal));
         Assert.Equal(MutateConfig.SchemaAddress, (string?)s_schema["$id"]);
+    }
+
+    public static TheoryData<string, string> Languages => [.. ConfigFiles.Languages.Select(l => (l.Name, l.Component))];
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void Each_language_has_its_own_settings_and_a_schema_for_its_file(string name, string component)
+    {
+        JsonNode section = s_schema["definitions"]![name]!;
+        Assert.Equal($"#/definitions/{name}", (string?)s_schema["properties"]!["languages"]!["properties"]![name]!["$ref"]);
+        Assert.False((bool)section["additionalProperties"]!);
+        Assert.Equal(
+            ConfigFiles.SettingNames.Where(s => !ConfigFiles.LanguageSettings.TryGetValue(s, out string[]? only) || only.Contains(component)).Order(StringComparer.Ordinal),
+            section["properties"]!.AsObject().Select(p => p.Key).Order(StringComparer.Ordinal));
+        Assert.All(section["properties"]!.AsObject(), p => Assert.Equal($"#/properties/{p.Key}", (string?)p.Value!["$ref"]));
+
+        JsonObject own = Load(MutateConfig.SchemaAddressOf(name));
+        Assert.Equal(MutateConfig.SchemaAddressOf(name), (string?)own["$id"]);
+        Assert.Equal($"mutate.schema.json#/definitions/{name}", (string?)Assert.Single(own["allOf"]!.AsArray())!["$ref"]);
     }
 
     [Fact]

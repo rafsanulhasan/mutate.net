@@ -400,9 +400,26 @@ arguments or config, 3 score below `--break-at`, 4 the run is incomplete (cancel
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs),
 `report survivors` and `report mutant <id>` (query an existing report), and `report suggest-tests` (asks Claude for tests
 that kill survivors).
-Run with `--help` for every option. Options can also come from `mutate.json` (editors complete it, from its
-[schema](schema/mutate.schema.json)), or from another file given with
-`--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins.
+Run with `--help` for every option.
+
+### Settings files
+
+Options can also come from `mutate.json` (editors complete it, from its [schema](schema/mutate.schema.json)), or from another file given with
+`--config` (`-c`, or Stryker's `-f`/`--config-file`); the command line wins. In a repository with several languages, settings for one of
+them go under `"languages"` in the same file, or in a file of their own such as `mutate.csharp.json`:
+
+```json
+{
+  "thresholds": { "break": 50 },
+  "languages": {
+    "csharp": { "project": "src/Shop/Shop.csproj", "mutatorProfile": "strong" },
+    "javascript": { "project": "web/package.json", "testRunner": "vitest" }
+  }
+}
+```
+
+The same files can be written in TOON for AI agents (`mutate.toon`, `mutate.csharp.toon`). [docs/configuration.md](docs/configuration.md) says
+which file wins and which files are read. Most settings at once:
 
 ```json
 {

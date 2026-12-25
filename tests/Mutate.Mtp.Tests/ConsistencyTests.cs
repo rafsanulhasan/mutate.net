@@ -78,6 +78,8 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         Assert.Contains("20 + 5 -> 20 - 5: Killed", forward);
         Assert.Contains("s_table ??= Load(); -> {\r\n}: Killed", forward);
         Assert.Contains("s_last + 1 -> s_last - 1: Killed", forward);
+        // Only seen by a process that has not looked the price up yet.
+        Assert.Contains("s_prices.TryGetValue(item, out int known) -> !(s_prices.TryGetValue(item, out int known)): Killed", forward);
     }
 
     private async Task<string[]> VerdictsAsync(int concurrency, bool reverse)

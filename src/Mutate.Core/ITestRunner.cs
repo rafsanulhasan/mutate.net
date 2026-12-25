@@ -67,6 +67,7 @@ public sealed record CoverageResult(IReadOnlyList<TestCoverage> Tests, IReadOnly
     /// <see cref="Lazy{T}"/> or other state that outlives a test. A process that already holds that state may never run
     /// the mutant, and one that fills it while the mutant is active keeps the mutated value for later mutants, so each
     /// of these runs every test in a fresh process. Which test reaches such code first is chance.
+    /// Also mutants in code that only ran the second time, such as what returns a cached entry.
     /// </summary>
     public IReadOnlyCollection<int> ProcessStateMutantIds { get; init; } = [];
 
