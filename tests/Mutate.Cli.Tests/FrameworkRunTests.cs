@@ -113,10 +113,15 @@ public sealed class FrameworkRunTests : IDisposable
     {
         _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
         _cli.WriteTestProject("Old.Tests", "Shop");
+        _cli.Host = _cli.Host with
+        {
+            BuildSolution = (_, _, _, _) => Task.FromResult((0, "")),
+            BuiltTargetPath = (project, _, _) => Task.FromResult<string?>(CliSandbox.ApplicationOf(project)),
+        };
         File.Copy(typeof(CliApp).Assembly.Location, _cli.PathOf("tests", "Shop.Tests", "bin", "Shop.dll"));
         File.Copy(typeof(Assert).Assembly.Location, _cli.PathOf("tests", "Old.Tests", "bin", "Shop.dll"));
 
-        (int exit, string output, string error) = await RunAsync("-t", "tests/Shop.Tests", "-t", "tests/Old.Tests");
+        (int exit, string output, string error) = await RunAsync();
 
         Assert.True(exit == CliApp.Success, output + error);
         Assert.Equal(2, _cli.Module.Requests.Count);
