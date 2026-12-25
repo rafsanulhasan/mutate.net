@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MutateNet.Core;
+using MutateNet.Testing;
 
 namespace MutateNet.Dashboard.Tests;
 
@@ -19,9 +20,11 @@ internal sealed class TestDashboard : IAsyncDisposable
     public const string KeyedProject = "github.com/acme/keyed";
 
     private readonly string _directory;
+    private readonly CallersContext _context;
 
-    private TestDashboard(WebApplication app, string directory, ConcurrentQueue<string> logged)
+    private TestDashboard(WebApplication app, string directory, ConcurrentQueue<string> logged, CallersContext context)
     {
+        _context = context;
         Logged = logged;
         App = app;
         _directory = directory;
@@ -66,10 +69,12 @@ internal sealed class TestDashboard : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(settings);
         var logged = new ConcurrentQueue<string>();
         builder.Logging.ClearProviders().AddProvider(new Recorder(logged));
+        var context = new CallersContext();
+        builder.Services.AddSingleton<IReportStore>(new ContextStore(new SqliteReportStore(Path.Combine(directory, "dashboard.db")), context));
         configure?.Invoke(builder);
         WebApplication app = await DashboardApp.BuildAsync(builder);
         await app.StartAsync();
-        return new TestDashboard(app, directory, logged);
+        return new TestDashboard(app, directory, logged, context);
     }
 
     /// <summary>Uploads a report with the global key and returns its JSON as sent.</summary>
@@ -131,6 +136,9 @@ internal sealed class TestDashboard : IAsyncDisposable
         catch (IOException)
         {
         }
+
+        // Nothing that waited for the store came back to the context it was called on.
+        await _context.CheckAsync(() => Task.CompletedTask);
     }
 
     /// <summary>A report with the given number of killed and survived mutants in one file.</summary>

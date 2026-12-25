@@ -21,6 +21,9 @@
     <EmbeddedResource WithCulture="false" Include="Razor/*.txt" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.CSharp\Mutate.CSharp.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Runtime\Mutate.Runtime.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />

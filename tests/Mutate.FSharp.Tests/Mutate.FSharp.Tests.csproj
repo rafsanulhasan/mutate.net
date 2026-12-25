@@ -19,6 +19,10 @@
     <None Include="Every\EveryMutator.fs;Every\Fluxor.fs;Every\Stores.fs;Every\Every.fsproj" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
     <ProjectReference Include="..\..\src\Mutate.FSharp\Mutate.FSharp.csproj" />
     <ProjectReference Include="..\..\src\Mutate.Mtp\Mutate.Mtp.csproj" />

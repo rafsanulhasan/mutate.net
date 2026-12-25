@@ -32,7 +32,7 @@ public sealed class LanguageModuleTests : IDisposable
     }
 
     private Task<MutationBuildResult> BuildAsync(string mutators = "arith.*", MutationFilter? filter = null, int firstId = 1) =>
-        new FSharpLanguageModule { DotnetCommand = _project.Dotnet.FilePath }.BuildAsync(
+        new CallersContext().CheckAsync(() => new FSharpLanguageModule { DotnetCommand = _project.Dotnet.FilePath }.BuildAsync(
             new MutationBuildRequest(
                 _project.FilePath,
                 Output,
@@ -40,7 +40,7 @@ public sealed class LanguageModuleTests : IDisposable
             {
                 FirstMutantId = firstId,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken));
 
     private static FakeAnswer Errors(params string[] lines) => new() { Times = 1, Output = string.Join('\n', lines), ExitCode = 1 };
 

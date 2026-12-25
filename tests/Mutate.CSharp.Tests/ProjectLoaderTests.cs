@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.CodeAnalysis;
 using MutateNet.Core;
 using MutateNet.CSharp.Loading;
+using MutateNet.Testing;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -194,5 +195,6 @@ public sealed class ProjectLoaderTests : IDisposable
         Write("Basic/Basic.vbproj", "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><TargetFramework>net11.0</TargetFramework></PropertyGroup></Project>");
         NotSupportedException exception = await Assert.ThrowsAsync<NotSupportedException>(() => ProjectLoader.LoadAsync(Path.Combine(_root, "Basic", "Basic.vbproj"), null, useCache: true, Token));
         Assert.Equal("Basic is a Visual Basic project; only C# is supported.", exception.Message);
+        await new CallersContext().ThrowsAsync<NotSupportedException>(() => ProjectLoader.LoadAsync(Path.Combine(_root, "Basic", "Basic.vbproj"), null, useCache: false, Token));
     }
 }

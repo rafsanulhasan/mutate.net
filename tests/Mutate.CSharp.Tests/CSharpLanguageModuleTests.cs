@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.Text;
 using MutateNet.Core;
 using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Loading;
+using MutateNet.Testing;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -76,8 +77,8 @@ public sealed class CSharpLanguageModuleTests : IDisposable
         await CreateProjectAsync("public static class A { public static int Add(int a, int b) => a + b; public static int Same(int a) => a * 1; }", properties: properties);
         var module = new CSharpLanguageModule { MSBuildProperties = properties };
 
-        MutationBuildResult result = await module.BuildAsync(
-            new MutationBuildRequest(Project, Output, MutationFilter.All) { FirstMutantId = 7 }, TestContext.Current.CancellationToken);
+        MutationBuildResult result = await new CallersContext().CheckAsync(() => module.BuildAsync(
+            new MutationBuildRequest(Project, Output, MutationFilter.All) { FirstMutantId = 7 }, TestContext.Current.CancellationToken));
 
         Assert.Empty(result.Errors);
         Assert.Empty(result.Warnings);

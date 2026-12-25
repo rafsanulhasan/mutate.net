@@ -86,7 +86,6 @@ internal static partial class DashboardApp
         builder.Services.AddSingleton(options);
         builder.Services.AddSingleton(keys);
         builder.Services.AddReadAccess(keys);
-        builder.Services.AddSingleton<IReportStore>(new SqliteReportStore(database));
         builder.Services.AddSingleton(new ProjectStore(database));
         builder.Services.AddSingleton<ReportQueries>();
         builder.Services.AddSingleton<ReportImporter>();
@@ -100,6 +99,7 @@ internal static partial class DashboardApp
         builder.Services.AddSingleton<ILiveFeed, ServerLiveFeed>();
         builder.Services.AddScoped<AdminKey>();
         // Tests bring their own.
+        builder.Services.TryAddSingleton<IReportStore>(new SqliteReportStore(database));
         builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.TryAddSingleton(new GitClient(options.GitCredentials));
 

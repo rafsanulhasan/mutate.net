@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using MutateNet.CSharp.Loading;
+using MutateNet.Testing;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -116,11 +117,11 @@ public sealed class InputsCacheTests : IDisposable
     public async Task A_save_that_is_stopped_leaves_the_last_one()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        await InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Saved" }, token);
+        await new CallersContext().CheckAsync(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Saved" }, token));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Stopped" }, new CancellationToken(canceled: true)));
 
-        Assert.Equal("Saved", (await InputsCache.TryReadAsync(_project, "", "", token))!.ProjectName);
+        Assert.Equal("Saved", (await new CallersContext().CheckAsync(() => InputsCache.TryReadAsync(_project, "", "", token)))!.ProjectName);
     }
 
     [Fact]
