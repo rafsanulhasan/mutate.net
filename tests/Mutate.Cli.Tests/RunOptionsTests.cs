@@ -261,15 +261,16 @@ public sealed class RunOptionsTests : IDisposable
     public void Il_modes_have_names(string value, string? mode) => Assert.Equal(mode, CliApp.ParseIlMode(value)?.ToString());
 
     [Theory]
-    [InlineData(1, 1, 1, 2)]
-    [InlineData(5, 5, 2, 10)]
-    [InlineData(16, 16, 8, 24)]
-    [InlineData(64, 16, 32, 24)]
-    public void Hosts_start_per_core_for_dotnet_and_per_two_cores_elsewhere(int processors, int dotnet, int others, int most)
+    [InlineData(1, 1, 1, 3, 2)]
+    [InlineData(5, 5, 2, 15, 10)]
+    [InlineData(16, 16, 8, 24, 24)]
+    [InlineData(64, 16, 32, 24, 24)]
+    public void Hosts_start_per_core_for_dotnet_and_per_two_cores_elsewhere(int processors, int dotnet, int others, int mostDotnet, int mostOthers)
     {
         Assert.Equal(dotnet, CliApp.DefaultConcurrency(csharp: true, processors));
         Assert.Equal(others, CliApp.DefaultConcurrency(csharp: false, processors));
-        Assert.Equal(most, CliApp.AutoMaxConcurrency(processors));
+        Assert.Equal(mostDotnet, CliApp.AutoMaxConcurrency(csharp: true, processors));
+        Assert.Equal(mostOthers, CliApp.AutoMaxConcurrency(csharp: false, processors));
     }
 
     [Fact]

@@ -760,7 +760,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } solutionOptions)
+            if (ParseRunOptions(commandLine, config, baseDirectory, out string? solutionOptionsError, DefaultConcurrency(csharp: true, host.Processors), AutoMaxConcurrency(csharp: true, host.Processors), host) is not { } solutionOptions)
             {
                 error.WriteLine(solutionOptionsError);
                 return UsageError;
@@ -823,7 +823,7 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(host.Processors), host) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(IsDotnet(project) || compiled is not null, host.Processors), host) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
@@ -1355,10 +1355,10 @@ public static class CliApp
         csharp ? Math.Min(processors, 16) : Platform.HalfTheCores(processors);
 
     /// <summary>
-    /// How far automatic concurrency may raise the test processes when cores stay idle, in the coverage pass (C# and F#)
-    /// or while the mutants run (the other languages): twice the logical cores, at most 24.
+    /// How far automatic concurrency may raise the test processes while cores stay idle: three times the logical cores for
+    /// C# and F#, whose warm hosts wait most of the time when the tests do I/O, twice for the other languages; at most 24.
     /// </summary>
-    internal static int AutoMaxConcurrency(int processors) => Math.Min(processors * 2, 24);
+    internal static int AutoMaxConcurrency(bool csharp, int processors) => Math.Min(processors * (csharp ? 3 : 2), 24);
 
     // C# and F# projects run on warm MTP hosts, which get one per core and the automatic raise.
     private static bool IsDotnet(string project) =>
