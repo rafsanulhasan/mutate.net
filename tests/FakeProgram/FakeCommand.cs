@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace MutateNet.Testing;
@@ -51,7 +52,7 @@ public sealed class FakeCommand : IDisposable
     public IReadOnlyList<FakeCall> Starts => Read("*.start");
 
     /// <summary>The lines of input that calls with <see cref="FakeAnswer.Replies"/> got so far, in order.</summary>
-    public IReadOnlyList<string> Inputs => [.. Directory.GetFiles(_folder, "*.line").Order(StringComparer.Ordinal).Select(File.ReadAllText)];
+    public IReadOnlyList<string> Inputs => [.. Directory.GetFiles(_folder, "*.line").Order(StringComparer.Ordinal).Select(f => Encoding.UTF8.GetString(File.ReadAllBytes(f)))];
 
     /// <summary>Replaces the answers.</summary>
     public void Answer(params FakeAnswer[] answers) =>

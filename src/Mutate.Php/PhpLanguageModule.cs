@@ -125,7 +125,6 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
     /// <summary>Writes mutate.net's PHP files and the ini file that loads the switch.</summary>
     internal static async Task WriteRuntimeAsync(string runtime, CancellationToken cancellationToken)
     {
-        await OffContext.Leave();
         await TreeResources.WriteAsync(typeof(PhpLanguageModule).Assembly, ["mutate_runtime.php", "mutate_phpunit.php", "mutate_check.php"], runtime, cancellationToken);
         Directory.CreateDirectory(Path.Combine(runtime, "ini"));
         await File.WriteAllTextAsync(
