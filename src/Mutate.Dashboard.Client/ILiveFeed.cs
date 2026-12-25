@@ -35,70 +35,107 @@ internal sealed class HubLiveFeed(NavigationManager navigation) : ILiveFeed
             .WithAutomaticReconnect(new Again())
             .Build();
         hub.On(LiveFeed.News, onNews);
-        hub.Reconnected += async _ =>
-        {
-            await hub.InvokeAsync(LiveFeed.Watch, id).ConfigureAwait(false);
-            await onGap().ConfigureAwait(false);
-        };
-        var watch = new Connection(hub);
-        if (!await watch.TryAsync(id).ConfigureAwait(false))
-        {
-            _ = watch.KeepTryingAsync(id, onGap);
-        }
-
+        var watch = new LiveWatch(new SignalRHub(hub), id, onGap);
+        hub.Reconnected += _ => watch.AskAgainAsync();
+        await watch.BeginAsync().ConfigureAwait(false);
         return watch;
     }
+}
 
-    // SignalR reconnects a connection that was there once; the first one is up to its caller.
-    private sealed class Connection(HubConnection hub) : IAsyncDisposable
+/// <summary>What a watch needs of a connection.</summary>
+internal interface ILiveHub : IAsyncDisposable
+{
+    /// <summary>True until it connects, and again when it gave up.</summary>
+    bool IsDisconnected { get; }
+
+    /// <summary>Connects.</summary>
+    Task StartAsync(CancellationToken cancellationToken);
+
+    /// <summary>Asks for the news of a run, or of all with null.</summary>
+    Task WatchAsync(string? id, CancellationToken cancellationToken);
+}
+
+/// <summary>The connection to the dashboard's hub.</summary>
+internal sealed class SignalRHub(HubConnection hub) : ILiveHub
+{
+    public bool IsDisconnected => hub.State == HubConnectionState.Disconnected;
+
+    public Task StartAsync(CancellationToken cancellationToken) => hub.StartAsync(cancellationToken);
+
+    public Task WatchAsync(string? id, CancellationToken cancellationToken) => hub.InvokeAsync(LiveFeed.Watch, id, cancellationToken);
+
+    public ValueTask DisposeAsync() => hub.DisposeAsync();
+}
+
+/// <summary>Watches a run, or all, until disposed, and never gives up: a page left open sees the runs again when the dashboard is back.</summary>
+internal sealed class LiveWatch(ILiveHub hub, string? id, Func<Task> onGap) : IAsyncDisposable
+{
+    private readonly CancellationTokenSource _closed = new();
+
+    /// <summary>
+    /// Connects and asks for the news. When the dashboard cannot be reached, for example because it restarts, it goes on
+    /// trying: SignalR reconnects a connection that was there once, but the first one is up to its caller.
+    /// </summary>
+    public async Task BeginAsync()
     {
-        private readonly CancellationTokenSource _closed = new();
-
-        /// <summary>Connects and asks for the news; false when the dashboard cannot be reached, for example because it restarts.</summary>
-        public async Task<bool> TryAsync(string? id)
+        if (!await TryAsync().ConfigureAwait(false))
         {
-            try
-            {
-                if (hub.State == HubConnectionState.Disconnected)
-                {
-                    await hub.StartAsync(_closed.Token).ConfigureAwait(false);
-                }
-
-                await hub.InvokeAsync(LiveFeed.Watch, id, _closed.Token).ConfigureAwait(false);
-                return true;
-            }
-            catch (Exception)
-            {
-                // Each transport has its own exceptions, and whatever it is, the next try tells whether it is over.
-                return false;
-            }
-        }
-
-        public async Task KeepTryingAsync(string? id, Func<Task> onGap)
-        {
-            for (int tries = 0; !_closed.IsCancellationRequested; tries++)
-            {
-                await Task.Delay(Again.After(tries), _closed.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                if (!_closed.IsCancellationRequested && await TryAsync(id).ConfigureAwait(false))
-                {
-                    await onGap().ConfigureAwait(false);
-                    return;
-                }
-            }
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await _closed.CancelAsync().ConfigureAwait(false);
-            await hub.DisposeAsync().ConfigureAwait(false);
+            _ = KeepTryingAsync();
         }
     }
 
-    // Never gives up: a page left open sees the runs again when the dashboard is back.
-    private sealed class Again : IRetryPolicy
+    /// <summary>Asks for the news again on a new connection, and tells that some may be missing.</summary>
+    public async Task AskAgainAsync()
     {
-        public TimeSpan? NextRetryDelay(RetryContext retryContext) => After(retryContext.PreviousRetryCount);
-
-        public static TimeSpan After(long tries) => TimeSpan.FromSeconds(Math.Min(10, tries * 2));
+        await hub.WatchAsync(id, _closed.Token).ConfigureAwait(false);
+        await onGap().ConfigureAwait(false);
     }
+
+    /// <inheritdoc/>
+    public async ValueTask DisposeAsync()
+    {
+        await _closed.CancelAsync().ConfigureAwait(false);
+        await hub.DisposeAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>How long to wait before a try, by how many there were.</summary>
+    internal static TimeSpan DelayAfter(long tries) => TimeSpan.FromSeconds(Math.Min(10, tries * 2));
+
+    private async Task<bool> TryAsync()
+    {
+        try
+        {
+            if (hub.IsDisconnected)
+            {
+                await hub.StartAsync(_closed.Token).ConfigureAwait(false);
+            }
+
+            await hub.WatchAsync(id, _closed.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (Exception)
+        {
+            // Each transport has its own exceptions, and whatever it is, the next try tells whether it is over.
+            return false;
+        }
+    }
+
+    private async Task KeepTryingAsync()
+    {
+        for (int tries = 0; !_closed.IsCancellationRequested; tries++)
+        {
+            await Task.Delay(DelayAfter(tries), _closed.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (!_closed.IsCancellationRequested && await TryAsync().ConfigureAwait(false))
+            {
+                await onGap().ConfigureAwait(false);
+                return;
+            }
+        }
+    }
+}
+
+/// <summary>When SignalR tries to connect again.</summary>
+internal sealed class Again : IRetryPolicy
+{
+    public TimeSpan? NextRetryDelay(RetryContext retryContext) => LiveWatch.DelayAfter(retryContext.PreviousRetryCount);
 }

@@ -22,7 +22,7 @@
         <button type="button" disabled="@(!RendererInfo.IsInteractive)" class="@(_survivors ? "on" : null)" @onclick="() => _survivors = true">Survivors</button>
         <span class="muted">mutate.net @view.Run.ToolVersion, started @Links.Time(view.Run.StartedAt)</span>
     </p>
-    LiveResult[] shown = [.. Newest().Where(r => !_survivors || r.Status == nameof(MutantStatus.Survived)).Take(Shown)];
+    LiveResult[] shown = [.. _results.Values.Reverse().Where(r => !_survivors || r.Status == nameof(MutantStatus.Survived)).Take(Shown)];
     <table class="grid results">
         <thead><tr><th>Verdict</th><th>Where</th><th>Change</th><th>Killed by</th></tr></thead>
         <tbody>
@@ -39,13 +39,12 @@
 }
 @code {
     private const int Shown = 200;
-    private readonly Dictionary<int, LiveResult> _results = [];
-    private readonly List<int> _order = [];
+    private readonly OrderedDictionary<int, LiveResult> _results = new();
     private LiveRunView? _view;
     private bool _survivors;
 
     /// <summary>The run.</summary>
-    [Parameter] public string Id { get; set; } = "";
+    [Parameter] public string Id { get; set; } = null!;
 
     /// <summary>The dashboard's settings.</summary>
     public DashboardInfo? Dashboard { get; set; }
@@ -66,7 +65,6 @@
         }
 
         _results.Clear();
-        _order.Clear();
         _view = details.View;
         Add(details.Results);
     }
@@ -98,21 +96,8 @@
     {
         foreach (LiveResult result in results)
         {
-            if (!_results.TryAdd(result.Id, result))
-            {
-                _results[result.Id] = result;
-                _order.Remove(result.Id);
-            }
-
-            _order.Add(result.Id);
-        }
-    }
-
-    private IEnumerable<LiveResult> Newest()
-    {
-        for (int i = _order.Count - 1; i >= 0; i--)
-        {
-            yield return _results[_order[i]];
+            _results.Remove(result.Id);
+            _results.Add(result.Id, result);
         }
     }
 

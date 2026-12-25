@@ -10,7 +10,7 @@
             <text> · modules: <a href="@Links.Report(_path.Project, _path.Version)" class="@(Module is null ? "on" : null)">all</a></text>
             @foreach (string m in data.Modules.Where(m => m.Length > 0))
             {
-                <text> <a href="@Links.Report(_path.Project, _path.Version, m)" class="@(m == Module ? "on" : null)">@m</a></text>
+                <text>&#32;<a href="@Links.Report(_path.Project, _path.Version, m)" class="@(m == Module ? "on" : null)">@m</a></text>
             }
         }
         · uploaded @Links.Time(data.UploadedAt) · <a href="@Links.Json(_path.Project, _path.Version, Module)" target="_blank">JSON</a>

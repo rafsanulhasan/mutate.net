@@ -35,11 +35,11 @@ else
 @code {
     private const int Width = 760, Height = 240, Left = 40, Right = 16, Top = 12, Bottom = 28;
     private static readonly string[] s_colors = ["#0969da", "#8250df", "#bf3989", "#1a7f37", "#9a6700", "#cf222e"];
-    private List<ScorePoint> _points = [];
-    private List<(string Module, string Color, List<ScorePoint> Line)> _series = [];
+    private List<ScorePoint> _points = null!;
+    private List<(string Module, string Color, List<ScorePoint> Line)> _series = null!;
     private long _first, _last;
 
-    [Parameter, EditorRequired] public IReadOnlyList<ScorePoint> History { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<ScorePoint> History { get; set; } = null!;
     [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
 
     protected override void OnParametersSet()

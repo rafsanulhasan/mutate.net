@@ -365,7 +365,8 @@ public sealed class ReadAccessTests
     [InlineData(HttpStatusCode.OK, null, false)]
     public async Task A_page_in_the_browser_goes_to_the_sign_in_page_when_asked_to(HttpStatusCode status, string? challenge, bool leaves)
     {
-        var answer = new HttpResponseMessage(status);
+        var content = new StringContent("");
+        var answer = new HttpResponseMessage(status) { Content = content };
         if (challenge is not null)
         {
             answer.Headers.WwwAuthenticate.Add(new(challenge));
@@ -381,6 +382,7 @@ public sealed class ReadAccessTests
         {
             Assert.Equal(("sign-in?return=%2Fbase%2Fprojects%2Fa%252Fb%3Fversion%3Dmain", true), await browser.Went.Task);
             Assert.False(response.IsCompleted);
+            await Should.ThrowAsync<ObjectDisposedException>(() => content.ReadAsStringAsync(Token)); // the answer is let go of
             await leaving.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response);
         }
