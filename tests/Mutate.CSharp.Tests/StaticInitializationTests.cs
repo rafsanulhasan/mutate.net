@@ -119,6 +119,7 @@ public sealed class StaticInitializationTests
     // Asked before, kept in a variable.
     [InlineData("bool has = s_cache.TryGetValue(a, out var v); if (!has || b > 3) { s_cache[a] = Load(); }", "b > 3", true)]
     [InlineData("var v = b > 3 ? null : s_cache.GetValueOrDefault(a); if (v == null) { v = Load(); s_cache[a] = v; }", "b > 3", true)]
+    [InlineData("if (!s_lists[a].Contains(b) || b > 3) { s_lists[a].Add(b); }", "b > 3", true)]
     // One call that does both.
     [InlineData("var v = s_concurrent.GetOrAdd(a + 5, k => Load());", "a + 5", true)]
     [InlineData("s_concurrent.GetOrAdd(a, k => Load());", "s_concurrent.GetOrAdd(a, k => Load());", true)]
@@ -156,6 +157,7 @@ public sealed class StaticInitializationTests
                 private static readonly ConditionalWeakTable<C, string> s_weak = new();
                 private static readonly HashSet<int> s_seen = new();
                 private static readonly State s_state = new();
+                private static readonly List<int>[] s_lists = [new(), new()];
                 private static string s_t;
                 private static int s_once;
                 private readonly Dictionary<int, string> m_cache = new();
@@ -218,7 +220,12 @@ public sealed class StaticInitializationTests
 
                 public static int Nested() => Inner.Limit();
 
-                private static class Inner { public static int Limit() => s_limit; }
+                private static class Inner
+                {
+                    private static readonly int s_own = Math.Max(3 + 4, 2);
+                    public static int Limit() => s_limit;
+                    public static int Own() => s_own;
+                }
 
                 public static int Other() => 4;
             }
@@ -233,6 +240,8 @@ public sealed class StaticInitializationTests
         Assert.Empty(Reached("Other").Intersect(mutants.Select(m => m.Id)));
         Assert.Subset(Reached("Limit"), mutants.Select(m => m.Id).ToHashSet());
         Assert.Subset(Reached("Qualified", 1), mutants.Select(m => m.Id).ToHashSet());
+
+        Assert.All(result.Mutants.Where(m => m.OriginalText == "3 + 4"), m => Assert.True(m.CoveredByReads));
 
         // The initializer runs with the mutant that is active then.
         using MutatedAssembly fresh = TestCompiler.Load(result);

@@ -79,4 +79,19 @@ public sealed class ReactiveMutantTests
             """,
             "rx.remove-filter: Observable.filter -> (fun _ xs -> xs)",
             "rx.*");
+
+    [Fact]
+    public void Methods_called_without_what_they_belong_to_and_a_shared_stream_from_elsewhere() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            open System
+            open System.Reactive.Linq
+            open System.Reactive.Subjects
+            open type System.Math
+            let most (a: int) = Max(a, 1)
+            let shared (a: IConnectableObservable<int>) = a.RefCount()
+            """,
+            "",
+            "rx.*");
 }

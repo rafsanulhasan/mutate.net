@@ -230,8 +230,7 @@ internal sealed partial class FSharpMutantFinder
         SynExpr.LongIdentSet { longDotId: var target } => target.LongIdent.ToArray() switch
         {
             [.., var cell, { idText: "Value" }] when SharedState(cell) is { } state => state,
-            [.., var last] => SharedState(last),
-            _ => null,
+            var names => SharedState(names[^1]),
         },
         SynExpr.App { funcExpr: SynExpr.App { isInfix: true } inner } when OperatorName(inner.funcExpr) == "op_ColonEquals" => Collection(inner.argExpr),
         SynExpr.App { isInfix: false } app when Method(app) is { } method && (s_adding.Contains(method.Name) || s_filling.Contains(method.Name)) => method.Collection,

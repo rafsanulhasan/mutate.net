@@ -73,6 +73,10 @@ public sealed class LazyStateTests
     [InlineData("match Map.tryFind a known with\n    | Some v when b > 3 -> v\n    | _ ->\n        known <- Map.add a (load ()) known\n        \"\"", "b > 3", true)]
     // Asked before, kept in a variable.
     [InlineData("let found, v = cache.TryGetValue a\n    if found && b > 3 then v\n    else\n        cache[a] <- load ()\n        cache[a]", "b > 3", true)]
+    [InlineData("let (found: bool), v = cache.TryGetValue a\n    if found && b > 3 then v\n    else\n        cache[a] <- load ()\n        cache[a]", "b > 3", true)]
+    // Set as a property, and a function in the condition.
+    [InlineData("if not (cache.ContainsKey a) || b > 3 then cache.Item(a) <- load ()\n    \"\"", "b > 3", true)]
+    [InlineData("if [ 1 ] |> List.exists (fun x -> b > 3 && cache.ContainsKey x) |> not then cache[a] <- load ()\n    \"\"", "b > 3", true)]
     // One call that does both.
     [InlineData("concurrent.GetOrAdd(a + 5, fun _ -> load ())", "a + 5", true)]
     [InlineData("concurrent.GetOrAdd(a, fun _ -> load ()) |> ignore\n    \"\"", "concurrent.GetOrAdd(a, fun _ -> load ()) |> ignore", true)]
@@ -89,6 +93,7 @@ public sealed class LazyStateTests
 
     [Theory]
     [InlineData("let cache = Dictionary<int, string>()\n    fun (n: int) ->\n        if not (cache.ContainsKey n) || n > 3 then cache[n] <- load n\n        cache[n]", true)]
+    [InlineData("let cache = Dictionary<int, string>()\n    (fun (n: int) ->\n        if not (cache.ContainsKey n) || n > 3 then cache[n] <- load n\n        cache[n])", true)]
     [InlineData("fun (n: int) ->\n        let cache = Dictionary<int, string>()\n        if not (cache.ContainsKey n) || n > 3 then cache[n] <- load n\n        cache[n]", false)]
     public void So_does_one_in_a_function_that_keeps_its_results(string body, bool fresh) =>
         Check($"module Sample\nopen System.Collections.Generic\nlet memoize (load: int -> string) =\n    {body}\n", "n > 3", fresh);

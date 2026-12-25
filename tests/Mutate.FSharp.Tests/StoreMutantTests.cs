@@ -143,4 +143,47 @@ public sealed class StoreMutantTests
             store.dispatch.twice: dispatcher.Dispatch("a") -> (dispatcher.Dispatch("a"); dispatcher.Dispatch("a"))
             """,
             "store.*");
+
+    [Fact]
+    public void Every_way_to_end_a_reducer() =>
+        FSharpCode.HasMutants(
+            Fluxor + """
+            type Reducers() =
+                [<ReducerMethod>]
+                static member Typed(state: State, action: int) = ({ state with Count = 1 } : State)
+                [<ReducerMethod>]
+                static member After(state: State, action: string) =
+                    printfn "%s" action
+                    { state with Count = 2 }
+                [<ReducerMethod>]
+                static member Caught(state: State, action: bool) =
+                    try { state with Count = 3 }
+                    with
+                    | :? System.ArgumentException -> { state with Count = 4 }
+                    | _ -> state
+                [<ReducerMethod>]
+                static member Closed(state: State, action: char) =
+                    try { state with Count = 5 }
+                    finally printfn "done"
+                [<ReducerMethod>]
+                static member Taken(state: State, (a: int, b: int)) = { state with Count = 6 }
+            """,
+            """
+            store.reducer.ignore-action: { state with Count = 1 } -> state
+            store.reducer.ignore-action: { state with Count = 2 } -> state
+            store.reducer.ignore-action: { state with Count = 3 } -> state
+            store.reducer.ignore-action: { state with Count = 4 } -> state
+            store.reducer.ignore-action: { state with Count = 5 } -> state
+            """,
+            "store.*");
+
+    [Fact]
+    public void A_function_written_as_a_lambda_has_no_parameters_of_its_own() =>
+        FSharpCode.HasMutants(
+            Elmish + """
+            module Program =
+                let init = fun () -> { Count = 0; Name = "" }, Cmd.ofMsg Clear
+            """,
+            "",
+            "store.*");
 }

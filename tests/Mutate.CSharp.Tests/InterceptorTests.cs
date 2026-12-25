@@ -72,6 +72,30 @@ public sealed class InterceptorTests
         Assert.Equal("Ann!!!", (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Maybe")!.Invoke(null, ["Ann"])!);
     }
 
+    [Theory]
+    [InlineData("", "[System.Runtime.CompilerServices.InterceptsLocation")]
+    [InlineData("using Services = System.Runtime.CompilerServices;", "[Services::InterceptsLocation")]
+    [InlineData("using Services = System.Runtime.CompilerServices;", "[Services::InterceptsLocationAttribute")]
+    public void An_error_elsewhere_has_nothing_to_do_with_the_interceptors(string directive, string attribute)
+    {
+        CSharpCompilation compilation = Compile("Shout");
+        SyntaxTree generated = compilation.SyntaxTrees[1];
+        string text = directive + generated.ToString()
+            .Replace("[global::System.Runtime.CompilerServices.InterceptsLocationAttribute", attribute, StringComparison.Ordinal);
+        Assert.Contains(attribute, text, StringComparison.Ordinal);
+        compilation = compilation.ReplaceSyntaxTree(generated, generated.WithChangedText(Microsoft.CodeAnalysis.Text.SourceText.From(text, System.Text.Encoding.UTF8)))
+            .AddSyntaxTrees(CSharpSyntaxTree.ParseText(
+                "public static class Other { public static bool Far(int a) => a is < 1 or > 9; }",
+                (CSharpParseOptions)generated.Options, "Other.cs", System.Text.Encoding.UTF8, TestContext.Current.CancellationToken));
+
+        CSharpMutationResult result = TestCompiler.Mutate(compilation, new CSharpMutationOptions());
+
+        Assert.Empty(result.UnresolvedErrors);
+        Assert.Equal(["CS8518"], result.Mutants.Where(m => m.Status == MutantStatus.CompileError).Select(m => m.StatusReason![..6]));
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+        Assert.Equal("Ann!!", (string)assembly.Assembly.GetType("Shop.Greeting")!.GetMethod("Of")!.Invoke(null, ["Ann", true])!);
+    }
+
     [Fact]
     public void A_mutant_whose_call_no_longer_fits_the_interceptor_is_a_compile_error()
     {

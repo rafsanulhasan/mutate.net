@@ -311,4 +311,29 @@ public sealed class ReactiveMutantListTests
         reactiveui.bind-to-one-way: d(this.Bind(model, () => 1, Zero), 2) => d(this.OneWayBind(model, () => 1, Zero), 2)
         """,
         libraries: [typeof(System.Reactive.Linq.Observable)]);
+
+    [Fact]
+    public void Operators_written_as_an_extension_block() => MutantList.Check(
+        """
+        using System;
+        using ReactiveUI.Primitives;
+        namespace ReactiveUI.Primitives
+        {
+            public static class LinqExtensions
+            {
+                extension<T>(IObservable<T> source)
+                {
+                    public IObservable<T> Where(Func<T, bool> chosen) => source;
+                    public IObservable<T> Take(int count) => source;
+                    public IObservable<T> Skip(int count) => source;
+                }
+            }
+        }
+        public class Streams(IObservable<int> a) { public IObservable<int> Few() => a.Where(x => x != 0).Take(3); }
+        """,
+        ["rx."],
+        [],
+        """
+        rx.take-to-skip: a.Where(x => x != 0).Take(3) => a.Where(x => x != 0).Skip(3)
+        """);
 }

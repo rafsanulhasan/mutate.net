@@ -335,6 +335,26 @@ public sealed class CallMutantTests
             "async.*", "bool.*");
 
     [Fact]
+    public void Without_types_a_constructor_call_keeps_its_arguments() =>
+        FSharpCode.HasMutantsWithoutTypes(
+            """
+            module M
+            let a () = new System.Text.StringBuilder("a", 16)
+            """,
+            "",
+            "ctor.*", "call.*", "argument.*");
+
+    [Fact]
+    public void An_item_compared_in_an_argument_is_not_a_named_argument() =>
+        FSharpCode.HasMutants(
+            """
+            module M
+            let a (xs: int[]) = System.Convert.ToString(xs.[0] = 1)
+            """,
+            "eq.eq-to-ne: xs.[0] = 1 -> xs.[0] <> 1 as (xs.[0]) <> (1)",
+            "eq.eq-to-ne");
+
+    [Fact]
     public void WhenAll_and_WhenAny_called_and_piped_into() =>
         FSharpCode.HasMutants(
             """
