@@ -12,6 +12,7 @@ mod lines;
 mod mutators;
 mod place;
 mod project;
+mod reactive;
 
 use std::collections::HashSet;
 use std::io::Write;

@@ -66,6 +66,11 @@ pub fn catalog() -> Vec<(&'static str, String)> {
         (GUARD_TO_TRUE, "match guard to true".to_string()),
         (GUARD_TO_FALSE, "match guard to false".to_string()),
     ]);
+    all.extend(
+        crate::reactive::CATALOG
+            .iter()
+            .map(|(id, text)| (*id, text.to_string())),
+    );
     all
 }
 
