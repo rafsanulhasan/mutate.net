@@ -3,6 +3,7 @@ using MutateNet.Core;
 using MutateNet.CSharp.Mutators.Blazor;
 using MutateNet.CSharp.Mutators.Playwright;
 using MutateNet.CSharp.Mutators.Property;
+using MutateNet.CSharp.Mutators.Reactive;
 using MutateNet.CSharp.Mutators.Strong;
 
 namespace MutateNet.CSharp.Mutators;
@@ -95,6 +96,11 @@ internal sealed class MutatorCatalog
         new PlaywrightApiMutator(),
         new ServerMutator(),
         new PageMutator(),
+
+        // Streams of System.Reactive, R3 and ReactiveUI, and ReactiveUI's view models.
+        new RxMutator(),
+        new ReactiveUIMutator(),
+        new ReactiveUIBindingMutator(),
     ]);
 
     public IReadOnlyList<IMutator> Mutators { get; }

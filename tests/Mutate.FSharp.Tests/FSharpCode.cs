@@ -18,7 +18,7 @@ internal static class FSharpCode
     [
         "--noframework", "--targetprofile:netcore", "--target:library", "--langversion:latest",
         .. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
-            .Where(path => Path.GetFileName(path) is "FSharp.Core.dll" || Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal))
+            .Where(path => Path.GetFileName(path) is "FSharp.Core.dll" or "FSharp.Control.Reactive.dll" || Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal))
             .Select(path => "-r:" + path),
     ];
 

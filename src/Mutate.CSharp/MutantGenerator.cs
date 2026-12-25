@@ -259,8 +259,11 @@ internal static partial class MutantGenerator
                     return new(statement, siteReplacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false);
                 }
 
-                // void Post() => Interlocked.Increment(ref _posted); is how such code is written, so these go there too.
-                if (candidate.MutatorId.StartsWith("property.parallel.", StringComparison.Ordinal) && PlacementGuards.CanDiscardValue(expression, model, cancellationToken))
+                // void Post() => Interlocked.Increment(ref _posted); and set => this.RaiseAndSetIfChanged(ref _name, value); are
+                // how such code is written, so these go there too. A call that has no value itself has no place there.
+                if ((candidate.MutatorId.StartsWith("property.parallel.", StringComparison.Ordinal)
+                        || (candidate.MutatorId.Split('.')[0] is "rx" or "reactiveui" && model.GetTypeInfo(expression, cancellationToken).Type?.SpecialType != SpecialType.System_Void))
+                    && PlacementGuards.CanDiscardValue(expression, model, cancellationToken))
                 {
                     return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.Discard);
                 }

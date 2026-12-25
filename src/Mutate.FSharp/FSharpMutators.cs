@@ -122,13 +122,14 @@ internal static class FSharpMutators
         foreach (var swap in FSharpSwaps.Functions.Values.SelectMany(s => s).Select(s => (s.Id, s.Description))
             .Concat(FSharpSwaps.Methods.Values.SelectMany(s => s).Select(s => (s.Id, Description: (string?)$"{s.From}() → {s.To}()"))).DistinctBy(s => s.Id))
         {
-            if (all.All(d => d.Id != swap.Id))
+            if (!swap.Id.StartsWith("rx.", StringComparison.Ordinal) && all.All(d => d.Id != swap.Id))
             {
                 Add(swap.Id, swap.Description!);
             }
         }
 
         all.AddRange(RegexPatternMutations.Descriptors);
+        all.AddRange(ReactiveOperators.Descriptors);
 
         Add("constant.increment", "n → n + 1", MutatorProfile.All);
         Add("constant.negate", "n → -n", MutatorProfile.All);

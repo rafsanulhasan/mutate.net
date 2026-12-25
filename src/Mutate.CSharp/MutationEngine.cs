@@ -89,7 +89,8 @@ internal sealed record RollbackState(
     Dictionary<SyntaxNode, FieldMutants>[] Reads,
     HashSet<int> CoveredByReads,
     int MaxRounds,
-    int FirstMutantId = 1);
+    int FirstMutantId = 1,
+    Interceptors? Interceptors = null);
 
 /// <summary>
 /// Turns a compilation into one mutated compilation: generate mutants per tree in parallel, give them ids
@@ -127,6 +128,7 @@ public static class MutationEngine
         ArgumentNullException.ThrowIfNull(options);
         timings ??= new PhaseTimings();
 
+        Interceptors? interceptors = Interceptors.Track(ref compilation, cancellationToken);
         var fileFilter = new FileFilter(options.ProjectDirectory, options.Filter);
         SyntaxTree[] allTrees = [.. compilation.SyntaxTrees];
 
@@ -249,6 +251,7 @@ public static class MutationEngine
             .AddSyntaxTrees(newTrees)
             .AddSyntaxTrees(RuntimeTrees(parseOptions, options.FirstMutantId - 1 + mutants.Count, mutants.Any(m => m.MutatorId.StartsWith("property.", StringComparison.Ordinal))))
             .WithOptions(RelaxDiagnostics(compilation.Options).WithAllowUnsafe(true));
+        mutated = interceptors?.Apply(mutated, cancellationToken) ?? mutated;
 
         return new CSharpMutationResult
         {
@@ -257,7 +260,7 @@ public static class MutationEngine
             EquivalentMutants = equivalentMutants,
             UnresolvedErrors = [],
             RollbackRounds = 0,
-            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, reads, coveredByReads, options.MaxRollbackRounds, options.FirstMutantId),
+            State = new RollbackState(allTrees, targets, placed, placedTrees, excluded, reads, coveredByReads, options.MaxRollbackRounds, options.FirstMutantId, interceptors),
             Il = new IlState(options.IlMutation, fileFilter, options.Filter, options.GeneratorOutput, mutants, timings, [.. targets.Select(i => allTrees[i].FilePath)], options.FirstMutantId),
         };
     }
@@ -333,7 +336,9 @@ public static class MutationEngine
 
                 int[] culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
                     ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken), ids => Failing(result, treeIndex, ids, cancellationToken))
-                    : [];
+                    : state.Interceptors?.CallOf(diagnostic, result.Compilation, cancellationToken) is { } intercepted
+                        ? MutantsAround(intercepted.Call)
+                        : [];
                 if (culprits.Length == 0)
                 {
                     unresolved.Add(diagnostic);
@@ -376,7 +381,7 @@ public static class MutationEngine
             state.PlacedTrees[i] = newTree;
         }
 
-        result.Compilation = compilation;
+        result.Compilation = state.Interceptors?.Apply(compilation, cancellationToken) ?? compilation;
     }
 
     /// <summary>
@@ -566,10 +571,9 @@ public static class MutationEngine
 
         // A read of an unassigned variable or a return without one is reported where the flow ends, often inside
         // an unrelated mutant. Any other error in a mutant is its own.
-        if (!s_flowDiagnostics.Contains(diagnostic.Id)
-            && node.AncestorsAndSelf().SelectMany(n => n.GetAnnotations(MutantPlacer.BranchAnnotationKind)).FirstOrDefault() is { } branch)
+        if (!s_flowDiagnostics.Contains(diagnostic.Id) && MutantsAround(node) is { Length: > 0 } mutants)
         {
-            return [.. MutantPlacer.ParseIds(branch.Data!)];
+            return mutants;
         }
 
         if (node.AncestorsAndSelf().FirstOrDefault(IsMember) is not { } member)
@@ -584,6 +588,12 @@ public static class MutationEngine
         int[] failing = isolate(all);
         return failing.Length > 0 ? failing : all;
     }
+
+    /// <summary>The mutants whose code holds <paramref name="node"/>, the innermost ones; none for the project's own code.</summary>
+    private static int[] MutantsAround(SyntaxNode node) =>
+        node.AncestorsAndSelf().SelectMany(n => n.GetAnnotations(MutantPlacer.BranchAnnotationKind)).FirstOrDefault() is { } branch
+            ? [.. MutantPlacer.ParseIds(branch.Data!)]
+            : [];
 
     /// <summary>
     /// The mutants among <paramref name="ids"/> that make their member fail to compile. They are placed one after another, and

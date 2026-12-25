@@ -11,6 +11,8 @@
   <Project Path="PropertyBased/Ledger/Ledger.csproj" />
   <Project Path="PropertyBased/Ledger.CsCheck.Tests/Ledger.CsCheck.Tests.csproj" />
   <Project Path="PropertyBased/Ledger.FsCheck.Tests/Ledger.FsCheck.Tests.csproj" />
+  <Project Path="Reactive/Thermostat/Thermostat.csproj" />
+  <Project Path="Reactive/Thermostat.Tests/Thermostat.Tests.csproj" />
   <Project Path="Stateful/Stateful.csproj" />
   <Project Path="Stateful.Tests/Stateful.Tests.csproj" />
   <Project Path="TUnit/Orders/Orders.csproj" />

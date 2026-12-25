@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    A view model on ReactiveUI 28, which has its own operators and writes its bindings with a source generator.
+    ReactiveSampleTests also builds it with ReactiveUIVersion=23.2.28, the last one on System.Reactive.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ReactiveUIVersion Condition="'$(ReactiveUIVersion)' == ''">28.1.0</ReactiveUIVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ReactiveUI" Version="$(ReactiveUIVersion)" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(ReactiveUIVersion)', '24.0'))">
+    <Using Include="ReactiveUI.Binding" />
+    <Using Include="ReactiveUI.Primitives" />
+  </ItemGroup>
+  <ItemGroup Condition="$([MSBuild]::VersionLessThan('$(ReactiveUIVersion)', '24.0'))">
+    <Using Include="System.Reactive.Linq" />
+  </ItemGroup>
+</Project>

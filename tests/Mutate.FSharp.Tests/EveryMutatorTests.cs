@@ -52,6 +52,9 @@ public sealed class EveryMutatorTests : IDisposable
             ("async.configure-await-capture", "Task.Delay(1).ConfigureAwait(false)", "threadAfterFreeAwait: same thread"),
             ("async.configure-await-release", "Task.Delay(1).ConfigureAwait(true)", "threadAfterAwait: another thread"),
             ("with.remove", "{ customer with Age = customer.Age + 1 }", "older: 3"),
+            ("rx.leak-subscription", "a.Subscribe((fun x -> seen.Add(string x)), (fun (e: exn) -> seen.Add e.Message), (fun () -> seen.Add \"end\")).DisposeWith(all)", "listen: 1,2"),
+            ("rx.error-to-completed", "subject.OnError(exn \"broken\")", "fail: end"),
+            ("rx.remove-distinct", "FSharp.Control.Reactive.Observable.distinctUntilChanged", "piped: 2,2,3,0"),
         ];
         await Parallel.ForEachAsync(cases, cancellationToken, async (c, token) =>
         {

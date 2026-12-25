@@ -13,19 +13,20 @@ internal static class TestCompiler
     private static readonly Lazy<MetadataReference[]> s_references = new(() =>
         [.. ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
             .Split(Path.PathSeparator)
-            .Where(p => Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll" or "Microsoft.CSharp.dll")
+            .Where(p => (Path.GetFileName(p).StartsWith("System.", StringComparison.Ordinal) && Path.GetFileName(p) != "System.Reactive.dll") || Path.GetFileName(p) is "netstandard.dll" or "mscorlib.dll" or "Microsoft.CSharp.dll")
             .Select(p => MetadataReference.CreateFromFile(p))]);
 
-    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs", string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug, LanguageVersion language = LanguageVersion.Preview, OutputKind output = OutputKind.DynamicallyLinkedLibrary) =>
-        Compile([(source, path)], preprocessorSymbols, allowUnsafe, optimization, language, output);
+    /// <summary>Compiles a source. <paramref name="libraries"/> holds a type of each package the source uses.</summary>
+    public static CSharpCompilation Compile(string source, string path = "src/Sample.cs", string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug, LanguageVersion language = LanguageVersion.Preview, OutputKind output = OutputKind.DynamicallyLinkedLibrary, Type[]? libraries = null) =>
+        Compile([(source, path)], preprocessorSymbols, allowUnsafe, optimization, language, output, libraries);
 
-    public static CSharpCompilation Compile(IEnumerable<(string Source, string Path)> files, string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug, LanguageVersion language = LanguageVersion.Preview, OutputKind output = OutputKind.DynamicallyLinkedLibrary)
+    public static CSharpCompilation Compile(IEnumerable<(string Source, string Path)> files, string[]? preprocessorSymbols = null, bool allowUnsafe = false, OptimizationLevel optimization = OptimizationLevel.Debug, LanguageVersion language = LanguageVersion.Preview, OutputKind output = OutputKind.DynamicallyLinkedLibrary, Type[]? libraries = null)
     {
         var parseOptions = new CSharpParseOptions(language, preprocessorSymbols: preprocessorSymbols);
         var compilation = CSharpCompilation.Create(
             "Sample" + Guid.NewGuid().ToString("N"),
             [.. files.Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path, System.Text.Encoding.UTF8))],
-            s_references.Value,
+            [.. s_references.Value, .. (libraries ?? []).Select(type => MetadataReference.CreateFromFile(type.Assembly.Location))],
             new CSharpCompilationOptions(output, nullableContextOptions: language < LanguageVersion.CSharp8 ? NullableContextOptions.Disable : NullableContextOptions.Enable, optimizationLevel: optimization, allowUnsafe: allowUnsafe));
         var errors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToList();
         Assert.True(errors.Count == 0, "The test source does not compile: " + string.Join(Environment.NewLine, errors));

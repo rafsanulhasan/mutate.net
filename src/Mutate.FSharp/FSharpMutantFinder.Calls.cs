@@ -203,6 +203,7 @@ internal sealed partial class FSharpMutantFinder
         IReadOnlyList<SynExpr> arguments = Arguments(app.argExpr);
         RegexPattern(use, arguments, once);
         MethodSwaps(app, called, use, arguments, once);
+        Reactive(app, called, use, arguments, once);
         StringMethods(app, called, use, arguments, once);
         DateMethods(app, called, use, arguments, once);
         RemovedArguments(app, use, app.argExpr, arguments, once);

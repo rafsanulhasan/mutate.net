@@ -9,6 +9,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="FsCheck" />
+    <!-- What the test sources of the rx.* mutators are compiled against. -->
+    <PackageReference Include="FSharp.Control.Reactive" />
+    <PackageReference Include="System.Reactive" />
     <PackageReference Include="xunit.v3.mtp-v2" />
     <Using Include="Xunit" />
   </ItemGroup>
