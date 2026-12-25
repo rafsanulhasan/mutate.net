@@ -115,7 +115,7 @@ public static class LlvmCoverage
         return document.RootElement.GetProperty("data")[0].GetProperty("files").EnumerateArray()
             .SelectMany(file => fileOf(file.GetProperty("filename").GetString()!) is { } name
                 ? Branches(name, file, null).Concat(file.GetProperty("expansions").EnumerateArray().SelectMany(e => Branches(name, e, e.GetProperty("source_region"))))
-                : [])
+                : Enumerable.Empty<((string File, int Line) Line, string Place)>())
             .GroupBy(b => b.Line, b => b.Place)
             .ToDictionary(places => places.Key, places => Math.DivRem(places.Count(), places.Distinct(StringComparer.Ordinal).Count()) is (var copies, 0) ? copies : 1);
 
@@ -125,6 +125,6 @@ public static class LlvmCoverage
                 ? branches.EnumerateArray().Select(branch => (
                     (name, (use ?? branch)[0].GetInt32()),
                     string.Join(',', branch.EnumerateArray().Take(4).Concat(use?.EnumerateArray().Take(2) ?? []).Select(n => n.GetRawText()))))
-                : [];
+                : Enumerable.Empty<((string File, int Line) Line, string Place)>();
     }
 }

@@ -128,7 +128,7 @@ public sealed class LlvmCoverageTests
     [Fact]
     public void Each_file_has_its_own_functions_and_branches()
     {
-        const string Two = "SF:/work/a.c\nFN:3,main\nFN:5,main\nFNDA:0,main\nDA:3,1\nBRDA:3,0,0,1\nBRDA:3,0,1,1\nend_of_record\nSF:/work/b.c\nFN:7,g\nFNDA:4,main\nFNDA:4,g\nDA:7,1\nBRDA:7,0,0,0\nend_of_record\n";
+        const string Two = "SF:/work/a.c\nFN:3,main\nFN:5,main\nFNDA:0,main\nDA:3,1\nDA:4,1\nBRDA:3,0,0,1\nBRDA:3,0,1,1\nBRDA:4,0,0,1\nend_of_record\nSF:/work/b.c\nFN:7,g\nFNDA:4,main\nFNDA:4,g\nDA:7,1\nBRDA:7,0,0,0\nend_of_record\n";
         var coverage = new CodeCoverage();
 
         LlvmCoverage.Read(new LlvmCoverage.Export(Two, null), path => path[6..], (file, line) => (file, line) == ("a.c", 3), coverage);

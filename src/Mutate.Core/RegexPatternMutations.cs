@@ -229,12 +229,7 @@ internal static partial class RegexPatternMutations
             }
 
             ParseSequence(topLevel: false);
-            if (_position >= pattern.Length)
-            {
-                throw new NotSupportedException();
-            }
-
-            _position++; // )
+            _position++; // ), which every pattern has that .NET takes
             return true;
         }
 

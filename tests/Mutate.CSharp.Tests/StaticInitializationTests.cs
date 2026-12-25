@@ -277,6 +277,8 @@ public sealed class StaticInitializationTests
     // A read of these cannot go through a call.
     [InlineData("dynamic s_f = 1 + 2;", false)]
     [InlineData("int* s_f = (int*)(1 + 2);", false)]
+    [InlineData("int* s_f = s_p + (1 + 2);", false)]
+    [InlineData("delegate*<void> s_f = Math.Abs(1 + 2) > 2 ? s_v : null;", false)]
     [InlineData("delegate*<void> s_f = (delegate*<void>)(1 + 2);", false)]
     public void An_initializer_that_only_makes_a_value_is_covered_by_the_reads_of_its_field(string field, bool covered) =>
         CoveredByReads(field, "").ShouldBe(covered);
@@ -299,6 +301,8 @@ public sealed class StaticInitializationTests
             public static unsafe class C
             {
                 private static int s_n;
+                private static int* s_p;
+                private static delegate*<void> s_v;
                 private static readonly {{field}}
                 private static int Property => 1;
                 private static int Count() => 1;
@@ -307,7 +311,7 @@ public sealed class StaticInitializationTests
             }
             """, allowUnsafe: true), new CSharpMutationOptions());
         result.UnresolvedErrors.ShouldBeEmpty();
-        // A field that can't be read through a call is known before the compiler says so.
+        // Reads that do not compile, as those of pointers, are not recorded; no mutant is lost to them.
         result.RollbackRounds.ShouldBe(0);
         return result.Mutants.Where(m => m.OriginalText == "1 + 2").Select(m => m.CoveredByReads).Distinct().ShouldHaveSingleItem();
     }

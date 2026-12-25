@@ -90,7 +90,7 @@ internal static class StaticFieldReads
         && read.Parent is not (RefExpressionSyntax or ArgumentSyntax { RefKindKeyword.RawKind: not 0 })
         && !read.Parent.IsKind(SyntaxKind.AddressOfExpression)
         && read.Ancestors().OfType<StatementSyntax>().FirstOrDefault() is not FixedStatementSyntax
-        && model.GetTypeInfo(read, cancellationToken).Type is { IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Dynamic) };
+        && model.GetTypeInfo(read, cancellationToken).Type is { IsRefLikeType: false, TypeKind: not TypeKind.Dynamic };
 
     /// <summary>True when running the initializer changes nothing else: all it calls is in the <c>System</c> namespaces. A lambda runs later, for the tests that read the field.</summary>
     private static bool OnlyMakesAValue(ExpressionSyntax initializer, SemanticModel model, CancellationToken cancellationToken)

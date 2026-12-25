@@ -92,15 +92,12 @@ internal static partial class MutantGenerator
                 for (int i = 0; i < buffer.Count; i++)
                 {
                     MutationCandidate candidate = buffer[i];
-                    if (!isMutatorEnabled(candidate.MutatorId))
+                    TextSpan? razorSpan = null;
+                    // Code without a place in the Razor file is generated plumbing.
+                    if (!isMutatorEnabled(candidate.MutatorId)
+                        || (razor is not null && (razorSpan = markup.Count > 0 ? markup[i].Span : razor.Map(candidate.Original)) is null))
                     {
                         continue;
-                    }
-
-                    TextSpan? razorSpan = null;
-                    if (razor is not null && (razorSpan = markup.Count > 0 ? markup[i].Span : razor.Map(candidate.Original)) is null)
-                    {
-                        continue; // generated plumbing
                     }
 
                     // Most mutators replace the node they were called for; a few (conditions, bodies) replace a part of it.

@@ -159,7 +159,7 @@ public sealed class TargetFrameworkTests : IDisposable
         (IReadOnlyList<string> frameworks, string assembly) = await TargetFrameworks.ReadAsync(dotnet.FilePath, Write("Shop.csproj", "<Project />"), new Dictionary<string, string>(), Token);
 
         Assert.Multiple(
-            () => string.Join(';', frameworks).ShouldBe(expected),
+            () => frameworks.ShouldBe(expected.Length == 0 ? [] : [expected]),
             () => assembly.ShouldBe("Shop"));
     }
 
@@ -242,13 +242,17 @@ public sealed class TargetFrameworkTests : IDisposable
     [InlineData(".NETStandard,Version=v2.0", null, "netstandard2.0")]
     [InlineData(".NETCoreApp,Version=v11.0", "Android36.0", "net11.0-android36.0")]
     [InlineData(".NETCoreApp,Version=v11.0", "", "net11.0")]
+    [InlineData(".NETCoreApp,Version=v11.0", "Android36.x", "net11.0")]
     [InlineData("Silverlight,Version=v5.0", null, null)]
     [InlineData("Silverlight,Version=v5.0", "Android36.0", null)]
     [InlineData(null, "Android36.0", null)]
     public void The_attributes_of_an_assembly_are_read(string? framework, string? platform, string? expected)
     {
         var assembly = new System.Reflection.Emit.PersistedAssemblyBuilder(new System.Reflection.AssemblyName("Shop"), typeof(object).Assembly);
-        assembly.DefineDynamicModule("Shop").DefineType("T").CreateType();
+        System.Reflection.Emit.TypeBuilder own = assembly.DefineDynamicModule("Shop").DefineType("OwnAttribute", System.Reflection.TypeAttributes.Public, typeof(Attribute));
+        System.Reflection.Emit.ConstructorBuilder made = own.DefineDefaultConstructor(System.Reflection.MethodAttributes.Public);
+        own.CreateType();
+        assembly.SetCustomAttribute(new System.Reflection.Emit.CustomAttributeBuilder(made, []));
         void Set(Type attribute, string value) =>
             assembly.SetCustomAttribute(new System.Reflection.Emit.CustomAttributeBuilder(attribute.GetConstructor([typeof(string)])!, [value]));
         Set(typeof(System.Reflection.AssemblyTitleAttribute), "Other"); // not one of the two

@@ -196,7 +196,8 @@ public sealed class CodeCoverageTests
         string html = ReportFormats.Html(report, (_, _) => null);
         Assert.Multiple(
             () => html.ShouldContain("1 of 2 covered", Case.Sensitive),
-            () => html.ShouldContain("not measured", Case.Sensitive),
+            // Branches and methods.
+            () => html.Split("<div class=\"tile").Count(t => t.Contains("not measured", StringComparison.Ordinal)).ShouldBe(2),
             () => html.ShouldContain("they check. Half of it.</p>", Case.Sensitive));
         string pdf = PdfTests.Pdf(report);
         Assert.Multiple(
