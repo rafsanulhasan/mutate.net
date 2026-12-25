@@ -268,8 +268,10 @@ public sealed class CodeCoverageRunTests : IDisposable
     public async Task Stopping_it_waits_until_the_tests_have_ended()
     {
         bool ended = false;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _cli.Coverage = async (_, token) =>
         {
+            started.SetResult();
             try
             {
                 await Task.Delay(Timeout.Infinite, token);
@@ -283,6 +285,7 @@ public sealed class CodeCoverageRunTests : IDisposable
             throw new InvalidOperationException("It was to be stopped.");
         };
         CodeCoverageRun? run = await StartAsync(1, ("A.dll", ["Shop.csproj"]));
+        await started.Task.WaitAsync(Token);
 
         await Should.NotThrowAsync(() => run!.DisposeAsync().AsTask());
 

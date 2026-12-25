@@ -1,5 +1,7 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http.Connections;
@@ -41,6 +43,17 @@ public sealed class ReadAccessTests
         SendAsync(dashboard, HttpMethod.Post, "/sign-in", content: new FormUrlEncodedContent([new("key", key), new("return", returnTo)]), site: site);
 
     private static string Cookie(HttpResponseMessage response) => Assert.Single(response.Headers.GetValues("Set-Cookie"));
+
+    [Theory]
+    [InlineData(ReadAccess.ReadPolicy)]
+    [InlineData(ReadAccess.HubPolicy)]
+    public async Task What_is_neither_a_request_nor_a_call_of_a_hub_may_not_read(string policy)
+    {
+        await using TestDashboard dashboard = await StartAsync();
+        IAuthorizationService authorization = dashboard.App.Services.GetRequiredService<IAuthorizationService>();
+
+        (await authorization.AuthorizeAsync(new ClaimsPrincipal(), "something else", policy)).Succeeded.ShouldBeFalse();
+    }
 
     [Theory]
     [InlineData("/")]

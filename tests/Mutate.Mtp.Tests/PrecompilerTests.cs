@@ -234,6 +234,14 @@ public sealed class PrecompilerTests : IDisposable
     }
 
     [Fact]
+    public void The_users_own_cache_is_left_alone_when_there_is_nothing_to_compile()
+    {
+        File.Delete(Path.ChangeExtension(Application, ".runtimeconfig.json"));
+
+        new Precompiler().Compile(Application).ShouldBe(0);
+    }
+
+    [Fact]
     public void Nothing_is_compiled_without_dotnet_or_a_runtime_configuration()
     {
         Install(Packages);
