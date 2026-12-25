@@ -39,6 +39,9 @@ The same goes for a static cache that is filled entry by entry: `TryGetValue`, `
 that only runs when an entry is already there runs every test in a fresh process. Not found: a cache in an instance field, also when the object itself
 is shared (a singleton), and one that is checked in one method and filled in another.
 
+**Tasks left running** (C# and F#): `Task.WhenAll` → `Task.WhenAny` can leave tasks running after the test, so it gets a fresh process too, to keep
+them away from the mutants after it. It is not marked static either.
+
 A mutant reached both at load time and by tests (a "hybrid": a function called at the top level and by a test) is
 not static, but still runs every test in a fresh process, since its load-time effect only shows there.
 

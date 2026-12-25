@@ -21,6 +21,8 @@ internal sealed partial class FSharpMutantFinder
 
     private static readonly HashSet<string> s_taskTypes = new(StringComparer.Ordinal) { "System.Threading.Tasks.Task", "System.Threading.Tasks.ValueTask" };
 
+    private const string ParallelRuntime = "global.MutateNet.Runtime.MutantParallel.";
+
     private static readonly Dictionary<string, (string To, string Id)[]> s_comparisons = new(StringComparer.Ordinal)
     {
         ["Ordinal"] = [("OrdinalIgnoreCase", "comparison.ignore-case")],
@@ -46,6 +48,12 @@ internal sealed partial class FSharpMutantFinder
     {
         if (app.funcExpr is SynExpr.App { isInfix: true } inner && OperatorName(inner.funcExpr) is { } name)
         {
+            if (name == "op_PipeRight" && LastIdent(app.argExpr) is { } piped)
+            {
+                // tasks |> Task.WhenAll
+                When(app, app.argExpr, piped, once);
+            }
+
             if (!_skipped.Contains(app))
             {
                 BinaryOperator(app, name, inner.argExpr, app.argExpr, inner.funcExpr.Range, once);
@@ -206,6 +214,75 @@ internal sealed partial class FSharpMutantFinder
         StringMethods(app, called, use, arguments, once);
         DateMethods(app, called, use, arguments, once);
         RemovedArguments(app, use, app.argExpr, arguments, once);
+        When(app, app.funcExpr, called, once);
+        ParallelLoop(app, use, arguments, once);
+    }
+
+    /// <summary>
+    /// <c>Task.WhenAll</c> ↔ <c>Task.WhenAny</c>, called or piped into, through runtime helpers with the type of the original:
+    /// see the C# module's ParallelTaskMutator.
+    /// </summary>
+    private void When(SynExpr.App call, SynExpr function, Ident called, bool once)
+    {
+        if (called.idText is not ("WhenAll" or "WhenAny") || !IsOneLine(function.Range)
+            || _symbols.Function(called.idRange) is not { FullName: "System.Threading.Tasks.Task.WhenAll" or "System.Threading.Tasks.Task.WhenAny" })
+        {
+            return;
+        }
+
+        (string id, string helper, string other) = called.idText == "WhenAll"
+            ? (LeftoverTasks.WhenAllToWhenAny, "WhenFirst", "WhenAny")
+            : ("async.whenany-to-whenall", "WhenLast", "WhenAll");
+        Add(call.Range, id, Edited(call.Range, function.Range, ParallelRuntime + helper), Edited(call.Range, called.idRange, other), once);
+    }
+
+    /// <summary><c>Parallel.ForEach</c> and <c>Parallel.ForEachAsync</c>: only the first item, one item at a time, failures lost.</summary>
+    private void ParallelLoop(SynExpr.App app, FSharpFunctionUse use, IReadOnlyList<SynExpr> arguments, bool once)
+    {
+        if (use.FullName is not ("System.Threading.Tasks.Parallel.ForEach" or "System.Threading.Tasks.Parallel.ForEachAsync")
+            || arguments.Count < 2 || arguments.Any(a => NamedArgument(a) is not null))
+        {
+            return;
+        }
+
+        Range source = arguments[0].Range, second = arguments[1].Range;
+        // A Partitioner has no first item to take.
+        string? first = FSharpTypes.Name(FSharpTypes.Strip(use.Parameters[0].Type)) switch
+        {
+            "System.Collections.Generic.IEnumerable" => "FirstItem",
+            "System.Collections.Generic.IAsyncEnumerable" => "FirstItemAsync",
+            _ => null,
+        };
+        if (first is not null && IsOneLine(source))
+        {
+            Add(app.Range, "parallel.first-item-only", Edited(app.Range, source, $"{ParallelRuntime}{first}({Text(source)})"),
+                Edited(app.Range, source, $"Seq.truncate 1 ({Text(source)})"), once);
+        }
+
+        const string Shown = "ParallelOptions(MaxDegreeOfParallelism = 1)";
+        string? helper = FSharpTypes.Name(FSharpTypes.Strip(use.Parameters[1].Type)) switch
+        {
+            "System.Threading.Tasks.ParallelOptions" => "OneAtATime",
+            "System.Threading.CancellationToken" => "OneAtATimeUntil",
+            _ => null,
+        };
+        if (helper is null)
+        {
+            string body = Text(second);
+            Add(app.Range, "parallel.one-at-a-time", Edited(app.Range, second, $"{ParallelRuntime}OneAtATimeUntil(System.Threading.CancellationToken.None), {body}"),
+                Edited(app.Range, second, $"{Shown}, {body}"), once);
+        }
+        else if (IsOneLine(second))
+        {
+            Add(app.Range, "parallel.one-at-a-time", Edited(app.Range, second, $"{ParallelRuntime}{helper}({Text(second)})"), Edited(app.Range, second, Shown), once);
+        }
+
+        if (use.FullName.EndsWith("Async", StringComparison.Ordinal))
+        {
+            // Piped, so that the lines of the loop stay where they are.
+            string loop = Text(app.Range);
+            Add(app.Range, "parallel.ignore-failures", $"{loop} |> {ParallelRuntime}IgnoreFailures", $"{loop} (* exceptions ignored *)", once);
+        }
     }
 
     private void MethodSwaps(SynExpr.App app, Ident called, FSharpFunctionUse use, IReadOnlyList<SynExpr> arguments, bool once)

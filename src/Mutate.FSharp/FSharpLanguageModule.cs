@@ -294,7 +294,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             OriginalText = original,
             ReplacementText = candidate.Replacement,
             RunsOncePerProcess = candidate.RunsOncePerProcess,
-            NeedsFreshHost = candidate.NeedsFreshHost,
+            NeedsFreshHost = candidate.NeedsFreshHost || LeftoverTasks.Leaves(candidate.MutatorId),
             Status = MutantStatus.Pending,
         };
     }
