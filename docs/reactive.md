@@ -106,6 +106,7 @@ On December 25, 2026:
 | Jint | .NET | 4.18.2 | same |
 | Duktape | embedded | 2.7 | same, as ES5 |
 | MuJS | embedded | 1.3.3 | same, as ES5 |
+| engine262 | the language standard, written as a program | December 2026 | same, but one run takes minutes |
 | NiL.JS | .NET | 2.6.1725 | **differs**: RxJS's `timeout` fails with a `TypeError`, in code without mutants too. It cannot read the ES2020 script |
 
 "As ES5" means that TypeScript translated the script first, for an engine without classes or arrow functions.
