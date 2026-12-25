@@ -258,7 +258,11 @@ public sealed class RunOptionsTests : IDisposable
     [InlineData("gen", "Generated")]
     [InlineData("all", "All")]
     [InlineData("some", null)]
-    public void Il_modes_have_names(string value, string? mode) => Assert.Equal(mode, CliApp.ParseIlMode(value)?.ToString());
+    public void Il_and_bytecode_modes_have_names(string value, string? mode)
+    {
+        Assert.Equal(mode, CliApp.ParseIlMode(value)?.ToString());
+        Assert.Equal(mode, CliApp.ParseBytecodeMode(value)?.ToString());
+    }
 
     [Theory]
     [InlineData(1, 1, 1, 2)]

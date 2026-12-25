@@ -33,6 +33,7 @@ internal sealed class CommandLine
         ["--mutator-profile"] = "--mutator-profile",
         ["--mutation-level"] = "--mutation-level",
         ["--il"] = "--il",
+        ["--bytecode"] = "--bytecode",
         ["--property"] = "--property",
         ["--config"] = "--config", ["-c"] = "--config", ["--config-file"] = "--config", ["-f"] = "--config",
         ["--test-project"] = "--test-project", ["-t"] = "--test-project",

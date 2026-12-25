@@ -45,6 +45,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--llvm "<build command>"` (`"llvm"`) runs a C, C++ or Rust project's own build once and mutates the LLVM IR that clang or rustc makes, so
   it reaches C++ templates and headers as the program uses them (26 `llvm.*` mutators). `--llvm-program <glob>` (`"llvmProgram"`) names the programs with the
   tests. Linux and macOS. In the standalone installers it is the part `llvm`. Experimental. See [docs/llvm.md](docs/llvm.md).
+- `--bytecode off|generated|all` (`"bytecodeMutation"`) for Java projects: `generated` also mutates, in the compiled classes, what the source mutants
+  do not reach: the code of Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. `all` mutates every class there instead of in
+  source. 28 `bytecode.*` mutators, off by default. Experimental. See [docs/java.md](docs/java.md#mutating-the-compiled-classes).
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its

@@ -21,7 +21,7 @@ public sealed class CommandLineTests
         foreach (string option in (string[])
         [
             "--project", "--solution", "--project-filter", "--output", "--mutate", "--exclude-mutator", "--include-mutator",
-            "--disable-equivalent-filter", "--mutator-profile", "--mutation-level", "--il", "--property", "--config", "--test-project",
+            "--disable-equivalent-filter", "--mutator-profile", "--mutation-level", "--il", "--bytecode", "--property", "--config", "--test-project",
             "--concurrency", "--timeout-factor", "--timeout-ms", "--loop-detection", "--hit-limit-factor", "--max-mutants",
             "--confirm-runs", "--time-budget", "--test-stages", "--since", "--property-seed", "--test-filter", "--architecture-tests",
             "--incremental-file", "--reporter", "--language", "--test-runner", "--test-runner-config", "--test-command", "--test-files",

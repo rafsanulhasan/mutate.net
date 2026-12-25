@@ -210,6 +210,10 @@ public static class CliApp
               --il <mode>               C#: off (default), generated (also mutate source-generated and other
                                         generated code in IL, after the build) or all (mutate every method in IL
                                         instead of in source). IL mutators are the il.* ids.
+              --bytecode <mode>         Java, experimental: off (default), generated (also mutate what the source mutants
+                                        do not reach, in the compiled classes: code that Lombok and other annotation
+                                        processors generate, and Kotlin, Scala and Groovy) or all (mutate everything in
+                                        the compiled classes instead of in source). The bytecode.* ids.
               --property <name=value>   MSBuild property used to load the project; for C and C++, a CMake variable. Repeatable.
           -c, --config <file>           Config file for this run: a mutate.json or a Stryker.NET config (alias
                                         -f, --config-file). Default: {MutateConfig.FileName} if present, else
@@ -452,12 +456,12 @@ public static class CliApp
     }
 
     /// <summary>The language module of a component; throws <see cref="InvalidOperationException"/> when its tools are missing.</summary>
-    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> compiledFiles, IReadOnlyList<string> llvmPrograms) => component switch
+    private static ILanguageModule CreateModule(string component, CliHost host, DotnetModuleOptions dotnet, string? jsEngine, string? checker, string projectDirectory, IReadOnlyList<string> compiledFiles, IReadOnlyList<string> llvmPrograms, BytecodeMutationMode bytecode = BytecodeMutationMode.Off) => component switch
     {
         "js" => new JavaScriptLanguageModule(host.Node(jsEngine)) { Checker = checker },
         "rust" => new RustLanguageModule(host.Rust()),
         "go" => new GoLanguageModule(host.Go()),
-        "java" => new JavaLanguageModule(host.Java()),
+        "java" => new JavaLanguageModule(host.Java()) { Bytecode = bytecode },
         "cpp" => new CppLanguageModule(host.Cpp()) { Variables = dotnet.Properties },
         "php" => new PhpLanguageModule(host.Php()),
         "python" => new PythonLanguageModule(host.Python(projectDirectory)),
@@ -909,6 +913,13 @@ public static class CliApp
             return UsageError;
         }
 
+        string bytecodeValue = (commandLine.Value("--bytecode") ?? config.BytecodeMutation ?? "off").ToLowerInvariant();
+        if (ParseBytecodeMode(bytecodeValue) is not { } bytecodeMode)
+        {
+            error.WriteLine($"Unknown bytecode mutation mode '{bytecodeValue}'. Use off, generated or all.");
+            return UsageError;
+        }
+
         string? pythonCoverage = (commandLine.Value("--python-coverage") ?? config.PythonCoverage)?.ToLowerInvariant();
         if (pythonCoverage is not null and not ("switch" or "monitoring"))
         {
@@ -991,7 +1002,8 @@ public static class CliApp
                 checker == "none" ? null : checker,
                 Path.GetDirectoryName(project)!,
                 compiledFiles,
-                commandLine.Values("--llvm-program") is { Count: > 0 } programs ? programs : config.LlvmProgram);
+                commandLine.Values("--llvm-program") is { Count: > 0 } programs ? programs : config.LlvmProgram,
+                bytecodeMode);
         }
         catch (InvalidOperationException ex)
         {
@@ -1033,6 +1045,12 @@ public static class CliApp
         {
             Mutant[] ilMutants = [.. result.Mutants.Where(m => m.Origin == "il")];
             output.WriteLine($"IL mutation ({ilValue}): {ilMutants.Length} mutants in {ilMutants.Select(m => m.FilePath).Distinct().Count()} files");
+        }
+
+        if (component == "java" && bytecodeMode != BytecodeMutationMode.Off)
+        {
+            Mutant[] inClasses = [.. result.Mutants.Where(m => m.Origin == "bytecode")];
+            output.WriteLine($"Bytecode mutation ({bytecodeValue}): {inClasses.Length} mutants in {inClasses.Select(m => m.FilePath).Distinct().Count()} files");
         }
 
         if (ArchitectureTestSelection.Line(architecture, result.Mutants) is { } architectureLine)
@@ -2160,6 +2178,14 @@ public static class CliApp
         "off" or "none" or "false" => IlMutationMode.Off,
         "generated" or "gen" => IlMutationMode.Generated,
         "all" => IlMutationMode.All,
+        _ => null,
+    };
+
+    internal static BytecodeMutationMode? ParseBytecodeMode(string value) => value switch
+    {
+        "off" or "none" or "false" => BytecodeMutationMode.Off,
+        "generated" or "gen" => BytecodeMutationMode.Generated,
+        "all" => BytecodeMutationMode.All,
         _ => null,
     };
 

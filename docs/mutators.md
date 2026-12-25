@@ -11,7 +11,7 @@ language but assembly; each language's own section lists what it has on top. A c
 | Rust | 58 | 22 | [Rust](#rust) |
 | Go | 40 | 22 | [Go](#go) |
 | Python | 79 | 22 | [Python](#python) |
-| Java | 57 | 22 | [Java](#java) |
+| Java | 85 | 22 | [Java](#java), and [bytecode mutators](#java-bytecode-mutators) with `--bytecode` |
 | C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
 | PHP | 65 | 22 | [PHP](#php) |
 | Assembly | 26 | - | [Assembly](#assembly) |
@@ -707,6 +707,35 @@ experimental ([java.md](java.md)).
 | `statement` | `statement.call-removal` | remove a call statement |
 | `unary` | `unary.bitwise-not-removal` | \~x → x |
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+<!-- /mutators -->
+
+### Java bytecode mutators
+
+With [`--bytecode generated`](java.md#mutating-the-compiled-classes), code that the source mutants do not reach (Lombok's and other generated
+code, Kotlin, Scala and Groovy) is mutated in the compiled classes. With `--bytecode all`, every class is mutated there instead of in source.
+
+<!-- mutators:bytecode -->
+| Kind | Id | Change |
+| --- | --- | --- |
+| `bytecode.arith` | `bytecode.arith.add-to-sub` | Compiled classes: a + b → a - b, x++ → x-- |
+|  | `bytecode.arith.div-to-mul`, `bytecode.arith.mul-to-div` | Compiled classes: a / b ↔ a \* b |
+|  | `bytecode.arith.rem-to-mul` | Compiled classes: a % b → a \* b |
+|  | `bytecode.arith.sub-to-add` | Compiled classes: a - b → a + b, x-- → x++ |
+| `bytecode.bitwise` | `bytecode.bitwise.and-to-or`, `bytecode.bitwise.or-to-and` | Compiled classes: a & b ↔ a \| b |
+|  | `bytecode.bitwise.shl-to-shr`, `bytecode.bitwise.shr-to-shl` | Compiled classes: a \<\< b ↔ a \>\> b |
+|  | `bytecode.bitwise.xor-to-and` | Compiled classes: a ^ b → a & b |
+| `bytecode.boolean` | `bytecode.boolean.false-to-true`, `bytecode.boolean.true-to-false` | Compiled classes: false ↔ true |
+| `bytecode.call` | `bytecode.call.remove-void` | Compiled classes: Removes the call of one of the project's methods that return nothing |
+| `bytecode.compare` | `bytecode.compare.eq-to-ne`, `bytecode.compare.ne-to-eq` | Compiled classes: a == b ↔ a != b |
+|  | `bytecode.compare.ge-to-gt`, `bytecode.compare.gt-to-ge` | Compiled classes: a \>= b ↔ a \> b |
+|  | `bytecode.compare.ge-to-lt`, `bytecode.compare.lt-to-ge` | Compiled classes: a \>= b ↔ a \< b |
+|  | `bytecode.compare.gt-to-le`, `bytecode.compare.le-to-gt` | Compiled classes: a \> b ↔ a \<= b |
+|  | `bytecode.compare.le-to-lt`, `bytecode.compare.lt-to-le` | Compiled classes: a \<= b ↔ a \< b |
+| `bytecode.condition` | `bytecode.condition.negate` | Compiled classes: Generated methods: a condition → its opposite |
+| `bytecode.number` | `bytecode.number.increment` | Compiled classes: 10 → 11, -10 → -11 |
+| `bytecode.string` | `bytecode.string.empty-to-text` | Compiled classes: "" → "mutate.net" |
+|  | `bytecode.string.to-empty` | Compiled classes: "text" → "" |
+| `bytecode.unary` | `bytecode.unary.negate-removal` | Compiled classes: -x → x |
 <!-- /mutators -->
 
 ## C and C++

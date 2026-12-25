@@ -83,12 +83,12 @@ public sealed partial class MutatorDocumentTests
         HashSet<string> common = [.. s_common.Select(row => IdFor(row.Ids, index))];
         IReadOnlyList<Listed> all = await ListAsync(language);
         Listed[] listed = [.. all.Where(m => !common.Contains(m.Id))];
-        Listed[] source = [.. listed.Where(m => !m.Id.StartsWith("il.", StringComparison.Ordinal))];
+        Listed[] source = [.. listed.Where(m => !m.Id.StartsWith("il.", StringComparison.Ordinal) && !m.Id.StartsWith("bytecode.", StringComparison.Ordinal))];
 
         await CheckAsync(language, Table(source, profiles: language is "csharp" or "fsharp"));
-        if (language == "csharp")
+        if (language is "csharp" or "java")
         {
-            await CheckAsync("il", Table([.. listed.Except(source)], profiles: false));
+            await CheckAsync(language == "csharp" ? "il" : "bytecode", Table([.. listed.Except(source)], profiles: false));
         }
 
         string name = language == "javascript" ? "JavaScript and TypeScript" : DisplayName(language);

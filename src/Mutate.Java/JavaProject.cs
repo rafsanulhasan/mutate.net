@@ -155,7 +155,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
 
     /// <summary>
     /// The jars the tests need to run on the JUnit Platform that the project does not have itself: Maven and Gradle add
-    /// them on their own too. They are resolved once and remembered in <paramref name="work"/>.
+    /// them on their own too.
     /// </summary>
     public async Task<IReadOnlyList<string>> PlatformAsync(string manifest, JavaProject project, string work, CancellationToken cancellationToken)
     {
@@ -165,7 +165,18 @@ internal sealed class JavaBuildTool(JavaEngine engine)
             return [];
         }
 
-        string known = Path.Combine(work, "platform.txt");
+        // The project's own versions come first.
+        HashSet<string> present = [.. project.TestClasspath.Select(ArtifactOf)];
+        return [.. (await ResolveAsync(manifest, "platform", artifacts, work, cancellationToken).ConfigureAwait(false)).Where(j => !present.Contains(ArtifactOf(j)))];
+    }
+
+    /// <summary>
+    /// The jars of some artifacts, given as group:name:version, and of what they need, from the project's own
+    /// repositories. They are resolved once and remembered in <paramref name="work"/> under <paramref name="name"/>.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ResolveAsync(string manifest, string name, IReadOnlyList<string> artifacts, string work, CancellationToken cancellationToken)
+    {
+        string known = Path.Combine(work, name + ".txt");
         string key = string.Join(',', artifacts);
         if (File.Exists(known) && await File.ReadAllLinesAsync(known, cancellationToken).ConfigureAwait(false) is [string first, .. string[] jars] && first == key && jars.All(File.Exists))
         {
@@ -176,7 +187,7 @@ internal sealed class JavaBuildTool(JavaEngine engine)
         IReadOnlyList<string> resolved;
         if (Path.GetFileName(manifest) == "pom.xml")
         {
-            string folder = Path.Combine(work, "platform");
+            string folder = Path.Combine(work, name);
             string classpath = Path.Combine(folder, "classpath.txt");
             Directory.CreateDirectory(folder);
             File.Delete(classpath);
@@ -191,11 +202,8 @@ internal sealed class JavaBuildTool(JavaEngine engine)
             resolved = (await GradleInfoAsync(Program("gradle", "gradlew", module)!, module, work, artifacts, cancellationToken).ConfigureAwait(false)).GetValueOrDefault("extra", []);
         }
 
-        // The project's own versions come first.
-        HashSet<string> present = [.. project.TestClasspath.Select(ArtifactOf)];
-        jars = [.. resolved.Where(j => !present.Contains(ArtifactOf(j)))];
-        await File.WriteAllLinesAsync(known, [key, .. jars], cancellationToken).ConfigureAwait(false);
-        return jars;
+        await File.WriteAllLinesAsync(known, [key, .. resolved], cancellationToken).ConfigureAwait(false);
+        return resolved;
     }
 
     /// <summary>The artifacts, as group:name:version, that a test classpath lacks to run on the JUnit Platform.</summary>
