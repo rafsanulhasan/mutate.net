@@ -71,6 +71,92 @@ public sealed class EndToEndTests : IDisposable
     }
 
     [Fact]
+    public async Task Verdicts_do_not_depend_on_what_filled_a_value_earlier_in_the_process()
+    {
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        string library = Write("Rates/Rates.fsproj", Project("Rates.fs", ""));
+        Write("Rates/Rates.fs", """
+            module Rates
+
+            let private load () = dict [ "DK", 25; "SE", 12 ]
+            let mutable private table : System.Collections.Generic.IDictionary<string, int> = null
+            let mutable private names : string list option = None
+
+            let vat (country: string) =
+                if isNull table then table <- load ()
+                table[country]
+
+            let countries () =
+                match names with
+                | Some known -> known
+                | None ->
+                    let found = List.ofSeq (load ()).Keys
+                    names <- Some found
+                    found
+            """);
+        string tests = Write("Rates.Tests/Rates.Tests.fsproj", Project("Tests.fs", """
+            <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+            <ProjectReference Include="../Rates/Rates.fsproj" />
+            """, "<OutputType>Exe</OutputType>"));
+        Write("Rates.Tests/Tests.fs", """
+            module Tests
+
+            open Xunit
+
+            [<Fact>]
+            let ``Denmark`` () = Assert.Equal(25, Rates.vat "DK")
+
+            [<Fact>]
+            let ``Sweden`` () = Assert.Equal(12, Rates.vat "SE")
+
+            [<Fact>]
+            let ``Two countries`` () = Assert.Equal(2, List.length (Rates.countries ()))
+            """);
+        string application = await TestProjects.BuildAsync(tests, new Dictionary<string, string>(), cancellationToken);
+
+        string[] forward = await VerdictsAsync(1, reverse: false);
+        string[] backward = await VerdictsAsync(1, reverse: true);
+        string[] parallel = await VerdictsAsync(3, reverse: false);
+
+        Assert.Equal(forward, backward);
+        Assert.Equal(forward, parallel);
+        Assert.All(["isNull table", "None ->"], original => Assert.Contains(forward, v => v.StartsWith(original, StringComparison.Ordinal) && v.EndsWith("Killed", StringComparison.Ordinal)));
+
+        async Task<string[]> VerdictsAsync(int concurrency, bool reverse)
+        {
+            string output = Path.Combine(_root, $"out-{concurrency}-{reverse}");
+            MutationBuildResult build = await new FSharpLanguageModule().BuildAsync(new MutationBuildRequest(library, output, MutationFilter.All with { Profile = MutatorProfile.All }), cancellationToken);
+            Assert.Empty(build.Errors);
+            Mutant[] mutants = [.. build.Mutants.Where(m => m.Status == MutantStatus.Pending)];
+            await using var runner = new MtpTestRunner(new MtpTestRunnerOptions
+            {
+                TestApplicationPath = application,
+                MutatedAssemblyPath = build.ArtifactPath!,
+                MutantCount = build.Mutants.Max(m => m.Id),
+                WorkingDirectory = Path.Combine(output, "work"),
+                Concurrency = concurrency,
+            });
+            await MutantScheduler.RunAsync(reverse ? [.. mutants.Reverse()] : mutants, runner, new SchedulerOptions { Concurrency = concurrency }, null, cancellationToken);
+            return [.. mutants.Select(m => $"{m.OriginalText} -> {m.ReplacementText}: {m.Status}")];
+        }
+    }
+
+    private static string Project(string source, string references, string properties = "") => $"""
+        <Project Sdk="Microsoft.NET.Sdk">
+          <PropertyGroup><TargetFramework>net10.0</TargetFramework>{properties}</PropertyGroup>
+          <ItemGroup><Compile Include="{source}" />{references}</ItemGroup>
+        </Project>
+        """;
+
+    private string Write(string file, string content)
+    {
+        string path = Path.GetFullPath(file, _root);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, content);
+        return path;
+    }
+
+    [Fact]
     public async Task The_cli_finds_the_fsproj_in_a_folder_and_lists_the_fsharp_mutators()
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
