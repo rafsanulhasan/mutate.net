@@ -141,4 +141,75 @@ public sealed class ProjectSelectionTests : IDisposable
         Assert.Equal(["a.fs"], Of("fsharp", "--mutate", "a.fs", "--mutate", "**/*.cs"));
         Assert.Equal(5, config.Mutate.Count);
     }
+
+    /// <summary>The projects that settings files name, with the language of each part.</summary>
+    [Theory]
+    [InlineData("""{ "projects": ["cs", "web"] }""", "cs/Shop.csproj web/package.json")]
+    [InlineData("""{ "projects": ["cs", "web"], "languages": { "csharp": { "projects": ["more/*"] } } }""", "web/package.json more/A.csproj more/B.csproj")]
+    [InlineData("""{ "project": "cs", "languages": { "javascript": { "project": "web" } } }""", "cs/Shop.csproj web/package.json")]
+    [InlineData("""{ "solution": "All.slnx", "languages": { "javascript": { "project": "web" } } }""", "All.slnx web/package.json")]
+    [InlineData("""{ "solution": "All.slnx", "languages": { "fsharp": { "project": "fs" } } }""", "All.slnx cs/Shop.csproj fs/Tax.fsproj")]
+    [InlineData("""{ "solution": "All.slnx", "languages": { "fsharp": { "project": "other" } } }""", "cs/Shop.csproj other/Other.fsproj")]
+    [InlineData("""{ "solution": "All.slnx", "languages": { "csharp": { "project": "more/A.csproj" }, "go": { "project": "go" } } }""", "more/A.csproj go/go.mod")]
+    [InlineData("""{ "languages": { "csharp": { "project": "both" }, "fsharp": { "project": "both" } } }""", "both/C.csproj both/F.fsproj")]
+    [InlineData("""{ "languages": { "csharp": { "project": "nowhere" }, "fsharp": { "project": "fs" } } }""", "Project not found: ~/nowhere")]
+    [InlineData("""{ "languages": { "csharp": { "project": "fs/Tax.fsproj" }, "fsharp": { "project": "fs" } } }""", "mutate.json: the settings for csharp name no csharp project.")]
+    public async Task Settings_name_projects_for_all_languages_and_for_each(string settings, string expected)
+    {
+        WriteLanguages();
+        _cli.Write("mutate.json", settings);
+
+        ConfigFiles files = await ConfigFiles.ReadAsync(_cli.Root, null, TestContext.Current.CancellationToken);
+
+        Assert.True(files.NamesSeveralProjects);
+        ProjectSelection? selection = ProjectSelection.ReadSettings(files, out string? error);
+        Assert.Equal(expected, error?.Replace(_cli.Root, "~", StringComparison.Ordinal).Replace('\\', '/') ?? Show(selection!));
+    }
+
+    [Theory]
+    [InlineData("csharp", "All.slnx cs/Shop.csproj")]
+    [InlineData("fsharp", "All.slnx fs/Tax.fsproj")]
+    [InlineData("js", null)]
+    public void One_language_of_a_solution(string language, string? expected)
+    {
+        WriteLanguages();
+
+        Assert.Equal(expected, new ProjectSelection(_cli.PathOf("All.slnx"), [], []).Only(language) is { } only ? Show(only) : null);
+    }
+
+    [Theory]
+    [InlineData("--language", "go", "None of the projects given is go.", "--project", "more/*")]
+    [InlineData("--language", "go", "cs is csharp, not go.", "--project", "go", "--project", "cs")]
+    public async Task A_language_that_none_of_the_projects_has_is_a_usage_error(string option, string language, string message, params string[] args)
+    {
+        WriteLanguages();
+
+        Assert.Equal((CliApp.UsageError, "", message + "\n"), await _cli.RunAsync([option, language, .. args]));
+    }
+
+    [Fact]
+    public async Task Compiled_code_and_several_languages_need_a_choice()
+    {
+        WriteLanguages();
+        _cli.Write("mutate.json", """{ "languages": { "csharp": { "project": "cs" }, "rust": { "wasm": ["a.wasm"] } } }""");
+
+        Assert.Equal(
+            (CliApp.UsageError, "", "mutate.json names projects in several languages, and compiled code (wasm, native, llvm), which is a run of its own. Pick one language with --language.\n"),
+            await _cli.RunAsync());
+    }
+
+    private string Show(ProjectSelection selection) =>
+        string.Join(' ', (selection.Solution is { } solution ? [solution] : (string[])[]).Concat(selection.Projects).Select(p => Path.GetRelativePath(_cli.Root, p).Replace('\\', '/')));
+
+    private void WriteLanguages()
+    {
+        foreach (string project in (string[])["cs/Shop.csproj", "fs/Tax.fsproj", "more/A.csproj", "more/B.csproj", "other/Other.fsproj", "both/C.csproj", "both/F.fsproj"])
+        {
+            _cli.Write(project, "<Project />");
+        }
+
+        _cli.Write("web/package.json", "{}");
+        _cli.Write("go/go.mod", "module shop");
+        _cli.Write("All.slnx", """<Solution><Project Path="cs/Shop.csproj" /><Project Path="fs/Tax.fsproj" /></Solution>""");
+    }
 }

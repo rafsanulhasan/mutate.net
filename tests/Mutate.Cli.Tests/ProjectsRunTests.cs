@@ -231,6 +231,54 @@ public sealed class ProjectsRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Each_project_of_the_settings_uses_those_of_its_language()
+    {
+        _cli.Write("mutate.json", """
+            {
+              "projects": ["src/Shop", "src/Tax", "web"],
+              "mutate": ["!**/Generated/**"],
+              "thresholds": { "break": 1 },
+              "languages": {
+                "fsharp": { "mutate": ["**/*.fs"] },
+                "javascript": { "thresholds": { "break": 100 } }
+              }
+            }
+            """);
+
+        var filters = new List<(int, int)>();
+        _cli.Module.Build = request =>
+        {
+            filters.Add((request.Filter.IncludeFiles.Count, request.Filter.ExcludeFiles.Count));
+            return Result(request, "csharp", Mutant(request.FirstMutantId));
+        };
+
+        (int exit, string output, string error) = await _cli.RunAsync("--no-test");
+
+        Assert.Equal("", error);
+        Assert.Equal([(0, 1), (1, 0)], filters);
+        Assert.Contains("2 of 2: web", output, StringComparison.Ordinal);
+        Assert.Equal(CliApp.Success, exit);
+    }
+
+    [Fact]
+    public async Task CSharp_and_FSharp_can_have_test_projects_of_their_own()
+    {
+        Tests("Shop.Tests", [1, 2, 3, 4], [1], "Shop", "Tax");
+        Tests("Tax.Tests", [1, 2, 3, 4], [1], "Shop", "Tax");
+        _cli.Write("mutate.json", """
+            {
+              "projects": ["src/Shop", "src/Tax"],
+              "languages": { "fsharp": { "testProjects": ["tests/Tax.Tests"] }, "csharp": { "testProjects": ["tests/Shop.Tests"] } }
+            }
+            """);
+
+        (_, string output, _) = await _cli.RunAsync("--verbose");
+
+        Assert.Contains("Shop.csproj (tests: Shop.Tests)", output, StringComparison.Ordinal);
+        Assert.Contains("Tax.fsproj (tests: Tax.Tests)", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task The_json_summary_lists_the_projects()
     {
         Tests("Shop.Tests", [1, 2], [1, 2], "Shop");
@@ -292,7 +340,7 @@ public sealed class ProjectsRunTests : IDisposable
         JsonElement config = JsonElement.Parse(_cli.Read("build/mutate.json"));
         Assert.Equal(["../src/Shop/Shop.csproj", "../web", "!../src/Old/**"], config.GetProperty("projects").EnumerateArray().Select(p => p.GetString()!.Replace('\\', '/')));
         Assert.False(config.TryGetProperty("project", out _));
-        Assert.Empty(config.GetProperty("mutate").EnumerateArray());
+        Assert.False(config.TryGetProperty("mutate", out _));
     }
 }
 

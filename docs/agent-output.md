@@ -84,6 +84,11 @@ Code that stops a run early marks it incomplete through `RunCompletion.MarkIncom
 `--reporter toon` writes the whole report to `<output>/mutate-report.toon` in TOON, a compact text form of JSON for
 language models (about a quarter of the tokens of `mutate-report.json` on our own code). See [reports.md](reports.md#toon).
 
+## Settings in TOON
+
+An agent can write the settings in TOON too: `mutate.toon` instead of `mutate.json`, with the same names. See
+[configuration.md](configuration.md#toon-for-ai-agents).
+
 ## Querying a report
 
 These read `.mutate/mutate-report.json` (or `--report <path>`) and run nothing.

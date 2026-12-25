@@ -23,7 +23,7 @@ internal static class SolutionRun
     internal sealed record Context(
         CommandLine CommandLine,
         MutateConfig Config,
-        string? ConfigFile,
+        string ConfigFiles,
         string BaseDirectory,
         ProjectSelection Selection,
         CliApp.RunOptions Options,
@@ -42,6 +42,9 @@ internal static class SolutionRun
 
         /// <summary>What to mutate in F# projects; <see cref="Options"/> has the filter of the C# ones.</summary>
         public required MutationFilter FSharpFilter { get; init; }
+
+        /// <summary>The settings for F#, whose test projects can be others than those for C#.</summary>
+        public required MutateConfig FSharpConfig { get; init; }
 
         /// <summary>The solution, or null for a list of projects.</summary>
         public string? Solution => Selection.Solution;
@@ -128,25 +131,32 @@ internal static class SolutionRun
         // Each project's test projects: those that reference it, directly or through another project.
         bool runTests = !commandLine.Has("--no-test");
         IReadOnlyList<string> named = ProjectSelection.Tests(commandLine, config, context.BaseDirectory, host.CurrentDirectory, out string? testsError);
+        IReadOnlyList<string> namedForFSharp = ProjectSelection.Tests(commandLine, context.FSharpConfig, context.BaseDirectory, host.CurrentDirectory, out string? fsharpTestsError);
+        testsError ??= fsharpTestsError;
         if (testsError is not null)
         {
             error.WriteLine(testsError);
             return CliApp.UsageError;
         }
 
-        IReadOnlyList<string> candidates = named.Count > 0 ? named : solution is not null ? testProjects : FindTests(context, targets);
+        IReadOnlyList<string> CandidatesFor(IReadOnlyList<string> given, bool fsharp) =>
+            given.Count > 0 ? given : solution is not null ? testProjects : FindTests(context, [.. targets.Where(t => t.FSharp == fsharp)]);
+        IReadOnlyList<string> forCSharp = targets.Any(t => !t.FSharp) ? CandidatesFor(named, fsharp: false) : [];
+        IReadOnlyList<string> forFSharp = targets.Any(t => t.FSharp) ? CandidatesFor(namedForFSharp, fsharp: true) : [];
+        string[] candidates = [.. forCSharp.Union(forFSharp, StringComparer.OrdinalIgnoreCase)];
+        bool IsNamed(string test) => named.Concat(namedForFSharp).Contains(test, StringComparer.OrdinalIgnoreCase);
         Dictionary<string, IReadOnlySet<string>> closures = candidates.ToDictionary(t => t, TestProjects.ReferenceClosure, StringComparer.OrdinalIgnoreCase);
         foreach (Target target in targets)
         {
-            target.TestProjects.AddRange(candidates.Where(t => closures[t].Contains(target.Path)));
+            target.TestProjects.AddRange((target.FSharp ? forFSharp : forCSharp).Where(t => closures[t].Contains(target.Path)));
         }
 
-        foreach (string unused in runTests ? named.Where(t => !targets.Any(p => closures[t].Contains(p.Path))) : [])
+        foreach (string unused in runTests ? candidates.Where(t => IsNamed(t) && !targets.Any(p => closures[t].Contains(p.Path))) : [])
         {
             steps.Line($"{Path.GetFileNameWithoutExtension(unused)} references none of the projects to mutate; not run.");
         }
 
-        steps.Detail($"config: {context.ConfigFile ?? "none"}");
+        steps.Detail($"config: {context.ConfigFiles}");
         if (solution is not null)
         {
             steps.Detail($"solution: {solution}");

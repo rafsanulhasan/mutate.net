@@ -32,7 +32,8 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
     /// <param name="baseDirectory">The folder the config's paths start from.</param>
     /// <param name="currentDirectory">The folder the command line's paths start from.</param>
     /// <param name="error">Why there is no selection.</param>
-    public static ProjectSelection? Read(CommandLine commandLine, MutateConfig config, string baseDirectory, string currentDirectory, out string? error)
+    /// <param name="language">The component to look for in a folder that has projects in several languages.</param>
+    public static ProjectSelection? Read(CommandLine commandLine, MutateConfig config, string baseDirectory, string currentDirectory, out string? error, string? language = null)
     {
         error = null;
         IReadOnlyList<string> given = commandLine.Values("--project");
@@ -41,7 +42,7 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
         {
             return given.Count == 0 || (given.Count == 1 && solution is null && !IsPattern(given[0]) && !ReferencesSeveral(given[0], currentDirectory))
                 ? null
-                : Resolve(solution, given, currentDirectory, out error);
+                : Resolve(solution, given, currentDirectory, out error, language);
         }
 
         if (config.Projects.Count > 0)
@@ -50,27 +51,117 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
                 config.Solution is { } c ? Path.GetFullPath(c, baseDirectory) : null,
                 config.Project is { } one ? [one, .. config.Projects] : config.Projects,
                 baseDirectory,
-                out error);
+                out error, language);
         }
 
         if (config.Project is { } project)
         {
-            return IsPattern(project) || ReferencesSeveral(project, baseDirectory) ? Resolve(null, [project], baseDirectory, out error) : null;
+            return IsPattern(project) || ReferencesSeveral(project, baseDirectory) ? Resolve(null, [project], baseDirectory, out error, language) : null;
         }
 
-        if (config.Solution is null && CliApp.FindSolution(commandLine, config, baseDirectory, currentDirectory) is null)
+        if (config.Solution is null && CliApp.FindSolution(commandLine, config, baseDirectory, currentDirectory, language) is null)
         {
             // Nothing says what to mutate: what is here, else what the named test projects reference.
-            if (CliApp.FindProject(currentDirectory) is { } found)
+            if (CliApp.FindProject(currentDirectory, language) is { } found)
             {
-                return ReferencesSeveral(found, currentDirectory) ? Resolve(null, [found], currentDirectory, out error) : null;
+                return ReferencesSeveral(found, currentDirectory) ? Resolve(null, [found], currentDirectory, out error, language) : null;
             }
 
             IReadOnlyList<string> tests = Tests(commandLine, config, baseDirectory, currentDirectory, out error);
-            return tests.Count > 0 && error is null ? Resolve(null, tests, currentDirectory, out error) : null;
+            return tests.Count > 0 && error is null ? Resolve(null, tests, currentDirectory, out error, language) : null;
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The projects the settings name for all languages and for each. What a language's own part names takes the place of
+    /// its projects at the top level, and the other languages keep theirs.
+    /// </summary>
+    public static ProjectSelection? ReadSettings(ConfigFiles files, out string? error)
+    {
+        string[] own = [.. files.LanguagesWithTargets];
+        string? solution = null;
+        var projects = new List<string>();
+        var tests = new List<string>();
+        MutateConfig shared = files.ConfigFor(null);
+        error = null;
+        if (shared.Solution is not null || shared.Project is not null || shared.Projects.Count > 0)
+        {
+            if (Named(shared, files.BaseDirectory, null, out error) is not { } all)
+            {
+                return null;
+            }
+
+            solution = own.Contains("csharp") ? null : all.Solution;
+            projects.AddRange(all.Projects.Where(p => !own.Contains(InstalledComponents.ForProject(p))));
+            tests.AddRange(all.TestProjects);
+        }
+
+        foreach (string language in own)
+        {
+            if (Named(files.ConfigFor(language), files.BaseDirectory, language, out error) is not { } all)
+            {
+                return null;
+            }
+
+            string[] mine = [.. all.Projects.Where(p => InstalledComponents.ForProject(p) == language)];
+            if (mine.Length == 0 && all.Solution is null)
+            {
+                error = $"{files.Names}: the settings for {ConfigFiles.NameOf(language)} name no {ConfigFiles.NameOf(language)} project.";
+                return null;
+            }
+
+            if (language == "fsharp" && solution is not null && projects.All(p => !CliApp.IsDotnet(p)))
+            {
+                // F# has projects of its own, so the solution is there for its C# projects.
+                IReadOnlyList<string> listed = Listed(solution);
+                projects.AddRange(listed.Where(p => InstalledComponents.ForProject(p) == "csharp"));
+                solution = mine.All(p => listed.Contains(p, StringComparer.OrdinalIgnoreCase)) ? solution : null;
+            }
+
+            solution ??= all.Solution;
+            projects.AddRange(mine);
+            tests.AddRange(all.TestProjects);
+        }
+
+        return new ProjectSelection(solution, [.. projects.Distinct(StringComparer.OrdinalIgnoreCase)], [.. tests.Distinct(StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    /// <summary>The components of the projects' languages; a whole solution counts as C#.</summary>
+    public IEnumerable<string> Components =>
+        (Solution is not null && Dotnet.Count == 0 ? ["csharp"] : (string[])[]).Concat(Projects.Select(InstalledComponents.ForProject)).Distinct();
+
+    /// <summary>The projects of one language, those of the solution too; null when there are none.</summary>
+    public ProjectSelection? Only(string language)
+    {
+        bool dotnet = language is "csharp" or "fsharp";
+        IReadOnlyList<string> all = dotnet && Solution is not null && Dotnet.Count == 0 && File.Exists(Solution) ? Listed(Solution) : Projects;
+        string[] mine = [.. all.Where(p => InstalledComponents.ForProject(p) == language)];
+        return mine.Length == all.Count && (mine.Length > 0 || (Solution is not null && language == "csharp")) ? this
+            : mine.Length > 0 ? new ProjectSelection(dotnet ? Solution : null, mine, dotnet ? TestProjects : [])
+            : null;
+    }
+
+    private static ProjectSelection? Named(MutateConfig config, string baseDirectory, string? language, out string? error) =>
+        Resolve(
+            config.Solution is { } solution ? Path.GetFullPath(solution, baseDirectory) : null,
+            config.Project is { } project ? [project, .. config.Projects] : config.Projects,
+            baseDirectory,
+            out error,
+            language);
+
+    /// <summary>The C# and F# projects of a solution that are not test projects; none when it cannot be read, which the run then says.</summary>
+    private static IReadOnlyList<string> Listed(string solution)
+    {
+        try
+        {
+            return [.. SolutionFile.ReadProjects(solution).Where(p => CliApp.IsDotnet(p) && File.Exists(p) && !IsTest(p))];
+        }
+        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
     }
 
     /// <summary>
@@ -104,7 +195,7 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
     /// <summary>True when the value is a glob or excludes one, not a path.</summary>
     internal static bool IsPattern(string value) => value.StartsWith('!') || value.Contains('*') || value.Contains('?');
 
-    private static ProjectSelection? Resolve(string? solution, IReadOnlyList<string> given, string from, out string? error)
+    private static ProjectSelection? Resolve(string? solution, IReadOnlyList<string> given, string from, out string? error, string? language)
     {
         error = null;
         Func<string, bool> excluded = Excluded(given, from);
@@ -142,7 +233,7 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
                 continue;
             }
 
-            if (ProjectFile(path) is not { } project)
+            if (ProjectFile(path, language) is not { } project)
             {
                 error = Directory.Exists(path) ? $"No single project in {path}." : $"Project not found: {path}";
                 return null;
@@ -185,8 +276,8 @@ internal sealed record ProjectSelection(string? Solution, IReadOnlyList<string> 
         && MutateNet.Mtp.TestProjects.References(project).Count(r => !IsTest(r)) > 1;
 
     /// <summary>The project file a path names: itself, or the one in the folder.</summary>
-    private static string? ProjectFile(string path) =>
-        File.Exists(path) ? path : Directory.Exists(path) ? CliApp.FindProject(path) : null;
+    private static string? ProjectFile(string path, string? language = null) =>
+        File.Exists(path) ? path : Directory.Exists(path) ? CliApp.FindProject(path, language) ?? CliApp.FindProject(path) : null;
 
     /// <summary>The project files a glob matches: by their own path, or as the project of a folder it matches.</summary>
     private static SortedSet<string> Match(string pattern, string from)

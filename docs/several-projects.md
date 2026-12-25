@@ -41,6 +41,20 @@ Paths start from the folder of the file. `"project"` still names a single projec
 `--solution` on the command line replaces what the file names, and `--test-project` replaces `"testProjects"`. `dotnet mutate init --project src/Orders
 --project web` writes such a file.
 
+Each language can also name its own, in its part of `mutate.json` or in `mutate.<language>.json`:
+
+```json
+{
+  "languages": {
+    "csharp": { "projects": ["src/Orders", "src/Billing"], "testProjects": ["tests/**/*.csproj"] },
+    "javascript": { "projects": ["web", "admin"] }
+  }
+}
+```
+
+`dotnet mutate` then runs them all, and `dotnet mutate --language javascript` only the JavaScript ones. [Settings files](configuration.md)
+says which settings a project gets.
+
 ## What a value can be
 
 | Value | What it names |

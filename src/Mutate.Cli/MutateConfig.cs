@@ -1,9 +1,14 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using MutateNet.Core;
 
 namespace MutateNet.Cli;
 
-/// <summary>The mutate.json config file. Command-line options override it.</summary>
+/// <summary>
+/// The settings of a run: those of mutate.json, or of the part or file of one language. Command-line options override
+/// them. <see cref="ConfigFiles"/> puts them together from the files.
+/// </summary>
 public sealed class MutateConfig
 {
     /// <summary>The default file name, looked up in the working directory.</summary>
@@ -11,6 +16,10 @@ public sealed class MutateConfig
 
     /// <summary>Where the JSON schema of the file is: schema/mutate.schema.json on the main branch.</summary>
     internal const string SchemaAddress = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json";
+
+    /// <summary>Where the JSON schema of a language's file, <c>mutate.&lt;language&gt;.json</c>, is.</summary>
+    internal static string SchemaAddressOf(string language) =>
+        SchemaAddress.Replace("/mutate.schema.json", $"/mutate.{language}.schema.json", StringComparison.Ordinal);
 
     /// <summary>The JSON schema (schema/mutate.schema.json in the repository) that editors complete and check this file with.</summary>
     [JsonPropertyName("$schema")]
@@ -255,19 +264,21 @@ public sealed class MutateConfig
     /// <summary>A copy, whose lists and sections are the same objects.</summary>
     internal MutateConfig Copy() => (MutateConfig)MemberwiseClone();
 
-    /// <summary>Reads a config file.</summary>
-    public static async Task<MutateConfig> ReadAsync(string path, CancellationToken cancellationToken)
-    {
-        await using FileStream stream = File.OpenRead(path);
-        return await JsonSerializer.DeserializeAsync(stream, CliJsonContext.Default.MutateConfig, cancellationToken).ConfigureAwait(false)
-            ?? new MutateConfig();
-    }
+    /// <summary>Reads one config file, JSON or TOON, without the parts for single languages (<see cref="ConfigFiles"/> reads those).</summary>
+    public static async Task<MutateConfig> ReadAsync(string path, CancellationToken cancellationToken) =>
+        (await ConfigFiles.ReadObjectAsync(path, cancellationToken).ConfigureAwait(false)).Deserialize(CliJsonContext.Default.MutateConfig)!;
 
-    /// <summary>Writes a config file.</summary>
+    /// <summary>Writes a config file, in TOON when its name ends in .toon. Empty lists are left out: they would replace those of a more general file.</summary>
     public async Task WriteAsync(string path, CancellationToken cancellationToken)
     {
-        await using FileStream stream = File.Create(path);
-        await JsonSerializer.SerializeAsync(stream, this, CliJsonContext.Default.MutateConfig, cancellationToken).ConfigureAwait(false);
+        JsonObject settings = JsonSerializer.SerializeToNode(this, CliJsonContext.Default.MutateConfig)!.AsObject();
+        foreach (string key in settings.Where(p => p.Value is JsonArray { Count: 0 } or JsonObject { Count: 0 }).Select(p => p.Key).ToArray())
+        {
+            settings.Remove(key);
+        }
+
+        string text = ConfigFiles.IsToon(path) ? Toon.Encode(settings) + "\n" : settings.ToJsonString(CliJsonContext.Default.Options);
+        await File.WriteAllTextAsync(path, text, cancellationToken).ConfigureAwait(false);
     }
 }
 

@@ -53,7 +53,7 @@ dotnet mutate --project pom.xml                 # experimental: Java; also CMake
 It writes `.mutate/mutate-report.html` (and JSON, optionally Markdown, PDF and more) and prints the score, the survivors and
 where the time went. Every report shows each outcome as a count and a percentage of all mutants, and the score
 against the thresholds: `--threshold-high` (default 80), `--threshold-low` (default 60) and `--break-at` (`-b`; a
-lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "break": 50 }` in `mutate.json`. Settings can live in a `mutate.json` (`dotnet mutate init` writes one); the command line wins.
+lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "break": 50 }` in `mutate.json`. Settings can live in a `mutate.json` (`dotnet mutate init` writes one), with a part or a file such as `mutate.csharp.json` for each language, in JSON or TOON; the command line wins. See [settings files](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/configuration.md).
 
 ```json
 {
