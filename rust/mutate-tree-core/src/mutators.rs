@@ -238,6 +238,7 @@ pub fn catalog(language: Language) -> Vec<(&'static str, String)> {
         add(UNWRAP, "trim(x) to x, for functions that change their argument and return it");
     }
 
+    all.extend(crate::reactive::catalog(language));
     all.sort_by_key(|(id, _)| *id);
     all
 }

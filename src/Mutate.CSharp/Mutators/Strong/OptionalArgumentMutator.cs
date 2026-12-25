@@ -2,6 +2,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using MutateNet.Core;
+using MutateNet.CSharp.Mutators.Reactive;
 
 namespace MutateNet.CSharp.Mutators.Strong;
 
@@ -45,6 +46,7 @@ internal sealed class OptionalArgumentMutator : IMutator
                 || !argument.RefKindKeyword.IsKind(SyntaxKind.None)
                 || ArgumentMapping.Parameter(method, arguments, i) is not { IsOptional: true, IsParams: false } parameter
                 || IsCallerInfo(parameter)
+                || ReactiveUIMutator.IsCanExecute(method, parameter)
                 || CultureMutator.IsFormatProvider(parameter.Type, formatProvider)
                 || IsDefault(argument.Expression, parameter, model, cancellationToken))
             {

@@ -95,6 +95,7 @@ func catalog() []descriptor {
 		descriptor{ignoreAction, "a case of a Bubble Tea Update returns the model it was given"},
 		descriptor{dropCommand, "a returned tea.Cmd to nil"},
 	)
+	all = append(all, operatorDescriptors()...)
 	sortDescriptors(all)
 	return all
 }

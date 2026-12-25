@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use tree_sitter::{Node, Parser};
 
 use crate::mutators::{self as m};
+use crate::reactive;
 
 /// How a site holds its mutants in the instrumented code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -121,6 +122,7 @@ pub fn analyze(
         member: (0, 0),
         member_path: String::new(),
         functions: Vec::new(),
+        reactive: reactive::Names::of(root, source),
     };
 
     let import = walker.import_position(root);
@@ -191,6 +193,8 @@ struct Walker<'a> {
     member: (usize, usize),
     member_path: String,
     functions: Vec<Function>,
+    /// What the file calls RxPY by.
+    reactive: reactive::Names,
 }
 
 impl<'a> Walker<'a> {
@@ -491,7 +495,9 @@ impl<'a> Walker<'a> {
             Some(parent) if parent.kind() == "decorated_definition" => parent,
             _ => node,
         };
-        let line_start = self.source[..outer.start_byte()].rfind('\n').map_or(0, |i| i + 1);
+        let line_start = self.source[..outer.start_byte()]
+            .rfind('\n')
+            .map_or(0, |i| i + 1);
         let indent = &self.source[line_start..outer.start_byte()];
         // Only a definition that starts its line: the copy goes on the lines before it.
         if !indent.chars().all(|c| c == ' ' || c == '\t') {
@@ -504,8 +510,12 @@ impl<'a> Walker<'a> {
                 "identifier" => self.text(parameter).to_string(),
                 "keyword_separator" => "*".to_string(),
                 "positional_separator" => "/".to_string(),
-                "list_splat_pattern" | "dictionary_splat_pattern" => self.text(parameter).to_string(),
-                "default_parameter" => self.text(parameter.child_by_field_name("name")?).to_string(),
+                "list_splat_pattern" | "dictionary_splat_pattern" => {
+                    self.text(parameter).to_string()
+                }
+                "default_parameter" => self
+                    .text(parameter.child_by_field_name("name")?)
+                    .to_string(),
                 "typed_parameter" | "typed_default_parameter" => {
                     let inner = parameter
                         .child_by_field_name("name")
@@ -988,8 +998,75 @@ impl<'a> Walker<'a> {
             self.call_mutants(node, function, arguments);
         }
 
+        if self.reactive.any() {
+            self.reactive_mutants(node, function, arguments);
+        }
+
         self.visit(function, false);
         self.visit(arguments, false);
+    }
+
+    /// Mutants of an RxPY operator, and of `observer.on_error(e)`.
+    fn reactive_mutants(&mut self, node: Node<'a>, function: Node<'a>, arguments: Node<'a>) {
+        let (object, name) = match function.kind() {
+            "identifier" => (None, function),
+            "attribute" => match (
+                function.child_by_field_name("object"),
+                function.child_by_field_name("attribute"),
+            ) {
+                (Some(object), Some(name)) => (Some(object), name),
+                _ => return,
+            },
+            _ => return,
+        };
+        let items = self.children(arguments);
+        let Some(operator) = self
+            .reactive
+            .operator(object.map(|o| self.text(o)), self.text(name))
+        else {
+            if object.is_some() && self.text(name) == "on_error" && items.len() == 1 {
+                let code = format!(
+                    "{}on_completed()",
+                    &self.source[node.start_byte()..name.start_byte()]
+                );
+                self.expr(reactive::ERROR_TO_COMPLETED, node, code);
+            }
+
+            return;
+        };
+        let has_keyword = |keyword: &str| {
+            items.iter().any(|a| {
+                a.child_by_field_name("name")
+                    .is_some_and(|n| self.text(n) == keyword)
+            })
+        };
+        let fits = match operator.name.as_str() {
+            // merge can also limit how many streams of a stream run at once.
+            "merge" => !has_keyword("max_concurrent"),
+            "take_while" => !has_keyword("inclusive"),
+            "some" => !items.is_empty(),
+            _ => true,
+        };
+        for (id, to) in reactive::swaps(&operator.name).filter(|_| fits) {
+            let to = match &operator.module {
+                Some(module) => format!("__import__('{module}', fromlist=['{to}']).{to}"),
+                None => to.to_string(),
+            };
+            let code = match operator.name.as_str() {
+                "replay" => format!(
+                    "{}{to}()",
+                    &self.source[node.start_byte()..name.start_byte()]
+                ),
+                _ => self.swap(node, name, &to),
+            };
+            self.expr(id, node, code);
+        }
+
+        if operator.removable
+            && let Some(id) = reactive::removal(&operator.name)
+        {
+            self.expr(id, node, "lambda source: source".to_string());
+        }
     }
 
     fn call_mutants(&mut self, node: Node<'a>, function: Node<'a>, arguments: Node<'a>) {
@@ -1316,6 +1393,56 @@ mod tests {
         assert!(
             !codes.contains(&"','"),
             "a lower-cased comma is the same comma"
+        );
+    }
+
+    #[test]
+    fn mutates_rxpy_operators() {
+        let rx = |source: &str| -> Vec<(&'static str, String)> {
+            found(source)
+                .into_iter()
+                .filter(|(id, _)| id.starts_with("rx."))
+                .collect()
+        };
+        let import = "from reactivex import operators as ops\n";
+        assert_eq!(
+            rx(&format!("{import}a.pipe(ops.take(2))\n")),
+            [
+                ("rx.take-to-skip", "ops.skip(2)".to_string()),
+                ("rx.remove-take", "lambda source: source".to_string())
+            ]
+        );
+        assert_eq!(
+            rx("import reactivex as rx\nrx.concat(a, b)\n"),
+            [("rx.concat-to-merge", "rx.merge(a, b)".to_string())]
+        );
+        assert_eq!(
+            rx("import rx.operators\na.pipe(rx.operators.scan(f))\n"),
+            [("rx.scan-to-reduce", "rx.operators.reduce(f)".to_string())]
+        );
+        assert_eq!(
+            rx("from reactivex.operators import max as most\na.pipe(most())\n"),
+            [(
+                "rx.max-to-min",
+                "__import__('reactivex.operators', fromlist=['min']).min()".to_string()
+            )]
+        );
+        assert_eq!(
+            rx(&format!("{import}subject.on_error(e)\n")),
+            [(
+                "rx.error-to-completed",
+                "subject.on_completed()".to_string()
+            )]
+        );
+        assert_eq!(
+            rx(&format!(
+                "{import}a.pipe(ops.merge(max_concurrent=2), ops.replay(buffer_size=1))\n"
+            )),
+            [("rx.replay-to-publish", "ops.publish()".to_string())]
+        );
+        assert_eq!(
+            rx("import itertools as ops\nops.take(2)\nsubject.on_error(e)\nfilter(a, b)\n"),
+            []
         );
     }
 

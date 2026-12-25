@@ -42,7 +42,7 @@ dotnet mutate --project pom.xml --test-filter "Category!=integration"
 
 ## Mutators
 
-57, listed in [mutators.md](mutators.md#java) and by `dotnet mutate list-mutators --language java`. They include the arithmetic of
+99, 42 of them for RxJava and Reactor ([reactive.md](reactive.md)), listed in [mutators.md](mutators.md#java) and by `dotnet mutate list-mutators --language java`. They include the arithmetic of
 `BigDecimal` and `BigInteger`, which is in methods: `a.add(b)` ↔ `a.subtract(b)`.
 
 In compiled classes there are 28 more, all with ids that start with `bytecode.`; see [below](#mutating-the-compiled-classes).

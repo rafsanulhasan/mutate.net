@@ -673,15 +673,15 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 
 | Language | Mutators | Of them |
 | --- | ---: | --- |
-| C# | 393 | 243 by default, 43 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
-| F# | 235 | 195 by default, 40 opt-in |
-| JavaScript and TypeScript | 85 | |
-| Rust | 59 | |
-| Go | 42 | |
-| Python | 79 | |
-| Java | 85 | experimental: 57 in source, 28 for compiled classes (`--bytecode`) |
+| C# | 449 | 298 by default, 44 opt-in, 37 for IL (`--il`), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests |
+| F# | 284 | 243 by default, 41 opt-in |
+| JavaScript and TypeScript | 130 | |
+| Rust | 72 | |
+| Go | 78 | |
+| Python | 123 | |
+| Java | 127 | experimental: 99 in source, 28 for compiled classes (`--bytecode`) |
 | C and C++ | 51 | experimental |
-| PHP | 65 | experimental |
+| PHP | 101 | experimental |
 | Assembly | 26 | experimental |
 | WebAssembly | 26 | for compiled modules (`--wasm`) |
 | Machine code | 26 | for compiled programs (`--native`) |
@@ -728,6 +728,8 @@ The C# set covers what Stryker.NET mutates, and more:
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 | Razor Pages, MVC views | remove `@expression`, `<partial>` or `asp-route-id="@Model.Id"`; `<form asp-page="Edit">` → `<form>`; `RedirectToPage("Index")` → `Page()`; `NotFound()` → `Page()` ([all of them](docs/razor-pages.md#the-mutators)) |
 | Stores | for Fluxor: a reducer returns the old state or drops one member, an action is not dispatched, an effect does nothing, `MayDispatchAction` → `true`, `false` ([all of them](docs/stores.md#c-fluxor)) |
+| Streams | for Rx.NET and R3: `CombineLatest` ↔ `Zip`, `Switch()` → `Merge()`, `Throttle(t)` → `Sample(t)`, remove `Catch(f)`, `Retry(n)` or `DistinctUntilChanged()`, a subscriber without `onError` ([all of them](docs/reactive.md#c-and-f)) |
+| ReactiveUI | `RaiseAndSetIfChanged(ref f, v)` → `f = v`, `WhenAnyValue(...)` without its first value or its later ones, a command without `canExecute`, `Bind` → `OneWayBind` ([all of them](docs/reactive.md#reactiveui-c)) |
 | Playwright | for apps with Playwright tests: hide an element, disable a button, `<button>` → `<span>`, break a link, status 500 for a page that works, 200 for an error; for page objects: `Expect(x).ToBeVisibleAsync()` ↔ `Expect(x).Not.ToBeVisibleAsync()`, `First` ↔ `Last` ([all of them](docs/playwright.md#mutators)) |
 
 A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
@@ -844,7 +846,7 @@ mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filt
 ### F#
 
 The F# set (`dotnet mutate list-mutators --language fsharp`) has every C# mutator whose syntax exists in F#, under
-the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 235 mutators, 223 in preview7
+the same id, except for numbers (`number.*`) and list and array literals (`collection.*`): 284 mutators, 223 in preview7
 and 30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as `if MutantControl.Is n then mutated else original`, on one line or as a block.
 See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 
@@ -856,6 +858,7 @@ See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 | Literals, strings, math, regex | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0`, `0` → `1`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
 | Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)` |
 | Stores | Fluxor and Elmish: `{ model with A = 1 }, Cmd.ofMsg m` → `model, Cmd.ofMsg m` and `{ model with A = 1 }, Cmd.none` ([all of them](docs/stores.md#f-fluxor-and-elmish)) |
+| Streams | System.Reactive and FSharp.Control.Reactive: `Observable.merge a b` → `Observable.concat a b`, remove `Observable.distinctUntilChanged` ([all of them](docs/reactive.md#c-and-f)) |
 | `strong` profile | match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, optional arguments, exception types |
 
 ### JavaScript and TypeScript
@@ -872,6 +875,7 @@ The Babel and the Rust engine find the same mutants:
 | Calls | `some` ↔ `every`, `startsWith` ↔ `endsWith`, `min` ↔ `max`, ...; `xs.filter(f)`, `xs.sort()`, `s.trim()`, `xs.slice(1)` → the receiver; `a?.b` → `a.b` |
 | Functions | `() => x` → `() => undefined` |
 | Stores | Redux, Redux Toolkit, `useReducer`, NgRx and redux-saga: `{ ...state, a: 1 }` → `state`, `{ a: 1 }` or a change of the old state; remove a case, a slice or an effect; a selector without memoization ([all of them](docs/stores.md#javascript-and-typescript)) |
+| Streams | RxJS: `switchMap(f)` → `mergeMap(f)`, `debounceTime(t)` → `throttleTime(t)`, remove `catchError(f)`, `takeUntil(x)` or `takeUntilDestroyed()`, a subscriber without `error` ([all of them](docs/reactive.md#javascript-and-typescript)) |
 | Statements and blocks | remove a call, assignment, increment, `return;`, `throw`, `break` or `continue`; empty a function, `if`, `else`, loop or `try` body |
 | Regex | in `/ab+c/g` literals and string patterns of `new RegExp("...")` / `RegExp("...")`, the 14 `regex.*` mutators of the C# set: remove an anchor (`^`, `$`, `\b`), remove a quantifier or make it lazy or change its bounds (`a+` → `a`, `a+?`, `a{2,}`), negate a class, remove a member or widen it (`[a-z]` → `[^a-z]`, `[b-z]`, `[\w\W]`), `\d` ↔ `\D`, `\d` → `d` or `[\d\D]`, `\p{L}` ↔ `\P{L}`, `(a)` → `(?:a)`, `(?=a)` ↔ `(?!a)`; flags stay, and a result that is not a valid regex is dropped |
 
@@ -887,6 +891,7 @@ swaps Stryker makes:
 | Boolean | `true` ↔ `false` |
 | Match | remove an arm when a `_` arm follows; a guard → `true`, `false` |
 | Stores | a Yew or Yewdux reducer returns the state it was given ([more](docs/stores.md#rust-yew-and-yewdux)) |
+| Streams | rxrust, futures and tokio-stream: `take(n)` → `take(usize::MAX)`, `filter(p)` lets everything through ([more](docs/reactive.md#rust)) |
 
 Tests, `#[cfg(test)]` code, `const` items and `const fn`, macro bodies and `#[mutants::skip]` items are left alone.
 A mutant that does not compile (a `-` on a `String`, a `Default::default()` for a type without `Default`) is found
@@ -902,6 +907,7 @@ from go/types so every mutant compiles (`+` → `-` is not tried on strings):
 | Relational and bitwise | `<` → `>=`, `>` → `<=`, `&^` → `&` |
 | Statements | `x++` ↔ `x--`, `+=` ↔ `-=` and the other compound assignments, `x += y` → `x = y`, `break` → `continue` in a loop |
 | Bubble Tea | a message is ignored, a returned `tea.Cmd` → `nil` ([more](docs/stores.md#go-bubble-tea)) |
+| Streams | RxGo and samber/ro: `Merge(a, b)` ↔ `Concat(a, b)`, `Take(n)` ↔ `Skip(n)`, remove `Filter(p)` or `Retry(n)` ([more](docs/reactive.md#go)) |
 
 ### Python
 
@@ -916,6 +922,7 @@ boundary negations and `break` → `continue`:
 | Literals | numbers + 1, strings to `"XX…XX"`, lower and upper case, `True` ↔ `False`, also in `case` patterns |
 | Calls | each argument to `None` and removed, `dict(a=…)` keywords renamed, `.lower()` ↔ `.upper()` and the other mirrored string methods, `deepcopy` → `copy` |
 | Statements | `a = b` → `a = None`, `+=` ↔ `-=` and the other augmented assignments, `a += b` → `a = b`, `break` → `return` and `continue`, `continue` → `break`, a `case` removed, `lambda: x` → `lambda: None` |
+| Streams | RxPY: `flat_map_latest(f)` → `flat_map(f)`, `debounce(t)` → `throttle_first(t)`, remove `catch(f)` or `retry(n)` ([more](docs/reactive.md#python)) |
 
 ### Java, C, C++ and PHP
 
@@ -929,6 +936,7 @@ Experimental. The four share one engine and one core set (`dotnet mutate list-mu
 | Statements | remove a call; `break` ↔ `continue` in a loop |
 | Literals and calls | `true` ↔ `false`, `max` ↔ `min` |
 | Java | `>>>` → `<<`; `BigDecimal` and `BigInteger`: `a.add(b)` ↔ `a.subtract(b)`, `a.multiply(b)` ↔ `a.divide(b)` |
+| Streams (Java, PHP) | RxJava, Reactor and RxPHP: `switchMap(f)` → `flatMap(f)`, `merge` ↔ `concat`, remove `onErrorReturn(f)` or `retry(n)` ([more](docs/reactive.md#java)) |
 | PHP | `===` ↔ `!==`, `a ?? b` → `a` or `b`, `a . b` → `a` or `b`, `(int) x` → `x`, `trim(x)` → `x`, `foreach` over nothing, `n` → `n + 1`, `**` → `*`, remove a `throw` |
 
 For Java, `--bytecode generated` (`"bytecodeMutation": "generated"`) also mutates what is not in `.java` files, in the compiled classes: the code of
@@ -1268,7 +1276,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Redux, Fluxor and other stores](docs/stores.md) (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
+- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Redux, Fluxor and other stores](docs/stores.md) (done); mutators for [Rx.NET, RxJS, ReactiveUI and other reactive libraries](docs/reactive.md) (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
   and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See

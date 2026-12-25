@@ -117,7 +117,7 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
   in the style of your existing tests, and writes the drafts to `.mutate/suggested-tests.md`. Opt-in, with
   `--dry-run` to see what would be sent.
 - **Budgets:** `--max-mutants` and `--time-budget` test a spread sample of mutants and report the run as incomplete.
-- **Stronger mutators and Stryker.NET levels:** `--mutator-profile strong|all` adds 41 opt-in C# mutators (38 for F#) (full
+- **Stronger mutators and Stryker.NET levels:** `--mutator-profile strong|all` adds 44 opt-in C# mutators (41 for F#) (full
   relational matrix, constants, switch arms, `with`, date/time, culture and `StringComparison`, optional arguments,
   return values, exceptions); `--mutation-level Basic|Standard|Advanced|Complete` picks mutators as Stryker.NET does.
 - **FsCheck and CsCheck tests:** the same generated inputs in every run, so verdicts don't change by chance
@@ -144,6 +144,8 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
   component parameters, output and rendering, and tested with bUnit.
 - **Razor Pages and MVC views:** `.cshtml` files are mutated, C# and markup, with mutators for output, partial views, sections,
   tag helpers and the answers of page handlers.
+- **Reactive code:** mutators for Rx.NET, R3, RxJS, ReactiveUI and the reactive libraries of the other languages: how streams are
+  combined, timed, shared and ended, and what happens to errors.
 - **Stryker.NET configs run as they are** (see below), and `migrate` converts them to `mutate.json`.
 - **Reviewable suppressions** with `// mutate-disable-next-line <mutators> -- reason`.
 
@@ -156,23 +158,23 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 
 | Language | Mutators | Groups |
 | --- | ---: | --- |
-| C# | 243 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`, `Task.WhenAll` ↔ `Task.WhenAny`), parallel loops, Playwright calls (6), Fluxor stores (6) |
+| C# | 298 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`, `Task.WhenAll` ↔ `Task.WhenAny`), parallel loops, Playwright calls (6), Fluxor stores (6), streams of Rx.NET and R3 (48), ReactiveUI (7) |
 | C#, Blazor | 17 | event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; static markup, `@key` and `@rendermode` are opt-in |
 | C#, Razor Pages and MVC views | 14 | output, encoding, attributes, partial views, sections, tag helpers, redirects, errors and route values of page handlers; static text, plain attributes and unencoded output are opt-in |
-| C#, opt-in | 43 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
+| C#, opt-in | 44 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap, schedulers of streams |
 | C#, for FsCheck and CsCheck tests | 17 | swapped arguments and operands, the other end of a list, statement order, wrong state, removed locks and atomic operations, `Equals` and `GetHashCode`, rounding, slower loops |
 | C#, for Playwright tests | 9 | hidden elements, disabled controls, lost roles, labels, links, failed and hidden HTTP errors, redirects, `RequireAuthorization` |
 | C#, for architecture tests | 13 | dependencies between layers, projects and packages, `sealed`, `internal`, names, namespaces, immutability, attributes (6 by default, 7 with the `strong` profile) |
 | C#, IL (`--il`) | 37 | arithmetic, comparisons, branches, bitwise and constants, on the compiled IL |
-| F# | 195 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`, `Task.WhenAll` ↔ `Task.WhenAny`), parallel loops, Fluxor and Elmish (6) |
-| F#, opt-in | 40 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions |
-| JavaScript/TypeScript | 85 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14), stores: Redux, NgRx, redux-saga (13) |
-| Rust | 59 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards, Yew reducers |
-| Go | 42 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue`, Bubble Tea updates and commands |
-| Python | 79 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda` |
-| Java (experimental) | 57 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue`, `BigDecimal` and `BigInteger` arithmetic |
+| F# | 243 | the C# groups whose syntax F# has: arithmetic, relational, equality, logical, bitwise, unary, boolean, conditions, options, patterns, strings (25), math (51), collection functions and LINQ (43), regex (14), list and array literals, statements, blocks, `Checked`, async (`ConfigureAwait`, `Task.WhenAll` ↔ `Task.WhenAny`), parallel loops, Fluxor and Elmish (6), streams of System.Reactive (48) |
+| F#, opt-in | 41 | as for C#: relational matrix, constants, match arms, `with`, dates, comparisons and culture, optional arguments, return values, exceptions, schedulers of streams |
+| JavaScript/TypeScript | 130 | arithmetic, relational, equality, logical, bitwise, assignment, unary and update, conditions, literals (strings, arrays, objects), method calls (`some` ↔ `every`, `filter(f)` → receiver, ...), optional chaining, arrow functions, statements, blocks, regex (14), stores: Redux, NgRx, redux-saga (13), RxJS (45) |
+| Rust | 72 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards, Yew reducers, streams of rxrust and futures (13) |
+| Go | 78 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue`, Bubble Tea updates and commands, streams of RxGo and ro (36) |
+| Python | 123 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda`, RxPY (44) |
+| Java (experimental) | 99 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue`, `BigDecimal` and `BigInteger` arithmetic, RxJava and Reactor (42) |
 | C and C++ (experimental) | 51 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue` |
-| PHP (experimental) | 65 | as for Java, and `===`, `??`, `.`, casts, integers, `foreach`, `throw`, functions such as `trim(x)` → `x` |
+| PHP (experimental) | 101 | as for Java, and `===`, `??`, `.`, casts, integers, `foreach`, `throw`, functions such as `trim(x)` → `x`, RxPHP (36) |
 
 Some C# examples: `a + b` → `a - b`, `x > 0` → `x >= 0` and `x <= 0`, `if (ok)` → `if (true)` / `if (false)`,
 `a ?? b` → `a`, `xs.First()` → `xs.Last()` and `FirstOrDefault()`, `Math.Floor` → `Math.Ceiling`, `[1, 2]` → `[]`,

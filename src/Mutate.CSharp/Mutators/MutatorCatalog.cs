@@ -3,6 +3,7 @@ using MutateNet.Core;
 using MutateNet.CSharp.Mutators.Blazor;
 using MutateNet.CSharp.Mutators.Playwright;
 using MutateNet.CSharp.Mutators.Property;
+using MutateNet.CSharp.Mutators.Reactive;
 using MutateNet.CSharp.Mutators.RazorPages;
 using MutateNet.CSharp.Mutators.Store;
 using MutateNet.CSharp.Mutators.Strong;
@@ -103,6 +104,10 @@ internal sealed class MutatorCatalog
         new ServerMutator(),
         new PageMutator(),
 
+        // Streams of System.Reactive, R3 and ReactiveUI, and ReactiveUI's view models.
+        new RxMutator(),
+        new ReactiveUIMutator(),
+        new ReactiveUIBindingMutator(),
         // Fluxor stores: reducers, then dispatching, effects and middleware.
         new ReducerMutator(),
         new DispatchMutator(),

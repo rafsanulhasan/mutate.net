@@ -10,6 +10,9 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CsCheck" />
+    <!-- What the test sources of the rx.* mutators are compiled against. -->
+    <PackageReference Include="R3" />
+    <PackageReference Include="System.Reactive" />
     <PackageReference Include="xunit.v3.mtp-v2" />
     <Using Include="Xunit" />
   </ItemGroup>

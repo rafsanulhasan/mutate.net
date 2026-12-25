@@ -438,6 +438,71 @@ let eachFails () =
         return "no failure"
     }
 
+module Streams =
+    open System.Reactive.Concurrency
+    open System.Reactive.Disposables
+    open System.Reactive.Disposables.Fluent
+    open System.Reactive.Linq
+    open System.Reactive.Subjects
+
+    let soon = TimeSpan.FromMilliseconds 1.0
+
+    /// System.Reactive's methods.
+    let combined (a: IObservable<int>) (b: IObservable<int>) (inner: IObservable<IObservable<int>>) =
+        let pairs = a.CombineLatest(b, (fun x y -> x + y)).Merge(a.Zip(b, (fun x y -> x * y)))
+        let latest = a.WithLatestFrom(b, (fun x y -> x - y)).Concat(a.Amb(b))
+        pairs.Merge(latest).Merge(inner.Switch()).Merge(inner.Merge()).Merge(a.SelectMany(fun x -> b))
+
+    let chosen (a: IObservable<int>) (b: IObservable<int>) =
+        let some = a.Take(3).Skip(1).TakeWhile(fun x -> x < 9).SkipWhile(fun x -> x < 0)
+        let ends = a.TakeUntil(b).SkipUntil(b).TakeLast(2).SkipLast(1)
+        let one = a.FirstAsync().Concat(a.LastAsync()).Concat(a.Min()).Concat(a.Max())
+        let checks = a.Any(fun x -> x > 1).Concat(a.All(fun x -> x > 1))
+        let totals = a.Scan(fun x y -> x + y).Concat(a.Aggregate(fun x y -> x + y))
+        struct (some, ends, one, checks, totals)
+
+    let plain (a: IObservable<int>) (log: int -> unit) =
+        a
+            .Where(fun x -> x > 0)
+            .DistinctUntilChanged()
+            .Throttle(soon)
+            .Sample(soon)
+            .Delay(soon)
+            .StartWith(1)
+            .Append(2)
+            .DefaultIfEmpty(3)
+            .Catch(a)
+            .Retry(2)
+            .Repeat(2)
+            .Timeout(soon)
+            .Do(log)
+            .Finally(fun () -> log 0)
+            .ObserveOn(Scheduler.Default)
+            .Publish()
+            .RefCount()
+
+    let listen (a: IObservable<int>) (seen: ResizeArray<string>) (all: CompositeDisposable) =
+        a.Replay(1).Connect() |> ignore
+        a.Subscribe((fun x -> seen.Add(string x)), (fun (e: exn) -> seen.Add e.Message), (fun () -> seen.Add "end")).DisposeWith(all) |> ignore
+
+    let fail (subject: Subject<int>) = subject.OnError(exn "broken")
+
+    /// The functions of FSharp.Control.Reactive.
+    let piped (a: IObservable<int>) (b: IObservable<int>) (seen: ResizeArray<string>) =
+        a
+        |> FSharp.Control.Reactive.Observable.filter (fun x -> x > 1)
+        |> FSharp.Control.Reactive.Observable.distinctUntilChanged
+        |> FSharp.Control.Reactive.Observable.take 3
+        |> FSharp.Control.Reactive.Observable.merge b
+        |> FSharp.Control.Reactive.Observable.subscribeWithError (fun x -> seen.Add(string x)) (fun e -> seen.Add e.Message)
+
+    let show (run: Subject<int> -> Subject<int> -> ResizeArray<string> -> unit) =
+        use a = new Subject<int>()
+        use b = new Subject<int>()
+        let seen = ResizeArray()
+        run a b seen
+        String.Join(",", seen)
+
 let outcome (run: unit -> string) =
     try
         run ()
@@ -472,4 +537,23 @@ let main _ =
     show "culture" (fun () -> culture 1234)
     show "elmish" Stores.elmish
     show "fluxor" Stores.fluxor
+
+    show "listen" (fun () ->
+        Streams.show (fun a _ seen ->
+            let all = new System.Reactive.Disposables.CompositeDisposable()
+            Streams.listen a seen all
+            a.OnNext 1
+            all.Dispose()
+            a.OnNext 2))
+
+    show "fail" (fun () ->
+        Streams.show (fun a _ seen ->
+            Streams.listen a seen (new System.Reactive.Disposables.CompositeDisposable())
+            Streams.fail a))
+
+    show "piped" (fun () ->
+        Streams.show (fun a b seen ->
+            use _ = Streams.piped a b seen
+            List.iter a.OnNext [ 1; 2; 2; 3 ]
+            b.OnNext 0))
     0

@@ -7,6 +7,7 @@ import traverseModule from '@babel/traverse';
 import generateModule from '@babel/generator';
 import * as t from '@babel/types';
 import { expressionMutations, statementMutations, catalog } from './mutators.mjs';
+import { rxjsNames, rxjsPrelude } from './rxjs.mjs';
 import { runsOnce } from './store.mjs';
 
 const traverse = traverseModule.default ?? traverseModule;
@@ -149,6 +150,7 @@ export function analyze(code, filePath, options = {}) {
   const enabled = options.enabled ?? (() => true);
   const ast = parseSource(code, filePath);
   const suppressed = suppressions(ast);
+  const rxjs = rxjsNames(ast.program);
   const mutations = [];
 
   const visit = (path, list, kind) => {
@@ -183,7 +185,7 @@ export function analyze(code, filePath, options = {}) {
   traverse(ast, {
     enter(path) {
       if (path.isExpression() && !path.isTSAsExpression?.() && !cannotPlace(path)) {
-        visit(path, expressionMutations(path), 'expression');
+        visit(path, expressionMutations(path, rxjs), 'expression');
       } else if (path.isStatement()) {
         visit(path, statementMutations(path), 'statement');
       }
@@ -191,7 +193,7 @@ export function analyze(code, filePath, options = {}) {
   });
 
   for (const m of mutations) m.key = keyFor(filePath, ast.tokens ?? [], m);
-  return { ast, mutations };
+  return { ast, mutations, rxjs };
 }
 
 /**
@@ -200,7 +202,7 @@ export function analyze(code, filePath, options = {}) {
  * at the right line.
  */
 export function place(analysis, idOf) {
-  const { ast, mutations } = analysis;
+  const { ast, mutations, rxjs } = analysis;
   const byNode = new Map();
   for (const m of mutations) {
     if (m.suppressed) continue;
@@ -235,8 +237,9 @@ export function place(analysis, idOf) {
   });
 
   // After any directives ("use strict" must stay first), so strictness is unchanged.
-  const prelude = parse(RUNTIME_PRELUDE, { sourceType: 'script' }).program.body[0];
-  ast.program.body.unshift(prelude);
+  const used = mutations.filter((m) => !m.suppressed && m.id.startsWith('rx.')).map((m) => m.replacementText).join('\n');
+  const prelude = parse(RUNTIME_PRELUDE + rxjsPrelude(rxjs, used), { sourceType: 'module' }).program.body;
+  ast.program.body.unshift(...prelude);
   return generate(ast, { retainLines: true, comments: true }).code;
 }
 

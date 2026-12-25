@@ -11,6 +11,7 @@ mod mutators;
 mod place;
 mod project;
 mod regex;
+mod rxjs;
 mod stats;
 mod store;
 

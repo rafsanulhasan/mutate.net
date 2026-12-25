@@ -47,6 +47,12 @@ its own notes in [docs/release-notes](docs/release-notes).
   (JavaScript and TypeScript), Yew and Yewdux (Rust) and Bubble Tea (Go): ignored actions, members that keep their old value, a state that is
   changed instead of copied, missing cases and slices, skipped effects, middleware, and selectors without memoization. They turn on by themselves. The Calculator
   sample has such a store in each of the five languages. See [docs/stores.md](docs/stores.md).
+- **Reactive libraries**: `rx.*` mutators for Rx.NET and R3 (C#), System.Reactive and FSharp.Control.Reactive (F#), RxJS (JavaScript and
+  TypeScript), RxPY (Python), RxJava and Reactor (Java), RxPHP (PHP), RxGo and samber/ro (Go), rxrust and futures (Rust): operators that
+  combine, select, share or time values differently, operators left out, and errors and subscriptions nobody looks after. Seven
+  `reactiveui.*` mutators for ReactiveUI view models and bindings in C#. They turn on by themselves. See
+  [docs/reactive.md](docs/reactive.md).
+- Fixed: C# projects with interceptors from a source generator, such as ReactiveUI 28, no longer fail to build when mutated (CS9234).
 - `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in

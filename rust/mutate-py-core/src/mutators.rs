@@ -159,6 +159,7 @@ pub fn catalog() -> Vec<(&'static str, String)> {
             "a if c else b to a if (c) or True else b".to_string(),
         ),
     ]);
+    all.extend(crate::reactive::catalog());
     all.sort_by_key(|(id, _)| *id);
     all
 }

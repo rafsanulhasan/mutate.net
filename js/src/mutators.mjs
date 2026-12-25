@@ -4,6 +4,7 @@
 // node (whose children already hold their own schemata).
 import * as t from '@babel/types';
 import { mutatePattern, quoteString, regexCatalog } from './regex.mjs';
+import { isRxjsNamespace, observerMutations, rxjsCallMutations, rxjsCatalog } from './rxjs.mjs';
 import { storeCatalog, storeMutations } from './store.mjs';
 
 const binarySwaps = {
@@ -95,13 +96,14 @@ export const catalog = [
   { id: 'block.removal', description: 'empty a function, if, else, loop or try body' },
   ...regexCatalog,
   ...storeCatalog,
+  ...rxjsCatalog,
 ];
 
 /**
  * Mutations for an expression node. `path` gives the context (parent, key) so mutators can skip places where a
- * change would not compile or would change only a type.
+ * change would not compile or would change only a type. `rxjs` holds the file's names for RxJS (rxjsNames), if any.
  */
-export function expressionMutations(path) {
+export function expressionMutations(path, rxjs = null) {
   const node = path.node;
   const out = [];
   switch (node.type) {
@@ -158,6 +160,7 @@ export function expressionMutations(path) {
       break;
     case 'ObjectExpression':
       if (node.properties.length > 0) out.push({ id: 'object.to-empty', replacement: () => t.objectExpression([]) });
+      out.push(...observerMutations(node, path.parent));
       break;
     case 'OptionalMemberExpression':
       out.push(...optionalMutations(node));
@@ -166,7 +169,8 @@ export function expressionMutations(path) {
     case 'OptionalCallExpression': {
       if (node.type === 'OptionalCallExpression') out.push(...optionalMutations(node));
       const callee = node.callee;
-      const isMember = t.isMemberExpression(callee) || t.isOptionalMemberExpression(callee);
+      out.push(...rxjsCallMutations(rxjs, node));
+      const isMember = !isRxjsNamespace(rxjs, callee.object) && (t.isMemberExpression(callee) || t.isOptionalMemberExpression(callee));
       if (isMember && !callee.computed && t.isIdentifier(callee.property)) {
         const name = callee.property.name;
         const swap = Object.hasOwn(methodSwaps, name) ? methodSwaps[name] : undefined;

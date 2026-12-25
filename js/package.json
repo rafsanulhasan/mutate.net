@@ -5,7 +5,9 @@
   "license": "MIT",
   "type": "module",
   "private": true,
-  "bin": { "mutate-js": "./src/cli.mjs" },
+  "bin": {
+    "mutate-js": "./src/cli.mjs"
+  },
   "scripts": {
     "build": "esbuild src/cli.mjs --bundle --platform=node --format=esm --target=node20 --outfile=dist/mutate-js.mjs --external:vitest --external:vitest/* --banner:js=\"import { createRequire as __mutateCreateRequire } from 'node:module'; const require = __mutateCreateRequire(import.meta.url);\" && esbuild src/test-worker.mjs src/tap-hook.mjs --bundle --platform=node --format=esm --target=node20 --outdir=dist --out-extension:.js=.mjs",
     "test": "node --test"
@@ -18,8 +20,11 @@
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "rxjs": "7.8.2",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  }
 }

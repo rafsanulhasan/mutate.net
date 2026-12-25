@@ -126,13 +126,14 @@ internal static class FSharpMutators
         foreach (var swap in FSharpSwaps.Functions.Values.SelectMany(s => s).Select(s => (s.Id, s.Description))
             .Concat(FSharpSwaps.Methods.Values.SelectMany(s => s).Select(s => (s.Id, Description: (string?)$"{s.From}() → {s.To}()"))).DistinctBy(s => s.Id))
         {
-            if (all.All(d => d.Id != swap.Id))
+            if (!swap.Id.StartsWith("rx.", StringComparison.Ordinal) && all.All(d => d.Id != swap.Id))
             {
                 Add(swap.Id, swap.Description!);
             }
         }
 
         all.AddRange(RegexPatternMutations.Descriptors);
+        all.AddRange(ReactiveOperators.Descriptors);
 
         Add("store.reducer.ignore-action", "a reducer or an Elmish update returns the state it was given");
         Add("store.reducer.drop-update", "a reducer or an Elmish update keeps the old value of one field of the state");

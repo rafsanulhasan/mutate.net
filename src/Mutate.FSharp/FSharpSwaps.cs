@@ -1,3 +1,5 @@
+using MutateNet.Core;
+
 namespace MutateNet.FSharp;
 
 /// <summary>The functions and methods that are swapped for another.</summary>
@@ -53,6 +55,50 @@ internal static class FSharpSwaps
         ("exists", "forall", "Any", "All"), ("sortBy", "sortByDescending", "OrderBy", "OrderByDescending"),
         ("sort", "sortDescending", "Order", "OrderDescending"), ("skip", "take", "Skip", "Take"),
         ("skipWhile", "takeWhile", "SkipWhile", "TakeWhile"), ("min", "max", "Min", "Max"), ("minBy", "maxBy", "MinBy", "MaxBy"),
+    ];
+
+    private static readonly (string From, string To, string Id)[] s_reactiveSwaps =
+    [
+        ("combineLatest", "zip", "combine-latest-to-zip"), ("combineLatestSeq", "zipSeq", "combine-latest-to-zip"), ("combineLatestArray", "zipArray", "combine-latest-to-zip"),
+        ("zip", "combineLatest", "zip-to-combine-latest"), ("zipSeq", "combineLatestSeq", "zip-to-combine-latest"), ("zipArray", "combineLatestArray", "zip-to-combine-latest"),
+        ("mergeSeq", "concatSeq", "merge-to-concat"), ("mergeArray", "concatArray", "merge-to-concat"), ("mergeInner", "concatInner", "merge-to-concat"),
+        ("concat", "merge", "concat-to-merge"), ("concatSeq", "mergeSeq", "concat-to-merge"), ("concatArray", "mergeArray", "concat-to-merge"), ("concatInner", "mergeInner", "concat-to-merge"),
+        ("switch", "mergeInner", "switch-to-merge"), ("switchMap", "flatmap", "switch-to-merge"),
+        ("mergeInner", "switch", "merge-to-switch"), ("flatmap", "switchMap", "merge-to-switch"),
+        ("amb", "merge", "race-to-merge"), ("ambSeq", "mergeSeq", "race-to-merge"), ("ambArray", "mergeArray", "race-to-merge"),
+        ("take", "skip", "take-to-skip"), ("takeSpan", "skipSpan", "take-to-skip"), ("skip", "take", "skip-to-take"), ("skipSpan", "takeSpan", "skip-to-take"),
+        ("takeWhile", "skipWhile", "take-while-to-skip-while"), ("skipWhile", "takeWhile", "skip-while-to-take-while"),
+        ("takeUntilOther", "skipUntilOther", "take-until-to-skip-until"), ("skipUntilOther", "takeUntilOther", "skip-until-to-take-until"),
+        ("takeUntilTime", "skipUntil", "take-until-to-skip-until"), ("skipUntil", "takeUntilTime", "skip-until-to-take-until"),
+        ("takeLast", "skipLast", "take-last-to-skip-last"), ("skipLast", "takeLast", "skip-last-to-take-last"),
+        ("throttle", "sample", "debounce-to-throttle"), ("throttleOn", "sampleOn", "debounce-to-throttle"),
+        ("sample", "throttle", "throttle-to-debounce"), ("sampleOn", "throttleOn", "throttle-to-debounce"),
+        ("first", "last", "first-to-last"), ("firstIf", "lastIf", "first-to-last"), ("last", "first", "last-to-first"), ("lastIf", "firstIf", "last-to-first"),
+        ("exists", "all", "any-to-all"), ("all", "exists", "all-to-any"),
+        ("scan", "reduce", "scan-to-reduce"), ("reduce", "scan", "reduce-to-scan"), ("aggregate", "scan", "reduce-to-scan"),
+        ("replay", "publish", "replay-to-publish"),
+    ];
+
+    /// <summary>Functions that a stream can do without, and how many arguments they take before the stream.</summary>
+    private static readonly (string Id, int Arguments, string[] Names)[] s_reactiveRemovals =
+    [
+        ("remove-filter", 1, ["filter", "filteri"]),
+        ("remove-distinct", 0, ["distinct", "distinctUntilChanged"]),
+        ("remove-distinct", 1, ["distinctKey", "distinctCompare", "distinctUntilChangedKey", "distinctUntilChangedCompare"]),
+        ("remove-debounce", 1, ["throttle"]), ("remove-debounce", 2, ["throttleOn"]),
+        ("remove-throttle", 1, ["sample"]), ("remove-throttle", 2, ["sampleOn"]),
+        ("remove-delay", 1, ["delay", "delaySubscription"]), ("remove-delay", 2, ["delayOn", "delaySubscriptionOn"]),
+        ("remove-start-with", 1, ["startWith"]),
+        ("remove-default-if-empty", 0, ["defaultIfEmpty"]), ("remove-default-if-empty", 1, ["defaultIfEmptyIs"]),
+        ("remove-catch", 1, ["catch", "catchWith", "onErrorConcat"]),
+        ("remove-retry", 0, ["retry"]), ("remove-retry", 1, ["retryCount"]),
+        ("remove-repeat", 0, ["repeat"]),
+        ("remove-timeout", 1, ["timeout", "timeoutSpan"]), ("remove-timeout", 2, ["timeoutOther", "timeoutSpanOther"]),
+        ("remove-tap", 1, ["iter", "perform"]),
+        ("remove-finally", 1, ["finallyDo", "performFinally"]),
+        ("remove-take", 1, ["take", "takeSpan"]),
+        ("remove-take-until", 1, ["takeUntilOther", "takeUntilTime"]),
+        ("remove-scheduler", 0, ["synchronize"]), ("remove-scheduler", 1, ["observeOn", "observeOnContext", "subscribeOn", "subscribeOnContext"]),
     ];
 
     /// <summary>
@@ -154,7 +200,49 @@ internal static class FSharpSwaps
                 [new FunctionSwap("null.coalesce-left", "(fun _ a -> {M}get a)"), new FunctionSwap("null.coalesce-right", "(fun b _ -> b ())")];
         }
 
+        AddReactive(functions);
         return functions.ToDictionary(f => f.Key, f => f.Value.ToArray(), StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// The functions on streams of FSharp.Control.Reactive (and <c>Observable.filter</c>, which FSharp.Core has too), with the
+    /// stream as their last argument. System.Reactive's methods are in the finder, as they need their arguments' types.
+    /// </summary>
+    private static void AddReactive(Dictionary<string, List<FunctionSwap>> functions)
+    {
+        const string module = "FSharp.Control.Reactive.Observable.";
+        void Add(string name, string id, string code)
+        {
+            if (!functions.TryGetValue(module + name, out List<FunctionSwap>? list))
+            {
+                functions[module + name] = list = [];
+            }
+
+            id = "rx." + id;
+            list.Add(new FunctionSwap(id, code));
+        }
+
+        foreach ((string from, string to, string id) in s_reactiveSwaps)
+        {
+            Add(from, id, "{M}" + to);
+        }
+
+        foreach ((string id, int arguments, string[] names) in s_reactiveRemovals)
+        {
+            foreach (string name in names)
+            {
+                Add(name, id, arguments == 0 ? "id" : $"(fun {string.Concat(Enumerable.Repeat("_ ", arguments))}xs -> xs)");
+            }
+        }
+
+        Add("merge", "merge-to-concat", "{M}concat");
+        Add("replayBuffer", "replay-to-publish", "(fun _ xs -> {M}publish xs)");
+        Add("replayWindow", "replay-to-publish", "(fun _ xs -> {M}publish xs)");
+        Add("subscribeWithError", "drop-error-handler", "(fun f _ xs -> {M}subscribe f xs)");
+        Add("subscribeWithCompletion", "drop-completed-handler", "(fun f _ xs -> {M}subscribe f xs)");
+        Add("subscribeWithCallbacks", "drop-error-handler", "(fun f _ g xs -> {M}subscribeWithCompletion f g xs)");
+        Add("subscribeWithCallbacks", "drop-completed-handler", "(fun f g _ xs -> {M}subscribeWithError f g xs)");
+        functions["Microsoft.FSharp.Control.Observable.filter"] = [new FunctionSwap("rx.remove-filter", "(fun _ xs -> xs)")];
     }
 
     private static Dictionary<string, (string Id, string From, string To)[]> BuildMethods()

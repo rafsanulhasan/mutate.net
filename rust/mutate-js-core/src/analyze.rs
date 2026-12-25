@@ -14,6 +14,7 @@ use sha2::{Digest, Sha256};
 
 use crate::mutators::{self, ASSIGNMENT, BINARY, LOGICAL};
 use crate::regex;
+use crate::rxjs;
 use crate::store::StoreFile;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -55,6 +56,8 @@ pub struct Analysis {
     pub mutations: Vec<Mutation>,
     /// Where the runtime prelude goes: after a hashbang line and the directive prologue.
     pub prelude_at: u32,
+    /// The names mutants give RxJS modules, each with the statement that a file with such a mutant needs.
+    pub rxjs: Vec<(&'static str, String)>,
 }
 
 /// Picks the parser mode from the file name: TypeScript for .ts/.mts/.cts/.tsx, JSX for .jsx/.tsx/.js.
@@ -85,7 +88,7 @@ pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) ->
     let program = &parsed.program;
     let suppressions = suppressions(source, program);
     let mut visitor =
-        Collector { source, stack: Vec::new(), found: Vec::new(), enabled, comments: comment_spans(program), store: StoreFile::of(program) };
+        Collector { source, stack: Vec::new(), found: Vec::new(), enabled, comments: comment_spans(program), rxjs: rxjs::Names::of(program), store: StoreFile::of(program) };
     visitor.visit_program(program);
 
     let mut prelude_at = program.hashbang.as_ref().map_or(0, |h| {
@@ -130,7 +133,7 @@ pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) ->
         });
     }
 
-    Ok(Analysis { source: source.to_string(), mutations, prelude_at })
+    Ok(Analysis { source: source.to_string(), mutations, prelude_at, rxjs: visitor.rxjs.preludes() })
 }
 
 struct Found {
@@ -154,6 +157,7 @@ pub(crate) struct Collector<'a, 's> {
     found: Vec<Found>,
     enabled: &'s dyn Fn(&str) -> bool,
     comments: Vec<Span>,
+    rxjs: rxjs::Names,
     pub(crate) store: StoreFile,
 }
 
@@ -310,6 +314,7 @@ impl<'a> Collector<'a, '_> {
             AstKind::ObjectExpression(o) => {
                 if !o.properties.is_empty() {
                     self.push("object.to-empty", SiteKind::Expression, span, whole("{}"));
+                    self.observer_mutations(o, span);
                 }
             }
             AstKind::StaticMemberExpression(_) | AstKind::ComputedMemberExpression(_) | AstKind::PrivateFieldExpression(_) => {
@@ -521,7 +526,102 @@ impl<'a> Collector<'a, '_> {
         }
     }
 
+    /// Mutations of the observer in `stream.subscribe({ next, error, complete })`: one handler less.
+    fn observer_mutations(&mut self, observer: &ObjectExpression<'a>, span: Span) {
+        let is_observer = matches!(self.parent(), Some(parent @ AstKind::CallExpression(call))
+            if call.arguments.first().is_some_and(|a| a.span() == span)
+                && matches!(&call.callee, Expression::StaticMemberExpression(m) if m.property.name == "subscribe")
+                && !contains_optional_link(parent));
+        if !is_observer || observer.properties.len() < 2 {
+            return;
+        }
+
+        for (i, property) in observer.properties.iter().enumerate() {
+            let key = match property {
+                ObjectPropertyKind::ObjectProperty(p) => &p.key,
+                ObjectPropertyKind::MethodProperty(p) => &p.key,
+                ObjectPropertyKind::SpreadProperty(_) => continue,
+            };
+            let id = match key {
+                PropertyKey::StaticIdentifier(key) if key.name == "error" => "rx.drop-error-handler",
+                PropertyKey::StaticIdentifier(key) if key.name == "complete" => "rx.drop-completed-handler",
+                _ => continue,
+            };
+
+            // With the comma behind it, or for the last one the comma in front.
+            let edit = match observer.properties.get(i + 1) {
+                Some(next) => Edit { start: property.span().start, end: next.span().start, text: String::new() },
+                None => Edit { start: observer.properties[i - 1].span().end, end: property.span().end, text: String::new() },
+            };
+            self.push(id, SiteKind::Expression, span, vec![edit]);
+        }
+    }
+
+    /// Mutations of a call in a file that uses RxJS: an operator, `subscribe` with handlers in a row, or
+    /// `subject.error(e)`. True for an operator, which is not an array method of the same name.
+    fn rxjs_mutations(&mut self, call: &CallExpression<'a>, span: Span) -> bool {
+        if !self.rxjs.any() || contains_optional_link(&AstKind::CallExpression(call)) {
+            return matches!(&call.callee, Expression::StaticMemberExpression(m) if self.rxjs.is_namespace(&m.object));
+        }
+
+        let callee = call.callee.span();
+        let operator = match &call.callee {
+            Expression::Identifier(id) => self.rxjs.operators.get(id.name.as_str()).map(|(name, alias)| (name.clone(), callee, alias.map(|a| format!("{a}.")))),
+            Expression::StaticMemberExpression(m) if self.rxjs.is_namespace(&m.object) => {
+                Some((m.property.name.to_string(), m.property.span, Some(String::new())))
+            }
+            _ => None,
+        };
+        if let Some((name, at, prefix)) = operator {
+            for (id, to) in rxjs::swaps(&name, &call.arguments) {
+                let Some(prefix) = &prefix else { break };
+                let mut edits = vec![Edit { start: at.start, end: at.end, text: format!("{prefix}{to}") }];
+                if name == "shareReplay" {
+                    edits.push(Edit { start: callee.end, end: span.end, text: "()".to_string() });
+                }
+                self.push(id, SiteKind::Expression, span, edits);
+            }
+
+            if let Some(id) = rxjs::removal(&name) {
+                self.push(id, SiteKind::Expression, span, vec![Edit { start: span.start, end: span.end, text: "source => source".to_string() }]);
+            }
+
+            return true;
+        }
+
+        let Expression::StaticMemberExpression(member) = &call.callee else { return false };
+        let arguments = &call.arguments;
+        if member.property.name == "subscribe" && (2..=3).contains(&arguments.len()) && !arguments.iter().any(|a| matches!(a, Argument::SpreadElement(_))) {
+            let last = arguments.len() - 1;
+            let without_last = Edit { start: arguments[last - 1].span().end, end: arguments[last].span().end, text: String::new() };
+            let without_error = if last == 1 {
+                without_last.clone()
+            } else {
+                Edit { start: arguments[1].span().start, end: arguments[1].span().end, text: "undefined".to_string() }
+            };
+            self.push("rx.drop-error-handler", SiteKind::Expression, span, vec![without_error]);
+            if last == 2 {
+                self.push("rx.drop-completed-handler", SiteKind::Expression, span, vec![without_last]);
+            }
+        }
+
+        if member.property.name == "error" && arguments.len() == 1 && rxjs::is_observer_name(&member.object) {
+            let name = member.property.span;
+            let edits = vec![
+                Edit { start: name.start, end: name.end, text: "complete".to_string() },
+                Edit { start: name.end, end: span.end, text: "()".to_string() },
+            ];
+            self.push("rx.error-to-completed", SiteKind::Expression, span, edits);
+        }
+
+        false
+    }
+
     fn call_mutations(&mut self, call: &CallExpression<'a>, span: Span) {
+        if self.rxjs_mutations(call, span) {
+            return;
+        }
+
         let Expression::StaticMemberExpression(member) = &call.callee else { return };
         let name = member.property.name.as_str();
         if let Some(to) = mutators::method_swap(name) {

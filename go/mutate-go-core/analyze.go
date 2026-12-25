@@ -124,6 +124,8 @@ func (a *analyzer) Visit(n ast.Node) ast.Visitor {
 		a.binary(n)
 	case *ast.UnaryExpr:
 		a.unary(n)
+	case *ast.CallExpr:
+		a.call(n)
 	case *ast.IncDecStmt:
 		a.incDec(n)
 	case *ast.AssignStmt:

@@ -2,7 +2,7 @@
 //! original source, so the instrumented file keeps the original's lines, and compiler errors can be traced back
 //! to the mutant that caused them.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use proc_macro2::{LineColumn, Span};
 use sha2::{Digest, Sha256};
@@ -10,6 +10,7 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 
 use crate::mutators;
+use crate::reactive::{self, Change};
 
 /// How a site holds its mutants in the instrumented code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,6 +69,8 @@ pub fn analyze(source: &str, file_path: &str, enabled: &dyn Fn(&str) -> bool) ->
         member: (0, 0),
         member_path: String::new(),
         generics: Vec::new(),
+        expressions: HashMap::new(),
+        reactive: reactive::used(source),
     };
     walker.visit_file(&file);
     let Walker { sites, mut mutations, .. } = walker;
@@ -110,6 +113,10 @@ struct Walker<'a> {
     member_path: String,
     /// Type parameters in scope.
     generics: Vec<HashSet<String>>,
+    /// The Expr sites by their span: a closure's body can be an operator with mutants of its own.
+    expressions: HashMap<(usize, usize), usize>,
+    /// True when the file uses a library of streams.
+    reactive: bool,
 }
 
 impl Walker<'_> {
@@ -118,6 +125,14 @@ impl Walker<'_> {
     }
 
     fn site(&mut self, kind: SiteKind, start: usize, end: usize) -> usize {
+        if kind == SiteKind::Expr {
+            if let Some(&site) = self.expressions.get(&(start, end)) {
+                return site;
+            }
+
+            self.expressions.insert((start, end), self.sites.len());
+        }
+
         self.sites.push(Site { kind, start, end });
         self.sites.len() - 1
     }
@@ -289,6 +304,58 @@ impl Walker<'_> {
         self.add(id, site, start, end, code.clone(), code);
     }
 
+    /// An operator of a stream: what it is given changes, so that it lets everything through.
+    fn operator(&mut self, e: &syn::ExprMethodCall) {
+        let method = e.method.to_string();
+        if method == "error"
+            && e.args.len() == 1
+            && is_observer(&e.receiver)
+            && (self.enabled)(reactive::ERROR_TO_COMPLETED)
+        {
+            let (start, end) = self.range(e.span());
+            let code = format!(
+                "{}complete()",
+                &self.source[start..self.range(e.method.span()).0]
+            );
+            let site = self.site(SiteKind::Expr, start, end);
+            self.add(
+                reactive::ERROR_TO_COMPLETED,
+                site,
+                start,
+                end,
+                code.clone(),
+                code,
+            );
+            return;
+        }
+
+        let (Some((id, change)), Some(argument)) = (reactive::operator(&method), e.args.first())
+        else {
+            return;
+        };
+        let (at, code) = match (change, argument) {
+            // futures' filter wants a future: `|x| ready(p(x))` has a mutant in it, an async block has no type to match.
+            (Change::Body("true"), syn::Expr::Closure(closure)) => match &*closure.body {
+                syn::Expr::Call(call) if ends_with_ready(&call.func) && call.args.len() == 1 => (call.args[0].span(), "true"),
+                syn::Expr::Async(_) => return,
+                body => (body.span(), "true"),
+            },
+            (Change::Body(code), syn::Expr::Closure(closure)) => (closure.body.span(), code),
+            (Change::Argument(code), _) => (argument.span(), code),
+            (Change::Literal(code), syn::Expr::Macro(_) | syn::Expr::Lit(_)) => {
+                (argument.span(), code)
+            }
+            _ => return,
+        };
+        let (start, end) = self.range(at);
+        if !(self.enabled)(id) || self.source[start..end] == *code {
+            return;
+        }
+
+        let site = self.site(SiteKind::Expr, start, end);
+        self.add(id, site, start, end, code.into(), code.into());
+    }
+
     fn boolean(&mut self, value: bool, span: Span) {
         let (id, code) = if value { (mutators::TRUE_TO_FALSE, "false") } else { (mutators::FALSE_TO_TRUE, "true") };
         if !(self.enabled)(id) {
@@ -426,6 +493,14 @@ impl<'ast> Visit<'ast> for Walker<'_> {
         visit::visit_expr_binary(self, e);
     }
 
+    fn visit_expr_method_call(&mut self, e: &'ast syn::ExprMethodCall) {
+        if self.active && self.reactive {
+            self.operator(e);
+        }
+
+        visit::visit_expr_method_call(self, e);
+    }
+
     fn visit_expr_unary(&mut self, e: &'ast syn::ExprUnary) {
         if self.active {
             self.unary(e);
@@ -447,6 +522,30 @@ impl<'ast> Visit<'ast> for Walker<'_> {
 
         visit::visit_expr_match(self, e);
     }
+}
+
+fn ends_with_ready(function: &syn::Expr) -> bool {
+    matches!(function, syn::Expr::Path(p) if p.path.segments.last().is_some_and(|s| s.ident == "ready"))
+}
+
+/// observer, subscriber and something_subject: log.error(e) is something else.
+fn is_observer(receiver: &syn::Expr) -> bool {
+    let name = match receiver {
+        syn::Expr::Path(p) => p.path.segments.last().map(|s| s.ident.to_string()),
+        syn::Expr::Field(f) => match &f.member {
+            syn::Member::Named(name) => Some(name.to_string()),
+            syn::Member::Unnamed(_) => None,
+        },
+        syn::Expr::MethodCall(call) if call.method == "clone" => {
+            return is_observer(&call.receiver);
+        }
+        _ => None,
+    };
+    name.is_some_and(|n| {
+        ["observer", "subscriber", "subject"]
+            .iter()
+            .any(|end| n.ends_with(end))
+    })
 }
 
 /// True for items the run leaves alone: tests, `#[cfg(test)]` code and `#[mutants::skip]`.
@@ -602,6 +701,60 @@ mod tests {
         let ids = |source: &str| found(source).into_iter().filter(|(id, _)| id.starts_with("match.arm")).count();
         assert_eq!(ids("fn f(x: u8) { match x { 1 => a(), 2 if b() => a(), _ => c() } }"), 2);
         assert_eq!(ids("fn f(x: bool) { match x { true => a(), false => c() } }"), 0);
+    }
+
+    #[test]
+    fn changes_what_stream_operators_are_given() {
+        let rx = |head: &str, body: &str| -> Vec<(&'static str, String)> {
+            found(&format!("{head}\nfn f() {{ {body} }}"))
+                .into_iter()
+                .filter(|(id, _)| id.starts_with("rx."))
+                .collect()
+        };
+        let rxrust = "use rxrust::prelude::*;";
+        let mutant = |id: &'static str, code: &str| (id, code.to_string());
+        assert_eq!(
+            rx(rxrust, "a.filter(|x| x > 1).take(n);"),
+            [
+                mutant("rx.remove-filter", "true"),
+                mutant("rx.remove-take", "usize::MAX")
+            ]
+        );
+        assert_eq!(
+            rx(rxrust, "a.skip(0).filter(is_odd).start_with(values);"),
+            []
+        );
+        assert_eq!(
+            rx(rxrust, "subject.clone().error(e); log.error(e);"),
+            [mutant(
+                "rx.error-to-completed",
+                "subject.clone().complete()"
+            )]
+        );
+        assert_eq!(
+            rx("use futures::StreamExt;", "a.inspect(|x| see(x));"),
+            [mutant("rx.remove-tap", "()")]
+        );
+        assert_eq!(rx("use futures::StreamExt;", "a.filter(|x| ready(x > 1)).filter(|x| async { x > 1 });"), [mutant("rx.remove-filter", "true")]);
+        assert_eq!(rx("", "a.iter().filter(|x| x > 1).take(2);"), []);
+    }
+
+    #[test]
+    fn a_closure_body_with_two_kinds_of_mutants_is_one_site() {
+        let analysis = analyze(
+            "use rxrust::prelude::*;\nfn f() { a.filter(|x| x == 1); }",
+            "src/lib.rs",
+            &|_| true,
+        )
+        .unwrap();
+        let sites: Vec<_> = analysis
+            .mutations
+            .iter()
+            .filter(|m| m.original_text == "x == 1")
+            .map(|m| m.site)
+            .collect();
+        assert_eq!(sites.len(), 2);
+        assert_eq!(sites[0], sites[1]);
     }
 
     #[test]

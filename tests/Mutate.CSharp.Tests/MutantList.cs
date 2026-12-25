@@ -12,11 +12,12 @@ internal static class MutantList
     /// Mutates and compiles <paramref name="source"/>, and expects exactly the lines of <paramref name="expected"/> for the
     /// mutators whose ids start with one of <paramref name="prefixes"/>, in order. A mutant that does not compile ends with
     /// the error's code. <paramref name="include"/> turns on opt-in mutators.
+    /// <paramref name="libraries"/> holds a type of each package the source uses.
     /// </summary>
-    public static void Check(string source, string[] prefixes, string[] include, string expected, LanguageVersion language = LanguageVersion.Preview, OutputKind output = OutputKind.DynamicallyLinkedLibrary)
+    public static void Check(string source, string[] prefixes, string[] include, string expected, LanguageVersion language = LanguageVersion.Preview, OutputKind output = OutputKind.DynamicallyLinkedLibrary, Type[]? libraries = null)
     {
         CSharpMutationResult result = TestCompiler.Mutate(
-            TestCompiler.Compile(source, preprocessorSymbols: ["NETCOREAPP"], allowUnsafe: true, language: language, output: output),
+            TestCompiler.Compile(source, preprocessorSymbols: ["NETCOREAPP"], allowUnsafe: true, language: language, output: output, libraries: libraries),
             new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = include } });
 
         Assert.Empty(result.UnresolvedErrors);
