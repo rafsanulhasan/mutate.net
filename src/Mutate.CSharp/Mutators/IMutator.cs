@@ -28,9 +28,9 @@ internal interface IMutator
     bool RequiresTypeCheck => false;
 }
 
-/// <summary>A mutator of the markup of <c>.razor</c> files, through the render tree calls Razor generates for it.</summary>
+/// <summary>A mutator of the markup of <c>.razor</c> or <c>.cshtml</c> files, through the code Razor generates for it.</summary>
 internal interface IRazorMutator : IMutator
 {
-    /// <summary>Adds the mutations of <paramref name="node"/>, a node the Razor generator wrote, with their place in the <c>.razor</c> file.</summary>
-    void Mutate(SyntaxNode node, RazorDocument razor, List<(MutationCandidate Candidate, TextSpan Span)> output);
+    /// <summary>Adds the mutations of <paramref name="node"/>, a node the Razor generator wrote, with their place in the file it comes from.</summary>
+    void Mutate(SyntaxNode node, RazorDocument razor, SemanticModel model, List<(MutationCandidate Candidate, TextSpan Span)> output, CancellationToken cancellationToken);
 }

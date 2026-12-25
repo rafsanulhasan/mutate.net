@@ -1,0 +1,2 @@
+@model RiskRating
+<span class="risk @(Model >= RiskRating.High ? "alert" : "calm")">@Model</span>

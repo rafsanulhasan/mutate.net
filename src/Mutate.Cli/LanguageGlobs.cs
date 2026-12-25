@@ -8,7 +8,7 @@ internal static class LanguageGlobs
 {
     private static readonly Dictionary<string, string> s_components = new(StringComparer.OrdinalIgnoreCase)
     {
-        [".cs"] = "csharp", [".razor"] = "csharp",
+        [".cs"] = "csharp", [".razor"] = "csharp", [".cshtml"] = "csharp",
         [".fs"] = "fsharp",
         [".js"] = "js", [".jsx"] = "js", [".mjs"] = "js", [".cjs"] = "js", [".ts"] = "js", [".tsx"] = "js", [".mts"] = "js", [".cts"] = "js",
         [".rs"] = "rust",

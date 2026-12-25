@@ -142,6 +142,8 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
   one design rule each (a layer uses the one above it, a sealed class is unsealed), so a missing rule shows as a survivor.
 - **Blazor components:** `.razor` files are mutated, C# and markup, with mutators for event handlers, `@bind`,
   component parameters, output and rendering, and tested with bUnit.
+- **Razor Pages and MVC views:** `.cshtml` files are mutated, C# and markup, with mutators for output, partial views, sections,
+  tag helpers and the answers of page handlers.
 - **Stryker.NET configs run as they are** (see below), and `migrate` converts them to `mutate.json`.
 - **Reviewable suppressions** with `// mutate-disable-next-line <mutators> -- reason`.
 
@@ -156,6 +158,7 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 | --- | ---: | --- |
 | C# | 233 | arithmetic, relational, equality, logical, bitwise, assignment, unary, boolean, conditions, null-coalescing, patterns, strings (25), math (51), LINQ (43), regex (14), initializers and collection expressions, statements, blocks, `checked`, async (`ConfigureAwait`), Playwright calls (6) |
 | C#, Blazor | 17 | event handlers and modifiers, `@bind`, component parameters, child content, `@ref`, output, attributes, `EventCallback`, `StateHasChanged`, `ShouldRender`; static markup, `@key` and `@rendermode` are opt-in |
+| C#, Razor Pages and MVC views | 14 | output, encoding, attributes, partial views, sections, tag helpers, redirects, errors and route values of page handlers; static text, plain attributes and unencoded output are opt-in |
 | C#, opt-in | 41 | full relational matrix, constants (`0` ↔ `1`, `n` → `0`, `n + 1`, `-n`), switch arm and section removal, `with` removal, date/time sign, `StringComparison` and culture, optional and format-provider arguments, type-driven return values, exception swap |
 | C#, for FsCheck and CsCheck tests | 17 | swapped arguments and operands, the other end of a list, statement order, wrong state, removed locks and atomic operations, `Equals` and `GetHashCode`, rounding, slower loops |
 | C#, for Playwright tests | 9 | hidden elements, disabled controls, lost roles, labels, links, failed and hidden HTTP errors, redirects, `RequireAuthorization` |
