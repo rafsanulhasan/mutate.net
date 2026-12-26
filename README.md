@@ -1289,7 +1289,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, a list of
-  real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.
+  real .NET projects that work, faster Vitest runs, [the likely killers first](docs/performance.md#the-tests-that-matter-first) in C# and F# (done). Then the score, options and settings are frozen.
   See [the milestone](docs/milestones/README.md#preview-9).
 - **1.0.0-preview10** (planned): a public beta for feedback, with SARIF and GitLab reports and an MCP server. Then a release candidate and
   1.0.0. See [the milestone](docs/milestones/README.md#preview-10).

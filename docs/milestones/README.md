@@ -87,6 +87,7 @@ Status: planned. It proves what is there: no new features, only trust and speed.
 | 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. |
 | 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. |
 | 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. |
+| 10 | The tests that matter first | C# and F# runs start with the tests that are likely to kill a mutant, also in a fresh process ([done](../performance.md#the-tests-that-matter-first)). |
 
 Done when no known wrong verdict is left, and the score formula, the command line and `mutate.json` are frozen.
 

@@ -1,0 +1,73 @@
+{"date": "2026-12-26", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.7, "verdicts": {"HitLimit": 52, "Killed": 541, "Survived": 11}}
+{"date": "2026-12-26", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 5.1, "verdicts": {"HitLimit": 52, "Killed": 541, "Survived": 11}}
+{"date": "2026-12-26", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.6, "verdicts": {"HitLimit": 52, "Killed": 541, "Survived": 11}}
+{"date": "2026-12-26", "project": "Calculator C#, unit and integration", "version": "this change", "mutant_phase_seconds": 3.5, "verdicts": {"HitLimit": 47, "Killed": 546, "Survived": 11}}
+{"date": "2026-12-26", "project": "Calculator C#, unit and integration", "version": "this change", "mutant_phase_seconds": 3.3, "verdicts": {"HitLimit": 47, "Killed": 546, "Survived": 11}}
+{"date": "2026-12-26", "project": "Calculator C#, unit and integration", "version": "this change", "mutant_phase_seconds": 3.1, "verdicts": {"HitLimit": 46, "Killed": 547, "Survived": 11}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "4347967", "mutant_phase_seconds": 6.1, "verdicts": {"HitLimit": 24, "Killed": 470, "Survived": 14}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "4347967", "mutant_phase_seconds": 5.5, "verdicts": {"HitLimit": 20, "Killed": 474, "Survived": 14}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "4347967", "mutant_phase_seconds": 5.9, "verdicts": {"HitLimit": 19, "Killed": 475, "Survived": 14}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "4347967", "mutant_phase_seconds": 10.2, "verdicts": {"HitLimit": 20, "Killed": 472, "Survived": 14, "Timeout": 2}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "4347967", "mutant_phase_seconds": 4.8, "verdicts": {"HitLimit": 20, "Killed": 474, "Survived": 14}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "this change", "mutant_phase_seconds": 5.8, "verdicts": {"HitLimit": 20, "Killed": 474, "Survived": 14}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "this change", "mutant_phase_seconds": 5.1, "verdicts": {"HitLimit": 19, "Killed": 475, "Survived": 14}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "this change", "mutant_phase_seconds": 5.4, "verdicts": {"HitLimit": 19, "Killed": 475, "Survived": 14}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "this change", "mutant_phase_seconds": 10.2, "verdicts": {"HitLimit": 22, "Killed": 470, "Survived": 14, "Timeout": 2}}
+{"date": "2026-12-26", "project": "Calculator F#, unit, integration and property", "version": "this change", "mutant_phase_seconds": 6.0, "verdicts": {"HitLimit": 22, "Killed": 472, "Survived": 14}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, all", "version": "4347967", "mutant_phase_seconds": 23.2, "verdicts": {"HitLimit": 2, "Killed": 512, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, all", "version": "4347967", "mutant_phase_seconds": 23.2, "verdicts": {"HitLimit": 2, "Killed": 512, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, all", "version": "4347967", "mutant_phase_seconds": 22.4, "verdicts": {"HitLimit": 2, "Killed": 512, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, all", "version": "this change", "mutant_phase_seconds": 25.2, "verdicts": {"HitLimit": 2, "Killed": 512, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, all", "version": "this change", "mutant_phase_seconds": 24.6, "verdicts": {"HitLimit": 2, "Killed": 512, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, all", "version": "this change", "mutant_phase_seconds": 25.6, "verdicts": {"HitLimit": 2, "Killed": 512, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain F#, all", "version": "4347967", "mutant_phase_seconds": 29.4, "verdicts": {"Killed": 542, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain F#, all", "version": "4347967", "mutant_phase_seconds": 27.7, "verdicts": {"Killed": 542, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain F#, all", "version": "4347967", "mutant_phase_seconds": 28.1, "verdicts": {"Killed": 542, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain F#, all", "version": "this change", "mutant_phase_seconds": 29.0, "verdicts": {"Killed": 542, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain F#, all", "version": "this change", "mutant_phase_seconds": 28.6, "verdicts": {"Killed": 542, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Domain F#, all", "version": "this change", "mutant_phase_seconds": 28.4, "verdicts": {"Killed": 542, "Survived": 141}}
+{"date": "2026-12-26", "project": "Bank.Application C#, all", "version": "4347967", "mutant_phase_seconds": 67.3, "verdicts": {"HitLimit": 16, "Killed": 2792, "Survived": 608}}
+{"date": "2026-12-26", "project": "Bank.Application C#, all", "version": "4347967", "mutant_phase_seconds": 67.9, "verdicts": {"HitLimit": 16, "Killed": 2796, "Survived": 604}}
+{"date": "2026-12-26", "project": "Bank.Application C#, all", "version": "4347967", "mutant_phase_seconds": 67.3, "verdicts": {"HitLimit": 16, "Killed": 2795, "Survived": 605}}
+{"date": "2026-12-26", "project": "Bank.Application C#, all", "version": "this change", "mutant_phase_seconds": 63.7, "verdicts": {"HitLimit": 16, "Killed": 2792, "Survived": 608}}
+{"date": "2026-12-26", "project": "Bank.Application C#, all", "version": "this change", "mutant_phase_seconds": 59.3, "verdicts": {"HitLimit": 16, "Killed": 2795, "Survived": 605}}
+{"date": "2026-12-26", "project": "Bank.Application C#, all", "version": "this change", "mutant_phase_seconds": 57.0, "verdicts": {"HitLimit": 16, "Killed": 2795, "Survived": 605}}
+{"date": "2026-12-26", "project": "Bank.Application F#, all", "version": "4347967", "mutant_phase_seconds": 60.3, "verdicts": {"Killed": 2406, "Survived": 483}}
+{"date": "2026-12-26", "project": "Bank.Application F#, all", "version": "4347967", "mutant_phase_seconds": 59.7, "verdicts": {"Killed": 2405, "Survived": 484}}
+{"date": "2026-12-26", "project": "Bank.Application F#, all", "version": "4347967", "mutant_phase_seconds": 60.1, "verdicts": {"Killed": 2406, "Survived": 483}}
+{"date": "2026-12-26", "project": "Bank.Application F#, all", "version": "this change", "mutant_phase_seconds": 40.6, "verdicts": {"Killed": 2405, "Survived": 484}}
+{"date": "2026-12-26", "project": "Bank.Application F#, all", "version": "this change", "mutant_phase_seconds": 41.0, "verdicts": {"Killed": 2406, "Survived": 483}}
+{"date": "2026-12-26", "project": "Bank.Application F#, all", "version": "this change", "mutant_phase_seconds": 39.6, "verdicts": {"Killed": 2406, "Survived": 483}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, NUnit on VSTest", "version": "4347967", "mutant_phase_seconds": 7.9, "verdicts": {"HitLimit": 2, "Killed": 478, "Survived": 127}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, NUnit on VSTest", "version": "4347967", "mutant_phase_seconds": 7.6, "verdicts": {"HitLimit": 2, "Killed": 478, "Survived": 127}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, NUnit on VSTest", "version": "4347967", "mutant_phase_seconds": 7.7, "verdicts": {"HitLimit": 2, "Killed": 478, "Survived": 127}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, NUnit on VSTest", "version": "this change", "mutant_phase_seconds": 7.9, "verdicts": {"HitLimit": 2, "Killed": 478, "Survived": 127}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, NUnit on VSTest", "version": "this change", "mutant_phase_seconds": 9.2, "verdicts": {"HitLimit": 2, "Killed": 478, "Survived": 127}}
+{"date": "2026-12-26", "project": "Bank.Domain C#, NUnit on VSTest", "version": "this change", "mutant_phase_seconds": 7.8, "verdicts": {"HitLimit": 2, "Killed": 478, "Survived": 127}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "4347967", "mutant_phase_seconds": 77.1, "verdicts": {"Killed": 47}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "4347967", "mutant_phase_seconds": 75.0, "verdicts": {"Killed": 47}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "4347967", "mutant_phase_seconds": 74.9, "verdicts": {"Killed": 47}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "this change", "mutant_phase_seconds": 16.5, "verdicts": {"Killed": 47}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "this change", "mutant_phase_seconds": 34.7, "verdicts": {"Killed": 47}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "this change", "mutant_phase_seconds": 15.9, "verdicts": {"Killed": 47}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, CultureMutator.cs", "version": "this change", "mutant_phase_seconds": 28.9, "verdicts": {"Killed": 62}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, CultureMutator.cs", "version": "this change", "mutant_phase_seconds": 29.0, "verdicts": {"Killed": 62}}
+{"date": "2026-12-26", "project": "Mutate.CSharp, CultureMutator.cs", "version": "this change", "mutant_phase_seconds": 28.2, "verdicts": {"Killed": 62}}
+{"date": "2026-12-26", "project": "Mutate.Core, 600 mutants", "version": "4347967", "mutant_phase_seconds": 104.0, "verdicts": {"HitLimit": 9, "Killed": 589, "Survived": 1, "Timeout": 1}}
+{"date": "2026-12-26", "project": "Mutate.Core, 600 mutants", "version": "4347967", "mutant_phase_seconds": 71.6, "verdicts": {"HitLimit": 9, "Killed": 589, "Survived": 1, "Timeout": 1}}
+{"date": "2026-12-26", "project": "Mutate.Core, 600 mutants", "version": "4347967", "mutant_phase_seconds": 72.0, "verdicts": {"HitLimit": 9, "Killed": 589, "Survived": 1, "Timeout": 1}}
+{"date": "2026-12-26", "project": "Mutate.Core, 600 mutants", "version": "this change", "mutant_phase_seconds": 57.7, "verdicts": {"HitLimit": 8, "Killed": 590, "Survived": 1, "Timeout": 1}}
+{"date": "2026-12-26", "project": "Mutate.Core, 600 mutants", "version": "this change", "mutant_phase_seconds": 51.1, "verdicts": {"HitLimit": 8, "Killed": 590, "Survived": 1, "Timeout": 1}}
+{"date": "2026-12-26", "project": "Mutate.Core, 600 mutants", "version": "this change", "mutant_phase_seconds": 51.5, "verdicts": {"HitLimit": 9, "Killed": 589, "Survived": 1, "Timeout": 1}}
+{"date": "2026-12-26", "project": "Mutate.Php", "version": "4347967", "mutant_phase_seconds": 213.8, "verdicts": {"Killed": 423, "Survived": 2, "Timeout": 15}}
+{"date": "2026-12-26", "project": "Mutate.Php", "version": "4347967", "mutant_phase_seconds": 210.7, "verdicts": {"Killed": 423, "Survived": 2, "Timeout": 15}}
+{"date": "2026-12-26", "project": "Mutate.Php", "version": "4347967", "mutant_phase_seconds": 206.7, "verdicts": {"Killed": 422, "Survived": 2, "Timeout": 16}}
+{"date": "2026-12-26", "project": "Mutate.Php", "version": "this change", "mutant_phase_seconds": 168.9, "verdicts": {"Killed": 425, "Survived": 2, "Timeout": 13}}
+{"date": "2026-12-26", "project": "Mutate.Php", "version": "this change", "mutant_phase_seconds": 163.9, "verdicts": {"Killed": 425, "Survived": 2, "Timeout": 13}}
+{"date": "2026-12-26", "project": "Mutate.Php", "version": "this change", "mutant_phase_seconds": 166.0, "verdicts": {"Killed": 426, "Survived": 2, "Timeout": 12}}
+{"date": "2026-12-26", "project": "Mutate.Rust", "version": "4347967", "mutant_phase_seconds": 102.5, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
+{"date": "2026-12-26", "project": "Mutate.Rust", "version": "4347967", "mutant_phase_seconds": 114.3, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
+{"date": "2026-12-26", "project": "Mutate.Rust", "version": "4347967", "mutant_phase_seconds": 99.4, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
+{"date": "2026-12-26", "project": "Mutate.Rust", "version": "this change", "mutant_phase_seconds": 100.1, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
+{"date": "2026-12-26", "project": "Mutate.Rust", "version": "this change", "mutant_phase_seconds": 98.6, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
+{"date": "2026-12-26", "project": "Mutate.Rust", "version": "this change", "mutant_phase_seconds": 101.4, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}

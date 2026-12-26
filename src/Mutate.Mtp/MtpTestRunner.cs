@@ -654,6 +654,8 @@ public sealed class MtpTestRunner : ITestRunner
         {
             keep = freshHost;
             elapsed += timeout;
+            // Its faster tests passed in this host before; that is no verdict to doubt when the host goes.
+            host.Unchecked.RemoveAll(u => u.MutantId == mutantId);
             return Verdict(MutantStatus.Timeout);
         }
         catch (HostFailedException)

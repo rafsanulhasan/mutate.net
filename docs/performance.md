@@ -402,6 +402,48 @@ The preview8 column is from another container of the same size. What changed for
 What is left on fast unit tests is the request itself: Mutato calls xUnit inside its worker process, and mutate.net sends each request over
 Microsoft.Testing.Platform.
 
+## The tests that matter first
+
+In the full run of `Mutate.CSharp` (8,077 mutants, 1,131 tests), the 1,798 mutants that need a fresh process took 84% of the test time. Each ran every test in
+one request, although all of them were killed, 805 by a single test. Starting their processes took only 0.1 to 0.2 s each. For preview9, C# and F# runs
+changed in four ways:
+
+- **Stages inside the fresh process.** Such a mutant now runs in [stages](#what-changed-1) too, all in the same process with the mutant active throughout. The
+  tests that reach other mutants of its file go first. Its own coverage says little, since chance decides which test runs the code first.
+- **Tests that killed in the same file go first.** At most three, and each only when its share of the file's kills is worth its own time: a slow test
+  that kills now and then would cost more, in front of the fast ones, than it saves.
+- **A verdict that is checked again** starts with the test that killed before.
+- **Fewer threads when the cores are busy.** xUnit v3 runs as many tests at once as there are cores, in every host. When the coverage pass keeps at least 60% of
+  the cores busy, each host gets its share of them. mutate.net writes that into the copy of `xunit.runner.json` in its sandbox. A
+  `maxParallelThreads` of your own, there or in `CollectionBehavior`, stays as it is.
+
+It also showed that stages had been off on some suites: tests too fast to report a time left no fixed cost to measure, and "none" was read as "not measured".
+
+The order never decides that a mutant survives, since that still takes every test. It can decide between `Killed` and `HitLimit` or `Timeout`, when one test fails
+and another never ends: whichever comes first ends the run, as before.
+
+The mutant phase, median of three runs (five for the F# Calculator), 4 vCPUs, before and after:
+
+| Project | Before | After |
+| --- | ---: | ---: |
+| `Mutate.CSharp`, only `CultureMutator.cs` (62 mutants) | over 347 s (stopped) | 28.9 s |
+| `Mutate.CSharp`, only `StatefulMutator.cs` (47 mutants) | 75.0 s | 16.5 s |
+| `Mutate.Php` | 210.7 s | 166.0 s |
+| `Mutate.Core`, 600 mutants | 72.0 s | 51.5 s |
+| `Mutate.Rust` | 102.5 s | 100.1 s |
+| `Bank.Application`, F#, all tests | 60.1 s | 40.6 s |
+| `Bank.Application`, C#, all tests | 67.3 s | 59.3 s |
+| `Bank.Domain`, F#, all tests | 28.1 s | 28.6 s |
+| `Bank.Domain`, C#, all tests | 23.2 s | 25.2 s |
+| Calculator, C#, unit and integration tests | 4.7 s | 3.3 s |
+| Calculator, F#, all tests | 5.9 s | 5.8 s |
+
+- **Not everything gains.** The C# `Bank.Domain` got 2 s slower: its survivors and the mutants only a slow test kills now pay for more requests. `--test-stages 1` goes back to one.
+- **Times still vary** for a mutant that only a test far from its file notices: one of the three runs of `StatefulMutator.cs` took 34.7 s.
+- **Verdicts:** no mutant that every run before the change killed survived every run after it, or the other way round. Those that differ between runs differ between
+  runs of the old version too, or changed between `Killed` and `HitLimit` or `Timeout` as described above.
+- Not measured yet: Windows, and next to Mutato. Every run is in [2026-12-26-test-order.jsonl](../bench/results/2026-12-26-test-order.jsonl).
+
 ## mutate.net on its own code
 
 The run over the whole solution (24,279 mutants, 99.3% killed) shows where time goes when a project has hundreds of real tests. The table with

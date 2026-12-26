@@ -866,6 +866,24 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task A_mutant_that_hangs_in_its_slower_tests_is_not_in_doubt()
+    {
+        var platforms = new FakePlatforms(new FakeTest("fast"), new FakeTest("slow"))
+        {
+            Configure = h => h.BeforeRun = host => host.ActiveMutant == 2 && host.Runs[^1].Tests == "slow" ? Task.Delay(Timeout.Infinite, Token) : Task.CompletedTask,
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(1, ["fast"], s_long, Token);
+        await runner.RunMutantAsync(2, ["fast"], s_long, Token);
+
+        MutantRunResult hung = await runner.RunMutantAsync(2, ["slow"], TimeSpan.FromMilliseconds(200), Token);
+
+        hung.Status.ShouldBe(MutantStatus.Timeout);
+        // The survivor of the host that is gone is, though.
+        (await runner.FindDoubtfulVerdictsAsync(Token)).ShouldBe([1]);
+    }
+
+    [Fact]
     public async Task Verdicts_of_a_sound_host_stand()
     {
         var platforms = new FakePlatforms(FakeTest.Kills("a", 1), FakeTest.Kills("b", 2));
