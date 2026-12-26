@@ -96,7 +96,7 @@ These read `.mutate/mutate-report.json` (or `--report <path>`) and run nothing.
 
 ```powershell
 dotnet mutate report survivors                            # every surviving mutant: id, file:line:column, change, mutator
-dotnet mutate report survivors --file "Orders/**" --file "**/Billing.cs" --format json
+dotnet mutate report survivors --file "Savings/**" --file "**/CarLoanCalculator.cs" --format json
 dotnet mutate report mutant 42                            # by id, or by its 32-digit key
 dotnet mutate report mutant 42 --format json
 ```

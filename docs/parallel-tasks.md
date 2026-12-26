@@ -33,50 +33,83 @@ effects is then a race, as it is in the changed code itself. A test that holds o
 
 ## Tests that kill them
 
-```csharp
-public async Task<decimal> TotalAsync(string[] shops)
-{
-    decimal[] prices = await Task.WhenAll(shops.Select(source.PriceAsync));
-    return prices.Sum();
-}
+The examples are from mutate.net's own code and tests. When several test projects run together, their coverage passes start side by side
+(shortened from [CompositeTestRunner.cs](../src/Mutate.Core/CompositeTestRunner.cs)):
 
-public async Task<decimal> FastestAsync(string[] shops)
+```csharp
+CoverageResult[] results = await Task.WhenAll(runners.Select(r => r.RunCoveragePassAsync(cancellationToken)));
+```
+
+A test that asks for the results of all of them kills `WhenAll` → `WhenAny`, which gives only one
+([CompositeTestRunnerTests.cs](../tests/Mutate.Core.Tests/CompositeTestRunnerTests.cs)):
+
+```csharp
+await using ITestRunner composite = new CompositeTestRunner([first, second]);
+
+CoverageResult coverage = await composite.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+Assert.Equal(["0|t", "1|t"], coverage.Tests.Select(t => t.TestId));
+```
+
+For `WhenAny` → `WhenAll`, one of the tasks must not end. [TestHost.cs](../src/Mutate.Mtp/TestHost.cs) waits for the test run or its time
+limit, whichever comes first:
+
+```csharp
+finished = await Task.WhenAny(run, failed, limit);
+```
+
+In this test the run never ends ([TestHostTests.cs](../tests/Mutate.Mtp.Tests/TestHostTests.cs), shortened):
+
+```csharp
+[Fact]
+public async Task A_run_that_stops_finishing_tests_is_a_timeout_after_the_extra_time()
 {
-    Task<decimal> first = await Task.WhenAny(shops.Select(source.PriceAsync));
-    return await first;
+    await using FakeHost host = NewHost(new FakeTest("a"), new FakeTest("b"));
+    host.AfterEachTest = h => h.State.Add("first") ? Task.Delay(600, Token) : new TaskCompletionSource().Task; // nobody completes it
+
+    await Assert.ThrowsAsync<HostTimeoutException>(() =>
+        host.RunAsync(["a", "b"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(1000), Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
+
+    Assert.True(host.Killed);
 }
 ```
 
-The total of several shops kills `WhenAll` → `WhenAny`. For `WhenAny` → `WhenAll`, one shop never answers:
+`WaitAsync` matters: without it the mutant waits forever, and a run that ends in a timeout does not count as a kill. Keep the time limits in such a
+test short, because the mutant of `Task.WhenAny(work, Task.Delay(timeout))` waits for the whole delay.
+
+For a loop, check every item, let one fail, and let some wait for each other. mutate.net tests its mutants in a `Parallel.ForEachAsync`
+([MutantScheduler.cs](../src/Mutate.Core/MutantScheduler.cs)), and these two tests are in
+[MutantSchedulerDetailTests.cs](../tests/Mutate.Core.Tests/MutantSchedulerDetailTests.cs) (the first is the second half of its test):
 
 ```csharp
 [Fact]
-public async Task The_fastest_shop_does_not_wait_for_the_others()
+public async Task No_more_mutants_run_at_once_than_asked_and_as_many_as_asked()
 {
-    var shops = new Shops { Never = "a" }; // returns the task of a TaskCompletionSource that nobody completes
+    int arrived = 0;
+    var met = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var together = new Runner(new CoverageResult([T("a", 1, 1, 2, 3)], []))
+    {
+        Run = async _ =>
+        {
+            if (Interlocked.Increment(ref arrived) == 3)
+            {
+                met.SetResult();
+            }
 
-    decimal price = await new Prices(shops).FastestAsync(["a", "bb"]).WaitAsync(TimeSpan.FromSeconds(1), Token);
-
-    Assert.Equal(2m, price);
+            await met.Task.WaitAsync(TimeSpan.FromSeconds(20)); // each of the three waits for the other two
+            return s_survived;
+        },
+    };
+    await Run([M(1), M(2), M(3)], together, new SchedulerOptions { Concurrency = 3 });
+    Assert.Equal(3, arrived);
 }
-```
-
-`WaitAsync` matters: without it the mutant waits forever, and a run that ends in a timeout does not count as a kill. The same goes for code
-such as `Task.WhenAny(work, Task.Delay(timeout))`, where the mutant waits for the whole delay: use a short timeout in the test.
-
-For a loop, check every item, let one fail, and let two wait for each other:
-
-```csharp
-[Fact]
-public async Task A_shop_that_fails_fails_the_save() =>
-    await Assert.ThrowsAsync<InvalidOperationException>(() => new Prices(new Shops { Fails = "bb" }).SaveAllAsync(["a", "bb"], Token));
 
 [Fact]
-public async Task Two_shops_are_saved_at_once()
+public async Task A_runner_that_breaks_ends_the_run()
 {
-    var shops = new Shops { WaitFor = 2 }; // each save ends only when two have started
+    var runner = new Runner(new CoverageResult([T("a", 1, 1, 2)], [])) { Run = _ => throw new InvalidDataException("broken") };
 
-    await new Prices(shops).SaveAllAsync(["a", "bb"], Token).WaitAsync(TimeSpan.FromSeconds(1), Token);
+    (await Should.ThrowAsync<InvalidDataException>(() => Run([M(1), M(2)], runner, new SchedulerOptions { Concurrency = 1 }))).Message.ShouldBe("broken");
 }
 ```
 

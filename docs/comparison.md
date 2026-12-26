@@ -19,7 +19,7 @@ Stryker.NET and Mutato ran [on mutate.net's own code](#three-tools-on-mutatenets
 - **On mutate.net's own code Mutato was faster on every project:** 180 minutes against 457 for mutate.net and 981 for Stryker.NET on the 16 projects that all three
   could test, with about half as many mutants as mutate.net. mutate.net and Mutato left 0.5% and 0.6% of their mutants, Stryker.NET 10.8%. mutate.net's times are from
   before its newest speed change. See [three tools on mutate.net's own code](#three-tools-on-mutatenets-own-code).
-- **On the two samples it is faster than Stryker.NET and cargo-mutants, and on the Calculator faster than Gremlins,** which ran out of memory on the Bank. The Bank's C# `Bank.Application` takes
+- **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins** (32.9× on the Calculator; 4.1× on the Bank, where Gremlins needs a memory limit to finish). The Bank's C# `Bank.Application` takes
   2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (5.4× on the Calculator; 1.2× on the Bank, where it runs up to twice as many processes), but slower than StrykerJS on
   Vitest (0.8×).
 - **Java, C, C++ and PHP are new after preview7, and experimental.** mutate.net is 1.8× and 2.1× as fast as PIT on the Calculator and the
@@ -28,11 +28,10 @@ Stryker.NET and Mutato ran [on mutate.net's own code](#three-tools-on-mutatenets
 - **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects with
   preview7, and 99.5% (40,509 of 40,726 in 20 projects) with the code that becomes preview8 ([self-mutation.md](self-mutation.md)).
 - **Stryker.NET and Mutato are the real competitors for C#.** mutate.net preview7 is 5.3× as fast as
-  Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
-  2.0× on the small calculator in `tests/fixtures` (5.4 s against 10.9 s), with more mutants tested each time.
-- **It is close to Stryker.NET, or behind it, where preview7 adds many mutants of a costly kind:** 1.1× on architecture
-  tests, where each new mutant needs its own process, and 0.9× on CsCheck tests (15.5 s for 107 mutants against
-  14.0 s for 39).
+  Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s) and
+  2.0× on the small calculator in `tests/fixtures` (5.4 s against 10.9 s), with more mutants tested both times.
+- **It is behind Stryker.NET where preview7 adds many mutants of a costly kind:** 0.9× on CsCheck tests (15.5 s for 107 mutants against
+  14.0 s for 39). Mutants for architecture tests cost much too, about 0.26 s each on the Bank, because each needs its own process.
 - **preview7 is about as fast as preview6** on the same mutants. It adds features, not speed: VSTest and TUnit support, more
   JavaScript test runners, kill confirmation, suggested tests, TOON and PDF reports, and mutators for Blazor, architecture
   tests, property-based tests and F#.
@@ -104,7 +103,7 @@ Mutants is killed + survived + not covered, without timeouts, hit limits and com
 | Calculator, C# | Stryker.NET 5.2.0 | 33.6 s | 4 min 44 s | **8.4×** | 559 | 357 | 98.0% | 97.5% |
 | Calculator, TypeScript | StrykerJS 10.2.0 | 66.0 s | 53.8 s | **0.8×** | 654 | 615 | 95.6% | 95.0% |
 | Calculator, Rust | cargo-mutants 27.1.0 | 6.6 s | 2 min 37 s | **23.9×** | 379 | 370 | 96.8% | 96.8% |
-| Calculator, Go | Gremlins 0.9.2 | 1.1 s | 29.2 s | **26.2×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Go | Gremlins 0.9.2 | 0.7 s | 24.1 s | **32.9×** | 223 | 218 | 96.0% | 95.9% |
 | Calculator, Python | mutmut 3.10.0 | 9.9 s | 53.8 s | **5.4×** | 793 | 746 | 95.0% | 94.9% |
 | Calculator, Java | PIT 1.24.0 | 11.3 s | 20.5 s | **1.8×** | 302 | 264 | 97.0% | 97.0% |
 | Calculator, C | Mull 0.40.0 | 2.1 s | 1.1 s | **0.5×** | 445 | 210 | 91.9% | 91.4% |
@@ -112,7 +111,7 @@ Mutants is killed + survived + not covered, without timeouts, hit limits and com
 | Calculator, PHP | Infection 0.35.16 | 9.4 s | 18.0 s | **1.9×** | 388 | 503 | 95.9% | 95.0% |
 | Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 32 s | 17 min 38 s | **7.0×** | 3,457 | 2,550 | 86.3% | 75.6% |
 | Bank, Rust | cargo-mutants 27.1.0 | 77.1 s | 18 min 48 s | **14.6×** | 2,204 | 2,017 | 79.8% | 80.7% |
-| Bank, Go | Gremlins 0.9.2 | 65.1 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Go | Gremlins 0.9.2, `--test-memory-limit 1G` | 58.0 s | 3 min 56 s | **4.1×** | 1,678 | 1,639 | 80.0% | 67.2% |
 | Bank, Python | mutmut 3.10.0 | 4 min 39 s | 5 min 39 s | **1.2×** | 9,176 | 8,247 | 84.9% | 85.4% |
 | Bank, Java | PIT 1.24.0 | 77.3 s | 2 min 42 s | **2.1×** | 2,338 | 1,975 | 82.8% | 84.6% |
 | Bank, C | Mull 0.40.0 | 54.4 s | 13 min 39 s | **15.1×** | 3,432 | 1,731 | 78.0% | 80.1% |
@@ -120,7 +119,8 @@ Mutants is killed + survived + not covered, without timeouts, hit limits and com
 | Bank, PHP | Infection 0.35.16 | 1 min 54 s | 4 min 3 s | **2.1×** | 3,292 | 3,833 | 78.2% | 80.9% |
 | Bank, React module | StrykerJS 10.2.0 | 4 min 18 s | 3 min 16 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
 
-The rows of Java, C, C++ and PHP come from another container of the same size, on the same day. Mull leaves out mutants on lines that no test
+The rows of Java, C, C++ and PHP come from another container of the same size, on the same day, and the two of Go from one of 2026-12-26, with the
+code that becomes preview8. Mull leaves out mutants on lines that no test
 reaches, so its mutants and score are about tested code only. Counted that way, mutate.net scores 82.7% on the Bank in C and 84.0% in C++. Infection makes no mutants in code that no test
 covers, so its score is of covered code only: on the Bank mutate.net's would be 81.2% counted that way.
 
@@ -249,20 +249,10 @@ own. These builds still reported a hit limit as a timeout, so Timeouts holds bot
 | Calculator, 7 tests | **mutate.net 1.0.0-preview7** | 5 | 28 | 22 | 6 | 2 | 2 | **5.4 s** | 8.5 s | 613 MB | **2.0×** |
 | Calculator, 7 tests | mutate.net 1.0.0-preview6 | 5 | 28 | 22 | 6 | 2 | 2 | 5.6 s | 8.8 s | 615 MB | 2.0× |
 | Calculator, 7 tests | Stryker.NET 5.2.0, MTP runner | 5 | 18 | 13 | 5 | 0 | 1 | 10.9 s | 12.9 s | 378 MB |  |
-| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | **mutate.net 1.0.0-preview7** | 5 | 22 | 21 | 1 | 2 | 0 | **5.6 s** | 8.2 s | 642 MB | **2.6×** |
-| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | Stryker.NET 5.2.0, VSTest runner | 5 | 18 | 17 | 1 | 0 | 0 | 14.5 s | 24.0 s | 600 MB |  |
-| TUnit/Orders, 14 tests | **mutate.net 1.0.0-preview7** | 5 | 39 | 35 | 4 | 2 | 0 | **7.1 s** | 16.5 s | 843 MB | **1.5×** |
-| TUnit/Orders, 14 tests | mutate.net 1.0.0-preview6 | 1 | fails |  |  |  |  |  |  |  |  |
-| TUnit/Orders, 14 tests | Stryker.NET 5.2.0, MTP runner | 5 | 31 | 26 | 5 | 0 | 0 | 10.7 s | 13.7 s | 390 MB |  |
-| Blazor/Shop.Components, 7 bUnit tests | **mutate.net 1.0.0-preview7** | 5 | 138 | 88 | 50 | 0 | 0 | **6.4 s** | 11.5 s | 932 MB | **1.9×** |
-| Blazor/Shop.Components, 7 bUnit tests | mutate.net 1.0.0-preview6 | 5 | 40 | 25 | 15 | 0 | 0 | 6.8 s | 10.9 s | 739 MB | 1.8× |
-| Blazor/Shop.Components, 7 bUnit tests | Stryker.NET 5.2.0, MTP runner | 5 | 30 | 19 | 11 | 0 | 0 | 12.3 s | 15.0 s | 507 MB |  |
 | PropertyBased, 10 CsCheck tests | **mutate.net 1.0.0-preview7** | 5 | 107 | 90 | 17 | 1 | 0 | **15.5 s** | 44.9 s | 1.03 GB | **0.9×** |
 | PropertyBased, 10 CsCheck tests | Stryker.NET 5.2.0, MTP runner | 5 | 39 | 33 | 6 | 0 | 1 | 14.0 s | 22.6 s | 440 MB |  |
 | PropertyBased, 6 FsCheck properties | **mutate.net 1.0.0-preview7** | 5 | 45 | 39 | 6 | 0 | 0 | **5.6 s** | 9.5 s | 722 MB | **1.8×** |
 | PropertyBased, 6 FsCheck properties | Stryker.NET 5.2.0, MTP runner | 5 | 19 | 17 | 2 | 0 | 1 | 10.0 s | 12.4 s | 406 MB |  |
-| Architecture/Shop, 11 tests | **mutate.net 1.0.0-preview7** | 5 | 28 | 18 | 10 | 0 | 0 | **9.9 s** | 23.0 s | 826 MB | **1.1×** |
-| Architecture/Shop, 11 tests | Stryker.NET 5.2.0, MTP runner, `--mutation-level Complete` | 5 | 10 | 8 | 2 | 0 | 1 | 10.8 s | 12.2 s | 396 MB |  |
 | fsharp-calculator (F#) | **mutate.net 1.0.0-preview7** | 5 | 77 | 54 | 23 | 0 | 0 | **7.4 s** | 8.1 s | 688 MB |  |
 | fsharp-calculator (F#) | mutate.net 1.0.0-preview6 | 5 | 57 | 39 | 18 | 0 | 1 | 7.6 s | 11.0 s | 848 MB |  |
 
@@ -293,11 +283,11 @@ coverage and its default concurrency.
 - **Mutate.Core ran without one of its test files,** `TestLibraryMutatorsTests.cs`, for every tool. It has FsCheck and
   CsCheck code inside strings, and mutate.net found property tests by text then, so the project would have got `property.*` mutants
   and a 30 s time limit it does not need (143 s for the whole run, one run). Strings no longer count.
-- **preview6 and preview7 tested the same mutants on Mutate.Core and Bank,** so those two rows compare speed only. On Blazor
-  and F#, preview7 tests more: 138 mutants against 40, and 77 against 57.
+- **preview6 and preview7 tested the same mutants on Mutate.Core and Bank,** so those two rows compare speed only. On F#, preview7 tests
+  more: 77 mutants against 57.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
-- **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
+- **preview6 cannot run** VSTest projects, TUnit projects with a failing `[Explicit]` test or the six new JavaScript runners.
 - **The command runner is slower than StrykerJS** because this build ran half the cores' worth of commands at once (2
   here) and StrykerJS one per core (4). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
   but adds more when cores sit idle.
@@ -308,11 +298,11 @@ coverage and its default concurrency.
 - **Fixed `--concurrency` runs on Linux are faster** than in preview6: each test request lost 40 ms to a delayed
   acknowledgement (Mutate.Core at 4 hosts: 54.5 s, before 71.9 s). See
   [performance.md](performance.md#delayed-acknowledgements-on-linux).
-- **Blazor:** 100 of mutate.net's mutants are in `.razor` files. Stryker.NET and preview6 make none there, so an untested
+- **Blazor:** mutate.net mutates the `.razor` files. Stryker.NET and preview6 make none there, so an untested
   button or a missing parameter does not show in their reports.
-- **Architecture tests:** Stryker.NET makes no mutants for them. mutate.net's run includes 15 `arch.*` mutants, each in a
-  test process of its own.
-- stryker-netx, Walker, StrykerRunner and Faultify drive VSTest only, so they cannot run the TUnit project. None of the other
+- **Architecture tests:** Stryker.NET makes no mutants for them. mutate.net makes `arch.*` mutants, 250 on the Bank's
+  `Bank.Application`, and tests each in a process of its own.
+- stryker-netx, Walker, StrykerRunner and Faultify drive VSTest only, so they cannot run TUnit projects. None of the other
   C# tools were run again; their numbers are in the preview3 table.
 - More per feature is in [benchmarks.md](benchmarks.md).
 
@@ -515,7 +505,7 @@ column says where each one went in [the release plan](release-plan.md).
 | 2 | **Score thresholds and a failing exit code.** `thresholds: { high, low, break }` and `--break-at`, so CI fails below a score. The Stryker config migration drops these today. | Stryker.NET, StrykerJS, Walker | High | S | Done in preview5 |
 | 3 | **Write the mutation-testing-report-schema JSON** as another reporter. Opens the Stryker dashboard, the mutation-testing-elements HTML report, stryker-agent, StrykerRunner merging and Penghou to mutate.net reports with no extra work. | Stryker.NET, StrykerJS, stryker-agent | High | S | Done in preview5 |
 | 4 | **Regex mutators for JavaScript/TypeScript.** The C# side has 14 `regex.*` mutators; regex literals and `new RegExp("...")` in JS get none. The README says the JS set covers StrykerJS, which has a regex mutator. | StrykerJS | High | S to M | Done in preview5 |
-| 5 | **Solution-wide runs.** `--solution app.slnx` mutates every non-test project, finds each one's tests, shares test hosts, and writes one merged report. | Stryker.NET, stryker-netx, StrykerRunner | High | M | Done in preview5 |
+| 5 | **Solution-wide runs.** `--solution Bank.slnx` mutates every non-test project, finds each one's tests, shares test hosts, and writes one merged report. | Stryker.NET, stryker-netx, StrykerRunner | High | M | Done in preview5 |
 | 6 | **Agent- and CI-friendly output.** A short JSON summary on stdout (`--format json`), stable exit codes (passed, survivors, infrastructure error, incomplete), a GitHub Actions job-summary reporter, and query commands over a report (`dotnet mutate report survivors`, `mutant <id>`). | Walker, FrameShift, stryker-agent | Medium | S to M | Done in preview6 |
 | 7 | **Mutant and time budgets.** `--max-mutants` and `--time-budget`, picking mutants spread across files, and reporting the run as incomplete when the budget ends. Useful for pull-request checks next to `--since`. | Walker | Medium | S | Done in preview6 |
 | 8 | **Ignore or flag static mutants** (mutants in initializers that every test reaches once and that need a fresh process). | StrykerJS (`ignoreStatic`) | Medium | S | Done in preview6 |

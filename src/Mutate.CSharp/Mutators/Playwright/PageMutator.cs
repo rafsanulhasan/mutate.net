@@ -19,7 +19,7 @@ internal sealed partial class PageMutator : IRazorMutator
     private static readonly MutatorDescriptor s_disable = PlaywrightMutators.Descriptor("page.disable-control", "a button or input is disabled");
     private static readonly MutatorDescriptor s_role = PlaywrightMutators.Descriptor("page.lose-role", "a button or heading only looks like one: <button> → <span>, <h1> → <div>");
     private static readonly MutatorDescriptor s_label = PlaywrightMutators.Descriptor("page.change-label", "change an attribute that names an element: aria-label, role, data-testid, placeholder, alt, title, for");
-    private static readonly MutatorDescriptor s_link = PlaywrightMutators.Descriptor("page.break-link", "a link leads nowhere: href=\"/orders\"");
+    private static readonly MutatorDescriptor s_link = PlaywrightMutators.Descriptor("page.break-link", "a link leads nowhere: href=\"/functions\"");
 
     private const string Nowhere = "javascript:void(0)";
     private const string OtherLabel = "mutated";

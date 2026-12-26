@@ -26,6 +26,7 @@ integration tests kill:
 cd Calculator/csharp
 dotnet mutate --project Calculator -t Calculator.UnitTests
 dotnet mutate --project Calculator -t Calculator.UnitTests -t Calculator.IntegrationTests
+dotnet mutate --project Calculator.Store -t Calculator.ArchitectureTests   # design rules, with NetArchTest
 ```
 
 | Language | Unit tests | Integration tests | Run the tests |

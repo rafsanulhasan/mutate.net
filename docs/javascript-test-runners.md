@@ -21,9 +21,9 @@ that the project depends on. Without one, a `node --test` test script means `tap
 `command`. `--test-runner` (`testRunner` in mutate.json) overrides it:
 
 ```powershell
-dotnet mutate --project web/package.json                                  # found from package.json
-dotnet mutate --project web/package.json --test-runner cucumber           # when the project has more than one
-dotnet mutate --project web/package.json --test-command "npm run test:unit"
+dotnet mutate --project web/payments/package.json                                  # found from package.json
+dotnet mutate --project web/payments/package.json --test-runner cucumber           # when the project has more than one
+dotnet mutate --project web/payments/package.json --test-command "npm run test:unit"
 ```
 
 | Option | mutate.json | For | Meaning |

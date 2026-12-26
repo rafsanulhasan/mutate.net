@@ -110,6 +110,9 @@ added them: OpenJDK 21 with Maven 3.9, GCC 13.3, PHP 8.3 with PHPUnit 11.5, agai
 on clang 18 and Infection 0.35.16 with pcov. So compare their times with their own tool's, not with other languages. Those three tools were
 told to use all 4 cores; mutate.net chose for itself. The Java code was compiled before the run for both tools; the C and C++ tools each built theirs from nothing.
 
+**The Go rows were measured again on 2026-12-26,** both tools on one container of the same size (4 vCPUs, 15 GB) with the code that becomes
+preview8, Go 1.27.5 and Gremlins 0.9.2. The verdicts of mutate.net are those of 2026-12-24.
+
 **Mutants is killed + survived + no coverage, and the score is killed ÷ mutants.** Timeouts, hit limits, compile errors and
 runtime errors are not mutants, so they have columns of their own; n/a means that the tool does not report it. The other tools
 report an endless loop as a timeout.
@@ -126,8 +129,8 @@ report an endless loop as a timeout.
 | TypeScript, Vitest | StrykerJS 10.2.0 | 1 | 615 | 584 | 31 | 0 | 95.0% | 39 | n/a | n/a | 0 | 53.8 s | 191 s | 1.69 GB |  |
 | Rust | **mutate.net** | 3 | 379 | 367 | 11 | 1 | 96.8% | 2 | 15 | 5 | 0 | **6.6 s** | 14 s | 0.33 GB | **23.9×** |
 | Rust | cargo-mutants 27.1.0 | 1 | 370 | 358 | 12 | 0 | 96.8% | 16 | n/a | 4 | n/a | 2 min 37 s | 554 s | 10.58 GB |  |
-| Go | **mutate.net** | 3 | 223 | 214 | 9 | 0 | 96.0% | 0 | 9 | 0 | 0 | **1.1 s** | 2 s | 0.09 GB | **26.2×** |
-| Go | Gremlins 0.9.2 | 3 | 218 | 209 | 9 | 0 | 95.9% | not recorded | n/a | 0 | n/a | 29.2 s | 102 s | 5.66 GB |  |
+| Go | **mutate.net** | 3 | 223 | 214 | 9 | 0 | 96.0% | 0 | 9 | 0 | 0 | **0.7 s** | 1 s | 0.18 GB | **32.9×** |
+| Go | Gremlins 0.9.2 | 3 | 218 | 209 | 9 | 0 | 95.9% | 9 | n/a | 0 | 0 | 24.1 s | 87 s | 6.28 GB |  |
 | Python | **mutate.net** | 3 | 793 | 753 | 30 | 10 | 95.0% | 1 | 12 | 0 | 0 | **9.9 s** | 24 s | 0.26 GB | **5.4×** |
 | Python | mutmut 3.10.0 | 1 | 746 | 708 | 38 | 0 | 94.9% | 9 | n/a | n/a | n/a | 53.8 s | 184 s | 1.91 GB |  |
 | Java | **mutate.net** | 3 | 302 | 293 | 9 | 0 | 97.0% | 3 | 8 | 1 | 0 | **11.3 s** | 32 s | 0.53 GB | **1.8×** |
@@ -156,8 +159,8 @@ Bank are three runs.
 | F#, `Bank.Infrastructure` | **mutate.net** | 1 | 46 | 27 | 16 | 3 | 58.7% | 0 | 0 | 0 | 0 | **22.7 s** | 65 s | 2.37 GB |  |
 | Rust | **mutate.net** | 1 | 2,204 | 1,758 | 358 | 88 | 79.8% | 0 | 0 | 163 | 0 | **77.1 s** | 75 s | 0.60 GB | **14.6×** |
 | Rust | cargo-mutants 27.1.0 | 1 | 2,017 | 1,627 | 390 | 0 | 80.7% | 0 | n/a | 207 | n/a | 18 min 48 s | 3,520 s | 1.57 GB |  |
-| Go | **mutate.net** | 1 | 1,678 | 1,342 | 298 | 38 | 80.0% | 0 | 14 | 1 | 0 | **65.1 s** | 67 s | 0.42 GB |  |
-| Go | Gremlins 0.9.2 | 1 | | | | | | | | | | stopped after 90 s, out of memory | 326 s | 13.36 GB |  |
+| Go | **mutate.net** | 1 | 1,678 | 1,342 | 298 | 38 | 80.0% | 0 | 14 | 1 | 0 | **58.0 s** | 43 s | 0.63 GB | **4.1×** |
+| Go | Gremlins 0.9.2, `--test-memory-limit 1G` | 1 | 1,639 | 1,101 | 351 | 187 | 67.2% | 9 | n/a | 0 | 5 | 3 min 56 s | 845 s | 1.63 GB |  |
 | Python | **mutate.net** | 1 | 9,176 | 7,786 | 1,197 | 193 | 84.9% | 0 | 0 | 0 | 0 | **4 min 39 s** | 651 s | 0.86 GB | **1.2×** |
 | Python | mutmut 3.10.0 | 1 | 8,247 | 7,045 | 1,118 | 84 | 85.4% | 0 | n/a | n/a | n/a | 5 min 39 s | 604 s | 0.62 GB |  |
 | Java | **mutate.net** | 1 | 2,338 | 1,937 | 289 | 112 | 82.8% | 0 | 12 | 3 | 0 | **77.3 s** | 75 s | 1.15 GB | **2.1×** |
@@ -174,11 +177,11 @@ Bank are three runs.
 
 - **Slower than the other tool on Vitest:** mutate.net has 0.8× StrykerJS's speed on the React module and on the TypeScript Calculator.
   The Calculator has 67 mutants that never end, against StrykerJS's 39, and 14 of them wait out the 5 s time limit.
-- **Gremlins did not finish the Bank:** on 2026-12-23 the machine ran out of memory (15 GB) after 90 s and the run was killed. It was
-  not tried again, so that row is from then. Nor was it tried with fewer `--workers` or with `--test-memory-limit`, which caps the
-  memory of each mutant's tests. The script that ran the benchmark did not record the mutants that Gremlins reports as run timed out or
-  errored. In a repeat on the Calculator on 2026-12-26 with one worker there were 7 and 2, with the same 209 killed and 9 survived. On the Calculator one of its three runs also ran out of memory: 75.6 s, the others
-  28.2 and 29.2 s.
+- **Gremlins needs a memory limit on the Bank.** With its defaults the machine ran out of memory (15 GB) after 90 s on 2026-12-23, because some
+  mutants fill the memory without end. With `--test-memory-limit 1G`, which caps the memory of each mutant's tests, it finished in 3 min 56 s, in one
+  run. Its 9 timeouts are "run timed out"; the 5 runtime errors are the mutants it calls "errored".
+- **Gremlins finds fewer of the Bank's mutants covered:** it reports 187 as not covered, mutate.net 38. 15 of the 187 are in
+  the package with the test data, which mutate.net was told to leave out. Of the mutants its tests reached it killed 75.8%.
 - **On the Bank in Python mutate.net is ahead because it runs more processes at once.** mutmut runs one per core, 4 here; mutate.net may start up to 8, because the
   tests wait. Held to 4, it took 460 s on 2026-12-23, against 256 s on its own and 347 s with mutmut. It also used a little more CPU time (651 s against 604 s)
   and memory, for 11% more mutants.
@@ -365,7 +368,8 @@ The ports have the same modules, rules and tests, so the difference is what each
 Reproduce with `python3 bench/run_sample_benchmarks.py --results results.jsonl --runs 3`, then
 `python3 bench/summarize_results.py results.jsonl --markdown`. Every run is in
 [2026-12-24-samples.jsonl](../bench/results/2026-12-24-samples.jsonl), and those of Java, C, C++ and PHP in
-[2026-12-24-java-c-cpp-php.jsonl](../bench/results/2026-12-24-java-c-cpp-php.jsonl). Those of the day before are in
+[2026-12-24-java-c-cpp-php.jsonl](../bench/results/2026-12-24-java-c-cpp-php.jsonl), and the Go rows in
+[2026-12-26-go.jsonl](../bench/results/2026-12-26-go.jsonl). Those of the day before are in
 [2026-12-23-samples.jsonl](../bench/results/2026-12-23-samples.jsonl), with processes added in
 [2026-12-23-samples-idle.jsonl](../bench/results/2026-12-23-samples-idle.jsonl), and with a fixed `--concurrency` or each kind
 of .NET test in [2026-12-23-samples-extra.jsonl](../bench/results/2026-12-23-samples-extra.jsonl).
@@ -395,20 +399,10 @@ one preview7 feature were measured while it was built, on other containers; wher
 | Calculator, 7 tests | **mutate.net 1.0.0-preview7** | 5 | 28 | 22 | 6 | 2 | 2 | **5.4 s** | 8.5 s | 613 MB | **2.0×** |
 | Calculator, 7 tests | mutate.net 1.0.0-preview6 | 5 | 28 | 22 | 6 | 2 | 2 | 5.6 s | 8.8 s | 615 MB | 2.0× |
 | Calculator, 7 tests | Stryker.NET 5.2.0, MTP runner | 5 | 18 | 13 | 5 | 0 | 1 | 10.9 s | 12.9 s | 378 MB |  |
-| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | **mutate.net 1.0.0-preview7** | 5 | 22 | 21 | 1 | 2 | 0 | **5.6 s** | 8.2 s | 642 MB | **2.6×** |
-| VsTest/Pricing, xUnit v2 on VSTest, 6 tests | Stryker.NET 5.2.0, VSTest runner | 5 | 18 | 17 | 1 | 0 | 0 | 14.5 s | 24.0 s | 600 MB |  |
-| TUnit/Orders, 14 tests | **mutate.net 1.0.0-preview7** | 5 | 39 | 35 | 4 | 2 | 0 | **7.1 s** | 16.5 s | 843 MB | **1.5×** |
-| TUnit/Orders, 14 tests | mutate.net 1.0.0-preview6 | 1 | fails |  |  |  |  |  |  |  |  |
-| TUnit/Orders, 14 tests | Stryker.NET 5.2.0, MTP runner | 5 | 31 | 26 | 5 | 0 | 0 | 10.7 s | 13.7 s | 390 MB |  |
-| Blazor/Shop.Components, 7 bUnit tests | **mutate.net 1.0.0-preview7** | 5 | 138 | 88 | 50 | 0 | 0 | **6.4 s** | 11.5 s | 932 MB | **1.9×** |
-| Blazor/Shop.Components, 7 bUnit tests | mutate.net 1.0.0-preview6 | 5 | 40 | 25 | 15 | 0 | 0 | 6.8 s | 10.9 s | 739 MB | 1.8× |
-| Blazor/Shop.Components, 7 bUnit tests | Stryker.NET 5.2.0, MTP runner | 5 | 30 | 19 | 11 | 0 | 0 | 12.3 s | 15.0 s | 507 MB |  |
 | PropertyBased, 10 CsCheck tests | **mutate.net 1.0.0-preview7** | 5 | 107 | 90 | 17 | 1 | 0 | **15.5 s** | 44.9 s | 1.03 GB | **0.9×** |
 | PropertyBased, 10 CsCheck tests | Stryker.NET 5.2.0, MTP runner | 5 | 39 | 33 | 6 | 0 | 1 | 14.0 s | 22.6 s | 440 MB |  |
 | PropertyBased, 6 FsCheck properties | **mutate.net 1.0.0-preview7** | 5 | 45 | 39 | 6 | 0 | 0 | **5.6 s** | 9.5 s | 722 MB | **1.8×** |
 | PropertyBased, 6 FsCheck properties | Stryker.NET 5.2.0, MTP runner | 5 | 19 | 17 | 2 | 0 | 1 | 10.0 s | 12.4 s | 406 MB |  |
-| Architecture/Shop, 11 tests | **mutate.net 1.0.0-preview7** | 5 | 28 | 18 | 10 | 0 | 0 | **9.9 s** | 23.0 s | 826 MB | **1.1×** |
-| Architecture/Shop, 11 tests | Stryker.NET 5.2.0, MTP runner, `--mutation-level Complete` | 5 | 10 | 8 | 2 | 0 | 1 | 10.8 s | 12.2 s | 396 MB |  |
 | fsharp-calculator (F#) | **mutate.net 1.0.0-preview7** | 5 | 77 | 54 | 23 | 0 | 0 | **7.4 s** | 8.1 s | 688 MB |  |
 | fsharp-calculator (F#) | mutate.net 1.0.0-preview6 | 5 | 57 | 39 | 18 | 0 | 1 | 7.6 s | 11.0 s | 848 MB |  |
 
@@ -440,11 +434,11 @@ The same TypeScript calculator with 7 tests for every runner.
 - **Mutate.Core ran without one of its test files,** `TestLibraryMutatorsTests.cs`, for every tool. It has FsCheck and
   CsCheck code inside strings, and mutate.net found property tests by text then, so the project would have got `property.*` mutants
   and a 30 s time limit it does not need (143 s for the whole run, one run).
-- **preview6 and preview7 tested the same mutants on Mutate.Core and Bank,** so those two rows compare speed only. On Blazor
-  and F#, preview7 tests more: 138 mutants against 40, and 77 against 57.
+- **preview6 and preview7 tested the same mutants on Mutate.Core and Bank,** so those two rows compare speed only. On
+  F#, preview7 tests more: 77 mutants against 57.
 - **preview7 is as fast as preview6** within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
-- **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
+- **preview6 cannot run** VSTest projects, TUnit projects with a failing `[Explicit]` test or the six new JavaScript runners.
 - **The command runner is slower than StrykerJS** because this build ran half the cores' worth of commands at once (2
   here) and StrykerJS one per core (4). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
   but adds more when cores sit idle.
@@ -514,25 +508,6 @@ concurrency.
 - **Jasmine 7** is outside the range StrykerJS's Jasmine runner declares (below 7), but it ran.
 - The raw runs are in `bench/results/2026-12-22-js-runners.jsonl`. Where the time goes per phase is in
   [performance.md](performance.md#javascript-test-runners).
-
-## Blazor components with bUnit
-
-`tests/fixtures/Blazor`: a Razor class library (6 components in `.razor` files, one of them with code-behind, a component and a service in
-plain C#) and its 7 bUnit tests on xUnit v3. **Not the machine above:** a cloud container with 4 vCPUs on Ubuntu 24.04,
-.NET SDK 11.0.101, measured 2026-12-22 through `bench/measure_run.py`. Every run started without `bin`, `obj` or cached
-results, so it includes the build; medians of 5 runs after a warm-up run, the tools taking turns.
-
-| Tool | Mutants | Of them in `.razor` files | Tested | Killed | Wall time | CPU time | Peak memory |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| mutate.net, preview7 with Blazor support | 146 | 100 | 138 | 88 | 17.3 s | 37.9 s | 1.46 GB |
-| mutate.net 1.0.0-preview6 | 46 | 0 | 40 | 25 | 16.2 s | 35.6 s | 1.27 GB |
-| Stryker.NET 5.2.0, MTP runner | 40 | 0 | 30 | 19 | 23.4 s | 42.0 s | 1.00 GB |
-
-- Neither Stryker.NET nor preview6 makes a mutant in a `.razor` file: both skip generated code, which is what Razor
-  turns those files into. They mutate only the three `.cs` files.
-- With 3.4 times the mutants tested, preview7 takes 1.1 s longer than preview6. Most of a run on a project this small
-  is building and starting test hosts.
-- The raw figures are in `bench/results/2026-12-22-blazor.jsonl`.
 
 ## Rust, next to cargo-mutants
 
@@ -800,29 +775,21 @@ because it has no test suggestions (15 MB installed).
 ## Architecture mutants
 
 What the `arch.*` mutants of [architecture tests](architecture-tests.md) cost. **Not the machine above:** a cloud
-container with 4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, 2026-12-22, a local Release build of preview7 with
-`--no-result-cache` and 4 test hosts. `tests/fixtures/Architecture`: the `Shop` project (a 7 KB assembly) with the 11 tests of
-`Shop.Tests` (xUnit v3, NetArchTest and ArchUnitNET), median of 3 runs. Stryker.NET ran once, with
-`--test-runner mtp --mutation-level Complete`.
+container with 4 vCPUs, 15 GB, Ubuntu 24.04, .NET SDK 11.0.101, 2026-12-26, a Release build of the code that becomes preview8, one run each with
+`--no-result-cache --no-code-coverage` and 4 test hosts. Only the architecture tests ran, so the other mutants of each project are not covered and
+cost nothing here but their compilation.
 
-| Run | Mutants | Of them `arch.*` | Killed | Wall time | Mutant phase |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| mutate.net, `--exclude-mutator arch.*` | 14 | 0 | 11 | 4.5 s | 0.26 s |
-| mutate.net, default profile | 29 | 15 | 18 | 9.2 s | 4.9 s |
-| mutate.net, `--mutator-profile strong` | 46 | 32 | 27 | 10.7 s | 6.5 s |
-| Stryker.NET 5.2.0 | 13 | 0 | 8 | 10.6 s | |
+| Mutated project | Tests | Assembly | `arch.*` mutants | Killed | Finding them | Mutant phase | Per mutant | Whole run |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bank, `Bank.Application` | `Bank.Architecture.Tests` | 305 KB | 250 | 53 | 0.16 s | 64.8 s | 0.26 s | 80.3 s |
+| Calculator, `Calculator` | `Calculator.ArchitectureTests` | 24 KB | 1 | 1 | 0.09 s | 0.6 s | 0.59 s | 6.4 s |
+| Calculator, `Calculator.Store` | `Calculator.ArchitectureTests` | 16 KB | 4 | 1 | 0.07 s | 0.7 s | 0.18 s | 5.7 s |
+| mutate.net, `Mutate.CSharp` | `Mutate.Architecture.Tests` | 620 KB | 133 | 29 | 0.39 s | 33.6 s | 0.25 s | 67.5 s |
 
-On a larger assembly, `src/Mutate.CSharp` (389 KB) with a test project of two NetArchTest rules, only `arch.*` mutants
-on, one run each:
-
-| Profile | `arch.*` mutants | Killed | Finding them | Mutant phase | Per mutant |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| default | 60 | 2 | 0.23 s | 15.9 s | 0.27 s |
-| strong | 75 | 2 | 0.24 s | 19.2 s | 0.26 s |
-
-- **Per mutant** is the mutant phase divided by the mutants, so with 4 test processes at once. Each needs a process of
-  its own; an ordinary mutant reuses a warm one.
-- Only 2 of 60 are killed in the second table because two rules check very little. That is what the mutants are for.
+- **Per mutant** is the mutant phase divided by the mutants, so with up to 4 test processes at once. Each needs a process of
+  its own; an ordinary mutant reuses a warm one. The one mutant of `Calculator` had no other to share the time with.
+- Most of them survive because the rules cover a part of the design only. That is what the mutants are for:
+  [which rules are missing](architecture-tests.md#three-projects-to-try-it-on).
 - Every other mutant phase on this page is without `arch.*` mutants: a project without architecture tests gets none.
 
 ## C# phases (`dotnet mutate`, in-process CPU and allocations)
@@ -956,24 +923,11 @@ almost empty database. Memory is the resident set right after that.
 ## TUnit and faster test requests (preview7)
 
 Measured 2026-12-22 in a cloud container (4 vCPUs, 2.1 GHz Xeon, Ubuntu 24.04, .NET SDK 11.0.101), not on the machine
-above. "With the change" is a Release build with the TUnit work and "before" one of the commit it started from (b727f7d). One
+above. TUnit next to the other test frameworks is in [one project, every kind of .NET test](#one-project-every-kind-of-net-test).
+"With the change" is a Release build with the TUnit work and "before" one of the commit it started from (b727f7d). One
 run at a time through `bench/measure_run.py`, the tools taking turns, each run from clean build output with `--no-cache
 --no-result-cache`; medians of 5 runs after a warm-up unless a row says otherwise. Raw runs:
 `bench/results/2026-12-22-tunit-linux.jsonl`.
-
-`tests/fixtures/TUnit`, TUnit 1.95.10. preview6 stops when a project has an `[Explicit]` test that fails, so the first three
-rows are a copy without the sample's three:
-
-| Project | Tool | Mutants tested | Killed | Survived | Timeouts | Wall time | CPU time | Peak memory | vs Stryker.NET |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| TUnit/Orders (14 tests) | **mutate.net, with the change** | 39 | 35 | 4 | 2 | **8.3 s** | 18.9 s | 835 MB | **1.4×** |
-| TUnit/Orders | mutate.net 1.0.0-preview6 | 39 | 35 | 4 | 2 | 8.9 s | 20.0 s | 886 MB | 1.3× |
-| TUnit/Orders | Stryker.NET 5.2.0, MTP runner | 29 | 25 | 4 | 0 | 11.5 s | 15.7 s | 389 MB | |
-| TUnit/Orders with its `[Explicit]` tests | **mutate.net, with the change** (1 run) | 39 | 35 | 4 | 2 | **8.4 s** | 18.5 s | 841 MB | **1.4×** |
-| TUnit/Orders with its `[Explicit]` tests | mutate.net 1.0.0-preview6 | stops: "Tests fail without any mutant active" | | | | failed | | | |
-| TUnit/Orders with its `[Explicit]` tests | Stryker.NET 5.2.0, MTP runner (1 run) | 31 | 26 | 5 | 0 | 11.5 s | 15.3 s | 394 MB | |
-
-Stryker.NET's run without the `[Explicit]` tests was saved as a sum of kills and timeouts (25); its run with them had no timeouts.
 
 What the [40 ms per test request](performance.md#delayed-acknowledgements-on-linux) saved, on xUnit v3 projects. The
 time per mutant is host time; a run has several hosts:

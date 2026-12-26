@@ -26,7 +26,7 @@ or project file name `Microsoft.Playwright`; no profile or mutation level turns 
 | `playwright.page.disable-control` | a button, input, select or textarea gets `disabled` | no test clicks or fills it |
 | `playwright.page.lose-role` | `<button>` → `<span>`, `<h1>` to `<h6>` → `<div>` | no test finds it by role, as a screen reader does |
 | `playwright.page.change-label` | `aria-label`, `aria-labelledby`, `role`, `data-testid`, `placeholder`, `alt`, `title` or `for` → `"mutated"` | no test finds the element by that name |
-| `playwright.page.break-link` | `<a href="/orders">` → `<a href="javascript:void(0)">` | no test follows the link |
+| `playwright.page.break-link` | `<a href="/functions">` → `<a href="javascript:void(0)">` | no test follows the link |
 | `playwright.server.fail-response` | `Results.Ok(x)`, `Json(x)`, `View()`, `Page()`, ... → status 500 | no test looks at the answer |
 | `playwright.server.hide-error` | `Results.NotFound()`, `BadRequest()`, `Forbid()`, ... → an empty 200 | no test provokes the error |
 | `playwright.server.redirect-home` | `NavigateTo(target)`, `Redirect(target)`, `LocalRedirect(target)` → `"/"` | no test looks where it ends up |

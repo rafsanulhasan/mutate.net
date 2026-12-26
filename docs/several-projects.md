@@ -6,48 +6,48 @@ is mutated, every test project runs once for all the projects it references, and
 ## On the command line
 
 `--project` (`-p`) and `--test-project` (`-t`) can be repeated and take globs. A leading `!` excludes. Quote the globs, so that the shell
-leaves them alone.
+leaves them alone. The examples are for the [Bank sample](../samples/Bank/csharp) and run in its folder.
 
 ```shell
 # Several projects; their test projects are found
-dotnet mutate --project src/Orders --project src/Billing
+dotnet mutate --project src/Bank.Domain --project src/Bank.Application
 
 # One test project that tests several assemblies: mutate everything it references
-dotnet mutate --project tests/Shop.Tests
+dotnet mutate --project tests/Bank.Architecture.Tests
 
 # Several test projects that test one assembly
-dotnet mutate --project src/Orders -t tests/Orders.UnitTests -t tests/Orders.IntegrationTests
+dotnet mutate --project src/Bank.Application -t tests/Bank.Application.UnitTests -t tests/Bank.Application.IntegrationTests
 
 # Globs
-dotnet mutate --project "src/**/*.csproj" --project "!src/Legacy/**" --test-project "tests/**/*.csproj"
+dotnet mutate --project "src/**/*.csproj" --project "!src/Bank.Api/**" --test-project "tests/**/*.csproj"
 
 # Some projects of a solution
-dotnet mutate --solution Shop.slnx --project src/Orders --project src/Billing
+dotnet mutate --solution Bank.slnx --project src/Bank.Domain --project src/Bank.Application
 
 # Several languages
-dotnet mutate --solution Shop.slnx --project web/package.json
+dotnet mutate --solution Bank.slnx --project web/payments/package.json
 ```
 
 ## In mutate.json
 
 ```json
 {
-  "projects": ["src/**/*.csproj", "!src/Legacy/**", "web/package.json"],
+  "projects": ["src/**/*.csproj", "!src/Bank.Api/**", "web/payments/package.json"],
   "testProjects": ["tests/**/*.csproj"]
 }
 ```
 
 Paths start from the folder of the file. `"project"` still names a single project; with both, the run has all of them. A `--project` or
-`--solution` on the command line replaces what the file names, and `--test-project` replaces `"testProjects"`. `dotnet mutate init --project src/Orders
---project web` writes such a file.
+`--solution` on the command line replaces what the file names, and `--test-project` replaces `"testProjects"`. `dotnet mutate init
+--project src/Bank.Domain --project web/payments` writes such a file.
 
 Each language can also name its own, in its part of `mutate.json` or in `mutate.<language>.json`:
 
 ```json
 {
   "languages": {
-    "csharp": { "projects": ["src/Orders", "src/Billing"], "testProjects": ["tests/**/*.csproj"] },
-    "javascript": { "projects": ["web", "admin"] }
+    "csharp": { "projects": ["src/Bank.Domain", "src/Bank.Application"], "testProjects": ["tests/**/*.csproj"] },
+    "javascript": { "projects": ["web/payments", "web/lending"] }
   }
 }
 ```

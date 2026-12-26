@@ -12,6 +12,8 @@ A `mutate.json` from an earlier version works as before.
 
 ## One file for all languages
 
+The examples on this page are for the [Bank sample](../samples/Bank/csharp), which has C# projects in `src` and a React app in `web/payments`.
+
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json",
@@ -19,12 +21,12 @@ A `mutate.json` from an earlier version works as before.
   "thresholds": { "high": 80, "low": 60, "break": 50 },
   "languages": {
     "csharp": {
-      "projects": ["src/Shop", "src/Billing"],
+      "projects": ["src/Bank.Domain", "src/Bank.Application"],
       "testProjects": ["tests/**/*.csproj"],
       "mutatorProfile": "strong"
     },
     "javascript": {
-      "project": "web/package.json",
+      "project": "web/payments/package.json",
       "testRunner": "vitest",
       "thresholds": { "break": 70 }
     }
@@ -41,7 +43,7 @@ The languages are `csharp`, `fsharp`, `javascript` (TypeScript too), `python`, `
 ```json
 {
   "$schema": "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.csharp.schema.json",
-  "project": "src/Shop/Shop.csproj",
+  "project": "src/Bank.Application/Bank.Application.csproj",
   "mutatorProfile": "strong"
 }
 ```
@@ -99,7 +101,7 @@ In a run of several languages:
   read only when there are none of these.
 - `--config ci/mutate.json`: that file and the language files in its folder.
 - `--config mutate.csharp.json`: only that file, for that language.
-- `--config` with any other name, such as `mutate.orders.json`: only that file.
+- `--config` with any other name, such as `mutate.payments.json`: only that file.
 
 `--verbose` prints the files that a run used.
 
@@ -114,11 +116,11 @@ thresholds:
   break: 50
 languages:
   csharp:
-    project: src/Shop/Shop.csproj
-    mutate[2]: **/*.cs,!**/Migrations/**
+    project: src/Bank.Application/Bank.Application.csproj
+    mutate[2]: **/*.cs,!Statements/**
     mutatorProfile: strong
   javascript:
-    project: web/package.json
+    project: web/payments/package.json
     testRunner: vitest
 ```
 

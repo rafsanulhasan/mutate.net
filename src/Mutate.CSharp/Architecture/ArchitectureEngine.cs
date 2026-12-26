@@ -132,7 +132,7 @@ internal static partial class ArchitectureEngine
 
         public List<Found> Found { get; } = [];
 
-        // The last word of a PascalCase name of several words: OrderHandler -> Handler.
+        // The last word of a PascalCase name of several words: AccountService -> Service.
         [GeneratedRegex("(?<=[a-z0-9])[A-Z][a-z0-9]+$", RegexOptions.CultureInvariant)]
         private static partial Regex LastWord();
 

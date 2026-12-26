@@ -95,7 +95,7 @@ suggestions (15 MB).
 A run that needs a part you left out stops and says how to add it:
 
 ```text
-Shop.Tests.dll: This install of mutate.net has no NUnit support (component 'dotnet-framework-nunit'). Add it: sudo apt install mutate-net-dotnet-framework-nunit
+Bank.Domain.NUnit.Tests.dll: This install of mutate.net has no NUnit support (component 'dotnet-framework-nunit'). Add it: sudo apt install mutate-net-dotnet-framework-nunit
 ```
 
 ## .NET tool

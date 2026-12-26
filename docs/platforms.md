@@ -20,7 +20,7 @@ A project with several target frameworks is compiled once for each of them, and 
 at the copy of the assembly beside the tests, and compiles the mutants for that framework. The run says so:
 
 ```text
-Shop: mutated for net11.0; code that only net11.0-android, net11.0-ios compiles has no mutants
+<your app>: mutated for net11.0; code that only net11.0-android, net11.0-ios compiles has no mutants
 ```
 
 A test project with several frameworks is built for the first of these that your machine can run: the newest without a platform, a Windows
@@ -49,6 +49,8 @@ that no test project has stops the run.
 
 ## MAUI
 
+Neither the Bank, the Calculator nor mutate.net itself has a MAUI app, so this part has no example from them.
+
 | Platform | Shared code (view models, services, XAML pages) | Code only for the platform | Tried |
 | --- | --- | --- | --- |
 | Windows | Yes | Yes, with tests for the Windows framework | Windows 11 |
@@ -69,7 +71,7 @@ The test project is a normal one for `net11.0`, with `<UseMaui>true</UseMaui>` i
 mutate.net as for any project:
 
 ```powershell
-dotnet mutate --project src/Shop --test-project tests/Shop.Tests
+dotnet mutate --project <your app> --test-project <its test project>
 ```
 
 - XAML pages can be created in such a test, once the app is: `new App()` first, for its resources. There is no window, so nothing is

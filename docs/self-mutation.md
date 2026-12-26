@@ -44,6 +44,8 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
   code, and tests start it as a process of its own, where no mutant is switched on.
 - Tests that take over 5 seconds were left out of the runs, because each starts whole builds and a run would take days. They pass in
   the normal test runs, and can only add kills. For `Mutate.Dashboard.Client` and `Mutate.Tool` they were in.
+- The [architecture tests](architecture-tests.md#mutatenet-languages-that-do-not-know-each-other) of `Mutate.Architecture.Tests` came later, so no `arch.*`
+  mutants are in the table.
 - A run without a system's tools skips the tests that need them. The PC has no CMake, Clang, NASM, Java or PHP, so those projects
   ran in the cloud.
 
@@ -67,8 +69,9 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
 | `Mutate.Tree.Tests` | 68 |
 | `Mutate.Compiled.Tests` | 68 |
 | `Mutate.Php.Tests` | 54 |
+| `Mutate.Architecture.Tests` | 14 |
 | `Mutate.Testing.Tests` | 10 |
-| **All** | **7,396** |
+| **All** | **7,410** |
 
 These are the tests of today, with a few that were added after the runs for mutants that were left. `Mutate.Dashboard.BrowserTests`
 needs a browser and is not in the table.

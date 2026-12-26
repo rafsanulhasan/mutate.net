@@ -30,14 +30,16 @@ In `mutate.json`: `"confirmKills": true` and `"confirmRuns": 2`.
 5. The console summary gets a `Confirmed` line, and `mutate-report.json` lists the flaky tests under `flakyTests`:
 
 ```text
-Confirmed 312 kills confirmed on the original code in 4.2 s; 1 flaky test(s) also fail without a mutant
-          (Orders.Tests.ClockTests.Expires_at_midnight): 3 mutant(s) tested again without them, 1 now survive.
+Confirmed 480 kills confirmed on the original code in 0.8 s; no killing test failed without its mutant.
 ```
+
+This is the Calculator sample with its unit tests. When a test is flaky, the line names it and says how many mutants were tested again without it, and how many
+of them survive now.
 
 ## Cost
 
 One fresh test process per round and per flaky test found, and up to two for each time a round is split, running only the distinct killing tests, usually far fewer
-than the killed mutants. On the Calculator sample: 22 kills confirmed in 1.7 s.
+than the killed mutants. On the Calculator sample, 480 kills were confirmed in 0.8 s.
 
 ## Notes
 

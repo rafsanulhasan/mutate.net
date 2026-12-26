@@ -18,7 +18,7 @@ A `.runsettings` file that the test project names (`RunSettingsFilePath`) is use
 Run `dotnet mutate` where you ran `dotnet stryker`, usually the test project's folder:
 
 ```shell
-cd tests/MyLib.Tests
+cd samples/Bank/csharp/tests/Bank.Application.UnitTests
 dotnet mutate
 ```
 
@@ -29,7 +29,7 @@ dotnet mutate
 - A focused config is passed with `-f` or `--config-file`, as with Stryker, or with `-c` / `--config`:
 
 ```shell
-dotnet mutate -f stryker-config.orders.json
+dotnet mutate -f stryker-config.payments.json
 ```
 
 A file counts as a Stryker config when its name starts with `stryker` or it has a top-level `"stryker-config"`
@@ -43,8 +43,9 @@ runs here unchanged, from the same folder:
 
 ```shell
 # build/stryker/stryker-config.json, with paths from the repository root:
-#   "solution": "MyLib.sln", "project": "MyLib.csproj", "test-projects": ["tests/MyLib.Tests/MyLib.Tests.csproj"]
-cd my-repo
+#   "solution": "Bank.slnx", "project": "Bank.Domain.csproj",
+#   "test-projects": ["tests/Bank.Domain.XunitV3.Tests/Bank.Domain.XunitV3.Tests.csproj"]
+cd samples/Bank/csharp
 dotnet mutate -f build/stryker/stryker-config.json
 ```
 
@@ -52,7 +53,7 @@ dotnet mutate -f build/stryker/stryker-config.json
 | --- | --- |
 | `-f`, `--config-file` | From the current folder. |
 | `test-projects` | Each a `.csproj`, or a folder with exactly one, from the current folder. Without it, the one project in the current folder is the test project. |
-| `project` | A name, not a path: the project whose path contains it (`MyLib.csproj`, `MyLib`, `src/MyLib/MyLib.csproj`), among the projects the test projects reference. mutate.net also looks in the solution's projects and under the current folder, and the exact file name wins when several match. Without it, and with `test-projects` set, the project in the current folder is mutated. |
+| `project` | A name, not a path: the project whose path contains it (`Bank.Domain.csproj`, `Bank.Domain`, `src/Bank.Domain/Bank.Domain.csproj`), among the projects the test projects reference. mutate.net also looks in the solution's projects and under the current folder, and the exact file name wins when several match. Without it, and with `test-projects` set, the project in the current folder is mutated. |
 | `solution` | From the current folder. Without it, the one `.sln`/`.slnx` in the current folder. mutate.net uses it only to find `project`. When there is no project to find and the current folder has one solution, a run mutates every C# and F# project of it. |
 | `mutate` | Not a path from anywhere: each glob is matched against the file's path relative to the project (or its full path). A rooted glob is made relative to the project. |
 
@@ -63,8 +64,8 @@ Run output goes to `.mutate` in the current folder, as Stryker's `StrykerOutput`
 
 ```shell
 dotnet mutate migrate                                        # stryker-config.json -> mutate.json, same folder
-dotnet mutate migrate --source stryker-config.orders.json    # -> mutate.orders.json, same folder
-dotnet mutate migrate --source stryker-config.orders.json --target ../mutate/orders.json
+dotnet mutate migrate --source stryker-config.payments.json    # -> mutate.payments.json, same folder
+dotnet mutate migrate --source stryker-config.payments.json --target ../mutate/payments.json
 dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # one file per focused config
 ```
 
@@ -75,8 +76,8 @@ dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # on
 | `--base-path <dir>` | The folder `dotnet stryker` ran in, which the Stryker config's paths are read from. Default: each source's own folder. |
 | `--force` | Overwrite existing files. Without it, an existing file stops the migration. |
 
-File names: `stryker-config.json` becomes `mutate.json`; `stryker-config.orders.json`, `stryker-orders.json` and
-`orders.json` become `mutate.orders.json`. Paths inside are rewritten relative to the target's folder, so the
+File names: `stryker-config.json` becomes `mutate.json`; `stryker-config.payments.json`, `stryker-payments.json` and
+`payments.json` become `mutate.payments.json`. Paths inside are rewritten relative to the target's folder, so the
 result works from there. The Stryker files are left as they are.
 
 The Stryker file does not say which folder Stryker ran in, and its paths are relative to that folder. `migrate`
@@ -94,7 +95,7 @@ the `migrate` command that gives the same result.
 Then run a converted config with `--config`:
 
 ```shell
-dotnet mutate --config ../mutate/mutate.orders.json
+dotnet mutate --config ../mutate/mutate.payments.json
 ```
 
 ## 4. How settings map
@@ -154,12 +155,12 @@ discovers, so it works the same on both test platforms and for every framework, 
 only the selected tests. Supported: `FullyQualifiedName`, `Name`, `DisplayName`, `ClassName`, `Category` and
 `TestCategory`, any trait name; `=`, `!=`, `~`, `!~`; `&`, `|`, parentheses; `\` escapes. Additions: `!( )`
 negates a group, a value after `=` may hold `*` and `?`, and a filter may be a plain comma-separated list of names
-or patterns (`"MyApp.Tests.Orders.*,MyApp.Tests.Billing.*"`). Comparisons ignore case, as in VSTest. A filter that
+or patterns (`"Bank.Application.Tests.Savings.*,Bank.Application.Tests.Payments.*"`). Comparisons ignore case, as in VSTest. A filter that
 does not parse is kept in mutate.json with a note from `migrate`, and a run stops on it with exit code 2, as it
 does when the filter matches no test.
 
 ```json
-{ "testFilter": "Category!=Integration&FullyQualifiedName~MyApp.Tests.Orders" }
+{ "testFilter": "Category!=Integration&FullyQualifiedName~Bank.Application.Tests.Savings" }
 ```
 
 ## 5. What does not carry over yet

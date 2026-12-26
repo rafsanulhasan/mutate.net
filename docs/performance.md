@@ -597,16 +597,15 @@ cannot share one build behind the run-time switch, and cannot share a process ei
 what they read. What keeps them affordable:
 
 - **No compiling.** A mutant is a Mono.Cecil edit of the original assembly, made when a host is free to test it. Finding
-  the mutants takes 60 to 120 ms on a small project and about 0.24 s on `Mutate.CSharp` (389 KB). With `arch.*` excluded,
+  the mutants takes less than 0.1 s on the Calculator, 0.16 s on the Bank's `Bank.Application` and 0.39 s on `Mutate.CSharp` (620 KB). With `arch.*` excluded,
   or no architecture tests, the step is skipped.
 - **One mutant per group of similar types**, so their number follows the design (namespaces, suffixes, projects) and not
-  the number of types: 60 on `Mutate.CSharp` with the default profile.
+  the number of types: 133 on `Mutate.CSharp` with the default profile.
 - **Only the architecture tests run**, in one request, on `--concurrency` sandboxes that are reused: between two
   mutants only the changed assembly is written.
-- **Verdicts are cached by design.** Editing a method body reuses them all. On the sample's solution, a second run
-  tested 0 mutants and reused 50.
+- **Verdicts are cached by design.** Editing a method body reuses them all.
 
-What is left is starting a test process per mutant and loading the libraries in it: about 0.3 s per mutant with 4 hosts
+What is left is starting a test process per mutant and loading the libraries in it: about 0.26 s per mutant with 4 hosts
 on 4 cores ([figures](benchmarks.md#architecture-mutants)). To spend less, exclude single ids
 (`--exclude-mutator arch.make-public`), use `--max-mutants`, or keep the strong profile for a nightly run. `--timings`
 shows the start-ups as `host start (architecture)`.
@@ -617,17 +616,17 @@ shows the start-ups as `host start (architecture)`.
 its output is mutated in place, in the same single build as the `.cs` files. What is added is reading each `.razor` file once and
 matching the generated code to it, one file per core.
 
-On `tests/fixtures/Blazor` (4 vCPUs, 146 mutants, 100 of them in `.razor` files), one run with `--timings`:
+On the Bank's `Bank.Operations` (4 vCPUs, 196 mutants, all in `.razor` files), one run with `--timings` on 2026-12-26:
 
 | Phase | Time |
 | --- | ---: |
-| Load (MSBuild, Razor's generator included) | 4,272 ms |
-| Generate, `.razor` matching included | 374 ms |
-| Place and emit | 784 ms |
-| Coverage pass (7 bUnit tests) | 2,672 ms |
-| Test 138 mutants | 2,045 ms |
+| Load (MSBuild, Razor's generator included) | 4,036 ms |
+| Generate, `.razor` matching included | 310 ms |
+| Place and emit | 499 ms |
+| Coverage pass (bUnit tests) | 983 ms |
+| Test 195 mutants | 882 ms |
 
-- A cached load still has to run Razor's generator: about 1.4 s on this sample, against 3.5 to 4.3 s through MSBuild.
+- A cached load still has to run Razor's generator: about 1.1 s on this sample, against 4.0 s through MSBuild.
 - Adding a `.razor` or `.cshtml` file now drops the cached compiler inputs, as adding a `.cs` file does.
 - A project without `.razor` files pays one file-name check per generated file.
 - All the markup of a component is one method, so an edit to it tests that component's markup mutants again.

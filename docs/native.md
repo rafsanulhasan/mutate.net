@@ -6,11 +6,11 @@
 
 `--native` mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
 of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied (macOS needs [copies](#on-macos)). Each mutant is shown at its line in the
-source:
+source. In the [Rust Calculator](../samples/Calculator/rust), whose unit tests are the program `unit`:
 
 ```sh
 CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false cargo test --no-run
-dotnet mutate --native "target/debug/build/shop/**/shop-*"
+dotnet mutate --native "target/debug/build/calculator/**/unit-*"
 ```
 
 Use it when you want to test what the compiler made, or when a project's build is too special for mutate.net to run. Mutating the source of
@@ -25,7 +25,7 @@ Rust, Go, [C and C++](c-and-cpp.md) finds more kinds of mutants: see [what it ca
 | Tests | Counted as | How to build |
 | --- | --- | --- |
 | Rust | one test for each `#[test]` | `cargo test --no-run`. Set `CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false`: otherwise a mutated sum can panic where a release build would go on |
-| Go | one test for each `Test...`, `Example...` and `Fuzz...` function (a fuzz test runs its seed inputs) | `go test -c -o shop.test ./shop` |
+| Go | one test for each `Test...`, `Example...` and `Fuzz...` function (a fuzz test runs its seed inputs) | `go test -c -o calculator.test .` |
 | C++ with GoogleTest | one test for each case | with `-g` |
 | Any other program | one test, which passes when it exits with 0 | with `-g` |
 
@@ -38,7 +38,7 @@ A glob takes the newest build of each program, since cargo keeps older ones besi
 ```json
 {
   "project": ".",
-  "native": ["target/debug/build/shop/**/shop-*"]
+  "native": ["target/debug/build/calculator/**/unit-*"]
 }
 ```
 
@@ -54,7 +54,7 @@ linker wrote it, or beside the program. `cargo test --no-run` makes one by defau
 ```powershell
 $env:CARGO_PROFILE_TEST_OVERFLOW_CHECKS = "false"
 cargo test --no-run
-dotnet mutate --native "target/debug/**/shop-*"
+dotnet mutate --native "target/debug/**/unit-*"
 ```
 
 A glob takes `.exe` files only.
@@ -71,7 +71,7 @@ changed programs were checked there, and Linux programs ran as copies with the s
 - **Debug information** is in the object files. mutate.net reads `<program>.dSYM` when it is there, and otherwise runs `dsymutil`, which comes
   with Xcode's command line tools. Go writes it into the program.
 - **Copies.** macOS lets only signed debuggers into the memory of a program, so each mutant runs as a changed copy, beside the program and with
-  a hidden name (`.shop.mutate-...`). The copies are deleted as the run goes on.
+  a hidden name (`.calculator.mutate-...`). The copies are deleted as the run goes on.
 - **Signatures.** Arm64 programs need one, and the copies get theirs corrected. That works for the signature a linker makes, not for one with a
   certificate: `codesign --force --sign - <program>` replaces it.
 - **Which tests reach a mutant** is known only roughly, for groups of functions. So a run starts more tests than elsewhere, and some mutants

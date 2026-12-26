@@ -23,25 +23,25 @@ Every format but `stryker` also shows the line, branch and method coverage of th
 
 [TOON](https://github.com/toon-format/spec) (Token-Oriented Object Notation) is a line-based text form of JSON for
 language models: a list of objects with the same fields becomes a table with the field names written once. The report
-follows version 4.4 of the specification.
+follows version 4.4 of the specification. This one, shortened, is of the Calculator sample with its unit tests and `--confirm-kills`:
 
 ```text
-score: 68.97
-coveredScore: 86.96
-level: warning
+score: 86.64
+coveredScore: 95.62
+level: good
 passed: true
 ...
-projects[2]:
-  - name: Geometry
-    path: /repo/src/Geometry/Geometry.csproj
+projects[1]:
+  - name: Calculator
+    path: /repo/samples/Calculator/csharp/Calculator/Calculator.csproj
     language: csharp
-    score: 50
-    files[1]:
-      - path: Shapes.cs
-        score: 50
-        mutants[12]{id,line,column,status,mutator,original,replacement,coveringTests,killedBy,reason}:
-          1,5,63,Killed,arith.mul-to-div,width * height,width / height,2,Geometry.Tests.ShapesTests.Area_multiplies,null
-          6,9,78,Survived,rel.gt-to-ge,width > 0,width >= 0,1,null,null
+    score: 86.64
+    files[7]:
+      - path: Arithmetic.cs
+        score: 93.53
+        mutants[146]{id,line,column,status,mutator,original,replacement,coveringTests,killedBy,killConfirmed,reason}:
+          8,16,16,Killed,arith.div-to-mul,left / right,left * right,2,Calculator.UnitTests.ArithmeticTests.Divides,true,null
+          69,68,35,Survived,math.floor-to-ceiling,Math.Floor(value),Math.Ceiling(value),7,null,false,null
           ...
 ```
 

@@ -8,7 +8,7 @@ down.
 ```powershell
 dotnet mutate                                   # a normal run writes .mutate/mutate-report.json
 dotnet mutate report suggest-tests              # up to 10 survivors, written to .mutate/suggested-tests.md
-dotnet mutate report suggest-tests --file "**/Orders/*.cs" --max-suggestions 25
+dotnet mutate report suggest-tests --file "**/Savings/*.cs" --max-suggestions 25
 dotnet mutate report suggest-tests --mutant 42 --mutant 57
 dotnet mutate report suggest-tests --dry-run    # write the prompts instead; nothing is sent
 ```
