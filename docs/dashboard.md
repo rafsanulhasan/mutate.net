@@ -15,6 +15,11 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 - **Keep it private:** with a read key set, it asks for [a sign-in](#ask-for-a-sign-in) before it shows anything.
 - **Watch live:** `--dashboard-live` shows a run [while it goes on](#watch-a-run-live).
 
+> **The released dashboard, 1.0.0-preview7, does not have everything on this page.** Its installers and its image have uploads, the pages, badges and the
+> background service. [Added projects](#add-projects), [live runs](#watch-a-run-live), the [sign-in](#ask-for-a-sign-in) with its `ReadKeys`, and `AdminKeys` come
+> with preview8. preview7 ignores those settings, so anyone who can open it can read it, also with a read key set. Until then, build the image or the
+> program from this repository to use them.
+
 > **Until you set a read key, anyone who can open the dashboard can read everything on it:** every report with its source code, folder paths,
 > run arguments, the output of runs and live runs. [Set one](#ask-for-a-sign-in) before others can reach its address. The other keys protect uploads
 > and changes only.
@@ -464,7 +469,7 @@ curl -X PUT -H "X-Api-Key: $MUTATE_DASHBOARD_API_KEY" -H "Content-Type: applicat
 
 ## Storage
 
-One table, one row per upload: the key (project, version, module), the time, the counts (so history, lists and
+Reports are in one table, one row per upload: the key (project, version, module), the time, the counts (so history, lists and
 badges never parse a report) and the uploaded JSON. SQLite runs in WAL mode, so pages stay responsive during an
 upload. Nothing is deleted; to prune, delete old rows with the `sqlite3` shell, for example
 `DELETE FROM reports WHERE uploaded_at < strftime('%s','now','-180 days') * 1000;`.

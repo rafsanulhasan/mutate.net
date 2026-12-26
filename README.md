@@ -2,14 +2,18 @@
 
 **A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.**
 
-It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins, and
-[four of six C# and F# runs](docs/benchmarks.md#next-to-mutato) faster than Mutato, a new tool, with more processor time and memory. It places every mutant in the code at once, runs only the tests that cover
+It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins (which ran out of memory on the large Go one), and
+[four of six C# and F# runs](docs/benchmarks.md#next-to-mutato) faster than Mutato, a new tool, with more processor time and memory. On mutate.net's own code
+[Mutato was faster](docs/comparison.md#three-tools-on-mutatenets-own-code), with about half as many mutants. It places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
 Python on tree-sitter and pytest. New and **experimental** are [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md),
 which share one engine on tree-sitter, and hand-written [assembly](docs/assembly.md). All of them sit behind the same language-neutral core and the same command.
 
-> **Status: 1.0.0-preview7.** mutate.net loads a C# project, compiles every
+> **Status: 1.0.0-preview7 is the newest release.** This page describes the code of the main branch. [The milestones](docs/milestones/README.md#preview-8) list what is not
+> released yet and comes with preview8, such as Java, C, C++, PHP, assembly, `.runsettings`, Razor Pages and several projects in one run.
+>
+> mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
 > test hosts, on Microsoft.Testing.Platform (MTP; xUnit v3, MSTest, NUnit or TUnit) or on VSTest
 > (any framework with an adapter, such as xUnit v2, NUnit and MSTest). It finds out by itself which one a project uses.
@@ -126,7 +130,7 @@ dotnet mutate --incremental            # reads and updates mutate-incremental.js
 dotnet mutate --incremental --force    # retests every mutant, writes a fresh file
 ```
 
-For JavaScript or TypeScript (Node.js 20+, with Vitest 5+ or Jest 30+ in the project; from preview7 also
+For JavaScript or TypeScript (Node.js 22.12+, with Vitest 5+ or Jest 30+ in the project; from preview7 also
 Mocha 8.2+, Jasmine 4+, Karma, Cucumber 9+, Tap or any test command). The runner is found from `package.json`; the
 options and limits of each are in [docs/javascript-test-runners.md](docs/javascript-test-runners.md).
 
@@ -147,6 +151,7 @@ For Rust, C or C++ compiled to WebAssembly (nothing but the module, with debug i
 
 ```powershell
 cd samples/Calculator/rust
+$env:CARGO_PROFILE_TEST_OVERFLOW_CHECKS = "false"
 cargo test --no-run --target wasm32-wasip1
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --wasm "target/wasm32-wasip1/**/*.wasm"
 ```
@@ -155,7 +160,7 @@ For a compiled test program in machine code (Linux or macOS on x64 or Arm64, Win
 
 ```sh
 cd samples/Calculator/rust
-cargo test --no-run
+CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false cargo test --no-run
 dotnet run --project ../../../src/Mutate.Tool -f net11.0 -- run --native "target/debug/build/calculator/**/*-*"
 ```
 
@@ -307,9 +312,9 @@ of it), and such terms may be listed with commas. A filter that selects no test 
 Large suites: the coverage pass runs the tests in batches, one request per batch, on every host at once, and prints
 how far it got; the mutants then print done/total with the time left. In a suite of up to 256 tests each test's
 coverage is its own; in a larger one, tests sorted by name share a batch's coverage (at most 100 to a batch, about
-256 batches), so a mutant may run some neighbouring tests more than it needs. Frameworks such as xUnit find every test again for each run request, so a
+256 batches), so a mutant may run some neighbouring tests more than it needs. Some frameworks find every test again for each run request, so a
 request costs time in proportion to the whole suite; a filter shortens the coverage pass, but each mutant still pays
-that once. See [docs/performance.md](docs/performance.md#large-test-suites).
+that once. Since preview8 xUnit v3 on Microsoft.Testing.Platform looks only through the test classes that are needed. See [docs/performance.md](docs/performance.md#large-test-suites).
 
 ### Phase timings, test stages and host count
 
@@ -320,7 +325,7 @@ over hosts), with hints on the biggest costs. The JSON report's `phases` always 
 A mutant's covering tests run fastest first, in up to `--test-stages` (`"testStages"`, default 3) run requests: a
 first request of the fast tests, then slower ones only when nothing failed. A mutant a unit test kills no longer
 waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant. Tests that already killed mutants in
-the same file go first, and static mutants, which run every test, start with the tests that reach the rest of their file
+the same file go first, and static mutants start with the tests that reach the rest of their file
 ([how](docs/performance.md#the-tests-that-matter-first)).
 
 C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
@@ -383,7 +388,8 @@ A static mutant sits in code that runs once per process, while it starts or load
 static field and property initializers and `[ModuleInitializer]` methods; F# module-level values, `static let` and
 `static member val`; JavaScript/TypeScript top-level module code; Python import-time code; Go package-level
 variable initializers and `init` functions. Per-test coverage cannot say which test needs it, so mutate.net runs
-every test against it, in a fresh process with the mutant active from the start. Such mutants are marked `"static": true` in mutate-report.json (and in the Stryker report), tagged in the
+every test against it, in a fresh process with the mutant active from the start. For a static field or property with an initializer in C# and F#, only the tests that
+read it run (since preview8). Such mutants are marked `"static": true` in mutate-report.json (and in the Stryker report), tagged in the
 HTML and Markdown reports, and counted in the summary (`Static    3 static mutants ...: 3 tested against every
 test, 2.1 s of test time`). `--ignore-static` (`"ignoreStatic": true`) skips them, as StrykerJS's `ignoreStatic`
 does: they become `Ignored` ("static mutant (--ignore-static)") and leave the score. See
@@ -627,6 +633,8 @@ Suppress mutants on the next line with a reviewable comment:
 int total = a + b;
 ```
 
+In Python, put `# pragma: no mutate` on the line itself, as for mutmut.
+
 ## How it works
 
 1. **Load.** The first run uses MSBuildWorkspace, which runs a design-time build and returns the real
@@ -689,9 +697,9 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | C and C++ | 51 | experimental |
 | PHP | 101 | experimental |
 | Assembly | 26 | experimental |
-| WebAssembly | 26 | for compiled modules (`--wasm`) |
-| Machine code | 26 | for compiled programs (`--native`) |
-| LLVM IR | 26 | for clang and cargo builds (`--llvm`) |
+| WebAssembly | 26 | experimental, for compiled modules (`--wasm`) |
+| Machine code | 26 | experimental, for compiled programs (`--native`) |
+| LLVM IR | 26 | experimental, for clang and cargo builds (`--llvm`) |
 
 ### Common Mutators
 
@@ -758,7 +766,7 @@ profile (`--mutator-profile strong` lists only what that profile runs). See [doc
 #### FsCheck and CsCheck tests (C#)
 
 Property-based tests generate random inputs, so a mutant that only some inputs reveal would be killed in one run and
-survive the next. mutate.net gives FsCheck and CsCheck tests the same inputs in every run (`--property-seed <n>`,
+survive the next. mutate.net gives FsCheck and CsCheck tests, those of F# projects too, the same inputs in every run (`--property-seed <n>`,
 `"propertySeed"`, default 0; `random` leaves them random), and turns on mutators made for the kinds of tests it finds:
 
 | Kind of test | Mutators |
@@ -858,18 +866,19 @@ See [docs/fsharp.md](docs/fsharp.md) for what is left alone and the known gaps.
 
 | Group | Examples |
 | --- | --- |
-| Operators and conditions | `<` → `>=`, `>` → `<=`, `+x` → `-x`, `~~~x` → `x`; an `if`, `while` or `when` condition → `true`, `false` or negated |
+| Operators and conditions | `<` → `>=`, `>` → `<=`, `+x` → `-x`, `~~~x` → `x`; an `if`, `elif` or `while` condition → `true`, `false` or negated |
 | Statements and blocks | removes `x <- y`, calls that return unit, `do!`, `yield`, `raise` and `failwith`, and whole bodies |
 | Collections and LINQ | `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, `[ a; b ]` → `[]`, `[]` → a list with one default element |
 | Literals, strings, math, regex | `true` ↔ `false`, `"text"` → `""`, `""` → `"mutate.net"`, numbers → `0`, `0` → `1`, `ToUpper` ↔ `ToLower`, `floor` ↔ `ceil`, `Regex` patterns |
-| Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)` |
+| Options and async | `defaultArg a b` → `a` or `b`; `ConfigureAwait(false)` and `(true)`; `Task.WhenAll` ↔ `Task.WhenAny`, `Parallel.ForEach` over the first item only ([how to kill them](docs/parallel-tasks.md)) |
 | Stores | Fluxor and Elmish: `{ model with A = 1 }, Cmd.ofMsg m` → `model, Cmd.ofMsg m` and `{ model with A = 1 }, Cmd.none` ([all of them](docs/stores.md#f-fluxor-and-elmish)) |
 | Streams | System.Reactive and FSharp.Control.Reactive: `Observable.merge a b` → `Observable.concat a b`, remove `Observable.distinctUntilChanged` ([all of them](docs/reactive.md#c-and-f)) |
 | `strong` profile | match arms removed, `{ x with A = 1 }` → `x`, returned values → a default, dates, cultures, optional arguments, exception types |
 
 ### JavaScript and TypeScript
 
-The JavaScript/TypeScript set (`dotnet mutate list-mutators --language javascript`) covers what StrykerJS mutates.
+The JavaScript/TypeScript set (`dotnet mutate list-mutators --language javascript`) covers most of what StrykerJS mutates.
+Not covered yet are `>>>`, assignments such as `&=` and `<<=`, `charAt`, `Date` setters and emptied `case` clauses.
 The Babel and the Rust engine find the same mutants:
 
 | Group | Examples |
@@ -887,8 +896,9 @@ The Babel and the Rust engine find the same mutants:
 
 ### Rust
 
-The Rust set (`dotnet mutate list-mutators --language rust`) covers what cargo-mutants mutates, plus the boundary
-swaps Stryker makes:
+The Rust set (`dotnet mutate list-mutators --language rust`) covers most of what cargo-mutants mutates, plus `<=` → `<`, `>=` → `>`,
+`true` ↔ `false`, stores and streams. cargo-mutants also changes `const fn`, functions that return a generic type, a mutable
+reference or an `impl Iterator`, and struct fields next to `..Default::default()`, and it has more values for tuples, arrays and maps:
 
 | Group | Examples |
 | --- | --- |
@@ -899,14 +909,15 @@ swaps Stryker makes:
 | Stores | a Yew or Yewdux reducer returns the state it was given ([more](docs/stores.md#rust-yew-and-yewdux)) |
 | Streams | rxrust, futures and tokio-stream: `take(n)` → `take(usize::MAX)`, `filter(p)` lets everything through ([more](docs/reactive.md#rust)) |
 
-Tests, `#[cfg(test)]` code, `const` items and `const fn`, macro bodies and `#[mutants::skip]` items are left alone.
+Tests, `#[cfg(test)]` code, `const` and `static` items, `const fn`, macro bodies and `#[mutants::skip]` items are left alone.
+Doc tests are not run, so code that only they reach counts as not covered. `#![no_std]` crates are not supported yet.
 A mutant that does not compile (a `-` on a `String`, a `Default::default()` for a type without `Default`) is found
 from the compiler's error spans, left out as a compile error, and the build runs again.
 
 ### Go
 
-The Go set (`dotnet mutate list-mutators --language go`) covers what Gremlins mutates, checked against the types
-from go/types so every mutant compiles (`+` → `-` is not tried on strings):
+The Go set (`dotnet mutate list-mutators --language go`) covers what Gremlins mutates, but for its opt-in `continue` → `break`, checked against the types
+from go/types so that nearly every mutant compiles (`+` → `-` is not tried on strings). The few that do not are left out as compile errors:
 
 | Group | Examples |
 | --- | --- |
@@ -915,9 +926,12 @@ from go/types so every mutant compiles (`+` → `-` is not tried on strings):
 | Bubble Tea | a message is ignored, a returned `tea.Cmd` → `nil` ([more](docs/stores.md#go-bubble-tea)) |
 | Streams | RxGo and samber/ro: `Merge(a, b)` ↔ `Concat(a, b)`, `Take(n)` ↔ `Skip(n)`, remove `Filter(p)` or `Retry(n)` ([more](docs/reactive.md#go)) |
 
+Tests, generated files and `const` declarations are left alone. Packages that use cgo are not supported yet: the run stops, unless
+`--mutate` leaves their files out. A `go.work` file is ignored.
+
 ### Python
 
-The Python set (`dotnet mutate list-mutators --language python`) covers every mutant mutmut makes, plus the
+The Python set (`dotnet mutate list-mutators --language python`) covers every kind of mutant mutmut makes, plus the
 boundary negations and `break` → `continue`:
 
 | Group | Examples |
@@ -1020,28 +1034,28 @@ and are listed apart.
 | Calculator, F# | 36.7 s<br>106 s CPU<br>2.48 GB peak<br>482 mutants: 464 killed, 18 survived, 0 not covered<br>apart: 5 timeouts, 14 hit limits, 7 runtime errors |  |  |
 | Calculator, TypeScript | 66.0 s<br>234 s CPU<br>4.64 GB peak<br>654 mutants: 625 killed, 29 survived, 0 not covered<br>apart: 14 timeouts, 53 hit limits | StrykerJS 10.2.0: 53.8 s<br>191 s CPU<br>1.69 GB peak<br>615 mutants: 584 killed, 31 survived, 0 not covered<br>apart: 39 timeouts | **0.8×** |
 | Calculator, Rust | 6.6 s<br>14 s CPU<br>0.33 GB peak<br>379 mutants: 367 killed, 11 survived, 1 not covered<br>apart: 2 timeouts, 15 hit limits, 5 compile errors | cargo-mutants 27.1.0: 2 min 37 s<br>554 s CPU<br>10.58 GB peak<br>370 mutants: 358 killed, 12 survived, 0 not covered<br>apart: 16 timeouts, 4 compile errors | **23.9×** |
-| Calculator, Go | 1.1 s<br>2 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 29.2 s<br>102 s CPU<br>5.66 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered | **26.2×** |
+| Calculator, Go | 1.1 s<br>2 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 29.2 s<br>102 s CPU<br>5.66 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered<br>apart: 9 without a verdict (7 timeouts, 2 errors, from a repeat run) | **26.2×** |
 | Calculator, Python | 9.9 s<br>24 s CPU<br>0.26 GB peak<br>793 mutants: 753 killed, 30 survived, 10 not covered<br>apart: 1 timeout, 12 hit limits | mutmut 3.10.0: 53.8 s<br>184 s CPU<br>1.91 GB peak<br>746 mutants: 708 killed, 38 survived, 0 not covered<br>apart: 9 timeouts | **5.4×** |
 | Calculator, Java | 11.3 s<br>32 s CPU<br>0.53 GB peak<br>302 mutants: 293 killed, 9 survived, 0 not covered<br>apart: 3 timeouts, 8 hit limits, 1 compile error | PIT 1.24.0: 20.5 s<br>68 s CPU<br>3.78 GB peak<br>264 mutants: 256 killed, 8 survived, 0 not covered<br>apart: 4 timeouts | **1.8×** |
-| Calculator, C | 2.1 s<br>4 s CPU<br>0.16 GB peak<br>445 mutants: 409 killed, 31 survived, 5 not covered<br>apart: 12 hit limits, 2 compile errors | Mull 0.40.0: 1.1 s<br>2 s CPU<br>0.58 GB peak<br>210 mutants: 192 killed, 18 survived, 0 not covered<br>apart: 4 timeouts | **0.5×** |
-| Calculator, C++ | 20.4 s<br>51 s CPU<br>1.35 GB peak<br>374 mutants: 348 killed, 26 survived, 0 not covered<br>apart: 2 timeouts, 9 hit limits, 2 compile errors | Mull 0.40.0: 14.6 s<br>47 s CPU<br>1.53 GB peak<br>157 mutants: 138 killed, 19 survived, 0 not covered<br>apart: 8 timeouts | **0.7×** |
-| Calculator, PHP | 9.4 s<br>18 s CPU<br>0.31 GB peak<br>388 mutants: 372 killed, 16 survived, 0 not covered<br>apart: 1 timeout, 11 hit limits | Infection 0.35.16: 18.0 s<br>67 s CPU<br>0.24 GB peak<br>503 mutants: 478 killed, 25 survived, 0 not covered<br>apart: 6 timeouts | **1.9×** |
+| Calculator, C | 2.1 s<br>4 s CPU<br>0.16 GB peak<br>445 mutants: 409 killed, 31 survived, 5 not covered<br>apart: 12 hit limits, 2 compile errors | Mull 0.40.0: 1.1 s<br>2 s CPU<br>0.58 GB peak<br>210 mutants: 192 killed, 18 survived<br>apart: 4 timeouts | **0.5×** |
+| Calculator, C++ | 20.4 s<br>51 s CPU<br>1.35 GB peak<br>374 mutants: 348 killed, 26 survived, 0 not covered<br>apart: 2 timeouts, 9 hit limits, 2 compile errors | Mull 0.40.0: 14.6 s<br>47 s CPU<br>1.53 GB peak<br>157 mutants: 138 killed, 19 survived<br>apart: 8 timeouts | **0.7×** |
+| Calculator, PHP | 9.4 s<br>18 s CPU<br>0.31 GB peak<br>388 mutants: 372 killed, 16 survived, 0 not covered<br>apart: 1 timeout, 11 hit limits | Infection 0.35.16: 18.0 s<br>67 s CPU<br>0.24 GB peak<br>503 mutants: 478 killed, 25 survived<br>apart: 6 timeouts | **1.9×** |
 | Bank, C# `Bank.Application` | 2 min 32 s<br>325 s CPU<br>3.54 GB peak<br>3,457 mutants: 2,984 killed, 416 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 17 min 38 s<br>492 s CPU<br>2.26 GB peak<br>2,550 mutants: 1,928 killed, 571 survived, 51 not covered<br>apart: 42 compile errors | **7.0×** |
 | Bank, F# `Bank.Application` | 2 min 37 s<br>383 s CPU<br>3.34 GB peak<br>2,939 mutants: 2,406 killed, 483 survived, 50 not covered |  |  |
 | Bank, Rust | 77.1 s<br>75 s CPU<br>0.60 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 18 min 48 s<br>3,520 s CPU<br>1.57 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **14.6×** |
 | Bank, Go | 65.1 s<br>67 s CPU<br>0.42 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2: did not finish |  |
 | Bank, Python | 4 min 39 s<br>651 s CPU<br>0.86 GB peak<br>9,176 mutants: 7,786 killed, 1,197 survived, 193 not covered | mutmut 3.10.0: 5 min 39 s<br>604 s CPU<br>0.62 GB peak<br>8,247 mutants: 7,045 killed, 1,118 survived, 84 not covered | **1.2×** |
 | Bank, Java | 77.3 s<br>75 s CPU<br>1.15 GB peak<br>2,338 mutants: 1,937 killed, 289 survived, 112 not covered<br>apart: 12 hit limits, 3 compile errors | PIT 1.24.0: 2 min 42 s<br>491 s CPU<br>1.29 GB peak<br>1,975 mutants: 1,671 killed, 216 survived, 88 not covered | **2.1×** |
-| Bank, C | 54.4 s<br>46 s CPU<br>0.64 GB peak<br>3,432 mutants: 2,678 killed, 561 survived, 193 not covered<br>apart: 42 hit limits | Mull 0.40.0: 13 min 39 s<br>142 s CPU<br>0.65 GB peak<br>1,731 mutants: 1,386 killed, 345 survived, 0 not covered<br>apart: 8 timeouts | **15.1×** |
-| Bank, C++ | 4 min 6 s<br>499 s CPU<br>1.52 GB peak<br>2,491 mutants: 1,988 killed, 380 survived, 123 not covered<br>apart: 20 hit limits, 28 compile errors | Mull 0.40.0: 8 min 21 s<br>657 s CPU<br>1.49 GB peak<br>673 mutants: 551 killed, 122 survived, 0 not covered<br>apart: 16 timeouts | **2.0×** |
-| Bank, PHP | 1 min 54 s<br>350 s CPU<br>0.67 GB peak<br>3,292 mutants: 2,575 killed, 598 survived, 119 not covered<br>apart: 19 hit limits | Infection 0.35.16: 4 min 3 s<br>422 s CPU<br>0.50 GB peak<br>3,833 mutants: 3,102 killed, 731 survived, 0 not covered<br>apart: 3 timeouts | **2.1×** |
+| Bank, C | 54.4 s<br>46 s CPU<br>0.64 GB peak<br>3,432 mutants: 2,678 killed, 561 survived, 193 not covered<br>apart: 42 hit limits | Mull 0.40.0: 13 min 39 s<br>142 s CPU<br>0.65 GB peak<br>1,731 mutants: 1,386 killed, 345 survived<br>apart: 8 timeouts | **15.1×** |
+| Bank, C++ | 4 min 6 s<br>499 s CPU<br>1.52 GB peak<br>2,491 mutants: 1,988 killed, 380 survived, 123 not covered<br>apart: 20 hit limits, 28 compile errors | Mull 0.40.0: 8 min 21 s<br>657 s CPU<br>1.49 GB peak<br>673 mutants: 551 killed, 122 survived<br>apart: 16 timeouts | **2.0×** |
+| Bank, PHP | 1 min 54 s<br>350 s CPU<br>0.67 GB peak<br>3,292 mutants: 2,575 killed, 598 survived, 119 not covered<br>apart: 19 hit limits | Infection 0.35.16: 4 min 3 s<br>422 s CPU<br>0.50 GB peak<br>3,833 mutants: 3,102 killed, 731 survived<br>apart: 3 timeouts | **2.1×** |
 | Bank, React module | 4 min 18 s<br>776 s CPU<br>1.43 GB peak<br>448 mutants: 386 killed, 57 survived, 5 not covered | StrykerJS 10.2.0: 3 min 16 s<br>580 s CPU<br>1.25 GB peak<br>368 mutants: 326 killed, 38 survived, 4 not covered<br>apart: 2 runtime errors | **0.8×** |
 | Bank, Angular module | 43.8 s<br>144 s CPU<br>6.18 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
 
 The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
 language. Java, C, C++ and PHP are new and experimental, and were measured in another container of the same size. Mull is faster than mutate.net
-on the C and C++ Calculator, with fewer than half as many mutants. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on
-`Bank.Application` with unit tests alone, and slower on both samples with all tests, where it makes about 40% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
+on the C and C++ Calculator, with fewer than half as many mutants. It leaves out mutants that no test reaches, so its score is about tested code only. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on
+`Bank.Application` with unit tests alone and on a first run of `Bank.Domain`, and slower on the other four runs. It makes 35 to 41% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
 
 Integration tests kill mutants that the unit tests let through: on the C# `Bank.Application` 149 of 334, and the score goes from
 32.8% to 86.3%. The same table for every language, how alike the mutant counts are, and the method are in
@@ -1159,7 +1173,7 @@ StrykerJS 1):
 | Tap (`node:test`) | 3.0 s wall<br>7.4 s CPU<br>350 MB peak | 3.0 s wall<br>8.7 s CPU<br>716 MB peak | 1.0× |
 | Command, `npm test` | 16.9 s wall<br>44.0 s CPU<br>796 MB peak | 13.2 s wall<br>33.7 s CPU<br>958 MB peak | 0.8× |
 
-The command runner was slower because mutate.net ran 2 commands at once in that measurement and StrykerJS 3; `--concurrency 3` makes
+The command runner was slower because mutate.net ran 2 commands at once in that measurement and StrykerJS 4; `--concurrency 3` makes
 them level. Since then it adds processes when cores sit idle. Details are in [docs/benchmarks.md](docs/benchmarks.md#javascripttypescript).
 
 On these small samples the two JavaScript engines take the same time, because running the tests dominates. The
@@ -1182,16 +1196,16 @@ That is about 30 times faster with a ninth of the allocations.
 | strsim 0.11.1 | Linux | 6.3 s wall<br>32.6 s CPU<br>498 MB peak<br>369 mutants, 226 killed, 4 timeouts, 3 compile errors | 68.9 s wall (one run)<br>440 s CPU<br>9.05 GB peak<br>363 mutants, 276 caught, 4 timeouts, 3 unviable | not measured |
 
 mutate.net builds each test binary once with every mutant in it; cargo-mutants rebuilds the crate for each
-mutant, which is why it gains most from Linux's cheaper processes and file system. On strsim, mutate.net left 92
-mutants without coverage. Details in [docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
+mutant. On strsim mutate.net left 92 mutants without coverage, because it does not run doc tests. cargo-mutants does: without them
+it catches 224 mutants instead of 276 and takes about half as long, so the strsim rows are not for the same work. Details in [docs/benchmarks.md](docs/benchmarks.md#rust-next-to-cargo-mutants).
 
 ### Python
 
 | App | OS | mutate.net, `monitoring` coverage (default) | mutate.net, `switch` coverage | mutmut 3.10.0 |
 | --- | --- | ---: | ---: | ---: |
-| python-calculator sample | Windows | 2.07 s wall<br>7.0 s CPU<br>65 mutants, 44 killed | 1.88 s wall<br>9.3 s CPU<br>65 mutants, 44 killed | does not run on Windows (needs `fork`) |
+| python-calculator sample | Windows | 2.07 s wall<br>7.0 s CPU<br>65 mutants, 44 killed | 1.88 s wall<br>9.3 s CPU<br>65 mutants, 44 killed | not measured (runs on Windows since 3.9.0, with a new Python process for every mutant) |
 | python-calculator sample | Linux | 0.84 s wall<br>1.6 s CPU<br>212 MB peak<br>65 mutants, 44 killed | 0.79 s wall<br>1.7 s CPU<br>211 MB peak<br>65 mutants, 44 killed | 1.21 s wall<br>3.4 s CPU<br>528 MB peak<br>60 mutants, 40 killed |
-| more-itertools 11.2.1 (one run) | Windows | 18.5 min wall<br>9,128 s CPU<br>4,766 mutants, 3,418 killed, 362 timeouts | 26.9 min wall<br>11,435 s CPU<br>4,766 mutants, 3,422 killed, 358 timeouts | does not run on Windows |
+| more-itertools 11.2.1 (one run) | Windows | 18.5 min wall<br>9,128 s CPU<br>4,766 mutants, 3,418 killed, 362 timeouts | 26.9 min wall<br>11,435 s CPU<br>4,766 mutants, 3,422 killed, 358 timeouts | not measured |
 | more-itertools 11.2.1 (one run) | Linux | 44.6 min wall<br>10,431 s CPU<br>13.5 GB peak<br>4,766 mutants, 3,422 killed, 313 timeouts | 58.6 min wall<br>14,189 s CPU<br>12.8 GB peak<br>4,766 mutants, 3,424 killed, 310 timeouts | 20.2 min wall<br>6,695 s CPU<br>39.9 GB peak<br>4,439 mutants, 3,826 killed, 100 timeouts |
 | more-itertools 11.2.1, `--concurrency 8` (one run) | Linux | 17.6 min wall<br>7,683 s CPU<br>14.6 GB peak<br>4,766 mutants, 3,420 killed, 343 timeouts | | |
 
@@ -1224,8 +1238,8 @@ Details in [docs/benchmarks.md](docs/benchmarks.md#python-next-to-mutmut).
 
 Gremlins ran as `gremlins unleash` with its defaults. On go-udiff both tools start many `go test` processes at
 once, so peak memory is high for both, and mutants that make the tests loop take each tool until its timeout.
-Gremlins is nine times faster on Linux than on Windows, where each of its many `go test` processes is expensive to
-start; on Linux the two tools take the same time on go-udiff, with mutate.net using 4 test hosts. Details in
+Gremlins is nine times faster on Linux than on Windows, probably because each of its many `go test` processes is expensive to
+start there. The Windows runs shared the machine with other benchmarks, so their times vary more. On Linux the two tools take the same time on go-udiff, with mutate.net using 4 test hosts. Details in
 [docs/benchmarks.md](docs/benchmarks.md#go-next-to-gremlins).
 
 ### Windows, Linux and macOS

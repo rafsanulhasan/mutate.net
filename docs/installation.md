@@ -25,9 +25,10 @@ In a hurry? The [installation guide](../build/installers/installation_guide.md) 
 [commands.md](../build/installers/commands.md) lists every command and argument of the installers.
 
 "Needs .NET: no" is about running mutate.net itself. Mutating a project needs that project's own tools: the .NET SDK for
-C# and F#, Node.js 20+ for JavaScript/TypeScript, cargo for Rust, Go 1.24+ for Go, Python 3.10+ with pytest for Python,
+C# and F#, Node.js 22.12+ for JavaScript/TypeScript, cargo for Rust, Go 1.24+ for Go, Python 3.10+ with pytest for Python,
 a JDK 11+ with Maven or Gradle for Java, CMake 3.15+ and a compiler for C and C++, PHP 8.1+ with PHPUnit for PHP.
-Compiled WebAssembly needs nothing.
+Compiled WebAssembly and machine code need nothing on Linux and Windows; on a Mac, machine code from Rust, C and C++ needs `dsymutil` from Xcode's command line tools
+or a `.dSYM` folder. LLVM IR needs clang 15+ for C and C++, or cargo with `rustup component add llvm-tools` for Rust.
 
 The [dashboard](dashboard.md) is a program of its own, `mutate-dashboard`. Every installer below can install it too, when you ask for
 it: see [Dashboard](#dashboard).
@@ -78,6 +79,8 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 | | TypeScript checker (`--ts-checker`) | `tool-ts-checker` |
 
 - Everything is on unless you leave it out.
+- The parts `java`, `cpp`, `php`, `wasm`, `native` and `llvm` are new in preview8, which is not released yet. The installers of 1.0.0-preview7 do not
+  know these names and stop with an error.
 - Python, Go, Rust, Java, C and C++, and PHP are a single part each, with their test tools.
 - Java, C, C++ and PHP share one engine, which is part of the core, so leaving one of them out saves no space.
 - [WebAssembly](wasm.md), [machine code](native.md) and [LLVM IR](llvm.md) are one part each too.

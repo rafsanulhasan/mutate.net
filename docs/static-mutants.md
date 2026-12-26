@@ -19,8 +19,8 @@ The core marks a mutant static in two ways, so every language gets the same trea
    | Go | package-level `var` initializers and `func init()`, outside function literals that run later (one called on the spot still counts) |
    | Java | `static` field initializers and `static { }` blocks |
    | C and C++ | (none: every run is a new process) |
-   | PHP | (none: found by coverage, below) |
-   | JavaScript/TypeScript | (none: found by coverage, below) |
+   | PHP | code outside any function or method, which runs when its file is loaded |
+   | JavaScript/TypeScript | the builder functions of Redux Toolkit (`createReducer`, `extraReducers`) since preview8; the rest is found by coverage, below |
    | Rust | (none: `static` items are constant; `LazyLock`/`OnceLock` closures are not flagged) |
 
    A lambda or local function inside static code runs on every call, so it is not static.
@@ -42,6 +42,9 @@ is shared (a singleton), and one that is checked in one method and filled in ano
 **Results that tests share.** The same is true when a test keeps a result for the other tests, such as `static readonly Lazy<Result> s_result = new(() =>
 Run(...))`. The code behind it runs in one test only, whichever comes first, so every mutant it reaches runs every test in a fresh process. In
 mutate.net's own C# project one such field did that to 1,329 of 8,167 mutants. If the result is quick to make, let every test make its own.
+
+**Java** finds values filled on first use by running the tests twice in one JVM. A mutant that a test reaches only the first time runs every test in a
+fresh JVM. It is not marked static.
 
 **Tasks left running** (C# and F#): `Task.WhenAll` → `Task.WhenAny` can leave tasks running after the test, so it gets a fresh process too, to keep
 them away from the mutants after it. It is not marked static either.

@@ -73,16 +73,16 @@ An endless loop ends at the [hit limit](loop-detection.md), which [machine code]
 
 ## Compared with the other ways
 
-Measured on 4 cores (Linux x64) with the [samples](../samples/README.md), with the build of the mutants but not of the project's own tests:
+Measured on 4 cores (Linux x64) with the [samples](../samples/README.md), with the build, from an empty `.mutate/llvm`:
 
 | Sample | `--llvm`: mutants tested | Time | Source mutation: mutants tested |
 | --- | ---: | ---: | ---: |
-| Rust Calculator | 196 | 3.2 s | 378 |
+| Rust Calculator | 198 | 3.2 s | 378 |
 | Rust Bank | 682 | 42 s | 2,116 |
 
-Source mutation makes two to three times as many mutants, so it stays the default. `--llvm` finds a few more than
-[`--native`](native.md) in the same Calculator, because a change does not have to fit into the bytes of an instruction. The mutants
-that both have get the same verdict, except two endless loops, which end at the hit limit here and at the time limit there.
+Source mutation makes two to three times as many mutants, so it stays the default. `--llvm` finds about a third more than
+[`--native`](native.md) in the same Calculator, mostly numbers, because a change does not have to fit into the bytes of an instruction. The mutants
+that both have get the same verdict, except three endless loops, which end at the hit limit here and at the time limit there.
 
 ## Security
 

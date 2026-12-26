@@ -299,7 +299,7 @@ public static class CliApp
                                         (no mutant, a fresh process). A test that fails there is flaky: each mutant
                                         it killed is tested again without it, and survives if nothing else kills it.
               --confirm-runs <n>        How many times --confirm-kills runs the killing tests (default: 2).
-              --property-seed <n>       C#: the seed FsCheck and CsCheck tests generate their inputs from, the same
+              --property-seed <n>       C#, F#: the seed FsCheck and CsCheck tests generate their inputs from, the same
                                         in every run (default: 0), so that verdicts repeat. random leaves them
                                         random. A test that sets its own seed keeps it.
               --playwright-timeout-ms <ms>
@@ -316,7 +316,8 @@ public static class CliApp
               --ignore-static           Don't test static mutants (code that runs once per process: static
                                         constructors and initializers, module top-level code, Python import-time
                                         code, Go package variables and init). They are Ignored and leave the score;
-                                        without it they run every test in a fresh process.
+                                        without it they run in a fresh process, with every test, or for a
+                                        C# or F# static field or property the tests that read it.
               --no-test                 Only build the mutated assembly and the report; run no tests.
               --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
                                         others keep earlier results or are ignored.
@@ -389,7 +390,7 @@ public static class CliApp
         C# test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2,
         NUnit, MSTest; Microsoft.NET.Test.Sdk 17 or later), whichever the project uses.
         F# projects (.fsproj) are compiled with the project's own fsc; their tests run as C# tests do. Mutate a Debug build: Release inlines small F# functions into the test assembly.
-        JavaScript and TypeScript projects need Node.js 20 or later, and Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
+        JavaScript and TypeScript projects need Node.js 22.12 or later, and Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
         Karma, Cucumber 9+, Tap or any test command.
         Rust projects need cargo; mutate.net builds the tests once and runs each test binary per mutant.
         Go modules need Go 1.24 or later; each package's test binary is built once with go test -c.

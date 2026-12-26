@@ -123,7 +123,10 @@ What changed:
 Verdicts match: on the 1,020-test suite every mutant has the same status before and after (twice over); on
 Mutate.Core the counts are the same give or take one mutant.
 
-What is left: each mutant is one run request, and with xUnit that request pays for finding the whole suite again
+These figures are from preview5. Since preview8 an xUnit v3 host on Microsoft.Testing.Platform looks only through the test classes it needs
+([more](#what-mutato-shows)), so a request should cost less; this suite was not measured again.
+
+What was left then: each mutant is one run request, and with xUnit that request pays for finding the whole suite again
 (0.45 s at 10,200 tests), so the mutants of a 10,000-test suite take about half a second each per host. A filter
 does not lower that cost per request (the framework still finds every test); `--mutate`, `--since` and the result
 cache lower the number of mutants. Testing several mutants in one request would need the host to switch the active
@@ -311,9 +314,7 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
 
 - Survivors run every covering test; on Bank they are three quarters of the mutant time and set the floor. Only
   fewer survivors (better tests), fewer mutants, or a narrower `--test-filter` lower it.
-- For C# and F#, automatic concurrency decides once, from the coverage pass; a suite whose coverage pass is CPU bound but whose
-  mutants wait on I/O (or the other way round) gets a poor guess. Changing the host count during the mutant phase,
-  from the hosts' measured utilization, would follow the run, as the other languages do since preview7.
+- Since preview8, C# and F# runs also add hosts while mutants run and cores are idle ([how](#what-mutato-shows)), as the other languages do since preview7.
 - Mutants in static initializers need a fresh host. Since preview8 their tests run
   [in stages too](#the-tests-that-matter-first).
 - A test's baseline time does not include its class or collection fixture, so a stage of "fast" tests can still pay
@@ -375,7 +376,9 @@ where time is still lost:
 ## What Mutato shows
 
 [Mutato](https://mutato.dev/) 0.9.10 was faster than preview7 on five of six C# and F# runs. The code for preview8 is faster than Mutato on four of
-them ([numbers](benchmarks.md#next-to-mutato)). `Bank.Application` with unit tests, one run each, shows where the time went and what changed:
+them ([numbers](benchmarks.md#next-to-mutato)). On mutate.net's own code Mutato was still faster on every project, before the change of
+[the next section](#the-tests-that-matter-first) ([numbers](comparison.md#three-tools-on-mutatenets-own-code)). `Bank.Application` with unit tests, one run each, shows
+where the time went and what changed:
 
 | Phase | preview7 | Mutato 0.9.10 | preview8, repeat run |
 | --- | ---: | ---: | ---: |
@@ -435,6 +438,7 @@ The mutant phase, median of three runs (five for the F# Calculator), 4 vCPUs, be
 | `Bank.Application`, C#, all tests | 67.3 s | 59.3 s |
 | `Bank.Domain`, F#, all tests | 28.1 s | 28.6 s |
 | `Bank.Domain`, C#, all tests | 23.2 s | 25.2 s |
+| `Bank.Domain`, C#, NUnit on VSTest | 7.7 s | 7.9 s |
 | Calculator, C#, unit and integration tests | 4.7 s | 3.3 s |
 | Calculator, F#, all tests | 5.9 s | 5.8 s |
 
@@ -442,7 +446,7 @@ The mutant phase, median of three runs (five for the F# Calculator), 4 vCPUs, be
 - **Times still vary** for a mutant that only a test far from its file notices: one of the three runs of `StatefulMutator.cs` took 34.7 s.
 - **Verdicts:** no mutant that every run before the change killed survived every run after it, or the other way round. Those that differ between runs differ between
   runs of the old version too, or changed between `Killed` and `HitLimit` or `Timeout` as described above.
-- Not measured yet: next to Mutato. Every run is in [2026-12-26-test-order.jsonl](../bench/results/2026-12-26-test-order.jsonl).
+- Not measured yet: next to Mutato. Every run but the stopped one is in [2026-12-26-test-order.jsonl](../bench/results/2026-12-26-test-order.jsonl).
 
 On Windows (8 of the 16 logical CPUs of a desktop PC), median of three runs, ten for the Calculator:
 
@@ -459,8 +463,9 @@ about 0.8 s; the cause is not known. The verdicts were the same but for the muta
 
 ## mutate.net on its own code
 
-The run over the whole solution (24,279 mutants, 99.3% killed) shows where time goes when a project has hundreds of real tests. The table with
-every project's result is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code); of it, **the 12 runs took 3 h 24 min**.
+The run of 2026-12-24 over the whole solution (preview7, 24,279 mutants, 99.3% killed) shows where time goes when a project has hundreds of real tests.
+**The 12 runs took 3 h 24 min.** The table with every project's result is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code). Two days later, with more tests and
+mutators, `Mutate.CSharp` alone took 4 h 14 min, before [the new test order](#the-tests-that-matter-first).
 
 | Project | Mutants | Run time | Per mutant run |
 | --- | ---: | ---: | ---: |
@@ -481,7 +486,7 @@ every project's result is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-
 - **What the tests do decides the time, not the number of mutants.** `Mutate.Core` has fast unit tests and needs 0.08 s per mutant.
   `Mutate.CSharp` has only a quarter more mutants but takes 13 times as long: its tests compile C# with Roslyn.
 - **Processes and timeouts cost most per mutant.** The tests of `Mutate.JavaScript`, `Mutate.Mtp` and `Mutate.Python` start Node.js,
-  test hosts or Python, and have the most timeouts for their size: 53 of the 541 mutants in the full run of `Mutate.JavaScript` waited for one.
+  test hosts or Python, and have the most timeouts for their size: 32 of the 541 mutants in the full run of `Mutate.JavaScript` waited for one.
 - **Compiling the mutants of a big project is still slow.** Placing and compiling the 4,800 mutants of `Mutate.Cli` took 4 min 37 s, on
   one core, before the first mutant ran. That is a quarter of its run, and the next thing to speed up.
 

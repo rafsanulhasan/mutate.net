@@ -142,7 +142,7 @@ public sealed class NodeProcessTests : IDisposable
             () => new NodeEngine(missing, "cli.mjs").RunAsync(_root, ["x"], TestContext.Current.CancellationToken));
 
         Assert.StartsWith($"Could not start Node.js ({missing}): ", error.Message, StringComparison.Ordinal);
-        Assert.EndsWith(". Install Node.js 20 or later, or set MUTATE_NODE.", error.Message, StringComparison.Ordinal);
+        Assert.EndsWith(". Install Node.js 22.12 or later, or set MUTATE_NODE.", error.Message, StringComparison.Ordinal);
         Assert.IsType<System.ComponentModel.Win32Exception>(error.InnerException);
     }
 }

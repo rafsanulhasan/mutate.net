@@ -144,4 +144,4 @@ on every run. A test by hand still needs a task that waits, as above.
 Is it worth a test for every call? For a library that desktop or classic ASP.NET apps call, a missing `ConfigureAwait(false)` can deadlock them, so
 yes for its public methods. ASP.NET Core and console apps have no `SynchronizationContext`; there, leaving the mutants out is reasonable.
 
-To leave the mutants out, use `--exclude-mutator "async.*"` (the group has only these two), or `"excludeMutators"` in `mutate.json`.
+To leave the mutants out, use `--exclude-mutator async.configure-await-capture --exclude-mutator async.configure-await-release`, or `"excludeMutators"` in `mutate.json`.

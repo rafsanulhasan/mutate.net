@@ -75,7 +75,7 @@ int total = a + b;
 `dotnet mutate --help` lists every option; `dotnet mutate list-mutators` lists the mutators.
 
 **Requirements:** the .NET 10 or 11 SDK. C# and F# test projects run on Microsoft.Testing.Platform
-(xUnit v3, MSTest, NUnit, TUnit) or VSTest (xUnit v2, NUnit, MSTest; Microsoft.NET.Test.Sdk 17+). JavaScript needs Node.js 20+ with Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
+(xUnit v3, MSTest, NUnit, TUnit) or VSTest (xUnit v2, NUnit, MSTest; Microsoft.NET.Test.Sdk 17+). JavaScript needs Node.js 22.12+ with Vitest 5+, Jest 30+, Mocha 8.2+, Jasmine 4+,
 Karma, Cucumber 9+, Tap or any test command; Go 1.24+; Python 3.10+ with
 pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CMake 3.15+ with CTest; PHP 8.1+ with PHPUnit 9+.
 
@@ -173,7 +173,7 @@ relational, equality, logical, bitwise and negation swaps. The full lists are in
 | Rust | 72 | function bodies replaced by a value of the return type, arithmetic, relational, equality, logical, bitwise and compound-assignment operators, unary, boolean, match arms and guards, Yew reducers, streams of rxrust and futures (13) |
 | Go | 78 | arithmetic, relational, equality, logical and bitwise operators, unary, increment and decrement, compound assignments, `break` → `continue`, Bubble Tea updates and commands, streams of RxGo and ro (36) |
 | Python | 123 | arithmetic and bitwise, comparison (`is`, `in`), logic and unary, literals, call arguments, string methods, assignments, augmented assignments, `break`/`continue`, `case`, `lambda`, RxPY (44) |
-| Java (experimental) | 99 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue`, `BigDecimal` and `BigInteger` arithmetic, RxJava and Reactor (42) |
+| Java (experimental) | 99 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue`, `BigDecimal` and `BigInteger` arithmetic, RxJava and Reactor (42); 28 more for compiled classes with `--bytecode` |
 | C and C++ (experimental) | 51 | the common operators, compound assignments, conditions, return values, removed calls, `break` ↔ `continue` |
 | PHP (experimental) | 101 | as for Java, and `===`, `??`, `.`, casts, integers, `foreach`, `throw`, functions such as `trim(x)` → `x`, RxPHP (36) |
 
@@ -251,7 +251,8 @@ for speed and for one tool across languages:
   fresh clones reuse.
 - **One tool, six languages,** with the same options, config file and report.
 
-Whole runs on the same machine (Intel i7-11700K, Windows 11), median of 5 runs, each tool with its defaults:
+Whole runs on the same machine (Intel i7-11700K, Windows 11), median of 5 runs, each tool with its defaults, except that
+cargo-mutants ran with 8 jobs instead of one:
 
 | Project | mutate.net | Other tool |
 | --- | ---: | ---: |
@@ -259,10 +260,10 @@ Whole runs on the same machine (Intel i7-11700K, Windows 11), median of 5 runs, 
 | TypeScript on Jest | 9.6 s | StrykerJS 10.2.0: 13.9 s |
 | TypeScript on Vitest | 8.0 s | StrykerJS 10.2.0: 8.9 s |
 | Rust, rust-calculator sample | 2.2 s | cargo-mutants 27.1.0 (`-j 8`): 22.2 s |
-| Go, go-udiff | 88.2 s | Gremlins 0.9.2: 812.2 s (one run) |
+| Go, go-udiff | 88.2 s (87.3 s on Linux) | Gremlins 0.9.2: 812.2 s (90.1 s on Linux; one run each) |
 
 The [two samples](https://github.com/rafsanulhasan/mutate.net/tree/main/samples), a Calculator and a Bank with unit and integration
-tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered):
+tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered; Mull does not report those not covered):
 
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -288,8 +289,8 @@ tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered)
 mutate.net starts more test processes by itself when the cores sit idle, for example because tests wait for a database.
 `--concurrency` fixes the number.
 
-mutate.net is tested with itself: on its whole solution, 12 projects, its own tests kill 24,109 of 24,279 mutants (99.3%). The
-[other 170](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/self-mutation.md) are listed with the reason why no test can kill them.
+mutate.net is tested with itself: on its whole solution, 20 projects, its own tests kill 40,509 of 40,726 mutants (99.5%). The
+[other 217](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/self-mutation.md) are listed, each with the reason why it is left.
 
 Results differ by machine and project. All numbers, the method and the Linux runs are in the
 [benchmarks](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/benchmarks.md).

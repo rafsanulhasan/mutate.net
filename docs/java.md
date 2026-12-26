@@ -78,19 +78,24 @@ equals(): == to !=`. `hashCode` is left out there, because every hash code is a 
 | Calculator | 302 mutants | 17 s | 282 mutants | 19 s |
 | Bank | 2,338 mutants | 1 min 25 s | 1,983 mutants | 3 min 35 s |
 
-Measured on 4 cores. Compiling is not what takes the time, so skipping it saves little. The Bank takes longer because 195 of its bytecode mutants
+Measured on 4 cores, in other runs than those under [Speed](#speed), so compare these times only with each other. Compiling is not what takes the time, so skipping it saves little. The Bank takes longer because 195 of its bytecode mutants
 are in values that are set once per process, and each of those needs a new JVM. Where both change the same thing, 1,142 of 1,143 verdicts are the
 same; the other one depends on which test runs first.
 
 ## Speed
 
 On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the Calculator takes 11.3 s against 20.5 s with PIT 1.24.0, the Bank 77.3 s against
-2 min 42 s.
+2 min 42 s. mutate.net tested 302 and 2,338 mutants there, PIT with its default mutators 264 and 1,975. Only mutate.net's Calculator time is a median, of 3 runs;
+the others are single runs.
 
 ## Known limits
 
-- Surefire's own `includes`, `excludes`, `groups` and `excludedGroups` in the `pom.xml` are not read. Use `--test-filter`.
+- Surefire's own `includes`, `excludes`, `groups` and `excludedGroups` in the `pom.xml` are not read, and neither are the tag and group filters of
+  Gradle's `test` task. Use `--test-filter`.
+- Surefire's `argLine` and `systemPropertyVariables`, and `jvmArgs` and `systemProperty` in Gradle, are not used either: the tests run in a plain JVM.
+  Tests that need them fail before the first mutant, and the run stops.
 - Failsafe's `*IT` classes do not run.
+- `// mutate-disable-next-line` comments are not read in Java files. Use `--exclude-mutator` or `--mutate`.
 - Without `--bytecode`, only `.java` files are mutated: no Kotlin, Scala, Groovy or generated code.
 - `--bytecode` finds Kotlin, Scala and Groovy sources in `src/main/kotlin`, `src/main/scala` and `src/main/groovy`, next to `src/main/java`. Runs were
   tried with Java, Lombok, MapStruct and Kotlin. For Scala and Groovy only the changed classes of libraries were checked, with the JVM's

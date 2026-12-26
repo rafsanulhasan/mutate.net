@@ -2,7 +2,7 @@
 
 A mutant that does not type-check would never reach production: `tsc` would refuse it. Without a checker
 mutate.net tests it anyway. Vitest and esbuild strip types, so such a mutant usually runs and is killed (or survives,
-or has no coverage), and ts-jest reports the type error as a failing test file, which counts as a kill. Either way
+or has no coverage). The same happens with ts-jest, because mutate.net turns its type check off during a run. Either way
 the score counts a mutant that is not a real one. The TypeScript checker, after StrykerJS's
 `@stryker-mutator/typescript-checker`, type-checks every mutant first and reports the ones that do not compile as
 `CompileError`: they are not tested and are left out of the score, as C#, Rust and Go compile errors already are.

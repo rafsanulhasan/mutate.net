@@ -116,7 +116,14 @@ def cargo_mutants_counts(_output, directory):
 
 def gremlins_counts(output, _directory):
     names = {"Killed": "killed", "Lived": "survived", "Not covered": "noCoverage", "Timed out": "timeout", "Not viable": "compileError"}
-    return {name: int(m[1]) for label, name in names.items() if (m := re.search(rf"{label}: (\d+)", output))}
+    found = {name: int(m[1]) for label, name in names.items() if (m := re.search(rf"\b{label}: (\d+)", output))}
+
+    # An endless mutant ends as "Run timed out", or as "Errored" when its test process dies.
+    for label, name in {"Run timed out": "timeout", "Errored": "runtimeError"}.items():
+        if (m := re.search(rf"{label}: (\d+)", output)) and int(m[1]):
+            found[name] = found.get(name, 0) + int(m[1])
+
+    return found
 
 
 def mutmut_counts(output, _directory):

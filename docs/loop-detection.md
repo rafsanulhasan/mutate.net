@@ -1,7 +1,7 @@
 # Mutants that never end: hit limit and timeout
 
 A mutant can turn a loop endless, or make a test wait for something that never comes. Two limits stop such mutants, in every
-language. The coverage pass, which runs your tests without a mutant, measures what is normal for both.
+language. [Machine code](native.md) (`--native`) has only the timeout. The coverage pass, which runs your tests without a mutant, measures what is normal for both.
 
 | | Hit limit | Timeout |
 | --- | --- | --- |

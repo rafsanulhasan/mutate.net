@@ -39,17 +39,19 @@ dotnet mutate --project . --test-filter "Category!=slow"
 
 ## Mutators
 
-101, 36 of them for RxPHP ([reactive.md](reactive.md)), listed in [mutators.md](mutators.md#php) and by `dotnet mutate list-mutators --language php`. On top of the common ones they change casts,
+101, 36 of them for RxPHP ([reactive.md](reactive.md), not yet tried on a project with RxPHP), listed in [mutators.md](mutators.md#php) and by `dotnet mutate list-mutators --language php`. On top of the common ones they change casts,
 `??`, `.`, `===`, `foreach` and integers, and unwrap functions such as `trim(x)`.
 
 ## Speed
 
 On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the Calculator takes 9.4 s against 18.0 s with Infection 0.35.16, the Bank 1 min 54 s against
-4 min 3 s.
+4 min 3 s. Infection makes more mutants, 503 against 388 and 3,833 against 3,292. The 9.4 s is the median of 3 runs, the other times are of one run each.
 
 ## Known limits
 
 - Pest, Codeception and PHPSpec are not supported.
+- No mutants are made in Blade templates (`*.blade.php`), in class constants, and in the default values of properties and parameters.
+- `mutate-disable-next-line` comments have no effect in PHP. Use `--mutate` or `--exclude-mutator`.
 - Tests are counted per method. The data sets of a data provider count as one test.
 - A mutant with a changed type under `strict_types` can end in a `TypeError`, which counts as a kill.
 - The [code coverage](code-coverage.md) in the report needs Xdebug or PCOV. Mutation testing itself needs neither.

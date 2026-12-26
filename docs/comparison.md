@@ -7,7 +7,8 @@ again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1
 banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a build of 1.0.0-preview7
 was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
 ([preview7](#preview7)). On 2026-12-24 and 25 the two new samples were measured in every language, next to cargo-mutants, Gremlins and
-mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and F# ones next to Mutato 0.9.10: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
+mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and F# ones next to Mutato 0.9.10. On 2026-12-26 mutate.net,
+Stryker.NET and Mutato ran [on mutate.net's own code](#three-tools-on-mutatenets-own-code). The sample runs: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
 
 ## Summary
 
@@ -15,11 +16,14 @@ mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and
   88.9 s against 93.5 s on the Bank's `Bank.Application`, 14.6 s against 17.1 s on the C# Calculator and 16.4 s against 31.0 s on the F# one. Mutato is still
   faster on `Bank.Application` with unit tests alone (14.4 s against 17.8 s) and on a first run of `Bank.Domain`, and needs far less processor time and memory. See
   [next to Mutato](#next-to-mutato-a-new-c-and-f-tool).
-- **On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins.** The Bank's C# `Bank.Application` takes
-  2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (1.2× on the Bank), but slower than StrykerJS on
+- **On mutate.net's own code Mutato was faster on every project:** 180 minutes against 457 for mutate.net and 981 for Stryker.NET on the 16 projects that all three
+  could test, with about half as many mutants as mutate.net. mutate.net and Mutato left 0.5% and 0.6% of their mutants, Stryker.NET 10.8%. mutate.net's times are from
+  before its newest speed change. See [three tools on mutate.net's own code](#three-tools-on-mutatenets-own-code).
+- **On the two samples it is faster than Stryker.NET and cargo-mutants, and on the Calculator faster than Gremlins,** which ran out of memory on the Bank. The Bank's C# `Bank.Application` takes
+  2 min 32 s against 17 min 38 s with Stryker.NET (7.0×). It is faster than mutmut too (5.4× on the Calculator; 1.2× on the Bank, where it runs up to twice as many processes), but slower than StrykerJS on
   Vitest (0.8×).
 - **Java, C, C++ and PHP are new after preview7, and experimental.** mutate.net is 1.8× and 2.1× as fast as PIT on the Calculator and the
-  Bank, and 1.9× and 2.1× as fast as Infection. Mull is faster on the Calculator in C and C++ (mutate.net has 0.5× and 0.7× its speed, with over
+  Bank, and 1.9× and 2.1× as fast as Infection, which makes 30% and 16% more mutants. Mull is faster on the Calculator in C and C++ (mutate.net has 0.5× and 0.7× its speed, with over
   twice as many mutants). On the Bank mutate.net has 15.1× Mull's speed in C and 2.0× in C++.
 - **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects with
   preview7, and 99.5% (40,509 of 40,726 in 20 projects) with the code that becomes preview8 ([self-mutation.md](self-mutation.md)).
@@ -38,7 +42,7 @@ mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and
 - **preview7 runs every test runner StrykerJS supports.** On the same small sample it is 2.3× as fast as StrykerJS 10.2.0
   on Jest, 1.5× on Mocha, 1.5× on Cucumber, 1.9× on Jasmine and 3.6× on Karma. The two are level on Vitest
   (3.09 s against 3.12 s) and Tap, and mutate.net was slower with a plain test command (16.9 s against
-  13.2 s), where it ran two commands at once and StrykerJS three. Since then it adds processes when cores sit idle.
+  13.2 s), where it ran two commands at once and StrykerJS four. Since then it adds processes when cores sit idle.
 - **On the large solution preview6 was measured at 5.1× Stryker.NET** (197 s against 995 s on a generated
   banking-style solution with 368 tests and slow end-to-end tests). preview5 was only 1.6× faster there, close to
   the 1.0 to 1.5× a user measured on a real enterprise solution: too few test hosts, and kills that waited for slow
@@ -50,7 +54,8 @@ mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and
   mutators and, in preview7, 17 for Blazor, 17 for FsCheck and CsCheck tests and 13 for architecture tests,
   and since then 15 for Playwright, 14 for Razor Pages and MVC views, 5 for parallel tasks, 7 for Fluxor, 49 for Rx.NET and R3 and 7 for ReactiveUI: 449 in total,
   against Stryker.NET's 26), and supports Stryker.NET's mutation levels. [mutators.md](mutators.md) lists them by language.
-  For JavaScript it has 130 ids, 13 of them for Redux and other stores and 45 for RxJS, against StrykerJS's 18 mutators, regex mutators included since preview5.
+  For JavaScript it has 130 ids, 13 of them for Redux and other stores and 45 for RxJS, against StrykerJS's 18 mutators, regex mutators included since preview5. The two
+  numbers do not count the same thing: one StrykerJS mutator makes several kinds of change, and each kind is an id of its own here.
 - **preview5 adopted the five top ideas** below (hit limit, thresholds, the Stryker report format, JS regex
   mutators, solution-wide runs) and added an own dashboard, IL mutation of generated code, a portable incremental
   file and a test filter. **preview6 adopted ideas 6 to 11 and 13**: agent and CI output, budgets, static
@@ -69,7 +74,7 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
   includes its own build, median of 5 runs after one warm-up run. CPU and memory are summed over every process
   the run starts.
 - **Mutate.Core is one project of mutate.net,** its core library. Its rows below time the tools on that project alone. The result
-  for the whole solution is in [self-mutation.md](self-mutation.md); no other tool was run on the whole solution.
+  for the whole solution is in [self-mutation.md](self-mutation.md), and that of Stryker.NET and Mutato [below](#three-tools-on-mutatenets-own-code).
 - **Projects:** `tests/fixtures/Calculator` (2 files, 48 lines, 6 tests), `src/Mutate.Core` with `tests/Mutate.Core.Tests`
   (14 files, 1,352 lines, 30 tests) at commit c02987b, and `tests/fixtures/js-calculator` (Vitest) and
   `tests/fixtures/jest-calculator` (Jest), 41 lines and 7 tests each.
@@ -115,7 +120,9 @@ Mutants is killed + survived + not covered, without timeouts, hit limits and com
 | Bank, PHP | Infection 0.35.16 | 1 min 54 s | 4 min 3 s | **2.1×** | 3,292 | 3,833 | 78.2% | 80.9% |
 | Bank, React module | StrykerJS 10.2.0 | 4 min 18 s | 3 min 16 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
 
-The rows of Java, C, C++ and PHP come from another container of the same size, on the same day.
+The rows of Java, C, C++ and PHP come from another container of the same size, on the same day. Mull leaves out mutants on lines that no test
+reaches, so its mutants and score are about tested code only. Counted that way, mutate.net scores 82.7% on the Bank in C and 84.0% in C++. Infection makes no mutants in code that no test
+covers, so its score is of covered code only: on the Bank mutate.net's would be 81.2% counted that way.
 
 mutate.net is faster than the established tool of each language here, except StrykerJS on Vitest and Mull on the
 C and C++ Calculator. Killed and
@@ -140,6 +147,9 @@ tests ahead of time; a repeat run finds that done. CPU, memory, ranges and metho
 of `Bank.Domain`. mutate.net uses 1.3 to 3.6 times the processor time and 1.8 to 5 times the memory (up to 5 GB against 1 GB), because it runs up to three test
 processes per core while cores are idle; Mutato runs 3 in all.
 
+`Bank.Application` scores 80.8% here and 86.3% in the table above, with the same 3,457 mutants. The code for preview8 counts a `ConfigureAwait(false)` mutant as killed
+only when a test checks the caller's context ([why](configure-await.md#what-a-kill-tells-you)).
+
 preview7 was slower than Mutato on five of the six. What changed is in [performance.md](performance.md#what-mutato-shows).
 
 ### mutate.net on its own code
@@ -163,9 +173,60 @@ The whole solution, all 12 projects, mutated with mutate.net and tested by its o
 | `Mutate.Runtime` | 427 | 398 | 29 | 93.21% | 9 min 45 s |
 | **All** | **24,279** | **24,109** | **170** | **99.30%** | **3 h 24 min** |
 
-Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors. These are single runs, and no other tool was
-run on the whole solution, so they say how well mutate.net is tested and how long it takes, not how it compares. How the times were taken is in
+Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors. These are single runs of
+mutate.net alone. Stryker.NET and Mutato were run on newer code two days later: see [below](#three-tools-on-mutatenets-own-code). How the times were taken is in
 [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code), and the newest run, with each mutant that is left, in [self-mutation.md](self-mutation.md).
+
+### Three tools on mutate.net's own code
+
+mutate.net, Stryker.NET 5.2.0 and Mutato 0.9.10 on the same commit of mutate.net (`1dda211`, 2026-12-26), with the same tests: one run per tool
+and project. The 16 projects that all three could test:
+
+| | mutate.net | Stryker.NET | Mutato |
+| --- | ---: | ---: | ---: |
+| Mutants the tests ran against | 32,828 | 21,690 | 17,134 |
+| Killed | 32,038 of 32,207 | 19,077 of 21,377 | 16,709 of 16,818 |
+| Score | 99.5% | 89.2% | 99.4% |
+| Time, one project after the other | 457 min | 981 min | 180 min |
+| Mutants run per minute | 72 | 22 | 95 |
+| CPU time, the 13 projects in the cloud | 1,217 min | 2,708 min | 497 min |
+| Highest peak memory, the 13 projects in the cloud | 10.7 GB | 28.4 GB | 9.1 GB |
+
+The rows are in [2026-12-26-three-tools.jsonl](../bench/results/2026-12-26-three-tools.jsonl). Time in minutes for each project:
+
+| Project | Ran on | mutate.net | Stryker.NET | Mutato |
+| --- | --- | ---: | ---: | ---: |
+| `Mutate.CSharp` | cloud | 254.3 | 522.4 | **110.1** |
+| `Mutate.Core` | cloud | 11.6 | 17.9 | **4.7** |
+| `Mutate.Assembly` | cloud | 3.2 | 9.0 | **0.7** |
+| `Mutate.Java` | cloud | 6.7 | 13.2 | **2.6** |
+| `Mutate.Cpp` | cloud | 9.1 | 22.8 | **3.3** |
+| `Mutate.Python` | cloud | 5.5 | 18.3 | **3.1** |
+| `Mutate.Rust` | cloud | 2.5 | 10.1 | **1.2** |
+| `Mutate.JavaScript` | cloud | 18.1 | 81.1 | **3.1** |
+| `Mutate.Go` | cloud | 3.4 | 8.9 | **1.0** |
+| `Mutate.Php` | cloud | 4.9 | 8.7 | **1.6** |
+| `Mutate.Tree` | cloud | 0.7 | 1.0 | **0.3** |
+| `Mutate.Compiled` | cloud | 3.4 | 7.1 | **0.9** |
+| `Mutate.Testing` | cloud | 0.3 | 0.4 | **0.1** |
+| `Mutate.Mtp` | PC | 48.2 | 40.4 | **11.0** |
+| `Mutate.FSharp` | PC | 42.7 | 139.3 | **16.1** |
+| `Mutate.Dashboard` | PC | 42.0 | 80.5 | **20.2** |
+| `Mutate.Cli` | PC | 140.6 | not run whole | **16.9** |
+| `Mutate.Dashboard.Client` | PC | 5.5 | does not build it | **3.7** |
+
+- **Mutato was the fastest on every project that it could test,** about 2.5 times as fast as mutate.net over the 16, with about half as many mutants. It also
+  got through more mutants per minute, and used the least processor time and memory. `Mutate.Runtime` and `Mutate.Tool` are not in the table: Mutato makes no
+  mutants in the first, because its types carry `[ExcludeFromCodeCoverage]`, and no test reaches those of the second inside its test process.
+- **mutate.net was about 2.1 times as fast as Stryker.NET,** and tested half as many mutants again. Stryker.NET was faster on `Mutate.Mtp`.
+- **mutate.net's times are from before [the tests that matter first](performance.md#the-tests-that-matter-first).** That change makes the slowest mutants of
+  `Mutate.CSharp` several times faster. The whole project has not been timed again.
+- **The scores favour mutate.net:** the tests were written to kill the mutants that mutate.net had left.
+- **Stryker.NET left 2,501 mutants in 19 projects.** mutate.net made the same change and killed it in 2,244 of them. At least 2,200 are in static fields, where
+  Stryker.NET keeps its test process running, so the changed value is never used. mutate.net does not make 132 of the 2,501.
+- **How it ran:** the cloud is a Linux container with 4 processors, 4 processes at once. The PC runs Windows 11, with every tool held to 8 of its 16 logical
+  processors, 8 processes at once, and was in normal use meanwhile. Tests that take over 5 seconds were left out for every tool. Mutato counts a timeout as
+  killed; here timeouts are left out of the score of every tool. Peak memory is a sum over all processes, so shared memory counts more than once.
 
 ### preview7
 
@@ -238,7 +299,7 @@ coverage and its default concurrency.
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
 - **The command runner is slower than StrykerJS** because this build ran half the cores' worth of commands at once (2
-  here) and StrykerJS one fewer than the cores (3). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
+  here) and StrykerJS one per core (4). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
   but adds more when cores sit idle.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.
@@ -343,15 +404,15 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | **mutate.net** (`dotnet-mutate`) | 1.0.0-preview7, Dec 2026 | A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust | Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache | MTP, VSTest (preview7); Vitest, Jest, and from preview7 Mocha, Jasmine, Karma, Cucumber, Tap, command; cargo, go test, pytest | Ran on everything |
 | **Stryker.NET** (`dotnet-stryker`) | 5.2.0, Nov 2026 | The reference .NET tool | Mutant schemata, per-test coverage, mutation levels, since/baseline incremental | VSTest, MTP | Ran on both C# projects |
 | **StrykerJS** (`@stryker-mutator/core`) | 10.2.0 | The reference JS/TS tool | Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode | Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command | Ran on every JS sample (Cucumber 12, not 13) |
-| **Mutato** (`mutato`) | 0.9.10, Dec 2026, preview | A new C# tool with early F# support, MIT | Mutant schemata through a wrapper around the compiler, per-test coverage, warm processes that call the test framework directly; history of earlier runs, with opt-in reuse | xUnit, NUnit, MSTest, TUnit; MTP and VSTest | Ran on the Calculator (C#, F#) and the C# Bank |
+| **Mutato** (`mutato`) | 0.9.10, Dec 2026, preview | A new C# tool with early F# support, MIT | Mutant schemata through a wrapper around the compiler, per-test coverage, warm processes that call the test framework directly; history of earlier runs, with opt-in reuse | xUnit, NUnit, MSTest, TUnit; MTP and VSTest | Ran on the Calculator (C#, F#), the C# Bank and 18 projects of mutate.net |
 | **PIT** (`pitest-maven`) | 1.24.0 | The reference Java tool | Changes the bytecode, so nothing is compiled again; per-test coverage | JUnit 5, through its plugin, here | Ran on both Java samples |
-| **Mull** (`mull-runner`) | 0.40.0 | Mutation testing for C and C++ | A clang plugin puts every mutant into LLVM's intermediate code in one build; runs the whole test program for each mutant | Runs a test program as a whole | Ran on the C and C++ samples, with clang 18 |
+| **Mull** (`mull-runner`) | 0.40.0 | Mutation testing for C and C++ | A clang plugin puts every mutant into LLVM's intermediate code in one build; runs the whole test program for each mutant, and leaves out mutants on lines that no test reaches | Runs a test program as a whole | Ran on the C and C++ samples, with clang 18 |
 | **Infection** (`infection/infection`) | 0.35.16 | The reference PHP tool | Changes the source through its syntax tree; tests chosen by coverage; a PHPUnit process per mutant | PHPUnit here | Ran on both PHP samples |
 | **stryker-netx** (`dotnet-stryker-netx`) | 3.3.13, Jun 2026 | Community fork of Stryker.NET 4.14.1 for .NET 10 with `.slnx` support | Schemata; 26/43/50 mutators by `--mutation-profile`; 5 equivalent-mutant filters | VSTest only; test projects net8.0 to net10.0 | Calculator ran; Mutate.Core failed |
 | **FrameShift** (`NetEvolve.FrameShift.Execution`) | 0.29.168, Oct 2026 | Execution check for the FrameShift analyzer | Recompiles the given source files once per mutant against a built test output and reads the test host's exit code | Any (runs the test host) | Calculator ran with a workaround; Mutate.Core failed |
 | **Walker** (`Walker.Cli`) | 0.1.0-preview.3, Oct 2026 | Diff-aware mutation testing for CI and AI agents | One `dotnet build` per mutant of the changed lines; mutant and time budgets; isolated worktree; JSON for agents | VSTest only | Ran on both, with 6 operators |
 | **Faultify** | 0.2.0, Feb 2021 | IL-level mutation testing | Rewrites compiled IL with Mono.Cecil | VSTest | Crashes on Linux (named memory maps are Windows-only) |
-| **Sabota** | 0.5.2, Dec 2026 | Mutation testing for F# | FSharp.Compiler.Service AST, source-text mutation, a rebuild per category batch | dotnet test | Not run: no other F# tool was measured |
+| **Sabota** | 0.5.2, Dec 2026 | Mutation testing for F# | FSharp.Compiler.Service AST, source-text mutation, a rebuild per category batch | dotnet test | Not run. For F#, Mutato was measured |
 
 `faultify.cli` 0.0.2 is an earlier package of the same Faultify CLI.
 
@@ -360,7 +421,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Tool | Version, release | What it is | Result here |
 | --- | --- | --- | --- |
 | **StrykerRunner** | 1.2.0, May 2026 | Runs the installed Stryker.NET once per source project of a solution and merges the JSON reports into one HTML report. Cannot pass Stryker options, so VSTest only. | Ran after changing a `..\` ProjectReference to `../`, which it cannot read on Linux. About 1.3 s over Stryker.NET alone. |
-| **stryker-agent** (asked for as "stryket-agent") | 0.1.2, Jan 2026 | Answers questions about a Stryker.NET report for AI agents: summary, files, mutants, one mutant, export to JSONL or SQLite. Runs nothing. | Works. Its score counts compile errors in the denominator: 33.3% on Mutate.Core where Stryker.NET reports 37.9%. |
+| **stryker-agent** | 0.1.2, Jan 2026 | Answers questions about a Stryker.NET report for AI agents: summary, files, mutants, one mutant, export to JSONL or SQLite. Runs nothing. | Works. Its score counts compile errors in the denominator: 33.3% on Mutate.Core where Stryker.NET reports 37.9%. |
 | **Penghou mutation harness** (`mh`) | 0.1.0-preview.6, Dec 2026 | Orchestration and evidence layer over Stryker.NET 4.2.0, StrykerJS and cargo-mutants: campaign plans, activation checks, count reconciliation, SHA-256 evidence seals. No mutators. | Not run: it needs a campaign config, and its Stryker.NET adapter is qualified on Windows only. |
 | **JitTest** | 1.0.1, Feb 2026 | Asks an LLM (Ollama or GitHub Models) to guess the intent of a git diff, invent a few realistic mutants and write throw-away tests that catch them. A test generator, not a mutation score. | Not run: no LLM endpoint here. |
 
@@ -382,8 +443,8 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Reports | JSON, HTML, Markdown, Stryker schema, own dashboard (preview5), GitHub job summary, JSON summary on stdout (preview6), TOON, PDF (preview7) | JSON, HTML, dashboard | HTML, Stryker schema, live terminal view, early desktop window | JSON, HTML, dashboard, and more | JSON, HTML, dashboard | Console, HTML, Markdown, GitHub summary | Text, JSON |
 | Line, branch and method coverage in the report | All languages; no branches in Go and Rust (preview8) | No | Not checked | No | No | Not checked | Not checked |
 | Report format | Own JSON schema, and mutation-testing-report-schema (preview5) | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | mutation-testing-report-schema | Own | Own |
-| Languages | C#, F# (preview6), JS/TS, Rust, Go, Python; experimental: Java, C, C++, PHP, assembly (preview8) | C# | C#, F# (early) | JS/TS | C# | C# | C# |
-| Test filter | `--test-filter`, `dotnet test --filter` syntax (preview5) | `--test-case-filter` | `--test-class`, `--exclude-test-class` | n/a | `--test-case-filter` | No | No |
+| Languages | C#, F# (preview6), JS/TS, Rust, Go, Python; experimental: Java, C, C++, PHP, assembly, and compiled WebAssembly, machine code and LLVM IR (preview8) | C# | C#, F# (early) | JS/TS | C# | C# | C# |
+| Test filter | `--test-filter`, `dotnet test --filter` syntax (preview5) | `--test-case-filter` | `--test-class`, `--exclude-test-class` | `testFiles`, by file | `--test-case-filter` | No | No |
 | Dashboard | Own, self-hosted, with badges and history (preview5); as a Windows, systemd or launchd service or a container (preview7) | Stryker dashboard service | No | Stryker dashboard service | Stryker dashboard service | No | No |
 | Source-generated code | IL mutation, `--il generated` (preview5) | No | Generated files, `--include-generated` | n/a | No | No | No |
 | Mutation levels or profiles | Profiles `default`/`strong`/`all` and Stryker's levels (preview6) | Levels | An option per extra mutator | n/a | Levels and profiles | No | No |
@@ -407,7 +468,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 
 | Tool | Mutators | What they cover |
 | --- | --- | --- |
-| mutate.net, C# | 227 ids in 20 groups by default (preview5; 140 in preview3), 268 with `--mutator-profile all` (preview6), plus 37 `il.*` with `--il`, plus 13 `arch.*` for architecture tests (preview7; 6 by default). With the Blazor, Razor Pages, property-test and Playwright ids, and 5 for parallel tasks, 7 for stores and 56 for reactive libraries after preview7, 449 in total | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait, WhenAll ↔ WhenAny), parallel (loops); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code |
+| mutate.net, C# | 298 ids by default and 342 with `--mutator-profile all` now (227 in preview5 and 268 in preview6), plus 37 `il.*` with `--il`, plus 13 `arch.*` for architecture tests (preview7; 6 by default). With the Blazor, Razor Pages, property-test and Playwright ids, and 5 for parallel tasks, 7 for stores and 56 for reactive libraries after preview7, 449 in total | arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait, WhenAll ↔ WhenAny), parallel (loops); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code |
 | mutate.net, C#, FsCheck and CsCheck tests | 17 `property.*` ids (preview7), on when such tests are found | algebra (3), stateful (2), metamorphic, specification, parallel (3), equality (3), regression (3), performance |
 | mutate.net, stores | `store.*` ids (after preview7): 7 for C# (Fluxor), 7 for F# (Fluxor, Elmish), 13 for JS/TS (Redux, Redux Toolkit, `useReducer`, NgRx, redux-saga), 1 for Rust (Yew), 2 for Go (Bubble Tea) | reducers, effects, dispatch, middleware, entity adapters, selectors ([stores.md](stores.md)) |
 | mutate.net, reactive libraries | `rx.*` ids (after preview7): 49 for C# (Rx.NET, R3) and F#, 45 for JS/TS (RxJS), 44 for Python (RxPY), 42 for Java (RxJava, Reactor), 36 for PHP (RxPHP), 36 for Go (RxGo, ro), 13 for Rust (rxrust, futures), plus 7 `reactiveui.*` for C# | combining, inner streams, selection, time, errors, sharing, subscriptions, view models ([reactive.md](reactive.md)) |
@@ -422,7 +483,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | mutate.net, Razor Pages and MVC views | 11 more ids by default, 3 more with `strong` (after preview7) | Output, raw HTML, dynamic attributes, partial views, sections, tag helpers and their attributes, redirects, errors and route values of page handlers; opt-in: static text and attributes, output without encoding |
 | mutate.net, F# | 185 ids by default (preview7; 30 in preview6), 223 with `--mutator-profile all`; 243 and 284 after preview7 | The C# set where F# has the syntax: arith, rel, eq, logic, bit, unary, conditional, bool, null (options), pattern, string (25), math (51), linq (43, the `List`, `Seq`, `Array` and `Set` functions included), regex (14), number, collection, initializer, statement, block, checked, async (ConfigureAwait, WhenAll ↔ WhenAny), parallel (loops) |
 | Sabota 0.5.2 (F#) | 9 categories | Arithmetic, boolean, conditional, control flow, equality, option, relational boundary and reversal, return list value, plus custom union-case swaps |
-| mutate.net, JS/TS | 130 ids in 21 groups (72 in preview5) | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14) |
+| mutate.net, JS/TS | 130 ids in 21 groups (72 in preview5) | arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14), store (13), rx (45) |
 | StrykerJS 10.2.0 | 18 | Arithmetic, array declaration, arrow function, assignment, bitwise, block statement, boolean literal, conditional expression, empty expression, equality, logical, method expression, object literal, optional chaining, regex, string literal, unary, update |
 
 Mutants each tool made on `tests/fixtures/Calculator`: stryker-netx with `--mutation-profile All` 177 (27 of them

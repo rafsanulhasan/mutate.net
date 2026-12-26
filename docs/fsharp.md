@@ -68,7 +68,7 @@ and why. `dotnet mutate list-mutators --language fsharp` prints them too.
 | Group | Changes |
 | --- | --- |
 | Operators | `+` ↔ `-`, `*` ↔ `/`, `%` → `*`, `<` `<=` `>` `>=` `=` `<>`, `&&` ↔ `\|\|`, `not x` → `x`, `&&&` `\|\|\|` `^^^` `<<<` `>>>` `~~~`, `-x` → `x`, `Checked.(+)` → `(+)` |
-| Conditions | an `if`, `elif` or `while` condition or a `when` guard → `true`, `false` or its opposite; `x :? T` → `not (x :? T)`; `P \| Q` ↔ `P & Q` |
+| Conditions | an `if`, `elif` or `while` condition → `true`, `false` or its opposite (a `when` guard gets only the changes inside it); `x :? T` → `not (x :? T)`; `P \| Q` ↔ `P & Q` |
 | Statements and blocks | removes an assignment (`<-`), a call that returns unit, a call piped to `ignore`, `do!`, `yield`, a `raise`, `failwith` or `invalidArg` in statement position, and whole bodies of functions, `if`, loops and computation expressions |
 | Collections and LINQ | the `List`, `Seq`, `Array` and `Set` functions and the LINQ methods with the same meaning: `List.head` ↔ `List.last`, `Seq.exists` ↔ `Seq.forall`, `Array.sortBy` ↔ `Array.sortByDescending`, `List.sum` → `List.max`, `xs.First()` ↔ `xs.Last()`, ...; `[ a; b ]` → `[]` and `[\| a \|]` → `[\|\|]` and back |
 | Options | `defaultArg a b` and `Option.defaultValue b a` → the value or the default alone |
@@ -85,7 +85,8 @@ Pipelines and composition (`|>`, `>>`, `@`) are never changed; the functions and
 
 Left alone: `inline` functions (their code is copied into the callers, test assemblies included, so their mutants
 could never be seen by the tests), `[<Literal>]` values, format strings of `printf`, `sprintf`, `failwithf` and the
-rest, quotations (`<@ ... @>`), `query { ... }` and lambdas that become expression trees, named arguments
+rest, quotations (`<@ ... @>`), `query { ... }` and lambdas that become expression trees, statements and whole bodies in computation expressions
+other than `task`, `async`, `backgroundTask`, `seq`, lists and arrays (the expressions inside them are mutated), named arguments
 (`f(name = value)`), index expressions (`xs[0]`), units-of-measure literals, and expressions that hold a string over
 several lines where moving them would change the string.
 
@@ -102,4 +103,6 @@ several lines where moving them would change the string.
 - **Test fingerprints** for the result cache and the incremental file: an F# test file is fingerprinted as a
   whole, so any edit to it re-tests every mutant its tests cover (C# tests are fingerprinted per class). C# test
   projects over an F# library are fingerprinted as usual.
+- **FsCheck tests** get the same generated inputs in every run, but the `property.*` mutators are C# only
+  ([property-testing.md](property-testing.md)).
 - `--il` (IL mutation) is C# only. `--test-filter` works, since F# tests run on the same runners as C# tests.

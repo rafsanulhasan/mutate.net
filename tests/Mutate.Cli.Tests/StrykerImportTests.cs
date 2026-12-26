@@ -425,7 +425,7 @@ public sealed class StrykerImportTests : IDisposable
     public void Solution_mode_is_noted_when_the_solution_is_here_and_no_test_project_is_named()
     {
         _box.Write("All.slnx", "<Solution />");
-        Assert.Equal(["solution: Stryker mutates every project of All.slnx from here; set \"project\" in mutate.json to mutate one of them, or \"solution\" to mutate every C# project."], Import("").Notes);
+        Assert.Equal(["solution: Stryker mutates every project of All.slnx from here; set \"project\" in mutate.json to mutate one of them, or \"solution\" to mutate every C# and F# project."], Import("").Notes);
 
         TestProject("tests/A.Tests.csproj");
         Assert.Empty(Import("\"test-projects\": [\"tests\"]").Notes);

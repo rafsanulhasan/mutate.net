@@ -83,4 +83,4 @@ A budget that covers every mutant that needs a test run leaves the run complete,
 other run (0, or 3 or 5 when the score or a survivor fails it).
 
 Budgets sit in the scheduler that every language shares, so they work the same for C#, F#, JavaScript/TypeScript,
-Rust, Go and Python, and for solution runs, where the budget is for the whole solution.
+Rust, Go, Python, Java, C, C++ and PHP, and for solution runs, where the budget is for the whole solution.

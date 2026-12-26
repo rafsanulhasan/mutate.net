@@ -14,7 +14,7 @@ dotnet-framework-tunit|csharp|Languages/.NET/Test frameworks|TUnit|Test projects
 dotnet-framework-bunit|csharp|Languages/.NET/Test frameworks|bUnit|Blazor component tests that use bUnit.
 dotnet-framework-property|csharp|Languages/.NET/Test frameworks|FsCheck and CsCheck|Property-based tests that use FsCheck or CsCheck.
 dotnet-framework-architecture|csharp|Languages/.NET/Test frameworks|NetArchTest and ArchUnitNET|Architecture tests that use NetArchTest or ArchUnitNET.
-js|-|Languages/JavaScript and TypeScript|JavaScript and TypeScript support|JavaScript and TypeScript projects. Needs Node.js 20 or later.
+js|-|Languages/JavaScript and TypeScript|JavaScript and TypeScript support|JavaScript and TypeScript projects. Needs Node.js 22.12 or later.
 js-runner-vitest|js|Languages/JavaScript and TypeScript/Test runners|Vitest|Projects that run their tests with Vitest.
 js-runner-jest|js|Languages/JavaScript and TypeScript/Test runners|Jest|Projects that run their tests with Jest.
 js-runner-karma|js|Languages/JavaScript and TypeScript/Test runners|Karma|Browser tests that run on Karma, Angular's included.

@@ -15,8 +15,8 @@ dotnet mutate report suggest-tests --dry-run    # write the prompts instead; not
 
 ## It is opt-in, and it sends code
 
-Nothing leaves your machine during `dotnet mutate run`. Only `report suggest-tests` talks to the Claude API, and for
-each mutant it sends:
+`dotnet mutate run` sends your code nowhere, unless you turn on the [dashboard](dashboard.md) reporter or live runs, which send the report and the
+source to the dashboard that you name. Only `report suggest-tests` talks to the Claude API, and for each mutant it sends:
 
 - the mutant: file, line, mutator, original and mutated code, and how many tests run that code;
 - the source file it is in (the whole file up to 400 lines; otherwise 60 lines on each side of the mutant);

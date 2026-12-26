@@ -12,7 +12,7 @@
     "mutate": "mutate-net.js"
   },
   "files": ["mutate-net.js"],
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=22.12" },
   "optionalDependencies": {
     "@mutate-net/win-x64": "0.0.0-version",
     "@mutate-net/linux-x64": "0.0.0-version",
