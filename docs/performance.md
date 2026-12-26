@@ -193,7 +193,8 @@ unit tests keep the cores busy.
   the one before. The next request is sent only when the one before killed nothing, so a mutant a unit test kills
   no longer waits for the end-to-end tests. A survivor pays at most two extra requests (about 40 ms each on Bank).
   Each stage gets its own time limit from its tests' baseline. Mutants in static initializers, which need a fresh
-  host, still run in one request. `--test-stages 1` restores one request per mutant.
+  host, ran in one request up to preview8; see [the tests that matter first](#the-tests-that-matter-first).
+  `--test-stages 1` restores one request per mutant.
 - **More hosts for C# and F#.** The default is one host per logical core (at most 16). The coverage pass measures how busy
   the hosts kept the machine (their processes' CPU time over the pass's wall time); when they left cores idle, the
   mutant phase runs more hosts, cores × busy-share inverted, up to twice the cores (three times since preview8, at most 24). The run prints
@@ -238,7 +239,8 @@ Test hosts (summed over hosts running at once):
 - The second block is summed over the hosts, so it can exceed the wall clock. `mutant run` counts run requests
   (with stages, more than mutants). `mutant killed`, `survived` and `timeout` are what each verdict cost, all stages
   together. `stages skipped` is the baseline time of the stages a kill made unnecessary: the time the stages saved,
-  roughly. `host start (fresh)` is the hosts started for mutants in static initializers.
+  roughly. `host start (fresh)` is the hosts started for mutants in static initializers. All stages of such a mutant run in one host, so
+  `mutant run` counts them as one.
 - Hints name the biggest cost: survivors (slow tests that cover much of the code), timeouts, fresh hosts, the build.
 
 ### What the reports cost
@@ -312,7 +314,8 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
 - For C# and F#, automatic concurrency decides once, from the coverage pass; a suite whose coverage pass is CPU bound but whose
   mutants wait on I/O (or the other way round) gets a poor guess. Changing the host count during the mutant phase,
   from the hosts' measured utilization, would follow the run, as the other languages do since preview7.
-- Mutants in static initializers need a fresh host and run all their tests in one request, unstaged.
+- Mutants in static initializers need a fresh host. Since preview9 their tests run
+  [in stages too](#the-tests-that-matter-first).
 - A test's baseline time does not include its class or collection fixture, so a stage of "fast" tests can still pay
   for a slow fixture the first time it is used in a host.
 - The Bank solution's latency is simulated (`Task.Delay`); real I/O also uses CPU, so the gain from more hosts on a

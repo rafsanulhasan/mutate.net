@@ -319,7 +319,9 @@ over hosts), with hints on the biggest costs. The JSON report's `phases` always 
 
 A mutant's covering tests run fastest first, in up to `--test-stages` (`"testStages"`, default 3) run requests: a
 first request of the fast tests, then slower ones only when nothing failed. A mutant a unit test kills no longer
-waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant.
+waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant. Tests that already killed mutants in
+the same file go first, and static mutants, which run every test, start with the tests that reach the rest of their file
+([how](docs/performance.md#the-tests-that-matter-first)).
 
 C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
 the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to three times the cores (at most

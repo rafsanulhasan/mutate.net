@@ -48,11 +48,13 @@ public sealed class CallersContextTests
 
         CoverageResult coverage = await caller.CheckAsync(() => runner.RunCoveragePassAsync(Token));
         MutantRunResult run = await caller.CheckAsync(() => runner.RunMutantAsync(1, [.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(5), Token));
+        StagedRunResult staged = await caller.CheckAsync(() => runner.RunMutantInStagesAsync(1, [new TestStage([.. coverage.Tests.Select(t => t.TestId)], TimeSpan.FromSeconds(5))], 0, Token));
         IReadOnlyCollection<int> doubtful = await caller.CheckAsync(() => runner.FindDoubtfulVerdictsAsync(Token));
         await caller.CheckAsync(() => runner.DisposeAsync().AsTask());
 
         Assert.Multiple(
             () => (coverage.Tests.Count, run.Status).ShouldBe((2 * projects, MutantStatus.Survived)),
+            () => (staged.StagesRun, staged.Result.Status).ShouldBe((1, MutantStatus.Survived)),
             () => doubtful.ShouldContain(1));
     }
 
