@@ -126,6 +126,7 @@ public sealed class DashboardProgramTests : IDisposable
         string log = Path.Combine(_root, "dashboard.log");
         await File.WriteAllTextAsync(log, "the last start's", Token);
         var info = new ProcessStartInfo("dotnet", [s_program, "--log-file", log, "--urls", "not an address", "--contentRoot", _root]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        WithoutSettings(info);
 
         using Process process = Process.Start(info)!;
         Task<string> output = process.StandardOutput.ReadToEndAsync(Token), error = process.StandardError.ReadToEndAsync(Token);
@@ -139,6 +140,18 @@ public sealed class DashboardProgramTests : IDisposable
         Assert.Contains("mutate-dashboard failed: ", written, StringComparison.Ordinal);
         Assert.Null(DashboardProgram.OpenLog(["--log-file"]));
         Assert.Null(DashboardProgram.OpenLog([]));
+    }
+
+    /// <summary>
+    /// Leaves the dashboard's settings out of what a new process inherits: tests that run at the same time set some
+    /// for this whole process, and the machine may have its own.
+    /// </summary>
+    private static void WithoutSettings(ProcessStartInfo info)
+    {
+        foreach (string name in info.Environment.Keys.Where(name => name.StartsWith("Dashboard__", StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            info.Environment.Remove(name);
+        }
     }
 
     [Fact]
