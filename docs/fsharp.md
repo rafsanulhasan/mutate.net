@@ -18,9 +18,9 @@ In `mutate.json`, `"project"` names the `.fsproj` and `"mutate"` takes `.fs` glo
 
 ```json
 {
-  "project": "src/Orders/Orders.fsproj",
-  "mutate": ["**/*.fs", "!Generated/**"],
-  "testProjects": ["tests/Orders.Tests/Orders.Tests.fsproj"],
+  "project": "src/Bank.Application/Bank.Application.fsproj",
+  "mutate": ["**/*.fs", "!Statements/**"],
+  "testProjects": ["tests/Bank.Application.UnitTests/Bank.Application.UnitTests.fsproj"],
   "excludeMutators": ["string.*"]
 }
 ```

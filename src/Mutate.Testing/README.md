@@ -9,19 +9,21 @@ dotnet add package MutateNet.Testing --prerelease
 
 ## CountingContext
 
-A `SynchronizationContext` that counts the work sent back to it, to test `ConfigureAwait`:
+A `SynchronizationContext` that counts the work sent back to it, to test `ConfigureAwait`. This is from the
+[Bank sample](https://github.com/rafsanulhasan/mutate.net/blob/main/samples/Bank/csharp/tests/Bank.Application.UnitTests/Statements/StatementServiceContextTests.cs), shortened:
 
 ```csharp
 [Fact]
-public async Task Loading_does_not_need_the_callers_context()
+public async Task Building_a_statement_does_not_need_the_callers_context()
 {
+    var account = new Account(Guid.NewGuid(), Guid.NewGuid(), "CUR", "EUR", new DateOnly(2026, 1, 1));
+    var stores = new WaitingStores();                         // its tasks are still running when they are awaited
     var context = new CountingContext();
-    var stored = new TaskCompletionSource<Order>();           // still running when it is awaited
-    var service = new OrderService(new FakeStore(stored.Task));
 
-    Task<Order> loading = context.Call(() => service.LoadAsync(1));
-    stored.SetResult(new Order(1));
-    await loading;
+    Task<Result<Statement>> building = context.Call(() => new StatementService(stores, stores).BuildAsync(account.Id, 2026, 6, Token));
+    stores.Account.SetResult(account);
+    stores.Entries.SetResult([]);
+    await building;
 
     Assert.Equal(0, context.Posts);                           // 1 without ConfigureAwait(false)
 }

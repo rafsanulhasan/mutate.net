@@ -75,7 +75,8 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 
 ## Preview 9
 
-Status: planned. It proves what is there: no new features, only trust and speed.
+Status: planned. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
+found so far. It adds no other features.
 
 | # | Item | What it adds |
 | ---: | --- | --- |
@@ -88,8 +89,13 @@ Status: planned. It proves what is there: no new features, only trust and speed.
 | 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. |
 | 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. |
 | 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. |
+| 10 | Check for stability gaps | A search for what can still go wrong: crashes, hangs, runs that end without a report, processes and files left behind, and verdicts that change between runs. What it finds is fixed in preview 9 and listed here. |
+| 11 | Small C# projects on Windows | Since [the new test order](../performance.md#the-tests-that-matter-first) the C# Calculator takes 5.1 s there instead of 4.3 s. The cause is not known yet. |
+| 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. |
+| 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. |
+| 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. |
 
-Done when no known wrong verdict is left, and the score formula, the command line and `mutate.json` are frozen.
+Done when no known wrong verdict, crash or hang is left, and the score formula, the command line and `mutate.json` are frozen.
 
 ## Preview 10
 

@@ -76,37 +76,9 @@ public async Task Building_a_statement_does_not_need_the_callers_context(bool wa
 
 ## `ConfigureAwait(true)`
 
-Code that touches a user interface has to come back to its context:
-
-```csharp
-public sealed class BalanceView(Action<decimal> show)
-{
-    public async Task LoadAsync(Task<decimal> balance)
-    {
-        decimal amount = await balance.ConfigureAwait(true);
-        show(amount); // must run on the UI's context
-    }
-}
-```
-
-The test looks at the context the code after the await runs on:
-
-```csharp
-[Fact]
-public async Task The_balance_is_shown_on_the_ui_context()
-{
-    var ui = new CountingContext();
-    var balance = new TaskCompletionSource<decimal>();
-    bool shownOnUi = false;
-    var view = new BalanceView(_ => shownOnUi = ui.IsCurrent);
-
-    Task loading = ui.Call(() => view.LoadAsync(balance.Task));
-    balance.SetResult(12.5m);
-    await loading;
-
-    Assert.True(shownOnUi);
-}
-```
+Code that touches a user interface has to come back to its context. Neither the samples nor mutate.net itself has such a call, so there is no
+real example here. The test works the other way round: call the method with `ui.Call(...)`, let what it calls after the await store
+`ui.IsCurrent`, end the awaited task, and check that the stored value is `true`.
 
 ## The evidence
 
@@ -116,14 +88,14 @@ Measured on 2026-12-24 on the C# Bank, .NET 10, xUnit v3. First with edits made 
 | --- | --- | --- |
 | Original | Both cases of the `StatementService` test | pass, 20 of 20 runs |
 | Every `ConfigureAwait(false)` in `Bank.Application` changed to `true` (197), or removed | The same | both cases fail (`Expected: 0, Actual: 1`), 20 of 20 runs with `true`, and in the one run with them removed |
-| `BalanceView` with `true` changed to `false` | The `BalanceView` test | fails, 20 of 20 runs; passes 20 of 20 on the original |
+| A class written for the check, with `ConfigureAwait(true)` changed to `false` | A test as described above | fails, 20 of 20 runs; passes 20 of 20 on the original |
 
 With mutate.net, after the `async.configure-await-capture` mutant became stricter (below):
 
 | Tests | Result |
 | --- | --- |
 | All unit and integration tests of `Bank.Application`, two runs | Of the 197 `ConfigureAwait` mutants, 2 are killed and 195 survive, the same ones in both runs. The 2 are the calls in `StatementService`, which only the test above checks. |
-| `BalanceView` and a service like the one above, with tests that only await them | both mutants survive |
+| The class written for the check and a service like the one above, with tests that only await them | both mutants survive |
 | The same with the two `CountingContext` tests, from the packed `MutateNet.Testing` | both mutants are killed |
 
 This matches the change by hand: with all 197 calls changed to `true`, the 199 integration tests still pass, and so do the unit tests other than the

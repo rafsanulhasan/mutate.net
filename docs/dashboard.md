@@ -160,8 +160,8 @@ The image listens on port 8080, keeps the database in the `/data` volume (`/data
 package manager, and works with a read-only file system and no capabilities. A folder mounted on `/data` instead of a
 volume must be writable by user 1654. Back up the volume to back up every report.
 
-It has `git`, so projects can be added by their HTTPS address; for a folder, mount it (`-v /srv/shop:/projects/shop:ro`) and
-add `/projects/shop`. It has neither SSH nor a .NET SDK, so it cannot clone over SSH or run mutation tests: for those use the
+It has `git`, so projects can be added by their HTTPS address; for a folder, mount it (`-v /srv/bank:/projects/bank:ro`) and
+add `/projects/bank`. It has neither SSH nor a .NET SDK, so it cannot clone over SSH or run mutation tests: for those use the
 service, or build an image of your own with the SDK, your languages and `dotnet-mutate` in it.
 
 To build it yourself, from the repository root (it needs more than the dashboard's own folder):
@@ -224,7 +224,7 @@ underscores for each level), which win over both.
   "Dashboard": {
     "Database": "/var/lib/mutate-dashboard/dashboard.db",
     "ApiKeys": ["sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"],
-    "ProjectApiKeys": [{ "Project": "github.com/acme/payments", "Key": "payments-team-key" }],
+    "ProjectApiKeys": [{ "Project": "github.com/rafsanulhasan/mutate.net", "Key": "a-key-for-this-project" }],
     "Thresholds": { "High": 85, "Low": 65 }
   }
 }
@@ -283,13 +283,13 @@ and shows them like uploaded ones, with their source.
 
 | | Folder | Repository |
 | --- | --- | --- |
-| Give | A full path, such as `/home/me/projects/shop` | What `git clone` takes: `https://`, `http://`, `ssh://` or `git@host:owner/repo.git`, of any host |
+| Give | A full path, such as `/home/me/mutate.net/samples/Bank` | What `git clone` takes: `https://`, `http://`, `ssh://` or `git@host:owner/repo.git`, of any host |
 | Shown as | The folder's name, unless you give another | `host/owner/repo`, the name that uploads from CI use, so both end up on one page |
 | Version | The branch that is checked out, or `local` without git | The branch or tag you give, or the default branch |
 | Files | Read where they are | A copy with only the newest commit, in `Projects:Data` |
 
-A report in the project's folder belongs to the whole project; one in a folder below it (`services/Web/.mutate/`) becomes the
-module `services/Web`. `node_modules`, `bin`, `obj` and the like are skipped. Most repositories do not commit their reports: for those,
+A report in the project's folder belongs to the whole project; one in a folder below it (`csharp/web/payments/.mutate/`) becomes the
+module `csharp/web/payments`. `node_modules`, `bin`, `obj` and the like are skipped. Most repositories do not commit their reports: for those,
 upload from CI, or let the dashboard run the tests.
 
 The dashboard needs `git` on its `PATH` for repositories. **Whoever can read the dashboard sees
@@ -304,8 +304,8 @@ Do not put a token in the address: it is shown on the page, and refused. Give th
   "Dashboard": {
     "Projects": {
       "GitCredentials": [
-        { "Url": "https://github.com/acme/", "Token": "<a token that can read>" },
-        { "Url": "https://bitbucket.org/acme/", "UserName": "x-token-auth", "Token": "<a repository access token>" }
+        { "Url": "https://github.com/rafsanulhasan/", "Token": "<a token that can read>" },
+        { "Url": "https://bitbucket.org/<workspace>/", "UserName": "x-token-auth", "Token": "<a repository access token>" }
       ]
     }
   }
@@ -319,7 +319,7 @@ already be in its `known_hosts`.
 ### Run mutation tests from the dashboard
 
 With `Runs:Enabled` set to `true`, an added project gets a **Run mutation tests** button. It runs `mutate run` in the project's folder,
-shows it live, and keeps the report. One project is handled at a time. Give arguments such as `--solution Shop.slnx` when you add it.
+shows it live, and keeps the report. One project is handled at a time. Give arguments such as `--solution Bank.slnx` when you add it.
 
 **A run builds and executes the project's code with the dashboard's own rights.** That code can do whatever the
 dashboard's account can: read its settings and database, and use its network. Turn it on only for code you trust, keep `AdminKeys`
@@ -376,9 +376,9 @@ or in `mutate.json`:
   "reporters": ["json", "html", "dashboard"],
   "dashboard": {
     "baseUrl": "https://mutate.example.com",
-    "project": "github.com/acme/payments",
+    "project": "github.com/rafsanulhasan/mutate.net",
     "version": "main",
-    "module": "Payments.Core"
+    "module": "Mutate.Core"
   }
 }
 ```
@@ -399,8 +399,8 @@ The project and version are detected in this order: the command line, `mutate.js
 | Bitbucket Pipelines | `bitbucket.org/` + `BITBUCKET_REPO_FULL_NAME` | `BITBUCKET_BRANCH`, else `BITBUCKET_TAG` |
 | Azure Pipelines | `BUILD_REPOSITORY_URI` | `SYSTEM_PULLREQUEST_SOURCEBRANCH`, else `BUILD_SOURCEBRANCH` (without `refs/heads/` or `refs/tags/`) |
 
-A git remote such as `git@github.com:acme/payments.git` or `https://github.com/acme/payments.git` becomes
-`github.com/acme/payments`.
+A git remote such as `git@github.com:rafsanulhasan/mutate.net.git` or `https://github.com/rafsanulhasan/mutate.net.git` becomes
+`github.com/rafsanulhasan/mutate.net`.
 
 The upload happens after the report files are written. It sends the report together with the text of every mutated
 file, so the report page can show the source as the local HTML report does. If the upload fails (no key, the
@@ -418,13 +418,13 @@ A GitHub Actions step:
 ### Modules
 
 A repository with several projects can upload one report per project, each as a module of the same version
-(`--dashboard-module Payments.Core`). The version's page and badge without a module then combine the latest
+(`--dashboard-module Mutate.Core`). The version's page and badge without a module then combine the latest
 report of every module; `?module=<name>` picks one.
 
 ## Badges
 
 ```markdown
-[![Mutation score](https://mutate.example.com/api/badges/github.com/acme/payments/main)](https://mutate.example.com/reports/github.com%2Facme%2Fpayments/main)
+[![Mutation score](https://mutate.example.com/api/badges/github.com/rafsanulhasan/mutate.net/main)](https://mutate.example.com/reports/github.com%2Frafsanulhasan%2Fmutate.net/main)
 ```
 
 The badge shows the latest score of the version, one decimal, green at or above the high threshold, orange between
@@ -435,9 +435,9 @@ selected branch, ready to copy. When [reading needs a sign-in](#ask-for-a-sign-i
 ## API
 
 Projects and versions may contain slashes. In a URL either encode each as one path segment
-(`github.com%2Facme%2Fpayments/feature%2Flogin`, what the reporter sends), or, for a `host/owner/repo` project, write
+(`github.com%2Frafsanulhasan%2Fmutate.net/feature%2Flogin`, what the reporter sends), or, for a `host/owner/repo` project, write
 it out: the first three segments are the project and the rest is the version
-(`github.com/acme/payments/feature/login`). A project without a dot in its first segment is one segment.
+(`github.com/rafsanulhasan/mutate.net/feature/login`). A project without a dot in its first segment is one segment.
 
 When [reading needs a sign-in](#ask-for-a-sign-in), every `GET` except `/health` needs a key that may read in `X-Api-Key`, and answers `401` without one.
 
@@ -464,7 +464,7 @@ Uploading with curl (the report page then lists the mutants without the source, 
 ```bash
 curl -X PUT -H "X-Api-Key: $MUTATE_DASHBOARD_API_KEY" -H "Content-Type: application/json" \
   --data-binary @.mutate/mutate-report.json \
-  https://mutate.example.com/api/reports/github.com/acme/payments/main
+  https://mutate.example.com/api/reports/github.com/rafsanulhasan/mutate.net/main
 ```
 
 ## Storage

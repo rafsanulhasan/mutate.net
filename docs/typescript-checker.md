@@ -10,8 +10,8 @@ the score counts a mutant that is not a real one. The TypeScript checker, after 
 ## Turning it on
 
 ```powershell
-dotnet mutate run -p web/package.json --ts-checker
-dotnet mutate run -p web/package.json --checker typescript     # the same
+dotnet mutate run -p web/payments/package.json --ts-checker
+dotnet mutate run -p web/payments/package.json --checker typescript     # the same
 ```
 
 or in `mutate.json`:

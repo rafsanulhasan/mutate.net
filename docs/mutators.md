@@ -76,8 +76,8 @@ The [Common Mutators](#common-mutators), and these.
 | Kind | Id | Change | Profile | Level |
 | --- | --- | --- | --- | --- |
 | `arch` | `arch.dependent-dependency` | a type uses a project that depends on its own project | strong | Advanced |
-|  | `arch.drop-interface-prefix` | IOrders → Orders | strong | Advanced |
-|  | `arch.drop-suffix` | OrderHandler → Order, for a suffix that several types share | default | Standard |
+|  | `arch.drop-interface-prefix` | IContractRepository → ContractRepository | strong | Advanced |
+|  | `arch.drop-suffix` | AccountService → Account, for a suffix that several types share | default | Standard |
 |  | `arch.make-mutable` | a readonly field of an immutable type → not readonly | strong | Advanced |
 |  | `arch.make-public` | internal type → public type | default | Standard |
 |  | `arch.move-namespace` | a type with a shared suffix moves to the parent namespace | default | Standard |
@@ -221,7 +221,7 @@ The [Common Mutators](#common-mutators), and these.
 |  | `playwright.api.opposite-state` | IsVisibleAsync() ↔ IsHiddenAsync(), IsEnabledAsync() ↔ IsDisabledAsync() | default | Standard |
 |  | `playwright.api.other-element` | locator.First ↔ locator.Last | default | Standard |
 |  | `playwright.api.skip-action` | do not do an action that is returned or passed on: button.ClickAsync() → Task.CompletedTask | default | Standard |
-| `playwright.page` | `playwright.page.break-link` | a link leads nowhere: href="/orders" | tests | tests |
+| `playwright.page` | `playwright.page.break-link` | a link leads nowhere: href="/functions" | tests | tests |
 |  | `playwright.page.change-label` | change an attribute that names an element: aria-label, role, data-testid, placeholder, alt, title, for | tests | tests |
 |  | `playwright.page.disable-control` | a button or input is disabled | tests | tests |
 |  | `playwright.page.hide-element` | an element is in the page but not visible | tests | tests |

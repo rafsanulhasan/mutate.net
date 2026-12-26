@@ -305,7 +305,9 @@ def scenarios(runs):
         lower = sample.lower()
         add(f"rust-{lower}-all-cargo-mutants", lambda s=sample: copy(s, "rust", "all", "cargo-mutants"),
             ["cargo", "mutants", "-j", str(os.cpu_count())], cargo_mutants_counts)
-        add(f"go-{lower}-all-gremlins", lambda s=sample: copy(s, "go", "all", "gremlins"), ["gremlins", "unleash"], gremlins_counts)
+        # Some mutants of the Bank fill the memory without end, and Gremlins sets no limit by itself.
+        memory_limit = ["--test-memory-limit", "1G"] if sample == "Bank" else []
+        add(f"go-{lower}-all-gremlins", lambda s=sample: copy(s, "go", "all", "gremlins"), ["gremlins", "unleash", *memory_limit], gremlins_counts)
         add(f"python-{lower}-all-mutmut", lambda s=sample: with_mutmut(copy(s, "python", "all", "mutmut"), s.lower()),
             ["bash", "-c", f"rm -rf mutants && {PYTHON} -m mutmut run"], mutmut_counts)
 

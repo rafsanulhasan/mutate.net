@@ -25,6 +25,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/FakeProgram/FakeProgram.csproj" />
     <Project Path="tests/FakeTestApp/FakeTestApp.csproj" />
+    <Project Path="tests/Mutate.Architecture.Tests/Mutate.Architecture.Tests.csproj" />
     <Project Path="tests/Mutate.Core.Tests/Mutate.Core.Tests.csproj" />
     <Project Path="tests/Mutate.CSharp.Tests/Mutate.CSharp.Tests.csproj" />
     <Project Path="tests/Mutate.Cli.Tests/Mutate.Cli.Tests.csproj" />

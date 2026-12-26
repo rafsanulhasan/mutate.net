@@ -1,6 +1,6 @@
 # FsCheck and CsCheck tests (C#)
 
-Property-based tests state a law (`Minus` undoes `Plus`, the journal behaves like a queue) and check it against many
+Property-based tests state a law (a deposit's rate never passes its cap, a reader gets back what the writer wrote) and check it against many
 generated inputs. They need two things from a mutation testing tool that ordinary tests don't: inputs that are the
 same in every run, or a mutant is killed today and survives tomorrow, and mutants that break the kind of law each test
 states. mutate.net does both, with nothing to configure:
@@ -10,7 +10,10 @@ CsCheck tests found: added the property.* mutators for algebra, equality, metamo
 regression, specification, stateful (--exclude-mutator property.* turns them off).
 ```
 
-`tests/fixtures/PropertyBased` has a small library with one test of each kind for CsCheck, and the kinds FsCheck has.
+mutate.net's own tests use CsCheck, for example
+[SchedulingProperties.cs](../tests/Mutate.Core.Tests/Properties/SchedulingProperties.cs), and the F# versions of the two samples use FsCheck
+([Calculator](../samples/Calculator/fsharp/Calculator.PropertyTests), [Bank](../samples/Bank/fsharp/tests/Bank.PropertyTests)). The kinds of tests
+that none of them has are checked on `tests/fixtures/PropertyBased`, a small library in mutate.net's test suite.
 
 ## The same inputs in every run
 
@@ -79,13 +82,12 @@ kill means that the tests do run the code on several threads at once, and a surv
 ## Reading the survivors
 
 - **Metamorphic, parallel and algebraic tests compare the code with itself.** A change that is wrong in the same way
-  on both sides survives: in the sample, `Counters.Add` can be emptied and the parallel test still passes, because it
-  only asks that the parallel result matches a sequential one. Add a test against a model or an expected value.
+  on both sides survives: an emptied method still gives the same result in parallel as one call after the other. Add a test against a model or an expected value.
 - **A performance test kills `slow-down` only for the method it calls the faster one.** The mutant of the slow side
   survives, as it should.
 - **Most other mutants in timed code are not `Faster`'s business.** It stops when it is sure of the time, not after a
   number of inputs, so it can miss a wrong result that few inputs show, and not in the same way every time. Check
-  results in an ordinary property next to it, as the sample does.
+  results in an ordinary property next to it.
 
 ## Limits
 
@@ -104,7 +106,7 @@ kill means that the tests do run the code on several threads at once, and a surv
 
 ## Cost
 
-On the sample (4 cores, medians of 5 runs), the 17 mutators add 28 mutants and 4 s to the CsCheck project (15.3 s
+On `tests/fixtures/PropertyBased` (4 cores, medians of 5 runs), the 17 mutators add 28 mutants and 4 s to the CsCheck project (15.3 s
 to 19.3 s), and 22 mutants and about 1 s to the FsCheck project (9.1 s to 9.9 s). Finding the tests reads the test
 projects' sources once; rewriting a library happens once per test project. The numbers, next to Stryker.NET's, are in
 [benchmarks.md](benchmarks.md#fscheck-and-cscheck-tests), and what fixed inputs change in

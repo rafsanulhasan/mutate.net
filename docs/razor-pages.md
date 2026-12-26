@@ -35,7 +35,7 @@ A `mutate.json` with `"mutate": ["**/*.cs"]` leaves the `.cshtml` files out; add
 | --- | --- | --- |
 | `razorpages.remove-output` | default | Does not render `@expression`. |
 | `razorpages.encode-raw` | default | `@Html.Raw(x)` → `@x`, so the HTML in it shows as text. |
-| `razorpages.remove-attribute` | default | Removes an attribute whose value has C# in it (`class="@(late ? "late" : null)"`). |
+| `razorpages.remove-attribute` | default | Removes an attribute whose value has C# in it (`class="@(account.Balance < 0m ? "overdrawn" : null)"`). |
 | `razorpages.remove-partial` | default | Does not render `<partial>`, a view component or `@await Html.PartialAsync(...)`. |
 | `razorpages.remove-section` | default | Does not define a `@section`. |
 | `razorpages.skip-tag-helper` | default | Renders the element without its tag helpers: a link without `href`, a form without its action and antiforgery token, an input without name and value. |

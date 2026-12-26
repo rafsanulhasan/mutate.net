@@ -5,7 +5,7 @@ and **Rust**.
 
 ```shell
 dotnet tool install --global dotnet-mutate --prerelease
-cd tests/MyLib.Tests
+cd tests/Bank.Application.UnitTests
 dotnet mutate
 ```
 
@@ -35,18 +35,19 @@ coverage next to the mutation score. Use mutation testing to:
 
 ## How to use it
 
-Run it from a test project's folder, or point it at the project to mutate:
+Run it from a test project's folder, or point it at the project to mutate. The names are those of the
+[Bank sample](https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/csharp):
 
 ```shell
 dotnet mutate                                   # test project folder: mutates the project it references
-dotnet mutate --project src/MyLib/MyLib.csproj  # or name the project; its test projects are found
+dotnet mutate --project src/Bank.Domain         # or name the project; its test projects are found
 dotnet mutate --since main                      # only mutants in files changed since main
 dotnet mutate --incremental                     # reuse verdicts from mutate-incremental.json (commit or CI-cache it)
-dotnet mutate --solution app.slnx               # every C# and F# project of a solution, one report
-dotnet mutate --project src/A --project src/B   # several projects (globs too); also -t for several test projects
+dotnet mutate --solution Bank.slnx              # every C# and F# project of a solution, one report
+dotnet mutate --project src/Bank.Domain --project src/Bank.Application  # several projects (globs too); also -t for several test projects
 dotnet mutate --test-filter "Category!=Slow"    # run only some tests (dotnet test --filter syntax)
 dotnet mutate --break-at 70                     # exit with code 3 when the score is below 70
-dotnet mutate --project web/package.json        # JavaScript/TypeScript, any StrykerJS test runner
+dotnet mutate --project web/payments            # JavaScript/TypeScript, any StrykerJS test runner
 dotnet mutate --project Cargo.toml              # Rust; also go.mod (Go) and pyproject.toml (Python)
 dotnet mutate --project pom.xml                 # experimental: Java; also CMakeLists.txt (C, C++) and composer.json (PHP)
 ```
@@ -58,8 +59,8 @@ lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "brea
 
 ```json
 {
-  "project": "src/MyLib/MyLib.csproj",
-  "mutate": ["**/*.cs", "!**/Migrations/**"],
+  "project": "src/Bank.Application/Bank.Application.csproj",
+  "mutate": ["**/*.cs", "!Statements/**"],
   "excludeMutators": ["string.*"],
   "reporters": ["json", "html", "markdown"]
 }
@@ -89,7 +90,7 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
   and pytest workers).
 - **One tool for many languages:** C#, F#, JavaScript/TypeScript (Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap or
   any test command), Rust (cargo), Go (go test) and
-  Python (pytest), with the same options, config file and reports. **Experimental:** Java (Maven or Gradle, JUnit or TestNG), C and C++
+  [Python (pytest)](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/python.md), with the same options, config file and reports. **Experimental:** Java (Maven or Gradle, JUnit or TestNG), C and C++
   (CMake and CTest) and PHP (PHPUnit).
 - **Fast on large solutions too:** one test host per core, raised when hosts wait on I/O, and covering tests run
   fastest first in stages, so a kill doesn't wait for slow tests. `--timings` shows where a run spends its time.
@@ -102,11 +103,11 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
 - **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
   limits a run to what a branch changed; `--incremental` keeps the verdicts in a portable
   `mutate-incremental.json` that CI and fresh clones reuse (`--force` retests everything).
-- **Solution-wide runs:** `--solution app.slnx` (with `--project-filter`) mutates every C# and F# project of a solution with
+- **Solution-wide runs:** `--solution Bank.slnx` (with `--project-filter`) mutates every C# and F# project of a solution with
   one build and one shared pool of test hosts, and writes one report.
 - **Several projects and test projects:** `--project` and `--test-project` can be repeated and take globs, in any mix of languages. One
   test project can test several assemblies, and several can test one.
-- **Choose the tests:** `--test-filter` takes `dotnet test --filter` syntax (`FullyQualifiedName~Orders`,
+- **Choose the tests:** `--test-filter` takes `dotnet test --filter` syntax (`FullyQualifiedName~Savings`,
   `Category=Fast`, ...) and means the same for xUnit, MSTest, NUnit and TUnit. Large suites run their coverage
   pass in batches, with progress.
 - **Score thresholds:** `--threshold-high`, `--threshold-low` and `--break-at`, shown in every report with each
@@ -192,9 +193,9 @@ written, and the run lists every setting it dropped. In a folder whose only proj
 it references is mutated, as in Stryker. Focused configs work with Stryker's `-f` / `--config-file` (or `-c`):
 
 ```shell
-cd tests/MyLib.Tests
+cd tests/Bank.Application.UnitTests
 dotnet mutate
-dotnet mutate -f stryker-config.orders.json
+dotnet mutate -f stryker-config.payments.json
 ```
 
 **2. Convert for good.** `migrate` writes a `mutate.json` per Stryker file, rewrites paths for the target folder and
@@ -202,9 +203,9 @@ never changes the Stryker files:
 
 ```shell
 dotnet mutate migrate                                                      # -> mutate.json
-dotnet mutate migrate --source stryker-config.orders.json --target ../mutate/orders.json
-dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate  # mutate.orders.json, ...
-dotnet mutate --config ../mutate/mutate.orders.json
+dotnet mutate migrate --source stryker-config.payments.json --target ../mutate/payments.json
+dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate  # mutate.payments.json, ...
+dotnet mutate --config ../mutate/mutate.payments.json
 ```
 
 `--source` takes a file, a folder or a `*` pattern and can be repeated; `--target` is a file for one source or a
@@ -273,7 +274,7 @@ tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered;
 | Calculator, C# | Stryker.NET 5.2.0 | 33.6 s | 4 min 44 s | **8.4×** | 559 | 357 | 98.0% | 97.5% |
 | Calculator, TypeScript | StrykerJS 10.2.0 | 66.0 s | 53.8 s | **0.8×** | 654 | 615 | 95.6% | 95.0% |
 | Calculator, Rust | cargo-mutants 27.1.0 | 6.6 s | 2 min 37 s | **23.9×** | 379 | 370 | 96.8% | 96.8% |
-| Calculator, Go | Gremlins 0.9.2 | 1.1 s | 29.2 s | **26.2×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Go | Gremlins 0.9.2 | 0.7 s | 24.1 s | **32.9×** | 223 | 218 | 96.0% | 95.9% |
 | Calculator, Python | mutmut 3.10.0 | 9.9 s | 53.8 s | **5.4×** | 793 | 746 | 95.0% | 94.9% |
 | Calculator, Java | PIT 1.24.0 | 11.3 s | 20.5 s | **1.8×** | 302 | 264 | 97.0% | 97.0% |
 | Calculator, C | Mull 0.40.0 | 2.1 s | 1.1 s | **0.5×** | 445 | 210 | 91.9% | 91.4% |
@@ -281,7 +282,7 @@ tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered;
 | Calculator, PHP | Infection 0.35.16 | 9.4 s | 18.0 s | **1.9×** | 388 | 503 | 95.9% | 95.0% |
 | Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 32 s | 17 min 38 s | **7.0×** | 3,457 | 2,550 | 86.3% | 75.6% |
 | Bank, Rust | cargo-mutants 27.1.0 | 77.1 s | 18 min 48 s | **14.6×** | 2,204 | 2,017 | 79.8% | 80.7% |
-| Bank, Go | Gremlins 0.9.2 | 65.1 s | did not finish |  | 1,678 |  | 80.0% |  |
+| Bank, Go | Gremlins 0.9.2, with a memory limit | 58.0 s | 3 min 56 s | **4.1×** | 1,678 | 1,639 | 80.0% | 67.2% |
 | Bank, Python | mutmut 3.10.0 | 4 min 39 s | 5 min 39 s | **1.2×** | 9,176 | 8,247 | 84.9% | 85.4% |
 | Bank, Java | PIT 1.24.0 | 77.3 s | 2 min 42 s | **2.1×** | 2,338 | 1,975 | 82.8% | 84.6% |
 | Bank, C | Mull 0.40.0 | 54.4 s | 13 min 39 s | **15.1×** | 3,432 | 1,731 | 78.0% | 80.1% |

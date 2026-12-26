@@ -159,7 +159,25 @@ Every operator there has a type of its own, so one cannot take another's place. 
 
 ## Tests that kill them
 
-Time is the hard part. Most of these libraries have a clock for tests that moves only when the test says so, and with it a test of a
+The Bank's Angular app asks for a loan offer and turns a failed request into an outcome of its own
+([loan-api.ts](../samples/Bank/csharp/web/lending/src/app/loan-api.ts)):
+
+```ts
+.pipe(
+  map((offer): QuoteOutcome => ({ status: 'offered', offer })),
+  catchError((error: HttpErrorResponse) => of<QuoteOutcome>({ status: 'refused', problems: problemsOf(error) })),
+);
+```
+
+A test that lets the request fail kills the mutant without `catchError` ([loan-api.spec.ts](../samples/Bank/csharp/web/lending/src/app/loan-api.spec.ts)):
+
+```ts
+backend.expectOne('/api/loans/car/quote').error(new ProgressEvent('error'));
+...
+expect(seen).toEqual([{ status: 'refused', problems: [{ code: 'api.unreachable', message }] }]);
+```
+
+Time is the hard part. The three projects of this repository have no streams that wait, so the next two tests stand on their own. Most of these libraries have a clock for tests that moves only when the test says so, and with it a test of a
 one-second pause takes no second. In C#, with `Microsoft.Reactive.Testing`:
 
 ```csharp
@@ -188,12 +206,12 @@ Code under test has to take its scheduler as a parameter, or no test can move it
 To kill `rx.switch-to-merge`, let the older inner stream answer after the newer one has started:
 
 ```ts
-const answers = { a: new Subject<string>(), b: new Subject<string>() };
+const answers = { car: new Subject<string>(), mortgage: new Subject<string>() };
 const seen: string[] = [];
-from(['a', 'b'] as const).pipe(switchMap((key) => answers[key])).subscribe((value) => seen.push(value));
-answers.a.next('old');
-answers.b.next('new');
-expect(seen).toEqual(['new']);
+from(['car', 'mortgage'] as const).pipe(switchMap((kind) => answers[kind])).subscribe((offer) => seen.push(offer));
+answers.car.next('the old offer');
+answers.mortgage.next('the new offer');
+expect(seen).toEqual(['the new offer']);
 ```
 
 ## Tried on

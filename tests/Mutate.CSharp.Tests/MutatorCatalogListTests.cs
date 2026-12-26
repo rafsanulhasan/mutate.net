@@ -239,7 +239,7 @@ public sealed class MutatorCatalogListTests
         playwright.api.opposite-state (playwright, Default): IsVisibleAsync() ↔ IsHiddenAsync(), IsEnabledAsync() ↔ IsDisabledAsync()
         playwright.api.other-element (playwright, Default): locator.First ↔ locator.Last
         playwright.api.skip-action (playwright, Default): do not do an action that is returned or passed on: button.ClickAsync() → Task.CompletedTask
-        playwright.page.break-link (playwright, Default, by tests): a link leads nowhere: href="/orders"
+        playwright.page.break-link (playwright, Default, by tests): a link leads nowhere: href="/functions"
         playwright.page.change-label (playwright, Default, by tests): change an attribute that names an element: aria-label, role, data-testid, placeholder, alt, title, for
         playwright.page.disable-control (playwright, Default, by tests): a button or input is disabled
         playwright.page.hide-element (playwright, Default, by tests): an element is in the page but not visible
@@ -469,13 +469,13 @@ public sealed class MutatorCatalogListTests
         arch.sibling-dependency (architecture, Default): a type uses a project of the solution that is unrelated to its own project
         arch.unseal (architecture, Default): sealed class → class
         arch.make-public (architecture, Default): internal type → public type
-        arch.drop-suffix (architecture, Default): OrderHandler → Order, for a suffix that several types share
+        arch.drop-suffix (architecture, Default): AccountService → Account, for a suffix that several types share
         arch.move-namespace (architecture, Default): a type with a shared suffix moves to the parent namespace
         arch.skip-layer (architecture, Strong): namespace A uses B and B uses C → A also uses C (a layer is skipped)
         arch.peer-dependency (architecture, Strong): namespaces A and B both use C, but not each other → A uses B (two features or two adapters get tied)
         arch.dependent-dependency (architecture, Strong): a type uses a project that depends on its own project
         arch.package-dependency (architecture, Strong): a type uses a package that only other projects of the solution use
-        arch.drop-interface-prefix (architecture, Strong): IOrders → Orders
+        arch.drop-interface-prefix (architecture, Strong): IContractRepository → ContractRepository
         arch.make-mutable (architecture, Strong): a readonly field of an immutable type → not readonly
         arch.remove-attribute (architecture, Strong): an attribute that several types carry is removed from one
         """);
