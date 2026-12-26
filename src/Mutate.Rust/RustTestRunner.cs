@@ -46,12 +46,13 @@ public sealed partial class RustTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         var tests = new List<TestCoverage>();
         var staticHits = new Dictionary<int, long>();
         for (int b = 0; b < _options.Binaries.Count; b++)
         {
             TestBinary binary = _options.Binaries[b];
-            ProcessResult list = await RunAsync(binary, ["--list", "--format", "terse"], null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+            ProcessResult list = await RunAsync(binary, ["--list", "--format", "terse"], null, null, _options.CoverageTimeout, cancellationToken);
             if (list.ExitCode != 0)
             {
                 throw new RustRunFailedException($"{binary.DisplayName}: could not list its tests: {list.Error.Trim()}");
@@ -70,7 +71,7 @@ public sealed partial class RustTestRunner : ITestRunner
             }
 
             Directory.CreateDirectory(coverage);
-            ProcessResult run = await RunAsync(binary, [], null, coverage, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+            ProcessResult run = await RunAsync(binary, [], null, coverage, _options.CoverageTimeout, cancellationToken);
             if (run.TimedOut)
             {
                 throw new RustRunFailedException($"{binary.DisplayName}: the tests did not finish within {_options.CoverageTimeout.TotalMinutes} minutes.");
@@ -83,7 +84,7 @@ public sealed partial class RustTestRunner : ITestRunner
             var counts = new Dictionary<(string Thread, string Serial, int Id), long>();
             foreach (string file in Directory.EnumerateFiles(coverage))
             {
-                foreach (string line in await File.ReadAllLinesAsync(file, cancellationToken).ConfigureAwait(false))
+                foreach (string line in await File.ReadAllLinesAsync(file, cancellationToken))
                 {
                     if (ParseCoverageLine(line) is { } entry)
                     {

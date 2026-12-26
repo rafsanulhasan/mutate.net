@@ -66,7 +66,8 @@ public sealed partial class CppTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
-        List<(string Id, TestProgram Program)> tests = await SelectAsync(cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        List<(string Id, TestProgram Program)> tests = await SelectAsync(cancellationToken);
         if (Directory.Exists(_options.CoverageDirectory))
         {
             Directory.Delete(_options.CoverageDirectory, recursive: true);
@@ -77,8 +78,8 @@ public sealed partial class CppTestRunner : ITestRunner
         TestCoverage[] covered = await Task.WhenAll(tests.Select((t, i) => GatedAsync(gate, async () =>
         {
             string file = Path.Combine(_options.CoverageDirectory, $"{i}.txt");
-            ProcessResult run = await RunAsync(t.Program.Test, t.Program.Filter, null, file, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
-            Dictionary<int, int> hits = File.Exists(file) ? ReadCoverage(await File.ReadAllLinesAsync(file, cancellationToken).ConfigureAwait(false)) : [];
+            ProcessResult run = await RunAsync(t.Program.Test, t.Program.Filter, null, file, _options.CoverageTimeout, cancellationToken);
+            Dictionary<int, int> hits = File.Exists(file) ? ReadCoverage(await File.ReadAllLinesAsync(file, cancellationToken)) : [];
             return new TestCoverage(
                 t.Id,
                 t.Id,
@@ -87,23 +88,23 @@ public sealed partial class CppTestRunner : ITestRunner
                 [.. hits.Keys],
                 _options.Setup.Fingerprint,
                 HitCounts: [.. hits.Values]);
-        }, cancellationToken))).ConfigureAwait(false);
+        }, cancellationToken)));
 
         // Tests that fail once they share a process would seem to kill every mutant.
-        IGrouping<string, TestProgram>[] groups = [.. tests.Select(t => t.Program).Where(p => p.Group is not null).GroupBy(p => p.Group!, StringComparer.Ordinal).Where(g => g.Count() > 1)];
+        TestProgram[][] groups = [.. tests.Select(t => t.Program).Where(p => p.Group is not null).GroupBy(p => p.Group, StringComparer.Ordinal).Select(g => g.ToArray()).Where(g => g.Length > 1)];
         string?[] shared = await Task.WhenAll(groups.Select(g => GatedAsync(gate, async () =>
         {
             foreach (string filter in Filters(g.Select(p => p.Filter!)))
             {
-                ProcessResult run = await RunAsync(g.First().Test, filter, null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+                ProcessResult run = await RunAsync(g[0].Test, filter, null, null, _options.CoverageTimeout, cancellationToken);
                 if (run.TimedOut || run.ExitCode != 0)
                 {
                     return null;
                 }
             }
 
-            return g.Key;
-        }, cancellationToken))).ConfigureAwait(false);
+            return g[0].Group;
+        }, cancellationToken)));
         foreach ((string id, TestProgram program) in tests)
         {
             _tests[id] = shared.Contains(program.Group) ? program : program with { Group = null };
@@ -115,31 +116,35 @@ public sealed partial class CppTestRunner : ITestRunner
     /// <summary>Runs the selected tests once, without a mutant and in as few processes as they allow.</summary>
     internal async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        List<(string Id, TestProgram Program)> tests = await SelectAsync(cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        List<(string Id, TestProgram Program)> tests = await SelectAsync(cancellationToken);
         using var gate = new SemaphoreSlim(_options.Concurrency);
-        await Task.WhenAll(tests.GroupBy(t => t.Program.Group ?? "\0" + t.Id, t => t.Program, StringComparer.Ordinal).SelectMany(g =>
-            (g.First().Filter is null ? (IEnumerable<string?>)[null] : Filters(g.Select(p => p.Filter!))).Select(filter => GatedAsync(gate, async () =>
+        await Task.WhenAll(tests.GroupBy(t => Process(t.Id, t.Program), t => t.Program).Select(g => g.ToArray()).SelectMany(g =>
+            (g[0].Filter is null ? (IEnumerable<string?>)[null] : Filters(g.Select(p => p.Filter!))).Select(filter => GatedAsync(gate, async () =>
             {
-                ProcessResult run = await RunAsync(g.First().Test, filter, null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
-                if (filter is not null && g.Skip(1).Any() && (run.TimedOut || run.ExitCode is not (0 or 1)))
+                ProcessResult run = await RunAsync(g[0].Test, filter, null, null, _options.CoverageTimeout, cancellationToken);
+                if (filter is not null && g.Length > 1 && (run.TimedOut || run.ExitCode is not (0 or 1)))
                 {
                     // A crash takes the counts of the other tests with it.
                     foreach (TestProgram alone in g)
                     {
-                        await RunAsync(alone.Test, alone.Filter, null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+                        await RunAsync(alone.Test, alone.Filter, null, null, _options.CoverageTimeout, cancellationToken);
                     }
                 }
 
-                return true;
-            }, cancellationToken)))).ConfigureAwait(false);
+                return run;
+            }, cancellationToken))));
     }
+
+    /// <summary>What tests that run in one process have in common: their program, or for a test on its own its name.</summary>
+    private static (string? Group, string? Alone) Process(string id, TestProgram program) => (program.Group, program.Group is null ? id : null);
 
     private async Task<List<(string Id, TestProgram Program)>> SelectAsync(CancellationToken cancellationToken)
     {
         var tests = new List<(string Id, TestProgram Program)>();
         foreach (CTest test in _options.Setup.Tests)
         {
-            tests.AddRange((await SplitAsync(test, cancellationToken).ConfigureAwait(false)).Select(p => (p.Filter is null || p.Test.Name.EndsWith(p.Filter, StringComparison.Ordinal) ? p.Test.Name : $"{p.Test.Name} > {p.Filter}", p)));
+            tests.AddRange((await SplitAsync(test, cancellationToken)).Select(p => (p.Filter is null || p.Test.Name.EndsWith(p.Filter, StringComparison.Ordinal) ? p.Test.Name : $"{p.Test.Name} > {p.Filter}", p)));
         }
 
         if (_options.TestFilter is { } selected)
@@ -157,10 +162,10 @@ public sealed partial class CppTestRunner : ITestRunner
 
     private static async Task<T> GatedAsync<T>(SemaphoreSlim gate, Func<Task<T>> run, CancellationToken cancellationToken)
     {
-        await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await gate.WaitAsync(cancellationToken);
         try
         {
-            return await run().ConfigureAwait(false);
+            return await run();
         }
         finally
         {
@@ -176,7 +181,8 @@ public sealed partial class CppTestRunner : ITestRunner
             return [new TestProgram(test, null, null)];
         }
 
-        string? given = test.Command.FirstOrDefault(a => a.StartsWith(FilterArgument, StringComparison.Ordinal))?[FilterArgument.Length..];
+        // GoogleTest takes the last filter it is given.
+        string? given = test.Command.LastOrDefault(a => a.StartsWith(FilterArgument, StringComparison.Ordinal))?[FilterArgument.Length..];
         CTest plain = test with { Command = [.. test.Command.Where(a => !a.StartsWith(FilterArgument, StringComparison.Ordinal))] };
         string group = string.Join('\0', [.. plain.Command, plain.Directory, .. plain.Environment.Select(e => $"{e.Key}={e.Value}")]);
         if (given is not null && !given.AsSpan().ContainsAny("*?:-"))
@@ -185,13 +191,13 @@ public sealed partial class CppTestRunner : ITestRunner
         }
 
         ProcessResult list = await RunAsync(
-            plain with { Command = [.. plain.Command, "--gtest_list_tests"] }, given, null, null, _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+            plain with { Command = [.. plain.Command, "--gtest_list_tests"] }, given, null, null, _options.CoverageTimeout, cancellationToken);
         string[] names = list.ExitCode == 0 ? [.. ReadTestList(list.Output)] : [];
         return names.Length == 0 ? [new TestProgram(test, null, null)] : [.. names.Select(n => new TestProgram(plain, n, group))];
     }
 
     /// <summary><c>gtest</c> for a GoogleTest program, <c>gtest-fast</c> when it can stop at the first failure, else empty.</summary>
-    private static string GoogleTestKind(string program)
+    internal static string GoogleTestKind(string program)
     {
         if (!File.Exists(program))
         {
@@ -308,7 +314,7 @@ public sealed partial class CppTestRunner : ITestRunner
     /// <summary>The processes that run some tests, in the order of the first test of each.</summary>
     private IEnumerable<(CTest Test, string? Filter, string[] Ids)> Runs(IReadOnlyList<string> testIds)
     {
-        foreach (IGrouping<string, string> group in testIds.GroupBy(id => _tests[id].Group ?? "\0" + id, StringComparer.Ordinal))
+        foreach (IGrouping<(string?, string?), string> group in testIds.GroupBy(id => Process(id, _tests[id])))
         {
             string[] ids = [.. group];
             TestProgram program = _tests[ids[0]];

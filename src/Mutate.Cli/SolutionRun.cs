@@ -50,7 +50,7 @@ internal static class SolutionRun
         public string? Solution => Selection.Solution;
 
         /// <summary>The folder that --project-filter's paths start from, and that git and the dashboard look at.</summary>
-        public string Directory => Path.GetDirectoryName(Solution ?? Selection.Dotnet[0])!;
+        public string Directory => Selection.Folder;
 
         /// <summary>What the run's lines call its projects.</summary>
         public string Name => Solution is null ? "the projects given" : Path.GetFileName(Solution);
@@ -86,8 +86,8 @@ internal static class SolutionRun
         /// <summary>Some of its tests drive a browser with Playwright.</summary>
         public bool BrowserTests { get; set; }
 
-        /// <summary>The file name of its assembly; without a build, the usual one.</summary>
-        public string AssemblyName => System.IO.Path.GetFileName(Result?.ArtifactPath) ?? Name + ".dll";
+        /// <summary>The file name of its assembly; without a build, what the project file says.</summary>
+        public string AssemblyName => System.IO.Path.GetFileName(Result?.ArtifactPath) ?? $"{FrameworkRun.AssemblyName(Path)}.dll";
 
         public bool Mutated => Result is { ArtifactPath: not null, Errors.Count: 0 };
     }
@@ -190,7 +190,7 @@ internal static class SolutionRun
         IReadOnlyList<TestBuild> testBuilds = [];
         if (runTests)
         {
-            (IReadOnlyList<TestBuild>? planned, string? frameworkError) = await FrameworkRun.PlanAsync(usedTests, FrameworkRun.Asked(commandLine, config), options.Properties, host, steps, cancellationToken).ConfigureAwait(false);
+            (IReadOnlyList<TestBuild>? planned, string? frameworkError) = await FrameworkRun.PlanAsync(usedTests, FrameworkRun.Asked(commandLine, config), options.Properties, host, steps, cancellationToken);
             if (planned is null)
             {
                 error.WriteLine(frameworkError);
@@ -216,7 +216,7 @@ internal static class SolutionRun
             using (context.Options.Scheduler.Timings?.Measure("build tests"))
             {
                 options.RunSettings.Prepare(testBuilds, options.Properties, host, cancellationToken);
-                await BuildTestsAsync(context, usedTests, testBuilds, testApplications, testFailures, cancellationToken).ConfigureAwait(false);
+                await BuildTestsAsync(context, usedTests, testBuilds, testApplications, testFailures, cancellationToken);
             }
         }
 
@@ -234,8 +234,12 @@ internal static class SolutionRun
             new CodeCoverageRun.Settings(options, architecture, commandLine.Has("--keep-work")),
             host,
             cancellationToken);
-        // Goes on while the mutants are placed; the runners wait for whatever they need of it. Never fails.
-        _ = testApplications.Count > 0 ? options.Precompiler?.PrepareAsync([.. testApplications.Values], [.. targets.Select(t => Path.GetFileNameWithoutExtension(t.Path)).Distinct()]) : null;
+        if (options.Precompiler is { } precompiler)
+        {
+            // Goes on while the mutants are placed; the runners wait for whatever they need of it.
+            _ = host.Precompile(precompiler, [.. testApplications.Values], [.. targets.Select(t => Path.GetFileNameWithoutExtension(t.Path))]);
+        }
+
         int nextId = 1;
         foreach (Target target in targets)
         {
@@ -266,7 +270,7 @@ internal static class SolutionRun
                         Frameworks = FrameworkRun.Selection([.. target.Tests.Where(testApplications.ContainsKey).Select(t => testApplications[t])], options.Properties, FrameworkRun.Asked(commandLine, config)),
                         ArchitectureTestApplications = [.. target.Tests.Where(testApplications.ContainsKey).Select(t => testApplications[t]).Where(architecture.Applications.Contains)],
                     }, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
                 foreach (PhaseSample phase in result.Timings.Samples)
                 {
                     steps.Detail(CliApp.TimingLine(phase.Name, phase.Duration, phase.Use).Trim());
@@ -316,7 +320,7 @@ internal static class SolutionRun
         string cachePath = Path.Combine(options.OutputDirectory, "mutate-cache.json");
         if (runTests && mutated.Any(t => t.Result!.Mutants.Any(m => m.Status == MutantStatus.Pending)))
         {
-            (int code, testing) = await TestAsync(context, targets, mutated, testBuilds, testApplications, testFailures, architecture, cachePath, cancellationToken).ConfigureAwait(false);
+            (int code, testing) = await TestAsync(context, targets, mutated, testBuilds, testApplications, testFailures, architecture, cachePath, cancellationToken);
             if (code != CliApp.Success)
             {
                 return code;
@@ -335,7 +339,7 @@ internal static class SolutionRun
         // 4. One report over every project.
         MutationBuildResult[] results = [.. targets.GroupBy(t => t.Path, StringComparer.OrdinalIgnoreCase).Select(g => Final([.. g]))];
         RunTimings timings = options.Scheduler.Timings!;
-        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null ? null : await codeCoverage.ResultAsync(steps, label, cancellationToken).ConfigureAwait(false);
+        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null ? null : await codeCoverage.ResultAsync(steps, label, cancellationToken);
         MutationReport report = MutationReport.Create(CliApp.Version, context.StartedAt, host.Time.GetUtcNow(), results, options.Thresholds, testing, timings, coverage);
         // Source-generator output is not on disk: the reports read it from the builds.
         var generated = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -351,7 +355,7 @@ internal static class SolutionRun
         List<string> reportPaths;
         using (timings.Measure("reports"))
         {
-            reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, readSource, host.Variable, cancellationToken).ConfigureAwait(false);
+            reportPaths = await CliApp.WriteReportsAsync(report, options.Reporters, options.OutputDirectory, options.Thresholds, readSource, host.Variable, cancellationToken);
         }
 
         context.Run.Report = report;
@@ -364,7 +368,7 @@ internal static class SolutionRun
             context.Output.Write(TimingsReport.Format(results, testing, timings, options.Scheduler.Concurrency, host.Time.GetElapsedTime(context.Start)));
         }
 
-        await CliApp.PublishAsync(report, options.Reporters, commandLine, config, context.Directory, readSource, context.Output, error, host, cancellationToken).ConfigureAwait(false);
+        await CliApp.PublishAsync(report, options.Reporters, commandLine, config, context.Directory, readSource, context.Output, error, host, cancellationToken);
 
         if (targets.Any(t => t.Errors.Count > 0))
         {
@@ -464,7 +468,7 @@ internal static class SolutionRun
         string path = Path.Combine(context.Options.OutputDirectory, "projects", "tests.slnx");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var document = new XElement("Solution", testProjects.Select(t => new XElement("Project", new XAttribute("Path", t.Replace('\\', '/')))));
-        await File.WriteAllTextAsync(path, document.ToString(), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(path, document.ToString(), cancellationToken);
         return path;
     }
 
@@ -493,15 +497,15 @@ internal static class SolutionRun
         // single test project needs none.
         if (context.Solution is not null || testProjects.Length > 1)
         {
-            string solution = context.Solution ?? await WriteTestSolutionAsync(context, testProjects, cancellationToken).ConfigureAwait(false);
+            string solution = context.Solution ?? await WriteTestSolutionAsync(context, testProjects, cancellationToken);
             string name = context.Solution is null ? $"{testProjects.Length} test projects" : context.Name;
             (int exitCode, string buildOutput) = await steps.StepAsync(
                 $"{label}: building {name}",
                 () => context.Host.BuildSolution(solution, properties, cancellationToken, steps.Verbose ? steps.Detail : null),
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
             if (exitCode == 0)
             {
-                string?[] paths = await Task.WhenAll(builds.Select(b => context.Host.BuiltTargetPath(b.Project, b.Properties(properties), cancellationToken))).ConfigureAwait(false);
+                string?[] paths = await Task.WhenAll(builds.Select(b => context.Host.BuiltTargetPath(b.Project, b.Properties(properties), cancellationToken)));
                 for (int i = 0; i < builds.Count; i++)
                 {
                     if (paths[i] is { } path)
@@ -527,7 +531,7 @@ internal static class SolutionRun
                 applications[build] = await steps.StepAsync(
                     $"{label}: building {Path.GetFileName(build.Project)}{(build.Framework is null ? "" : $" for {build.Framework}")}",
                     () => context.Host.BuildTests(build.Project, build.Properties(properties), cancellationToken, steps.Verbose ? steps.Detail : null),
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -544,7 +548,7 @@ internal static class SolutionRun
                 failures[build] = missing;
                 context.Error.WriteLine(missing);
             }
-            else if (await context.Options.RunSettings.FindAsync(build, application, steps).ConfigureAwait(false) is { } settingsError)
+            else if (await context.Options.RunSettings.FindAsync(build, application, steps) is { } settingsError)
             {
                 applications.Remove(build);
                 failures[build] = settingsError;
@@ -647,7 +651,7 @@ internal static class SolutionRun
             HashSet<string> changed;
             try
             {
-                changed = await GitChanges.SinceAsync(context.Directory, since, cancellationToken).ConfigureAwait(false);
+                changed = await GitChanges.SinceAsync(context.Directory, since, cancellationToken);
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
@@ -674,12 +678,12 @@ internal static class SolutionRun
             }
             else if (incrementalPath is not null && File.Exists(incrementalPath))
             {
-                cache = await ResultCache.LoadAsync(incrementalPath, cancellationToken).ConfigureAwait(false);
+                cache = await ResultCache.LoadAsync(incrementalPath, cancellationToken);
                 steps.Line($"Incremental file: {context.Host.RelativeToCurrent(incrementalPath)} has {cache.Count} verdicts");
             }
             else
             {
-                cache = await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+                cache = await ResultCache.LoadAsync(cachePath, cancellationToken);
                 if (incrementalPath is not null)
                 {
                     steps.Line($"Incremental file: {context.Host.RelativeToCurrent(incrementalPath)} not found; it is written at the end");
@@ -687,7 +691,7 @@ internal static class SolutionRun
             }
         }
 
-        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, "csharp", mutated.Any(t => t.BrowserTests));
+        SchedulerOptions options = context.Options.ForRun(mutated.Any(t => t.ThreadedTests), cache, inScope, since, context.Run.Completion, browserTests: mutated.Any(t => t.BrowserTests));
 
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
         int lastShown = 0;
@@ -724,7 +728,7 @@ internal static class SolutionRun
                 testing = await steps.StepAsync(
                     $"mutate.net {CliApp.Version}: testing {pending} mutants of {mutated.Select(t => t.Path).Distinct().Count()} project(s) with {runners.Select(r => r.Test.Project).Distinct(StringComparer.OrdinalIgnoreCase).Count()} test project(s), {options.Concurrency} host(s) at once",
                     () => MutantScheduler.RunAsync(mutants, runner, options, progress, cancellationToken),
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
             catch (HostFailedException ex)
             {
@@ -745,10 +749,10 @@ internal static class SolutionRun
 
         if (cache is not null)
         {
-            await cache.SaveAsync(cachePath, mutants, cancellationToken).ConfigureAwait(false);
+            await cache.SaveAsync(cachePath, mutants, cancellationToken);
             if (incrementalPath is not null)
             {
-                await cache.SaveAsync(incrementalPath, mutants, cancellationToken).ConfigureAwait(false);
+                await cache.SaveAsync(incrementalPath, mutants, cancellationToken);
                 context.Output.WriteLine($"Incremental file: wrote {context.Host.RelativeToCurrent(incrementalPath)}: {testing.Reused} verdicts reused, {testing.Tested} tested");
             }
         }
@@ -799,7 +803,6 @@ internal static class SolutionRun
             ArtifactPath = results.Select(r => r.ArtifactPath).FirstOrDefault(p => p is not null),
             Errors = [.. targets.SelectMany(t => t.Errors.Select(e => $"{t.Framework}: {e}"))],
             Timings = Together(results),
-            LoadedFromCache = results.All(r => r.LoadedFromCache),
         };
     }
 
@@ -826,7 +829,6 @@ internal static class SolutionRun
             ArtifactPath = result.ArtifactPath,
             Errors = target.Errors,
             Timings = result.Timings,
-            LoadedFromCache = result.LoadedFromCache,
         }
         : new MutationBuildResult
         {
@@ -945,7 +947,7 @@ internal static class SolutionRun
         {
             try
             {
-                CoverageResult coverage = await inner.RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
+                CoverageResult coverage = await inner.RunCoveragePassAsync(cancellationToken);
                 string[] failing = [.. coverage.Tests.Where(t => !t.Passed).Select(t => t.DisplayName)];
                 if (failing.Length == 0)
                 {

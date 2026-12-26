@@ -64,7 +64,8 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender)
+        // An address that names nothing has no data to follow.
+        if (!_open && LoadedFor is not null)
         {
             _open = true;
             _ = PollAsync();
@@ -142,8 +143,9 @@ public abstract class PageBase : ComponentBase, IAsyncDisposable
         try
         {
             using var timer = new PeriodicTimer(s_poll);
-            while (await timer.WaitForNextTickAsync(_closed.Token))
+            while (true)
             {
+                await timer.WaitForNextTickAsync(_closed.Token);
                 if (Busy)
                 {
                     try

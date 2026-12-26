@@ -25,5 +25,6 @@
     <InternalsVisibleTo Include="mutate-dashboard" />
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
     <InternalsVisibleTo Include="Mutate.Dashboard.BrowserTests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 </Project>

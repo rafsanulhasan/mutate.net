@@ -57,7 +57,7 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
         {
             using (options.Scheduler.Timings?.Measure("code coverage"))
             {
-                CodeCoverage coverage = await host.LanguageCoverage(request, stop.Token).ConfigureAwait(false);
+                CodeCoverage coverage = await host.LanguageCoverage(request, stop.Token);
                 if (!keepWork)
                 {
                     TestSandbox.TryDeleteDirectory(folder);
@@ -74,10 +74,10 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
     /// </summary>
     public async Task<Dictionary<string, CodeCoverage>> ResultAsync(StepReporter steps, string label, CancellationToken cancellationToken)
     {
-        await Task.WhenAny(_measuring, Task.Delay(s_patience, cancellationToken)).ConfigureAwait(false);
+        await ((Task)_measuring).WaitAsync(s_patience, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         return _measuring.IsCompleted
-            ? await _measuring.ConfigureAwait(false)
-            : await steps.StepAsync($"{label}: measuring code coverage", () => _measuring, cancellationToken).ConfigureAwait(false);
+            ? await _measuring
+            : await steps.StepAsync($"{label}: measuring code coverage", () => _measuring, cancellationToken);
     }
 
     private static async Task<Dictionary<string, CodeCoverage>> MeasureAsync((string Application, IReadOnlyList<string> Projects)[] tests, string folder, Settings settings, CliHost host, CancellationToken cancellationToken)
@@ -110,8 +110,8 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
                                 LeaveOut = settings.Architecture.For(application),
                             },
                         },
-                        token).ConfigureAwait(false);
-                }).ConfigureAwait(false);
+                        token);
+                });
         }
 
         var merged = new Dictionary<string, CodeCoverage>(StringComparer.OrdinalIgnoreCase);
@@ -133,9 +133,12 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await _stop.CancelAsync().ConfigureAwait(false);
-        await ((Task)_measuring).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-        _stop.Dispose();
+        using (_stop)
+        {
+            await _stop.CancelAsync();
+            await ((Task)_measuring).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
         if (Directory.Exists(_folder) && !Directory.EnumerateFileSystemEntries(_folder).Any())
         {
             Directory.Delete(_folder);

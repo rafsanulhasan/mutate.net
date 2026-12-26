@@ -25,7 +25,7 @@ internal static class FluxorTypes
         }
 
         return model.GetDeclaredSymbol(method, cancellationToken) is { } symbol
-            && (HasFluxorAttribute(symbol, "ReducerMethodAttribute") || (symbol.Parameters.Length == 2 && IsMemberOf(symbol.ContainingType, "Reducer", "IReducer")))
+            && (HasFluxorAttribute(symbol, "ReducerMethodAttribute") || (symbol.Parameters.Length == 2 && IsA(symbol.ContainingType, "IReducer")))
             && SymbolEqualityComparer.Default.Equals(symbol.Parameters[0].Type, symbol.ReturnType)
                 ? symbol.Parameters[0]
                 : null;
@@ -35,18 +35,18 @@ internal static class FluxorTypes
     public static bool IsEffect(MethodDeclarationSyntax method, SemanticModel model, CancellationToken cancellationToken) =>
         (HasAttribute(method, "EffectMethod") || method.Identifier.ValueText == "HandleAsync")
         && model.GetDeclaredSymbol(method, cancellationToken) is { } symbol
-        && (HasFluxorAttribute(symbol, "EffectMethodAttribute") || (symbol.Parameters.Length == 2 && IsMemberOf(symbol.ContainingType, "Effect", "IEffect")));
+        && (HasFluxorAttribute(symbol, "EffectMethodAttribute") || (symbol.Parameters.Length == 2 && IsA(symbol.ContainingType, "IEffect")));
 
     /// <summary>True for a <c>MayDispatchAction</c> of a Fluxor middleware.</summary>
     public static bool IsMayDispatchAction(MethodDeclarationSyntax method, SemanticModel model, CancellationToken cancellationToken) =>
         method is { Identifier.ValueText: "MayDispatchAction", ParameterList.Parameters.Count: 1 }
-        && model.GetDeclaredSymbol(method, cancellationToken) is { } symbol && IsMemberOf(symbol.ContainingType, "Middleware", "IMiddleware");
+        && model.GetDeclaredSymbol(method, cancellationToken) is { } symbol && IsA(symbol.ContainingType, "IMiddleware");
 
     /// <summary>True for a call of <c>IDispatcher.Dispatch</c>.</summary>
     public static bool IsDispatch(InvocationExpressionSyntax invocation, SemanticModel model, CancellationToken cancellationToken) =>
         invocation is { Expression: MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Dispatch" }, ArgumentList.Arguments.Count: 1 }
         && model.GetSymbolInfo(invocation, cancellationToken).Symbol is IMethodSymbol { ReturnsVoid: true } method
-        && IsFluxor(method.ContainingType, "IDispatcher", "Dispatcher");
+        && (IsFluxor(method.ContainingType, "IDispatcher") || IsA(method.ContainingType, "IDispatcher"));
 
     /// <summary>The method whose own code holds <paramref name="node"/>; null for the code of a lambda or a local function.</summary>
     public static MethodDeclarationSyntax? Owner(SyntaxNode node) =>
@@ -54,25 +54,20 @@ internal static class FluxorTypes
 
     private static bool HasAttribute(MethodDeclarationSyntax method, string name) => method.AttributeLists.SelectMany(l => l.Attributes).Any(a =>
     {
-        string written = (a.Name is QualifiedNameSyntax qualified ? qualified.Right : a.Name).ToString();
-        return written == name || written == name + "Attribute" || written.EndsWith("::" + name, StringComparison.Ordinal);
+        string written = (a.Name switch
+        {
+            QualifiedNameSyntax qualified => qualified.Right,
+            AliasQualifiedNameSyntax alias => alias.Name,
+            _ => a.Name,
+        }).ToString();
+        return written == name || written == name + "Attribute";
     });
 
     private static bool HasFluxorAttribute(IMethodSymbol method, string name) => method.GetAttributes().Any(a => IsFluxor(a.AttributeClass, name));
 
-    private static bool IsMemberOf(INamedTypeSymbol type, string baseClass, string implemented)
-    {
-        for (INamedTypeSymbol? current = type.BaseType; current is not null; current = current.BaseType)
-        {
-            if (IsFluxor(current, baseClass))
-            {
-                return true;
-            }
-        }
+    /// <summary>Whether the type implements an interface of Fluxor, as each of its base classes does.</summary>
+    private static bool IsA(INamedTypeSymbol type, string implemented) => type.AllInterfaces.Any(i => IsFluxor(i, implemented));
 
-        return type.AllInterfaces.Any(i => IsFluxor(i, implemented));
-    }
-
-    private static bool IsFluxor(INamedTypeSymbol? type, params ReadOnlySpan<string> names) =>
-        type is not null && names.Contains(type.Name) && type.ContainingNamespace is { Name: Namespace, ContainingNamespace.IsGlobalNamespace: true };
+    private static bool IsFluxor(INamedTypeSymbol? type, string name) =>
+        type?.Name == name && type.ContainingNamespace is { Name: Namespace, ContainingNamespace.IsGlobalNamespace: true };
 }

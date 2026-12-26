@@ -49,8 +49,8 @@ public static partial class TestLibraryMutators
         {
             string[] texts = 
             [
-                .. ProjectFiles(project).Select(ReadText).OfType<string>(),
-                .. Sources(project).Select(ReadText).OfType<string>().Select(t => StringsAndComments().Replace(t, " ")),
+                .. ProjectFiles(project).Select(ReadableFile.Text).OfType<string>(),
+                .. Sources(project).Select(ReadableFile.Text).OfType<string>().Select(t => StringsAndComments().Replace(t, " ")),
             ];
             foreach ((string library, string name, (string Pattern, Regex? Marker)[] groups) in s_libraries)
             {
@@ -148,18 +148,5 @@ public static partial class TestLibraryMutators
                 !s_skippedDirectories.Contains(entry.FileName.ToString(), StringComparer.OrdinalIgnoreCase),
         };
         return [.. sources];
-    }
-
-    /// <summary>The text of a file; null when it cannot be read.</summary>
-    private static string? ReadText(string file)
-    {
-        try
-        {
-            return File.ReadAllText(file);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
     }
 }

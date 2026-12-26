@@ -29,6 +29,8 @@ internal static partial class X64Mutators
 
     private static readonly HashSet<string> s_moves = ["mov", "movss", "movsd", "movaps", "movapd", "movups", "movupd", "movdqa", "movdqu", "movd", "movq", "movlps", "movhps", "movlpd", "movhpd", "movbe"];
 
+    private const string None = "";
+
     /// <summary>The changes of an instruction.</summary>
     public static IEnumerable<Change> Find(IReadOnlyList<Statement> code, int at)
     {
@@ -46,12 +48,10 @@ internal static partial class X64Mutators
             {
                 yield return change;
             }
-
-            yield break;
         }
 
         (string name, string size) = Split(mnemonic, s.Intel);
-        string destination = operands.Count == 0 ? "" : s.Intel ? operands[0] : operands[^1];
+        string destination = operands.Count == 0 ? None : s.Intel ? operands[0] : operands[^1];
         string family = Family(destination);
         switch (name)
         {
@@ -95,13 +95,11 @@ internal static partial class X64Mutators
         if (SignExtension(s) is { } extension)
         {
             yield return extension;
-            yield break;
         }
 
         if (s_swaps.TryGetValue(name, out (string To, string Id) swap) && operands.Count > 0 && family is not "sp" && !Clears(name, operands))
         {
             yield return new Change(swap.Id, With(s, swap.To + size));
-            yield break;
         }
 
         if (name is "xor" or "sub" && operands.Count == 2 && Clears(name, operands) && Number(code, at, family) && IsWide(destination))
@@ -161,9 +159,9 @@ internal static partial class X64Mutators
                 return (kind, code, "");
             }
 
-            if (kind == "cmov" && code.Length > 1 && code[^1] is 'w' or 'l' or 'q' && s_conditions.ContainsKey(code[..^1]))
+            if (kind == "cmov" && code is [.. var condition, 'w' or 'l' or 'q'] && s_conditions.ContainsKey(condition))
             {
-                return (kind, code[..^1], code[^1..]);
+                return (kind, condition, code[^1..]);
             }
         }
 
@@ -172,8 +170,8 @@ internal static partial class X64Mutators
 
     /// <summary>A mnemonic without the size that AT&amp;T syntax can put after it (addq).</summary>
     private static (string Name, string Size) Split(string mnemonic, bool intel) =>
-        !intel && !s_swaps.ContainsKey(mnemonic) && !s_moves.Contains(mnemonic) && !s_flags.Contains(mnemonic) && mnemonic.Length > 2 && mnemonic[^1] is 'b' or 'w' or 'l' or 'q'
-            && mnemonic[..^1] is var name && (s_swaps.ContainsKey(name) || s_flags.Contains(name) || name is "mov" or "movabs" or "lea" or "not" or "div" or "idiv" or "call")
+        !intel && !s_swaps.ContainsKey(mnemonic) && !s_moves.Contains(mnemonic) && !s_flags.Contains(mnemonic) && mnemonic is [.. var name, 'b' or 'w' or 'l' or 'q']
+            && (s_swaps.ContainsKey(name) || s_flags.Contains(name) || name is "mov" or "movabs" or "lea" or "not" or "div" or "idiv" or "call")
             ? (name, mnemonic[^1..])
             : (mnemonic, "");
 
@@ -215,7 +213,7 @@ internal static partial class X64Mutators
 
     private static bool WritesPart(Statement s, string family)
     {
-        string destination = s.Operands.Count == 0 ? "" : s.Intel ? s.Operands[0] : s.Operands[^1];
+        string destination = s.Operands.Count == 0 ? None : s.Intel ? s.Operands[0] : s.Operands[^1];
         return Family(destination) == family && !IsWide(destination);
     }
 
@@ -320,14 +318,14 @@ internal static partial class X64Mutators
         return at + 1 < code.Count && code[at + 1].Labels.Any(l => name == l || name == l + "f");
     }
 
-    private static bool IsMemory(string operand) => operand.Contains('[') || operand.Contains('(') || operand.Length > 0 && operand[0] is not ('%' or '$') && Family(operand).Length == 0 && !VectorRegister().IsMatch(operand);
+    private static bool IsMemory(string operand) => operand.Contains('(') || operand is [not ('%' or '$'), ..] && Family(operand).Length == 0 && !VectorRegister().IsMatch(operand);
 
     private static bool OnStack(string operand) => StackRegister().IsMatch(operand);
 
     private static bool IsWide(string register)
     {
         string name = register.TrimStart('%').ToLowerInvariant();
-        return name.Length > 1 && (name[0] == 'e' || name[0] == 'r' && name[^1] is not ('b' or 'w'));
+        return name is ['e', ..] or ['r', .., not ('b' or 'w')];
     }
 
     /// <summary>The register without its size: ax for rax, eax, ax, al and ah; empty for anything else.</summary>

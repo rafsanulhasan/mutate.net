@@ -193,11 +193,11 @@ public sealed class PhpRunTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(project, "composer.json"), "{}", TestContext.Current.CancellationToken);
         var engine = new PhpEngine(new TreeEngine(core.FilePath), php.FilePath);
 
-        InvalidOperationException error = await Assert.ThrowsAsync<InvalidOperationException>(() => MeasureAsync(engine, project));
+        InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(() => MeasureAsync(engine, Path.Combine(project, PhpLanguageModule.ProjectFileName)));
 
-        Assert.Equal("PHPUnit gave no coverage (exit code 255): Fatal error", error.Message);
+        error.Message.ShouldBe("PHPUnit gave no coverage (exit code 255): Fatal error");
         // The list of tests comes first.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => MeasureAsync(engine, project, "Name=a"));
-        Assert.Equal(["measure", "coverage"], php.Calls.Where(c => c.Arguments.Contains("measure") || c.Arguments.Contains("coverage")).Select(c => c.Arguments.First(a => a is "measure" or "coverage")));
+        await Should.ThrowAsync<InvalidOperationException>(() => MeasureAsync(engine, project, "Name=a"));
+        php.Calls.Where(c => c.Arguments.Contains("measure") || c.Arguments.Contains("coverage")).Select(c => c.Arguments.First(a => a is "measure" or "coverage")).ShouldBe(["measure", "coverage"]);
     }
 }

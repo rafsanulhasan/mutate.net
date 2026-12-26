@@ -32,9 +32,10 @@ public static partial class CppCodeCoverage
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentNullException.ThrowIfNull(filter);
+        await OffContext.Leave();
         string root = Path.GetFullPath(CppLanguageModule.IsProject(project) ? Path.GetDirectoryName(Path.GetFullPath(project))! : project);
         output = Path.GetFullPath(output);
-        HashSet<string> files = [.. await module.Engine.Core.FilesAsync(module.CodeLanguage, root, [], filter, cancellationToken).ConfigureAwait(false)];
+        HashSet<string> files = [.. await module.Engine.Core.FilesAsync(module.CodeLanguage, root, [], filter, cancellationToken)];
         if (files.Count == 0)
         {
             return CodeCoverage.NotMeasured(Assembly);
@@ -49,21 +50,21 @@ public static partial class CppCodeCoverage
         }
 
         TreeBuild.Copy(root, sandbox, output, CppLanguageModule.BuildFolders(root));
-        await TreeResources.WriteAsync(typeof(CppCodeCoverage).Assembly, [Include], work, cancellationToken).ConfigureAwait(false);
-        await module.ConfigureAsync(sandbox, build, Path.Combine(work, Include), Fetched(Path.Combine(output, "cpp", "build", "_deps")), cancellationToken).ConfigureAwait(false);
-        string[] compiler = await File.ReadAllLinesAsync(Path.Combine(build, "mutate-net-compiler.txt"), cancellationToken).ConfigureAwait(false);
+        await TreeResources.WriteAsync(typeof(CppCodeCoverage).Assembly, [Include], work, cancellationToken);
+        await module.ConfigureAsync(sandbox, build, Path.Combine(work, Include), Fetched(Path.Combine(output, "cpp", "build", "_deps")), cancellationToken);
+        string[] compiler = await File.ReadAllLinesAsync(Path.Combine(build, "mutate-net-compiler.txt"), cancellationToken);
         bool gcc = compiler[0] == "GNU";
         if (!gcc && (!compiler[0].Contains("Clang", StringComparison.Ordinal) || Path.GetFileNameWithoutExtension(compiler[1]).EndsWith("clang-cl", StringComparison.OrdinalIgnoreCase)))
         {
             return CodeCoverage.NotMeasured(compiler[0] == "MSVC" ? NoCounters : $"Coverage is measured with GCC and Clang, and this project is built with {Path.GetFileName(compiler[1])}.");
         }
 
-        if (await ReaderAsync(gcc, compiler[1], work, cancellationToken).ConfigureAwait(false) is not { } reader)
+        if (await ReaderAsync(gcc, compiler[1], work, cancellationToken) is not { } reader)
         {
             return CodeCoverage.NotMeasured($"The {(gcc ? "gcov" : "llvm-cov")} that belongs to {compiler[1]} was not found.");
         }
 
-        CompileOutcome compiled = await module.CompileAsync(sandbox, build, Platform.HalfTheCores(Environment.ProcessorCount), cancellationToken).ConfigureAwait(false);
+        CompileOutcome compiled = await module.CompileAsync(sandbox, build, Platform.HalfTheCores(Environment.ProcessorCount), cancellationToken);
         if (!compiled.Succeeded)
         {
             throw new InvalidOperationException($"the build with coverage counters failed: {TreeBuild.Tail(compiled.Output)}");
@@ -84,14 +85,14 @@ public static partial class CppCodeCoverage
         Directory.CreateDirectory(counts);
         await using (var runner = new CppTestRunner(new CppTestRunnerOptions
         {
-            Setup = new CppTestSetup(await module.ListTestsAsync(build, cancellationToken).ConfigureAwait(false), 0, ""),
+            Setup = new CppTestSetup(await module.ListTestsAsync(build, cancellationToken)),
             CoverageDirectory = work,
             TestFilter = testFilter,
             Concurrency = Platform.HalfTheCores(Environment.ProcessorCount),
             Environment = new Dictionary<string, string?> { ["LLVM_PROFILE_FILE"] = Path.Combine(counts, "%p-%m.profraw") },
         }))
         {
-            await runner.RunOnceAsync(cancellationToken).ConfigureAwait(false);
+            await runner.RunOnceAsync(cancellationToken);
         }
 
         var coverage = new CodeCoverage();
@@ -100,7 +101,7 @@ public static partial class CppCodeCoverage
             // A command line has a limit.
             string[] notes = [.. Directory.EnumerateFiles(build, "*.gcno", SearchOption.AllDirectories)];
             ProcessResult[] read = await Task.WhenAll(notes.Chunk(Math.Clamp(notes.Length / Environment.ProcessorCount + 1, 1, 50)).Select(chunk =>
-                ProcessRunner.RunAsync(reader, ["-b", "-c", "-t", .. chunk], build, new Dictionary<string, string?> { ["LC_ALL"] = "C" }, null, cancellationToken))).ConfigureAwait(false);
+                ProcessRunner.RunAsync(reader, ["-b", "-c", "-t", .. chunk], build, new Dictionary<string, string?> { ["LC_ALL"] = "C" }, null, cancellationToken)));
             foreach (ProcessResult result in read)
             {
                 if (result.ExitCode != 0)
@@ -121,12 +122,14 @@ public static partial class CppCodeCoverage
         }
 
         LlvmCoverage.Read(
-            await LlvmCoverage.ExportAsync(Path.GetDirectoryName(reader)!, counted, Directory.EnumerateFiles(build, "*.o*", SearchOption.AllDirectories).Where(HasCounters), branches: true, work, cancellationToken).ConfigureAwait(false),
+            await LlvmCoverage.ExportAsync(Path.GetDirectoryName(reader)!, counted, Directory.EnumerateFiles(build, Everything, SearchOption.AllDirectories).Where(HasCounters), branches: true, work, cancellationToken),
             path => Path.GetRelativePath(sandbox, path).Replace('\\', '/') is { } file && files.Contains(file) ? file : null,
             (_, _) => false,
             coverage);
         return coverage;
     }
+
+    private const string Everything = "*";
 
     // Libraries that the project fetches have none.
     private static bool HasCounters(string path) => Path.GetExtension(path) is ".o" or ".obj" && File.ReadAllBytes(path).AsSpan().IndexOf("__llvm_cov"u8) >= 0;
@@ -141,13 +144,13 @@ public static partial class CppCodeCoverage
     {
         if (!gcc)
         {
-            return await AskAsync("-print-prog-name=llvm-cov").ConfigureAwait(false) is { } cov && Path.IsPathRooted(cov) && File.Exists(cov) ? cov : null;
+            return await AskAsync("-print-prog-name=llvm-cov") is { } cov && Path.IsPathRooted(cov) && File.Exists(cov) ? cov : null;
         }
 
         // gcov reads only the files of its own version: g++-13 has gcov-13 next to it.
-        string major = (await AskAsync("-dumpversion").ConfigureAwait(false) ?? "").Split('.')[0];
+        string? major = (await AskAsync("-dumpversion"))?.Split('.')[0];
         Match name = GccName().Match(Path.GetFileNameWithoutExtension(compiler) is { } plain && OperatingSystem.IsWindows() ? plain : Path.GetFileName(compiler));
-        string prefix = name.Success ? name.Groups["prefix"].Value : "";
+        string prefix = name.Groups["prefix"].Value;
         string folder = Path.GetDirectoryName(compiler)!;
         return new[] { $"{prefix}gcov-{major}", $"{prefix}gcov", $"gcov-{major}", "gcov" }
             .Select(n => Path.Combine(folder, Platform.Executable(n, OperatingSystem.IsWindows())))
@@ -155,7 +158,7 @@ public static partial class CppCodeCoverage
 
         async Task<string?> AskAsync(string question)
         {
-            ProcessResult result = await ProcessRunner.RunAsync(compiler, [question], work, null, null, cancellationToken).ConfigureAwait(false);
+            ProcessResult result = await ProcessRunner.RunAsync(compiler, [question], work, null, null, cancellationToken);
             return result.ExitCode == 0 ? result.Output.Trim() : null;
         }
     }
@@ -179,7 +182,6 @@ public static partial class CppCodeCoverage
         {
             if (Function().Match(line) is { Success: true } function)
             {
-                Close();
                 if (!function.Groups["name"].Value.StartsWith("_GLOBAL_", StringComparison.Ordinal) && !function.Groups["name"].Value.Contains("__static_initialization_and_destruction", StringComparison.Ordinal))
                 {
                     functions.Add(function.Groups["count"].Value != "0");
@@ -200,21 +202,18 @@ public static partial class CppCodeCoverage
                         string path = Path.GetRelativePath(sandbox, Path.GetFullPath(code.Groups["text"].Value["Source:".Length..], build)).Replace('\\', '/');
                         file = files.Contains(path) ? path : null;
                     }
-
-                    functions.Clear();
-                    continue;
                 }
-
-                string count = code.Groups["count"].Value;
-                // Before the brace that ends a block, exceptions destroy its variables; nobody wrote that.
-                bool cleanup = count == "=====" && code.Groups["text"].Value.Trim() == "}";
-                if (file is not null && count != "-" && !cleanup)
+                else if (file is not null)
                 {
-                    coverage.AddLine(file, number, char.IsAsciiDigit(count[0]) && count.TrimEnd('*') != "0");
-                }
+                    string count = code.Groups["count"].Value;
+                    // Before the brace that ends a block, exceptions destroy its variables; nobody wrote that.
+                    bool cleanup = count == "=====" && code.Groups["text"].Value.Trim() == "}";
+                    if (count != "-" && !cleanup)
+                    {
+                        // gcov writes ##### for a line that never ran.
+                        coverage.AddLine(file, number, char.IsAsciiDigit(count[0]));
+                    }
 
-                if (file is not null)
-                {
                     foreach (bool ran in functions)
                     {
                         coverage.AddMethod(file, number.ToString(CultureInfo.InvariantCulture), ran);

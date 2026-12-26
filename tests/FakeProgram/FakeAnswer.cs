@@ -24,6 +24,9 @@ public sealed class FakeAnswer
     /// <summary>How long it waits before it ends.</summary>
     public int DelayMilliseconds { get; set; }
 
+    /// <summary>A file to write <see cref="FileText"/> to; its folder is made if needed.</summary>
+    public string? FilePath { get; set; }
+
     /// <summary>The environment variable that names a file to write <see cref="FileText"/> to.</summary>
     public string? FileVariable { get; set; }
 
@@ -67,6 +70,12 @@ public sealed class FakeReply
     /// <summary>What it writes to standard error.</summary>
     public string Error { get; set; } = "";
 
+    /// <summary>Closes standard output for good before it waits, so that its reader sees the end while it still runs.</summary>
+    public bool ClosesOutput { get; set; }
+
+    /// <summary>Closes standard error for good before it waits.</summary>
+    public bool ClosesError { get; set; }
+
     /// <summary>How long it waits before it answers.</summary>
     public int DelayMilliseconds { get; set; }
 
@@ -77,6 +86,9 @@ public sealed class FakeReply
 /// <summary>One start of a fake program.</summary>
 public sealed class FakeCall
 {
+    /// <summary>The name it was started by, to tell the tools of <see cref="FakeCommand.Tools"/> apart.</summary>
+    public string Program { get; set; } = "";
+
     public string[] Arguments { get; set; } = [];
 
     public string Directory { get; set; } = "";

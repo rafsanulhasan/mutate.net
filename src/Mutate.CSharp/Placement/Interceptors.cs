@@ -30,23 +30,15 @@ internal sealed class Interceptors
             return null;
         }
 
-        var trees = new List<(SyntaxTree, SyntaxTree)>();
-        var locations = new HashSet<string>(StringComparer.Ordinal);
-        foreach (SyntaxTree tree in compilation.SyntaxTrees)
-        {
-            int before = locations.Count;
-            locations.UnionWith(Attributes(tree, cancellationToken).Select(a => a.Location));
-            if (locations.Count > before)
-            {
-                trees.Add((tree, tree));
-            }
-        }
-
-        if (trees.Count == 0)
+        ILookup<SyntaxTree, string> attributes = compilation.SyntaxTrees
+            .SelectMany(tree => Attributes(tree, cancellationToken).Select(a => (tree, a.Location)))
+            .ToLookup(a => a.tree, a => a.Location);
+        if (attributes.Count == 0)
         {
             return null;
         }
 
+        HashSet<string> locations = [.. attributes.SelectMany(a => a)];
         CSharpCompilation original = compilation;
         foreach (SyntaxTree tree in original.SyntaxTrees)
         {
@@ -61,35 +53,28 @@ internal sealed class Interceptors
                 }
             }
 
-            if (calls.Count > 0)
-            {
-                // The name carries the mark: a mutant that calls another method is not intercepted.
-                SyntaxNode marked = root.ReplaceTokens(calls.Keys, (token, _) => token.WithAdditionalAnnotations(new SyntaxAnnotation(CallAnnotationKind, calls[token])));
-                compilation = compilation.ReplaceSyntaxTree(tree, tree.WithRootAndOptions(marked, tree.Options));
-            }
+            // The name carries the mark: a mutant that calls another method is not intercepted.
+            SyntaxNode marked = root.ReplaceTokens(calls.Keys, (token, _) => token.WithAdditionalAnnotations(new SyntaxAnnotation(CallAnnotationKind, calls[token])));
+            compilation = compilation.ReplaceSyntaxTree(tree, tree.WithRootAndOptions(marked, tree.Options));
         }
 
-        return new Interceptors(trees);
+        return new Interceptors([.. attributes.Select(a => (a.Key, a.Key))]);
     }
 
     /// <summary>Points the interceptors at where the calls are in <paramref name="compilation"/>, whose trees hold the mutants.</summary>
     public CSharpCompilation Apply(CSharpCompilation compilation, CancellationToken cancellationToken)
     {
-        ILookup<string, string> moved = compilation.SyntaxTrees
+        ILookup<string?, string> moved = compilation.SyntaxTrees
             .SelectMany(tree => Calls(compilation, tree, cancellationToken))
-            .ToLookup(c => c.Original, c => c.Location.Data, StringComparer.Ordinal);
+            .ToLookup(c => (string?)c.Original, c => c.Location.Data);
         for (int i = 0; i < _trees.Count; i++)
         {
             (SyntaxTree original, SyntaxTree current) = _trees[i];
-            Dictionary<AttributeSyntax, string> attributes = Attributes(original, cancellationToken).ToDictionary(a => a.Attribute, a => a.Location);
             SyntaxNode root = original.GetRoot(cancellationToken);
             root = root.ReplaceNodes(
-                attributes.Keys.Select(a => (AttributeListSyntax)a.Parent!).Distinct(),
-                (list, _) => list.WithAttributes(SyntaxFactory.SeparatedList(list.Attributes.SelectMany(attribute =>
-                    attributes.TryGetValue(attribute, out string? location) ? moved[location].Select(l => At(attribute, l)) : [attribute]))));
-
-            // A call that every mutant of its place gave up leaves no location, and a list may not be empty.
-            root = root.RemoveNodes(root.DescendantNodes().OfType<AttributeListSyntax>().Where(l => l.Attributes.Count == 0), SyntaxRemoveOptions.KeepNoTrivia)!;
+                root.DescendantNodes().OfType<AttributeListSyntax>(),
+                (list, _) => list.WithAttributes(SyntaxFactory.SeparatedList(
+                    list.Attributes.SelectMany(attribute => moved[LocationOf(attribute)].Select(l => At(attribute, l)).DefaultIfEmpty(attribute)))));
             SyntaxTree next = original.WithRootAndOptions(root, original.Options);
             compilation = compilation.ReplaceSyntaxTree(current, next);
             _trees[i] = (original, next);
@@ -102,46 +87,31 @@ internal sealed class Interceptors
     /// The call that the interceptor with an error was meant for: a mutant changed its arguments, so the interceptor does
     /// not fit it. Null when the error is about something else.
     /// </summary>
-    public (SyntaxTree Tree, InvocationExpressionSyntax Call)? CallOf(Diagnostic diagnostic, CSharpCompilation compilation, CancellationToken cancellationToken)
+    public static (SyntaxTree Tree, InvocationExpressionSyntax Call)? CallOf(Diagnostic diagnostic, CSharpCompilation compilation, CancellationToken cancellationToken)
     {
-        if (diagnostic.Location.SourceTree is not { } tree || !_trees.Any(t => t.Current == tree))
+        if (diagnostic.Location.SourceTree is not { } tree)
         {
             return null;
         }
 
-        foreach ((AttributeSyntax attribute, string location) in Attributes(tree, cancellationToken))
-        {
-            if (attribute.Span.Contains(diagnostic.Location.SourceSpan))
-            {
-                foreach (SyntaxTree source in compilation.SyntaxTrees)
-                {
-                    InvocationExpressionSyntax? call = Calls(compilation, source, cancellationToken).FirstOrDefault(c => c.Location.Data == location).Call;
-                    if (call is not null)
-                    {
-                        return (source, call);
-                    }
-                }
-            }
-        }
-
-        return null;
+        string? location = Attributes(tree, cancellationToken).SingleOrDefault(a => a.Attribute.Span.Contains(diagnostic.Location.SourceSpan)).Location;
+        return compilation.SyntaxTrees
+            .SelectMany(source => Calls(compilation, source, cancellationToken).Where(c => c.Location.Data == location).Select(c => ((SyntaxTree, InvocationExpressionSyntax)?)(source, c.Call)))
+            .SingleOrDefault();
     }
 
     private static IEnumerable<(string Original, InterceptableLocation Location, InvocationExpressionSyntax Call)> Calls(CSharpCompilation compilation, SyntaxTree tree, CancellationToken cancellationToken)
     {
-        SyntaxNode root = tree.GetRoot(cancellationToken);
-        if (!root.ContainsAnnotations)
-        {
-            yield break;
-        }
-
         SemanticModel model = compilation.GetSemanticModel(tree);
-        foreach (SyntaxToken name in root.GetAnnotatedTokens(CallAnnotationKind))
+        foreach (SyntaxToken name in tree.GetRoot(cancellationToken).GetAnnotatedTokens(CallAnnotationKind))
         {
-            if (name.Parent!.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { } call && NameOf(call) == name
-                && model.GetInterceptableLocation(call, cancellationToken) is { } location)
+            foreach (SyntaxAnnotation mark in name.GetAnnotations(CallAnnotationKind))
             {
-                yield return (name.GetAnnotations(CallAnnotationKind).First().Data!, location, call);
+                if (name.Parent!.FirstAncestorOrSelf<InvocationExpressionSyntax>() is { } call && NameOf(call) == name
+                    && model.GetInterceptableLocation(call, cancellationToken) is { } location)
+                {
+                    yield return (mark.Data!, location, call);
+                }
             }
         }
     }
@@ -150,33 +120,26 @@ internal sealed class Interceptors
     {
         MemberAccessExpressionSyntax access => access.Name.Identifier,
         MemberBindingExpressionSyntax binding => binding.Name.Identifier,
-        SimpleNameSyntax name => name.Identifier,
-        _ => null,
+        _ => (call.Expression as SimpleNameSyntax)?.Identifier,
     };
 
-    private static IEnumerable<(AttributeSyntax Attribute, string Location)> Attributes(SyntaxTree tree, CancellationToken cancellationToken)
-    {
-        if (!tree.GetText(cancellationToken).ToString().Contains(AttributeName, StringComparison.Ordinal))
-        {
-            yield break;
-        }
+    private static IEnumerable<(AttributeSyntax Attribute, string Location)> Attributes(SyntaxTree tree, CancellationToken cancellationToken) =>
+        tree.GetRoot(cancellationToken).DescendantNodes().OfType<AttributeSyntax>()
+            .Select(a => (Attribute: a, Location: LocationOf(a)!))
+            .Where(a => a.Location is not null);
 
-        foreach (AttributeSyntax attribute in tree.GetRoot(cancellationToken).DescendantNodes().OfType<AttributeSyntax>())
-        {
-            if (LastName(attribute.Name) is AttributeName or AttributeName + "Attribute"
-                && attribute.ArgumentList is { Arguments: [_, { Expression: LiteralExpressionSyntax { Token.Value: string location } }] })
-            {
-                yield return (attribute, location);
-            }
-        }
-    }
+    /// <summary>The location that an <c>[InterceptsLocation]</c> holds; null for any other attribute.</summary>
+    private static string? LocationOf(AttributeSyntax attribute) =>
+        LastName(attribute.Name) is AttributeName or AttributeName + "Attribute"
+            && attribute.ArgumentList is { Arguments: [_, { Expression: LiteralExpressionSyntax { Token.Value: string location } }] }
+            ? location
+            : null;
 
     private static string LastName(NameSyntax name) => name switch
     {
         QualifiedNameSyntax qualified => qualified.Right.Identifier.ValueText,
         AliasQualifiedNameSyntax alias => alias.Name.Identifier.ValueText,
-        SimpleNameSyntax simple => simple.Identifier.ValueText,
-        _ => "",
+        _ => ((SimpleNameSyntax)name).Identifier.ValueText,
     };
 
     private static AttributeSyntax At(AttributeSyntax attribute, string location) =>

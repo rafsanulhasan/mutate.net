@@ -1,3 +1,5 @@
+using MutateNet.CSharp.Mutators.Strong;
+
 namespace MutateNet.CSharp.Tests;
 
 /// <summary>What the opt-in mutators of the strong and all profiles make of every form they handle, and of the forms they leave alone.</summary>
@@ -314,9 +316,13 @@ public sealed class StrongMutantListTests
             public TItem Generic() => item;
             public (int A, string B) Tuple() => (_n, s);
             public object Anonymous() => new { A = 1 };
+            public object AnonymousArray() => new[] { new { A = 1 } };
+            public object AnonymousTuple() => (new { A = 1 }, 2);
+            public object AnonymousList() => System.Linq.Enumerable.ToList(new[] { new { A = 1 } });
             public object Boxed(object o) => o;
             public dynamic Dynamic() => dyn;
             public unsafe int* Pointer(int* p) => p;
+            public unsafe int*[] Pointers(int*[] p) => p;
             public ref int ByRef() => ref _n;
             public ref readonly int ByRefReadonly() => ref _n;
             public int Literal() => 5;
@@ -377,6 +383,7 @@ public sealed class StrongMutantListTests
         return.default: next => default(global::C<TItem>? )
         return.default: item => default(TItem? )
         return.default: (_n, s) => default((int _n, string s))
+        return.default: p => default(int*)
         return.empty-collection: new List<int> { } => new global::System.Collections.Generic.List<int>()
         return.empty-collection: new List<int>() { 1 } => new global::System.Collections.Generic.List<int>()
         return.empty-collection: new(list) => new global::System.Collections.Generic.List<int>()
@@ -543,4 +550,8 @@ public sealed class StrongMutantListTests
         eq.eq-to-gt: n == 1 => n > 1
         eq.eq-to-ge: n == 1 => n >= 1
         """);
+
+    [Fact]
+    public void Only_numbers_have_a_next_literal() =>
+        ((ConstantMutator.MakeLiteral(1, null)?.ToString(), ConstantMutator.MakeLiteral("1", 2), ConstantMutator.MakeLiteral(int.MaxValue, null))).ShouldBe(("2", null, null));
 }

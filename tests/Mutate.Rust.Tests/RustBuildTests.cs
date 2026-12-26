@@ -329,4 +329,24 @@ public sealed class RustBuildTests : IDisposable
     [InlineData("my-path = 1", "")]
     public void Finds_the_folder_of_a_dependency(string line, string folder) =>
         Assert.Equal(folder, RustLanguageModule.DependencyFolder().Match(line).Groups["path"].Value);
+
+    [Fact]
+    public async Task A_build_does_not_come_back_to_the_callers_context()
+    {
+        _core.Answer(new FakeAnswer { Output = Json() });
+
+        (await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_dependency_next_to_the_workspace_is_found_from_the_copy()
+    {
+        File.WriteAllText(Manifest, "[package]\n[dependencies]\nnear = { path = \"../near\" }\nfar = { path = \"../../../far\" }\n");
+        _core.Answer(new FakeAnswer { Output = Json() });
+
+        await BuildAsync(Create());
+
+        string far = Path.Combine(_root, "far").Replace('\\', '/');
+        File.ReadAllText(Path.Combine(Package, "Cargo.toml")).ShouldBe($"[package]\n[dependencies]\nnear = {{ path = \"../near\" }}\nfar = {{ path = \"{far}\" }}\n");
+    }
 }

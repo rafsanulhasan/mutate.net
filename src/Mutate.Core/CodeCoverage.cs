@@ -12,9 +12,12 @@ public sealed record CoverageFigure(int Covered, int Total)
     /// <summary>The covered share in percent, rounded to two decimals; null when there is nothing to cover.</summary>
     public double? Percent => Total == 0 ? null : Math.Round(100.0 * Covered / Total, 2);
 
-    /// <summary>Both together; a figure that was not measured (null) adds nothing.</summary>
-    public static CoverageFigure? Add(CoverageFigure? first, CoverageFigure? second) =>
-        first is null ? second : second is null ? first : new CoverageFigure(first.Covered + second.Covered, first.Total + second.Total);
+    /// <summary>The sum of the figures that were measured; null when none was.</summary>
+    public static CoverageFigure? Sum(IEnumerable<CoverageFigure?> figures)
+    {
+        CoverageFigure[] measured = [.. figures.OfType<CoverageFigure>()];
+        return measured.Length == 0 ? null : new CoverageFigure(measured.Sum(f => f.Covered), measured.Sum(f => f.Total));
+    }
 }
 
 /// <summary>
@@ -59,9 +62,9 @@ public sealed record ReportCoverage
         string[] notes = [.. all.Where(p => p.Coverage.Note is not null).Select(p => all.Length == 1 ? p.Coverage.Note! : $"{p.Name}: {p.Coverage.Note}")];
         return new ReportCoverage
         {
-            Lines = all.Aggregate((CoverageFigure?)null, (sum, p) => CoverageFigure.Add(sum, p.Coverage.Lines)),
-            Branches = all.Aggregate((CoverageFigure?)null, (sum, p) => CoverageFigure.Add(sum, p.Coverage.Branches)),
-            Methods = all.Aggregate((CoverageFigure?)null, (sum, p) => CoverageFigure.Add(sum, p.Coverage.Methods)),
+            Lines = CoverageFigure.Sum(all.Select(p => p.Coverage.Lines)),
+            Branches = CoverageFigure.Sum(all.Select(p => p.Coverage.Branches)),
+            Methods = CoverageFigure.Sum(all.Select(p => p.Coverage.Methods)),
             Note = notes.Length > 0 ? string.Join(" ", notes) : null,
         };
     }
@@ -234,9 +237,9 @@ public sealed class CodeCoverage
         ReportFileCoverage[] files = [.. _files.Select(f => ToReport(f.Key, f.Value))];
         return new ReportCoverage
         {
-            Lines = files.Aggregate((CoverageFigure?)null, (sum, f) => CoverageFigure.Add(sum, f.Lines)),
-            Branches = files.Aggregate((CoverageFigure?)null, (sum, f) => CoverageFigure.Add(sum, f.Branches)),
-            Methods = files.Aggregate((CoverageFigure?)null, (sum, f) => CoverageFigure.Add(sum, f.Methods)),
+            Lines = CoverageFigure.Sum(files.Select(f => f.Lines)),
+            Branches = CoverageFigure.Sum(files.Select(f => f.Branches)),
+            Methods = CoverageFigure.Sum(files.Select(f => f.Methods)),
             Note = note,
             Files = files,
         };

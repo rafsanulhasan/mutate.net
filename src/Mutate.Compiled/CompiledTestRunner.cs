@@ -58,6 +58,7 @@ public sealed class CompiledTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         Start();
         var running = new List<Task<(TestCoverage Coverage, string Output)>>();
         for (int m = 0; m < _options.Modules.Count; m++)
@@ -66,12 +67,12 @@ public sealed class CompiledTestRunner : ITestRunner
             string file = _options.Modules[m];
             string name = CompiledFiles.DisplayName(file);
             // Any change to the module may change what a test does, so it makes every kept verdict of its tests stale.
-            string fingerprint = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(file, cancellationToken).ConfigureAwait(false)));
+            string fingerprint = Convert.ToHexStringLower(SHA256.HashData(await File.ReadAllBytesAsync(file, cancellationToken)));
             JsonElement list = await AskAsync(json =>
             {
                 json.WriteString("op", "list");
                 json.WriteNumber("module", module);
-            }, Path.GetFileName(file), cancellationToken).ConfigureAwait(false);
+            }, Path.GetFileName(file), cancellationToken);
             foreach (string test in list.GetProperty("tests").EnumerateArray().Select(t => t.GetString()!))
             {
                 string id = string.Create(CultureInfo.InvariantCulture, $"{module}:{test}");
@@ -80,7 +81,7 @@ public sealed class CompiledTestRunner : ITestRunner
             }
         }
 
-        (TestCoverage Coverage, string Output)[] results = await Task.WhenAll(running).ConfigureAwait(false);
+        (TestCoverage Coverage, string Output)[] results = await Task.WhenAll(running);
         (TestCoverage Coverage, string Output)[] failed = [.. results.Where(r => !r.Coverage.Passed)];
         if (failed.Length > 0)
         {
@@ -99,7 +100,7 @@ public sealed class CompiledTestRunner : ITestRunner
 
     private async Task<(TestCoverage Coverage, string Output)> CoverAsync(string id, string displayName, string fingerprint, CancellationToken cancellationToken)
     {
-        JsonElement answer = await RunAsync(id, json => json.WriteBoolean("coverage", true), _options.CoverageTimeout, cancellationToken).ConfigureAwait(false);
+        JsonElement answer = await RunAsync(id, json => json.WriteBoolean("coverage", true), _options.CoverageTimeout, cancellationToken);
         string outcome = answer.GetProperty("outcome").GetString()!;
         (int Id, long Count)[] hits = [.. answer.GetProperty("hits").EnumerateArray().Select(h => (h[0].GetInt32(), h[1].GetInt64()))];
         var coverage = new TestCoverage(
@@ -125,6 +126,7 @@ public sealed class CompiledTestRunner : ITestRunner
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
         TimeSpan total = TimeSpan.Zero;
         bool hitLimitReached = false;
         var endless = new List<string>();
@@ -134,7 +136,7 @@ public sealed class CompiledTestRunner : ITestRunner
         foreach (string id in testIds)
         {
             TimeSpan turn = _durations[id] * 2 + s_shortTurn;
-            switch (await OutcomeAsync(id, turn).ConfigureAwait(false))
+            switch (await OutcomeAsync(id, turn))
             {
                 case "failed":
                     return new MutantRunResult(MutantStatus.Killed, id, total);
@@ -154,7 +156,7 @@ public sealed class CompiledTestRunner : ITestRunner
 
         foreach (string id in endless)
         {
-            switch (await OutcomeAsync(id, timeout).ConfigureAwait(false))
+            switch (await OutcomeAsync(id, timeout))
             {
                 case "failed":
                     return new MutantRunResult(MutantStatus.Killed, id, total);
@@ -179,7 +181,7 @@ public sealed class CompiledTestRunner : ITestRunner
             {
                 json.WriteNumber("mutant", mutantId);
                 json.WriteNumber("hitLimit", hitLimit);
-            }, limit < left ? limit : left, cancellationToken).ConfigureAwait(false);
+            }, TimeSpan.FromTicks(Math.Min(limit.Ticks, left.Ticks)), cancellationToken);
             total += Elapsed(answer);
             return answer.GetProperty("outcome").GetString()!;
         }
@@ -232,7 +234,7 @@ public sealed class CompiledTestRunner : ITestRunner
 
     private async Task ReadAsync(Process process)
     {
-        while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
+        while (await process.StandardOutput.ReadLineAsync() is { } line)
         {
             using JsonDocument answer = JsonDocument.Parse(line);
             if (_waiting.TryRemove(answer.RootElement.GetProperty("id").GetInt32(), out TaskCompletionSource<JsonElement>? waiting))
@@ -241,14 +243,11 @@ public sealed class CompiledTestRunner : ITestRunner
             }
         }
 
-        await process.WaitForExitAsync().ConfigureAwait(false);
+        await process.WaitForExitAsync();
         _ended = true;
-        foreach (int id in _waiting.Keys)
+        foreach (TaskCompletionSource<JsonElement> waiting in _waiting.Values)
         {
-            if (_waiting.TryRemove(id, out TaskCompletionSource<JsonElement>? waiting))
-            {
-                waiting.SetException(Ended());
-            }
+            waiting.TrySetException(Ended()); // AskAsync may have done so by now
         }
     }
 
@@ -275,11 +274,10 @@ public sealed class CompiledTestRunner : ITestRunner
 
         var waiting = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
         _waiting[id] = waiting;
-        await _writing.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _writing.WaitAsync(cancellationToken);
         try
         {
-            await _process!.StandardInput.WriteLineAsync(Encoding.UTF8.GetString(request.ToArray())).ConfigureAwait(false);
-            await _process.StandardInput.FlushAsync(CancellationToken.None).ConfigureAwait(false);
+            await _process!.StandardInput.WriteLineAsync(Encoding.UTF8.GetString(request.ToArray()));
         }
         catch (IOException)
         {
@@ -290,12 +288,12 @@ public sealed class CompiledTestRunner : ITestRunner
             _writing.Release();
         }
 
-        if (_ended && _waiting.TryRemove(id, out _))
+        if (_ended)
         {
-            throw Ended();
+            waiting.TrySetException(Ended()); // the reader may have ended before it could see this request
         }
 
-        JsonElement answer = await waiting.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        JsonElement answer = await waiting.Task.WaitAsync(cancellationToken);
         return answer.TryGetProperty("error", out JsonElement error)
             ? throw new CompiledRunFailedException($"{subject}: {error.GetString()}")
             : answer;
@@ -306,21 +304,12 @@ public sealed class CompiledTestRunner : ITestRunner
     {
         if (_process is { } process)
         {
-            _process = null;
-            try
+            using (process)
             {
-                process.Kill(); // it holds nothing worth an orderly end, and a test may still run
+                ProcessRunner.Stop(process); // it holds nothing worth an orderly end, and a test may still run
+                await _reading.ConfigureAwait(false);
             }
-            catch (InvalidOperationException)
-            {
-                // It has ended already.
-            }
-
-            await _reading.ConfigureAwait(false);
-            process.Dispose();
         }
-
-        _writing.Dispose();
     }
 }
 

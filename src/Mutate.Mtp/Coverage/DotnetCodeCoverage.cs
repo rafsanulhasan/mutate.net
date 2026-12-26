@@ -26,6 +26,7 @@ public static class DotnetCodeCoverage
     public static async Task<IReadOnlyDictionary<string, CodeCoverage>> MeasureAsync(DotnetCoverageRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await OffContext.Leave();
         MtpTestRunnerOptions tests = request.Tests;
         var result = request.Projects.ToDictionary(p => p.ProjectPath, _ => new CodeCoverage(), StringComparer.OrdinalIgnoreCase);
         if (WasmTestApplication.Is(tests.TestApplicationPath))
@@ -61,9 +62,9 @@ public static class DotnetCodeCoverage
 
             int[]? counts;
             var runner = new MtpTestRunner(tests.ForCoverage(assemblies, instrumenter.Count, Path.Combine(tests.WorkingDirectory, "run")));
-            await using (runner.ConfigureAwait(false))
+            await using (runner)
             {
-                counts = await runner.CountAsync(cancellationToken).ConfigureAwait(false);
+                counts = await runner.CountAsync(cancellationToken);
             }
 
             // Without a test, nothing is covered: that is a figure too.

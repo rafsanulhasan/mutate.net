@@ -140,4 +140,19 @@ public sealed class CommandLineTests
         await CliApp.RunAsync(["help"], "mutate", output, TextWriter.Null, TestContext.Current.CancellationToken);
         return output.ToString();
     }
+
+    [Fact]
+    public void A_copy_differs_in_one_option_only()
+    {
+        CommandLine line = CommandLine.Parse(["init", "here", "--mutate", "a", "--format", "json"]);
+
+        CommandLine other = line.With("--mutate", "b", "c");
+
+        Assert.Multiple(
+            () => (other.Command, other.Value("--format")).ShouldBe((line.Command, "json")),
+            () => other.Positionals.ShouldBe(line.Positionals),
+            () => other.Values("--mutate").ShouldBe(["b", "c"]),
+            () => line.Values("--mutate").ShouldBe(["a"]),
+            () => line.With("--mutate").Values("--mutate").ShouldBeEmpty());
+    }
 }

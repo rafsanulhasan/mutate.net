@@ -1,3 +1,4 @@
+using MutateNet.Core;
 namespace MutateNet.Dashboard;
 
 /// <summary>The <c>mutate-dashboard</c> command line.</summary>
@@ -25,29 +26,25 @@ internal sealed class DashboardProgram(TextWriter output, TextWriter error, bool
             // 'mutate-dashboard --health-check' asks a running dashboard on this machine for /health: the container
             // health check, since the ASP.NET Core image has no curl.
             case ["--health-check"]:
-                return await IsHealthyAsync(HealthAddress(ports), TimeSpan.FromSeconds(5)).ConfigureAwait(false) ? 0 : 1;
+                return await IsHealthyAsync(HealthAddress(ports), TimeSpan.FromSeconds(5)) ? 0 : 1;
 
             // 'mutate-dashboard service install' and friends: run it in the background, started with the machine.
             case ["service", .. var serviceArgs]:
-                bool user = serviceArgs.Contains(ServiceCommand.UserOption);
-                return ServiceCommand.Run([.. serviceArgs.Where(a => a != ServiceCommand.UserOption)],
-                    user ? ServiceCommand.UserManagerOf(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserFolders.Current)
-                        : ServiceCommand.ManagerOf(OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()),
-                    user || Environment.IsPrivilegedProcess, ServiceCommand.ProgramPath(Environment.ProcessPath), output, error);
+                (IServiceManager? manager, bool mayChange) = ServiceCommand.For(serviceArgs.Contains(ServiceCommand.UserOption), Environment.IsPrivilegedProcess, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserFolders.Current);
+                return ServiceCommand.Run([.. serviceArgs.Where(a => a != ServiceCommand.UserOption)], manager, mayChange, ServiceCommand.ProgramPath(Environment.ProcessPath), output, error);
         }
 
         using TextWriter? log = OpenLog(args);
         if (log is not null)
         {
             // The console's logger writes there too.
-            Console.SetOut(log);
-            Console.SetError(log);
+            Array.ForEach<Action<TextWriter>>([Console.SetOut, Console.SetError], set => set(log));
         }
 
         try
         {
-            WebApplication app = await DashboardApp.BuildAsync(DashboardApp.CreateBuilder(args)).ConfigureAwait(false);
-            await app.RunAsync().ConfigureAwait(false);
+            WebApplication app = await DashboardApp.BuildAsync(DashboardApp.CreateBuilder(args));
+            await app.RunAsync();
             return 0;
         }
         catch (Exception ex)
@@ -84,7 +81,7 @@ internal sealed class DashboardProgram(TextWriter output, TextWriter error, bool
         using var client = new HttpClient { Timeout = limit };
         try
         {
-            using HttpResponseMessage response = await client.GetAsync(address).ConfigureAwait(false);
+            using HttpResponseMessage response = await client.GetAsync(address);
             return response.IsSuccessStatusCode;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)

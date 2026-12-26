@@ -203,6 +203,7 @@ public sealed class MtpHostTests : IDisposable
         await host.DisposeAsync();
 
         Assert.True(process.WaitForExit(30_000));
+        File.Exists(Path.Combine(_root, "ended")).ShouldBeTrue("It is asked to end, not killed.");
         Assert.Throws<ObjectDisposedException>(() => host.Page.ActiveMutant);
     }
 
@@ -280,7 +281,72 @@ public sealed class MtpHostTests : IDisposable
         File.Copy(Application, Path.Combine(_root, "testhost.dll"), overwrite: true);
         await File.WriteAllTextAsync(Path.Combine(_root, "speaks-vstest"), "", Token);
         await File.WriteAllTextAsync(Path.Combine(_root, "Fake.TestAdapter.dll"), "", Token);
-        await using TestHost vsTest = await platforms.StartVsTestAsync(Application, NewPage(), new(), null, Token);
+        await using TestHost vsTest = await new CallersContext().CheckAsync(() => platforms.StartVsTestAsync(Application, NewPage(), new(), null, Token));
         Assert.IsType<VsTestHost>(vsTest);
+    }
+
+    [Fact]
+    public async Task A_host_does_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        MtpHost host = await context.CheckAsync(() => MtpHost.StartAsync(Application, NewPage(), null, Token));
+
+        (await context.CheckAsync(() => host.DiscoverAsync(Token))).Count.ShouldBe(10);
+        (await context.CheckAsync(() => host.RunAsync(["a-fails", "waits-for-cancel"], stopAtFirstFailure: true, s_long, Token))).StoppedEarly.ShouldBeTrue();
+        await context.CheckAsync(() => host.DisposeAsync().AsTask());
+    }
+
+    [Fact]
+    public async Task Killing_a_host_does_not_come_back_to_the_callers_context()
+    {
+        MtpHost host = await StartAsync();
+
+        await new CallersContext().CheckAsync(host.KillAsync);
+    }
+
+    [Fact]
+    public async Task Discoveries_that_wait_for_each_other_do_not_come_back_to_the_callers_context()
+    {
+        await using MtpHost host = await StartAsync();
+
+        IReadOnlyList<DiscoveredTest>[] tests = await new CallersContext().CheckAsync(() => Task.WhenAll(host.DiscoverAsync(Token), host.DiscoverAsync(Token)));
+
+        Assert.All(tests, t => t.Count.ShouldBe(10));
+    }
+
+    [Fact]
+    public async Task The_platforms_do_not_come_back_to_the_callers_context()
+    {
+        await using TestHost host = await new CallersContext().CheckAsync(() => new TestPlatforms().StartMtpAsync(Application, NewPage(), null, Token));
+
+        host.TestApplication.ShouldBe(Application);
+    }
+
+    [Fact]
+    public async Task Each_request_names_the_classes_to_look_in()
+    {
+        ControlPage page = NewPage();
+        string file = XunitClassSelection.FileFor(page.Path);
+        await using MtpHost host = await MtpHost.StartAsync(Application, page, null, Token);
+        await host.RunAsync(["b-passes"], stopAtFirstFailure: false, s_long, Token);
+        File.Exists(file).ShouldBeFalse();
+
+        var classes = new XunitClassSelection();
+        classes.Learn([new DiscoveredTest("b-passes", "b") { ClassName = "Shop.B" }, new DiscoveredTest("c-passes", "c") { ClassName = "Shop.C" }]);
+        host.Classes = classes;
+        await host.RunAsync(["c-passes", "b-passes"], stopAtFirstFailure: false, s_long, Token);
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("Shop.B\nShop.C");
+
+        // The same again is not written again.
+        await File.WriteAllTextAsync(file, "as it was", Token);
+        await host.RunAsync(["b-passes", "c-passes"], stopAtFirstFailure: false, s_long, Token);
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("as it was");
+
+        await host.RunAsync(["b-passes", "skipped"], stopAtFirstFailure: false, s_long, Token);
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("");
+        await host.RunAsync(["b-passes"], stopAtFirstFailure: false, s_long, Token);
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("Shop.B");
+        await host.DiscoverAsync(Token);
+        (await File.ReadAllTextAsync(file, Token)).ShouldBe("");
     }
 }

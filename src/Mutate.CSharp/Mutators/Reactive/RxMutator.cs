@@ -85,19 +85,13 @@ internal sealed class RxMutator : IMutator
             {
                 Add(Source(shared.Expression), ReactiveOperators.RemoveShare);
             }
-
-            return;
         }
 
         if (name == "SelectMany")
         {
-            if (isExtension && arguments.Count == 1)
-            {
-                InvocationExpressionSyntax select = InvocationExpression(access.WithName(IdentifierName("Select")), invocation.ArgumentList);
-                Add(InvocationExpression(MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, select.WithoutTrailingTrivia(), IdentifierName("Switch"))), ReactiveOperators.Flatten);
-            }
-
-            return;
+            // Where Select has no such overload, the type check leaves it out.
+            InvocationExpressionSyntax select = InvocationExpression(access.WithName(IdentifierName("Select")), invocation.ArgumentList);
+            Add(InvocationExpression(MemberAccessExpression(SyntaxKind.SimpleMemberAccessExpression, select.WithoutTrailingTrivia(), IdentifierName("Switch"))), ReactiveOperators.Flatten);
         }
 
         foreach ((string to, MutatorDescriptor descriptor) in s_swapsByName[name])
@@ -147,5 +141,8 @@ internal sealed class RxMutator : IMutator
         || method.ContainingType.ToDisplayString() == "System.ObservableExtensions";
 
     private static bool IsObserver(INamedTypeSymbol type) =>
-        type.AllInterfaces.Prepend(type).Any(i => i is { Name: "IObserver", Arity: 1, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } });
+        IsObserverInterface(type) || type.AllInterfaces.Any(IsObserverInterface);
+
+    private static bool IsObserverInterface(INamedTypeSymbol type) =>
+        type is { Name: "IObserver", Arity: 1, ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } };
 }

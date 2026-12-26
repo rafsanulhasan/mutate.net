@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using MutateNet.Core;
 
 namespace MutateNet.Dashboard.Tests;
@@ -66,6 +67,85 @@ public sealed class LiveTests
 
         runs.Update(Update([Result(1, "Survived"), Result(2), .. Enumerable.Range(3, 500).Select(i => Result(i))]), "a");
         Assert.Equal([1, .. Enumerable.Range(3, 500)], runs.Get("1")!.Results.Select(r => r.Id));
+    }
+
+    [Fact]
+    public void A_run_keeps_its_latest_results_and_not_all_of_them()
+    {
+        var runs = new LiveRuns(TimeProvider.System);
+        runs.Start(Start(), "a");
+
+        runs.Update(Update([.. Enumerable.Range(1, 20_002).Select(i => Result(i, "Survived"))]), "a");
+
+        IReadOnlyList<LiveResult> kept = runs.Get("1")!.Results;
+        (kept.Count, kept[0].Id, kept[^1].Id).ShouldBe((20_000, 3, 20_002));
+    }
+
+    [Fact]
+    public void Runs_that_ended_an_hour_ago_or_are_too_many_are_forgotten()
+    {
+        var clock = new Still();
+        var runs = new LiveRuns(clock);
+        for (int i = 0; i < 51; i++)
+        {
+            clock.Now = s_now.AddSeconds(i);
+            runs.Start(Start($"{i}", minute: i), "a").ShouldBeTrue();
+            runs.End(new LiveRunEnd($"{i}", 0), "a");
+        }
+
+        // The first is one too many.
+        runs.List().Select(r => r.Run.Id).ShouldBe(Enumerable.Range(1, 50).Reverse().Select(i => $"{i}"));
+        clock.Now = s_now.AddSeconds(49) + TimeSpan.FromHours(1);
+        runs.List().Select(r => r.Run.Id).ShouldBe(["50", "49"]);
+        runs.Start(Start("new"), "a");
+        clock.Now = s_now.AddDays(1);
+        runs.List().Select(r => r.Run.Id).ShouldBe(["new"]);
+    }
+
+    [Fact]
+    public async Task There_is_an_end_to_the_runs_at_once()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+        LiveRuns runs = dashboard.App.Services.GetRequiredService<LiveRuns>();
+        for (int i = 0; i < 49; i++)
+        {
+            runs.Start(Start($"{i}"), "a");
+        }
+
+        await using HubConnection run = Connect(dashboard, TestDashboard.GlobalKey);
+        await run.StartAsync(Token);
+        await run.InvokeAsync(LiveRun.Start, Start("last"), Token);
+
+        HubException refused = await Should.ThrowAsync<HubException>(() => run.InvokeAsync(LiveRun.Start, Start("more"), Token));
+        refused.Message.ShouldEndWith("too many runs at once.", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task News_for_a_page_that_has_closed_does_not_stop_the_rest()
+    {
+        var runs = new LiveRuns(TimeProvider.System);
+        var news = System.Threading.Channels.Channel.CreateUnbounded<LiveRunNews>();
+        int calls = 0;
+        await using IAsyncDisposable watch = await new ServerLiveFeed(runs).WatchAsync("1", n =>
+        {
+            ObjectDisposedException.ThrowIf(++calls == 1, this);
+            news.Writer.TryWrite(n);
+            return Task.CompletedTask;
+        }, () => Task.CompletedTask);
+
+        runs.Start(Start(), "a");
+        runs.Start(Start("2"), "a");
+        runs.Update(Update(Result(1)), "a");
+
+        // The second run is not the one it watches.
+        (await news.Reader.ReadAsync(Token)).Results.ShouldBe([Result(1)]);
+    }
+
+    private sealed class Still : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = s_now;
+
+        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     [Fact]

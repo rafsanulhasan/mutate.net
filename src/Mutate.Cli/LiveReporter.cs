@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading.Channels;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -62,7 +63,7 @@ internal sealed class SignalRLiveConnection : ILiveConnection
     {
         try
         {
-            await _hub.StartAsync(cancellationToken).ConfigureAwait(false);
+            await _hub.StartAsync(cancellationToken);
         }
         catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
         {
@@ -74,18 +75,25 @@ internal sealed class SignalRLiveConnection : ILiveConnection
     {
         try
         {
-            await _hub.InvokeAsync(method, message, cancellationToken).ConfigureAwait(false);
+            await _hub.InvokeAsync(method, message, cancellationToken);
         }
         catch (HubException ex)
         {
             // "An unexpected error occurred invoking 'X' on the server. HubException: the reason"
-            string text = ex.Message;
-            int at = text.IndexOf("HubException: ", StringComparison.Ordinal);
-            throw new LiveRefusedException(at < 0 ? text : text[(at + "HubException: ".Length)..]);
+            throw new LiveRefusedException(ex.Message.Split("HubException: ", 2)[^1]);
         }
     }
 
     public ValueTask DisposeAsync() => _hub.DisposeAsync();
+}
+
+/// <summary>How long a <see cref="LiveReporter"/> waits.</summary>
+/// <param name="Interval">The least time between two updates.</param>
+/// <param name="Retry">Before it tries again after a failure.</param>
+/// <param name="LastWords">For the dashboard at the end of the run.</param>
+internal readonly record struct LiveTimes(TimeSpan Interval, TimeSpan Retry, TimeSpan LastWords)
+{
+    public static LiveTimes Default { get; } = new(TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
 }
 
 /// <summary>
@@ -95,16 +103,15 @@ internal sealed class SignalRLiveConnection : ILiveConnection
 internal sealed class LiveReporter : IAsyncDisposable
 {
     private const int MaxText = 300;
-    private static readonly TimeSpan s_retry = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan s_lastWords = TimeSpan.FromSeconds(5);
     private readonly Lock _lock = new();
     private readonly LiveRunStart _start;
     private readonly ILiveConnection _connection;
     private readonly Action<string> _warn;
-    private readonly TimeSpan _interval;
-    private readonly CancellationTokenSource _stop = new();
+    private readonly LiveTimes _times;
+    private readonly CancellationTokenSource _ending = new();
     private readonly Queue<LiveResult> _results = new();
-    private readonly SemaphoreSlim _news = new(1, 1);
+    // Holds one thing at most: that there is something new.
+    private readonly Channel<ValueTuple> _news = Channel.CreateBounded<ValueTuple>(1);
     private readonly Task _loop;
     private IReadOnlyList<Mutant> _mutants = [];
     private IReadOnlyList<Mutant> _earlier = [];
@@ -120,13 +127,13 @@ internal sealed class LiveReporter : IAsyncDisposable
     /// <param name="start">The run.</param>
     /// <param name="connection">The dashboard; the reporter disposes it.</param>
     /// <param name="warn">Told once when results do not get through.</param>
-    /// <param name="interval">The least time between two updates.</param>
-    public LiveReporter(LiveRunStart start, ILiveConnection connection, Action<string> warn, TimeSpan interval)
+    /// <param name="times">How long it waits.</param>
+    public LiveReporter(LiveRunStart start, ILiveConnection connection, Action<string> warn, LiveTimes times)
     {
         _start = start;
         _connection = connection;
         _warn = warn;
-        _interval = interval;
+        _times = times;
         _loop = Task.Run(LoopAsync);
     }
 
@@ -192,128 +199,95 @@ internal sealed class LiveReporter : IAsyncDisposable
         }
 
         Wake();
-        _stop.CancelAfter(s_lastWords);
-        await _loop.ConfigureAwait(false);
-        await _connection.DisposeAsync().ConfigureAwait(false);
-        _stop.Dispose();
-        _news.Dispose();
+        await _ending.CancelAsync();
+        await _loop;
+        await _connection.DisposeAsync();
     }
 
     /// <summary>Ends a run that failed before it could say so.</summary>
     public async ValueTask DisposeAsync()
     {
-        if (_exitCode is null)
+        using (_ending)
         {
-            await EndAsync(CliApp.Failure).ConfigureAwait(false);
-        }
-    }
-
-    private void Wake()
-    {
-        lock (_news)
-        {
-            if (_news.CurrentCount == 0)
+            if (_exitCode is null)
             {
-                _news.Release();
+                await EndAsync(CliApp.Failure);
             }
         }
     }
+
+    private void Wake() => _news.Writer.TryWrite(default);
 
     private async Task LoopAsync()
     {
+        using var stop = new CancellationTokenSource();
+        using CancellationTokenRegistration end = _ending.Token.Register(() => stop.CancelAfter(_times.LastWords));
         bool warned = false, started = false;
-        LiveRunUpdate? unsent = null;
-        try
+        News? unsent = null;
+        while (true)
         {
-            while (true)
+            bool lastTry = _ending.IsCancellationRequested;
+            try
             {
-                await _news.WaitAsync(_stop.Token).ConfigureAwait(false);
-                try
+                if (!_connection.IsConnected)
                 {
-                    if (!_connection.IsConnected)
-                    {
-                        started = false;
-                        await _connection.ConnectAsync(_stop.Token).ConfigureAwait(false);
-                    }
-
-                    if (!started)
-                    {
-                        await _connection.SendAsync(LiveRun.Start, _start, _stop.Token).ConfigureAwait(false);
-                        started = true;
-                    }
-
-                    bool more;
-                    do
-                    {
-                        unsent ??= Next();
-                        await _connection.SendAsync(LiveRun.Update, unsent, _stop.Token).ConfigureAwait(false);
-                        unsent = null;
-                        lock (_lock)
-                        {
-                            more = _results.Count > 0;
-                        }
-                    }
-                    while (more);
-
-                    int? exitCode;
-                    lock (_lock)
-                    {
-                        exitCode = _exitCode;
-                    }
-
-                    if (exitCode is { } code)
-                    {
-                        // Something may have come in between the last update and the end: the counts are then the final ones.
-                        await _connection.SendAsync(LiveRun.Update, Next(), _stop.Token).ConfigureAwait(false);
-                        await _connection.SendAsync(LiveRun.End, new LiveRunEnd(_start.Id, code), _stop.Token).ConfigureAwait(false);
-                        return;
-                    }
-
-                    await PauseAsync(_interval).ConfigureAwait(false);
+                    started = false;
+                    await _connection.ConnectAsync(stop.Token);
                 }
-                catch (LiveRefusedException ex)
+
+                if (!started)
                 {
-                    _warn($"the dashboard does not show this run live: {ex.Message}");
+                    await _connection.SendAsync(LiveRun.Start, _start, stop.Token);
+                    started = true;
+                }
+
+                News news = unsent ??= Next();
+                await _connection.SendAsync(LiveRun.Update, news.Update, stop.Token);
+                unsent = null;
+                if (news.HasMore)
+                {
+                    continue;
+                }
+
+                if (news.ExitCode is { } code)
+                {
+                    await _connection.SendAsync(LiveRun.End, new LiveRunEnd(_start.Id, code), stop.Token);
                     return;
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException || !_stop.IsCancellationRequested)
-                {
-                    if (!warned)
-                    {
-                        warned = true;
-                        _warn($"the dashboard does not get live results, trying again every {s_retry.TotalSeconds:0} seconds: {ex.Message}");
-                    }
 
-                    await PauseAsync(s_retry).ConfigureAwait(false);
-                    Wake();
-                }
+                await PauseAsync(_times.Interval);
+                await _news.Reader.ReadAsync(stop.Token);
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Out of time at the end of the run.
+            catch (LiveRefusedException ex)
+            {
+                _warn($"the dashboard does not show this run live: {ex.Message}");
+                return;
+            }
+            catch (Exception ex)
+            {
+                if (lastTry || stop.IsCancellationRequested)
+                {
+                    return; // the run is over, and does not wait for a dashboard that is away
+                }
+
+                if (!warned)
+                {
+                    warned = true;
+                    _warn($"the dashboard does not get live results, trying again every {_times.Retry.TotalSeconds:0} seconds: {ex.Message}");
+                }
+
+                await PauseAsync(_times.Retry);
+            }
         }
     }
 
-    // The end of the run cuts a pause short.
-    private async Task PauseAsync(TimeSpan time)
-    {
-        long until = Environment.TickCount64 + (long)time.TotalMilliseconds;
-        while (Environment.TickCount64 < until)
-        {
-            lock (_lock)
-            {
-                if (_exitCode is not null)
-                {
-                    return;
-                }
-            }
+    /// <summary>Waits; the end of the run cuts it short.</summary>
+    private async Task PauseAsync(TimeSpan time) => await Task.Delay(time, _ending.Token).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
 
-            await Task.Delay(TimeSpan.FromMilliseconds(Math.Clamp(until - Environment.TickCount64, 1, 50)), _stop.Token).ConfigureAwait(false);
-        }
-    }
+    /// <summary>What an update says, whether there are more results than fit in it, and the exit code when it is the last word.</summary>
+    private sealed record News(LiveRunUpdate Update, bool HasMore, int? ExitCode);
 
-    private LiveRunUpdate Next()
+    private News Next()
     {
         lock (_lock)
         {
@@ -323,9 +297,12 @@ internal sealed class LiveReporter : IAsyncDisposable
                 results.Add(result);
             }
 
-            return new LiveRunUpdate(_start.Id, Shorten(_phase), _done, _toTest, LiveCounts.From(MutationScore.From(_mutants)), results);
+            return new News(
+                new LiveRunUpdate(_start.Id, Shorten(_phase), _done, _toTest, LiveCounts.From(MutationScore.From(_mutants)), results),
+                _results.Count > 0,
+                _exitCode);
         }
     }
 
-    private static string Shorten(string text) => text.Length > MaxText ? text[..MaxText] + "…" : text;
+    private static string Shorten(string text) => text.Length > MaxText ? $"{text[..MaxText]}…" : text;
 }

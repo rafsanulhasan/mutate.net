@@ -29,13 +29,14 @@ public sealed class CSharpLanguageModule : ILanguageModule
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
-        MutationBuildResult result = await BuildOnceAsync(request, cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        MutationBuildResult result = await BuildOnceAsync(request, cancellationToken);
         if (result.Errors.Count > 0 && result.LoadedFromCache)
         {
             // The cache may be missing something a full load would see (a generator that started producing
             // code, say): drop it and load through MSBuild once more before reporting a failure.
             ProjectLoader.InvalidateCache(request.ProjectPath);
-            result = await BuildOnceAsync(request, cancellationToken).ConfigureAwait(false);
+            result = await BuildOnceAsync(request, cancellationToken);
         }
 
         return result;
@@ -46,7 +47,7 @@ public sealed class CSharpLanguageModule : ILanguageModule
         var timings = new PhaseTimings();
         long loadStart = System.Diagnostics.Stopwatch.GetTimestamp();
         ResourceUse loadBefore = ResourceUse.Now();
-        LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, UseInputsCache, Session, request.Frameworks, cancellationToken).ConfigureAwait(false);
+        LoadedProject project = await ProjectLoader.LoadAsync(request.ProjectPath, MSBuildProperties, UseInputsCache, Session, request.Frameworks, cancellationToken);
         timings.Add(project.FromCache ? "load (cache)" : "load (msbuild)", System.Diagnostics.Stopwatch.GetElapsedTime(loadStart), ResourceUse.Now() - loadBefore);
 
         CSharpMutationResult mutation = MutationEngine.Mutate(
@@ -68,8 +69,8 @@ public sealed class CSharpLanguageModule : ILanguageModule
         {
             Directory.CreateDirectory(request.OutputDirectory);
             string assemblyPath = Path.Combine(request.OutputDirectory, project.AssemblyName + ".dll");
-            await using FileStream pe = File.Create(assemblyPath);
-            await using FileStream pdb = File.Create(Path.ChangeExtension(assemblyPath, ".pdb"));
+            using FileStream pe = File.Create(assemblyPath);
+            using FileStream pdb = File.Create(Path.ChangeExtension(assemblyPath, ".pdb"));
             CSharpEmitOutcome outcome = MutationEngine.EmitWith(EmbeddedResources.Read(project.OutputPath), mutation, pe, pdb, cancellationToken);
             if (outcome.Success)
             {

@@ -51,6 +51,19 @@ public sealed class RealRunTests : IDisposable
     }
 
     [Fact]
+    public async Task The_bytecode_of_a_Java_project()
+    {
+        SkipWithout(() => JavaEngine.Locate());
+        Copy("java-bytecode");
+
+        (int exit, string output, string error) = await RunAsync("pom.xml", "--bytecode", "generated", "--no-test");
+
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, "")),
+            () => output.ShouldMatch(@"\nBytecode mutation \(generated\): [1-9]\d* mutants in 3 files\n"));
+    }
+
+    [Fact]
     public async Task A_Go_module()
     {
         SkipWithout(() => GoEngine.Locate());

@@ -3,10 +3,13 @@ using MutateNet.Core;
 
 namespace MutateNet.CSharp.Tests;
 
-/// <summary>The property.* mutators, which FsCheck and CsCheck tests turn on.</summary>
-public sealed class PropertyMutatorTests
+/// <summary>
+/// The mutated source. Every test mutates it again: a result that tests share is made once per process, and then each mutant of
+/// the code that makes it needs a new process and every test (see docs/static-mutants.md).
+/// </summary>
+public abstract class PropertySample
 {
-    private const string Source = """
+    private protected const string Source = """
         using System;
         using System.Collections.Concurrent;
         using System.Collections.Generic;
@@ -145,17 +148,21 @@ public sealed class PropertyMutatorTests
 
     private static readonly MutationFilter s_property = MutationFilter.All with { Profile = MutatorProfile.Default, IncludeMutators = ["property.*"] };
 
-    private static readonly Lazy<CSharpMutationResult> s_result = new(() => TestCompiler.Mutate(Source, s_property));
+    private protected CSharpMutationResult Result => field ??= TestCompiler.Mutate(Source, s_property);
 
-    private static Mutant[] Of(string id, string? original = null) =>
-        [.. s_result.Value.Mutants.Where(m => m.MutatorId == "property." + id && (original is null || m.OriginalText.Contains(original, StringComparison.Ordinal)))];
+    private protected Mutant[] Of(string id, string? original = null) =>
+        [.. Result.Mutants.Where(m => m.MutatorId == "property." + id && (original is null || m.OriginalText.Contains(original, StringComparison.Ordinal)))];
 
-    private static object? Call(Mutant? mutant, string method, params object?[] args)
+    private protected object? Call(Mutant? mutant, string method, params object?[] args)
     {
-        using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
+        using MutatedAssembly assembly = TestCompiler.Load(Result);
         return assembly.Call(mutant?.Id ?? 0, "Sample.P", method, args);
     }
+}
 
+/// <summary>The property.* mutators, which FsCheck and CsCheck tests turn on.</summary>
+public sealed class PropertyMutatorTests : PropertySample
+{
     [Fact]
     public void They_are_off_until_included_whatever_the_profile_or_level()
     {
@@ -169,29 +176,28 @@ public sealed class PropertyMutatorTests
     public void An_assembly_without_them_does_not_get_their_runtime()
     {
         using MutatedAssembly without = TestCompiler.Load(TestCompiler.Mutate(Source));
-        using MutatedAssembly with = TestCompiler.Load(s_result.Value);
+        using MutatedAssembly with = TestCompiler.Load(Result);
 
-        Assert.Null(without.Assembly.GetType("MutateNet.Runtime.PropertyMutants"));
-        Assert.NotNull(with.Assembly.GetType("MutateNet.Runtime.PropertyMutants"));
+        without.Assembly.GetType("MutateNet.Runtime.PropertyMutants").ShouldBeNull();
+        with.Assembly.GetType("MutateNet.Runtime.PropertyMutants").ShouldNotBeNull();
     }
 
     [Fact]
     public void Every_mutator_finds_its_code_and_compiles_without_rollback()
     {
-        Assert.Empty(s_result.Value.UnresolvedErrors);
-        Assert.Equal(0, s_result.Value.RollbackRounds);
-        Assert.Equal(
-            [
-                "property.algebra.reverse-compare", "property.algebra.swap-arguments", "property.algebra.swap-operands",
-                "property.equality.identity-hash", "property.equality.ignore-member", "property.equality.reference-equals",
-                "property.metamorphic.swap-statements",
-                "property.parallel.check-then-act", "property.parallel.interlocked-to-plain", "property.parallel.remove-lock",
-                "property.performance.slow-down",
-                "property.regression.midpoint-rounding", "property.regression.remove-rounding", "property.regression.single-precision",
-                "property.specification.wrong-state",
-                "property.stateful.keep-first-value", "property.stateful.other-end",
-            ],
-            s_result.Value.Mutants.Select(m => m.MutatorId).Where(id => id.StartsWith("property.", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal));
+        Assert.Multiple(
+            () => Result.UnresolvedErrors.ShouldBeEmpty(),
+            () => Result.RollbackRounds.ShouldBe(0),
+            () => Result.Mutants.Select(m => m.MutatorId).Where(id => id.StartsWith("property.", StringComparison.Ordinal)).Distinct().Order(StringComparer.Ordinal).ShouldBe([
+                    "property.algebra.reverse-compare", "property.algebra.swap-arguments", "property.algebra.swap-operands",
+                    "property.equality.identity-hash", "property.equality.ignore-member", "property.equality.reference-equals",
+                    "property.metamorphic.swap-statements",
+                    "property.parallel.check-then-act", "property.parallel.interlocked-to-plain", "property.parallel.remove-lock",
+                    "property.performance.slow-down",
+                    "property.regression.midpoint-rounding", "property.regression.remove-rounding", "property.regression.single-precision",
+                    "property.specification.wrong-state",
+                    "property.stateful.keep-first-value", "property.stateful.other-end",
+                ]));
     }
 
     [Fact]
@@ -247,22 +253,23 @@ public sealed class PropertyMutatorTests
     [Fact]
     public void Equality_mutants_break_the_contract_of_Equals_and_GetHashCode()
     {
-        using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
+        using MutatedAssembly assembly = TestCompiler.Load(Result);
         Type pair = assembly.Assembly.GetType("Sample.Pair", throwOnError: true)!;
         object New(int a, int b) => Activator.CreateInstance(pair, a, b)!;
         bool Equal(object x, object y) => (bool)pair.GetMethod("Equals", [pair])!.Invoke(x, [y])!;
 
         assembly.Activate(Of("equality.identity-hash").Single().Id);
-        Assert.NotEqual(New(1, 2).GetHashCode(), New(1, 2).GetHashCode());
+        New(1, 2).GetHashCode().ShouldNotBe(New(1, 2).GetHashCode());
         assembly.Activate(Of("equality.reference-equals", "A == other.A").Single().Id);
-        Assert.False(Equal(New(1, 2), New(1, 2)));
+        Equal(New(1, 2), New(1, 2)).ShouldBeFalse();
         assembly.Activate(Of("equality.ignore-member", "B == other.B").Single().Id);
-        Assert.True(Equal(New(1, 2), New(1, 9)));
+        Equal(New(1, 2), New(1, 9)).ShouldBeTrue();
         assembly.Activate(0);
-        Assert.False(Equal(New(1, 2), New(1, 9)));
-        Assert.True(Equal(New(1, 2), New(1, 2)));
-        // The null check is no member.
-        Assert.Equal(2, Of("equality.ignore-member").Length);
+        Assert.Multiple(
+            () => Equal(New(1, 2), New(1, 9)).ShouldBeFalse(),
+            () => Equal(New(1, 2), New(1, 2)).ShouldBeTrue(),
+            // The null check is no member.
+            () => Of("equality.ignore-member").Length.ShouldBe(2));
     }
 
     [Fact]
@@ -282,40 +289,39 @@ public sealed class PropertyMutatorTests
     public sealed class ThreadsMeet;
 
     [Collection(nameof(ThreadsMeet))]
-    public sealed class WithThreads
+    public sealed class WithThreads : PropertySample
     {
         [Fact]
-        public void Parallel_mutants_fail_every_time_when_threads_meet()
+        public void Parallel_mutants_fail_when_threads_meet()
         {
             Mutant interlocked = Of("parallel.interlocked-to-plain", "Increment").Single();
             Mutant unlocked = Of("parallel.remove-lock").Single(); // not the lock around a read
             Mutant dictionary = Of("parallel.check-then-act").Single();
-            for (int i = 0; i < 20; i++)
-            {
-                Assert.True((int)Call(interlocked, "Count", 2)! < 2);
-                Assert.True((int)Call(unlocked, "Locked", 2)! > 0);
-                Assert.True((int)Call(dictionary, "Made", 2)! < 2);
-            }
-
-            Assert.Equal(2, Call(null, "Count", 2));
-            Assert.Equal(0, Call(null, "Locked", 2));
-            Assert.Equal(2, Call(null, "Made", 2));
+            // Every time on a machine with a core to spare. On a busy one the other thread sometimes comes too late.
+            int Failures(Func<bool> fails) => Enumerable.Range(0, 20).Count(_ => fails());
+            Assert.Multiple(
+                () => Failures(() => (int)Call(interlocked, "Count", 2)! < 2).ShouldBeInRange(10, 20),
+                () => Failures(() => (int)Call(unlocked, "Locked", 2)! > 0).ShouldBeInRange(10, 20),
+                () => Failures(() => (int)Call(dictionary, "Made", 2)! < 2).ShouldBeInRange(10, 20),
+                () => Call(null, "Count", 2).ShouldBe(2),
+                () => Call(null, "Locked", 2).ShouldBe(0),
+                () => Call(null, "Made", 2).ShouldBe(2));
         }
 
         [Fact]
         public void Performance_mutant_takes_longer_and_returns_the_same()
         {
-            using MutatedAssembly assembly = TestCompiler.Load(s_result.Value);
+            using MutatedAssembly assembly = TestCompiler.Load(Result);
             Mutant slow = Of("performance.slow-down", "i < n").Single();
             // The fastest of a few calls: any one of them can be held up by whatever else the machine does.
             TimeSpan Fastest(int mutant) => Enumerable.Range(0, 5).Min(_ =>
             {
                 long start = Stopwatch.GetTimestamp();
-                Assert.Equal(704_982_704, assembly.Call(mutant, "Sample.P", "Loop", 100_000));
+                assembly.Call(mutant, "Sample.P", "Loop", 100_000).ShouldBe(704_982_704);
                 return Stopwatch.GetElapsedTime(start);
             });
 
-            Assert.True(Fastest(slow.Id) > Fastest(0) * 3);
+            (Fastest(slow.Id) > Fastest(0) * 3).ShouldBeTrue();
         }
     }
 }

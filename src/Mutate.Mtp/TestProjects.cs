@@ -19,12 +19,7 @@ public static class TestProjects
     public static IReadOnlyList<string> Find(string projectPath, Action<string>? log = null)
     {
         string project = Path.GetFullPath(projectPath);
-        string projectDirectory = Path.GetDirectoryName(project)!;
-        string root = Path.GetDirectoryName(projectDirectory) ?? projectDirectory;
-        if (Path.GetFileName(root) is "src" or "source" && Path.GetDirectoryName(root) is { } above)
-        {
-            root = above;
-        }
+        string root = SearchRoot(project);
 
         var found = new List<string>();
         foreach (string candidate in Enumerate(root, depth: 4))
@@ -55,6 +50,14 @@ public static class TestProjects
         return tests;
     }
 
+    /// <summary>The folder to search for the tests of a project: the one above its folder, or above src/.</summary>
+    internal static string SearchRoot(string project)
+    {
+        string projectDirectory = Path.GetDirectoryName(project)!;
+        string root = Path.GetDirectoryName(projectDirectory) ?? projectDirectory;
+        return Path.GetFileName(root) is "src" or "source" && Path.GetDirectoryName(root) is { } above ? above : root;
+    }
+
     /// <summary>
     /// Builds a test project and returns its output assembly (<c>TargetPath</c>). Global properties such as
     /// Configuration are passed through, so the test project builds against the same configuration that was mutated.
@@ -66,18 +69,19 @@ public static class TestProjects
 
     internal static async Task<string> BuildAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         string? framework = TargetFrameworks.MayBeSeveral(testProjectPath)
-            ? await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken).ConfigureAwait(false)
+            ? await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken)
             : null;
-        (int exitCode, string output) = await BuildForAsync(framework).ConfigureAwait(false);
+        (int exitCode, string output) = await BuildForAsync(framework);
         string? targetPath = TargetPath(output);
         if (exitCode == 0 && targetPath is null && framework is null)
         {
             // Another imported file names several frameworks, and a project with several has no single output.
-            framework = await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken).ConfigureAwait(false);
+            framework = await ChooseFrameworkAsync(dotnet, testProjectPath, properties, OperatingSystem.IsWindows(), cancellationToken);
             if (framework is not null)
             {
-                (exitCode, output) = await BuildForAsync(framework).ConfigureAwait(false);
+                (exitCode, output) = await BuildForAsync(framework);
                 targetPath = TargetPath(output);
             }
         }
@@ -89,7 +93,7 @@ public static class TestProjects
 
         if (WasmTestApplication.Is(targetPath))
         {
-            await PublishWasmAsync(dotnet, testProjectPath, targetPath, framework, properties, log, cancellationToken).ConfigureAwait(false);
+            await PublishWasmAsync(dotnet, testProjectPath, targetPath, framework, properties, log, cancellationToken);
         }
         else if (TargetFramework.OfAssembly(targetPath) is { } built && !TargetFrameworks.CanRun(built, OperatingSystem.IsWindows()))
         {
@@ -114,23 +118,27 @@ public static class TestProjects
     /// <summary>The framework to build a test project for, or null when it has only one.</summary>
     internal static async Task<string?> ChooseFrameworkAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, bool windows, CancellationToken cancellationToken)
     {
-        (IReadOnlyList<string> frameworks, _) = await TargetFrameworks.ReadAsync(dotnet, testProjectPath, properties, cancellationToken).ConfigureAwait(false);
+        (IReadOnlyList<string> frameworks, _) = await TargetFrameworks.ReadAsync(dotnet, testProjectPath, properties, cancellationToken);
         if (frameworks.Count < 2)
         {
             return null;
         }
 
-        IReadOnlyList<string> runnable = TargetFrameworks.Runnable(frameworks, await TargetFrameworks.RuntimesAsync(dotnet, cancellationToken).ConfigureAwait(false), windows);
+        IReadOnlyList<string> runnable = TargetFrameworks.Runnable(frameworks, await TargetFrameworks.RuntimesAsync(dotnet, cancellationToken), windows);
         return runnable.Count > 0
-            ? TargetFrameworks.Find(runnable, properties.FirstOrDefault(p => TargetFrameworks.IsProperty(p.Key)).Value) ?? runnable[0]
+            ? TargetFrameworks.Find(runnable, properties.LastOrDefault(p => TargetFrameworks.IsProperty(p.Key)).Value) ?? runnable[0]
             : throw new InvalidOperationException(CannotRun(testProjectPath, frameworks));
     }
 
     /// <summary>The target frameworks of a test project, and which of them this machine can run.</summary>
-    public static async Task<TestProjectFrameworks> FrameworksAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
+    public static Task<TestProjectFrameworks> FrameworksAsync(string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken) =>
+        FrameworksAsync(Dotnet, testProjectPath, properties, cancellationToken);
+
+    internal static async Task<TestProjectFrameworks> FrameworksAsync(string dotnet, string testProjectPath, IReadOnlyDictionary<string, string> properties, CancellationToken cancellationToken)
     {
-        (IReadOnlyList<string> all, _) = await TargetFrameworks.ReadAsync(Dotnet, testProjectPath, properties, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<Version> runtimes = await TargetFrameworks.RuntimesAsync(Dotnet, cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        (IReadOnlyList<string> all, _) = await TargetFrameworks.ReadAsync(dotnet, testProjectPath, properties, cancellationToken);
+        IReadOnlyList<Version> runtimes = await TargetFrameworks.RuntimesAsync(dotnet, cancellationToken);
         IReadOnlyList<string> runnable = TargetFrameworks.Runnable(all, runtimes, OperatingSystem.IsWindows());
         return new TestProjectFrameworks(all, runnable, [.. runnable.Where(f => TargetFramework.TryParse(f, out TargetFramework? framework) && TargetFrameworks.Installed(framework, runtimes))]);
     }
@@ -138,13 +146,13 @@ public static class TestProjects
     private static async Task PublishWasmAsync(string dotnet, string testProjectPath, string targetPath, string? framework, IReadOnlyDictionary<string, string> properties, Action<string>? log, CancellationToken cancellationToken)
     {
         string name = Path.GetFileName(testProjectPath);
-        if (await WasmTestApplication.NodeProblemAsync(WasmTestApplication.Node(Environment.GetEnvironmentVariable), cancellationToken).ConfigureAwait(false) is { } problem)
+        if (await WasmTestApplication.NodeProblemAsync(WasmTestApplication.Node(Environment.GetEnvironmentVariable), cancellationToken) is { } problem)
         {
             throw new InvalidOperationException($"{name} is compiled to WebAssembly, and mutate.net runs such tests with Node.js: {problem} Install Node.js, or set {WasmTestApplication.NodeVariable} to its path.");
         }
 
         (int exitCode, string output) = await RunAsync(
-            dotnet, [.. WasmTestApplication.PublishArguments(testProjectPath, targetPath, framework, PropertyArguments(properties, withFramework: false))], log, cancellationToken).ConfigureAwait(false);
+            dotnet, [.. WasmTestApplication.PublishArguments(testProjectPath, targetPath, framework, PropertyArguments(properties, withFramework: false))], log, cancellationToken);
         if (exitCode != 0 || !File.Exists(WasmTestApplication.DotnetScript(targetPath)))
         {
             throw new InvalidOperationException($"Publishing {name} for WebAssembly failed (exit code {exitCode}):{Environment.NewLine}{output.Trim()}");
@@ -168,41 +176,24 @@ public static class TestProjects
     /// <summary>The full paths of the projects a project file references, or none when it cannot be read.</summary>
     public static IReadOnlyList<string> References(string projectPath)
     {
-        try
-        {
-            XDocument document = XDocument.Load(projectPath);
-            string directory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
-            return [.. document.Descendants()
-                .Where(e => e.Name.LocalName == "ProjectReference")
-                .Select(e => e.Attribute("Include")?.Value)
-                .OfType<string>()
-                .Select(include => Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar))))];
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
+        string directory = Path.GetDirectoryName(Path.GetFullPath(projectPath))!;
+        return [.. (ReadableFile.Xml(projectPath)?.Descendants() ?? [])
+            .Where(e => e.Name.LocalName == "ProjectReference")
+            .Select(e => e.Attribute("Include")?.Value)
+            .OfType<string>()
+            .Select(include => Path.GetFullPath(Path.Combine(directory, include.Replace('\\', Path.DirectorySeparatorChar))))];
     }
 
     /// <summary>
     /// True when a project file looks like a test project: IsTestProject is set, or it references a test SDK or framework
     /// package. Stryker.NET is run from the test project's folder, so this tells mutate.net it was started there too.
     /// </summary>
-    public static bool IsTestProject(string projectPath)
-    {
-        try
-        {
-            XDocument document = XDocument.Load(projectPath);
-            return document.Descendants().Any(e =>
+    public static bool IsTestProject(string projectPath) =>
+        ReadableFile.Xml(projectPath)?.Root is { } root
+        && (root.Descendants().Any(e =>
                 (e.Name.LocalName == "IsTestProject" && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase))
                 || (e.Name.LocalName == "PackageReference" && e.Attribute("Include")?.Value is { } package && IsTestPackage(package)))
-                || document.Root?.Attribute("Sdk")?.Value is { } sdk && sdk.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+            || root.Attribute("Sdk")?.Value.StartsWith("MSTest.Sdk", StringComparison.OrdinalIgnoreCase) == true);
 
     /// <summary>
     /// True when a project in a solution should be treated as a test project and not mutated: it looks like one to
@@ -217,17 +208,9 @@ public static class TestProjects
             return true;
         }
 
-        try
-        {
-            XDocument document = XDocument.Load(projectPath);
-            return document.Descendants().Any(e =>
-                e.Name.LocalName is "IsTestingPlatformApplication" or "EnableMSTestRunner" or "UseMicrosoftTestingPlatformRunner" or "EnableNUnitRunner" or "TestingPlatformDotnetTestSupport"
-                && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase));
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
+        return ReadableFile.Xml(projectPath)?.Descendants().Any(e =>
+            e.Name.LocalName is "IsTestingPlatformApplication" or "EnableMSTestRunner" or "UseMicrosoftTestingPlatformRunner" or "EnableNUnitRunner" or "TestingPlatformDotnetTestSupport"
+            && string.Equals(e.Value.Trim(), "true", StringComparison.OrdinalIgnoreCase)) == true;
     }
 
     /// <summary>
@@ -359,6 +342,7 @@ public static class TestProjects
 
     private static async Task<(int ExitCode, string Output)> RunAsync(string dotnet, List<string> args, Action<string>? log, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         log?.Invoke("dotnet " + string.Join(' ', args.Select(a => a.Contains(' ', StringComparison.Ordinal) ? $"\"{a}\"" : a)));
         var info = new ProcessStartInfo(dotnet, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
         SetEnvironment(info.Environment);
@@ -368,7 +352,7 @@ public static class TestProjects
         Task<string> stderr = process.StandardError.ReadToEndAsync(cancellationToken);
         try
         {
-            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+            await process.WaitForExitAsync(cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -376,7 +360,7 @@ public static class TestProjects
             throw;
         }
 
-        string output = await stdout.ConfigureAwait(false) + await stderr.ConfigureAwait(false);
+        string output = await stdout + await stderr;
         foreach (string line in log is null ? [] : Lines(output))
         {
             log!("  " + line);

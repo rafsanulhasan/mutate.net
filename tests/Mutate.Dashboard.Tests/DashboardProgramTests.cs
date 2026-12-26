@@ -142,6 +142,19 @@ public sealed class DashboardProgramTests : IDisposable
     }
 
     [Fact]
+    public async Task The_log_can_be_read_while_it_is_written()
+    {
+        string log = Path.Combine(_root, "open.log");
+        await using TextWriter writer = DashboardProgram.OpenLog(["--log-file", log])!;
+        writer.Write("one");
+
+        await using var reading = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var text = new StreamReader(reading);
+        (await text.ReadToEndAsync(Token)).ShouldBe("one");
+        Should.NotThrow(() => File.Delete(log));
+    }
+
+    [Fact]
     public async Task Started_by_systemd_it_says_when_it_listens_and_when_it_stops()
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "systemd is a Linux service manager.");

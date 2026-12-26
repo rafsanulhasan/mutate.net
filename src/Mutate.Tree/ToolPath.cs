@@ -22,7 +22,7 @@ public static class ToolPath
                 : throw new InvalidOperationException($"{overrideVariable} points to {configured}, which does not exist.");
         }
 
-        return (variable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
+        return variable("PATH")?.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .SelectMany(folder => Names(program, OperatingSystem.IsWindows()).Select(name => Path.Combine(folder.Trim('"'), name)))
             .FirstOrDefault(File.Exists);
     }

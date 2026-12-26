@@ -179,16 +179,17 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
     /// <summary>Runs the engine to completion and returns its standard output, or throws with its error output.</summary>
     public async Task<string> RunAsync(string workingDirectory, IEnumerable<string> arguments, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         ProcessStartInfo info = StartInfo(workingDirectory, arguments);
         using Process process = StartProcess(info);
         process.StandardInput.Close();
         Task<string> stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
         Task<string> stderr = process.StandardError.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
-        string output = await stdout.ConfigureAwait(false);
+        await process.WaitForExitAsync(cancellationToken);
+        string output = await stdout;
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"mutate-js {info.ArgumentList[1]} failed: {(await stderr.ConfigureAwait(false)).Trim()}");
+            throw new InvalidOperationException($"mutate-js {info.ArgumentList[1]} failed: {(await stderr).Trim()}");
         }
 
         return output;

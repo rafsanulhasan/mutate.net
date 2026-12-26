@@ -1,3 +1,4 @@
+using System.Text.Json;
 namespace MutateNet.Core.Tests;
 
 public sealed class CodeCoverageTests
@@ -27,10 +28,11 @@ public sealed class CodeCoverageTests
     {
         CoverageFigure one = new(1, 2), two = new(3, 5);
 
-        Assert.Equal(new CoverageFigure(4, 7), CoverageFigure.Add(one, two));
-        Assert.Same(one, CoverageFigure.Add(one, null));
-        Assert.Same(two, CoverageFigure.Add(null, two));
-        Assert.Null(CoverageFigure.Add(null, null));
+        Assert.Multiple(
+            () => CoverageFigure.Sum([one, two]).ShouldBe(new CoverageFigure(4, 7)),
+            () => CoverageFigure.Sum([one, null]).ShouldBe(one),
+            () => CoverageFigure.Sum([null, two]).ShouldBe(two),
+            () => CoverageFigure.Sum([null, null]).ShouldBeNull());
     }
 
     [Fact]
@@ -79,7 +81,7 @@ public sealed class CodeCoverageTests
         Assert.Equal("One. Two.", report.Note);
         Assert.Equal(["a.cs", "b.cs"], report.Files!.Select(f => f.Path));
         Assert.Equal(["3"], report.Files![0].UncoveredLines);
-        Assert.Equal(["2"], report.Files[0].PartlyCoveredLines);
+        Assert.Equal(["2"], report.Files![0].PartlyCoveredLines);
     }
 
     [Fact]
@@ -185,6 +187,25 @@ public sealed class CodeCoverageTests
     }
 
     [Fact]
+    public void Reports_show_the_figures_there_are_and_why_others_are_missing()
+    {
+        CodeCoverage partial = CodeCoverage.Parse("""{ "note": "Half of it.", "branches": false, "methods": false, "files": { "a.rs": { "lines": [[1, 1], [2, 0]] } } }""");
+        MutationReport report = MutationReport.Create(
+            "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "rust", [Sample.Mutant(1, MutantStatus.Killed)])], coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = partial });
+
+        string html = ReportFormats.Html(report, (_, _) => null);
+        Assert.Multiple(
+            () => html.ShouldContain("1 of 2 covered", Case.Sensitive),
+            // Branches and methods.
+            () => html.Split("<div class=\"tile").Count(t => t.Contains("not measured", StringComparison.Ordinal)).ShouldBe(2),
+            () => html.ShouldContain("they check. Half of it.</p>", Case.Sensitive));
+        string pdf = PdfTests.Pdf(report);
+        Assert.Multiple(
+            () => pdf.ShouldContain("Code coverage: lines 50.0%", Case.Sensitive),
+            () => pdf.ShouldContain("Half of it.", Case.Sensitive));
+    }
+
+    [Fact]
     public void Missing_arguments_are_named()
     {
         Assert.Throws<ArgumentNullException>("projects", () => ReportCoverage.Sum(null!));
@@ -209,7 +230,7 @@ public sealed class CodeCoverageTests
             {
               "note": "",
               "files": {
-                "a.go": { "lines": [[3, 1], [4, 0], [5, 2]], "branches": [["3:0", 3, 1], ["3:1", 3, 0]], "methods": [["Add:3", 1], ["Sub:9", 0]] },
+                "a.go": { "lines": [[3, 1], [4, 0], [5, 2]], "branches": [["3:0", 3, 1], ["3:1", 3, 0], ["3:2", 3, 1]], "methods": [["Add:3", 1], ["Sub:9", 0], ["Mul:12", 4]] },
                 "b.go": {}, "c.go": { "lines": [[1, 1]] }
               }
             }
@@ -217,12 +238,13 @@ public sealed class CodeCoverageTests
 
         ReportCoverage report = CodeCoverage.Parse(Json).ToReport();
 
-        Assert.Equal("lines 75.0% (3/4) · branches 50.0% (1/2) · methods 50.0% (1/2)", report.Text());
-        Assert.Null(report.Note);
-        Assert.Equal(["a.go", "c.go"], report.Files!.Select(f => f.Path));
-        Assert.Equal(["4"], report.Files![0].UncoveredLines);
-        Assert.Equal(["3"], report.Files[0].PartlyCoveredLines);
-        Assert.Equal(["c.go"], CodeCoverage.Parse(Json, new HashSet<string> { "c.go", "d.go" }).ToReport().Files!.Select(f => f.Path));
+        Assert.Multiple(
+            () => report.Text().ShouldBe("lines 75.0% (3/4) · branches 66.7% (2/3) · methods 66.7% (2/3)"),
+            () => report.Note.ShouldBeNull(),
+            () => report.Files!.Select(f => f.Path).ShouldBe(["a.go", "c.go"]),
+            () => report.Files![0].UncoveredLines.ShouldBe(["4"]),
+            () => report.Files![0].PartlyCoveredLines.ShouldBe(["3"]),
+            () => CodeCoverage.Parse(Json, new HashSet<string> { "c.go", "d.go" }).ToReport().Files!.Select(f => f.Path).ShouldBe(["c.go"]));
     }
 
     [Fact]
@@ -232,5 +254,45 @@ public sealed class CodeCoverageTests
 
         Assert.Equal("lines 0.0% (0/1) · branches not measured · methods not measured", report.Text());
         Assert.Equal("Half of it.", report.Note);
+    }
+
+    [Theory]
+    [InlineData("[1, 1, 0]", true)]
+    [InlineData("[1, 0]", true)]
+    [InlineData("[1, 1]", false)]
+    public void Reports_for_agents_name_the_files_with_gaps(string lines, bool gap)
+    {
+        // A line that no test runs and one whose ways only partly ran: one of each is a gap too.
+        string files = $$"""{ "files": { "a.go": { "lines": [{{string.Join(", ", JsonSerializer.Deserialize<int[]>(lines)!.Select((n, i) => $"[{i + 1}, {n}]"))}}]{{(lines == "[1, 0]" ? ", \"branches\": [[\"a\", 1, 1], [\"b\", 1, 0]]" : "")}} } } }""";
+        MutationReport report = MutationReport.Create(
+            "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "go", [Sample.Mutant(1, MutantStatus.Killed)])], coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = CodeCoverage.Parse(files) });
+
+        ToonReport.Create(report).Contains("coverageGaps", StringComparison.Ordinal).ShouldBe(gap);
+    }
+
+    private static MutationReport With(string coverage) => MutationReport.Create(
+        "1", Sample.Start, Sample.Start, [Sample.Project("Shop", "/shop", "rust", [Sample.Mutant(1, MutantStatus.Killed)])],
+        coverage: new Dictionary<string, CodeCoverage> { ["/shop"] = CodeCoverage.Parse(coverage) });
+
+    [Fact]
+    public void Reports_have_no_note_when_there_is_none()
+    {
+        MutationReport report = With("""{ "branches": false, "files": { "a.rs": { "lines": [[1, 1], [2, 0]] } } }""");
+
+        Assert.Multiple(
+            () => ReportFormats.Html(report, (_, _) => null).ShouldContain("they check.</p>", Case.Sensitive),
+            () => ReportFormats.Html(report, (_, _) => null).ShouldContain("not measured", Case.Sensitive),
+            () => PdfTests.Pdf(report).ShouldContain(" methods none.) Tj", Case.Sensitive));
+    }
+
+    [Fact]
+    public void Files_with_the_same_coverage_are_in_order_of_their_names()
+    {
+        string html = ReportFormats.Html(With("""{ "files": { "b.rs": { "lines": [[1, 1]] }, "c.rs": { "lines": [[1, 0]] }, "a.rs": { "lines": [[1, 1]] } } }"""), (_, _) => null);
+
+        int[] places = [.. new[] { "c.rs", "a.rs", "b.rs" }.Select(f => html.IndexOf($"<tr><td>{f}</td>", StringComparison.Ordinal))];
+        Assert.Multiple(
+            () => places.ShouldBe(places.Order()),
+            () => places.ShouldAllBe(p => p > 0));
     }
 }

@@ -82,7 +82,7 @@ internal sealed class AssemblyPlacer
                 placer.WriteSite(s, [.. sites[i]], ++site);
                 copied = s.End;
             }
-            else if (s.Mnemonic.Length > 0 && placer.Far(s) is { } far)
+            else if (placer.Far(s) is { } far)
             {
                 placer._out.Append(text, copied, s.Start - copied).Append('\n').Append(far);
                 copied = s.End;
@@ -160,11 +160,11 @@ internal sealed class AssemblyPlacer
         }
     }
 
-    private static string FirstWord(string text, string prefix)
+    internal static string FirstWord(string text, string prefix)
     {
         string rest = text.StartsWith(prefix, StringComparison.Ordinal) ? text[prefix.Length..] : text;
         int end = rest.IndexOfAny([' ', '\t']);
-        return (end < 0 ? rest : rest[..end]).ToLowerInvariant();
+        return (end == -1 ? rest : rest[..end]).ToLowerInvariant();
     }
 
     private void WriteGnuSwitch(Statement s, (int Id, AssemblyMutation Mutation)[] mutants, string n)
@@ -263,7 +263,7 @@ internal sealed class AssemblyPlacer
             return $"\t{s.Prefix}{s.Mnemonic} {taken}a\n\tjmp {taken}b\n{taken}a:\n\tjmp {WithoutShort(s.Operands[0])}\n{taken}b:";
         }
 
-        return s.Mnemonic.StartsWith('j') && s.Operands.Count == 1 && WithoutShort(s.Operands[0]) is var target && target != s.Operands[0]
+        return s.Operands is [var operand] && WithoutShort(operand) is var target && target != operand
             ? $"\t{s.Prefix}{s.Mnemonic} {target}"
             : null;
 

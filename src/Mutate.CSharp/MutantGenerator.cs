@@ -92,34 +92,21 @@ internal static partial class MutantGenerator
                 for (int i = 0; i < buffer.Count; i++)
                 {
                     MutationCandidate candidate = buffer[i];
-                    if (!isMutatorEnabled(candidate.MutatorId))
+                    TextSpan? razorSpan = null;
+                    // Code without a place in the Razor file is generated plumbing.
+                    if (!isMutatorEnabled(candidate.MutatorId)
+                        || (razor is not null && (razorSpan = markup.Count > 0 ? markup[i].Span : razor.Map(candidate.Original)) is null))
                     {
                         continue;
                     }
 
-                    TextSpan? razorSpan = null;
-                    if (razor is not null && (razorSpan = markup.Count > 0 ? markup[i].Span : razor.Map(candidate.Original)) is null)
-                    {
-                        continue; // generated plumbing
-                    }
-
                     // Most mutators replace the node they were called for; a few (conditions, bodies) replace a part of it.
-                    Placeability placeability;
-                    if (candidate.Original == node)
+                    Placeability placeability = candidate.Original == node
+                        ? placeable ??= GetPlaceability(node, model, cancellationToken)
+                        : GetPlaceability(candidate.Original, model, cancellationToken);
+                    if (placeability == Placeability.No)
                     {
-                        placeability = placeable ??= GetPlaceability(node, model, cancellationToken);
-                        if (placeability == Placeability.No)
-                        {
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        placeability = GetPlaceability(candidate.Original, model, cancellationToken);
-                        if (placeability == Placeability.No)
-                        {
-                            continue;
-                        }
+                        continue;
                     }
 
                     if (candidate.AlsoRemoved is { } others && others.Any(PlacementGuards.DeclaresVariables))
@@ -246,7 +233,8 @@ internal static partial class MutantGenerator
                 return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description, false,
                     candidate.MutatorId == Mutators.Property.PerformanceMutator.SlowId ? MutationShape.Slow : MutationShape.Replace);
 
-            case ExpressionSyntax expression:
+            default:
+                var expression = (ExpressionSyntax)candidate.Original;
                 // The part of a conditional access after ?. (.Any() in xs?.Any()) has no receiver of its own: it can
                 // be neither bound on its own nor wrapped in a conditional.
                 if (HasDetachedBinding(expression))
@@ -268,10 +256,8 @@ internal static partial class MutantGenerator
 
                 if (candidate.MutatorId == Mutators.Store.DispatchMutator.SkipId)
                 {
-                    // In a lambda that returns a value (dynamic) or an expression body that does, there is no statement to skip.
-                    return PlacementGuards.CanDiscardValue(expression, model, cancellationToken)
-                        ? new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.SkipCall)
-                        : null;
+                    // Dispatch returns nothing, so the lambda or member it is the body of doesn't either.
+                    return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.SkipCall);
                 }
 
                 // void Post() => Interlocked.Increment(ref _posted); and set => this.RaiseAndSetIfChanged(ref _name, value); are
@@ -286,9 +272,6 @@ internal static partial class MutantGenerator
                 return PlacementGuards.CanPlaceAsExpression(expression, model, cancellationToken)
                     ? new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false)
                     : null;
-
-            default:
-                return null;
         }
     }
 
@@ -368,7 +351,7 @@ internal static partial class MutantGenerator
     }
 
     internal static bool IsSuppressed(Dictionary<int, string[]?> suppressions, SyntaxTree tree, SyntaxNode node, string mutatorId) =>
-        suppressions.Count > 0 && IsSuppressed(suppressions, tree.GetLineSpan(node.Span).StartLinePosition.Line, mutatorId);
+        IsSuppressed(suppressions, tree.GetLineSpan(node.Span).StartLinePosition.Line, mutatorId);
 
     private static bool IsSuppressed(Dictionary<int, string[]?> suppressions, int line, string mutatorId) =>
         suppressions.TryGetValue(line, out string[]? patterns)

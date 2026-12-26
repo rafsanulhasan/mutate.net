@@ -1,0 +1,12 @@
+<title>Add a project</title>
+<nav class="crumbs"><a href>Projects</a> / Add</nav>
+<h1 tabindex="-1">Add a project</h1>
+<p class="muted">The dashboard looks in it for reports (<code>mutate-report.json</code>), now and every few minutes, and shows them. It changes nothing in a folder; of a repository it keeps a copy.</p>
+<form class="add" blazor:onsubmit="1" blazor:onsubmit:preventDefault><fieldset class="whole"><fieldset><legend>Where is it?</legend>
+<label class="choice"><input type="radio" name="kind" checked blazor:onchange="2" /> A git repository</label>
+<label class="choice"><input type="radio" name="kind" blazor:onchange="3" /> A folder on the dashboard's machine</label></fieldset><label>Address <input id="address" required placeholder="https://github.com/owner/repo.git" value="https://github.com/acme/app" blazor:onchange="46" /><small>GitHub, GitLab, Bitbucket or your own server, over HTTPS or SSH. For a private repository, its token goes in the dashboard's settings.</small></label>
+<label>Branch or tag <input id="branch" placeholder="the default branch" value="release/1" blazor:onchange="47" /></label><label>Name <input id="name" placeholder="host/owner/repo, as uploads from CI name it" value="shop" blazor:onchange="48" /></label>
+<details><summary>More</summary>
+<label>Only this folder inside it <input id="directory" placeholder="src/Shop" value="src/Shop" blazor:onchange="49" /><small>Where to look for reports, and where to run.</small></label>
+<label>Run arguments <input id="arguments" placeholder="--solution Shop.slnx --mutation-level Standard" value="--solution Shop.slnx" blazor:onchange="50" /><small>For <code>mutate run</code>, when the dashboard runs it.</small></label></details>
+<label>Key <input id="key" type="password" required autocomplete="current-password" value="secret" blazor:onchange="51" /><small>The dashboard's upload key, or its admin key if it has one.</small></label><p class="problem" role="alert">No &lt;such&gt; thing.</p><button type="submit">Add project</button></fieldset></form>

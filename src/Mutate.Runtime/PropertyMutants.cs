@@ -32,13 +32,30 @@ namespace MutateNet.Runtime.Source
         private static readonly long s_firstWindow = Stopwatch.Frequency / 50; // 20 ms
         private const int FirstWindowsPerRun = 20;
 
-        private static long WindowEnd()
-        {
-            return Stopwatch.GetTimestamp() + (MutantControl.ActiveHits <= FirstWindowsPerRun ? s_firstWindow : s_window);
-        }
-
         // Later passes do not wait, so that a test that calls the code very often is not slowed into a timeout.
         private const int WindowsPerRun = 2000;
+
+        /// <summary>How long, in ticks of the stopwatch, the active mutant waits after this many hits.</summary>
+        internal static long WindowAfter(int hits)
+        {
+            return hits <= FirstWindowsPerRun ? s_firstWindow : hits <= WindowsPerRun ? s_window : 0;
+        }
+
+        /// <summary>Waits as long as the number is <paramref name="alone"/>, until the window closes.</summary>
+        private static void WaitWhile(ref int number, int alone)
+        {
+            long end = Stopwatch.GetTimestamp() + WindowAfter(MutantControl.ActiveHits);
+            while (Volatile.Read(ref number) == alone && Before(end))
+            {
+                // The other thread may need this one's core. A SpinWait sleeps for a millisecond at times: too long here.
+                Thread.Yield();
+            }
+        }
+
+        private static bool Before(long end)
+        {
+            return Stopwatch.GetTimestamp() < end;
+        }
 
         private static int s_inside;
 
@@ -48,28 +65,9 @@ namespace MutateNet.Runtime.Source
         private static void Window()
         {
             // Whoever arrives has read its value already, so once two are here, both write from what they read.
-            if (Interlocked.Increment(ref s_inside) < 2 && MutantControl.ActiveHits <= WindowsPerRun)
-            {
-                long end = WindowEnd();
-                SpinWait spin = new SpinWait();
-                while (Volatile.Read(ref s_inside) < 2 && Stopwatch.GetTimestamp() < end)
-                {
-                    Spin(ref spin);
-                }
-            }
-
+            Interlocked.Increment(ref s_inside);
+            WaitWhile(ref s_inside, 1);
             Interlocked.Decrement(ref s_inside);
-        }
-
-        // SpinWait starts to sleep for a millisecond after some rounds: too long here.
-        private static void Spin(ref SpinWait spin)
-        {
-            if (spin.Count >= 18)
-            {
-                spin.Reset();
-            }
-
-            spin.SpinOnce();
         }
 
         public static int Increment(ref int location) { int old = Volatile.Read(ref location); Window(); return location = unchecked(old + 1); }
@@ -180,16 +178,7 @@ namespace MutateNet.Runtime.Source
             }
 
             Volatile.Write(ref section.Met, 0);
-            if (MutantControl.ActiveHits <= WindowsPerRun)
-            {
-                long end = WindowEnd();
-                SpinWait spin = new SpinWait();
-                while (Volatile.Read(ref section.Met) == 0 && Stopwatch.GetTimestamp() < end)
-                {
-                    Spin(ref spin);
-                }
-            }
-
+            WaitWhile(ref section.Met, 0);
             return new Unlocked(section);
         }
 
@@ -256,13 +245,12 @@ namespace MutateNet.Runtime.Source
 
                 long now = Stopwatch.GetTimestamp();
                 long extra = (now - _start) * 9;
-                if (Interlocked.Add(ref s_slowed, extra) > Stopwatch.Frequency * 5)
+                long budgetsUsed = Interlocked.Add(ref s_slowed, extra) / (Stopwatch.Frequency * 5);
+                if (Math.Max(0, budgetsUsed) == 0)
                 {
-                    return;
-                }
-
-                while (Stopwatch.GetTimestamp() - now < extra)
-                {
+                    while (Before(now + extra))
+                    {
+                    }
                 }
             }
         }

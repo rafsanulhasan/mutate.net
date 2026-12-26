@@ -32,19 +32,19 @@ public static class JavaCodeCoverage
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(setup);
         ArgumentNullException.ThrowIfNull(tests);
+        await OffContext.Leave();
         Directory.CreateDirectory(work);
-        Directory.CreateDirectory(tools);
         IReadOnlyList<string> jars = await new JavaBuildTool(engine)
-            .ResolveAsync(setup.Manifest, "jacoco", [$"org.jacoco:org.jacoco.agent:{Version}", $"org.jacoco:org.jacoco.cli:{Version}"], tools, cancellationToken).ConfigureAwait(false);
+            .ResolveAsync(setup.Manifest, "jacoco", [$"org.jacoco:org.jacoco.agent:{Version}", $"org.jacoco:org.jacoco.cli:{Version}"], tools, cancellationToken);
 
         // The agent is a file inside its jar.
         string agent = Path.Combine(work, Agent);
         await using (System.IO.Compression.ZipArchive archive = await System.IO.Compression.ZipFile.OpenReadAsync(
-            jars.First(j => JavaBuildTool.ArtifactOf(j) == "org.jacoco.agent"), cancellationToken).ConfigureAwait(false))
+            jars.ToDictionary(JavaBuildTool.ArtifactOf)["org.jacoco.agent"], cancellationToken))
         {
-            await using Stream from = await archive.GetEntry(Agent)!.OpenAsync(cancellationToken).ConfigureAwait(false);
+            await using Stream from = await archive.GetEntry(Agent)!.OpenAsync(cancellationToken);
             await using FileStream to = File.Create(agent);
-            await from.CopyToAsync(to, cancellationToken).ConfigureAwait(false);
+            await from.CopyToAsync(to, cancellationToken);
         }
 
         string classpath = Path.Combine(work, "classpath.args");
@@ -61,25 +61,25 @@ public static class JavaCodeCoverage
         {
             string list = Path.Combine(work, "all-tests.txt");
             chosen = Path.Combine(work, "tests.txt");
-            Succeeded(await RunAsync([.. java, "MutateRunner", "list", list, .. folders]).ConfigureAwait(false), "Listing the tests");
+            Succeeded(await RunAsync([.. java, "MutateRunner", "list", list, .. folders]), "Listing the tests");
             await File.WriteAllLinesAsync(
                 chosen,
-                (await File.ReadAllLinesAsync(list, cancellationToken).ConfigureAwait(false)).Select(l => l.Split('\t')).Where(t => testFilter.Matches(JavaTestRunner.InfoOf(t[1], t[2], t[3]))).Select(t => t[0]),
-                cancellationToken).ConfigureAwait(false);
+                (await File.ReadAllLinesAsync(list, cancellationToken)).Select(l => l.Split('\t')).Where(t => testFilter.Matches(JavaTestRunner.InfoOf(t[1], t[2], t[3]))).Select(t => t[0]),
+                cancellationToken);
         }
 
         // Tests that fail do not matter.
-        ProcessResult run = await RunAsync([$"-javaagent:{agent}=destfile={counts},excludes=mutatenet.*:MutateRunner*", .. java, "MutateRunner", "once", chosen, .. folders]).ConfigureAwait(false);
+        ProcessResult run = await RunAsync([$"-javaagent:{agent}=destfile={counts},excludes=mutatenet.*:MutateRunner*", .. java, "MutateRunner", "once", chosen, .. folders]);
         if (!File.Exists(counts))
         {
             throw new InvalidOperationException($"the tests gave no figures (exit code {run.ExitCode}): {TreeBuild.Tail(run.Output + run.Error)}");
         }
 
         Succeeded(
-            await RunAsync(["-cp", string.Join(Path.PathSeparator, jars), "org.jacoco.cli.internal.Main", "report", counts, .. setup.Classes.Where(Directory.Exists).SelectMany(c => (string[])["--classfiles", c]), "--xml", report]).ConfigureAwait(false),
+            await RunAsync(["-cp", string.Join(Path.PathSeparator, jars), "org.jacoco.cli.internal.Main", "report", counts, .. setup.Classes.Where(Directory.Exists).SelectMany(c => (string[])["--classfiles", c]), "--xml", report]),
             "JaCoCo's report");
-        IReadOnlyList<string> files = await engine.Core.FilesAsync("java", tests.Directory, setup.Sources, filter, cancellationToken).ConfigureAwait(false);
-        return Read(await File.ReadAllTextAsync(report, cancellationToken).ConfigureAwait(false), setup.Sources, files);
+        IReadOnlyList<string> files = await engine.Core.FilesAsync("java", tests.Directory, setup.Sources, filter, cancellationToken);
+        return Read(await File.ReadAllTextAsync(report, cancellationToken), setup.Sources, files);
 
         Task<ProcessResult> RunAsync(IEnumerable<string> arguments) => ProcessRunner.RunAsync(engine.JavaPath, arguments, tests.Directory, null, null, cancellationToken);
     }
@@ -94,8 +94,9 @@ public static class JavaCodeCoverage
         var known = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string file in files)
         {
-            string? folder = sources.Where(s => s == "." || file.StartsWith(s + "/", StringComparison.Ordinal)).MaxBy(s => s.Length);
-            known[folder is null or "." ? file : file[(folder.Length + 1)..]] = file;
+            string? folder = sources.Where(s => file.StartsWith(s + "/", StringComparison.Ordinal)).MaxBy(s => s.Length);
+            // The project's own folder is ".".
+            known[folder is null ? file : file[(folder.Length + 1)..]] = file;
         }
 
         using var reader = XmlReader.Create(new StringReader(xml), new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null });
@@ -138,7 +139,7 @@ public static class JavaCodeCoverage
         return coverage;
 
         string? FileOf(XElement package, XAttribute? name) =>
-            (string?)package.Attribute("name") is { Length: > 0 } folder ? known.GetValueOrDefault($"{folder}/{(string?)name}") : known.GetValueOrDefault((string?)name ?? "");
+            name is null ? null : known.GetValueOrDefault((string?)package.Attribute("name") is { Length: > 0 } folder ? $"{folder}/{name.Value}" : name.Value);
         static int Number(XElement element, string name) => int.Parse((string)element.Attribute(name)!, CultureInfo.InvariantCulture);
     }
 

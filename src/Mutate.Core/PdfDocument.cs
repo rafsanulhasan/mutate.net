@@ -237,7 +237,7 @@ internal sealed class PdfDocument
 
     /// <summary>The character's Windows-1252 code; 0 when it has none.</summary>
     internal static int Code(char c) =>
-        c is (>= ' ' and <= '~') or (>= '\u00a0' and <= '\u00ff') ? c : c != '\0' && High.IndexOf(c) is var index and >= 0 ? 0x80 + index : 0;
+        c is (>= ' ' and <= '~') or (>= '\u00a0' and <= '\u00ff') ? c : c != '\0' && High.AsSpan().IndexOf(c) is var index and >= 0 ? 0x80 + index : 0;
 
     // Codes 0x80 to 0x9f; U+0000 marks the five that are not assigned.
     private const string High =

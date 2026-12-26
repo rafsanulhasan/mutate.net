@@ -205,4 +205,90 @@ public sealed class CodeCoverageRunTests : IDisposable
         Assert.Equal(JsonValueKind.Null, coverage.GetProperty("branches").ValueKind);
         Assert.Equal(50, coverage.GetProperty("methods").GetDouble());
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Its_folder_starts_empty_and_goes_when_nothing_is_left_in_it(bool leaves)
+    {
+        _cli.Write(".mutate/code-coverage/old.txt");
+        bool old = true;
+        _cli.Coverage = (request, _) =>
+        {
+            old = File.Exists(_cli.PathOf(".mutate", "code-coverage", "old.txt"));
+            Directory.CreateDirectory(leaves ? request.Tests.WorkingDirectory : Path.GetDirectoryName(request.Tests.WorkingDirectory)!);
+            return Task.FromResult<IReadOnlyDictionary<string, CodeCoverage>>(Covered(request, 1));
+        };
+
+        (int exit, _, string error) = await RunAsync();
+
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, "")),
+            () => old.ShouldBeFalse(),
+            () => Directory.Exists(_cli.PathOf(".mutate", "code-coverage")).ShouldBe(leaves));
+    }
+
+    private Task<CodeCoverageRun?> StartAsync(int concurrency, params (string, IReadOnlyList<string>)[] tests)
+    {
+        CliApp.RunOptions options = CliApp.ParseRunOptions(CommandLine.Parse(["--concurrency", $"{concurrency}"]), new MutateConfig(), _cli.Root, out _)!;
+        return Task.FromResult(CodeCoverageRun.Start(tests, new CodeCoverageRun.Settings(options, ArchitectureTestSelection.Find([], null), KeepWork: false), _cli.Host, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task Half_as_many_tests_run_at_once_as_for_the_mutants()
+    {
+        int running = 0, most = 0;
+        var two = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _cli.Coverage = async (request, token) =>
+        {
+            int now = Interlocked.Increment(ref running);
+            most = Math.Max(most, now);
+            if (now == 2)
+            {
+                two.TrySetResult();
+            }
+
+            await two.Task.WaitAsync(TimeSpan.FromSeconds(10), token);
+            await Task.Delay(100, token);
+            Interlocked.Decrement(ref running);
+            return Covered(request, 1);
+        };
+        string[] project = ["Shop.csproj"];
+
+        await using CodeCoverageRun? run = await StartAsync(4, ("A.dll", project), ("B.dll", project), ("None.dll", []), ("C.dll", project), ("D.dll", project));
+        await run!.ResultAsync(new StepReporter(TextWriter.Null, false, _cli.Time), "", TestContext.Current.CancellationToken);
+
+        Assert.Multiple(
+            () => most.ShouldBe(2),
+            // Tests without a project have nothing to cover.
+            () => _cli.CoverageRequests.Select(r => r.Tests.TestApplicationPath).Order().ShouldBe(["A.dll", "B.dll", "C.dll", "D.dll"]));
+    }
+
+    [Fact]
+    public async Task Stopping_it_waits_until_the_tests_have_ended()
+    {
+        bool ended = false;
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _cli.Coverage = async (_, token) =>
+        {
+            started.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.Infinite, token);
+            }
+            finally
+            {
+                await Task.Delay(300, CancellationToken.None);
+                ended = true;
+            }
+
+            throw new InvalidOperationException("It was to be stopped.");
+        };
+        CodeCoverageRun? run = await StartAsync(1, ("A.dll", ["Shop.csproj"]));
+        await started.Task.WaitAsync(TestContext.Current.CancellationToken);
+
+        await Should.NotThrowAsync(() => run!.DisposeAsync().AsTask());
+
+        ended.ShouldBeTrue();
+    }
 }

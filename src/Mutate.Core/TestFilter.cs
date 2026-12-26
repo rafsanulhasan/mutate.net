@@ -51,7 +51,7 @@ public sealed class TestFilter
             foreach (string term in expression.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
             {
                 Node condition = Bare(Unescape(term));
-                any = any is null ? condition : new Or(any, condition);
+                any = any is null ? condition : new Or([any, condition]);
             }
 
             return any is null ? throw new FormatException("The test filter is empty.") : new TestFilter(expression, any);
@@ -95,7 +95,7 @@ public sealed class TestFilter
     public TestFilter CombineWith(TestFilter other)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return new TestFilter($"({Expression})&({other.Expression})", new And(_root, other._root));
+        return new TestFilter($"({Expression})&({other.Expression})", new And([_root, other._root]));
     }
 
     /// <inheritdoc />
@@ -207,14 +207,14 @@ public sealed class TestFilter
         public abstract bool Evaluate(TestInfo test);
     }
 
-    private sealed class And(Node left, Node right) : Node
+    private sealed class And(Node[] conditions) : Node
     {
-        public override bool Evaluate(TestInfo test) => left.Evaluate(test) && right.Evaluate(test);
+        public override bool Evaluate(TestInfo test) => conditions.All(c => c.Evaluate(test));
     }
 
-    private sealed class Or(Node left, Node right) : Node
+    private sealed class Or(Node[] conditions) : Node
     {
-        public override bool Evaluate(TestInfo test) => left.Evaluate(test) || right.Evaluate(test);
+        public override bool Evaluate(TestInfo test) => conditions.Any(c => c.Evaluate(test));
     }
 
     private sealed class Not(Node inner) : Node
@@ -277,7 +277,7 @@ public sealed class TestFilter
             while (!AtEnd && Peek == '|')
             {
                 _position++;
-                left = new Or(left, ParseAnd());
+                left = new Or([left, ParseAnd()]);
             }
 
             return left;
@@ -289,7 +289,7 @@ public sealed class TestFilter
             while (!AtEnd && Peek == '&')
             {
                 _position++;
-                left = new And(left, ParseUnary());
+                left = new And([left, ParseUnary()]);
             }
 
             return left;

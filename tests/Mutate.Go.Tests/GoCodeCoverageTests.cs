@@ -58,4 +58,36 @@ public sealed class GoCodeCoverageTests : IDisposable
         Assert.Equal("go test -cover gave no figures: go: no such module", error.Message);
         Assert.Contains("-coverpkg=./...", Assert.Single(go.Calls).Arguments);
     }
+
+    [Fact]
+    public async Task Go_runs_the_tests_once_in_a_copy()
+    {
+        string project = Path.Combine(_root, "shop"), profile = Path.Combine(Work, "profile.txt");
+        Directory.CreateDirectory(project);
+        await File.WriteAllTextAsync(Path.Combine(project, "go.mod"), "module a\nreplace b => ../b\n", TestContext.Current.CancellationToken);
+        // Tests that fail have figures too.
+        using var go = new FakeCommand(new FakeAnswer { FilePath = profile, FileText = "mode: set\n", ExitCode = 1 });
+        using var core = new FakeCommand(new FakeAnswer { Output = """{ "branches": false, "files": { "a.go": { "lines": [[1, 1], [2, 0]] } } }""" });
+
+        ReportCoverage report = (await new CallersContext().CheckAsync(() => GoCodeCoverage.MeasureAsync(
+            new GoEngine(core.FilePath, go.FilePath), project, new MutationFilter { IncludeFiles = ["*.go"], ExcludeMutators = ["string.*"] }, Work, TestContext.Current.CancellationToken))).ToReport();
+
+        Assert.Multiple(
+            () => report.Text().ShouldStartWith("lines 50.0% (1/2) · branches not measured", Case.Sensitive),
+            () => report.Note.ShouldBe(GoCodeCoverage.NoBranches));
+        FakeCall tests = go.Calls.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => tests.Arguments.ShouldBe(["test", "-vet=off", "-count=1", "-covermode=set", "-coverpkg=./...", $"-coverprofile={profile}", "./..."]),
+            () => tests.Variables["GOWORK"].ShouldBe("off"));
+        // The copy still finds the module next to the project.
+        (await File.ReadAllTextAsync(Path.Combine(Work, "src", "go.mod"), TestContext.Current.CancellationToken)).ShouldBe($"module a\nreplace b => {Path.Combine(_root, "b").Replace('\\', '/')}\n");
+        core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["coverage", "--root", project, "--profile", profile, "--mutate", "*.go"]);
+    }
+
+    [Fact]
+    public async Task Arguments_are_required()
+    {
+        (await Should.ThrowAsync<ArgumentNullException>(() => GoCodeCoverage.MeasureAsync(null!, "", MutationFilter.All, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("engine");
+        (await Should.ThrowAsync<ArgumentNullException>(() => GoCodeCoverage.MeasureAsync(new GoEngine("", ""), "", null!, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("filter");
+    }
 }

@@ -194,7 +194,8 @@ public sealed class CppRunTests : IDisposable
             """;
         var coverage = new CodeCoverage();
 
-        CppCodeCoverage.ReadGcov(Text, "/p", "/p", new HashSet<string> { "src/a.cpp" }, coverage);
+        string root = OperatingSystem.IsWindows() ? @"C:\p" : "/p";
+        CppCodeCoverage.ReadGcov(Text, root, root, new HashSet<string> { "src/a.cpp" }, coverage);
 
         ReportFileCoverage file = Assert.Single(coverage.ToReport().Files!);
         Assert.Equal((4, 6), (file.Lines!.Covered, file.Lines.Total));

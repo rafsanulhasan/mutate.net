@@ -14,7 +14,7 @@ internal sealed class CompilerJumps
     private readonly IDictionary<Instruction, SequencePoint> _points;
     private readonly bool _stateMachine;
     private readonly int _firstStatement;
-    private readonly HashSet<VariableDefinition> _state = [];
+    private readonly HashSet<VariableDefinition> _state = new();
     private readonly (int Start, int End)[] _madeFinally;
 
     public CompilerJumps(MethodDefinition method, IDictionary<Instruction, SequencePoint> points)
@@ -23,14 +23,11 @@ internal sealed class CompilerJumps
         _points = points;
         _stateMachine = method.Name == "MoveNext" && method.DeclaringType.Fields.Any(f => f.Name == "<>1__state");
         _firstStatement = points.Where(p => !p.Value.IsHidden).Select(p => p.Key.Offset).DefaultIfEmpty().Min();
-        if (_stateMachine)
+        foreach (Instruction load in _body.Instructions.Where(i => i.Operand is FieldReference { Name: "<>1__state" } && i.Next is not null))
         {
-            foreach (Instruction load in _body.Instructions.Where(i => i.Operand is FieldReference { Name: "<>1__state" } && i.Next is not null))
+            if (Stored(load.Next) is { } variable)
             {
-                if (Stored(load.Next) is { } variable)
-                {
-                    _state.Add(variable);
-                }
+                _state.Add(variable);
             }
         }
 
@@ -99,15 +96,13 @@ internal sealed class CompilerJumps
 
     private bool IsHidden(Instruction instruction)
     {
-        for (Instruction? i = instruction; i is not null; i = i.Previous)
+        Instruction? start = instruction;
+        while (start is not null && !_points.ContainsKey(start))
         {
-            if (_points.TryGetValue(i, out SequencePoint? point))
-            {
-                return point.IsHidden;
-            }
+            start = start.Previous;
         }
 
-        return false;
+        return start is not null && _points[start].IsHidden;
     }
 
     /// <summary>The local that the jump compares with a constant, or switches on.</summary>

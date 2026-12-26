@@ -40,7 +40,7 @@ internal static class InputsCache
 
     /// <summary>Where the inputs for one of several target frameworks go: beside each other, so that switching costs no load.</summary>
     public static string CachePath(string projectPath, string? framework) =>
-        framework is null ? CachePath(projectPath) : Path.Combine(Path.GetDirectoryName(CachePath(projectPath))!, framework, Path.GetFileName(CachePath(projectPath)));
+        Path.Combine(Path.GetDirectoryName(CachePath(projectPath))!, framework ?? "", Path.GetFileName(CachePath(projectPath)));
 
     /// <summary>Hashes everything that can change the compiler inputs, except the source file list.</summary>
     public static string Fingerprint(string projectPath, IReadOnlyDictionary<string, string>? properties)
@@ -119,16 +119,15 @@ internal static class InputsCache
     {
         string path = CachePath(projectPath);
         string directory = Path.GetDirectoryName(path)!;
-        return Directory.Exists(directory)
-            ? new[] { path }.Concat(Directory.EnumerateDirectories(directory).Order(StringComparer.Ordinal).Select(d => Path.Combine(d, Path.GetFileName(path)))).Where(File.Exists)
-            : [];
+        string[] directories = Directory.Exists(directory) ? [directory, .. Directory.EnumerateDirectories(directory)] : [];
+        return directories.Select(d => Path.Combine(d, Path.GetFileName(path))).Where(File.Exists);
     }
 
     private static async Task<CompilationInputs?> ReadFileAsync(string path, string fingerprint, string sourceSetHash, CancellationToken cancellationToken)
     {
         try
         {
-            await using FileStream stream = File.OpenRead(path);
+            using FileStream stream = File.OpenRead(path);
             CompilationInputs? inputs = await JsonSerializer.DeserializeAsync(stream, CompilationInputsJsonContext.Default.CompilationInputs, cancellationToken).ConfigureAwait(false);
             if (inputs is null || inputs.Version != CompilationInputs.FormatVersion
                 || inputs.Fingerprint != fingerprint || inputs.SourceSetHash != sourceSetHash)
@@ -154,7 +153,7 @@ internal static class InputsCache
         string path = CachePath(projectPath, inputs.TargetFramework);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string temp = path + ".tmp";
-        await using (FileStream stream = File.Create(temp))
+        using (FileStream stream = File.Create(temp))
         {
             await JsonSerializer.SerializeAsync(stream, inputs, CompilationInputsJsonContext.Default.CompilationInputs, cancellationToken).ConfigureAwait(false);
         }
@@ -171,7 +170,7 @@ internal static class InputsCache
     }
 
     /// <summary>Captures the inputs of a project loaded by MSBuildWorkspace.</summary>
-    public static async Task<CompilationInputs> CaptureAsync(Project project, string fingerprint, string sourceSetHash, CancellationToken cancellationToken)
+    public static async Task<CompilationInputs> CaptureAsync(Project project, string fingerprint, string sourceSetHash, string[] frameworks, string? framework, CancellationToken cancellationToken)
     {
         var parse = (CSharpParseOptions)project.ParseOptions!;
         var options = (CSharpCompilationOptions)project.CompilationOptions!;
@@ -181,6 +180,8 @@ internal static class InputsCache
             SourceSetHash = sourceSetHash,
             ProjectName = ProjectLoader.NameOf(project),
             AssemblyName = project.AssemblyName,
+            TargetFrameworks = [.. frameworks],
+            TargetFramework = framework,
             OutputPath = project.OutputFilePath,
             LanguageVersion = (int)parse.SpecifiedLanguageVersion,
             PreprocessorSymbols = [.. parse.PreprocessorSymbolNames],
@@ -240,11 +241,12 @@ internal static class InputsCache
             generatorAssemblies.Add(Path.GetFileName(Path.GetDirectoryName(typeDirectory)!));
         }
 
-        inputs.GeneratorTypes = [.. generatorTypes];
-        inputs.GeneratorAssemblies = [.. project.AnalyzerReferences
-            .Select(r => r.FullPath)
-            .OfType<string>()
-            .Where(p => generatorAssemblies.Contains(Path.GetFileNameWithoutExtension(p)))];
+        (inputs.GeneratorTypes, inputs.GeneratorAssemblies) = (
+            [.. generatorTypes],
+            [.. project.AnalyzerReferences
+                .Select(r => r.FullPath)
+                .OfType<string>()
+                .Where(p => generatorAssemblies.Contains(Path.GetFileNameWithoutExtension(p)))]);
         return inputs;
     }
 
@@ -293,7 +295,7 @@ internal static class InputsCache
             nullableContextOptions: (NullableContextOptions)inputs.NullableContextOptions);
 
         CSharpCompilation compilation = CSharpCompilation.Create(inputs.AssemblyName, trees, references, options);
-        return inputs.GeneratorTypes.Count == 0 ? compilation : RunGenerators(compilation, parseOptions, inputs, cancellationToken);
+        return RunGenerators(compilation, parseOptions, inputs, cancellationToken);
     }
 
     private static CSharpCompilation RunGenerators(CSharpCompilation compilation, CSharpParseOptions parseOptions, CompilationInputs inputs, CancellationToken cancellationToken)
@@ -323,16 +325,13 @@ internal static class InputsCache
 
     private sealed class ConfigOptionsProvider(AnalyzerConfigSet set) : AnalyzerConfigOptionsProvider
     {
-        private readonly ConcurrentDictionary<string, AnalyzerConfigOptions> _byPath = new(StringComparer.Ordinal);
-
         public override AnalyzerConfigOptions GlobalOptions { get; } = new DictionaryOptions(set.GlobalConfigOptions.AnalyzerOptions);
 
         public override AnalyzerConfigOptions GetOptions(SyntaxTree tree) => ForPath(tree.FilePath);
 
         public override AnalyzerConfigOptions GetOptions(AdditionalText textFile) => ForPath(textFile.Path);
 
-        private AnalyzerConfigOptions ForPath(string path) =>
-            _byPath.GetOrAdd(path, p => new DictionaryOptions(set.GetOptionsForSourcePath(p).AnalyzerOptions));
+        private DictionaryOptions ForPath(string path) => new(set.GetOptionsForSourcePath(path).AnalyzerOptions);
     }
 
     private sealed class DictionaryOptions(ImmutableDictionary<string, string> values) : AnalyzerConfigOptions

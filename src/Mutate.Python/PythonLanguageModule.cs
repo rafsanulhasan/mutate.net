@@ -64,6 +64,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(IsProject(request.ProjectPath) ? request.ProjectPath : Path.Combine(request.ProjectPath, ProjectFileName));
         string root = Path.GetDirectoryName(manifest)!;
         var timings = new PhaseTimings();
@@ -82,11 +83,11 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
             Directory.CreateDirectory(runtime);
             foreach (string name in new[] { "__mutate_runtime__.py", "__mutate_plugin__.py", "__mutate_compile__.py" })
             {
-                await File.WriteAllTextAsync(Path.Combine(runtime, name), Resource(name), cancellationToken).ConfigureAwait(false);
+                await File.WriteAllTextAsync(Path.Combine(runtime, name), Resource(name), cancellationToken);
             }
         }
 
-        string? missing = await CheckPytestAsync(sandbox, cancellationToken).ConfigureAwait(false);
+        string? missing = await CheckPytestAsync(sandbox, cancellationToken);
         if (missing is not null)
         {
             return Failed(request, root, timings, missing);
@@ -104,7 +105,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
                 json = await engine.RunCoreAsync(
                     ["instrument", "--root", root, "--out", sandbox, .. PythonEngine.FilterArguments(request.Filter), "--skip", string.Join(',', skipped.Keys)],
                     root,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -121,7 +122,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
             List<CompileError> errors;
             using (timings.Measure(build == 1 ? "compile" : $"compile {build}"))
             {
-                errors = await CompileAsync([.. placed.Keys], sandbox, runtime, cancellationToken).ConfigureAwait(false);
+                errors = await CompileAsync([.. placed.Keys], sandbox, runtime, cancellationToken);
             }
 
             if (errors.Count == 0)
@@ -154,7 +155,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
         RuntimeDirectory = runtime;
         ProjectRoot = root;
         MutantMapFile = Path.Combine(runtime, "mutants.json");
-        await WriteMutantMapAsync(MutantMapFile, mutants, cancellationToken).ConfigureAwait(false);
+        await WriteMutantMapAsync(MutantMapFile, mutants, cancellationToken);
         return new MutationBuildResult
         {
             ProjectName = ProjectName(manifest) ?? Path.GetFileName(root),
@@ -198,7 +199,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
 
     private async Task<string?> CheckPytestAsync(string sandbox, CancellationToken cancellationToken)
     {
-        ProcessResult result = await ProcessRunner.RunAsync(engine.PythonPath, ["-c", "import pytest"], sandbox, null, TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
+        ProcessResult result = await ProcessRunner.RunAsync(engine.PythonPath, ["-c", "import pytest"], sandbox, null, TimeSpan.FromMinutes(1), cancellationToken);
         return result.ExitCode == 0
             ? null
             : $"pytest is not installed for {engine.PythonPath}. Install it with: \"{engine.PythonPath}\" -m pip install pytest";
@@ -217,7 +218,7 @@ public sealed class PythonLanguageModule(PythonEngine engine) : ILanguageModule
             sandbox,
             Environment(sandbox, runtime),
             null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         if (result.ExitCode != 0)
         {
             return [new CompileError("", 0, 0, (result.Error + result.Output).Trim())];

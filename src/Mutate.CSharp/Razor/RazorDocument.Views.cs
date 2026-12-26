@@ -61,7 +61,7 @@ internal sealed partial class RazorDocument
     private int _cursor;
 
     // The file with its Razor comments blanked, so that nothing is found in them.
-    private string _uncommented = "";
+    private readonly string _uncommented;
 
     private static bool IsView(string path) => path.EndsWith(".cshtml", StringComparison.OrdinalIgnoreCase);
 
@@ -70,7 +70,6 @@ internal sealed partial class RazorDocument
 
     private void ReadViews(SyntaxNode root, CancellationToken cancellationToken)
     {
-        _uncommented = RazorComment().Replace(Source, m => new string(' ', m.Length));
         foreach (VariableDeclaratorSyntax field in root.DescendantNodes().OfType<VariableDeclaratorSyntax>())
         {
             // The attributes without C# of elements with tag helpers are in static fields.
@@ -205,7 +204,8 @@ internal sealed partial class RazorDocument
 
     /// <summary>
     /// Reads the statements between the begin and the end of an element with tag helpers. Its content comes first, in a
-    /// lambda; then its tag helpers, their properties and the other attributes.
+    /// lambda; then its tag helpers, their properties and the other attributes, whose C# lies before the content: it does not
+    /// move the place where the search goes on.
     /// </summary>
     private void ReadElement(InvocationExpressionSyntax begin, StatementSyntax[] statements, CancellationToken cancellationToken)
     {
@@ -219,14 +219,10 @@ internal sealed partial class RazorDocument
         _html.Reset();
         Walk(begin.ArgumentList, cancellationToken);
         _html.Reset();
-        int after = _cursor;
         if (tag is { } found)
         {
             ReadTag(found, name, statements);
         }
-
-        // The C# of the attributes lies before the content: it does not move the place where the search goes on.
-        _cursor = after;
     }
 
     private void ReadTag(TextSpan tag, string name, StatementSyntax[] statements)
@@ -251,8 +247,6 @@ internal sealed partial class RazorDocument
                     BoundAttribute? shared = bound.Find(b => b.Statements.Any(s => SetsSameValue(s, assignment)));
                     (shared?.Statements ?? pending).Add(statement);
                 }
-
-                continue;
             }
 
             if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax call })
@@ -266,12 +260,12 @@ internal sealed partial class RazorDocument
                 case MemberAccessExpressionSyntax { Expression: IdentifierNameSyntax { Identifier.ValueText: TagHelperContext }, Name.Identifier.ValueText: var method }:
                     switch (method)
                     {
-                        case "Add":
-                            helpers.Add((type ?? "", statement));
+                        case "Add" when type is { } added:
+                            helpers.Add((added, statement));
                             break;
 
                         case "AddTagHelperAttribute" when AttributeName(arguments) is { } property:
-                            bound.Add(new(property, pending.Select(HelperSetBy).FirstOrDefault() ?? "", [.. pending, statement]));
+                            bound.Add(new(property, pending.Select(HelperSetBy).FirstOrDefault(), [.. pending, statement]));
                             pending.Clear();
                             break;
 
@@ -290,7 +284,6 @@ internal sealed partial class RazorDocument
                         AddView(new(ViewPartKind.DynamicAttribute, dynamic, parts));
                     }
 
-                    i = last;
                     break;
 
                 case IdentifierNameSyntax { Identifier.ValueText: "Write" }:
@@ -322,7 +315,7 @@ internal sealed partial class RazorDocument
         }
     }
 
-    private sealed record BoundAttribute(string Name, string Helper, List<StatementSyntax> Statements);
+    private sealed record BoundAttribute(string Name, string? Helper, List<StatementSyntax> Statements);
 
     /// <summary>False for an attribute its tag helper always fails without, and for one that says what is true without it.</summary>
     private static bool CanBeLeftOut(BoundAttribute attribute) => (attribute.Helper, attribute.Name.ToLowerInvariant()) switch
@@ -349,8 +342,8 @@ internal sealed partial class RazorDocument
             return false;
         }
 
-        return next.Right.IsEquivalentTo(set.Left, topLevel: false)
-            || (next.Right is CastExpressionSyntax && next.Right.IsEquivalentTo(set.Right, topLevel: false));
+        return AreEquivalent(next.Right, set.Left)
+            || (next.Right is CastExpressionSyntax && AreEquivalent(next.Right, set.Right));
     }
 
     private string? AttributeName(SeparatedSyntaxList<ArgumentSyntax> arguments) =>
@@ -452,18 +445,8 @@ internal sealed partial class RazorDocument
             : null;
 
     /// <summary>The first statement from <paramref name="from"/> that matches, or the last one of all.</summary>
-    private static int IndexOf(IReadOnlyList<StatementSyntax> statements, int from, Func<StatementSyntax, bool> matches)
-    {
-        for (int i = from; i < statements.Count; i++)
-        {
-            if (matches(statements[i]))
-            {
-                return i;
-            }
-        }
-
-        return statements.Count - 1;
-    }
+    private static int IndexOf(IReadOnlyList<StatementSyntax> statements, int from, Func<StatementSyntax, bool> matches) =>
+        Math.Min(from + statements.Skip(from).TakeWhile(s => !matches(s)).Count(), statements.Count - 1);
 
     [GeneratedRegex(@"@\*[\s\S]*?\*@", RegexOptions.CultureInvariant)]
     private static partial Regex RazorComment();

@@ -4,6 +4,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Text;
 using MutateNet.CSharp.Loading;
+using MutateNet.Testing;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -116,11 +117,11 @@ public sealed class InputsCacheTests : IDisposable
     public async Task A_save_that_is_stopped_leaves_the_last_one()
     {
         CancellationToken token = TestContext.Current.CancellationToken;
-        await InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Saved" }, token);
+        await new CallersContext().CheckAsync(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Saved" }, token));
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Stopped" }, new CancellationToken(canceled: true)));
+        await Should.ThrowAsync<OperationCanceledException>(() => InputsCache.WriteAsync(_project, new CompilationInputs { ProjectName = "Stopped" }, new CancellationToken(canceled: true)));
 
-        Assert.Equal("Saved", (await InputsCache.TryReadAsync(_project, "", "", token))!.ProjectName);
+        (await new CallersContext().CheckAsync(() => InputsCache.TryReadAsync(_project, "", "", token)))!.ProjectName.ShouldBe("Saved");
     }
 
     [Fact]
@@ -131,9 +132,11 @@ public sealed class InputsCacheTests : IDisposable
 
         CompilationInputs inputs = (await InputsCache.TryReadAsync(_project, "", "", TestContext.Current.CancellationToken))!;
 
-        Assert.Equal(("", ""), (inputs.ProjectName, inputs.AssemblyName));
-        Assert.Empty(inputs.PreprocessorSymbols);
-        Assert.Empty(inputs.GeneratorTypes);
+        Assert.Multiple(
+            () => (inputs.ProjectName, inputs.AssemblyName).ShouldBe(("", "")),
+            () => inputs.PreprocessorSymbols.ShouldBeEmpty(),
+            () => inputs.GeneratorTypes.ShouldBeEmpty(),
+            () => inputs.TargetFrameworks.ShouldBeEmpty());
     }
 
     [Fact]
@@ -232,7 +235,12 @@ public sealed class InputsCacheTests : IDisposable
             public sealed class Foldered : IIncrementalGenerator
             {
                 public void Initialize(IncrementalGeneratorInitializationContext context) =>
-                    context.RegisterSourceOutput(context.CompilationProvider, (output, _) => output.AddSource("Pages/Shared/Foldered.g.cs", "public static class Foldered;"));
+                    context.RegisterSourceOutput(context.CompilationProvider.Combine(context.AnalyzerConfigOptionsProvider), (output, input) =>
+                    {
+                        // A source file has options too.
+                        bool isDescribed = input.Right.GetOptions(input.Left.SyntaxTrees.First()).TryGetValue("described_as", out _);
+                        output.AddSource("Pages/Shared/Foldered.g.cs", isDescribed ? "" : "public static class Foldered;");
+                    });
             }
 
             [Generator]
@@ -331,7 +339,7 @@ public sealed class InputsCacheTests : IDisposable
         Project project = CreateProject(workspace);
         var loaded = (CSharpCompilation)(await project.GetCompilationAsync(token))!;
 
-        await InputsCache.WriteAsync(_project, await InputsCache.CaptureAsync(project, "f", "s", token), token);
+        await InputsCache.WriteAsync(_project, await InputsCache.CaptureAsync(project, "f", "s", [], null, token), token);
         CompilationInputs inputs = (await InputsCache.TryReadAsync(_project, "f", "s", token))!;
         CSharpCompilation rebuilt = InputsCache.Rebuild(inputs, token);
 
@@ -378,7 +386,7 @@ public sealed class InputsCacheTests : IDisposable
         CancellationToken token = TestContext.Current.CancellationToken;
         using var workspace = new AdhocWorkspace();
         Project project = CreateProject(workspace);
-        CompilationInputs inputs = await InputsCache.CaptureAsync(project, InputsCache.Fingerprint(_project, null), InputsCache.SourceSetHash(_project), token);
+        CompilationInputs inputs = await InputsCache.CaptureAsync(project, InputsCache.Fingerprint(_project, null), InputsCache.SourceSetHash(_project), [], null, token);
         await InputsCache.WriteAsync(_project, inputs, token);
 
         LoadedProject loaded = await ProjectLoader.LoadAsync(_project, null, useCache: true, token);
@@ -389,5 +397,27 @@ public sealed class InputsCacheTests : IDisposable
         Assert.Empty(loaded.Warnings);
         Assert.Equal(["Described.g.cs", "Foldered.g.cs"], loaded.GeneratorOutput.Select(Path.GetFileName).Order(StringComparer.Ordinal));
         Assert.All(loaded.GeneratorOutput, f => Assert.Contains(loaded.Compilation.SyntaxTrees, t => t.FilePath == f));
+    }
+
+    [Theory]
+    [InlineData("net10.0", "net10.0")]
+    [InlineData("net11.0", "net11.0")]
+    [InlineData(null, "net11.0")] // the newest
+    public async Task Each_target_framework_has_its_own_saved_inputs(string? asked, string expected)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        List<string> frameworks = ["net10.0", "net11.0"];
+        foreach (string framework in frameworks)
+        {
+            await InputsCache.WriteAsync(_project, new CompilationInputs { AssemblyName = "App", TargetFrameworks = frameworks, TargetFramework = framework }, token);
+        }
+
+        CompilationInputs? inputs = await InputsCache.TryReadAsync(_project, "", "", new MutateNet.Core.FrameworkSelection { Preferred = asked }, token);
+        InputsCache.Delete(_project);
+
+        Assert.Multiple(
+            () => inputs!.TargetFramework.ShouldBe(expected),
+            () => InputsCache.CachePath(_project, "net10.0").ShouldBe(Path.Combine(_root, "App", "obj", "mutate", "net10.0", "App.inputs.json")),
+            () => Directory.GetFiles(Path.Combine(_root, "App", "obj"), "*", SearchOption.AllDirectories).ShouldBeEmpty());
     }
 }

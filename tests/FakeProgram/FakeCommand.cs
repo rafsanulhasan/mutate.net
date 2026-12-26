@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 
 namespace MutateNet.Testing;
@@ -7,11 +8,17 @@ namespace MutateNet.Testing;
 public sealed class FakeCommand : IDisposable
 {
     private const string Program = "FakeProgram";
-    private readonly string _folder = Directory.CreateTempSubdirectory("mutate-fake-").FullName;
+    private readonly string _folder;
 
     /// <summary>Copies the program and sets what it answers.</summary>
     public FakeCommand(params FakeAnswer[] answers)
+        : this(Directory.CreateTempSubdirectory("mutate-fake-").FullName, answers)
     {
+    }
+
+    private FakeCommand(string folder, FakeAnswer[] answers)
+    {
+        _folder = folder;
         string executable = Program + (OperatingSystem.IsWindows() ? ".exe" : "");
         foreach (string file in new[] { executable, Program + ".dll", Program + ".runtimeconfig.json" })
         {
@@ -20,6 +27,19 @@ public sealed class FakeCommand : IDisposable
 
         FilePath = Path.Combine(_folder, executable);
         Answer(answers);
+    }
+
+    /// <summary>Copies the program into <paramref name="folder"/> under each of <paramref name="names"/>, as the tools of a toolchain are.</summary>
+    public static FakeCommand Tools(string folder, IEnumerable<string> names, params FakeAnswer[] answers)
+    {
+        Directory.CreateDirectory(folder);
+        var tools = new FakeCommand(folder, answers);
+        foreach (string name in names)
+        {
+            File.Copy(tools.FilePath, Path.Combine(folder, name + (OperatingSystem.IsWindows() ? ".exe" : "")));
+        }
+
+        return tools;
     }
 
     /// <summary>The program to start.</summary>
@@ -32,7 +52,7 @@ public sealed class FakeCommand : IDisposable
     public IReadOnlyList<FakeCall> Starts => Read("*.start");
 
     /// <summary>The lines of input that calls with <see cref="FakeAnswer.Replies"/> got so far, in order.</summary>
-    public IReadOnlyList<string> Inputs => [.. Directory.GetFiles(_folder, "*.line").Order(StringComparer.Ordinal).Select(File.ReadAllText)];
+    public IReadOnlyList<string> Inputs => [.. Directory.GetFiles(_folder, "*.line").Order(StringComparer.Ordinal).Select(f => Encoding.UTF8.GetString(File.ReadAllBytes(f)))];
 
     /// <summary>Replaces the answers.</summary>
     public void Answer(params FakeAnswer[] answers) =>

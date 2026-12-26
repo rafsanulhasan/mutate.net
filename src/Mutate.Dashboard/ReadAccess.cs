@@ -68,7 +68,12 @@ internal static class ReadAccessSetup
     }
 
     // Of a request or, on a hub, of the connection that calls a method.
-    private static HttpContext? Request(object? resource) => resource as HttpContext ?? (resource as HubInvocationContext)?.Context.GetHttpContext();
+    private static HttpContext? Request(object? resource) => resource switch
+    {
+        HttpContext request => request,
+        HubInvocationContext call => call.Context.GetHttpContext(),
+        _ => null,
+    };
 
     /// <summary>The sign-in page and what its form and the sign-out button send. Plain HTML that needs no script.</summary>
     public static void MapSignIn(this WebApplication app)
@@ -81,7 +86,7 @@ internal static class ReadAccessSetup
 
         app.MapPost("/sign-in", async (HttpContext context, ReadAccess access, ApiKeyValidator keys) =>
         {
-            IFormCollection? form = context.Request.HasFormContentType ? await context.Request.ReadFormAsync(context.RequestAborted).ConfigureAwait(false) : null;
+            IFormCollection? form = context.Request.HasFormContentType ? await context.Request.ReadFormAsync(context.RequestAborted) : null;
             string? returnTo = form?["return"];
             string? key = form?["key"].ToString().Trim();
             if (!keys.ReadingNeedsKey)
@@ -95,7 +100,7 @@ internal static class ReadAccessSetup
             }
 
             var identity = new ClaimsIdentity([new Claim(ReadAccess.KeyClaim, ApiKeyValidator.Fingerprint(key!))], CookieAuthenticationDefaults.AuthenticationScheme);
-            await context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true }).ConfigureAwait(false);
+            await context.SignInAsync(new ClaimsPrincipal(identity), new AuthenticationProperties { IsPersistent = true });
             return GoTo(returnTo);
         }).AllowAnonymous();
 
@@ -103,7 +108,7 @@ internal static class ReadAccessSetup
         {
             if (!FromElsewhere(context.Request))
             {
-                await context.SignOutAsync().ConfigureAwait(false);
+                await context.SignOutAsync();
             }
 
             return GoTo(null);

@@ -21,6 +21,7 @@ public static class GoCodeCoverage
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(filter);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(GoLanguageModule.IsProject(project) ? project : Path.Combine(project, GoLanguageModule.ProjectFileName));
         string root = Path.GetDirectoryName(manifest)!;
         string copy = Path.Combine(work, "src");
@@ -30,14 +31,14 @@ public static class GoCodeCoverage
 
         // Tests that fail do not matter: go writes the profile all the same.
         ProcessResult run = await ProcessRunner.RunAsync(
-            engine.GoPath, ["test", "-vet=off", "-count=1", "-covermode=set", "-coverpkg=./...", $"-coverprofile={profile}", "./..."], copy, engine.ProcessEnvironment(), null, cancellationToken).ConfigureAwait(false);
+            engine.GoPath, ["test", "-vet=off", "-count=1", "-covermode=set", "-coverpkg=./...", $"-coverprofile={profile}", "./..."], copy, engine.ProcessEnvironment(), null, cancellationToken);
         if (!File.Exists(profile))
         {
             throw new InvalidOperationException($"go test -cover gave no figures: {(run.Error + run.Output).Trim()}");
         }
 
         var coverage = CodeCoverage.Parse(
-            await engine.RunCoreAsync(["coverage", "--root", root, "--profile", profile, .. GoEngine.FilterArguments(filter with { ExcludeMutators = [] })], root, cancellationToken).ConfigureAwait(false));
+            await engine.RunCoreAsync(["coverage", "--root", root, "--profile", profile, .. GoEngine.FilterArguments(filter with { ExcludeMutators = [] })], root, cancellationToken));
         coverage.AddNote(NoBranches);
         return coverage;
     }

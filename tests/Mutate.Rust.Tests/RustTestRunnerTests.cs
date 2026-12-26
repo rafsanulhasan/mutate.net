@@ -284,4 +284,14 @@ public sealed class RustTestRunnerTests : IDisposable
     [Fact]
     public void A_thread_name_can_hold_a_tab() =>
         Assert.Equal(("a\tb", "12", 34, 56L), RustTestRunner.ParseCoverageLine("a\tb\t12\t34\t56"));
+
+    [Fact]
+    public async Task Runs_do_not_come_back_to_the_callers_context()
+    {
+        await using RustTestRunner runner = Create();
+        var context = new CallersContext();
+
+        await context.CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        await context.CheckAsync(() => runner.RunMutantAsync(1, ["0:a::one"], s_long, freshHost: false, TestContext.Current.CancellationToken));
+    }
 }

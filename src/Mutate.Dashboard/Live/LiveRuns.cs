@@ -66,11 +66,7 @@ internal sealed class LiveRuns(TimeProvider time)
             if (Find(update.Id, connection) is { } entry)
             {
                 entry.Results.AddRange(update.Results);
-                if (entry.Results.Count > MaxResults)
-                {
-                    entry.Results.RemoveRange(0, entry.Results.Count - MaxResults);
-                }
-
+                entry.Results.RemoveRange(0, Math.Max(0, entry.Results.Count - MaxResults));
                 Set(entry, entry.View with { State = LiveState.Running, Phase = update.Phase, Done = update.Done, ToTest = update.ToTest, Counts = update.Counts }, update.Results);
             }
         }
@@ -96,7 +92,7 @@ internal sealed class LiveRuns(TimeProvider time)
             return;
         }
 
-        await Task.Delay(Patience, time).ConfigureAwait(false);
+        await Task.Delay(Patience, time);
         Move(connection, LiveState.Waiting, LiveState.Lost);
     }
 

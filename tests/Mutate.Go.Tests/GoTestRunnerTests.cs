@@ -245,4 +245,14 @@ public sealed class GoTestRunnerTests : IDisposable
         Assert.Equal(ResultCache.HashText("a_test.go\0one\0b_test.go\0two\nlines\0"), GoTestRunner.Fingerprint(_root));
         Assert.Null(GoTestRunner.Fingerprint(Path.Combine(_root, "missing")));
     }
+
+    [Fact]
+    public async Task Runs_do_not_come_back_to_the_callers_context()
+    {
+        await using var runner = new GoTestRunner(Options());
+        var context = new CallersContext();
+
+        await context.CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        await context.CheckAsync(() => runner.RunMutantAsync(1, ["0:TestA"], s_long, freshHost: false, TestContext.Current.CancellationToken));
+    }
 }

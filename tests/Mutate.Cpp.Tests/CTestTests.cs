@@ -57,10 +57,12 @@ public sealed class CTestTests
         string separator = Path.PathSeparator.ToString();
         IReadOnlyDictionary<string, string?> environment = CTest.ReadEnvironment(
             ["P=b", "S=x", "GONE=1"],
-            ["P=path_list_prepend:a", "P=path_list_append:c", "S=string_append:y", "S=string_prepend:w", "GONE=unset:", "N=set:n:m", "L=cmake_list_append:1", "L=cmake_list_append:2"]);
+            ["P=path_list_prepend:a", "P=path_list_append:c", "S=string_append:y", "S=string_prepend:w", "GONE=unset:", "N=set:n:m", "L=cmake_list_append:1", "L=cmake_list_append:2", "L=cmake_list_prepend:0", "L=cmake_list_prepend:", "L=reset", "NEW=path_list_prepend"]);
 
-        Assert.Equal($"a{separator}b{separator}c", environment["P"]);
-        Assert.Equal(("wxy", null, "n:m", "1;2"), (environment["S"], environment["GONE"], environment["N"], environment["L"]));
+        Assert.Multiple(
+            () => environment["P"].ShouldBe($"a{separator}b{separator}c"),
+            () => (environment["S"], environment["GONE"], environment["N"], environment["L"]).ShouldBe(("wxy", null, "n:m", "0;1;2")),
+            () => environment["NEW"].ShouldBe(""));
     }
 
     [Fact]
@@ -93,6 +95,24 @@ public sealed class CTestTests
     }
 
     [Fact]
+    public void An_error_in_an_assembly_macro_is_also_where_the_macro_is_used()
+    {
+        const string Output = """
+            /p/f.s:9: Info: macro invoked from here
+            /p/f.s:3: Error: no such instruction: `subqx'
+            /p/f.s:12: Info: macro invoked from here
+            /p/f.s:20: Error: junk
+            """;
+
+        CppLanguageModule.ReadErrors(Output, "/p").ShouldBe([
+                new SourceError("f.s", 9, 0, "Info: macro invoked from here"),
+                new SourceError("f.s", 3, 0, "no such instruction: `subqx'"),
+                new SourceError("f.s", 12, 0, "no such instruction: `subqx'"),
+                new SourceError("f.s", 20, 0, "junk"),
+            ]);
+    }
+
+    [Fact]
     public void Errors_of_MSVC_are_in_parentheses() =>
         Assert.Equal(
             [new SourceError("src/a.cpp", 3, 14, "'-': no operator"), new SourceError("src/a.cpp", 5, 0, "syntax")],
@@ -107,4 +127,33 @@ public sealed class CTestTests
     [Fact]
     public void The_highest_count_of_a_mutant_counts() =>
         Assert.Equal([new(1, 4), new(2, 1), new(3, int.MaxValue)], CppTestRunner.ReadCoverage(["1 1", "1 2", "2 1", "1 4", "1", "x 2", "3 4294967295", ""]));
+
+    [Fact]
+    public void Tests_after_a_disabled_one_and_switches_that_are_off_count()
+    {
+        IReadOnlyList<CTest> tests = CTest.Read("""
+            {"tests":[
+              {"name":"off","properties":[{"name":"DISABLED","value":true}]},
+              {"name":"on","command":["/b/t"],"properties":[{"name":"DISABLED","value":false},{"name":"WILL_FAIL","value":false},{"name":"LABELS","value":"slow"},
+                {"name":"ENVIRONMENT","value":["A=1"]},{"name":"ENVIRONMENT_MODIFICATION","value":["A=string_append:2"]}]}]}
+            """, "/b");
+
+        CTest test = tests.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => (test.Name, test.WillFail).ShouldBe(("on", false)),
+            () => test.Labels.ShouldBe(["slow"]),
+            () => test.Environment["A"].ShouldBe("12"));
+    }
+
+    [Fact]
+    public void Environment_changes_start_from_the_variables_of_this_process()
+    {
+        IReadOnlyDictionary<string, string?> environment = CTest.ReadEnvironment(
+            ["A=x"], ["PATH=string_append:+", "A=path_list_append:", "MUTATE_NO_SUCH_VARIABLE=path_list_prepend:y"]);
+
+        Assert.Multiple(
+            () => environment["PATH"].ShouldBe(Environment.GetEnvironmentVariable("PATH") + "+"),
+            () => environment["A"].ShouldBe("x"),
+            () => environment["MUTATE_NO_SUCH_VARIABLE"].ShouldBe("y"));
+    }
 }

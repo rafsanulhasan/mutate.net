@@ -121,6 +121,23 @@ public sealed class ArchitectureListTests : IDisposable
             """);
     }
 
+    /// <summary>The copies are made without symbols here: this test's assemblies have no .pdb.</summary>
+    [Fact]
+    public void A_property_of_a_generic_interface_keeps_its_whole_name()
+    {
+        CSharpCompilation compilation = Compile("Explicit", """
+            namespace App
+            {
+                public interface IBox<T> { T Item { get; } }
+                public class Box : IBox<int> { int IBox<int>.Item { get; } = 1; }
+            }
+            """);
+        Check(compilation, [], """
+            3 arch.drop-interface-prefix: public interface Box; App.IBox`1 is named Box, without the prefix I
+            4 arch.make-mutable: public class Box /* App.IBox<System.Int32>.Item is not readonly */; App.Box has a field that is not readonly (App.IBox<System.Int32>.Item)
+            """);
+    }
+
     [Fact]
     public void Names_and_namespaces()
     {

@@ -13,12 +13,19 @@
     <!-- What the test sources of the rx.* mutators are compiled against. -->
     <PackageReference Include="R3" />
     <PackageReference Include="System.Reactive" />
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3.mtp-v2" />
+    <Using Include="Shouldly" />
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
     <!-- A component and the code the Razor source generator of SDK 11.0.101 writes for it (".cs." would be taken for Czech). -->
     <EmbeddedResource WithCulture="false" Include="Razor/*.txt" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\ShouldSucceed.cs" Link="ShouldSucceed.cs" />
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\Mutate.CSharp\Mutate.CSharp.csproj" />

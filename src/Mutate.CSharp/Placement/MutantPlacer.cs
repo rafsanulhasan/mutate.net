@@ -83,7 +83,7 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
     /// the reads of static fields in <paramref name="reads"/> as coverage of the fields' mutants.
     /// </summary>
     public static SyntaxNode Place(SyntaxNode root, IReadOnlyDictionary<SyntaxNode, List<PlacedMutation>> sites, IReadOnlyDictionary<SyntaxNode, FieldMutants> reads) =>
-        sites.Count + reads.Count == 0 ? root : new MutantPlacer(sites, reads).Visit(root)!;
+        new MutantPlacer(sites, reads).Visit(root)!;
 
     public override SyntaxNode? Visit(SyntaxNode? node)
     {
@@ -111,9 +111,8 @@ internal sealed class MutantPlacer : CSharpSyntaxRewriter
                 InvocationExpression(s_discardMethod, ArgumentList(SingletonSeparatedList(Argument(PlaceExpression(expression, mutations)))))
                     .WithTriviaFrom(expression),
             ExpressionSyntax expression when mutations[0].Shape != MutationShape.Replace => PlaceInPlace(expression, mutations),
-            ExpressionSyntax expression => PlaceExpression(expression, mutations),
-            _ => visited,
-        } as SyntaxNode;
+            _ => PlaceExpression((ExpressionSyntax)visited!, mutations),
+        };
     }
 
     private static InvocationExpressionSyntax IsActive(int id) => InvocationExpression(s_isMethod, ArgumentList(SingletonSeparatedList(Number(id))));

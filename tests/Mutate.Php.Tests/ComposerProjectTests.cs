@@ -18,10 +18,13 @@ public sealed class ComposerProjectTests
         Assert.Equal(["src", "b", "c", "d", "e.php"], project.Autoload);
     }
 
-    [Fact]
-    public void Without_autoload_there_is_a_default_for_all()
+    /// <summary>PHP writes an empty map as an empty list.</summary>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{ "autoload": [], "config": [] }""")]
+    public void Without_autoload_there_is_a_default_for_all(string json)
     {
-        ComposerProject project = ComposerProject.Read("{}");
+        ComposerProject project = ComposerProject.Read(json);
 
         Assert.Equal((null, "vendor"), (project.Name, project.VendorDirectory));
         Assert.Empty(project.Autoload);

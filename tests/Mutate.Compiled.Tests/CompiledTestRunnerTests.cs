@@ -144,4 +144,126 @@ public sealed class CompiledTestRunnerTests : IDisposable
 
         await Create().DisposeAsync();
     }
+
+    [Fact]
+    public async Task Runs_do_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        CompiledTestRunner runner = Create(List("a"), Coverage("a"), Run("a", "passed"));
+
+        await context.CheckAsync(() => runner.RunCoveragePassAsync(TestContext.Current.CancellationToken));
+        await context.CheckAsync(() => runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromSeconds(5), freshHost: false, TestContext.Current.CancellationToken));
+        await context.CheckAsync(async () => await runner.DisposeAsync().ConfigureAwait(false));
+    }
+
+    private static FakeReply RunWithin(int milliseconds, string outcome) => new()
+    {
+        WhenInput = $"\"timeoutMs\":{milliseconds},\"mutant\":7",
+        Output = $$"""{"id":$id,"outcome":"{{outcome}}","ms":600}""" + "\n",
+    };
+
+    [Theory]
+    [InlineData(5000, 505)] // twice what it took, and half a second
+    [InlineData(505, 505)]
+    [InlineData(400, 400)] // never more than there is
+    public async Task The_first_turn_of_a_test_is_a_short_one(int timeout, int turn)
+    {
+        await using CompiledTestRunner runner = Create(List("a"), Coverage("a"), RunWithin(turn, "failed"));
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        MutantRunResult result = await runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromMilliseconds(timeout), freshHost: false, TestContext.Current.CancellationToken);
+
+        (result.Status, result.KillingTestId).ShouldBe((MutantStatus.Killed, "0:a"));
+    }
+
+    [Fact]
+    public async Task The_second_test_gets_what_the_first_one_left()
+    {
+        await using CompiledTestRunner runner = Create(List("a", "b"), Coverage("a"), Coverage("b"), RunWithin(505, "passed"), RunWithin(100, "failed"));
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        MutantRunResult result = await runner.RunMutantAsync(7, ["0:a", "0:b"], TimeSpan.FromMilliseconds(700), freshHost: false, TestContext.Current.CancellationToken);
+
+        (result.Status, result.KillingTestId).ShouldBe((MutantStatus.Killed, "0:b"));
+    }
+
+    [Fact]
+    public async Task A_test_that_has_no_time_left_is_not_asked_for_again()
+    {
+        // The engine would answer a second request with a failure.
+        await using CompiledTestRunner runner = Create(List("a"), Coverage("a"), RunWithin(505, "timeout"), RunWithin(0, "failed"));
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        MutantRunResult result = await runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromMilliseconds(600), freshHost: false, TestContext.Current.CancellationToken);
+
+        (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromMilliseconds(600)));
+    }
+
+    [Fact]
+    public async Task Requests_that_wait_for_each_other_do_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        await using CompiledTestRunner runner = Create(List("a"), Coverage("a"), Run("a", "passed"));
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        MutantRunResult[] results = await context.CheckAsync(() => Task.WhenAll(Enumerable.Range(0, 20).Select(
+            _ => runner.RunMutantAsync(7, ["0:a"], TimeSpan.FromSeconds(5), freshHost: false, TestContext.Current.CancellationToken))));
+
+        Assert.All(results, r => r.Status.ShouldBe(MutantStatus.Survived));
+    }
+
+    [Fact]
+    public async Task The_engine_ends_with_the_runner()
+    {
+        CompiledTestRunner runner = Create(List("a"), Coverage("a"));
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        using var engine = System.Diagnostics.Process.GetProcessById(_core.Starts.ShouldHaveSingleItem().ProcessId);
+
+        await runner.DisposeAsync();
+        await runner.DisposeAsync();
+
+        engine.WaitForExit(30_000).ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Nothing_runs_without_options_or_tests()
+    {
+        Should.Throw<ArgumentNullException>(() => new CompiledTestRunner(null!)).ParamName.ShouldBe("options");
+        await using CompiledTestRunner runner = Create();
+        (await Should.ThrowAsync<ArgumentNullException>(() => runner.RunMutantAsync(1, null!, TimeSpan.Zero, freshHost: false, TestContext.Current.CancellationToken))).ParamName.ShouldBe("testIds");
+    }
+
+    [Fact]
+    public async Task What_an_engine_says_after_its_last_answer_is_in_the_error()
+    {
+        await using CompiledTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply { ClosesOutput = true, DelayMilliseconds = 300, Error = "stack overflow\n", ExitCode = 3 });
+
+        (await Should.ThrowAsync<CompiledRunFailedException>(() => RunAsync(runner, "0:a"))).Message.ShouldBe("mutate-wasm-core stopped: stack overflow");
+        _core.Inputs[0].ShouldStartWith("{\"id\":", Case.Sensitive); // no byte order mark
+    }
+
+    [Fact]
+    public async Task An_answer_nobody_asked_for_is_passed_over()
+    {
+        FakeReply twice = Coverage("a");
+        twice.Output += twice.Output;
+        await using CompiledTestRunner runner = Create(List("a"), twice, Run("a", "failed"));
+
+        (await RunAsync(runner, "0:a").WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken)).Status.ShouldBe(MutantStatus.Killed);
+    }
+
+    [Fact]
+    public async Task Disposing_of_the_runner_ends_a_test_that_runs()
+    {
+        CompiledTestRunner runner = Create(List("a"), Coverage("a"), new FakeReply());
+        Task<MutantRunResult> running = RunAsync(runner, "0:a");
+        while (_core.Inputs.Count < 3)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        await runner.DisposeAsync();
+
+        (await Should.ThrowAsync<CompiledRunFailedException>(() => running.WaitAsync(TimeSpan.FromSeconds(20)))).Message.ShouldStartWith("mutate-wasm-core stopped:", Case.Sensitive);
+    }
 }

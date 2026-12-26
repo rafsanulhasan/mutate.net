@@ -52,20 +52,30 @@ internal sealed class LiveHub(LiveRuns runs, ApiKeyValidator keys) : Hub
     public static string Group(string? id) => id is null ? AllRuns : "run " + id;
 }
 
+/// <summary>News that waits for a reader.</summary>
+internal static class LiveQueue
+{
+    /// <summary>How much news waits at most.</summary>
+    public const int Length = 10_000;
+
+    /// <summary>A queue that drops the oldest news when its reader is that far behind: whoever writes never waits.</summary>
+    public static Channel<LiveRunNews> Create() => Channel.CreateBounded<LiveRunNews>(new BoundedChannelOptions(Length) { FullMode = BoundedChannelFullMode.DropOldest });
+}
+
 /// <summary>Passes the news on to the pages in browsers, in order.</summary>
 internal sealed class LiveBroadcast(LiveRuns runs, IHubContext<LiveHub> hub) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var queue = Channel.CreateBounded<LiveRunNews>(new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+        var queue = LiveQueue.Create();
         void Enqueue(LiveRunNews news) => queue.Writer.TryWrite(news);
         runs.Changed += Enqueue;
         try
         {
-            await foreach (LiveRunNews news in queue.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+            await foreach (LiveRunNews news in queue.Reader.ReadAllAsync(stoppingToken))
             {
-                await hub.Clients.Group(LiveHub.Group(news.View.Run.Id)).SendAsync(LiveFeed.News, news, stoppingToken).ConfigureAwait(false);
-                await hub.Clients.Group(LiveHub.Group(null)).SendAsync(LiveFeed.News, news with { Results = [] }, stoppingToken).ConfigureAwait(false);
+                await hub.Clients.Group(LiveHub.Group(news.View.Run.Id)).SendAsync(LiveFeed.News, news, stoppingToken);
+                await hub.Clients.Group(LiveHub.Group(null)).SendAsync(LiveFeed.News, news with { Results = [] }, stoppingToken);
             }
         }
         catch (OperationCanceledException)
@@ -88,7 +98,7 @@ internal sealed class ServerLiveFeed(LiveRuns runs) : ILiveFeed
     {
         private readonly LiveRuns _runs;
         private readonly string? _id;
-        private readonly Channel<LiveRunNews> _queue = Channel.CreateBounded<LiveRunNews>(new BoundedChannelOptions(10_000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+        private readonly Channel<LiveRunNews> _queue = LiveQueue.Create();
 
         public Subscription(LiveRuns runs, string? id, Func<LiveRunNews, Task> onNews)
         {
@@ -97,11 +107,11 @@ internal sealed class ServerLiveFeed(LiveRuns runs) : ILiveFeed
             runs.Changed += Enqueue;
             _ = Task.Run(async () =>
             {
-                await foreach (LiveRunNews news in _queue.Reader.ReadAllAsync().ConfigureAwait(false))
+                await foreach (LiveRunNews news in _queue.Reader.ReadAllAsync())
                 {
                     try
                     {
-                        await onNews(news).ConfigureAwait(false);
+                        await onNews(news);
                     }
                     catch (ObjectDisposedException)
                     {
@@ -121,8 +131,8 @@ internal sealed class ServerLiveFeed(LiveRuns runs) : ILiveFeed
 
         public ValueTask DisposeAsync()
         {
+            // What reads the queue goes away with it, once nothing writes to it any more.
             _runs.Changed -= Enqueue;
-            _queue.Writer.TryComplete();
             return ValueTask.CompletedTask;
         }
     }

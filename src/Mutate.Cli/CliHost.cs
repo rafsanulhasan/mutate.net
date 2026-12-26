@@ -98,6 +98,9 @@ internal sealed record CliHost
     public Func<MtpTestRunnerOptions, ITestRunner> DotnetRunner { get; init; } = o =>
         WasmTestApplication.Is(o.TestApplicationPath) ? new WasmTestRunner(o, WasmTestApplication.Node(Environment.GetEnvironmentVariable)) : new MtpTestRunner(o);
 
+    /// <summary>Starts to compile built test applications ahead of time; the names are those of the mutated assemblies. Never fails.</summary>
+    public Func<Precompiler, IReadOnlyList<string>, IReadOnlyCollection<string>, Task> Precompile { get; init; } = (precompiler, applications, mutated) => precompiler.PrepareAsync(applications, mutated);
+
     /// <summary>Measures the code coverage of C# and F# projects.</summary>
     public Func<DotnetCoverageRequest, CancellationToken, Task<IReadOnlyDictionary<string, CodeCoverage>>> CodeCoverage { get; init; } = DotnetCodeCoverage.MeasureAsync;
 

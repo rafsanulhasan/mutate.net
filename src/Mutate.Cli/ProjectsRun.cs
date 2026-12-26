@@ -31,11 +31,11 @@ internal static class ProjectsRun
         }
 
         List<Part> parts = Parts(selection);
-        string[] languages = [.. parts.Select(p => p.Component).Concat(parts.Any(p => p.Component == "csharp") ? ["fsharp"] : []).Distinct()];
+        IReadOnlyCollection<string> languages = Languages(selection);
         run.Kind = "projects";
         run.Targets = [.. parts.SelectMany(p => p.Files)];
         run.Thresholds = options.Thresholds;
-        run.Live = await CliApp.StartLiveAsync(options.Live, commandLine, request.Config, request.BaseDirectory, request.StartedAt, error, host, cancellationToken).ConfigureAwait(false);
+        run.Live = await CliApp.StartLiveAsync(options.Live, commandLine, request.Config, request.BaseDirectory, request.StartedAt, error, host, cancellationToken);
 
         var reports = new List<MutationReport>();
         var results = new List<SchedulerResult>();
@@ -71,14 +71,14 @@ internal static class ProjectsRun
                 .With("--output", folder)
                 .With("--reporter", "json")
                 .With("--break-at", (own.Thresholds.Break == options.Thresholds.Break ? 0 : own.Thresholds.Break).ToString(CultureInfo.InvariantCulture));
-            if (Least(own.Scheduler.MaxMutants, mutantsLeft) is { } mostMutants)
+            if (((int?[])[own.Scheduler.MaxMutants, mutantsLeft]).Min() is { } mostMutants)
             {
                 ownLine = ownLine.With("--max-mutants", mostMutants.ToString(CultureInfo.InvariantCulture));
             }
 
-            if (Least(own.Scheduler.TimeBudget, timeLeft) is { } mostTime)
+            if (((TimeSpan?[])[own.Scheduler.TimeBudget, timeLeft]).Min() is { } mostTime)
             {
-                ownLine = ownLine.With("--time-budget", Math.Max(1, (long)Math.Ceiling(mostTime.TotalSeconds)).ToString(CultureInfo.InvariantCulture));
+                ownLine = ownLine.With("--time-budget", ((long)Math.Ceiling(mostTime.TotalSeconds)).ToString(CultureInfo.InvariantCulture));
             }
 
             if (CliApp.ResolveIncrementalFile(ownLine, config, request.BaseDirectory, host) is { } incremental)
@@ -87,8 +87,7 @@ internal static class ProjectsRun
                 ownLine = ownLine.With("--incremental-file", Path.Combine(Path.GetDirectoryName(incremental)!, $"{Path.GetFileNameWithoutExtension(incremental)}.{part.Name}{Path.GetExtension(incremental)}"));
             }
 
-            config.Reporters = [];
-            var errors = new StringWriter(CultureInfo.InvariantCulture);
+            var errors = new KeptWriter(error);
             var record = new RunRecord(output, host.Time)
             {
                 Live = run.Live,
@@ -96,9 +95,9 @@ internal static class ProjectsRun
             };
             run.Live?.NextPart(highestId);
             int code = await RunPartAsync(
-                request with { CommandLine = ownLine, Config = config, Selection = part.Selection, Error = new TeeWriter(error, errors), Run = record },
+                request with { CommandLine = ownLine, Config = config, Selection = part.Selection, Error = errors, Run = record },
                 run.Live,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
             codes.Add(code);
             foreach (string reason in record.Completion.Reasons)
             {
@@ -127,9 +126,9 @@ internal static class ProjectsRun
         string? Read(ReportProject project, string file) => readers[project.Path](project, file);
         run.Report = all;
         run.Testing = SchedulerResult.Combine(results);
-        run.ReportPaths = await CliApp.WriteReportsAsync(all, options.Reporters, options.OutputDirectory, options.Thresholds, Read, host.Variable, cancellationToken).ConfigureAwait(false);
+        run.ReportPaths = await CliApp.WriteReportsAsync(all, options.Reporters, options.OutputDirectory, options.Thresholds, Read, host.Variable, cancellationToken);
         WriteSummary(output, all, options.Thresholds, run, host.Time.GetElapsedTime(request.Start));
-        await CliApp.PublishAsync(all, options.Reporters, commandLine, request.Config, request.BaseDirectory, Read, output, error, host, cancellationToken).ConfigureAwait(false);
+        await CliApp.PublishAsync(all, options.Reporters, commandLine, request.Config, request.BaseDirectory, Read, output, error, host, cancellationToken);
 
         // A failure of any project first, then what the whole run says, then what a part's own thresholds say.
         if (codes.FirstOrDefault(c => c is CliApp.Failure or CliApp.UsageError) is not CliApp.Success and var failure)
@@ -147,7 +146,7 @@ internal static class ProjectsRun
         var steps = new StepReporter(request.Output, request.CommandLine.Has("--verbose"), request.Host.Time) { Live = live };
         try
         {
-            return await CliApp.RunSelectionAsync(request, steps, cancellationToken).ConfigureAwait(false);
+            return await CliApp.RunSelectionAsync(request, steps, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !DiskSpace.IsDiskFull(ex))
         {
@@ -156,6 +155,10 @@ internal static class ProjectsRun
             return CliApp.Failure;
         }
     }
+
+    /// <summary>The components of the run's languages; a solution with C# projects can have F# projects too.</summary>
+    internal static IReadOnlyCollection<string> Languages(ProjectSelection selection) =>
+        selection.Components.Contains("csharp") ? [.. selection.Components, "fsharp"] : [.. selection.Components];
 
     private static List<Part> Parts(ProjectSelection selection)
     {
@@ -175,26 +178,26 @@ internal static class ProjectsRun
         if (selection.Solution is not null || selection.Dotnet.Count > 0)
         {
             string component = selection.Solution is null && selection.Dotnet.All(p => InstalledComponents.ForProject(p) == "fsharp") ? "fsharp" : "csharp";
-            parts.Add(new Part(Unique("dotnet"), component, new ProjectSelection(selection.Solution, selection.Dotnet, selection.TestProjects)));
+            parts.Add(new Part(Unique("dotnet"), component, selection with { Projects = selection.Dotnet }));
         }
 
-        parts.AddRange(selection.Others.Select(p => new Part(Unique(Path.GetFileName(Path.GetDirectoryName(p))!), InstalledComponents.ForProject(p), new ProjectSelection(null, [p], []))));
+        parts.AddRange(selection.Others.Select(p => new Part(Unique(Path.GetFileName(Path.GetDirectoryName(p))!), InstalledComponents.ForProject(p), selection with { Solution = null, Projects = [p] })));
         return parts;
     }
 
-    /// <summary>The report of a part that wrote none: its projects, with what it said went wrong.</summary>
+    /// <summary>The report of a part that wrote none: its projects, with what it said went wrong. The report of all has the times.</summary>
     private static MutationReport Failed(CliApp.RunRequest request, Part part, string errors, MutationThresholds thresholds) =>
         MutationReport.Create(
             CliApp.Version,
             request.StartedAt,
-            request.Host.Time.GetUtcNow(),
+            request.StartedAt,
             [.. part.Files.Select(file => new MutationBuildResult
             {
                 ProjectName = part.Component is "csharp" or "fsharp" ? Path.GetFileNameWithoutExtension(file) : Path.GetFileName(Path.GetDirectoryName(file))!,
                 ProjectPath = file,
-                Language = part.Component switch { "js" => "javascript", var other => other },
+                Language = InstalledComponents.ForProject(file) switch { "js" => "javascript", var other => other },
                 Mutants = [],
-                Errors = [errors.Trim() is { Length: > 0 } said ? said : "The run failed."],
+                Errors = [errors.Trim()],
                 Timings = new PhaseTimings(),
             })],
             thresholds);
@@ -203,11 +206,7 @@ internal static class ProjectsRun
     {
         var text = new StringBuilder();
         text.AppendLine(CultureInfo.InvariantCulture, $"All projects  {report.Projects.Count}");
-        if (report.Projects.Count > 0)
-        {
-            text.Append(SolutionRun.ProjectTable(report));
-        }
-
+        text.Append(SolutionRun.ProjectTable(report));
         if (run.Testing is { } testing)
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"Tests     {testing.Tests}, {testing.Tested} mutants tested, {testing.Reused} reused from earlier runs");
@@ -225,30 +224,21 @@ internal static class ProjectsRun
         output.Write(text.ToString());
     }
 
-    private static T? Least<T>(T? a, T? b) where T : struct, IComparable<T> =>
-        a is { } x && b is { } y ? (x.CompareTo(y) <= 0 ? x : y) : a ?? b;
-
-    /// <summary>Writes to two writers.</summary>
-    private sealed class TeeWriter(TextWriter first, TextWriter second) : TextWriter(CultureInfo.InvariantCulture)
+    /// <summary>Passes on what is written, and keeps it.</summary>
+    internal sealed class KeptWriter(TextWriter next) : StringWriter(CultureInfo.InvariantCulture)
     {
-        public override Encoding Encoding => first.Encoding;
+        public override Encoding Encoding => next.Encoding;
 
         public override void Write(char value)
         {
-            first.Write(value);
-            second.Write(value);
+            next.Write(value);
+            base.Write(value);
         }
 
         public override void Write(string? value)
         {
-            first.Write(value);
-            second.Write(value);
-        }
-
-        public override void WriteLine(string? value)
-        {
-            first.WriteLine(value);
-            second.WriteLine(value);
+            next.Write(value);
+            base.Write(value);
         }
     }
 }

@@ -180,4 +180,8 @@ public sealed class JavaScriptBuildTests : IDisposable
         Assert.Equal(new TypeScriptCheck("", 0, 0, 0, 0, 0, TimeSpan.Zero), check);
         Assert.Equal("TypeScript checker (typescript ): 0 of 0 mutants do not compile and are not tested; 0 checks in 0 files, 0 ms", check!.Summary);
     }
+
+    [Fact]
+    public async Task A_build_does_not_come_back_to_the_callers_context() =>
+        (await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors.ShouldBeEmpty();
 }

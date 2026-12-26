@@ -22,6 +22,7 @@ public static class ProcessRunner
         TimeSpan? timeout,
         CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         var info = new ProcessStartInfo(fileName)
         {
             WorkingDirectory = workingDirectory,
@@ -70,31 +71,32 @@ public static class ProcessRunner
             bool timedOut = false;
             try
             {
-                await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+                await process.WaitForExitAsync(limit.Token);
             }
             catch (OperationCanceledException)
             {
                 Stop(process);
                 cancellationToken.ThrowIfCancellationRequested();
                 timedOut = true;
-                await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
             }
 
-            string stdout = await output.ConfigureAwait(false);
-            string stderr = await error.ConfigureAwait(false);
+            string stdout = await output;
+            string stderr = await error;
             return new ProcessResult(timedOut ? -1 : process.ExitCode, stdout, stderr, timedOut, Stopwatch.GetElapsedTime(start));
         }
     }
 
-    private static void Stop(Process process)
+    /// <summary>Kills a process and everything it started; nothing happens when it has exited or was disposed of already.</summary>
+    public static void Stop(Process process)
     {
+        ArgumentNullException.ThrowIfNull(process);
         try
         {
             process.Kill(entireProcessTree: true);
         }
         catch (InvalidOperationException)
         {
-            // It has already exited.
+            // There is no process any more.
         }
     }
 }

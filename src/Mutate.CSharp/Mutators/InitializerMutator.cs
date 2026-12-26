@@ -45,14 +45,8 @@ internal sealed class InitializerMutator : IMutator
             return;
         }
 
-        MutatorDescriptor? descriptor = initializer.Kind() switch
-        {
-            SyntaxKind.ObjectInitializerExpression => s_object,
-            SyntaxKind.CollectionInitializerExpression => s_collection,
-            _ => null,
-        };
-
-        if (descriptor is not null && !HasRequiredMembers(model.GetTypeInfo(creation, cancellationToken).Type))
+        MutatorDescriptor descriptor = initializer.IsKind(SyntaxKind.ObjectInitializerExpression) ? s_object : s_collection;
+        if (!HasRequiredMembers(model.GetTypeInfo(creation, cancellationToken).Type))
         {
             InitializerExpressionSyntax empty = InitializerExpression(initializer.Kind(), SeparatedList<ExpressionSyntax>());
             output.Add(new(node, creation.WithInitializer(empty).WithoutTrivia(), descriptor.Id, descriptor.Description));

@@ -6,4 +6,4 @@ using MutateNet.Dashboard;
 var program = new DashboardProgram(Console.Out, Console.Error, WindowsServiceHelpers.IsWindowsService(),
     (source, message) => EventLog.WriteEntry(source, message, EventLogEntryType.Error));
 #pragma warning restore CA1416
-return await program.RunAsync(args, Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS")).ConfigureAwait(false);
+return await program.RunAsync(args, Environment.GetEnvironmentVariable("ASPNETCORE_HTTP_PORTS"));

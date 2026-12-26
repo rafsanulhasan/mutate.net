@@ -75,16 +75,18 @@ internal static partial class Arm64Mutators
 
     private static readonly HashSet<string> s_flags = ["cmp", "cmn", "ccmp", "ccmn", "fcmp", "fcmpe", "fccmp", "tst", "ands", "bics", "adds", "subs", "adcs", "sbcs", "negs", "ngcs"];
 
+    private const string None = "";
+
     /// <summary>The changes of an instruction.</summary>
     public static IEnumerable<Change> Find(IReadOnlyList<Statement> code, int at)
     {
         Statement s = code[at];
         IReadOnlyList<string> operands = s.Operands;
         string mnemonic = s.Mnemonic;
-        string destination = operands.Count > 0 ? operands[0] : "";
+        string destination = operands.Count > 0 ? operands[0] : None;
 
         // b.lt can also be written blt. The conditional sets and selects have the condition last.
-        string branch = mnemonic.StartsWith("b.", StringComparison.Ordinal) ? mnemonic[2..] : mnemonic.StartsWith('b') ? mnemonic[1..] : "";
+        string branch = mnemonic.StartsWith("b.", StringComparison.Ordinal) ? mnemonic[2..] : mnemonic.StartsWith('b') ? mnemonic[1..] : None;
         if (s_conditions.TryGetValue(branch, out (string Negated, string? Boundary) condition))
         {
             string start = mnemonic[..^branch.Length];
@@ -93,8 +95,6 @@ internal static partial class Arm64Mutators
             {
                 yield return new Change(AssemblyMutators.Boundary, With(s, start + condition.Boundary));
             }
-
-            yield break;
         }
 
         if (mnemonic is "cset" or "csetm" or "csel" or "csinc" or "csinv" or "csneg" or "cinc" or "cinv" or "cneg" or "fcsel" && operands.Count > 1 && s_conditions.TryGetValue(operands[^1].ToLowerInvariant(), out condition))
@@ -104,8 +104,6 @@ internal static partial class Arm64Mutators
             {
                 yield return new Change(AssemblyMutators.Boundary, WithLast(s, condition.Boundary!));
             }
-
-            yield break;
         }
 
         if (operands.Any(o => o.Contains(':') || o.Contains('@')))
@@ -138,7 +136,7 @@ internal static partial class Arm64Mutators
                 yield break;
             case "str" or "strb" or "strh" or "stur" or "sturb" or "sturh" or "stp":
                 // One that also moves the pointer has to stay.
-                if (operands.Count > 1 && operands[^1].EndsWith(']') && !IsStack(operands[^1]))
+                if (operands is [_, .., var place] && place.EndsWith(']') && !IsStack(place))
                 {
                     yield return new Change(AssemblyMutators.StoreRemoval, "nop");
                 }
@@ -150,7 +148,6 @@ internal static partial class Arm64Mutators
         {
             string low = destination[0] is 'x' or 'X' ? "w" + destination[1..] : destination;
             yield return new Change(AssemblyMutators.SignToZero, $"{unsigned} {string.Join(", ", operands.Skip(1).Prepend(low))}");
-            yield break;
         }
 
         if (!s_swaps.TryGetValue(mnemonic, out (string To, string Id) swap) || operands.Count < 2 || operands.Take(2).Any(IsStack))

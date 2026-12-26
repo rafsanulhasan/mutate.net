@@ -343,14 +343,18 @@ public sealed class IlEngineTests
         Assert.Empty(none.Warnings);
     }
 
-    [Fact]
-    public void Without_the_runtime_switch_nothing_is_rewritten()
+    [Theory]
+    [InlineData("public class C;", "MutateNet.Runtime.MutantControl is missing from the mutated assembly.")]
+    [InlineData("namespace MutateNet.Runtime; public static class MutantControl { public static int MutantCount => 1000; }", "Sequence contains no matching element")]
+    [InlineData("namespace MutateNet.Runtime; public static class MutantControl { public static bool Is(int id) => false; }", "Sequence contains no matching element")]
+    [InlineData("namespace MutateNet.Runtime; public static class MutantControl { public static bool Is(int id) => false; public static int MutantCount { get; } }", "Sequence contains no matching element")]
+    public void Without_the_runtime_switch_nothing_is_rewritten(string source, string message)
     {
         using var pe = new MemoryStream();
         using var pdb = new MemoryStream();
-        Assert.True(TestCompiler.Compile("public class C;").Emit(pe, pdb, options: new(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.PortablePdb), cancellationToken: TestContext.Current.CancellationToken).Success);
+        TestCompiler.Compile(source).Emit(pe, pdb, options: new(debugInformationFormat: Microsoft.CodeAnalysis.Emit.DebugInformationFormat.PortablePdb), cancellationToken: TestContext.Current.CancellationToken).Success.ShouldBeTrue();
 
-        var exception = Assert.Throws<InvalidOperationException>(() => IlMutationEngine.Rewrite(
+        var exception = Should.Throw<InvalidOperationException>(() => IlMutationEngine.Rewrite(
             pe.ToArray(),
             pdb.ToArray(),
             new IlRewriteRequest
@@ -365,7 +369,7 @@ public sealed class IlEngineTests
             },
             TestContext.Current.CancellationToken));
 
-        Assert.Equal("MutateNet.Runtime.MutantControl is missing from the mutated assembly.", exception.Message);
+        exception.Message.ShouldBe(message);
     }
 
     [Fact]

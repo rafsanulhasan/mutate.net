@@ -203,6 +203,6 @@ internal sealed class StatementMutator : IMutator
     }
 
     private static bool IsDirectlyInLoop(SyntaxNode node) =>
-        node.Ancestors().First(n => n is SwitchStatementSyntax or WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax
-            or ForEachStatementSyntax or ForEachVariableStatementSyntax) is not SwitchStatementSyntax;
+        !node.Ancestors().TakeWhile(n => n is not (WhileStatementSyntax or DoStatementSyntax or ForStatementSyntax
+            or ForEachStatementSyntax or ForEachVariableStatementSyntax)).Any(n => n is SwitchStatementSyntax);
 }

@@ -56,6 +56,11 @@ internal sealed partial class CliSandbox : IDisposable
                 RunnerOptions.Enqueue(options);
                 return Runners.TryGetValue(Path.GetFileNameWithoutExtension(options.TestApplicationPath), out ITestRunner? runner) ? runner : Runner;
             },
+            Precompile = (_, applications, mutated) =>
+            {
+                Precompiled.Add((applications, mutated));
+                return Task.CompletedTask;
+            },
             CodeCoverage = (request, token) =>
             {
                 CoverageRequests.Enqueue(request);
@@ -93,6 +98,9 @@ internal sealed partial class CliSandbox : IDisposable
     public Dictionary<string, ITestRunner> Runners { get; } = [];
 
     public List<(string Project, IReadOnlyDictionary<string, string> Properties)> BuiltTests { get; } = [];
+
+    /// <summary>What was to be compiled ahead of time: the test applications, and the names of the mutated assemblies.</summary>
+    public List<(IReadOnlyList<string> Applications, IReadOnlyCollection<string> Mutated)> Precompiled { get; } = [];
 
     /// <summary>What building a test project fails with, by its name.</summary>
     public Dictionary<string, string> TestBuildFailures { get; } = [];
@@ -150,8 +158,8 @@ internal sealed partial class CliSandbox : IDisposable
     /// <summary>Runs a command line; the output comes back with everything that differs between machines replaced.</summary>
     public async Task<(int Exit, string Output, string Error)> RunAsync(params string[] args)
     {
-        var output = new StringWriter();
-        var error = new StringWriter();
+        using var output = new StringWriter(CultureInfo.InvariantCulture);
+        using var error = new StringWriter(CultureInfo.InvariantCulture);
         int exit = await CliApp.RunAsync(args, "mutate", output, error, Host, TestContext.Current.CancellationToken);
         return (exit, Plain(output.ToString()), Plain(error.ToString()));
     }
@@ -262,7 +270,8 @@ internal sealed class FakeModule(string language) : ILanguageModule
     {
         Requests.Add(request);
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(Build(request));
+        MutationBuildResult result = Build(request);
+        return Task.FromResult(result);
     }
 }
 

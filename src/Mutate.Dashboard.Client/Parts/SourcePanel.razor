@@ -40,7 +40,7 @@
             No report yet.
             @if (Dashboard.CanRun)
             {
-                <text>Run its mutation tests here,</text>
+                <text>Run its mutation tests here, or</text>
             }
             else
             {
@@ -48,11 +48,11 @@
             }
             @if (Added.Repository)
             {
-                <text> or upload one from CI with <code>dotnet mutate run --reporter dashboard --dashboard-project "@Added.Project"</code>.</text>
+                <text> upload one from CI with <code>dotnet mutate run --reporter dashboard --dashboard-project "@Added.Project"</code>.</text>
             }
             else
             {
-                <text> or run <code>dotnet mutate run</code> in the folder and check again.</text>
+                <text> run <code>dotnet mutate run</code> in the folder and check again.</text>
             }
         </p>
     }

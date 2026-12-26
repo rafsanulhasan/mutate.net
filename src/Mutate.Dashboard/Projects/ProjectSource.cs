@@ -30,11 +30,7 @@ internal sealed record ProjectSource(string Project, ProjectKind Kind, string Lo
 /// <param name="RunAt">When its last run ended.</param>
 /// <param name="RunError">Why its last run gave no report, or null.</param>
 /// <param name="RunLog">The end of the last run's output.</param>
-internal sealed record ProjectState(DateTimeOffset? CheckedAt, string? Commit, int Reports, string? Error, DateTimeOffset? RunAt, string? RunError, string? RunLog)
-{
-    /// <summary>A project that was just added.</summary>
-    public static ProjectState New { get; } = new(null, null, 0, null, null, null, null);
-}
+internal sealed record ProjectState(DateTimeOffset? CheckedAt, string? Commit, int Reports, string? Error, DateTimeOffset? RunAt, string? RunError, string? RunLog);
 
 /// <summary>An added project and its state.</summary>
 internal sealed record TrackedProject(ProjectSource Source, ProjectState State);

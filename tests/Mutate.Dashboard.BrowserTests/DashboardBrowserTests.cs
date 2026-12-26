@@ -118,7 +118,7 @@ public sealed class DashboardBrowserTests(BrowserFixture browser) : IAsyncLifeti
         Mutant[] mutants = [.. TestDashboard.Report(3, 1).Projects[0].Files[0].Mutants];
         await using var reporter = new LiveReporter(
             new LiveRunStart("run1", "shop", "main", null, "1.0.0", DateTimeOffset.UtcNow),
-            new SignalRLiveConnection(_dashboard.Address, ListeningDashboard.Key, LiveTransport.Auto), _errors.Enqueue, TimeSpan.FromMilliseconds(50));
+            new SignalRLiveConnection(_dashboard.Address, ListeningDashboard.Key, LiveTransport.Auto), _errors.Enqueue, LiveTimes.Default with { Interval = TimeSpan.FromMilliseconds(50) });
         reporter.Phase("building");
 
         // It appears on the open page.

@@ -289,6 +289,10 @@ internal static class ServiceCommand
         : Directory.Exists(Path.Combine(root, "run/systemd/system")) ? new SystemdServiceManager(new CommandRunner(), root, folders)
         : null;
 
+    /// <summary>The service manager for one user or the whole machine, and whether it may be changed: a user's own needs no administrator rights.</summary>
+    internal static (IServiceManager? Manager, bool MayChange) For(bool user, bool privileged, bool windows, bool macOS, UserFolders folders, string root = "/") =>
+        user ? (UserManagerOf(windows, macOS, folders, root), true) : (ManagerOf(windows, macOS, root), privileged);
+
     /// <summary>The program itself, not the link on the PATH that started it; null under the dotnet host.</summary>
     public static string? ProgramPath(string? processPath) =>
         processPath is null || Path.GetFileNameWithoutExtension(processPath) == "dotnet" ? null

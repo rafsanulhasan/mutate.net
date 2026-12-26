@@ -29,8 +29,8 @@ public static class StrykerConfig
 
         try
         {
-            await using FileStream stream = File.OpenRead(path);
-            using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken).ConfigureAwait(false);
+            using FileStream stream = File.OpenRead(path);
+            using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken);
             return TryGet(document.RootElement, "stryker-config", out _);
         }
         catch (JsonException)
@@ -79,8 +79,8 @@ public static class StrykerConfig
             throw new InvalidOperationException("Only the JSON form of the Stryker config can be read. Convert the YAML file to stryker-config.json first.");
         }
 
-        await using FileStream stream = File.OpenRead(fullPath);
-        using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken).ConfigureAwait(false);
+        using FileStream stream = File.OpenRead(fullPath);
+        using JsonDocument document = await JsonDocument.ParseAsync(stream, s_documentOptions, cancellationToken);
         string configDirectory = Path.GetDirectoryName(fullPath)!;
         string baseDirectory = basePath is null ? configDirectory : Path.GetFullPath(basePath);
         if (!Directory.Exists(baseDirectory))
@@ -533,7 +533,7 @@ public static class StrykerConfig
         [.. Directory.GetFiles(directory).Where(SolutionFile.IsSolution)];
 
     // Everything but the folders that the user may not open.
-    private static readonly EnumerationOptions s_readable = new() { AttributesToSkip = FileAttributes.None, IgnoreInaccessible = true };
+    private static readonly EnumerationOptions s_readable = new() { AttributesToSkip = FileAttributes.None };
 
     private static readonly string[] s_skippedDirectories = ["bin", "obj", "node_modules", ".git", ".vs", ".mutate", "StrykerOutput"];
 

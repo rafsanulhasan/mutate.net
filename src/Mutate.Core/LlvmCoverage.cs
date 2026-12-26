@@ -22,19 +22,20 @@ public static class LlvmCoverage
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(programs);
+        await OffContext.Leave();
         string merged = Path.Combine(work, "counts.profdata");
         string list = Path.Combine(work, "counts.txt");
         string arguments = Path.Combine(work, "programs.txt");
-        await File.WriteAllLinesAsync(list, counts, cancellationToken).ConfigureAwait(false);
-        await File.WriteAllLinesAsync(arguments, programs.Select(p => $"\"--object\" \"{p.Replace('\\', '/')}\""), cancellationToken).ConfigureAwait(false);
-        await RunAsync("llvm-profdata", "merge", "-sparse", "--failure-mode=all", $"--input-files={list}", "-o", merged).ConfigureAwait(false);
+        await File.WriteAllLinesAsync(list, counts, cancellationToken);
+        await File.WriteAllLinesAsync(arguments, programs.Select(p => $"\"--object\" \"{p.Replace('\\', '/')}\""), cancellationToken);
+        await RunAsync("llvm-profdata", "merge", "-sparse", "--failure-mode=all", $"--input-files={list}", "-o", merged);
         Task<string> lcov = RunAsync("llvm-cov", "export", "--format=lcov", $"--instr-profile={merged}", "@" + arguments);
-        string? json = branches ? await RunAsync("llvm-cov", "export", "--skip-functions", $"--instr-profile={merged}", "@" + arguments).ConfigureAwait(false) : null;
-        return new Export(await lcov.ConfigureAwait(false), json);
+        string? json = branches ? await RunAsync("llvm-cov", "export", "--skip-functions", $"--instr-profile={merged}", "@" + arguments) : null;
+        return new Export(await lcov, json);
 
         async Task<string> RunAsync(string tool, params string[] given)
         {
-            ProcessResult result = await ProcessRunner.RunAsync(Tool(tools, tool), given, work, null, null, cancellationToken).ConfigureAwait(false);
+            ProcessResult result = await ProcessRunner.RunAsync(Tool(tools, tool), given, work, null, null, cancellationToken);
             return result.ExitCode == 0 ? result.Output : throw new InvalidOperationException($"{tool} failed: {result.Error.Trim()}");
         }
     }
@@ -109,43 +110,21 @@ public static class LlvmCoverage
     /// <summary>How often each line's branches are in the output: the places of the branches repeat.</summary>
     private static Dictionary<(string File, int Line), int> Copies(string json, Func<string, string?> fileOf)
     {
-        var all = new Dictionary<(string File, int Line), (int Count, HashSet<string> Places)>();
         using JsonDocument document = JsonDocument.Parse(json);
-        foreach (JsonElement file in document.RootElement.GetProperty("data")[0].GetProperty("files").EnumerateArray())
-        {
-            if (fileOf(file.GetProperty("filename").GetString()!) is not { } name)
-            {
-                continue;
-            }
+        // Branches of a macro count where it is used.
+        return document.RootElement.GetProperty("data")[0].GetProperty("files").EnumerateArray()
+            .SelectMany(file => fileOf(file.GetProperty("filename").GetString()!) is { } name
+                ? Branches(name, file, null).Concat(file.GetProperty("expansions").EnumerateArray().SelectMany(e => Branches(name, e, e.GetProperty("source_region"))))
+                : Enumerable.Empty<((string File, int Line) Line, string Place)>())
+            .GroupBy(b => b.Line, b => b.Place)
+            .ToDictionary(places => places.Key, places => Math.DivRem(places.Count(), places.Distinct(StringComparer.Ordinal).Count()) is (var copies, 0) ? copies : 1);
 
-            Add(name, file, null);
-            foreach (JsonElement expansion in file.GetProperty("expansions").EnumerateArray())
-            {
-                // Branches of a macro count where it is used.
-                Add(name, expansion, expansion.GetProperty("source_region"));
-            }
-        }
-
-        return all.ToDictionary(p => p.Key, p => p.Value.Count % p.Value.Places.Count == 0 ? p.Value.Count / p.Value.Places.Count : 1);
-
-        void Add(string name, JsonElement from, JsonElement? use)
-        {
-            if (!from.TryGetProperty("branches", out JsonElement branches))
-            {
-                return;
-            }
-
-            foreach (JsonElement branch in branches.EnumerateArray())
-            {
-                (string File, int Line) key = (name, (use ?? branch)[0].GetInt32());
-                if (!all.TryGetValue(key, out (int Count, HashSet<string> Places) known))
-                {
-                    known = (0, []);
-                }
-
-                known.Places.Add(string.Join(',', branch.EnumerateArray().Take(4).Concat(use?.EnumerateArray().Take(2) ?? []).Select(n => n.GetRawText())));
-                all[key] = (known.Count + 1, known.Places);
-            }
-        }
+        // A branch has the place of its condition, and in a macro also that of the use.
+        static IEnumerable<((string File, int Line) Line, string Place)> Branches(string name, JsonElement from, JsonElement? use) =>
+            from.TryGetProperty("branches", out JsonElement branches)
+                ? branches.EnumerateArray().Select(branch => (
+                    (name, (use ?? branch)[0].GetInt32()),
+                    string.Join(',', branch.EnumerateArray().Take(4).Concat(use?.EnumerateArray().Take(2) ?? []).Select(n => n.GetRawText()))))
+                : Enumerable.Empty<((string File, int Line) Line, string Place)>();
     }
 }

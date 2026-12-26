@@ -23,22 +23,28 @@ public static class RustCodeCoverage
     /// <param name="work">A folder for the copy.</param>
     /// <param name="target">The folder for cargo's output, kept for the next run.</param>
     /// <param name="cancellationToken">Stops the tests.</param>
-    public static async Task<CodeCoverage> MeasureAsync(RustEngine engine, string project, MutationFilter filter, string work, string target, CancellationToken cancellationToken)
+    public static Task<CodeCoverage> MeasureAsync(RustEngine engine, string project, MutationFilter filter, string work, string target, CancellationToken cancellationToken) =>
+        MeasureAsync(engine, project, filter, work, target, Environment.GetEnvironmentVariable, cancellationToken);
+
+    /// <summary>The same with the given environment.</summary>
+    internal static async Task<CodeCoverage> MeasureAsync(
+        RustEngine engine, string project, MutationFilter filter, string work, string target, Func<string, string?> variable, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(filter);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(RustLanguageModule.IsProject(project) ? project : Path.Combine(project, RustLanguageModule.ProjectFileName));
         string root = Path.GetDirectoryName(manifest)!;
-        if (await ToolsAsync(engine, root, cancellationToken).ConfigureAwait(false) is not { } tools)
+        if (await ToolsAsync(engine, root, cancellationToken) is not { } tools)
         {
             return CodeCoverage.NotMeasured(NoTools);
         }
 
-        Dictionary<string, string?> environment = RustLanguageModule.CargoEnvironment(target, $"{Environment.GetEnvironmentVariable("RUSTFLAGS")} -C instrument-coverage");
+        Dictionary<string, string?> environment = RustLanguageModule.CargoEnvironment(target, $"{variable("RUSTFLAGS")} -C instrument-coverage");
         // The counters need no debug information, and the build is faster without.
         environment["CARGO_PROFILE_DEV_DEBUG"] = "0";
         environment["CARGO_PROFILE_TEST_DEBUG"] = "0";
-        ProcessResult metadata = await ProcessRunner.RunAsync(engine.CargoPath, ["metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest], root, environment, null, cancellationToken).ConfigureAwait(false);
+        ProcessResult metadata = await ProcessRunner.RunAsync(engine.CargoPath, ["metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest], root, environment, null, cancellationToken);
         string workspace = CargoOutput.ParseMetadata(Succeeded(metadata, "cargo metadata"), manifest).WorkspaceRoot;
         string copy = Path.Combine(work, "src");
         RustLanguageModule.CopyWorkspace(workspace, copy, Path.GetFullPath(work));
@@ -47,21 +53,21 @@ public static class RustCodeCoverage
         // Build scripts and macros count too; that is of no interest.
         string[] tests = ["test", "--tests", "--manifest-path", Path.Combine(package, RustLanguageModule.ProjectFileName)];
         environment["LLVM_PROFILE_FILE"] = Path.Combine(work, "build", "%m.profraw");
-        ProcessResult build = await ProcessRunner.RunAsync(engine.CargoPath, [.. tests, "--no-run", "--message-format=json"], package, environment, null, cancellationToken).ConfigureAwait(false);
+        ProcessResult build = await ProcessRunner.RunAsync(engine.CargoPath, [.. tests, "--no-run", "--message-format=json"], package, environment, null, cancellationToken);
         string[] programs = CargoOutput.Programs(Succeeded(build, "The build with coverage"));
 
         // Tests that fail do not matter.
         string counts = Path.Combine(work, "counts");
         environment["LLVM_PROFILE_FILE"] = Path.Combine(counts, "%p-%m.profraw");
-        await ProcessRunner.RunAsync(engine.CargoPath, [.. tests, "--no-fail-fast"], package, environment, null, cancellationToken).ConfigureAwait(false);
+        await ProcessRunner.RunAsync(engine.CargoPath, [.. tests, "--no-fail-fast"], package, environment, null, cancellationToken);
         if (programs.Length == 0 || !Directory.Exists(counts))
         {
             return CodeCoverage.NotMeasured("No test of the package ran.");
         }
 
-        LlvmCoverage.Export export = await LlvmCoverage.ExportAsync(tools, Directory.EnumerateFiles(counts), programs, branches: false, work, cancellationToken).ConfigureAwait(false);
+        LlvmCoverage.Export export = await LlvmCoverage.ExportAsync(tools, Directory.EnumerateFiles(counts), programs, branches: false, work, cancellationToken);
         Dictionary<string, int[][]> files = JsonSerializer.Deserialize<Dictionary<string, int[][]>>(
-            await engine.RunCoreAsync(["files", "--root", root, .. RustEngine.FilterArguments(filter with { ExcludeMutators = [] })], cancellationToken).ConfigureAwait(false))!;
+            await engine.RunCoreAsync(["files", "--root", root, .. RustEngine.FilterArguments(filter with { ExcludeMutators = [] })], cancellationToken))!;
         return Read(export, package, files);
     }
 
@@ -86,8 +92,8 @@ public static class RustCodeCoverage
     {
         // rustc is next to cargo; run in the package's folder, both pick the toolchain it asks for.
         string beside = Path.Combine(Path.GetDirectoryName(engine.CargoPath)!, Platform.Executable("rustc", OperatingSystem.IsWindows()));
-        ProcessResult asked = await ProcessRunner.RunAsync(File.Exists(beside) ? beside : "rustc", ["--print", "target-libdir"], root, null, null, cancellationToken).ConfigureAwait(false);
-        string folder = asked.ExitCode == 0 ? asked.Output.Trim() : "";
+        ProcessResult asked = await ProcessRunner.RunAsync(File.Exists(beside) ? beside : "rustc", ["--print", "target-libdir"], root, null, null, cancellationToken);
+        string folder = asked.Output.Trim(); // empty when it fails
         string? bin = folder.Length == 0 ? null : Path.Combine(Path.GetDirectoryName(folder)!, "bin");
         return bin is not null && File.Exists(LlvmCoverage.Tool(bin, "llvm-cov")) ? bin : null;
     }

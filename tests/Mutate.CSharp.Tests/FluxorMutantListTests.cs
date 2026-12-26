@@ -22,8 +22,14 @@ public sealed class FluxorMutantListTests
                 TState IReducer<TState>.Reduce(TState state, object action) => throw new Exception();
             }
             public interface IEffect { Task HandleAsync(object action, IDispatcher dispatcher); }
-            public abstract class Effect<TAction> { public abstract Task HandleAsync(TAction action, IDispatcher dispatcher); }
-            public abstract class Middleware { public virtual bool MayDispatchAction(object action) => true; }
+            public abstract class Effect<TAction> : IEffect
+            {
+                public abstract Task HandleAsync(TAction action, IDispatcher dispatcher);
+                Task IEffect.HandleAsync(object action, IDispatcher dispatcher) => throw new Exception();
+            }
+            public class Dispatcher : IDispatcher { public void Dispatch(object action) => throw new Exception(); }
+            public interface IMiddleware { bool MayDispatchAction(object action); }
+            public abstract class Middleware : IMiddleware { public virtual bool MayDispatchAction(object action) => true; }
         }
 
         """;
@@ -64,6 +70,7 @@ public sealed class FluxorMutantListTests
         {
             public State(bool isLoading, string[] items) { IsLoading = isLoading; Items = items; }
             public State() { Items = []; }
+            public State(int seconds, bool isLoading) { IsLoading = isLoading && seconds > 0; Items = []; }
             public bool IsLoading { get; init; }
             public string[] Items { get; init; }
             public int Total { get; init; }
@@ -79,6 +86,7 @@ public sealed class FluxorMutantListTests
         public static class Reducers
         {
             [ReducerMethod] public static State Initialize(State state, Load action) => new() { IsLoading = state.IsLoading, Total = 3, Items = [] };
+            [ReducerMethod] public static State Named(State state, Load action) => new State(1, true) { Total = 3 };
             [ReducerMethod] public static State OneChange(State state, Load action) => new(true, state.Items);
         }
         public class Plain { public State Reduce(State state, Load action) => new(true, []); }
@@ -96,7 +104,90 @@ public sealed class FluxorMutantListTests
         store.reducer.ignore-action: new() { IsLoading = state.IsLoading, Total = 3, Items = [] } => state
         store.reducer.drop-update: 3 => state.Total
         store.reducer.drop-update: [] => state.Items
+        store.reducer.ignore-action: new State(1, true) { Total = 3 } => state
+        store.reducer.drop-update: true => state.IsLoading
+        store.reducer.drop-update: 3 => state.Total
         store.reducer.ignore-action: new(true, state.Items) => state
+        """);
+
+    [Fact]
+    public void Reducers_of_every_other_form_and_what_looks_like_one() => MutantList.Check(
+        "using F = Fluxor;" + Fluxor + """
+        namespace Other
+        {
+            public interface IReducer<T> { T Reduce(T state, object action); }
+            public class NotOne : IReducer<S> { public S Reduce(S state, object action) => state with { Count = 1 }; }
+            [AttributeUsage(AttributeTargets.Method)] public class ReducerMethodAttribute : Attribute;
+            public static class NotTheseEither { [Other.ReducerMethod] public static S One(S state, object action) => state with { Count = 2 }; }
+        }
+        namespace Mine.Fluxor
+        {
+            public interface IReducer<T> { T Reduce(T state, object action); }
+            public class NotOne : IReducer<S> { public S Reduce(S state, object action) => state with { Count = 3 }; }
+        }
+        public record S(int Count);
+        public class Load;
+        public class Two : Reducer<S, Load>
+        {
+            public override S Reduce(S state, Load action) => state with { Count = 4 };
+            public S Reduce(S state) => state with { Count = 5 };
+        }
+        public static class Reducers
+        {
+            [Obsolete("x"), F::ReducerMethod] public static S Alias(S state, Load action) => state with { Count = 6 };
+            [Obsolete("x")][F::ReducerMethodAttribute] public static S Second(S state, Load action) => state with { Count = 7 };
+        }
+        """,
+        ["store."],
+        [],
+        """
+        store.reducer.ignore-action: state with { Count = 4 } => state
+        store.reducer.ignore-action: state with { Count = 6 } => state
+        store.reducer.ignore-action: state with { Count = 7 } => state
+        """);
+
+    [Fact]
+    public void A_new_state_whose_parts_are_not_all_known() => MutantList.Check(
+        Fluxor + """
+        public class Base { public int Total { get; init; } }
+        public class State : Base
+        {
+            private int _hidden;
+            public State() { }
+            public State(int count, int hidden = 0) { Count = count; }
+            public State(string kind, params int[] rest) { }
+            public State(bool first, bool shared, bool secret) { }
+            public int Count { get; init; }
+            public int count { get; init; }
+            public int Hidden { set => _hidden = value; }
+            public static bool Shared => true;
+            private bool Secret => _hidden > 0;
+            public bool First { get; init; }
+            public string Text { get; init; } = "";
+        }
+        public class Load { public int By; }
+        public static class Reducers
+        {
+            [ReducerMethod] public static State SetOnly(State state, Load action) => new(11, 12);
+            [ReducerMethod] public static State Rest(State state, Load action) => new("a", 21, 22) { Count = 23 };
+            [ReducerMethod] public static State Unreadable(State state, Load action) => new(true, true, false);
+            [ReducerMethod] public static State Single(State state, Load action) => new() { Total = 31 };
+            [ReducerMethod] public static State Known(State state, Load action) => action.By > 0 ? state : new State() { Total = 41 };
+            [ReducerMethod] public static State Unknown(State state, Load action) { State other = state; return action.By > 0 ? other : new State() { Total = 51 }; }
+            [ReducerMethod] public static State Otherwise(State state, Load action) { State other = state; return action.By > 0 ? new State() { Total = 61 } : other; }
+            [ReducerMethod] public static State Nested(State state, Load action) => new() { Total = 71, Text = new Load { By = 72 }.ToString()! };
+        }
+        """,
+        ["store.reducer.drop-update"],
+        [],
+        """
+        store.reducer.drop-update: 11 => state.Count
+        store.reducer.drop-update: 23 => state.Count
+        store.reducer.drop-update: true => state.First
+        store.reducer.drop-update: 51 => state.Total
+        store.reducer.drop-update: 61 => state.Total
+        store.reducer.drop-update: 71 => state.Total
+        store.reducer.drop-update: new Load { By = 72 }.ToString()! => state.Text
         """);
 
     [Fact]
@@ -109,6 +200,7 @@ public sealed class FluxorMutantListTests
             public Action Later() => () => dispatcher.Dispatch(new Load());
             public void Statement() { dispatcher.Dispatch(new Load()); }
         }
+        public class Direct { public void Go(Dispatcher dispatcher) { dispatcher.Dispatch(1); for (int i = 0; i < 2; dispatcher.Dispatch(i)) { i++; } } }
         public class Mediator { public void Dispatch(object action) { } public void Go() => Dispatch(1); public void Other(Mediator m) => m.Dispatch(1); }
         public class Effects
         {
@@ -118,7 +210,9 @@ public sealed class FluxorMutantListTests
             [EffectMethod] public Task Block(Loaded action, IDispatcher dispatcher) { dispatcher.Dispatch(action); return Task.CompletedTask; }
             public Task NotOne(Load action) => Work();
         }
-        public class LoadEffect : Effect<Load> { public override Task HandleAsync(Load action, IDispatcher dispatcher) { return Task.Delay(1); } }
+        public class LoadEffect : Effect<Load> { public override Task HandleAsync(Load action, IDispatcher dispatcher) { return Task.Delay(1); } public Task HandleAsync(Load action) => Work(1); private static Task<int> Work(int i) => Task.FromResult(i); }
+        public class OtherEffect { public Task HandleAsync(Load action, IDispatcher dispatcher) => Task.Delay(2); }
+        public class OtherGate { public bool MayDispatchAction(object action) => action is Loaded; }
         public class Gate(bool open) : Middleware
         {
             public override bool MayDispatchAction(object action) => open && action is Load;
@@ -131,6 +225,7 @@ public sealed class FluxorMutantListTests
         store.dispatch.skip: dispatcher.Dispatch(new Load()) => { }
         store.dispatch.skip: dispatcher.Dispatch(new Load()) => { }
         store.dispatch.twice: dispatcher.Dispatch(new Load()); => { dispatcher.Dispatch(new Load()); dispatcher.Dispatch(new Load()); }
+        store.dispatch.twice: dispatcher.Dispatch(1); => { dispatcher.Dispatch(1); dispatcher.Dispatch(1); }
         store.effect.ignore-action: Work() => global::System.Threading.Tasks.Task.CompletedTask
         store.effect.ignore-action: Work() => global::System.Threading.Tasks.Task.CompletedTask
         store.dispatch.twice: dispatcher.Dispatch(action); => { dispatcher.Dispatch(action); dispatcher.Dispatch(action); }

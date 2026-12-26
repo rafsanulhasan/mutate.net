@@ -151,6 +151,87 @@ public sealed class AssemblyMutatorTests
     [InlineData("bl abort")]
     public void Leaves_Arm64_instructions_alone(string code) => Assert.Empty(Changes(code, s_arm));
 
+    [Theory]
+    [InlineData("cmp")]
+    [InlineData("sub")]
+    [InlineData("comisd")]
+    [InlineData("comiss")]
+    [InlineData("ucomisd")]
+    [InlineData("ucomiss")]
+    [InlineData("vcomisd")]
+    [InlineData("vcomiss")]
+    [InlineData("vucomisd")]
+    [InlineData("vucomiss")]
+    public void Below_means_less_after_a_comparison_only(string comparison)
+    {
+        string[] negated = ["condition-negate: jae 1f"], both = [.. negated, "condition-boundary: jbe 1f"];
+
+        Assert.Multiple(
+            () => Changes($"testq %rax, %rax\n{comparison} %xmm1, %xmm0\njb 1f", s_gnu).ShouldBe(both),
+            () => Changes($"{comparison} %xmm1, %xmm0\ntestq %rax, %rax\njb 1f", s_gnu).ShouldBe(negated));
+    }
+
+    [Theory]
+    [InlineData("cmp")]
+    [InlineData("ccmp")]
+    [InlineData("fcmp")]
+    [InlineData("fcmpe")]
+    [InlineData("fccmp")]
+    [InlineData("subs")]
+    public void Lower_means_less_after_a_comparison_only(string comparison)
+    {
+        string[] negated = ["condition-negate: b.hs f"], both = [.. negated, "condition-boundary: b.ls f"];
+
+        Assert.Multiple(
+            () => Changes($"ands x0, x0, x1\n{comparison} x1, x2\nb.lo f", s_arm).ShouldBe(both),
+            () => Changes($"{comparison} x1, x2\nands x0, x0, x1\nb.lo f", s_arm).ShouldBe(negated),
+            () => Changes("ands x0, x0, x1\ncset w0, LO", s_arm).ShouldBe(["condition-negate: cset w0, hs"]));
+    }
+
+    [Theory]
+    [InlineData("vmovntps %ymm0, (%rdi)", false)]
+    [InlineData("jneq f", false)]
+    [InlineData("mov edi, 5\nmov di, ax", true)]
+    [InlineData("mov ecx, 5\nmov cl, dl", true)]
+    public void Numbers_and_stores_that_others_need_stay(string text, bool nasm)
+    {
+        IReadOnlyList<Statement> code = AssemblySyntax.Read(text, nasm ? s_nasm : s_gnu);
+
+        AssemblyMutators.Find(code, 0, Processor.X64).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_store_through_a_segment_is_a_store() => Changes("movq %rax, %fs:(%rdi)", s_gnu).ShouldBe(["store-removal: nop"]);
+
+    /// <summary>Statements as "prefix|mnemonic|operands", or their text when they are no instruction.</summary>
+    [Theory]
+    [InlineData("nop\n   ", "|nop|")]
+    [InlineData("rep movsb", "rep |movsb|")]
+    [InlineData("lock   repe\tcmpsb  ", "lock   repe\t|cmpsb|")]
+    [InlineData("nop // more \\\n ret", "|nop|", "|ret|")]
+    [InlineData("  /* why */ ret", "|ret|")]
+    [InlineData("/*/ a */ nop", "|nop|")]
+    [InlineData("nop /* never closed", "|nop|")]
+    [InlineData("movb $'\\'';ret", "|movb|$'\\''", "|ret|")]
+    [InlineData("movb $'a;ret", "|movb|$'a", "|ret|")]
+    [InlineData("cmpb $'a", "|cmpb|$'a")]
+    [InlineData("nop; # c \\\n ret", "|nop|", "|ret|")]
+    [InlineData("# c \\\n ret\n nop", "# c \\\n ret", "|nop|")]
+    [InlineData(".ascii \"never closed", ".ascii \"never closed")]
+    public void Odd_lines_are_read_as_the_assembler_does(string text, params string[] expected) =>
+        AssemblySyntax.Read(text, s_preprocessed).Select(s => s.Mnemonic.Length == 0 ? s.Text : $"{s.Prefix}|{s.Mnemonic}|{string.Join(' ', s.Operands)}").ShouldBe(expected);
+
+    [Fact]
+    public void A_statement_has_nothing_that_is_not_said()
+    {
+        var statement = new Statement { Start = 0, End = 0, Text = "" };
+
+        Assert.Multiple(
+            () => statement.Labels.ShouldBeEmpty(),
+            () => statement.Operands.ShouldBeEmpty(),
+            () => (statement.Prefix, statement.Mnemonic, statement.Section, statement.Intel, statement.Open).ShouldBe(("", "", "", false, false)));
+    }
+
     [Fact]
     public void The_number_of_a_system_call_stays()
     {

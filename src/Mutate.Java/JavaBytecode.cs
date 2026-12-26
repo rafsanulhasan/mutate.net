@@ -28,7 +28,8 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
     /// <summary>The library that reads and writes the classes, resolved by the project's build tool.</summary>
     internal const string Library = "org.ow2.asm:asm-tree:9.11.1";
 
-    private static readonly string[] s_languages = ["java", "kotlin", "scala", "groovy"];
+    private static readonly string[] s_languages = ["kotlin", "scala", "groovy"];
+    private static readonly string[] s_files = ["*.java", "*.kt", "*.scala", "*.groovy"];
 
     /// <summary>The mutators of compiled classes.</summary>
     public static IReadOnlyList<MutatorDescriptor> Mutators { get; } =
@@ -68,14 +69,13 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
     /// <summary>The folders with sources in other languages than Java: Maven's and Gradle's own places for them.</summary>
     public static IEnumerable<string> OtherSources(JavaProject project) => project.Sources
         .Where(s => Path.GetFileName(s) == "java")
-        .SelectMany(s => s_languages.Skip(1).Select(l => Path.Combine(Path.GetDirectoryName(s)!, l)))
-        .Except(project.Sources)
+        .SelectMany(s => s_languages.Select(l => Path.Combine(Path.GetDirectoryName(s)!, l)))
         .Where(Directory.Exists);
 
     /// <summary>The folders with the sources that annotation processors wrote.</summary>
     public static IEnumerable<string> GeneratedSources(string module) =>
         ((string[])["target/generated-sources", "build/generated/sources/annotationProcessor", "build/generated/source/kapt", "build/generated/ksp/main"])
-            .Select(f => Path.Combine(module, f))
+            .Select(f => Path.GetFullPath(f, module))
             .Where(Directory.Exists);
 
     /// <summary>
@@ -112,24 +112,25 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
                     return $"source\t{s.Kind}\t{s.Path}\t{s.File}";
                 }),
             ],
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         ProcessResult result = await ProcessRunner.RunAsync(
             engine.JavaPath,
             ["-XX:+UseSerialGC", "-Duser.language=en", "-cp", string.Join(Path.PathSeparator, libraries), Path.Combine(harness, "MutateBytecode.java"), request],
             module,
             null,
             null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         if (result.ExitCode != 0)
         {
             throw new InvalidOperationException($"The compiled classes could not be mutated: {TreeBuild.Tail(result.Output + result.Error)}");
         }
 
-        string[][] lines = [.. (await File.ReadAllLinesAsync(answer, cancellationToken).ConfigureAwait(false)).Select(l => l.Split('\t'))];
-        var texts = new Dictionary<string, SourceText>(StringComparer.Ordinal);
+        string[][] lines = [.. (await File.ReadAllLinesAsync(answer, cancellationToken)).Select(l => l.Split('\t'))];
+        ILookup<bool, string[]> mutants = lines.ToLookup(l => l[0] != "warning");
+        var texts = mutants[true].Select(l => l[2]).Distinct(StringComparer.Ordinal).ToDictionary(f => f, f => new SourceText(File.ReadAllText(files[f])), StringComparer.Ordinal);
         return (
-            [.. lines.Where(l => l[0] != "warning").Select(l => Read(l, texts.TryGetValue(l[2], out SourceText? known) ? known : texts[l[2]] = new SourceText(File.ReadAllText(files[l[2]]))))],
-            [.. lines.Where(l => l[0] == "warning").Select(l => Unescape(l[1]))]);
+            [.. mutants[true].Select(l => Read(l, texts[l[2]]))],
+            [.. mutants[false].Select(l => Unescape(l[1]))]);
     }
 
     private IEnumerable<(string Kind, string Path, string File)> Sources(string module, JavaProject project, MutationFilter filter)
@@ -139,7 +140,7 @@ internal sealed class JavaBytecode(JavaEngine engine, BytecodeMutationMode mode)
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach ((string folder, bool written) in project.Sources.Where(Directory.Exists).Concat(OtherSources(project)).Select(f => (f, true)).Concat(GeneratedSources(module).Select(f => (f, false))))
         {
-            foreach (string file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(f => Path.GetExtension(f) is ".java" or ".kt" or ".scala" or ".groovy").Order(StringComparer.Ordinal))
+            foreach (string file in s_files.SelectMany(p => Directory.EnumerateFiles(folder, p, SearchOption.AllDirectories)).Order(StringComparer.Ordinal))
             {
                 string path = Path.GetRelativePath(module, file).Replace('\\', '/');
                 if (seen.Add(path) && (include.Length == 0 || include.Any(g => g.IsMatch(path))) && !exclude.Any(g => g.IsMatch(path)))

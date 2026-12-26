@@ -254,4 +254,12 @@ public sealed class InstalledComponentsTests : IDisposable
 
         Assert.Contains("'reporter-pdf'", new InstalledComponents(_directory).MissingReporterMessage(["json", "pdf", "toon"]), StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("a.csproj", true)]
+    [InlineData("a.CSPROJ", true)]
+    [InlineData("a.fsproj", true)]
+    [InlineData("package.json", true)]
+    [InlineData("a.txt", false)]
+    public void Knows_the_project_files_of_every_language(string file, bool project) => InstalledComponents.IsProject(file).ShouldBe(project);
 }

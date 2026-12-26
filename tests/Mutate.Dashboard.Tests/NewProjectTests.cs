@@ -103,4 +103,56 @@ public sealed class NewProjectTests
     [InlineData("  a  \"b c\"d \"\" ", new[] { "a", "b cd", "" })]
     [InlineData("\"", null)]
     public void Arguments_are_split_at_spaces_outside_quotes(string line, string[]? expected) => Assert.Equal(expected, CommandArguments.Split(line));
+
+    [Theory]
+    [InlineData("-ohost:app")]
+    [InlineData("C:a:b")]
+    [InlineData(":app")]
+    public void Options_and_drives_are_no_addresses(string address) => GitAddress.Problem(address).ShouldNotBeNull();
+
+    [Fact]
+    public void Addresses_and_branches_have_a_longest_length()
+    {
+        const string Host = "git@host:";
+
+        Assert.Multiple(
+            () => GitAddress.Problem(Host.PadRight(2048, 'a')).ShouldBeNull(),
+            () => GitAddress.Problem(Host.PadRight(2049, 'a')).ShouldNotBeNull(),
+            () => GitAddress.Problem(Host + "app-").ShouldBeNull(),
+            () => GitAddress.IsBranch("").ShouldBeFalse(),
+            () => GitAddress.IsBranch(new string('b', 255)).ShouldBeTrue(),
+            () => GitAddress.IsBranch(new string('b', 256)).ShouldBeFalse());
+    }
+
+    [Theory]
+    [InlineData("-o x --reporter html", "-o")]
+    [InlineData("-r html", "-r")]
+    public void The_first_argument_that_is_the_dashboards_is_named(string arguments, string named) =>
+        Repository("https://h/a", arguments: arguments).ToSource([], s_now).Problem.ShouldBe($"The dashboard sets {named} itself: leave it out of the run arguments.");
+
+    [Fact]
+    public void What_is_not_given_is_empty()
+    {
+        ProjectSource? source = Repository("https://h/a").ToSource([], s_now).Source;
+
+        source.ShouldBe(new ProjectSource("h/a", ProjectKind.Repository, "https://h/a", "", "", "", s_now));
+    }
+
+    [Theory]
+    [InlineData("https://host/.git", null)]
+    [InlineData("https://host/a", 513)]
+    public void A_project_needs_a_name(string address, int? length) =>
+        Repository(address, name: length is { } n ? new string('n', n) : null).ToSource([], s_now).Problem.ShouldBe("Give the project a name of at most 512 characters.");
+
+    [Fact]
+    public void A_folder_has_no_control_characters_and_may_be_in_any_of_the_allowed_ones()
+    {
+        static NewProject Folder(string path) => new(null, path, null, null, null, null);
+        string one = Path.Combine(s_temp, "one"), two = Path.Combine(s_temp, "two");
+
+        Assert.Multiple(
+            () => Folder(Path.Combine(s_temp, "a\u0001b")).ToSource([], s_now).Problem.ShouldBe("Give the folder's full path on the dashboard's machine."),
+            () => Folder(s_temp).ToSource([one, s_temp], s_now).Problem.ShouldBeNull(),
+            () => Folder(s_temp).ToSource([one, two], s_now).Problem.ShouldBe($"The dashboard's settings allow folders in {one}, {two} only."));
+    }
 }

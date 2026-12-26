@@ -242,19 +242,103 @@ public sealed class RazorMutantListTests
     }
 
     [Fact]
+    public void Attributes_and_elements_in_every_kind_of_block()
+    {
+        const string razor = """
+            <a href="/one" class="x" style="top:0">1</a>
+            <a href="/two" style="top:0" hidden>2</a>
+            <div href="/three">3</div>
+            <b @rendermode="Mode">4</b>
+            <i title="i">5</i>
+            <u title="u">6</u>
+            """;
+        const string generated = """
+            #line hidden
+            namespace App.Pages
+            {
+                using global::Microsoft.AspNetCore.Components;
+                public class T : ComponentBase
+                {
+                    public int Mode;
+                    protected override void BuildRenderTree(global::Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder __builder)
+                    {
+                        __builder.OpenElement(0, "a");
+                        __builder.AddAttribute(1, "href", "/one");
+                        __builder.AddAttribute(2, "class", "x");
+                        __builder.AddAttribute(3, "style", "top:0");
+                        __builder.CloseElement();
+                        __builder.OpenElement(4, "a");
+                        __builder.AddAttribute(5, "href", "/two");
+                        __builder.AddAttribute(6, "style", "top:0");
+                        __builder.AddAttribute(7, "hidden");
+                        __builder.CloseElement();
+                        __builder.OpenElement(8, "div");
+                        __builder.AddAttribute(9, "href", "/three");
+                        __builder.CloseElement();
+                        __builder.OpenElement(10, "b");
+                        __builder.AddComponentRenderMode(
+            #line (4,17)-(4,21) "/app/Pages/Orders.razor"
+            Mode
+            #line hidden
+                        );
+                        __builder.CloseElement();
+                        switch (0)
+                        {
+                            default:
+                                __builder.OpenElement(11, "i");
+                                __builder.AddAttribute(12, "title", "i");
+                                __builder.CloseElement();
+                                break;
+                        }
+
+                        if (__builder != null)
+                            __builder.OpenElement(13, "u");
+                    }
+                }
+            }
+            """;
+        const string expected = """
+            1 playwright.page.hide-element: <a => <a hidden
+            1 blazor.remove-static-attribute: href="/one" => @* removed *@
+            1 playwright.page.break-link: href="/one" => href="javascript:void(0)"
+            1 blazor.remove-static-attribute: class="x" => @* removed *@
+            1 blazor.remove-static-attribute: style="top:0" => @* removed *@
+            2 blazor.remove-static-attribute: href="/two" => @* removed *@
+            2 playwright.page.break-link: href="/two" => href="javascript:void(0)"
+            2 blazor.remove-static-attribute: style="top:0" => @* removed *@
+            2 blazor.remove-static-attribute: hidden => @* removed *@
+            3 blazor.remove-static-attribute: href="/three" => @* removed *@
+            4 blazor.remove-render-mode: @rendermode="Mode" => @* removed *@
+            5 playwright.page.hide-element: <i => <i style="display:none!important"
+            5 blazor.remove-static-attribute: title="i" => @* removed *@
+            5 playwright.page.change-label: title="i" => title="mutated"
+            """;
+
+        CSharpMutationResult result = TestCompiler.Mutate(
+            TestCompiler.Compile([(Blazor.Replace("public void SetKey(", "public void AddComponentRenderMode(object value) { } public void SetKey(", StringComparison.Ordinal), "Blazor.g.cs"), (generated, "Razor/Pages/Orders_razor.g.cs")]),
+            new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = ["playwright.*", "blazor.*"] }, ReadRazorFile = path => path == "/app/Pages/Orders.razor" ? SourceText.From(razor) : null });
+
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => string.Join('\n', result.Mutants.Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")).ShouldBe(expected.ReplaceLineEndings("\n")));
+    }
+
+    [Fact]
     public void A_razor_file_is_read_with_its_encoding_or_not_at_all()
     {
         string path = Path.GetTempFileName();
         try
         {
             File.WriteAllText(path, "<p>é</p>", System.Text.Encoding.Unicode);
-            Assert.Equal("<p>é</p>", MutateNet.CSharp.Razor.RazorDocument.ReadFile(path)!.ToString());
+            MutateNet.CSharp.Razor.RazorDocument.ReadFile(path)!.ToString().ShouldBe("<p>é</p>");
         }
         finally
         {
             File.Delete(path);
         }
 
-        Assert.Null(MutateNet.CSharp.Razor.RazorDocument.ReadFile(path));
+        Assert.Multiple(
+            () => MutateNet.CSharp.Razor.RazorDocument.ReadFile(path).ShouldBeNull(),
+            () => MutateNet.CSharp.Razor.RazorDocument.ReadFile(Path.GetTempPath()).ShouldBeNull()); // a folder: no access
     }
 }

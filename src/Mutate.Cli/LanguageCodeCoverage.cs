@@ -38,23 +38,23 @@ internal static partial class LanguageCodeCoverage
             switch (module)
             {
                 case JavaScriptLanguageModule:
-                    return await JavaScriptCodeCoverage.MeasureAsync(javaScript!, work, cancellationToken).ConfigureAwait(false);
+                    return await JavaScriptCodeCoverage.MeasureAsync(javaScript!, work, cancellationToken);
                 case RustLanguageModule rust:
-                    return await RustCodeCoverage.MeasureAsync(rust.Engine, project, filter, work, Path.Combine(output, "rust", "coverage-target"), cancellationToken).ConfigureAwait(false);
+                    return await RustCodeCoverage.MeasureAsync(rust.Engine, project, filter, work, Path.Combine(output, "rust", "coverage-target"), cancellationToken);
                 case GoLanguageModule go:
-                    return await GoCodeCoverage.MeasureAsync(go.Engine, project, filter, work, cancellationToken).ConfigureAwait(false);
+                    return await GoCodeCoverage.MeasureAsync(go.Engine, project, filter, work, cancellationToken);
                 case PythonLanguageModule python:
-                    return await PythonCodeCoverage.MeasureAsync(python.Engine, project, filter, work, cancellationToken).ConfigureAwait(false);
+                    return await PythonCodeCoverage.MeasureAsync(python.Engine, project, filter, work, cancellationToken);
                 case PhpLanguageModule php:
-                    return await PhpCodeCoverage.MeasureAsync(php.Engine, project, filter, tests, work, cancellationToken).ConfigureAwait(false);
+                    return await PhpCodeCoverage.MeasureAsync(php.Engine, project, filter, tests, work, cancellationToken);
                 case CppLanguageModule cpp:
                     // Its build uses what the first one fetched.
-                    await cpp.Configured.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    return await CppCodeCoverage.MeasureAsync(cpp, project, filter, tests, output, cancellationToken).ConfigureAwait(false);
+                    await cpp.Configured.WaitAsync(cancellationToken);
+                    return await CppCodeCoverage.MeasureAsync(cpp, project, filter, tests, output, cancellationToken);
                 case JavaLanguageModule java:
                     // JaCoCo reads the classes of the build.
-                    await built.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    return await JavaCodeCoverage.MeasureAsync(java.Engine, java.CoverageSetup!, java.Tests!, filter, tests, work, Path.Combine(output, "java", "coverage-tools"), cancellationToken).ConfigureAwait(false);
+                    await built.WaitAsync(cancellationToken);
+                    return await JavaCodeCoverage.MeasureAsync(java.Engine, java.CoverageSetup!, java.Tests!, filter, tests, work, Path.Combine(output, "java", "coverage-tools"), cancellationToken);
                 default:
                     return CodeCoverage.NotMeasured("Coverage is measured on source code, not on compiled code.");
             }

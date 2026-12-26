@@ -67,7 +67,7 @@ internal static class TUnitExplicit
     private static bool IsExplicit(TypeDefinition type, DiscoveredTest test)
     {
         MethodDefinition[] overloads = [.. type.Methods.Where(m => m.Name == test.MethodName)];
-        if (overloads.FirstOrDefault(m => Signature(m) == test.MethodSignature) is { } exact)
+        if (overloads.Where(m => Signature(m) == test.MethodSignature).ToArray() is [var exact, ..])
         {
             return HasAttribute(exact);
         }

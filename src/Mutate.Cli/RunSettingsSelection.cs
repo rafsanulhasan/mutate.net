@@ -13,19 +13,15 @@ internal sealed class RunSettingsSelection
     private const string Off = "none";
 
     private readonly RunSettings? _given;
-    private readonly bool _off;
+    private readonly bool _projectsDecide;
     private readonly ConcurrentDictionary<TestBuild, Task<ProjectRunSettings>> _named = new();
     private readonly ConcurrentDictionary<string, RunSettings> _found = new(StringComparer.Ordinal);
 
-    public RunSettingsSelection()
-    {
-    }
+    /// <summary>Each test project uses the file it names itself.</summary>
+    public RunSettingsSelection() => _projectsDecide = true;
 
-    private RunSettingsSelection(RunSettings? given, bool off)
-    {
-        _given = given;
-        _off = off;
-    }
+    /// <summary>Every test project uses the same file, or none.</summary>
+    private RunSettingsSelection(RunSettings? given) => _given = given;
 
     /// <summary>True when the command line or the settings name a file for every test project.</summary>
     public bool IsGiven => _given is not null;
@@ -42,12 +38,12 @@ internal sealed class RunSettingsSelection
 
         if (string.Equals(value, Off, StringComparison.OrdinalIgnoreCase))
         {
-            return new RunSettingsSelection(null, off: true);
+            return new RunSettingsSelection(given: null);
         }
 
         try
         {
-            return new RunSettingsSelection(RunSettings.Load(option is null ? Path.Combine(baseDirectory, value) : host.FullPath(option)), off: false);
+            return new RunSettingsSelection(RunSettings.Load(option is null ? Path.Combine(baseDirectory, value) : host.FullPath(option)));
         }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
         {
@@ -59,7 +55,7 @@ internal sealed class RunSettingsSelection
     /// <summary>Starts to read which files the test projects name, so that it goes on while they build.</summary>
     public void Prepare(IEnumerable<TestBuild> tests, IReadOnlyDictionary<string, string> properties, CliHost host, CancellationToken cancellationToken)
     {
-        if (_given is not null || _off)
+        if (!_projectsDecide)
         {
             return;
         }
@@ -75,7 +71,7 @@ internal sealed class RunSettingsSelection
     {
         RunSettings? settings = _given;
         if (settings is null && _named.TryGetValue(test, out Task<ProjectRunSettings>? named)
-            && (await named.ConfigureAwait(false)).For(testApplication) is { } file)
+            && (await named).For(testApplication) is { } file)
         {
             try
             {

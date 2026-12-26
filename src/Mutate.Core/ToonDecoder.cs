@@ -153,13 +153,7 @@ public static partial class Toon
             map.Add(key, value);
         }
 
-        private void ReadFieldsBelow(JsonObject map, int depth)
-        {
-            if (_next < _lines.Count && _lines[_next].Depth > depth)
-            {
-                ReadFields(map, depth + 1);
-            }
-        }
+        private void ReadFieldsBelow(JsonObject map, int depth) => ReadFields(map, depth + 1);
 
         /// <summary>Reads what a header at a depth announces: the values behind it, or the lines one level deeper.</summary>
         private JsonNode ReadContent(Header header, int depth, int number)
@@ -290,14 +284,13 @@ public static partial class Toon
         private static bool IsRow(string text, char delimiter)
         {
             int colon = Find(text, ':');
-            int cut = Find(text, delimiter);
-            return colon < 0 || (cut >= 0 && cut < colon);
+            return colon == -1 || Find(text[..colon], delimiter) >= 0;
         }
 
         private static bool IsHeader(string text)
         {
-            int bracket = Find(text, '[');
-            return bracket >= 0 && Find(text, ':') > bracket;
+            int colon = Find(text, ':');
+            return colon != -1 && Find(text[..colon], '[') >= 0;
         }
 
         private static Header ParseHeader(string text, int number)
@@ -319,7 +312,7 @@ public static partial class Toon
             char delimiter = size.Groups["delimiter"].Success ? size.Groups["delimiter"].Value[0] : ',';
             int position = bracket + size.Length;
             List<Column>? fields = null;
-            if (position < text.Length && text[position] == '{')
+            if (text.AsSpan(position) is ['{', ..])
             {
                 fields = ParseFields(text, ref position, delimiter, number);
             }

@@ -98,10 +98,10 @@ public static class CliApp
             return commandLine.Command switch
             {
                 "list-mutators" => ListMutators(commandLine, output, error, host),
-                "init" => await InitAsync(commandLine, output, error, host, cancellationToken).ConfigureAwait(false),
-                "migrate" => await MigrateAsync(commandLine, commandName, output, error, host, cancellationToken).ConfigureAwait(false),
-                "report" => await ReportQuery.RunAsync(commandLine, commandName, output, error, host, cancellationToken).ConfigureAwait(false),
-                _ => await RunWithSummaryAsync(commandLine, commandName, output, error, host, cancellationToken).ConfigureAwait(false),
+                "init" => await InitAsync(commandLine, output, error, host, cancellationToken),
+                "migrate" => await MigrateAsync(commandLine, commandName, output, error, host, cancellationToken),
+                "report" => await ReportQuery.RunAsync(commandLine, commandName, output, error, host, cancellationToken),
+                _ => await RunWithSummaryAsync(commandLine, commandName, output, error, host, cancellationToken),
             };
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -420,7 +420,7 @@ public static class CliApp
         try
         {
             string? jsEngine = commandLine.Value("--js-engine")?.ToLowerInvariant();
-            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, [], []).Mutators;
+            mutators = CreateModule(component, host, new DotnetModuleOptions(new Dictionary<string, string>()), jsEngine, checker: null, host.CurrentDirectory, Array.Empty<string>(), Array.Empty<string>()).Mutators;
         }
         catch (InvalidOperationException ex)
         {
@@ -428,12 +428,9 @@ public static class CliApp
             return Failure;
         }
 
-        if (component == "cpp")
-        {
-            // One module mutates both, and each language has its own list.
-            bool assembly = language?.ToLowerInvariant() is "assembly" or "asm" or "nasm";
-            mutators = [.. mutators.Where(m => m.Id.StartsWith("asm.", StringComparison.Ordinal) == assembly)];
-        }
+        // One module mutates C, C++ and assembly, and each language has its own list.
+        bool assembly = language?.ToLowerInvariant() is "assembly" or "asm" or "nasm";
+        mutators = [.. mutators.Where(m => m.Id.StartsWith("asm.", StringComparison.Ordinal) == assembly)];
 
         if (commandLine.Value("--mutator-profile") is { } profileText)
         {
@@ -545,7 +542,7 @@ public static class CliApp
                 : ["**/*.cs", .. project is null ? [] : RazorExtensions(project).Select(e => "**/*" + e)],
             Thresholds = language is not null ? null : new ThresholdsConfig { High = MutationThresholds.Default.High, Low = MutationThresholds.Default.Low, Break = MutationThresholds.Default.Break },
         };
-        await config.WriteAsync(path, cancellationToken).ConfigureAwait(false);
+        await config.WriteAsync(path, cancellationToken);
         output.WriteLine($"Wrote {path}");
         return Success;
 
@@ -637,7 +634,7 @@ public static class CliApp
             StrykerConfig.ImportResult imported;
             try
             {
-                imported = await StrykerConfig.ImportAsync(source, cancellationToken, Path.GetDirectoryName(destination), basePath).ConfigureAwait(false);
+                imported = await StrykerConfig.ImportAsync(source, cancellationToken, Path.GetDirectoryName(destination), basePath);
             }
             catch (Exception ex) when (ex is System.Text.Json.JsonException or InvalidOperationException)
             {
@@ -646,7 +643,7 @@ public static class CliApp
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            await imported.Config.WriteAsync(destination, cancellationToken).ConfigureAwait(false);
+            await imported.Config.WriteAsync(destination, cancellationToken);
             output.WriteLine($"{Path.GetFileName(source)} -> {destination}");
             foreach (string note in imported.Notes)
             {
@@ -684,7 +681,7 @@ public static class CliApp
         int code;
         try
         {
-            code = await RunMutationAsync(commandLine, commandName, run.Human, error, run, host, cancellationToken).ConfigureAwait(false);
+            code = await RunMutationAsync(commandLine, commandName, run.Human, error, run, host, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -694,13 +691,13 @@ public static class CliApp
         }
         catch when (run.Live is not null)
         {
-            await run.Live.DisposeAsync().ConfigureAwait(false);
+            await run.Live.DisposeAsync();
             throw;
         }
 
         if (run.Live is not null)
         {
-            await run.Live.EndAsync(code).ConfigureAwait(false);
+            await run.Live.EndAsync(code);
         }
 
         if (run.Format == OutputFormat.Json)
@@ -726,10 +723,10 @@ public static class CliApp
         ConfigFiles files;
         try
         {
-            if (configFile is not null && await StrykerConfig.IsStrykerConfigAsync(configFile, cancellationToken).ConfigureAwait(false))
+            if (configFile is not null && await StrykerConfig.IsStrykerConfigAsync(configFile, cancellationToken))
             {
                 // Stryker.NET reads the config's paths from the folder it runs in, wherever the config is: so here.
-                StrykerConfig.ImportResult imported = await StrykerConfig.ImportAsync(configFile, cancellationToken, here, here).ConfigureAwait(false);
+                StrykerConfig.ImportResult imported = await StrykerConfig.ImportAsync(configFile, cancellationToken, here, here);
                 files = ConfigFiles.Of(imported.Config, here, configFile);
                 string fromElsewhere = string.Equals(Path.GetDirectoryName(configFile), here, StringComparison.OrdinalIgnoreCase) ? "" : " --base-path .";
                 steps.Line($"mutate.net {Version}: using {Path.GetFileName(configPath)}, converted with its paths from {here}, as Stryker.NET reads them ('{commandName} migrate --source {configPath}{fromElsewhere}' writes it as {StrykerConfig.TargetFileName(configFile)})");
@@ -740,7 +737,7 @@ public static class CliApp
             }
             else
             {
-                files = await ConfigFiles.ReadAsync(here, configFile, cancellationToken).ConfigureAwait(false);
+                files = await ConfigFiles.ReadAsync(here, configFile, cancellationToken);
             }
         }
         catch (InvalidDataException ex)
@@ -792,8 +789,8 @@ public static class CliApp
 
         var request = new RunRequest(commandLine, config, files.ConfigFor, language, configNames, baseDirectory, selection, output, error, run, host, startedAt, start);
         return selection is { IsSingle: false, Others.Count: > 0 }
-            ? await ProjectsRun.RunAsync(request, selection, cancellationToken).ConfigureAwait(false)
-            : await RunSelectionAsync(request, steps, cancellationToken).ConfigureAwait(false);
+            ? await ProjectsRun.RunAsync(request, selection, cancellationToken)
+            : await RunSelectionAsync(request, steps, cancellationToken);
     }
 
     /// <summary>What a run is asked to do, once its config is read.</summary>
@@ -825,6 +822,8 @@ public static class CliApp
         DateTimeOffset StartedAt,
         long Start);
 
+    private static readonly string[] s_dotnetLanguages = ["csharp", "fsharp"];
+
     /// <summary>Runs C# and F# projects together: a solution, a list, or one project for several target frameworks.</summary>
     private static async Task<int> RunSeveralAsync(RunRequest request, ProjectSelection several, StepReporter steps, CancellationToken cancellationToken)
     {
@@ -835,8 +834,8 @@ public static class CliApp
             return UsageError;
         }
 
-        (CommandLine csharpLine, MutateConfig csharpConfig) = LanguageGlobs.For("csharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("csharp"));
-        (CommandLine fsharpLine, MutateConfig fsharpConfig) = LanguageGlobs.For("fsharp", ["csharp", "fsharp"], commandLine, request.ConfigFor("fsharp"));
+        (CommandLine csharpLine, MutateConfig csharpConfig) = LanguageGlobs.For("csharp", s_dotnetLanguages, commandLine, request.ConfigFor("csharp"));
+        (CommandLine fsharpLine, MutateConfig fsharpConfig) = LanguageGlobs.For("fsharp", s_dotnetLanguages, commandLine, request.ConfigFor("fsharp"));
         if (several.Dotnet.Count > 0 && several.Dotnet.All(FSharpLanguageModule.IsProject))
         {
             // Only the filter differs per language; the rest is the run's, and this run has no C#.
@@ -865,7 +864,7 @@ public static class CliApp
         run.Target = several.Solution;
         run.Targets = several.Dotnet;
         run.Thresholds = solutionOptions.Thresholds;
-        foreach (string needed in several.Dotnet.Count == 0 ? ["csharp"] : several.Dotnet.Select(InstalledComponents.ForProject).Distinct())
+        foreach (string needed in several.Dotnet.Count == 0 ? ["csharp"] : several.Dotnet.Select(InstalledComponents.ForProject))
         {
             if (host.Components.MissingMessage(needed) is { } missingLanguage)
             {
@@ -874,8 +873,8 @@ public static class CliApp
             }
         }
 
-        steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, Path.GetDirectoryName(several.Solution ?? several.Dotnet[0])!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
-        return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configNames, baseDirectory, several, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host, FSharpFilter = fsharpOptions.Filter, FSharpConfig = fsharpConfig }, cancellationToken).ConfigureAwait(false);
+        steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, several.Folder, startedAt, error, host, cancellationToken);
+        return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configNames, baseDirectory, several, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host, FSharpFilter = fsharpOptions.Filter, FSharpConfig = fsharpConfig }, cancellationToken);
     }
 
     /// <summary>Runs one project of any language, or several of C# and F#.</summary>
@@ -886,7 +885,7 @@ public static class CliApp
 
         // Files the command line names replace every one the config names.
         CompiledKind? compiled = null;
-        IReadOnlyList<string> compiledFiles = [];
+        string[] compiledFiles = Array.Empty<string>();
         bool compiledGiven = CompiledKind.All.Any(k => commandLine.Values(k.Option).Count > 0);
         foreach (CompiledKind kind in CompiledKind.All)
         {
@@ -914,36 +913,35 @@ public static class CliApp
             if (isCommand)
             {
                 compiledFiles = [paths[^1]];
-                continue;
             }
-
-            if (paths.FirstOrDefault(p => CompiledFiles.Find(kind, p).Count == 0) is { } missingFile)
+            else if (paths.FirstOrDefault(p => CompiledFiles.Find(kind, p).Count == 0) is { } missingFile)
             {
                 error.WriteLine($"{kind.File} not found: {missingFile}");
                 return UsageError;
             }
-
-            compiledFiles = [.. paths.SelectMany(p => CompiledFiles.Find(kind, p)).Distinct(StringComparer.Ordinal)];
+            else
+            {
+                compiledFiles = [.. paths.SelectMany(p => CompiledFiles.Find(kind, p)).Distinct(StringComparer.Ordinal)];
+            }
         }
 
         // A solution run: --solution, "solution" in the config, --project naming a solution, or nothing given and the
         // current folder holding one solution and no single project.
-        if (compiled is null && (selection is null ? FindSolution(commandLine, config, baseDirectory, here, language) is { } only ? new ProjectSelection(only, [], []) : null : selection.Solution is not null || selection.Projects.Count > 1 ? selection : null) is { } several)
+        if (compiled is null && (selection is null ? FindSolution(commandLine, config, baseDirectory, here, language) is { } only ? ProjectSelection.Whole(only) : null : selection.Solution is not null || selection.Projects.Count > 1 ? selection : null) is { } several)
         {
-            return await RunSeveralAsync(request, several, steps, cancellationToken).ConfigureAwait(false);
+            return await RunSeveralAsync(request, several, steps, cancellationToken);
         }
 
         string? project = selection is not null ? selection.Projects[0]
             : commandLine.Value("--project") is { } p ? host.FullPath(p)
             : config.Project is { } cp ? Path.GetFullPath(Path.Combine(baseDirectory, cp))
-            : compiled is not null ? here
-            : FindProject(here, language);
-        if (project is not null && Directory.Exists(project))
+            : here;
+        if (Directory.Exists(project))
         {
             // Compiled files need no project file, only the folder of their sources.
             project = FindProject(project, language) ?? (compiled is not null ? Path.Combine(project, compiled == CompiledKind.Llvm ? "build" : Path.GetFileName(compiledFiles[0])) : null);
         }
-        else if (project is not null && !File.Exists(project))
+        else if (!File.Exists(project))
         {
             error.WriteLine($"Project not found: {project}");
             return UsageError;
@@ -971,7 +969,7 @@ public static class CliApp
             project = referenced[0];
         }
 
-        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(IsDotnet(project) || compiled is not null, host.Processors), host) is not { } runOptions)
+        if (ParseRunOptions(commandLine, config, baseDirectory, out string? optionsError, DefaultConcurrency(IsDotnet(project) || compiled is not null, host.Processors), AutoMaxConcurrency(IsDotnet(project), host.Processors), host) is not { } runOptions)
         {
             error.WriteLine(optionsError);
             return UsageError;
@@ -1069,7 +1067,7 @@ public static class CliApp
             steps.Line("note: --runsettings applies to C# and F# projects only.");
         }
 
-        steps.Live = run.Live ??= await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken).ConfigureAwait(false);
+        steps.Live = run.Live ??= await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken);
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
         var testApplications = new List<string>();
@@ -1093,7 +1091,7 @@ public static class CliApp
                 return UsageError;
             }
 
-            (IReadOnlyList<TestBuild>? planned, string? frameworkError) = await FrameworkRun.PlanAsync(testProjects, FrameworkRun.Asked(commandLine, config), properties, host, steps, cancellationToken).ConfigureAwait(false);
+            (IReadOnlyList<TestBuild>? planned, string? frameworkError) = await FrameworkRun.PlanAsync(testProjects, FrameworkRun.Asked(commandLine, config), properties, host, steps, cancellationToken);
             if (planned is null)
             {
                 error.WriteLine(frameworkError);
@@ -1103,7 +1101,7 @@ public static class CliApp
             if (planned.Count > testProjects.Count)
             {
                 // Some tests run for several frameworks.
-                return await RunSeveralAsync(request, new ProjectSelection(null, [project], testProjects), steps, cancellationToken).ConfigureAwait(false);
+                return await RunSeveralAsync(request, new ProjectSelection(null, [project], testProjects), steps, cancellationToken);
             }
 
             steps.Detail($"config: {configNames}");
@@ -1117,7 +1115,7 @@ public static class CliApp
             {
                 (filter, browserTests) = IncludeTestLibraryMutators(filter, testProjects, steps);
             }
-            else if (component == "fsharp")
+            else
             {
                 browserTests = TestLibraryMutators.HasBrowserTests(TestLibraryMutators.Detect(testProjects)); // F# has no mutators for them
             }
@@ -1132,7 +1130,7 @@ public static class CliApp
                     testApplications.Add(await steps.StepAsync(
                         $"mutate.net {Version}: building {Path.GetFileName(testProject)}",
                         () => host.BuildTests(testProject, test.Properties(properties), cancellationToken, steps.Verbose ? steps.Detail : null),
-                        cancellationToken).ConfigureAwait(false));
+                        cancellationToken));
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -1146,7 +1144,7 @@ public static class CliApp
                     return Failure;
                 }
 
-                if (await runOptions.RunSettings.FindAsync(test, testApplications[^1], steps).ConfigureAwait(false) is { } settingsError)
+                if (await runOptions.RunSettings.FindAsync(test, testApplications[^1], steps) is { } settingsError)
                 {
                     error.WriteLine(settingsError);
                     return Failure;
@@ -1157,11 +1155,14 @@ public static class CliApp
         if (FrameworkRun.ByFramework(testApplications, t => t, project).Count > 1)
         {
             // The test projects load builds of the project for different frameworks, and each needs mutants of its own.
-            return await RunSeveralAsync(request, new ProjectSelection(null, [project], impliedTestProjects), steps, cancellationToken).ConfigureAwait(false);
+            return await RunSeveralAsync(request, new ProjectSelection(null, [project], impliedTestProjects), steps, cancellationToken);
         }
 
-        // Goes on while the mutants are placed; the runner waits for whatever it needs of it. Never fails.
-        _ = testApplications.Count > 0 ? runOptions.Precompiler?.PrepareAsync(testApplications, [Path.GetFileNameWithoutExtension(project)]) : null;
+        if (dotnet && runOptions.Precompiler is { } precompiler)
+        {
+            // Goes on while the mutants are placed; the runner waits for whatever it needs of it.
+            _ = host.Precompile(precompiler, testApplications, [Path.GetFileNameWithoutExtension(project)]);
+        }
 
         ILanguageModule module;
         try
@@ -1205,7 +1206,7 @@ public static class CliApp
         MutationBuildResult result = await steps.StepAsync(
             compiled == CompiledKind.Llvm ? $"mutate.net {Version}: running {compiledFiles[0]} and placing mutants" : $"mutate.net {Version}: loading {Path.GetFileName(project)} and placing mutants",
             () => module.BuildAsync(new MutationBuildRequest(project, outputDirectory, filter) { ArchitectureTestApplications = architecture.Applications, Frameworks = FrameworkRun.Selection(testApplications, properties, FrameworkRun.Asked(commandLine, config)) }, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         if (result.Errors.Count == 0)
         {
             built.SetResult();
@@ -1270,7 +1271,7 @@ public static class CliApp
                 HashSet<string> changed;
                 try
                 {
-                    changed = await GitChanges.SinceAsync(Path.GetDirectoryName(project)!, since, cancellationToken).ConfigureAwait(false);
+                    changed = await GitChanges.SinceAsync(Path.GetDirectoryName(project)!, since, cancellationToken);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
@@ -1283,7 +1284,7 @@ public static class CliApp
                     || tests.Any(t => t.SourceFile is { } file && changed.Contains(Path.GetFullPath(file)));
             }
 
-            ResultCache? cache = await LoadResultCacheAsync(commandLine, cachePath, incrementalPath, force, result.Mutants, projectDirectory, steps, host, cancellationToken).ConfigureAwait(false);
+            ResultCache? cache = await LoadResultCacheAsync(commandLine, cachePath, incrementalPath, force, result.Mutants, projectDirectory, steps, host, cancellationToken);
             schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests);
 
             try
@@ -1344,11 +1345,11 @@ public static class CliApp
                         Modules = wm.Modules,
                         MutatedModules = wm.MutatedModules,
                         ProjectDirectory = projectDirectory,
-                        Concurrency = Math.Max(schedulerOptions.Concurrency, schedulerOptions.MaxConcurrency ?? 1),
+                        Concurrency = schedulerOptions.MaxConcurrency ?? schedulerOptions.Concurrency,
                     })],
                     _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
-                testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken).ConfigureAwait(false);
+                testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken);
                 if (runners is [PythonTestRunner pythonRunner])
                 {
                     output.WriteLine(PythonCoverageLine(pythonRunner.CoverageModeUsed, pythonRunner.SwitchOverhead));
@@ -1356,10 +1357,10 @@ public static class CliApp
 
                 if (cache is not null)
                 {
-                    await cache.SaveAsync(cachePath, result.Mutants, cancellationToken, projectDirectory).ConfigureAwait(false);
+                    await cache.SaveAsync(cachePath, result.Mutants, cancellationToken, projectDirectory);
                     if (incrementalPath is not null)
                     {
-                        await cache.SaveAsync(incrementalPath, result.Mutants, cancellationToken, projectDirectory).ConfigureAwait(false);
+                        await cache.SaveAsync(incrementalPath, result.Mutants, cancellationToken, projectDirectory);
                         output.WriteLine($"Incremental file: wrote {host.RelativeToCurrent(incrementalPath)}: {testing.Reused} verdicts reused, {testing.Tested} tested");
                     }
                 }
@@ -1391,7 +1392,7 @@ public static class CliApp
             }
         }
 
-        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null || result.Errors.Count > 0 ? null : await codeCoverage.ResultAsync(steps, $"mutate.net {Version}", cancellationToken).ConfigureAwait(false);
+        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null || result.Errors.Count > 0 ? null : await codeCoverage.ResultAsync(steps, $"mutate.net {Version}", cancellationToken);
         if (!dotnet && coverage?.Remove(project, out CodeCoverage? measured) == true)
         {
             // The module names the project file its own way.
@@ -1402,7 +1403,7 @@ public static class CliApp
         List<string> reportPaths;
         using (timings.Measure("reports"))
         {
-            reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, ReadSourceOf(result), host.Variable, cancellationToken).ConfigureAwait(false);
+            reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, ReadSourceOf(result), host.Variable, cancellationToken);
         }
 
         run.Report = report;
@@ -1415,7 +1416,7 @@ public static class CliApp
         {
             output.Write(TimingsReport.Format([result], testing, timings, schedulerOptions.Concurrency, host.Time.GetElapsedTime(start)));
         }
-        await PublishAsync(report, reporters, commandLine, config, Path.GetDirectoryName(project)!, ReadSourceOf(result), output, error, host, cancellationToken).ConfigureAwait(false);
+        await PublishAsync(report, reporters, commandLine, config, Path.GetDirectoryName(project)!, ReadSourceOf(result), output, error, host, cancellationToken);
 
         if (result.Errors.Count > 0)
         {
@@ -1445,20 +1446,31 @@ public static class CliApp
 
         if (reporters.Contains("dashboard"))
         {
-            DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+            (string? url, string? project, string? version, string? module) = DashboardOptions(commandLine, config);
             await UploadToDashboardAsync(
-                commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
-                commandLine.Value("--dashboard-project") ?? dashboard.Project,
-                commandLine.Value("--dashboard-version") ?? dashboard.Version,
-                commandLine.Value("--dashboard-module") ?? dashboard.Module,
+                url,
+                project,
+                version,
+                module,
                 directory,
                 report,
                 output,
                 error,
                 readSource,
                 host,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
         }
+    }
+
+    /// <summary>The dashboard that the options or the config name.</summary>
+    private static (string? Url, string? Project, string? Version, string? Module) DashboardOptions(CommandLine commandLine, MutateConfig config)
+    {
+        DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+        return (
+            commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
+            commandLine.Value("--dashboard-project") ?? dashboard.Project,
+            commandLine.Value("--dashboard-version") ?? dashboard.Version,
+            commandLine.Value("--dashboard-module") ?? dashboard.Module);
     }
 
     private static readonly string[] s_razorExtensions = [".razor", ".cshtml"];
@@ -1468,10 +1480,8 @@ public static class CliApp
     /// which a <c>**/*.cs</c> glob would leave out.
     /// </summary>
     internal static string[] RazorExtensions(string project) =>
-        Path.GetDirectoryName(Path.GetFullPath(project)) is { } directory
-            ? [.. s_razorExtensions.Where(extension =>
-                Directory.EnumerateFiles(directory, "*" + extension, new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true }).Any())]
-            : [];
+        [.. s_razorExtensions.Where(extension =>
+            Directory.EnumerateFiles(Path.GetDirectoryName(Path.GetFullPath(project))!, "*" + extension, new EnumerationOptions { RecurseSubdirectories = true }).Any())];
 
     /// <summary>How many times <c>--confirm-kills</c> runs the killing tests on the original code unless told otherwise.</summary>
     internal const int DefaultConfirmRuns = 2;
@@ -1547,10 +1557,11 @@ public static class CliApp
         /// <param name="inScope">Which mutants <c>--since</c> keeps; null for all.</param>
         /// <param name="since">The git ref of <c>--since</c>.</param>
         /// <param name="completion">Where a run cut short is marked.</param>
-        /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it.</param>
+        /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it; null for C# and F# projects together.</param>
         /// <param name="browserTests">See <see cref="TimeoutBase"/>.</param>
-        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string component, bool browserTests = false) => new()
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false) => new()
         {
+            Clock = Scheduler.Clock,
             Concurrency = Scheduler.Concurrency,
             TimeoutFactor = Scheduler.TimeoutFactor,
             TimeoutBase = TimeoutBase(threadedTests, browserTests),
@@ -1566,7 +1577,7 @@ public static class CliApp
             MaxConcurrency = component is "js" or "wasm" or "native" or "llvm" && Scheduler.MaxConcurrency is { } most
                 // A warm Node.js process or browser takes a core and up to a gigabyte, and tests of compiled code hardly
                 // ever wait: no more than one per core.
-                ? Math.Min(most, Environment.ProcessorCount)
+                ? Math.Min(most, Processors)
                 : Scheduler.MaxConcurrency,
             // .NET's coverage pass tells how busy its hosts are, but they were still compiling then: the mutants that follow
             // can leave more cores idle.
@@ -1584,7 +1595,10 @@ public static class CliApp
         internal TimeSpan? PlaywrightTimeout { get; init; } = PlaywrightTimeouts.DefaultTimeout;
 
         /// <summary>Whether the line, branch and method coverage of the original code is measured.</summary>
-        internal bool CodeCoverage { get; init; } = true;
+        internal required bool CodeCoverage { get; init; }
+
+        /// <summary>The logical cores of this machine.</summary>
+        internal required int Processors { get; init; }
 
         /// <summary>Compiles .NET tests ahead of time; null with <c>--no-precompile</c>.</summary>
         internal Precompiler? Precompiler { get; init; }
@@ -1712,10 +1726,10 @@ public static class CliApp
             return null;
         }
 
-        if (live is not null && !reporters.Contains("dashboard"))
+        if (live is not null)
         {
             // The live view ends with a link to the finished report.
-            reporters = [.. reporters, "dashboard"];
+            reporters = [.. reporters.Union(["dashboard"])];
         }
 
         if (reporters.FirstOrDefault(r => r is not ("json" or "html" or "markdown" or "stryker" or "toon" or "pdf" or "dashboard" or GitHubReporter.Name)) is { } unknownReporter)
@@ -1800,6 +1814,7 @@ public static class CliApp
 
         var schedulerOptions = new SchedulerOptions
         {
+            Clock = host.Time,
             Concurrency = ParseInt(commandLine.Value("--concurrency")) ?? config.Concurrency ?? defaultConcurrency ?? DefaultConcurrency(csharp: false, host.Processors),
             // An explicit --concurrency (or "concurrency") is kept as given.
             MaxConcurrency = commandLine.Value("--concurrency") is null && config.Concurrency is null ? autoMaxConcurrency : null,
@@ -1854,6 +1869,7 @@ public static class CliApp
             Precompiler = commandLine.Has("--no-precompile") || config.Precompile == false ? null : new Precompiler(),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
             Live = live,
+            Processors = host.Processors,
         };
     }
 
@@ -1891,13 +1907,9 @@ public static class CliApp
             return null;
         }
 
-        DashboardConfig dashboard = config.Dashboard ?? new DashboardConfig();
+        (string? url, string? project, string? version, string? module) = DashboardOptions(commandLine, config);
         (DashboardTarget? target, _) = await DashboardReporter.ResolveAsync(
-            commandLine.Value("--dashboard-url") ?? dashboard.BaseUrl,
-            commandLine.Value("--dashboard-project") ?? dashboard.Project,
-            commandLine.Value("--dashboard-version") ?? dashboard.Version,
-            commandLine.Value("--dashboard-module") ?? dashboard.Module,
-            host.Variable, DashboardReporter.GitIn(directory), cancellationToken).ConfigureAwait(false);
+            url, project, version, module, host.Variable, DashboardReporter.GitIn(directory), cancellationToken);
         string? apiKey = host.Variable(DashboardReporter.ApiKeyVariable);
         if (target is null || string.IsNullOrWhiteSpace(apiKey))
         {
@@ -1909,7 +1921,7 @@ public static class CliApp
             new LiveRunStart(Guid.NewGuid().ToString("N"), target.Project, target.Version, target.Module, Version, startedAt),
             host.LiveConnection(target.BaseUrl, apiKey.Trim(), how),
             message => error.WriteLine($"warning: {message}"),
-            TimeSpan.FromMilliseconds(250));
+            LiveTimes.Default);
     }
 
     /// <summary>
@@ -2018,7 +2030,7 @@ public static class CliApp
                 return true;
             }
 
-            language = files.LanguagesWithTargets.FirstOrDefault() ?? files.SharedTargetLanguage();
+            language = files.TargetLanguages.SingleOrDefault();
         }
 
         language ??= ConfigFiles.LanguageOf(currentDirectory)
@@ -2030,7 +2042,7 @@ public static class CliApp
     /// The projects of a run, and the language whose settings it uses: null when they are in several languages, which then
     /// use their own. A run of C# and F# alone uses those of C#, and those of F# for what they say about F# files and tests.
     /// </summary>
-    private static bool TrySelectProjects(CommandLine commandLine, ConfigFiles files, string currentDirectory, ref string? language, out ProjectSelection? selection, out string? error)
+    internal static bool TrySelectProjects(CommandLine commandLine, ConfigFiles files, string currentDirectory, ref string? language, out ProjectSelection? selection, out string? error)
     {
         selection = null;
         error = null;
@@ -2069,7 +2081,7 @@ public static class CliApp
         if (commandLine.Value("--language") is not null || files.OnlyLanguage is not null)
         {
             // Only that language's projects, also of a solution, which can have both C# and F#.
-            selection ??= FindSolution(commandLine, config, files.BaseDirectory, currentDirectory, language) is { } solution ? new ProjectSelection(solution, [], []) : null;
+            selection ??= FindSolution(commandLine, config, files.BaseDirectory, currentDirectory, language) is { } solution ? ProjectSelection.Whole(solution) : null;
             if (selection is null)
             {
                 return true;
@@ -2135,7 +2147,7 @@ public static class CliApp
         {
             if (reporter == GitHubReporter.Name)
             {
-                reportPaths.Add(await GitHubReporter.WriteSummaryAsync(report, thresholds, outputDirectory, environment, cancellationToken).ConfigureAwait(false));
+                reportPaths.Add(await GitHubReporter.WriteSummaryAsync(report, thresholds, outputDirectory, environment, cancellationToken));
                 continue;
             }
 
@@ -2151,32 +2163,32 @@ public static class CliApp
             switch (reporter)
             {
                 case "html":
-                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, readSource, thresholds), cancellationToken).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(path, ReportFormats.Html(report, readSource, thresholds), cancellationToken);
                     break;
                 case "stryker":
-                    await using (FileStream stream = File.Create(path))
+                    using (FileStream stream = File.Create(path))
                     {
-                        await StrykerReport.Create(report, thresholds, readSource).WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                        await StrykerReport.Create(report, thresholds, readSource).WriteAsync(stream, cancellationToken);
                     }
 
                     break;
                 case "toon":
-                    await File.WriteAllTextAsync(path, ToonReport.Create(report, thresholds), cancellationToken).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(path, ToonReport.Create(report, thresholds), cancellationToken);
                     break;
                 case "pdf":
-                    await using (FileStream stream = File.Create(path))
+                    using (FileStream stream = File.Create(path))
                     {
                         PdfReport.Write(report, stream, readSource, thresholds);
                     }
 
                     break;
                 case "markdown":
-                    await File.WriteAllTextAsync(path, ReportFormats.Markdown(report, thresholds: thresholds), cancellationToken).ConfigureAwait(false);
+                    await File.WriteAllTextAsync(path, ReportFormats.Markdown(report, thresholds: thresholds), cancellationToken);
                     break;
                 default:
-                    await using (FileStream stream = File.Create(path))
+                    using (FileStream stream = File.Create(path))
                     {
-                        await report.WriteAsync(stream, cancellationToken).ConfigureAwait(false);
+                        await report.WriteAsync(stream, cancellationToken);
                     }
 
                     break;
@@ -2256,13 +2268,13 @@ public static class CliApp
 
         if (incrementalPath is null)
         {
-            return await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+            return await ResultCache.LoadAsync(cachePath, cancellationToken);
         }
 
-        ResultCache cache = await ResultCache.LoadAsync(incrementalPath, cancellationToken).ConfigureAwait(false);
+        ResultCache cache = await ResultCache.LoadAsync(incrementalPath, cancellationToken);
         if (cache.Count == 0 && !File.Exists(incrementalPath))
         {
-            cache = await ResultCache.LoadAsync(cachePath, cancellationToken).ConfigureAwait(false);
+            cache = await ResultCache.LoadAsync(cachePath, cancellationToken);
             steps.Line($"Incremental file: {host.RelativeToCurrent(incrementalPath)} not found; {(cache.Count > 0 ? $"starting from the local cache ({cache.Count} verdicts)" : "testing every mutant")}; it is written at the end");
             return cache;
         }
@@ -2288,7 +2300,7 @@ public static class CliApp
         CancellationToken cancellationToken)
     {
         (DashboardTarget? target, string? problem) = await DashboardReporter.ResolveAsync(
-            baseUrl, project, version, module, host.Variable, DashboardReporter.GitIn(projectDirectory), cancellationToken).ConfigureAwait(false);
+            baseUrl, project, version, module, host.Variable, DashboardReporter.GitIn(projectDirectory), cancellationToken);
         if (target is null)
         {
             error.WriteLine($"warning: dashboard upload skipped: {problem}");
@@ -2305,7 +2317,7 @@ public static class CliApp
         try
         {
             using HttpClient client = host.Http();
-            string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, readSource, cancellationToken).ConfigureAwait(false);
+            string? href = await DashboardReporter.UploadAsync(client, target, apiKey.Trim(), report, readSource, cancellationToken);
             output.WriteLine($"Dashboard         {href ?? target.ReportUri.ToString()}");
         }
         catch (Exception ex) when (ex is HttpRequestException or DashboardUploadException or IOException
@@ -2414,7 +2426,7 @@ public static class CliApp
         return await steps.StepAsync(
             $"mutate.net {Version}: testing {pending} mutants with {options.Concurrency} host(s) per test project{(options.MaxConcurrency is { } most ? $" (up to {most} when the cores stay idle)" : "")}",
             () => MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
     }
 
     /// <summary>Prints the mutants tested so far, and the hosts that automatic concurrency adds.</summary>

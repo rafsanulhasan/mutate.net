@@ -27,7 +27,7 @@ internal static class StaticFieldReads
     /// <summary>The field that a mutated node initializes, when it is private, static and read-only and the node runs with the initializer; otherwise null.</summary>
     public static VariableDeclaratorSyntax? InitializedField(SyntaxNode node)
     {
-        SyntaxNode? member = node.Ancestors().FirstOrDefault(a => a is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax);
+        SyntaxNode? member = node.Parent!.FirstAncestorOrSelf<SyntaxNode>(a => a is AnonymousFunctionExpressionSyntax or LocalFunctionStatementSyntax or MemberDeclarationSyntax);
         return member is FieldDeclarationSyntax field
             && field.Modifiers.Any(SyntaxKind.StaticKeyword)
             && field.Modifiers.Any(SyntaxKind.ReadOnlyKeyword)
@@ -51,7 +51,8 @@ internal static class StaticFieldReads
         }
 
         var reads = new List<ExpressionSyntax>();
-        foreach (SyntaxReference part in OutermostType(type).DeclaringSyntaxReferences)
+        // A private field can be read only by its own type.
+        foreach (SyntaxReference part in type.DeclaringSyntaxReferences)
         {
             if (!canPlace(part.SyntaxTree))
             {
@@ -61,18 +62,8 @@ internal static class StaticFieldReads
             model = compilation.GetSemanticModel(part.SyntaxTree);
             foreach (IdentifierNameSyntax name in part.GetSyntax(cancellationToken).DescendantNodes().OfType<IdentifierNameSyntax>())
             {
-                if (name.Identifier.ValueText != field.Name)
-                {
-                    continue;
-                }
-
-                SymbolInfo symbol = model.GetSymbolInfo(name, cancellationToken);
-                if (symbol.Symbol is null && symbol.CandidateSymbols.IsEmpty)
-                {
-                    continue;
-                }
-
-                if (!SymbolEqualityComparer.Default.Equals(symbol.Symbol?.OriginalDefinition, field.OriginalDefinition))
+                if (name.Identifier.ValueText != field.Name
+                    || !SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(name, cancellationToken).Symbol?.OriginalDefinition, field.OriginalDefinition))
                 {
                     continue;
                 }
@@ -91,16 +82,6 @@ internal static class StaticFieldReads
         return reads;
     }
 
-    private static INamedTypeSymbol OutermostType(INamedTypeSymbol type)
-    {
-        while (type.ContainingType is { } outer)
-        {
-            type = outer;
-        }
-
-        return type;
-    }
-
     private static bool CanRecord(ExpressionSyntax read, SemanticModel model, CancellationToken cancellationToken) =>
         !PlacementGuards.IsInConstantContext(read)
         && !PlacementGuards.IsInExpressionTree(read, model, cancellationToken)
@@ -109,14 +90,14 @@ internal static class StaticFieldReads
         && read.Parent is not (RefExpressionSyntax or ArgumentSyntax { RefKindKeyword.RawKind: not 0 })
         && !read.Parent.IsKind(SyntaxKind.AddressOfExpression)
         && read.Ancestors().OfType<StatementSyntax>().FirstOrDefault() is not FixedStatementSyntax
-        && model.GetTypeInfo(read, cancellationToken).Type is { IsRefLikeType: false, TypeKind: not (TypeKind.Pointer or TypeKind.FunctionPointer or TypeKind.Dynamic or TypeKind.Error) };
+        && model.GetTypeInfo(read, cancellationToken).Type is { IsRefLikeType: false, TypeKind: not TypeKind.Dynamic };
 
     /// <summary>True when running the initializer changes nothing else: all it calls is in the <c>System</c> namespaces. A lambda runs later, for the tests that read the field.</summary>
     private static bool OnlyMakesAValue(ExpressionSyntax initializer, SemanticModel model, CancellationToken cancellationToken)
     {
         foreach (SyntaxNode node in initializer.DescendantNodesAndSelf(n => n is not AnonymousFunctionExpressionSyntax))
         {
-            if (node is AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax } or AwaitExpressionSyntax or QueryExpressionSyntax
+            if (node is AssignmentExpressionSyntax { Parent: not InitializerExpressionSyntax } or QueryExpressionSyntax
                 || node.IsKind(SyntaxKind.PreIncrementExpression) || node.IsKind(SyntaxKind.PreDecrementExpression)
                 || node.IsKind(SyntaxKind.PostIncrementExpression) || node.IsKind(SyntaxKind.PostDecrementExpression))
             {
@@ -139,7 +120,7 @@ internal static class StaticFieldReads
 
     private static bool IsOfSystem(ISymbol symbol)
     {
-        if (symbol is IMethodSymbol { MethodKind: MethodKind.BuiltinOperator })
+        if (symbol is IMethodSymbol { MethodKind: MethodKind.BuiltinOperator or MethodKind.AnonymousFunction })
         {
             return true;
         }

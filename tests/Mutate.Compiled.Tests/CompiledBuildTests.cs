@@ -97,4 +97,56 @@ public sealed class CompiledBuildTests : IDisposable
         Assert.Equal(["mutate-native-core failed: shop: not for this system"], result.Errors);
         Assert.Equal(Path.Combine(_root, "out", "native"), Assert.Single(_core.Calls).Arguments[4]);
     }
+
+    [Fact]
+    public async Task A_build_does_not_come_back_to_the_callers_context()
+    {
+        _core.Answer(new FakeAnswer { Output = Answer(1) });
+
+        (await new CallersContext().CheckAsync(() => BuildAsync(new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), ["a.wasm"])))).Errors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_module_says_what_it_has_before_and_after_a_build()
+    {
+        var engine = new CompiledEngine(CompiledKind.Wasm, _core.FilePath);
+        var module = new CompiledLanguageModule(engine, ["a.wasm"]);
+        Assert.Multiple(
+            () => module.Modules.ShouldBe(["a.wasm"]),
+            () => module.MutatedModules.ShouldBeEmpty(),
+            () => new CompiledLanguageModule(new CompiledEngine(CompiledKind.Llvm, _core.FilePath), ["cargo build"]).Modules.ShouldBeEmpty());
+        (await Should.ThrowAsync<ArgumentNullException>(() => module.BuildAsync(null!, TestContext.Current.CancellationToken))).ParamName.ShouldBe("request");
+
+        _core.Answer(new FakeAnswer { Output = Answer(1) });
+        MutationBuildResult built = await BuildAsync(module);
+        built.Timings!.Phases.Select(p => p.Key).ShouldContain("instrument");
+
+        _core.Answer(new FakeAnswer { Error = "no", ExitCode = 2 });
+        MutationBuildResult failed = await BuildAsync(module);
+        Assert.Multiple(
+            () => failed.Mutants.ShouldBeEmpty(),
+            () => failed.Warnings.ShouldBeEmpty());
+    }
+
+    [Fact]
+    public async Task An_LLVM_build_needs_no_programs()
+    {
+        _core.Answer(new FakeAnswer { Output = Answer(1) });
+        var module = new CompiledLanguageModule(new CompiledEngine(CompiledKind.Llvm, _core.FilePath), ["make"]);
+
+        (await BuildAsync(module)).Errors.ShouldBeEmpty();
+
+        _core.Calls.ShouldHaveSingleItem().Arguments.TakeLast(2).ShouldBe(["--build", "make"]);
+    }
+
+    [Fact]
+    public void The_mutators_are_asked_for_once()
+    {
+        _core.Answer(new FakeAnswer { WhenArgument = "list-mutators", Output = "wasm.arith.add-to-sub\ta + to -\n" });
+        var module = new CompiledLanguageModule(new CompiledEngine(CompiledKind.Wasm, _core.FilePath), []);
+
+        Assert.Multiple(
+            () => module.Mutators.ShouldBeSameAs(module.Mutators),
+            () => _core.Calls.ShouldHaveSingleItem());
+    }
 }

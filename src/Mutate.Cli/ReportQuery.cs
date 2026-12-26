@@ -49,8 +49,8 @@ internal static class ReportQuery
         MutationReport? report;
         try
         {
-            await using FileStream stream = File.OpenRead(path);
-            report = await MutationReport.ReadAsync(stream, cancellationToken).ConfigureAwait(false);
+            using FileStream stream = File.OpenRead(path);
+            report = await MutationReport.ReadAsync(stream, cancellationToken);
         }
         catch (JsonException ex)
         {
@@ -66,7 +66,7 @@ internal static class ReportQuery
 
         if (subcommand == "suggest-tests")
         {
-            return await TestSuggestions.RunAsync(commandLine, path, report, output, error, format, host, cancellationToken).ConfigureAwait(false);
+            return await TestSuggestions.RunAsync(commandLine, path, report, output, error, format, host, cancellationToken);
         }
 
         if (subcommand == "survivors")

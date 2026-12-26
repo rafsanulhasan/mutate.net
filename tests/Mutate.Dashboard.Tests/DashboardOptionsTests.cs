@@ -18,6 +18,12 @@ public sealed class DashboardOptionsTests
             Assert.Empty(options.ProjectApiKeys);
             Assert.Equal((80, 60), (options.HighThreshold, options.LowThreshold));
             Assert.Equal(52_428_800, options.MaxReportBytes);
+            Assert.Multiple(
+                () => options.AdminKeys.ShouldBeEmpty(),
+                () => options.ReadKeys.ShouldBeEmpty(),
+                () => options.ProjectFolders.ShouldBeEmpty(),
+                () => options.GitCredentials.ShouldBeEmpty(),
+                () => (options.ProjectData, options.RunCommand, options.RunTimeout, options.CheckInterval).ShouldBe(("", "", TimeSpan.FromHours(2), TimeSpan.FromMinutes(15))));
         }
     }
 
@@ -30,6 +36,13 @@ public sealed class DashboardOptionsTests
         Assert.Equal((90.5, 50), (options.HighThreshold, options.LowThreshold));
         Assert.Equal(1000, options.MaxReportBytes);
     }
+
+    [Theory]
+    [InlineData("30", 30)]
+    [InlineData("50000", 43_200)]
+    [InlineData("0", 120)]
+    public void A_run_has_a_limit(string minutes, int expected) =>
+        Read(("Runs:TimeoutMinutes", minutes)).RunTimeout.ShouldBe(TimeSpan.FromMinutes(expected));
 
     [Fact]
     public void Keys_are_a_list_or_one_value_with_commas_and_blank_ones_do_not_count()
@@ -49,6 +62,25 @@ public sealed class DashboardOptionsTests
 
         Assert.Equal([new("app", "one"), new("app", "two"), new("app", "three")], options.ProjectApiKeys);
     }
+
+    [Fact]
+    public void Git_credentials_have_an_address_and_a_token()
+    {
+        DashboardOptions options = Read(
+            ("Projects:GitCredentials:0:Url", " https://git.acme.example "), ("Projects:GitCredentials:0:Token", " secret "),
+            ("Projects:GitCredentials:1:Url", "http://other.example/team"), ("Projects:GitCredentials:1:Token", "b"), ("Projects:GitCredentials:1:UserName", " me "));
+
+        options.GitCredentials.ShouldBe([new("https://git.acme.example/", "x-token-auth", "secret"), new("http://other.example/team", "me", "b")]);
+    }
+
+    [Theory]
+    [InlineData(null, "a", "Dashboard:Projects:GitCredentials:0 needs a Url and a Token.")]
+    [InlineData("https://a", " ", "Dashboard:Projects:GitCredentials:0 needs a Url and a Token.")]
+    [InlineData("git.example", "a", "Dashboard:Projects:GitCredentials:0:Url must be an http or https address without a user, such as https://github.com.")]
+    [InlineData("ssh://git.example", "a", "Dashboard:Projects:GitCredentials:0:Url must be an http or https address without a user, such as https://github.com.")]
+    [InlineData("https://me@git.example", "a", "Dashboard:Projects:GitCredentials:0:Url must be an http or https address without a user, such as https://github.com.")]
+    public void Git_credentials_that_cannot_be_used_are_an_error(string? url, string token, string message) =>
+        Should.Throw<InvalidOperationException>(() => Read(("Projects:GitCredentials:0:Url", url), ("Projects:GitCredentials:0:Token", token))).Message.ShouldBe(message);
 
     [Fact]
     public void A_configuration_is_needed() => Assert.Equal("configuration", Assert.Throws<ArgumentNullException>(() => DashboardOptions.From(null!)).ParamName);

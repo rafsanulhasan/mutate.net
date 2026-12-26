@@ -176,7 +176,12 @@ public sealed class RazorPagesMutantListTests
     public void A_page_that_changed_since_the_build_has_no_mutants_at_a_wrong_place()
     {
         const string page = "@page\n<p>Something else</p>\n";
-        Assert.Empty(Lines(Mutate(page, new MutationFilter { IncludeMutators = ["razorpages.*"] }), page));
+        Lines(Mutate(page, new MutationFilter { IncludeMutators = ["razorpages.*"] }), page).ShouldBeEmpty();
+
+        // It ends inside a tag.
+        string whole = Resource("Orders.cshtml.txt");
+        string half = whole[..(whole.IndexOf("asp-page-handler", StringComparison.Ordinal) - 1)];
+        Lines(Mutate(half, new MutationFilter { IncludeMutators = ["razorpages.*"] }), half).ShouldNotContain(l => l.Contains("asp-", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -208,10 +213,24 @@ public sealed class RazorPagesMutantListTests
     [InlineData("<p¦ id=\"i\">t¦</p>u", "id=\"i\"|t|u")]
     [InlineData("<!-- a¦ b --> c", "c")]
     [InlineData("<script>a = ¦;</script>b", "b")]
+    [InlineData("<p data-id=\"a¦b¦c\" id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<p data-id=¦\"a\" id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<p data-id=¦'a>' id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<p data-id=\"¦b c d¦\" id=\"i\">t", "id=\"i\"|t")]
+    [InlineData("<!-- a¦--> c", "c")]
+    [InlineData("<script/>a < b</script>c", "c")]
+    [InlineData("<script/x>a < b</script>c", "c")]
+    [InlineData("<script>x</scrip>y z</script>b", "b")]
+    [InlineData("a <¦b", "a <|b")]
+    [InlineData("<p id=x¦ b=1>t", "id=x|b=1|t")]
+    [InlineData("<b x></b><!DOCTYPE html>y", "x|y")]
+    [InlineData("<!DOCTYPE¦ html>y", "html|y")]
+    [InlineData("a a b a", "a a b a")]
+    [InlineData("  a  <b>  c", "a|c")]
     public void Text_and_plain_attributes_are_found(string pieces, string expected)
     {
         var state = new HtmlState();
-        Assert.Equal(expected, string.Join('|', pieces.Split('¦').SelectMany(piece => state.Read(piece).Select(p => piece.Substring(p.Start, p.Length)))));
+        string.Join('|', pieces.Split('¦').SelectMany(piece => state.Read(piece).Select(p => piece.Substring(p.Start, p.Length)))).ShouldBe(expected);
     }
 
     [Fact]
@@ -248,9 +267,13 @@ public sealed class RazorPagesMutantListTests
                 public PageResult Same() => Page();
                 public object Other(Pager pager) => pager.Page();
                 public IActionResult Answer() => new Pager().NotFound();
+                public IActionResult OnGetBack(int id) => RedirectToPage(routeValues: new { id }, pageName: "Back");
+                public IActionResult OnGetMine() => new Mine.PageModel().NotFound();
             }
             public class Pager { public IActionResult Page() => null!; public IActionResult NotFound() => null!; public IActionResult Show() => Page(); }
             public class HomeController : Controller { public IActionResult Index() => NotFound(); }
+            public class Own : Mine.PageModel { public IActionResult OnGet() => NotFound(); }
+            namespace Mine { public class PageModel { public Microsoft.AspNetCore.Mvc.IActionResult NotFound() => null!; } }
             """;
         const string expected = """
             6 razorpages.page-instead-of-error: NotFound() => Page()
@@ -264,13 +287,83 @@ public sealed class RazorPagesMutantListTests
             14 razorpages.page-instead-of-error: Forbid() => Page()
             16 razorpages.page-instead-of-error: base.BadRequest(id) => Page()
             18 razorpages.remove-route-values: new { id } => (object)null!
+            22 razorpages.skip-redirect: RedirectToPage(routeValues: new { id }, pageName: "Back") => Page()
+            22 razorpages.remove-route-values: new { id } => (object)null!
             """;
 
         CSharpMutationResult result = TestCompiler.Mutate(
             TestCompiler.Compile([(source, "Edit.cs")], references: s_aspNetCore.Value), new CSharpMutationOptions { Filter = MutationFilter.All });
 
-        Assert.Empty(result.UnresolvedErrors);
-        Assert.Equal(expected.ReplaceLineEndings("\n"), string.Join('\n', result.Mutants
-            .Where(m => m.MutatorId.StartsWith("razorpages.", StringComparison.Ordinal)).Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")));
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => string.Join('\n', result.Mutants
+                .Where(m => m.MutatorId.StartsWith("razorpages.", StringComparison.Ordinal)).Select(m => $"{m.Location.StartLine} {MutantList.Line(m)}")).ShouldBe(expected.ReplaceLineEndings("\n")));
+    }
+
+    [Fact]
+    public void The_answers_of_pages_that_Playwright_sees()
+    {
+        const string source = """
+            using System.Threading.Tasks;
+            using Microsoft.AspNetCore.Mvc;
+            using Microsoft.AspNetCore.Mvc.RazorPages;
+            public class EditModel : PageModel { public IActionResult OnGet(string url) => url == "" ? NotFound() : Redirect(url); }
+            public class View : Page { public override Task ExecuteAsync() => Task.CompletedTask; public IActionResult Answer() => NotFound(); }
+            public class Mine : Other.PageModel { public IActionResult Answer() => NotFound(); }
+            namespace Other { public class PageModel { public IActionResult NotFound() => null!; } }
+            """;
+
+        CSharpMutationResult result = TestCompiler.Mutate(
+            TestCompiler.Compile([(source, "Edit.cs")], references: s_aspNetCore.Value), new CSharpMutationOptions { Filter = new MutationFilter { IncludeMutators = ["playwright.*"] } });
+
+        Assert.Multiple(
+            () => result.UnresolvedErrors.ShouldBeEmpty(),
+            () => result.Mutants.Where(m => m.MutatorId.StartsWith("playwright.", StringComparison.Ordinal)).Select(m => $"{m.Location.StartLine} {m.MutatorId} {m.OriginalText}")
+                .ShouldBe(["4 playwright.server.hide-error NotFound()", "4 playwright.server.redirect-home url", "5 playwright.server.hide-error NotFound()"]));
+    }
+
+    /// <summary>Most parts are only left out; what runs instead of the others is here.</summary>
+    [Fact]
+    public void What_runs_instead_of_a_part_of_a_page()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        CSharpMutationResult result = Mutate(Resource("Orders.cshtml.txt"), new MutationFilter { IncludeMutators = ["razorpages.*"] });
+        ILookup<string, string> branches = result.Compilation.SyntaxTrees.SelectMany(t => t.GetRoot(token).GetAnnotatedNodes(Placement.MutantPlacer.BranchAnnotationKind))
+            .ToLookup(n => n.GetAnnotations(Placement.MutantPlacer.BranchAnnotationKind).Single().Data!, n => string.Join(' ', n.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)));
+
+        string.Join('\n', result.Mutants.Where(m => m.Status == MutantStatus.Pending && m.MutatorId.StartsWith("razorpages.", StringComparison.Ordinal)).Select(m => $"{m.MutatorId}: {branches[$"{m.Id}"].First()}").Distinct().Order(StringComparer.Ordinal)).ShouldBe(
+            """
+            razorpages.encode-raw: {Write("<hr>" #line default #line hidden #nullable disable );}
+            razorpages.remove-attribute: {}
+            razorpages.remove-output: {}
+            razorpages.remove-partial: {}
+            razorpages.remove-section: {}
+            razorpages.remove-static-attribute: {WriteLiteral(" <div class=\"alert\">");}
+            razorpages.remove-static-attribute: {WriteLiteral(" <div role=\"status\">");}
+            razorpages.remove-static-attribute: {WriteLiteral("<h1 class=\"title\">Orders &amp; more</h1>\n\n<p");}
+            razorpages.remove-static-attribute: {WriteLiteral("<h1 data-x='one'>Orders &amp; more</h1>\n\n<p");}
+            razorpages.remove-static-attribute: {WriteLiteral("\">me");}
+            razorpages.remove-static-attribute: {WriteLiteral("\n <button disabled>Save</button>\n");}
+            razorpages.remove-static-attribute: {WriteLiteral("\n <button type=\"submit\">Save</button>\n");}
+            razorpages.remove-static-attribute: {}
+            razorpages.remove-tag-helper-attribute: {}
+            razorpages.remove-text: {WriteLiteral(" ");}
+            razorpages.remove-text: {WriteLiteral(" <b></b>");}
+            razorpages.remove-text: {WriteLiteral(" <i></i>\n");}
+            razorpages.remove-text: {WriteLiteral("");}
+            razorpages.remove-text: {WriteLiteral("</p>\n<p");}
+            razorpages.remove-text: {WriteLiteral("<h1 class=\"title\" data-x='one'></h1>\n\n<p");}
+            razorpages.remove-text: {WriteLiteral("<i></i>");}
+            razorpages.remove-text: {WriteLiteral("></p>\n");}
+            razorpages.remove-text: {WriteLiteral("\" id=plain>");}
+            razorpages.remove-text: {WriteLiteral("\n <button type=\"submit\" disabled></button>\n");}
+            razorpages.skip-encoding: {WriteLiteral(Model.Count.ToString("N") #line default #line hidden #nullable disable );}
+            razorpages.skip-encoding: {WriteLiteral(Model.Message #line default #line hidden #nullable disable );}
+            razorpages.skip-encoding: {WriteLiteral(Model.Name #line default #line hidden #nullable disable );}
+            razorpages.skip-encoding: {WriteLiteral(Total(3) #line default #line hidden #nullable disable );}
+            razorpages.skip-encoding: {WriteLiteral(item #line default #line hidden #nullable disable );}
+            razorpages.skip-encoding: {WriteLiteral(s #line default #line hidden #nullable disable );}
+            razorpages.skip-tag-helper: {}
+            """);
     }
 }

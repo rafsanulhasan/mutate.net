@@ -85,6 +85,18 @@ public sealed class RazorDocumentTests
     }
 
     [Theory]
+    [InlineData("global::Row")]
+    [InlineData("App.Row")]
+    [InlineData("Row")]
+    public void A_component_is_found_by_the_last_part_of_its_name(string type) =>
+        Calls("<Row Title=\"x\" />", $"__builder.OpenComponent<{type}>(0); __builder.AddComponentParameter(1, \"Title\", \"x\"); ").ShouldHaveSingleItem().ShouldBe("Parameter: Title=\"x\"@5");
+
+    [Fact]
+    public void A_component_is_found_when_the_file_gives_its_namespace() =>
+        Calls("<App.Row Title=\"x\" />", "__builder.OpenComponent<global::App.Row>(0); __builder.AddComponentParameter(1, \"Title\", \"x\"); ")
+            .ShouldHaveSingleItem().ShouldBe("Parameter: Title=\"x\"@9");
+
+    [Theory]
     [InlineData("<q class=\"x\">", "__builder.OpenElement(0, \"p\"); ")]
     [InlineData("<p class=\"x\">", "__builder.OpenElement(0, name); ")]
     [InlineData("<p class=\"x\">", "__builder.OpenComponent<int[]>(0); ")]
@@ -197,4 +209,18 @@ public sealed class RazorDocumentTests
     [Fact]
     public void A_missing_file_has_no_document() =>
         Assert.Null(RazorDocument.Open(Tree("class T;"), Path, _ => null, TestContext.Current.CancellationToken));
+
+    [Theory]
+    [InlineData("<p>a</p>", "__builder.OpenElement(0, \"p\");", "<p@0")]
+    [InlineData("<x.p>a</x.p><p>", "__builder.OpenElement(0, \"p\");", "<p@12")]
+    [InlineData("<p.Row>a</p.Row>", "__builder.OpenComponent<global::App.p.Row>(0);", "")]
+    [InlineData("<Row>a</Row>", "__builder.OpenComponent<global::App.Row>(0);", "")]
+    public void Only_elements_are_elements(string razor, string call, string expected)
+    {
+        SyntaxTree tree = Tree("class T { void M() { " + call + " } }");
+        RazorDocument document = Open(razor, tree);
+
+        string.Join("; ", tree.GetRoot(TestContext.Current.CancellationToken).DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Select(document.Call).Where(c => c.Kind == RenderCallKind.Element).Select(c => $"{document.Text.ToString(c.Span)}@{c.Span.Start}")).ShouldBe(expected);
+    }
 }

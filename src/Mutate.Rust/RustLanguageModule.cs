@@ -16,14 +16,14 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
     private const int MaxBuilds = 10;
     private IReadOnlyList<MutatorDescriptor>? _mutators;
 
+    /// <summary>The engine and cargo.</summary>
+    public RustEngine Engine => engine;
+
     /// <summary>The project file name that marks a Rust package.</summary>
     public const string ProjectFileName = "Cargo.toml";
 
     /// <inheritdoc />
     public string Language => "rust";
-
-    /// <summary>The engine and cargo this module runs.</summary>
-    public RustEngine Engine => engine;
 
     /// <summary>The test binaries of the last build.</summary>
     public IReadOnlyList<TestBinary> TestBinaries { get; private set; } = [];
@@ -55,6 +55,7 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(IsProject(request.ProjectPath) ? request.ProjectPath : Path.Combine(request.ProjectPath, ProjectFileName));
         string root = Path.GetDirectoryName(manifest)!;
         var timings = new PhaseTimings();
@@ -69,7 +70,7 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
         List<string> crateRoots;
         using (timings.Measure("metadata"))
         {
-            ProcessResult metadata = await ProcessRunner.RunAsync(engine.CargoPath, ["metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest], root, environment, null, cancellationToken).ConfigureAwait(false);
+            ProcessResult metadata = await ProcessRunner.RunAsync(engine.CargoPath, ["metadata", "--no-deps", "--format-version", "1", "--manifest-path", manifest], root, environment, null, cancellationToken);
             if (metadata.ExitCode != 0)
             {
                 return Failed(request, root, timings, $"cargo metadata failed: {metadata.Error.Trim()}");
@@ -104,7 +105,7 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
             {
                 json = await engine.RunCoreAsync(
                     ["instrument", "--root", root, "--out", package, .. rootArguments, .. RustEngine.FilterArguments(request.Filter), "--skip", string.Join(',', skipped.Keys)],
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -127,7 +128,7 @@ public sealed partial class RustLanguageModule(RustEngine engine) : ILanguageMod
                     package,
                     environment,
                     null,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
 
             (List<TestBinary> binaries, List<CompilerError> errors) = CargoOutput.ParseBuild(compiled.Output, Path.Combine(package, ProjectFileName));

@@ -23,7 +23,7 @@ public sealed class CompilerCommandTests : IDisposable
     {
         _project.Answer("A.fs", "sub/B.fs", "--optimize-", "-r:x.dll", "@more.rsp");
 
-        CompilerCommand command = await ReadAsync();
+        CompilerCommand command = await new CallersContext().CheckAsync(() => ReadAsync());
 
         Assert.Equal(_project.Folder, command.ProjectDirectory);
         Assert.Equal(_project.Compiler, command.Compiler);
@@ -51,7 +51,7 @@ public sealed class CompilerCommandTests : IDisposable
         _project.Properties["TargetFileName"] = "Other.dll";
         _project.Dotnet.Answer(new FakeAnswer { Output = "Welcome!\n" + _project.Json("A.fs") });
 
-        CompilerCommand command = await ReadAsync();
+        CompilerCommand command = await new CallersContext().CheckAsync(() => ReadAsync());
 
         Assert.Equal(_project.Compiler, command.Compiler);
         Assert.Equal(_project.Dotnet.FilePath, command.Dotnet);
@@ -68,7 +68,7 @@ public sealed class CompilerCommandTests : IDisposable
             new FakeAnswer { WhenArgument = "build" },
             new FakeAnswer { WhenArgument = "msbuild", Output = built });
 
-        CompilerCommand command = await ReadAsync();
+        CompilerCommand command = await new CallersContext().CheckAsync(() => ReadAsync());
 
         Assert.Equal([_project.PathOf("A.fs")], command.Sources);
         Assert.Equal(["msbuild", "build", "msbuild"], _project.Dotnet.Calls.Select(c => c.Arguments[0]));
@@ -165,16 +165,16 @@ public sealed class CompilerCommandTests : IDisposable
         _project.Answer(
             "-o:obj/Calc.dll", "--out:obj/Calc.dll", "--refout:ref/Calc.dll", "--refonly", "--refonly+", "--doc:Calc.xml", "--pdb:Calc.pdb", "--warnaserror+:3239", "--warnaserror",
             "-g", "--define:A B", "--quoted:\"a b\"", "A.fs", "B.fs", "C D.fs");
-        CompilerCommand command = await ReadAsync();
+        CompilerCommand command = await new CallersContext().CheckAsync(() => ReadAsync());
         string response = _project.PathOf("work", "new", "fsc.rsp");
         string output = _project.PathOf("out", "Calc.dll");
 
-        ProcessResult result = await command.CompileAsync(
+        ProcessResult result = await new CallersContext().CheckAsync(() => command.CompileAsync(
             output,
             _project.PathOf("Control.fs"),
             new Dictionary<string, string> { [_project.PathOf("B.fs")] = "/mutated/B.fs" },
             response,
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken));
 
         Assert.Equal((4, "compiled"), (result.ExitCode, result.Output));
         FakeCall call = Assert.Single(_project.Fsc.Calls);

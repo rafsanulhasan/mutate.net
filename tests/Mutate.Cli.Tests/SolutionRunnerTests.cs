@@ -5,39 +5,94 @@ namespace MutateNet.Cli.Tests;
 
 public sealed class SolutionRunnerTests
 {
+    private static readonly TimeSpan s_timeout = TimeSpan.FromSeconds(1);
+
+    private readonly ITestRunner _tests = Substitute.For<ITestRunner>();
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+
+    private SolutionRun.IsolatedRunner Runner(bool testsPass = true)
+    {
+        _tests.RunCoveragePassAsync(Token).Returns(new CoverageResult([new TestCoverage("t", "Test", testsPass, TimeSpan.Zero, [3, 7])], []));
+        _tests.FindDoubtfulVerdictsAsync(Token).Returns([3, 7]);
+        return new SolutionRun.IsolatedRunner(new TestBuild("Shop.Tests"), _tests);
+    }
+
     [Fact]
     public async Task Verdicts_in_doubt_reach_the_scheduler_of_a_solution_run()
     {
-        await using var runner = new SolutionRun.IsolatedRunner(new TestBuild("Shop.Tests"), new BrokenHostRunner(testsPass: true));
+        await using SolutionRun.IsolatedRunner runner = Runner();
         await using var composite = new CompositeTestRunner([runner]);
+        await runner.RunCoveragePassAsync(Token);
 
-        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        IReadOnlyCollection<int> doubtful = await ShouldSucceed.NotThrowAsync(() => composite.FindDoubtfulVerdictsAsync(Token));
 
-        Assert.Equal([3, 7], await composite.FindDoubtfulVerdictsAsync(TestContext.Current.CancellationToken));
+        doubtful.ShouldBe([3, 7]);
     }
 
     [Fact]
     public async Task A_test_project_that_fails_without_a_mutant_has_no_verdicts_in_doubt()
     {
-        await using var runner = new SolutionRun.IsolatedRunner(new TestBuild("Shop.Tests"), new BrokenHostRunner(testsPass: false));
+        await using SolutionRun.IsolatedRunner runner = Runner(testsPass: false);
+        await Should.NotThrowAsync(() => runner.RunCoveragePassAsync(Token));
 
-        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
 
-        Assert.NotNull(runner.Failure);
-        Assert.Empty(await runner.FindDoubtfulVerdictsAsync(TestContext.Current.CancellationToken));
+        Assert.Multiple(
+            () => runner.Failure.ShouldNotBeNull(),
+            () => doubtful.ShouldBeEmpty(),
+            () => _tests.DidNotReceive().FindDoubtfulVerdictsAsync(Arg.Any<CancellationToken>()));
     }
 
-    private sealed class BrokenHostRunner(bool testsPass) : ITestRunner
+    [Fact]
+    public async Task A_test_host_that_breaks_is_the_failure_of_its_project_only()
     {
-        public Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(new CoverageResult([new TestCoverage("t", "Test", testsPass, TimeSpan.Zero, [3, 7])], []));
+        await using SolutionRun.IsolatedRunner runner = Runner();
+        _tests.RunCoveragePassAsync(Token).Returns<CoverageResult>(_ => throw new IOException("the pipe is broken"));
 
-        public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, CancellationToken cancellationToken) =>
-            Task.FromResult(new MutantRunResult(MutantStatus.Killed, "t", TimeSpan.Zero));
+        CoverageResult coverage = await ShouldSucceed.NotThrowAsync(() => runner.RunCoveragePassAsync(Token));
 
-        public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) =>
-            Task.FromResult<IReadOnlyCollection<int>>([3, 7]);
+        Assert.Multiple(
+            () => runner.Failure.ShouldBe("the pipe is broken"),
+            () => coverage.Tests.ShouldBeEmpty());
+    }
 
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    [Fact]
+    public async Task A_failure_that_is_not_the_test_hosts_ends_the_run()
+    {
+        await using SolutionRun.IsolatedRunner runner = Runner();
+        _tests.RunCoveragePassAsync(Token).Returns<CoverageResult>(_ => throw new NotSupportedException("a bug"));
+
+        await Should.ThrowAsync<NotSupportedException>(() => runner.RunCoveragePassAsync(Token));
+
+        runner.Failure.ShouldBeNull();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(5)]
+    public async Task Mutants_go_to_the_test_project_with_and_without_a_hit_limit(int? hitLimit)
+    {
+        await using SolutionRun.IsolatedRunner runner = Runner();
+        string[] tests = ["t"];
+        _tests.RunMutantAsync(1, tests, s_timeout, false, Token).Returns(new MutantRunResult(MutantStatus.Killed, "without", TimeSpan.Zero));
+        _tests.RunMutantAsync(1, tests, s_timeout, false, 5, Token).Returns(new MutantRunResult(MutantStatus.Killed, "with", TimeSpan.Zero));
+
+        MutantRunResult result = await ShouldSucceed.NotThrowAsync(() => hitLimit is { } limit
+            ? runner.RunMutantAsync(1, tests, s_timeout, freshHost: false, limit, Token)
+            : runner.RunMutantAsync(1, tests, s_timeout, freshHost: false, Token));
+
+        result.KillingTestId.ShouldBe(hitLimit is null ? "without" : "with");
+    }
+
+    [Fact]
+    public async Task A_host_that_breaks_while_a_mutant_runs_is_told_to_the_scheduler()
+    {
+        await using SolutionRun.IsolatedRunner runner = Runner();
+        _tests.RunMutantAsync(1, Arg.Any<IReadOnlyList<string>>(), s_timeout, false, Token).Returns<MutantRunResult>(_ => throw new InvalidOperationException("the host is gone"));
+
+        InvalidOperationException failure = await Should.ThrowAsync<InvalidOperationException>(() => runner.RunMutantAsync(1, ["t"], s_timeout, freshHost: false, Token));
+
+        failure.Message.ShouldBe("the host is gone");
     }
 }

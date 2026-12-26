@@ -163,7 +163,10 @@ internal sealed partial class PageMutator : IRazorMutator
 
             if (method == "AddAttribute")
             {
-                attributes[Text(call, 1) ?? ""] = Text(call, 2);
+                if (Text(call, 1) is { } attribute)
+                {
+                    attributes[attribute] = Text(call, 2);
+                }
             }
             else if (method is not ("SetKey" or "SetUpdatesAttributeName" or "AddEventPreventDefaultAttribute" or "AddEventStopPropagationAttribute"))
             {

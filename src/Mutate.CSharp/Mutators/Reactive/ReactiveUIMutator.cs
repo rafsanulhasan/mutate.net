@@ -53,7 +53,7 @@ internal sealed class ReactiveUIMutator : IMutator
         switch (name)
         {
             case "RaiseAndSetIfChanged":
-                if (arguments.FirstOrDefault(a => a.RefKindKeyword.IsKind(SyntaxKind.RefKeyword)) is { } field
+                if (arguments.SingleOrDefault(a => a.RefKindKeyword.IsKind(SyntaxKind.RefKeyword)) is { } field
                     && arguments.IndexOf(field) is var at && at + 1 < arguments.Count)
                 {
                     ExpressionSyntax assignment = AssignmentExpression(SyntaxKind.SimpleAssignmentExpression, field.Expression, arguments[at + 1].Expression.WithoutTrivia());
@@ -75,19 +75,16 @@ internal sealed class ReactiveUIMutator : IMutator
                 for (int i = 0; i < arguments.Count; i++)
                 {
                     ArgumentSyntax argument = arguments[i];
-                    if (ArgumentMapping.Parameter(method, arguments, i) is not { } parameter || !IsCanExecute(method, parameter)
-                        || argument.Expression.IsKind(SyntaxKind.NullLiteralExpression))
+                    if (ArgumentMapping.Parameter(method, arguments, i) is { } parameter && IsCanExecute(method, parameter)
+                        && !argument.Expression.IsKind(SyntaxKind.NullLiteralExpression))
                     {
-                        continue;
+                        // An argument with others behind it keeps its place.
+                        Add(WithArguments(argument.NameColon is not null || i == arguments.Count - 1
+                            ? arguments.RemoveAt(i)
+                            : arguments.Replace(argument, argument.WithExpression(LiteralExpression(SyntaxKind.NullLiteralExpression)))), s_dropCanExecute);
+                        Add(WithArguments(arguments.Replace(argument, argument.WithExpression(
+                            ReactiveTypes.Call(libraries, "Select", argument.Expression, "static can => !can")))), s_negateCanExecute);
                     }
-
-                    // An argument with others behind it keeps its place.
-                    Add(WithArguments(argument.NameColon is not null || i == arguments.Count - 1
-                        ? arguments.RemoveAt(i)
-                        : arguments.Replace(argument, argument.WithExpression(LiteralExpression(SyntaxKind.NullLiteralExpression)))), s_dropCanExecute);
-                    Add(WithArguments(arguments.Replace(argument, argument.WithExpression(
-                        ReactiveTypes.Call(libraries, "Select", argument.Expression, "static can => !can")))), s_negateCanExecute);
-                    break;
                 }
 
                 break;

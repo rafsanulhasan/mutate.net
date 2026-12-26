@@ -249,8 +249,8 @@ public sealed class TestSuggestionTests : IDisposable
                 }
             }
 
-            await full.Task;
-            await Task.Yield();
+            await full.Task.ConfigureAwait(false);
+            await Task.Delay(1).ConfigureAwait(false);
             lock (_models)
             {
                 running--;
@@ -261,7 +261,7 @@ public sealed class TestSuggestionTests : IDisposable
 
         await RunAsync();
 
-        Assert.Equal((4, 6), (most, _prompts.Count));
+        (most, _prompts.Count).ShouldBe((4, 6));
     }
 
     [Theory]
@@ -501,14 +501,16 @@ public sealed class TestSuggestionTests : IDisposable
     }
 
     [Fact]
-    public void Folders_come_in_the_order_of_their_names()
+    public void Files_and_folders_come_in_the_order_of_their_names()
     {
-        foreach (char folder in "hcfaebdg")
+        // Windows would list the capitals between the others.
+        foreach (char name in "hcFaEbDg")
         {
-            _box.Write($"repo/{folder}/{folder}.cs");
+            _box.Write($"repo/{name}/{name}.cs");
+            _box.Write($"repo/file-{name}.cs");
         }
 
-        Assert.Equal("a b c d e f g h", string.Join(' ', TestSuggestions.EnumerateFiles(_box.PathOf("repo")).Select(Path.GetFileNameWithoutExtension)));
+        Assert.Equal("file-D file-E file-F file-a file-b file-c file-g file-h D E F a b c g h", string.Join(' ', TestSuggestions.EnumerateFiles(_box.PathOf("repo")).Select(Path.GetFileNameWithoutExtension)));
     }
 
     private string? TestFileFor(string file)
@@ -709,12 +711,17 @@ public sealed class TestSuggestionTests : IDisposable
     [InlineData("rust", "rust")]
     [InlineData("go", "go")]
     [InlineData("python", "python")]
+    [InlineData("java", "java")]
+    [InlineData("c", "c")]
+    [InlineData("cpp", "cpp")]
+    [InlineData("assembly", "asm")]
+    [InlineData("php", "php")]
     [InlineData("other", "")]
     public void Code_blocks_name_the_language(string language, string info)
     {
         var suggestion = new TestSuggestion(Row(Mutant(1), language), "test", "", "x", null);
 
-        Assert.EndsWith($"\n\n```{info}\nx\n```\n", TestSuggestions.Markdown([suggestion], "m", dryRun: false, _box.Root).ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        TestSuggestions.Markdown([suggestion], "m", dryRun: false, _box.Root).ReplaceLineEndings("\n").ShouldEndWith($"\n\n```{info}\nx\n```\n", Case.Sensitive);
     }
 
     [Fact]

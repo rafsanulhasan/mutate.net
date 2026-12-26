@@ -46,6 +46,7 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await OffContext.Leave();
         string manifest = Path.GetFullPath(IsProject(request.ProjectPath) ? request.ProjectPath : Path.Combine(request.ProjectPath, ProjectFileName));
         string root = Path.GetDirectoryName(manifest)!;
         var timings = new PhaseTimings();
@@ -78,7 +79,7 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
                 json = await engine.RunCoreAsync(
                     ["instrument", "--root", root, "--out", sandbox, "--go", engine.GoPath, .. GoEngine.FilterArguments(request.Filter), "--skip", string.Join(',', skipped.Keys)],
                     root,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -95,7 +96,7 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
             List<string> output;
             using (timings.Measure(build == 1 ? "build" : $"build {build}"))
             {
-                output = await BuildTestsAsync(tested, sandbox, binaries, cancellationToken).ConfigureAwait(false);
+                output = await BuildTestsAsync(tested, sandbox, binaries, cancellationToken);
             }
 
             if (output.Count == 0)
@@ -146,7 +147,7 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
         using var gate = new SemaphoreSlim(Platform.HalfTheCores(Environment.ProcessorCount));
         Task<ProcessResult>[] builds = [.. packages.Select(async (p, i) =>
         {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await gate.WaitAsync(cancellationToken);
             try
             {
                 string package = p.Dir == "." ? "." : "./" + p.Dir;
@@ -156,14 +157,14 @@ public sealed partial class GoLanguageModule(GoEngine engine) : ILanguageModule
                     sandbox,
                     engine.ProcessEnvironment(),
                     null,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
             finally
             {
                 gate.Release();
             }
         })];
-        ProcessResult[] results = await Task.WhenAll(builds).ConfigureAwait(false);
+        ProcessResult[] results = await Task.WhenAll(builds);
         return [.. results.Where(r => r.ExitCode != 0).Select(r => (r.Error + r.Output).Trim())];
     }
 

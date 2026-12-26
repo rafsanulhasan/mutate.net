@@ -13,6 +13,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Mutate.Core.Tests" />
     <!-- RegexPatternMutations: C# and F# mutate the same .NET patterns. -->
+    <InternalsVisibleTo Include="Mutate.Cli" />
     <InternalsVisibleTo Include="Mutate.CSharp" />
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
     <InternalsVisibleTo Include="Mutate.FSharp" />

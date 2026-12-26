@@ -1,0 +1,562 @@
+=== a: b: "c d": $e: 1: addl %eax, %ebx
+--- gnu, gnu .S, arm, arm macOS
+20-35 [addl %eax, %ebx] label=a label=b label="c d" label=$e label=1 <addl>(%eax|%ebx) open
+--- nasm
+6-35 ["c d": $e: 1: addl %eax, %ebx] label=a label=b intel
+=== a :addl %eax, %ebx\na::b\n.a:\n
+--- gnu, gnu .S, arm, arm macOS
+3-18 [addl %eax, %ebx] label=a <addl>(%eax|%ebx) open
+19-23 [a::b] <a::b>() open
+27-27 [] label=.a
+--- nasm
+3-18 [addl %eax, %ebx] label=a <addl>(%eax|%ebx) intel open
+19-23 [a::b] <a::b>() intel open
+27-27 [] label=.a intel
+===   addl  %eax ,%ebx  \n\taddl\t%eax,\t%ebx\r\nnop\r\n
+--- gnu, gnu .S, arm, arm macOS
+2-18 [addl  %eax ,%ebx] <addl>(%eax|%ebx) open
+22-37 [addl\t%eax,\t%ebx] <addl>(%eax|%ebx) open
+39-42 [nop] <nop>() open
+--- nasm
+2-18 [addl  %eax ,%ebx] <addl>(%eax|%ebx) intel open
+22-37 [addl\t%eax,\t%ebx] <addl>(%eax|%ebx) intel open
+39-42 [nop] <nop>() intel open
+=== addl %eax, %ebx;subl %eax, %ebx ; nop
+--- gnu, gnu .S, arm
+0-15 [addl %eax, %ebx] <addl>(%eax|%ebx) open
+16-31 [subl %eax, %ebx] <subl>(%eax|%ebx) open
+34-37 [nop] <nop>() open
+--- nasm
+0-15 [addl %eax, %ebx] <addl>(%eax|%ebx) intel open
+--- arm macOS
+0-15 [addl %eax, %ebx] <addl>(%eax|%ebx) open
+=== addl %eax, %ebx # comment\nnop // comment\nret ; nop\n# whole line\n  # indented\n// whole\n
+--- gnu
+0-15 [addl %eax, %ebx] <addl>(%eax|%ebx) open
+26-29 [nop] <nop>() open
+41-44 [ret] <ret>() open
+47-50 [nop] <nop>() open
+--- gnu .S
+0-15 [addl %eax, %ebx] <addl>(%eax|%ebx) open
+26-29 [nop] <nop>() open
+41-44 [ret] <ret>() open
+47-50 [nop] <nop>() open
+51-63 [# whole line]
+66-76 [# indented]
+--- nasm
+0-25 [addl %eax, %ebx # comment] <addl>(%eax|%ebx # comment) intel open
+26-40 [nop // comment] <nop>(// comment) intel open
+41-44 [ret] <ret>() intel open
+51-63 [# whole line] intel
+66-76 [# indented] intel
+77-85 [// whole] intel
+--- arm
+0-25 [addl %eax, %ebx # comment] <addl>(%eax|%ebx # comment) open
+26-29 [nop] <nop>() open
+41-44 [ret] <ret>() open
+47-50 [nop] <nop>() open
+--- arm macOS
+0-25 [addl %eax, %ebx # comment] <addl>(%eax|%ebx # comment) open
+26-29 [nop] <nop>() open
+41-44 [ret] <ret>() open
+51-63 [# whole line]
+66-76 [# indented]
+=== addl %eax, %ebx /* a */\n/* b */ nop\nmov /* c */ %eax, %ebx\n/* d\n e */ ret\nnop /* f\n g */\nnop /* never closed
+--- gnu, gnu .S, arm, arm macOS
+0-15 [addl %eax, %ebx] <addl>(%eax|%ebx) open
+32-35 [nop] <nop>() open
+36-58 [mov /* c */ %eax, %ebx]
+70-73 [ret] <ret>() open
+74-77 [nop] <nop>() open
+89-92 [nop] <nop>() open
+--- nasm
+0-23 [addl %eax, %ebx /* a */] <addl>(%eax|%ebx /* a */) intel open
+24-35 [/* b */ nop] intel
+36-58 [mov /* c */ %eax, %ebx] <mov>(/* c */ %eax|%ebx) intel open
+59-63 [/* d] intel
+65-73 [e */ ret] <e>(*/ ret) intel open
+74-82 [nop /* f] <nop>(/* f) intel open
+84-88 [g */] <g>(*/) intel open
+89-108 [nop /* never closed] <nop>(/* never closed) intel open
+=== #define X \\\n nop\n#if A\\\r\n nop\nret\n#endif
+--- gnu, arm
+13-16 [nop] <nop>() open
+26-29 [nop] <nop>() open
+30-33 [ret] <ret>() open
+--- gnu .S, arm macOS
+0-16 [#define X \\\n nop]
+17-29 [#if A\\\r\n nop]
+30-33 [ret] <ret>() open
+34-40 [#endif]
+--- nasm
+0-16 [#define X \\\n nop] intel
+17-29 [#if A\\\r\n nop] intel
+30-33 [ret] <ret>() intel open
+34-40 [#endif] intel
+=== .ascii "a;b # c // d /* e"\nnop\n.ascii "a\\"; nop"\nnop\n.ascii "open\nnop\n.ascii "a\\
+--- gnu, gnu .S, arm, arm macOS
+0-26 [.ascii "a;b # c // d /* e"]
+27-30 [nop] <nop>() open
+31-48 [.ascii "a\\"; nop"]
+49-52 [nop] <nop>() open
+53-65 [.ascii "open]
+66-69 [nop] <nop>() open
+70-80 [.ascii "a\\]
+--- nasm
+0-26 [.ascii "a;b # c // d /* e"] intel
+27-30 [nop] <nop>() intel open
+31-42 [.ascii "a\\"] intel
+49-52 [nop] <nop>() intel open
+53-65 [.ascii "open] intel
+66-69 [nop] <nop>() intel open
+70-80 [.ascii "a\\] intel
+=== movb $'a', %al\nmovb $'\\n', %al\nmovb $';, %al\nmovb $'#', %al\nmovb $'\nnop\nmovb $'\\
+--- gnu, gnu .S, arm, arm macOS
+0-14 [movb $'a', %al] <movb>($'a'|%al) open
+15-30 [movb $'\\n', %al] <movb>($'\n'|%al) open
+31-44 [movb $';, %al] <movb>($';|%al) open
+45-59 [movb $'#', %al] <movb>($'#'|%al) open
+60-71 [movb $'\nnop] <movb>($'
+nop) open
+72-80 [movb $'\\] <movb>($'\) open
+--- nasm
+0-14 [movb $'a', %al] <movb>($'a'|%al) intel open
+15-30 [movb $'\\n', %al] <movb>($'\n'|%al) intel open
+31-44 [movb $';, %al] <movb>($';|%al) intel open
+45-59 [movb $'#', %al] <movb>($'#'|%al) intel open
+60-67 [movb $'] <movb>($') intel open
+68-71 [nop] <nop>() intel open
+72-80 [movb $'\\] <movb>($'\) intel open
+=== .macro m\nnop\n.endm\nnop\n.rept 2\n.irp a,b\nnop\n.endr\nnop\n.endr\nnop\n.irpc a,b\nnop\n.endr\n.rep 2\nnop\n.endr\nnop\n.endm\nnop\n.macro m\nnop\n.endmacro\nnop
+--- gnu, gnu .S, arm, arm macOS
+0-8 [.macro m]
+9-12 [nop] <nop>()
+13-18 [.endm]
+19-22 [nop] <nop>() open
+23-30 [.rept 2]
+31-39 [.irp a,b]
+40-43 [nop] <nop>()
+44-49 [.endr]
+50-53 [nop] <nop>()
+54-59 [.endr]
+60-63 [nop] <nop>() open
+64-73 [.irpc a,b]
+74-77 [nop] <nop>()
+78-83 [.endr]
+84-90 [.rep 2]
+91-94 [nop] <nop>()
+95-100 [.endr]
+101-104 [nop] <nop>() open
+105-110 [.endm]
+111-114 [nop] <nop>() open
+115-123 [.macro m]
+124-127 [nop] <nop>()
+128-137 [.endmacro]
+138-141 [nop] <nop>() open
+--- nasm
+0-8 [.macro m] intel
+9-12 [nop] <nop>() intel open
+13-18 [.endm] intel
+19-22 [nop] <nop>() intel open
+23-30 [.rept 2] intel
+31-39 [.irp a,b] intel
+40-43 [nop] <nop>() intel open
+44-49 [.endr] intel
+50-53 [nop] <nop>() intel open
+54-59 [.endr] intel
+60-63 [nop] <nop>() intel open
+64-73 [.irpc a,b] intel
+74-77 [nop] <nop>() intel open
+78-83 [.endr] intel
+84-90 [.rep 2] intel
+91-94 [nop] <nop>() intel open
+95-100 [.endr] intel
+101-104 [nop] <nop>() intel open
+105-110 [.endm] intel
+111-114 [nop] <nop>() intel open
+115-123 [.macro m] intel
+124-127 [nop] <nop>() intel open
+128-137 [.endmacro] intel
+138-141 [nop] <nop>() intel open
+=== .intel_syntax noprefix\nadd eax, 1\n.att_syntax\nadd $1, %eax\n.macro m\n.intel_syntax noprefix\n.endm\nadd $1, %eax
+--- gnu, gnu .S, arm, arm macOS
+0-22 [.intel_syntax noprefix] intel
+23-33 [add eax, 1] <add>(eax|1) intel open
+34-45 [.att_syntax]
+46-58 [add $1, %eax] <add>($1|%eax) open
+59-67 [.macro m]
+68-90 [.intel_syntax noprefix]
+91-96 [.endm]
+97-109 [add $1, %eax] <add>($1|%eax) open
+--- nasm
+0-22 [.intel_syntax noprefix] intel
+23-33 [add eax, 1] <add>(eax|1) intel open
+34-45 [.att_syntax]
+46-58 [add $1, %eax] <add>($1|%eax) open
+59-67 [.macro m]
+68-90 [.intel_syntax noprefix] intel
+91-96 [.endm] intel
+97-109 [add $1, %eax] <add>($1|%eax) intel open
+=== nop\n.code32\nnop\n.code64\nnop\n.code16\nnop\n.code64\nnop\n.code16gcc\nnop\n.code64\nnop
+--- gnu, gnu .S, arm, arm macOS
+0-3 [nop] <nop>() open
+4-11 [.code32]
+12-15 [nop] <nop>()
+16-23 [.code64]
+24-27 [nop] <nop>() open
+28-35 [.code16]
+36-39 [nop] <nop>()
+40-47 [.code64]
+48-51 [nop] <nop>() open
+52-62 [.code16gcc]
+63-66 [nop] <nop>()
+67-74 [.code64]
+75-78 [nop] <nop>() open
+--- nasm
+0-3 [nop] <nop>() intel open
+4-11 [.code32] intel
+12-15 [nop] <nop>() intel
+16-23 [.code64] intel
+24-27 [nop] <nop>() intel open
+28-35 [.code16] intel
+36-39 [nop] <nop>() intel
+40-47 [.code64] intel
+48-51 [nop] <nop>() intel open
+52-62 [.code16gcc] intel
+63-66 [nop] <nop>() intel
+67-74 [.code64] intel
+75-78 [nop] <nop>() intel open
+=== a = 5\na=5\na equ 5\na EQU 5\nequal 5\n.set a, 5\n5: nop\n*nop\n%nop
+--- gnu, gnu .S, arm, arm macOS
+0-5 [a = 5]
+6-9 [a=5]
+10-17 [a equ 5]
+18-25 [a EQU 5]
+26-33 [equal 5] <equal>(5) open
+34-43 [.set a, 5]
+47-50 [nop] label=5 <nop>() open
+51-55 [*nop]
+56-60 [%nop]
+--- nasm
+0-5 [a = 5] intel
+6-9 [a=5] intel
+10-17 [a equ 5] intel
+18-25 [a EQU 5] intel
+26-33 [equal 5] <equal>(5) intel open
+34-43 [.set a, 5] intel
+47-50 [nop] label=5 <nop>() intel open
+51-55 [*nop] intel
+56-60 [%nop] intel
+=== lock incl (%rdi)\nLOCK  incl (%rdi)\nrep; movsb\nlock\nxacquire lock incl (%rdi)\nnotrack jmp *%rax\nbnd ret\nrepz ret\nrepne scasb\nrepnz scasb\nrepe cmpsb\ndata16 nop\nxrelease nop\nlocked nop
+--- gnu, gnu .S, arm
+0-16 [lock incl (%rdi)] prefix=[lock ] <incl>((%rdi)) open
+17-34 [LOCK  incl (%rdi)] prefix=[LOCK  ] <incl>((%rdi)) open
+35-38 [rep] <rep>() open
+40-45 [movsb] <movsb>() open
+46-50 [lock] <lock>() open
+51-76 [xacquire lock incl (%rdi)] prefix=[xacquire lock ] <incl>((%rdi)) open
+77-94 [notrack jmp *%rax] prefix=[notrack ] <jmp>(*%rax) open
+95-102 [bnd ret] prefix=[bnd ] <ret>() open
+103-111 [repz ret] prefix=[repz ] <ret>() open
+112-123 [repne scasb] prefix=[repne ] <scasb>() open
+124-135 [repnz scasb] prefix=[repnz ] <scasb>() open
+136-146 [repe cmpsb] prefix=[repe ] <cmpsb>() open
+147-157 [data16 nop] prefix=[data16 ] <nop>() open
+158-170 [xrelease nop] prefix=[xrelease ] <nop>() open
+171-181 [locked nop] <locked>(nop) open
+--- nasm
+0-16 [lock incl (%rdi)] prefix=[lock ] <incl>((%rdi)) intel open
+17-34 [LOCK  incl (%rdi)] prefix=[LOCK  ] <incl>((%rdi)) intel open
+35-38 [rep] <rep>() intel open
+46-50 [lock] <lock>() intel open
+51-76 [xacquire lock incl (%rdi)] prefix=[xacquire lock ] <incl>((%rdi)) intel open
+77-94 [notrack jmp *%rax] prefix=[notrack ] <jmp>(*%rax) intel open
+95-102 [bnd ret] prefix=[bnd ] <ret>() intel open
+103-111 [repz ret] prefix=[repz ] <ret>() intel open
+112-123 [repne scasb] prefix=[repne ] <scasb>() intel open
+124-135 [repnz scasb] prefix=[repnz ] <scasb>() intel open
+136-146 [repe cmpsb] prefix=[repe ] <cmpsb>() intel open
+147-157 [data16 nop] prefix=[data16 ] <nop>() intel open
+158-170 [xrelease nop] prefix=[xrelease ] <nop>() intel open
+171-181 [locked nop] <locked>(nop) intel open
+--- arm macOS
+0-16 [lock incl (%rdi)] prefix=[lock ] <incl>((%rdi)) open
+17-34 [LOCK  incl (%rdi)] prefix=[LOCK  ] <incl>((%rdi)) open
+35-38 [rep] <rep>() open
+46-50 [lock] <lock>() open
+51-76 [xacquire lock incl (%rdi)] prefix=[xacquire lock ] <incl>((%rdi)) open
+77-94 [notrack jmp *%rax] prefix=[notrack ] <jmp>(*%rax) open
+95-102 [bnd ret] prefix=[bnd ] <ret>() open
+103-111 [repz ret] prefix=[repz ] <ret>() open
+112-123 [repne scasb] prefix=[repne ] <scasb>() open
+124-135 [repnz scasb] prefix=[repnz ] <scasb>() open
+136-146 [repe cmpsb] prefix=[repe ] <cmpsb>() open
+147-157 [data16 nop] prefix=[data16 ] <nop>() open
+158-170 [xrelease nop] prefix=[xrelease ] <nop>() open
+171-181 [locked nop] <locked>(nop) open
+=== leaq 8(%rdi,%rsi,2), %rax\nvaddps {rn-sae}, %zmm1, %zmm2\nmov a[1,2], b\nadd ,\nadd a,\nadd )a,b(,c
+--- gnu, gnu .S, arm, arm macOS
+0-25 [leaq 8(%rdi,%rsi,2), %rax] <leaq>(8(%rdi,%rsi,2)|%rax) open
+26-55 [vaddps {rn-sae}, %zmm1, %zmm2] <vaddps>({rn-sae}|%zmm1|%zmm2) open
+56-69 [mov a[1,2], b] <mov>(a[1,2]|b) open
+70-75 [add ,] <add>(|) open
+76-82 [add a,] <add>(a|) open
+83-94 [add )a,b(,c] <add>()a,b(|c) open
+--- nasm
+0-25 [leaq 8(%rdi,%rsi,2), %rax] <leaq>(8(%rdi,%rsi,2)|%rax) intel open
+26-55 [vaddps {rn-sae}, %zmm1, %zmm2] <vaddps>({rn-sae}|%zmm1|%zmm2) intel open
+56-69 [mov a[1,2], b] <mov>(a[1,2]|b) intel open
+70-75 [add ,] <add>(|) intel open
+76-82 [add a,] <add>(a|) intel open
+83-94 [add )a,b(,c] <add>()a,b(|c) intel open
+=== section .text\nadd rax, 1 ; nop\nmov al, ';'\nmov al, "'"\nmov al, `\\`;`\nmov al, '\\'\n[section .data]\ndb 1\nsegment .a\n[segment b]\nnop\n%macro m 0\n[section c]\nnop\n%endmacro\nnop\nsection .text\nnop
+--- gnu, gnu .S, arm
+0-13 [section .text] <section>(.text) open
+14-24 [add rax, 1] <add>(rax|1) open
+27-30 [nop] <nop>() open
+31-42 [mov al, ';'] <mov>(al|';') open
+43-54 [mov al, "'"] <mov>(al|"'") open
+55-66 [mov al, `\\`] <mov>(al|`\`) open
+67-68 [`]
+69-80 [mov al, '\\'] <mov>(al|'\') open
+81-96 [[section .data]]
+97-101 [db 1] <db>(1) open
+102-112 [segment .a] <segment>(.a) open
+113-124 [[segment b]]
+125-128 [nop] <nop>() open
+129-139 [%macro m 0]
+140-151 [[section c]]
+152-155 [nop] <nop>() open
+156-165 [%endmacro]
+166-169 [nop] <nop>() open
+170-183 [section .text] <section>(.text) open
+184-187 [nop] <nop>() open
+--- nasm
+0-13 [section .text] intel
+14-24 [add rax, 1] <add>(rax|1) intel open
+31-42 [mov al, ';'] <mov>(al|';') intel open
+43-54 [mov al, "'"] <mov>(al|"'") intel open
+55-68 [mov al, `\\`;`] <mov>(al|`\`;`) intel open
+69-80 [mov al, '\\'] <mov>(al|'\') intel open
+81-96 [[section .data]] intel in [section .data]
+97-101 [db 1] intel in [section .data]
+102-112 [segment .a] intel
+113-124 [[segment b]] intel in [segment b]
+125-128 [nop] <nop>() intel open in [segment b]
+129-139 [%macro m 0] intel in [segment b]
+140-151 [[section c]] intel in [segment b]
+152-155 [nop] <nop>() intel in [segment b]
+156-165 [%endmacro] intel in [segment b]
+166-169 [nop] <nop>() intel open in [segment b]
+170-183 [section .text] intel
+184-187 [nop] <nop>() intel open
+--- arm macOS
+0-13 [section .text] <section>(.text) open
+14-24 [add rax, 1] <add>(rax|1) open
+31-42 [mov al, ';'] <mov>(al|';') open
+43-54 [mov al, "'"] <mov>(al|"'") open
+55-66 [mov al, `\\`] <mov>(al|`\`) open
+69-80 [mov al, '\\'] <mov>(al|'\') open
+81-96 [[section .data]]
+97-101 [db 1] <db>(1) open
+102-112 [segment .a] <segment>(.a) open
+113-124 [[segment b]]
+125-128 [nop] <nop>() open
+129-139 [%macro m 0]
+140-151 [[section c]]
+152-155 [nop] <nop>() open
+156-165 [%endmacro]
+166-169 [nop] <nop>() open
+170-183 [section .text] <section>(.text) open
+184-187 [nop] <nop>() open
+=== bits 64\nnop\nbits 32\nnop\n[bits 64]\nnop\n[bits 16]\nnop\nuse64\nnop\nuse32\nnop\nuse64\nnop\nuse16\nnop\nBITS 64\nnop
+--- gnu, gnu .S, arm, arm macOS
+0-7 [bits 64] <bits>(64) open
+8-11 [nop] <nop>() open
+12-19 [bits 32] <bits>(32) open
+20-23 [nop] <nop>() open
+24-33 [[bits 64]]
+34-37 [nop] <nop>() open
+38-47 [[bits 16]]
+48-51 [nop] <nop>() open
+52-57 [use64] <use64>() open
+58-61 [nop] <nop>() open
+62-67 [use32] <use32>()
+68-71 [nop] <nop>()
+72-77 [use64] <use64>() open
+78-81 [nop] <nop>() open
+82-87 [use16] <use16>()
+88-91 [nop] <nop>()
+92-99 [BITS 64] <bits>(64)
+100-103 [nop] <nop>()
+--- nasm
+0-7 [bits 64] intel
+8-11 [nop] <nop>() intel open
+12-19 [bits 32] intel
+20-23 [nop] <nop>() intel
+24-33 [[bits 64]] intel
+34-37 [nop] <nop>() intel open
+38-47 [[bits 16]] intel
+48-51 [nop] <nop>() intel
+52-57 [use64] intel
+58-61 [nop] <nop>() intel open
+62-67 [use32] intel
+68-71 [nop] <nop>() intel
+72-77 [use64] intel
+78-81 [nop] <nop>() intel open
+82-87 [use16] intel
+88-91 [nop] <nop>() intel
+92-99 [BITS 64] intel
+100-103 [nop] <nop>() intel open
+=== %macro a 0\nnop\n%endmacro\n%imacro a 0\nnop\n%endm\n%rmacro a 0\nnop\n%endmacro\n%irmacro a 0\nnop\n%endmacro\n%rep 2\nnop\n%endrep\nnop\n%endrep\nnop
+--- gnu, gnu .S, arm, arm macOS
+0-10 [%macro a 0]
+11-14 [nop] <nop>() open
+15-24 [%endmacro]
+25-36 [%imacro a 0]
+37-40 [nop] <nop>() open
+41-46 [%endm]
+47-58 [%rmacro a 0]
+59-62 [nop] <nop>() open
+63-72 [%endmacro]
+73-85 [%irmacro a 0]
+86-89 [nop] <nop>() open
+90-99 [%endmacro]
+100-106 [%rep 2]
+107-110 [nop] <nop>() open
+111-118 [%endrep]
+119-122 [nop] <nop>() open
+123-130 [%endrep]
+131-134 [nop] <nop>() open
+--- nasm
+0-10 [%macro a 0] intel
+11-14 [nop] <nop>() intel
+15-24 [%endmacro] intel
+25-36 [%imacro a 0] intel
+37-40 [nop] <nop>() intel
+41-46 [%endm] intel
+47-58 [%rmacro a 0] intel
+59-62 [nop] <nop>() intel
+63-72 [%endmacro] intel
+73-85 [%irmacro a 0] intel
+86-89 [nop] <nop>() intel
+90-99 [%endmacro] intel
+100-106 [%rep 2] intel
+107-110 [nop] <nop>() intel
+111-118 [%endrep] intel
+119-122 [nop] <nop>() intel open
+123-130 [%endrep] intel
+131-134 [nop] <nop>() intel open
+=== add rax, \\\n 1\nadd rax, \\ \t\r\n 1\nadd rax, \\x\nnop\nnop \\
+--- gnu, gnu .S, arm, arm macOS
+0-10 [add rax, \\] <add>(rax|\) open
+12-13 [1]
+14-24 [add rax, \\] <add>(rax|\) open
+29-30 [1]
+31-42 [add rax, \\x] <add>(rax|\x) open
+43-46 [nop] <nop>() open
+47-52 [nop \\] <nop>(\) open
+--- nasm
+0-13 [add rax, \\\n 1] intel
+14-30 [add rax, \\ \t\r\n 1] intel
+31-42 [add rax, \\x] <add>(rax|\x) intel open
+43-46 [nop] <nop>() intel open
+47-52 [nop \\] intel
+=== .next: nop\na@b: nop\na?b~c#d: nop\n..@x: nop\na:: nop
+--- gnu, gnu .S
+7-10 [nop] label=.next <nop>() open
+11-19 [a@b: nop] <a@b:>(nop) open
+20-25 [a?b~c] <a?b~c>() open
+33-42 [..@x: nop]
+43-50 [a:: nop] <a::>(nop) open
+--- nasm
+7-10 [nop] label=.next <nop>() intel open
+16-19 [nop] label=a@b <nop>() intel open
+29-32 [nop] label=a?b~c#d <nop>() intel open
+39-42 [nop] label=..@x <nop>() intel open
+43-50 [a:: nop] <a::>(nop) intel open
+--- arm, arm macOS
+7-10 [nop] label=.next <nop>() open
+11-19 [a@b: nop] <a@b:>(nop) open
+20-32 [a?b~c#d: nop] <a?b~c#d:>(nop) open
+33-42 [..@x: nop]
+43-50 [a:: nop] <a::>(nop) open
+=== 
+--- gnu, gnu .S, nasm, arm, arm macOS
+=== \n\n  \n
+--- gnu, gnu .S, nasm, arm, arm macOS
+=== global f\nextern f\nstatic f\ncommon f 4\nrequired f\ndefault rel\ncpu x64\norg 0\nabsolute 0\nalign 4\nalignb 4\ntimes 4 nop\ndb 1\ndw 1\ndd 1\ndq 1\ndt 1\ndo 1\ndy 1\ndz 1\nresb 1\nresw 1\nresd 1\nresq 1\nrest 1\nreso 1\nresy 1\nresz 1\nequ 1\nincbin "a"\nstruc a\nendstruc\nistruc a\nat b\niend\nnop
+--- gnu, gnu .S, arm, arm macOS
+0-8 [global f] <global>(f) open
+9-17 [extern f] <extern>(f) open
+18-26 [static f] <static>(f) open
+27-37 [common f 4] <common>(f 4) open
+38-48 [required f] <required>(f) open
+49-60 [default rel] <default>(rel) open
+61-68 [cpu x64] <cpu>(x64) open
+69-74 [org 0] <org>(0) open
+75-85 [absolute 0] <absolute>(0) open
+86-93 [align 4] <align>(4) open
+94-102 [alignb 4] <alignb>(4) open
+103-114 [times 4 nop] <times>(4 nop) open
+115-119 [db 1] <db>(1) open
+120-124 [dw 1] <dw>(1) open
+125-129 [dd 1] <dd>(1) open
+130-134 [dq 1] <dq>(1) open
+135-139 [dt 1] <dt>(1) open
+140-144 [do 1] <do>(1) open
+145-149 [dy 1] <dy>(1) open
+150-154 [dz 1] <dz>(1) open
+155-161 [resb 1] <resb>(1) open
+162-168 [resw 1] <resw>(1) open
+169-175 [resd 1] <resd>(1) open
+176-182 [resq 1] <resq>(1) open
+183-189 [rest 1] <rest>(1) open
+190-196 [reso 1] <reso>(1) open
+197-203 [resy 1] <resy>(1) open
+204-210 [resz 1] <resz>(1) open
+211-216 [equ 1] <equ>(1) open
+217-227 [incbin "a"] <incbin>("a") open
+228-235 [struc a] <struc>(a) open
+236-244 [endstruc] <endstruc>() open
+245-253 [istruc a] <istruc>(a) open
+254-258 [at b] <at>(b) open
+259-263 [iend] <iend>() open
+264-267 [nop] <nop>() open
+--- nasm
+0-8 [global f] intel
+9-17 [extern f] intel
+18-26 [static f] intel
+27-37 [common f 4] intel
+38-48 [required f] intel
+49-60 [default rel] intel
+61-68 [cpu x64] intel
+69-74 [org 0] intel
+75-85 [absolute 0] intel
+86-93 [align 4] intel
+94-102 [alignb 4] intel
+103-114 [times 4 nop] intel
+115-119 [db 1] intel
+120-124 [dw 1] intel
+125-129 [dd 1] intel
+130-134 [dq 1] intel
+135-139 [dt 1] intel
+140-144 [do 1] intel
+145-149 [dy 1] intel
+150-154 [dz 1] intel
+155-161 [resb 1] intel
+162-168 [resw 1] intel
+169-175 [resd 1] intel
+176-182 [resq 1] intel
+183-189 [rest 1] intel
+190-196 [reso 1] intel
+197-203 [resy 1] intel
+204-210 [resz 1] intel
+211-216 [equ 1] intel
+217-227 [incbin "a"] intel
+228-235 [struc a] intel
+236-244 [endstruc] intel
+245-253 [istruc a] intel
+254-258 [at b] intel
+259-263 [iend] intel
+264-267 [nop] <nop>() intel open

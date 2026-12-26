@@ -270,4 +270,24 @@ public sealed class GoBuildTests : IDisposable
     [InlineData("replace example.com/a => example.com/b v1.0.0", "")]
     public void Finds_the_folder_of_a_replaced_module(string line, string folder) =>
         Assert.Equal(folder, GoLanguageModule.ReplacementFolder().Match(line).Groups["path"].Value);
+
+    [Fact]
+    public async Task A_build_does_not_come_back_to_the_callers_context()
+    {
+        _core.Answer(new FakeAnswer { Output = Json() });
+
+        (await new CallersContext().CheckAsync(() => BuildAsync(Create()))).Errors.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_module_next_to_the_project_is_found_from_the_copy()
+    {
+        File.WriteAllText(Path.Combine(Module, "go.mod"), "module shop\n\nreplace example.com/near => ./near\n\nreplace example.com/far => ../far\n");
+        _core.Answer(new FakeAnswer { Output = Json() });
+
+        await BuildAsync(Create());
+
+        string far = Path.Combine(_root, "far").Replace('\\', '/');
+        File.ReadAllText(Path.Combine(Sandbox, "go.mod")).ShouldBe($"module shop\n\nreplace example.com/near => ./near\n\nreplace example.com/far => {far}\n");
+    }
 }

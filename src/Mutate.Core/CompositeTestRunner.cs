@@ -18,24 +18,25 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         if (runners.Count == 1)
         {
-            return await runners[0].RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
+            return await runners[0].RunCoveragePassAsync(cancellationToken);
         }
 
         using var gate = new SemaphoreSlim(coverageConcurrency > 0 ? coverageConcurrency : runners.Count);
         CoverageResult[] results = await Task.WhenAll(runners.Select(async r =>
         {
-            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            await gate.WaitAsync(cancellationToken);
             try
             {
-                return await r.RunCoveragePassAsync(cancellationToken).ConfigureAwait(false);
+                return await r.RunCoveragePassAsync(cancellationToken);
             }
             finally
             {
                 gate.Release();
             }
-        })).ConfigureAwait(false);
+        }));
         var tests = new List<TestCoverage>();
         var staticIds = new SortedDictionary<int, int>();
         bool counted = false;
@@ -72,9 +73,10 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
         if (runners.Count == 1)
         {
-            return await runners[0].RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken).ConfigureAwait(false);
+            return await runners[0].RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
         }
 
         var total = TimeSpan.Zero;
@@ -87,8 +89,7 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         foreach (IGrouping<int, string> group in groups)
         {
             MutantRunResult result = await runners[group.Key]
-                .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Durations.Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken)
-                .ConfigureAwait(false);
+                .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Durations.Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken);
             total += result.Duration;
             if (result.Status != MutantStatus.Survived)
             {

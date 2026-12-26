@@ -161,6 +161,127 @@ public sealed class ProjectRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_few_survivors_are_all_listed()
+    {
+        Mutants(Mutant(1), Mutant(2));
+        Survives(1);
+
+        Lines((await RunAsync()).Output, "Survived:", "By group:").ShouldBe("Survived:\n  Shop.cs:3  a < b -> a <= b  (rel.lt-to-le)\n\n\n");
+    }
+
+    [Fact]
+    public async Task The_tests_are_compiled_ahead_for_the_mutated_assembly()
+    {
+        (await RunAsync()).Exit.ShouldBe(0);
+
+        (IReadOnlyList<string> applications, IReadOnlyCollection<string> mutated) = _cli.Precompiled.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => applications.ShouldBe([_cli.PathOf("tests", "Shop.Tests", "bin", "Shop.Tests.dll")]),
+            () => mutated.ShouldBe(["Shop"]));
+    }
+
+    [Fact]
+    public async Task A_dashboard_sees_the_run_live()
+    {
+        var dashboard = new FakeDashboard();
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, Http = () => new HttpClient(new NoNetwork()) };
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = " key ";
+        Mutants(Mutant(1), Mutant(2));
+        Survives(1);
+
+        (int exit, _, _) = await RunAsync("--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v", "--dashboard-module", "m");
+
+        LiveRunStart start = dashboard.Sent.OfType<LiveRunStart>().ShouldHaveSingleItem();
+        LiveRunUpdate last = dashboard.Sent.OfType<LiveRunUpdate>().Last();
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => (dashboard.Connected!.Value.Item1, dashboard.Connected.Value.Item2).ShouldBe(("https://d", "key")),
+            () => (start.Project, start.Version, start.Module).ShouldBe(("p", "v", "m")),
+            () => start.Id.ShouldMatch("^[0-9a-f]{32}$"),
+            () => (last.Done, last.ToTest, last.Counts.Killed, last.Counts.Survived).ShouldBe((2, 2, 1, 1)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public async Task Without_a_key_nothing_is_shown_live(string? key)
+    {
+        var dashboard = new FakeDashboard();
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, Http = () => new HttpClient(new NoNetwork()) };
+        if (key is not null)
+        {
+            _cli.Variables[DashboardReporter.ApiKeyVariable] = key;
+        }
+
+        (int exit, _, string error) = await RunAsync("--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
+
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, $"warning: dashboard upload skipped: set {DashboardReporter.ApiKeyVariable} to the dashboard's API key.\n")),
+            () => dashboard.Connected.ShouldBeNull());
+    }
+
+    [Fact]
+    public async Task A_dashboard_that_refuses_is_a_warning()
+    {
+        var dashboard = new FakeDashboard { Fail = _ => new LiveRefusedException("not here") };
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, Http = () => new HttpClient(new NoNetwork()) };
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+
+        (int exit, _, string error) = await RunAsync("--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v");
+
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => error.ShouldStartWith("warning: ", Case.Sensitive),
+            () => error.ShouldContain("not here", Case.Sensitive));
+    }
+
+    [Fact]
+    public async Task A_run_that_breaks_ends_the_live_view()
+    {
+        var dashboard = new FakeDashboard();
+        _cli.Host = _cli.Host with { LiveConnection = dashboard.Connect, ArchitectureRunner = _ => throw new NotSupportedException() };
+        _cli.Variables[DashboardReporter.ApiKeyVariable] = "key";
+        _cli.Module.Build = _ => throw new NotSupportedException("Nobody thought of it.");
+
+        await Should.ThrowAsync<NotSupportedException>(() => RunAsync("--dashboard-live", "--dashboard-url", "https://d", "--dashboard-project", "p", "--dashboard-version", "v"));
+
+        await dashboard.Connection.Received().DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Tests_that_the_config_names_must_be_there()
+    {
+        _cli.Write("mutate.json", """{ "testProjects": ["none/**"] }""");
+
+        (await RunAsync()).ShouldBe((CliApp.UsageError, "", "No test project matches 'none/**'.\n"));
+    }
+
+    [Fact]
+    public async Task The_coverage_pass_counts_the_tests()
+    {
+        _cli.Runner.Coverage = () =>
+        {
+            _cli.RunnerOptions.First().CoverageProgress!(new CoverageProgress("Shop.Tests", 0, 5, 9));
+            return new CoverageResult([Test("ShopTests.Compares", 1)], []);
+        };
+
+        (await RunAsync()).Output.ShouldContain("\n  Shop.Tests: 5 tests; coverage pass\n", Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task The_config_option_wins_over_a_stryker_config()
+    {
+        _cli.Write("stryker-config.json", """{ "stryker-config": { "project": "None.csproj" } }""");
+        _cli.Write("mine.json", """{ "output": "mine" }""");
+
+        (int exit, string output, _) = await RunAsync("--config", "mine.json");
+
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => output.ShouldContain("~/mine/mutate-report.json", Case.Sensitive));
+    }
+
+    [Fact]
     public async Task Without_tests_only_the_mutants_are_built_and_counted()
     {
         Mutants(Mutant(1), Mutant(2), Mutant(3, MutantStatus.CompileError), Mutant(4, MutantStatus.Ignored), Mutant(5, MutantStatus.Ignored));

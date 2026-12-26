@@ -1,3 +1,4 @@
+using MutateNet.Core;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -113,7 +114,7 @@ public sealed class VsTestHost : TestHost
         ArgumentNullException.ThrowIfNull(page);
         ArgumentNullException.ThrowIfNull(testCases);
         return StartAsync(testApplication, page, testCases, settings,
-            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable("DOTNET_HOST_PATH"), settings))!, s_connectionTimeout, cancellationToken);
+            port => Process.Start(StartInfo(testApplication, port, page.Path, Environment.GetEnvironmentVariable, settings))!, s_connectionTimeout, cancellationToken);
     }
 
     /// <summary>
@@ -122,6 +123,7 @@ public sealed class VsTestHost : TestHost
     /// </summary>
     internal static async Task<VsTestHost> StartAsync(string testApplication, ControlPage page, ConcurrentDictionary<string, JsonElement> testCases, RunSettings? settings, Func<int, Process> launch, TimeSpan connectionTimeout, CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         Process? process = null;
         TcpClient? client = null;
         try
@@ -148,18 +150,19 @@ public sealed class VsTestHost : TestHost
                 limit.CancelAfter(connectionTimeout);
                 Task<TcpClient> accept = listener.AcceptTcpClientAsync(limit.Token).AsTask();
                 Task exited = process.WaitForExitAsync(limit.Token);
-                if (await Task.WhenAny(accept, exited).ConfigureAwait(false) == exited && exited.IsCompletedSuccessfully)
+                // On Windows, a connection made just before the end can take a moment to show.
+                if (await Task.WhenAny(accept, exited) == exited && exited.IsCompletedSuccessfully
+                    && await Task.WhenAny(accept, Task.Delay(500, limit.Token)) != accept)
                 {
-                    Observe(accept);
                     throw new HostFailedException($"testhost exited with code {process.ExitCode} before connecting back. {string.Join(Environment.NewLine, errors)}");
                 }
 
-                client = await accept.ConfigureAwait(false);
+                client = await accept;
             }
 
             client.NoDelay = true;
             var host = new VsTestHost(process, client, page, testApplication, adapters, testCases, errors, settings);
-            await host.NegotiateAsync(connectionTimeout, cancellationToken).ConfigureAwait(false);
+            await host.NegotiateAsync(connectionTimeout, cancellationToken);
             host._reading = Task.Run(host.ReadAsync, CancellationToken.None);
             return host;
         }
@@ -186,12 +189,13 @@ public sealed class VsTestHost : TestHost
     /// <inheritdoc />
     public override async Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
     {
-        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        await Gate.WaitAsync(cancellationToken);
         try
         {
             _testCases.Clear();
             Task done = BeginRequest();
-            await SendAsync("TestDiscovery.Initialize", WriteAdapters, cancellationToken).ConfigureAwait(false);
+            await SendAsync("TestDiscovery.Initialize", WriteAdapters, cancellationToken);
             await SendAsync("TestDiscovery.Start", json =>
             {
                 json.WriteStartObject();
@@ -206,8 +210,8 @@ public sealed class VsTestHost : TestHost
                 json.WriteString("RunSettings", _runSettings);
                 json.WriteNull("TestCaseFilter");
                 json.WriteEndObject();
-            }, cancellationToken).ConfigureAwait(false);
-            await done.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }, cancellationToken);
+            await done.WaitAsync(cancellationToken);
         }
         finally
         {
@@ -227,7 +231,7 @@ public sealed class VsTestHost : TestHost
     {
         if (!stopAtFirstFailure)
         {
-            await SendPartAsync(testIds, cancellationToken).ConfigureAwait(false);
+            await SendPartAsync(testIds, cancellationToken);
             return;
         }
 
@@ -235,7 +239,7 @@ public sealed class VsTestHost : TestHost
         int size = FirstPartSize;
         for (int start = 0; start < ids.Length && !run.Failed.IsCompleted; start += size / 2)
         {
-            await SendPartAsync(ids[start..Math.Min(ids.Length, start + size)], cancellationToken).ConfigureAwait(false);
+            await SendPartAsync(ids[start..Math.Min(ids.Length, start + size)], cancellationToken);
             size *= 2;
         }
     }
@@ -245,7 +249,7 @@ public sealed class VsTestHost : TestHost
         Task done = BeginRequest();
         if (!_executionInitialized)
         {
-            await SendAsync("TestExecution.Initialize", WriteAdapters, cancellationToken).ConfigureAwait(false);
+            await SendAsync("TestExecution.Initialize", WriteAdapters, cancellationToken);
             _executionInitialized = true;
         }
 
@@ -276,8 +280,8 @@ public sealed class VsTestHost : TestHost
             json.WriteNull("FilterOptions");
             json.WriteEndObject();
             json.WriteEndObject();
-        }, cancellationToken).ConfigureAwait(false);
-        await done.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }, cancellationToken);
+        await done.WaitAsync(cancellationToken);
     }
 
     /// <inheritdoc />
@@ -292,7 +296,6 @@ public sealed class VsTestHost : TestHost
         {
             // Still busy, or gone. The failure seen before stands; the host does not.
             IsReusable = false;
-            Observe(run);
         }
     }
 
@@ -306,6 +309,7 @@ public sealed class VsTestHost : TestHost
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
+        await OffContext.Leave();
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
             return;
@@ -314,8 +318,8 @@ public sealed class VsTestHost : TestHost
         try
         {
             using var exit = new CancellationTokenSource(s_exitGrace);
-            await SendAsync("TestSession.Terminate", payload: null, exit.Token).ConfigureAwait(false);
-            await _process.WaitForExitAsync(exit.Token).ConfigureAwait(false);
+            await SendAsync("TestSession.Terminate", payload: null, exit.Token);
+            await _process.WaitForExitAsync(exit.Token);
         }
         catch (Exception ex) when (ex is OperationCanceledException or HostFailedException)
         {
@@ -323,16 +327,16 @@ public sealed class VsTestHost : TestHost
         }
 
         _client.Dispose();
-        await _reading.ConfigureAwait(false);
+        await _reading;
         _process.Dispose();
         Page.Dispose();
     }
 
     /// <summary>The command that starts VSTest's host for a test application.</summary>
-    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, string? dotnetHostPath, RunSettings? settings = null)
+    internal static ProcessStartInfo StartInfo(string testApplication, int port, string pagePath, Func<string, string?> variable, RunSettings? settings = null)
     {
         string directory = Path.GetDirectoryName(testApplication)!;
-        var info = new ProcessStartInfo(dotnetHostPath is { Length: > 0 } ? dotnetHostPath : "dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
+        var info = new ProcessStartInfo(variable("DOTNET_HOST_PATH") is { Length: > 0 } dotnet ? dotnet : "dotnet") { RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = directory };
         foreach (string arg in (string[])
         [
             "exec",
@@ -392,10 +396,10 @@ public sealed class VsTestHost : TestHost
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(connectionTimeout);
-        await SendAsync("ProtocolVersion", json => json.WriteNumberValue(ProtocolVersion), limit.Token).ConfigureAwait(false);
+        await SendAsync("ProtocolVersion", json => json.WriteNumberValue(ProtocolVersion), limit.Token);
         while (true)
         {
-            using JsonDocument message = await ReadMessageAsync(limit.Token).ConfigureAwait(false)
+            using JsonDocument message = await ReadMessageAsync(limit.Token)
                 ?? throw new HostFailedException("testhost closed the connection.");
             if (MessageType(message) != "ProtocolVersion")
             {
@@ -429,7 +433,7 @@ public sealed class VsTestHost : TestHost
         string failure = "The test host stopped responding: it closed the connection.";
         try
         {
-            while (await ReadMessageAsync(CancellationToken.None).ConfigureAwait(false) is { } message)
+            while (await ReadMessageAsync(CancellationToken.None) is { } message)
             {
                 using (message)
                 {
@@ -641,7 +645,7 @@ public sealed class VsTestHost : TestHost
         body.WriteTo(frame);
         try
         {
-            await _stream.WriteAsync(frame.GetBuffer().AsMemory(0, (int)frame.Length), cancellationToken).ConfigureAwait(false);
+            await _stream.WriteAsync(frame.GetBuffer().AsMemory(0, (int)frame.Length), cancellationToken);
         }
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
@@ -655,12 +659,12 @@ public sealed class VsTestHost : TestHost
         byte[] one = new byte[1];
         for (int shift = 0; ; shift += 7)
         {
-            if (await _stream.ReadAsync(one, cancellationToken).ConfigureAwait(false) == 0)
+            if (await _stream.ReadAsync(one, cancellationToken) == 0)
             {
                 return null;
             }
 
-            length |= (one[0] & 0x7F) << shift;
+            length += (one[0] & 0x7F) << shift;
             if ((one[0] & 0x80) == 0)
             {
                 break;
@@ -678,7 +682,7 @@ public sealed class VsTestHost : TestHost
         }
 
         byte[] body = new byte[length];
-        await _stream.ReadExactlyAsync(body, cancellationToken).ConfigureAwait(false);
+        await _stream.ReadExactlyAsync(body, cancellationToken);
         return JsonDocument.Parse(body);
     }
 }

@@ -103,7 +103,7 @@ public static class PropertyTestInputs
                 }
             }
 
-            if (method.DeclaringType == check && method.Parameters.FirstOrDefault(p => p.Name == "threads" && p.ParameterType.MetadataType == MetadataType.Int32) is { } threads)
+            if (method.DeclaringType == check && method.Parameters.SingleOrDefault(p => p.Name == "threads" && p.ParameterType.MetadataType == MetadataType.Int32) is { } threads)
             {
                 ILProcessor body = method.Body.GetILProcessor();
                 Instruction first = method.Body.Instructions[0];
@@ -219,7 +219,7 @@ public static class PropertyTestInputs
     private static (TypeDefinition Helper, FieldDefinition State, GenericInstanceType StateType) AddHelper(ModuleDefinition module, TypeReference value)
     {
         // Named through the runtime's own core library, which every .NET version accepts at a lower version.
-        AssemblyNameReference core = module.AssemblyReferences.FirstOrDefault(r => r.Name == "System.Private.CoreLib")
+        AssemblyNameReference core = module.AssemblyReferences.SingleOrDefault(r => r.Name == "System.Private.CoreLib")
             ?? new AssemblyNameReference("System.Private.CoreLib", new Version(4, 0, 0, 0)) { PublicKeyToken = [0x7c, 0xec, 0x85, 0xd7, 0xbe, 0xa7, 0x79, 0x8e] };
         if (!module.AssemblyReferences.Contains(core))
         {

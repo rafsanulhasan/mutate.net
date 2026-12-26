@@ -105,6 +105,15 @@ public sealed class ResultCacheTests : IDisposable
         Assert.Equal(0, bad.Count);
     }
 
+    [Fact]
+    public async Task A_cache_that_another_program_holds_is_empty()
+    {
+        string path = Path.Combine(_directory, "held.json");
+        using var held = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+
+        (await ResultCache.LoadAsync(path, TestContext.Current.CancellationToken)).Count.ShouldBe(0);
+    }
+
     private static Mutant At(int id, ulong key, string file, MutantStatus status = MutantStatus.Pending)
     {
         Mutant mutant = M(id, key, status);

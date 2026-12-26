@@ -23,8 +23,9 @@ public static class PythonCodeCoverage
     {
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(filter);
+        await OffContext.Leave();
         string root = Path.GetFullPath(PythonLanguageModule.IsProject(project) ? Path.GetDirectoryName(Path.GetFullPath(project))! : project);
-        ProcessResult supported = await ProcessRunner.RunAsync(engine.PythonPath, ["-c", "import sys; sys.exit(not hasattr(sys, 'monitoring'))"], root, null, null, cancellationToken).ConfigureAwait(false);
+        ProcessResult supported = await ProcessRunner.RunAsync(engine.PythonPath, ["-c", "import sys; sys.exit(not hasattr(sys, 'monitoring'))"], root, null, null, cancellationToken);
         if (supported.ExitCode != 0)
         {
             return CodeCoverage.NotMeasured(NoMonitoring);
@@ -36,9 +37,9 @@ public static class PythonCodeCoverage
         string result = Path.Combine(work, "result.json");
         PythonLanguageModule.Copy(root, copy, Path.GetFullPath(work));
         Directory.CreateDirectory(runtime);
-        await File.WriteAllTextAsync(Path.Combine(runtime, Plugin + ".py"), PythonLanguageModule.Resource(Plugin + ".py"), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(Path.Combine(runtime, Plugin + ".py"), PythonLanguageModule.Resource(Plugin + ".py"), cancellationToken);
         await File.WriteAllTextAsync(
-            files, await engine.RunCoreAsync(["files", "--root", root, .. PythonEngine.FilterArguments(filter with { ExcludeMutators = [] })], root, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+            files, await engine.RunCoreAsync(["files", "--root", root, .. PythonEngine.FilterArguments(filter with { ExcludeMutators = [] })], root, cancellationToken), cancellationToken);
         Dictionary<string, string?> environment = PythonLanguageModule.Environment(copy, runtime);
         environment["MUTATE_ROOT"] = copy;
         environment["MUTATE_FILES"] = files;
@@ -46,9 +47,9 @@ public static class PythonCodeCoverage
 
         // Tests that fail do not matter.
         ProcessResult run = await ProcessRunner.RunAsync(
-            engine.PythonPath, ["-m", "pytest", "-p", Plugin, "-p", "no:cacheprovider", "-q", "--no-header"], copy, environment, null, cancellationToken).ConfigureAwait(false);
+            engine.PythonPath, ["-m", "pytest", "-p", Plugin, "-p", "no:cacheprovider", "-q", "--no-header"], copy, environment, null, cancellationToken);
         return File.Exists(result)
-            ? CodeCoverage.Parse(await File.ReadAllTextAsync(result, cancellationToken).ConfigureAwait(false))
+            ? CodeCoverage.Parse(await File.ReadAllTextAsync(result, cancellationToken))
             : throw new InvalidOperationException($"pytest gave no figures (exit code {run.ExitCode}): {(run.Error + run.Output).Trim()}");
     }
 }

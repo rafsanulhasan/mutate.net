@@ -33,7 +33,7 @@ internal sealed class HtmlState
             if (_quote != '\0')
             {
                 int close = html.IndexOf(_quote, i);
-                if (close < 0)
+                if (close == -1)
                 {
                     return parts;
                 }
@@ -44,7 +44,7 @@ internal sealed class HtmlState
             else if (_inComment)
             {
                 int close = html.IndexOf("-->", i, StringComparison.Ordinal);
-                if (close < 0)
+                if (close == -1)
                 {
                     return parts;
                 }
@@ -71,11 +71,11 @@ internal sealed class HtmlState
 
         if (_raw is null)
         {
-            string text = html[start..end];
-            string trimmed = text.Trim();
-            if (trimmed.Length > 0)
+            string text = html[start..end].TrimEnd();
+            int length = text.TrimStart().Length;
+            if (length > 0)
             {
-                parts.Add((true, start + text.IndexOf(trimmed, StringComparison.Ordinal), trimmed.Length));
+                parts.Add((true, start + text.Length - length, length));
             }
         }
 
@@ -91,7 +91,7 @@ internal sealed class HtmlState
         }
 
         int name = end + 1;
-        while (name < html.Length && !char.IsWhiteSpace(html[name]) && html[name] != '>' && (html[name] != '/' || name == end + 1))
+        while (name < html.Length && !char.IsWhiteSpace(html[name]) && html[name] is not ('>' or '/'))
         {
             name++;
         }
@@ -142,7 +142,7 @@ internal sealed class HtmlState
             if (html[end] is '"' or '\'')
             {
                 int close = html.IndexOf(html[end], end + 1);
-                if (close < 0)
+                if (close == -1)
                 {
                     _quote = html[end];
                     return html.Length;
@@ -169,5 +169,5 @@ internal sealed class HtmlState
 
     /// <summary>True for the words after <c>&lt;!DOCTYPE</c>.</summary>
     private static bool IsDoctype(string html, int at) =>
-        html.LastIndexOf('<', at) is >= 0 and var open && open + 1 < html.Length && html[open + 1] == '!';
+        html.LastIndexOf('<', at) is >= 0 and var open && html[open + 1] == '!';
 }

@@ -27,5 +27,7 @@
     <InternalsVisibleTo Include="Mutate.CSharp.Tests" />
     <InternalsVisibleTo Include="Mutate.Dashboard.Tests" />
     <InternalsVisibleTo Include="Mutate.Dashboard.BrowserTests" />
+    <!-- NSubstitute's mocks of internal interfaces. -->
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
   </ItemGroup>
 </Project>

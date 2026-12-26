@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
@@ -53,6 +54,10 @@ public sealed class DashboardAppTests
         Assert.EndsWith(".xml", Assert.Single(Directory.GetFiles(folder)), StringComparison.Ordinal);
         Assert.Single(new KeyFolder(folder).GetAllElements());
         Assert.Empty(new KeyFolder(Path.Combine(folder, "none")).GetAllElements());
+        var keys = new KeyFolder(Path.Combine(folder, "more"));
+        keys.StoreElement(new XElement("old"), "one");
+        keys.StoreElement(new XElement("new"), "one"); // takes its place
+        keys.GetAllElements().ShouldHaveSingleItem().Name.LocalName.ShouldBe("new");
         if (!OperatingSystem.IsWindows())
         {
             Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(folder));
@@ -388,5 +393,78 @@ public sealed class DashboardAppTests
     {
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) =>
             error is not null ? throw error : base.ReadAsync(buffer[..Math.Min(size, buffer.Length)], cancellationToken);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/sign-in")]
+    public async Task Pages_find_their_files_below_the_address_of_the_dashboard(string page)
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:ReadKeys", "read"));
+
+        (int status, string text) = await SendAsync(dashboard, "GET", page, null, c =>
+        {
+            c.Request.PathBase = "/base";
+            if (page == "/sign-in")
+            {
+                c.Request.Headers.Remove(DashboardApp.ApiKeyHeader);
+            }
+        });
+
+        Assert.Multiple(
+            () => status.ShouldBe(200),
+            () => text.ShouldMatch("<base href=\"/base/\" ?/?>"),
+            () => text.ShouldMatch("<link rel=\"stylesheet\" href=\"app[^\"]*\\.css\" ?/?>"));
+        if (page == "/")
+        {
+            text.ShouldMatch("<script src=\"_framework/blazor\\.web[^\"]*\\.js\"></script>");
+        }
+    }
+
+    [Fact]
+    public async Task With_a_read_key_it_does_not_say_that_all_can_read()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(true, ("Dashboard:ReadKeys", "read"));
+
+        Assert.Multiple(
+            () => dashboard.Logged.ShouldBe([$"Information: Reports are stored in {dashboard.Database}"]),
+            () => dashboard.App.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.DataProtection.DataProtectionOptions>>().Value.ApplicationDiscriminator.ShouldBe("mutate-dashboard"));
+    }
+
+    [Theory]
+    [InlineData("GET", "/report-html/app/main", 404, "No report for app main.")]
+    [InlineData("GET", "/api/live/7", 404, "No live run 7.")]
+    [InlineData("DELETE", "/api/sources/", 400, "Give a project: /api/sources/<project>.")]
+    [InlineData("POST", "/api/checks/", 400, "Give a project: /api/checks/<project>.")]
+    public async Task What_is_not_there_is_named(string method, string path, int expected, string message)
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+
+        (int status, string text) = await SendAsync(dashboard, method, path, null);
+
+        status.ShouldBe(expected);
+        text.ShouldContain(JsonEncodedText.Encode(message).Value, Case.Insensitive);
+    }
+
+    [Fact]
+    public async Task A_body_that_is_no_project_is_a_bad_request()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+
+        ActionResult answer = await dashboard.ActAsync(HttpMethod.Post, "/api/sources", "{");
+
+        Assert.Multiple(
+            () => answer.Status.ShouldBe(400),
+            () => answer.Error!.ShouldStartWith("The body is not a project: ", Case.Sensitive));
+    }
+
+    [Fact]
+    public async Task An_address_that_was_rewritten_on_the_way_names_no_project()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync();
+
+        (int status, string text) = await SendAsync(dashboard, "GET", "/api/versions/app", "/x");
+
+        Assert.Equal((400, "Give a project: /api/versions/<project>."), (status, Error(text)));
     }
 }

@@ -1,0 +1,324 @@
+	.text
+f:	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_1
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_1]
+	br x16
+.Lmutate_net_ask_1:
+	hint #38
+	adrp x16, .Lmutate_net_site_1
+	add x16, x16, :lo12:.Lmutate_net_site_1
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_1:
+	.quad .Lmutate_net_ask_1
+.Lmutate_net_site_1:
+	.quad .Lmutate_net_slot_1, .Lmutate_net_original_1, 1
+	.quad 7, .Lmutate_net_1_7
+	.ascii "mutate.net:asm:7;"
+	.popsection
+.Lmutate_net_1_7:
+	hint #38
+	ldp x16, x17, [sp], #144
+sub x0, x0, #1
+	b .Lmutate_net_end_1
+.Lmutate_net_original_1:
+	hint #38
+	ldp x16, x17, [sp], #144
+add x0, x0, #1
+.Lmutate_net_end_1:
+	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_2
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_2]
+	br x16
+.Lmutate_net_ask_2:
+	hint #38
+	adrp x16, .Lmutate_net_site_2
+	add x16, x16, :lo12:.Lmutate_net_site_2
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_2:
+	.quad .Lmutate_net_ask_2
+.Lmutate_net_site_2:
+	.quad .Lmutate_net_slot_2, .Lmutate_net_original_2, 1
+	.quad 8, .Lmutate_net_2_8
+	.ascii "mutate.net:asm:8;"
+	.popsection
+.Lmutate_net_2_8:
+	hint #38
+	ldp x16, x17, [sp], #144
+	tbz x0, #3, .Lmutate_net_over_1
+	b f
+.Lmutate_net_over_1:
+	b .Lmutate_net_end_2
+.Lmutate_net_original_2:
+	hint #38
+	ldp x16, x17, [sp], #144
+	tbnz x0, #3, .Lmutate_net_over_2
+	b f
+.Lmutate_net_over_2:
+.Lmutate_net_end_2:
+	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_3
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_3]
+	br x16
+.Lmutate_net_ask_3:
+	hint #38
+	adrp x16, .Lmutate_net_site_3
+	add x16, x16, :lo12:.Lmutate_net_site_3
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_3:
+	.quad .Lmutate_net_ask_3
+.Lmutate_net_site_3:
+	.quad .Lmutate_net_slot_3, .Lmutate_net_original_3, 1
+	.quad 9, .Lmutate_net_3_9
+	.ascii "mutate.net:asm:9;"
+	.popsection
+.Lmutate_net_3_9:
+	hint #38
+	ldp x16, x17, [sp], #144
+	tbnz x0, #3, .Lmutate_net_over_3
+	b 1f
+.Lmutate_net_over_3:
+	b .Lmutate_net_end_3
+.Lmutate_net_original_3:
+	hint #38
+	ldp x16, x17, [sp], #144
+	tbz x0, #3, .Lmutate_net_over_4
+	b 1f
+.Lmutate_net_over_4:
+.Lmutate_net_end_3:
+	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_4
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_4]
+	br x16
+.Lmutate_net_ask_4:
+	hint #38
+	adrp x16, .Lmutate_net_site_4
+	add x16, x16, :lo12:.Lmutate_net_site_4
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_4:
+	.quad .Lmutate_net_ask_4
+.Lmutate_net_site_4:
+	.quad .Lmutate_net_slot_4, .Lmutate_net_original_4, 1
+	.quad 10, .Lmutate_net_4_10
+	.ascii "mutate.net:asm:10;"
+	.popsection
+.Lmutate_net_4_10:
+	hint #38
+	ldp x16, x17, [sp], #144
+cbnz x0, f
+	b .Lmutate_net_end_4
+.Lmutate_net_original_4:
+	hint #38
+	ldp x16, x17, [sp], #144
+cbz x0, f
+.Lmutate_net_end_4:
+Lfar:	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_5
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_5]
+	br x16
+.Lmutate_net_ask_5:
+	hint #38
+	adrp x16, .Lmutate_net_site_5
+	add x16, x16, :lo12:.Lmutate_net_site_5
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_5:
+	.quad .Lmutate_net_ask_5
+.Lmutate_net_site_5:
+	.quad .Lmutate_net_slot_5, .Lmutate_net_original_5, 1
+	.quad 11, .Lmutate_net_5_11
+	.ascii "mutate.net:asm:11;"
+	.popsection
+.Lmutate_net_5_11:
+	hint #38
+	ldp x16, x17, [sp], #144
+nop
+	b .Lmutate_net_end_5
+.Lmutate_net_original_5:
+	hint #38
+	ldp x16, x17, [sp], #144
+str x0, [x1]
+.Lmutate_net_end_5:
+1:	ret
+g:	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_6
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_6]
+	br x16
+.Lmutate_net_ask_6:
+	hint #38
+	adrp x16, .Lmutate_net_site_6
+	add x16, x16, :lo12:.Lmutate_net_site_6
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_6:
+	.quad .Lmutate_net_ask_6
+.Lmutate_net_site_6:
+	.quad .Lmutate_net_slot_6, .Lmutate_net_original_6, 1
+	.quad 12, .Lmutate_net_6_12
+	.ascii "mutate.net:asm:12;"
+	.popsection
+.Lmutate_net_6_12:
+	hint #38
+	ldp x16, x17, [sp], #144
+mov x0, #2
+	b .Lmutate_net_end_6
+.Lmutate_net_original_6:
+	hint #38
+	ldp x16, x17, [sp], #144
+mov x0, #1
+.Lmutate_net_end_6:
+	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_7
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_7]
+	br x16
+.Lmutate_net_ask_7:
+	hint #38
+	adrp x16, .Lmutate_net_site_7
+	add x16, x16, :lo12:.Lmutate_net_site_7
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_7:
+	.quad .Lmutate_net_ask_7
+.Lmutate_net_site_7:
+	.quad .Lmutate_net_slot_7, .Lmutate_net_original_7, 2
+	.quad 13, .Lmutate_net_7_13
+	.quad 14, .Lmutate_net_7_14
+	.ascii "mutate.net:asm:13,14;"
+	.popsection
+.Lmutate_net_7_13:
+	hint #38
+	ldp x16, x17, [sp], #144
+b.ge g
+	b .Lmutate_net_end_7
+.Lmutate_net_7_14:
+	hint #38
+	ldp x16, x17, [sp], #144
+b.le g
+	b .Lmutate_net_end_7
+.Lmutate_net_original_7:
+	hint #38
+	ldp x16, x17, [sp], #144
+b.lt g
+.Lmutate_net_end_7:
+	
+	stp x16, x17, [sp, #-144]!
+	adrp x16, .Lmutate_net_slot_8
+	ldr x16, [x16, :lo12:.Lmutate_net_slot_8]
+	br x16
+.Lmutate_net_ask_8:
+	hint #38
+	adrp x16, .Lmutate_net_site_8
+	add x16, x16, :lo12:.Lmutate_net_site_8
+	b .Lmutate_net_enter
+	.pushsection .data.mutate_net,"aw"
+	.balign 8
+.Lmutate_net_slot_8:
+	.quad .Lmutate_net_ask_8
+.Lmutate_net_site_8:
+	.quad .Lmutate_net_slot_8, .Lmutate_net_original_8, 1
+	.quad 15, .Lmutate_net_8_15
+	.ascii "mutate.net:asm:15;"
+	.popsection
+.Lmutate_net_8_15:
+	hint #38
+	ldp x16, x17, [sp], #144
+tbnz x0, #3
+	b .Lmutate_net_end_8
+.Lmutate_net_original_8:
+	hint #38
+	ldp x16, x17, [sp], #144
+tbz x0, #3
+.Lmutate_net_end_8:
+	.text
+	.balign 4
+.Lmutate_net_enter:
+	sub sp, sp, #688
+	stp x0, x1, [sp, #0]
+	stp x2, x3, [sp, #16]
+	stp x4, x5, [sp, #32]
+	stp x6, x7, [sp, #48]
+	stp x8, x9, [sp, #64]
+	stp x10, x11, [sp, #80]
+	stp x12, x13, [sp, #96]
+	stp x14, x15, [sp, #112]
+	stp x18, x19, [sp, #128]
+	stp x29, x30, [sp, #144]
+	stp q0, q1, [sp, #176]
+	stp q2, q3, [sp, #208]
+	stp q4, q5, [sp, #240]
+	stp q6, q7, [sp, #272]
+	stp q8, q9, [sp, #304]
+	stp q10, q11, [sp, #336]
+	stp q12, q13, [sp, #368]
+	stp q14, q15, [sp, #400]
+	stp q16, q17, [sp, #432]
+	stp q18, q19, [sp, #464]
+	stp q20, q21, [sp, #496]
+	stp q22, q23, [sp, #528]
+	stp q24, q25, [sp, #560]
+	stp q26, q27, [sp, #592]
+	stp q28, q29, [sp, #624]
+	stp q30, q31, [sp, #656]
+	mrs x0, nzcv
+	str x0, [sp, #160]
+	mov x0, x16
+	bl mutate_net_asm_pick
+	mov x16, x0
+	ldr x0, [sp, #160]
+	msr nzcv, x0
+	ldp x0, x1, [sp, #0]
+	ldp x2, x3, [sp, #16]
+	ldp x4, x5, [sp, #32]
+	ldp x6, x7, [sp, #48]
+	ldp x8, x9, [sp, #64]
+	ldp x10, x11, [sp, #80]
+	ldp x12, x13, [sp, #96]
+	ldp x14, x15, [sp, #112]
+	ldp x18, x19, [sp, #128]
+	ldp x29, x30, [sp, #144]
+	ldp q0, q1, [sp, #176]
+	ldp q2, q3, [sp, #208]
+	ldp q4, q5, [sp, #240]
+	ldp q6, q7, [sp, #272]
+	ldp q8, q9, [sp, #304]
+	ldp q10, q11, [sp, #336]
+	ldp q12, q13, [sp, #368]
+	ldp q14, q15, [sp, #400]
+	ldp q16, q17, [sp, #432]
+	ldp q18, q19, [sp, #464]
+	ldp q20, q21, [sp, #496]
+	ldp q22, q23, [sp, #528]
+	ldp q24, q25, [sp, #560]
+	ldp q26, q27, [sp, #592]
+	ldp q28, q29, [sp, #624]
+	ldp q30, q31, [sp, #656]
+	add sp, sp, #688
+	br x16
+
+=== places
+7: code 537..551 [sub x0, x0, #1] site 11..669 member 10..2834 []
+8: code 1198..1256 [	tbz x0, #3, .Lmutate_net_over_1\n	b f\n.Lmutate_net_over_1:] site 672..1419 member 10..2834 []
+9: code 1948..2008 [	tbnz x0, #3, .Lmutate_net_over_3\n	b 1f\n.Lmutate_net_over_3:] site 1422..2171 member 10..2834 []
+10: code 2704..2714 [cbnz x0, f] site 2174..2827 member 10..2834 []
+11: code 3365..3368 [nop] site 2835..3484 member 2834..3495 []
+12: code 4026..4036 [mov x0, #2] site 3496..4150 member 3495..5573 []
+13: code 4715..4721 [b.ge g] site 4153..4915 member 3495..5573 []
+14: code 4799..4805 [b.le g] site 4153..4915 member 3495..5573 []
+15: code 5448..5459 [tbnz x0, #3] site 4918..5573 member 3495..5573 []

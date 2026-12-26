@@ -1,11 +1,15 @@
 using System.Text.Json;
 using MutateNet.Core;
+using MutateNet.Cpp;
 using MutateNet.Go;
+using MutateNet.Java;
 using MutateNet.JavaScript;
+using MutateNet.Php;
 using MutateNet.Python;
 using MutateNet.Rust;
 using MutateNet.Compiled;
 using MutateNet.Testing;
+using MutateNet.Tree;
 using static MutateNet.Cli.Tests.Fakes;
 
 namespace MutateNet.Cli.Tests;
@@ -35,6 +39,7 @@ public sealed class LanguageRunTests : IDisposable
         var output = new Dictionary<string, object>
         {
             ["errors"] = Array.Empty<string>(),
+            ["warnings"] = Array.Empty<string>(),
             ["mutants"] = Enumerable.Range(1, 2).Select(id => new
             {
                 id,
@@ -46,6 +51,7 @@ public sealed class LanguageRunTests : IDisposable
                 originalText = "a + b",
                 replacementText = "a - b",
                 status = "Pending",
+                @static = false,
             }),
             ["placed"] = new Dictionary<string, int[][]>(),
         };
@@ -90,7 +96,7 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Empty(options.TestFiles);
         Assert.Empty(options.NodeArguments);
         // A warm Node.js process takes a core of its own, so there is never more than one per core.
-        Assert.Equal((CliApp.DefaultConcurrency(csharp: false, 8), Math.Min(CliApp.AutoMaxConcurrency(csharp: false, 8), Environment.ProcessorCount)), (options.Concurrency, options.MaxConcurrency));
+        Assert.Equal((CliApp.DefaultConcurrency(csharp: false, 8), 8), (options.Concurrency, options.MaxConcurrency));
         Assert.Null(options.RunnerProblem!("mocha"));
 
         _cli.Write("components/core", "Add {0}.");
@@ -174,6 +180,19 @@ public sealed class LanguageRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Run_settings_are_for_dotnet_only()
+    {
+        JavaScript();
+        _cli.Write("a.runsettings", "<RunSettings />");
+
+        (int exit, string output, _) = await _cli.RunAsync("--runsettings", "a.runsettings");
+
+        Assert.Multiple(
+            () => exit.ShouldBe(0),
+            () => output.ShouldContain("note: --runsettings applies to C# and F# projects only.\n", Case.Sensitive));
+    }
+
+    [Fact]
     public async Task The_choices_come_from_the_config_too()
     {
         JavaScript();
@@ -230,6 +249,148 @@ public sealed class LanguageRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Php_runs_the_tests_of_the_copy()
+    {
+        _cli.Write("shop/composer.json", """{ "name": "my/shop", "config": { "vendor-dir": "lib" } }""");
+        _cli.Write("shop/a.php", "<?php 1 + 2;");
+        _cli.Write("shop/lib/autoload.php");
+        _cli.Write("shop/lib/phpunit/phpunit/x");
+        _core.Answer(new FakeAnswer { Output = Engine("a.php") });
+        _tool.Answer(new FakeAnswer { Output = "[]" });
+        var runners = new List<PhpTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Php = () => new PhpEngine(new TreeEngine(_core.FilePath), _tool.FilePath), PhpRunner = Capture(runners) };
+
+        (int exit, string output, string error) = await _cli.RunAsync("--project", "shop", "--output", "out", "--reporter", "json", "--test-filter", "Name=A");
+
+        PhpTestRunnerOptions options = runners.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, "")),
+            () => output.ShouldStartWith("mutate.net V: loading composer.json", Case.Sensitive),
+            () => options.Engine.PhpPath.ShouldBe(_tool.FilePath),
+            () => (options.SandboxDirectory, options.RuntimeDirectory, options.AutoloadFile).ShouldBe((_cli.PathOf("out", "php", "src"), _cli.PathOf("out", "php", "runtime"), "lib/autoload.php")),
+            () => options.TestFilter.ShouldNotBeNull());
+    }
+
+    [Fact]
+    public async Task Cpp_runs_the_tests_of_CTest_with_the_given_variables()
+    {
+        _cli.Write("shop/CMakeLists.txt", "project(shop)\n");
+        _cli.Write("shop/a.cpp", "int f() { return 1 + 2; }\n");
+        Directory.CreateDirectory(_cli.PathOf("out", "cpp", "build", "CMakeFiles"));
+        _core.Answer(new FakeAnswer { Output = Engine("a.cpp") });
+        _tool.Answer(
+            new FakeAnswer { WhenArgument = "-S", FilePath = _cli.PathOf("out", "cpp", "build", "CMakeCache.txt"), FileText = "CMAKE_PROJECT_NAME:STATIC=shop\n" },
+            new FakeAnswer { WhenArgument = "--show-only=json-v1", Output = """{"tests":[{"name":"t","command":["/b/t"]}]}""" },
+            new FakeAnswer { WhenArgument = "--build" });
+        var engine = new CppEngine(new TreeEngine(_core.FilePath), _tool.FilePath);
+        // CTest is next to CMake.
+        File.Copy(_tool.FilePath, engine.CTestPath);
+        var runners = new List<CppTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Cpp = () => engine, CppRunner = Capture(runners) };
+
+        (int exit, string output, string error) = await _cli.RunAsync("--project", "shop", "--output", "out", "--reporter", "json", "--test-filter", "Name=A", "--property", "SHOP=1", "--concurrency", "3");
+
+        CppTestRunnerOptions options = runners.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, "")),
+            () => output.ShouldStartWith("mutate.net V: loading CMakeLists.txt", Case.Sensitive),
+            () => _tool.Calls[0].Arguments.ShouldContain("-DSHOP=1"),
+            () => options.Setup.Tests.ShouldHaveSingleItem().Name.ShouldBe("t"),
+            () => (options.CoverageDirectory, options.Concurrency).ShouldBe((_cli.PathOf("out", "cpp", "coverage"), 3)),
+            () => options.TestFilter.ShouldNotBeNull());
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("generated", 3)]
+    public async Task Java_runs_its_tests_and_says_what_is_in_the_bytecode(string? bytecode, int inClasses)
+    {
+        _cli.Write("shop/pom.xml", "<project><artifactId>shop</artifactId></project>");
+        _cli.Write("shop/src/main/java/A.java", "class A {}\n");
+        Directory.CreateDirectory(_cli.PathOf("shop", "target", "classes"));
+        _cli.Write("shop/src/main/kotlin/B.kt", "val x = a + b\nval y = a + b\n");
+        _cli.Write("shop/src/main/kotlin/C.kt", "val x = a + b\n");
+        string work = _cli.PathOf("out", "java");
+        string bytecodeRequest = Path.Combine(work, "harness", "bytecode.txt");
+        using var maven = new FakeCommand(
+            new FakeAnswer { WhenArgument = "test-compile", FilePath = Path.Combine(work, "classpath.txt"), FileText = $"junit-jupiter-engine-5.11.4.jar{Path.PathSeparator}junit-platform-launcher-1.11.4.jar\n" },
+            new FakeAnswer { FilePath = Path.Combine(work, "bytecode", "classpath.txt"), FileText = "asm.jar\n" });
+        _cli.Write(OperatingSystem.IsWindows() ? "shop/mvnw.cmd" : "shop/mvnw", OperatingSystem.IsWindows() ? $"@\"{maven.FilePath}\" %*\r\n" : $"exec '{maven.FilePath}' \"$@\"\n");
+        _core.Answer(new FakeAnswer { Output = Engine("src/main/java/A.java") });
+        _tool.Answer(
+            new FakeAnswer
+            {
+                WhenArgument = bytecodeRequest,
+                FilePath = Path.Combine(work, "harness", "bytecode-mutants.txt"),
+                FileText = string.Concat(new (string File, int Start)[] { ("B.kt", 8), ("B.kt", 22), ("C.kt", 8) }.Select((m, i) => $"{i + 3}\tbytecode.arith.add-to-sub\tsrc/main/kotlin/{m.File}\t{m.Start}\t5\t0\ta + b\ta - b\tm()\n")),
+            },
+            new FakeAnswer { WhenArgument = "-Duser.language=en", Output = "@@mutate ready 21.0\n", Replies = [new FakeReply { Output = "@@mutate ok\n" }] });
+        // The coverage's tools come from the project's repositories; there are none here.
+        string tools = "";
+        if (bytecode is null)
+        {
+            _cli.LanguageCoverage = async (request, token) =>
+            {
+                CodeCoverage coverage = await LanguageCodeCoverage.MeasureAsync(request, token);
+                tools = string.Join('\n', maven.Calls[^1].Arguments);
+                return coverage;
+            };
+        }
+
+        var runners = new List<JavaTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Java = () => new JavaEngine(new TreeEngine(_core.FilePath), _tool.FilePath), JavaRunner = Capture(runners) };
+
+        (int exit, string output, string error) = await _cli.RunAsync(["--project", "shop", "--output", "out", "--reporter", "json", "--test-filter", "Name=A", .. bytecode is null ? [] : (string[])["--bytecode", bytecode]]);
+
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, "")),
+            () => output.ShouldStartWith("mutate.net V: loading pom.xml", Case.Sensitive),
+            () => (runners.ShouldHaveSingleItem().WorkDirectory, runners[0].Engine.JavaPath, runners[0].Setup.Directory).ShouldBe((Path.Combine(work, "run"), _tool.FilePath, _cli.PathOf("shop"))),
+            () => runners[0].TestFilter.ShouldNotBeNull(),
+            () => tools.Contains(Path.Combine(work, "coverage-tools"), StringComparison.Ordinal).ShouldBe(bytecode is null, tools),
+            () => output.Contains($"Bytecode mutation ({bytecode}): {inClasses} mutants in 2 files\n", StringComparison.Ordinal).ShouldBe(bytecode is not null),
+            () => output.Contains("Bytecode mutation", StringComparison.Ordinal).ShouldBe(bytecode is not null));
+    }
+
+    [Fact]
+    public async Task Bytecode_is_only_Javas()
+    {
+        JavaScript();
+
+        (_, string output, _) = await _cli.RunAsync("--reporter", "json", "--bytecode", "all");
+
+        output.ShouldNotContain("Bytecode");
+    }
+
+    [Fact]
+    public async Task Tests_of_other_languages_have_the_usual_time()
+    {
+        JavaScript();
+
+        await _cli.RunAsync("--reporter", "json");
+
+        TimeSpan limit = CliApp.ParseRunOptions(CommandLine.Parse([]), new MutateConfig(), _cli.Root, out _)!.ForRun(false, null, null, null, new RunCompletion(), browserTests: true).TimeoutBase;
+        _cli.Runner.Runs.ShouldAllBe(r => r.Timeout < limit);
+        // Nothing of it is a .NET assembly.
+        _cli.Precompiled.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Modules_may_belong_to_a_test_project()
+    {
+        _cli.Write("tests/Shop.Tests/Shop.Tests.csproj", """<Project><ItemGroup><PackageReference Include="xunit.v3" /></ItemGroup></Project>""");
+        _cli.Write("shop.wasm");
+        _core.Answer(new FakeAnswer { Output = Engine("shop.c", ("modules", new[] { "/out/0.wasm" }), ("warnings", Array.Empty<string>())) });
+        _cli.Host = _cli.Host with { Compiled = kind => new CompiledEngine(kind, _core.FilePath) };
+
+        (int exit, string output, string error) = await _cli.RunAsync("--project", "tests/Shop.Tests", "--wasm", "shop.wasm", "--reporter", "json");
+
+        Assert.Multiple(
+            () => (exit, error).ShouldBe((0, "")),
+            () => output.ShouldNotContain("is a test project"));
+    }
+
+    [Fact]
     public async Task Modules_run_with_the_folder_of_the_project_as_their_sources()
     {
         _cli.Write("shop/Cargo.toml", "[package]\n");
@@ -247,7 +408,33 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Equal([unit, other], options.Modules);
         Assert.Equal(["/out/0.wasm", "/out/1.wasm"], options.MutatedModules);
         // One test per core: they never wait.
-        Assert.Equal((_cli.PathOf("shop"), Math.Max(8, Math.Min(16, Environment.ProcessorCount))), (options.ProjectDirectory, options.Concurrency));
+        Assert.Equal((_cli.PathOf("shop"), 8), (options.ProjectDirectory, options.Concurrency));
+    }
+
+    [Theory]
+    [InlineData(null, 20)]
+    [InlineData("3", 3)]
+    public async Task Compiled_code_uses_every_core_unless_told_how_many(string? concurrency, int expected)
+    {
+        string module = _cli.Write("app.wasm");
+        _core.Answer(new FakeAnswer { Output = Engine("src/lib.rs", ("modules", new[] { "/out/0.wasm" }), ("warnings", Array.Empty<string>())) });
+        var runners = new List<CompiledTestRunnerOptions>();
+        _cli.Host = _cli.Host with { Processors = 20, Compiled = kind => new CompiledEngine(kind, _core.FilePath), CompiledRunner = Capture(runners) };
+
+        await _cli.RunAsync(["--wasm", module, "--reporter", "json", .. concurrency is null ? [] : (string[])["--concurrency", concurrency]]);
+
+        runners.ShouldHaveSingleItem().Concurrency.ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task A_solution_on_the_command_line_wins_over_the_modules_of_the_config()
+    {
+        _cli.Write("mutate.json", """{ "wasm": ["app.wasm"] }""");
+        _cli.Write("app.wasm");
+
+        Assert.Equal((2, "", "Solution not found: ~/App.slnx\n"), await _cli.RunAsync("--solution", "App.slnx"));
+        // Only compiled code is limited to one project.
+        (await _cli.RunAsync("--solution", "App.slnx", "--project", "a", "--project", "b")).Error.ShouldNotContain("Compiled code");
     }
 
     [Fact]
@@ -322,6 +509,10 @@ public sealed class LanguageRunTests : IDisposable
         Assert.Equal(["--build", "make -B tests", "--program", "build/tests"], _core.Calls[0].Arguments[5..9]);
         CompiledTestRunnerOptions options = Assert.Single(runners);
         Assert.Equal((CompiledKind.Llvm, "/built/tests", "/out/0.json"), (options.Engine.Kind, Assert.Single(options.Modules), Assert.Single(options.MutatedModules)));
+        using (JsonDocument report = JsonDocument.Parse(_cli.Read(".mutate/mutate-report.json")))
+        {
+            Assert.Equal(_cli.PathOf("build"), report.RootElement.GetProperty("projects")[0].GetProperty("path").GetString());
+        }
 
         Assert.Equal((2, "", "Give --native or --llvm, not both.\n"), await _cli.RunAsync("--llvm", "make", "--native", _cli.Write("shop")));
     }
@@ -330,7 +521,7 @@ public sealed class LanguageRunTests : IDisposable
     public async Task Modules_that_are_missing_or_come_with_a_solution_are_usage_errors()
     {
         string module = _cli.Write("a.wasm");
-        Assert.Equal((2, "", "WebAssembly module not found: ~/b/*.wasm\n"), await _cli.RunAsync("--wasm", module, "--wasm", "b/*.wasm"));
+        Assert.Equal((2, "", "WebAssembly module not found: ~/b/*.wasm\n"), await _cli.RunAsync("--wasm", module, "--wasm", "b/*.wasm", "--wasm", "c.wasm"));
         Assert.Equal((2, "", "Give --wasm or --solution, not both.\n"), await _cli.RunAsync("--wasm", module, "--solution", "App.slnx"));
         Assert.Equal((2, "", "Give --wasm or --native, not both.\n"), await _cli.RunAsync("--wasm", module, "--native", module));
         Assert.Equal((2, "", "Program not found: ~/shop\n"), await _cli.RunAsync("--native", "shop"));

@@ -98,11 +98,12 @@ public sealed class JavaScriptTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
-        TestServerProcess process = await RentAsync(cancellationToken).ConfigureAwait(false);
+        await OffContext.Leave();
+        TestServerProcess process = await RentAsync(cancellationToken);
         bool keep = false;
         try
         {
-            JsonElement root = await process.SendAsync(w => w.WriteString("cmd", "coverage"), _options.StartTimeout, cancellationToken).ConfigureAwait(false);
+            JsonElement root = await process.SendAsync(w => w.WriteString("cmd", "coverage"), _options.StartTimeout, cancellationToken);
             string?[] errors = root.TryGetProperty("errors", out JsonElement e) ? [.. e.EnumerateArray().Select(x => x.GetString())] : [];
             if (errors.Length > 0)
             {
@@ -147,7 +148,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
         }
         finally
         {
-            await ReturnAsync(process, keep).ConfigureAwait(false);
+            await ReturnAsync(process, keep);
         }
     }
 
@@ -169,10 +170,11 @@ public sealed class JavaScriptTestRunner : ITestRunner
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
         TestServerProcess process;
         try
         {
-            process = await RentAsync(cancellationToken).ConfigureAwait(false);
+            process = await RentAsync(cancellationToken);
         }
         catch (TestServerFailedException)
         {
@@ -214,7 +216,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
                     w.WriteEndArray();
                 },
                 timeout,
-                cancellationToken).ConfigureAwait(false);
+                cancellationToken);
             TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
             if (root.TryGetProperty("hitLimit", out JsonElement limited) && limited.ValueKind == JsonValueKind.True)
             {
@@ -249,7 +251,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
         }
         finally
         {
-            await ReturnAsync(process, keep).ConfigureAwait(false);
+            await ReturnAsync(process, keep);
         }
     }
 
@@ -283,7 +285,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
     /// <summary>A free process, or a new one while there are fewer than the options allow; waits for a turn otherwise.</summary>
     private async Task<TestServerProcess> RentAsync(CancellationToken cancellationToken)
     {
-        await _free.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await _free.WaitAsync(cancellationToken);
         if (_idle.TryTake(out TestServerProcess? idle))
         {
             return idle;
@@ -291,7 +293,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
 
         try
         {
-            return await StartAsync(cancellationToken).ConfigureAwait(false);
+            return await StartAsync(cancellationToken);
         }
         catch
         {
@@ -307,7 +309,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
             _options.ProjectDirectory,
             [.. NodeEngine.FilterArguments(_options.ProjectDirectory, _options.Filter), .. _options.RunnerArguments()],
             _options.StartTimeout,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         string? problem = _options.RunnerProblem?.Invoke(process.Runner);
         if (problem is null && _options.ExpectedMutants is { } expected && process.Mutants != expected)
         {
@@ -316,7 +318,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
 
         if (problem is not null)
         {
-            await process.DisposeAsync().ConfigureAwait(false);
+            await process.DisposeAsync();
             throw new TestServerFailedException(problem);
         }
 
@@ -335,7 +337,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
         _free.Release();
         if (!keep)
         {
-            await process.DisposeAsync().ConfigureAwait(false);
+            await process.DisposeAsync();
         }
     }
 }

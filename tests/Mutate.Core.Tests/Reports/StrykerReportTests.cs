@@ -114,4 +114,27 @@ public sealed class StrykerReportTests
         Assert.Throws<ArgumentNullException>("thresholds", () => StrykerReport.Create(report, null!, (_, _) => null));
         Assert.Throws<ArgumentNullException>("readSource", () => StrykerReport.Create(report, MutationThresholds.Default, null!));
     }
+
+    [Theory]
+    [InlineData("csharp", ".cs")]
+    [InlineData("cshtml", ".razor", ".cshtml")]
+    [InlineData("typescript", ".ts", ".tsx", ".mts", ".cts")]
+    [InlineData("javascript", ".js", ".jsx", ".mjs", ".cjs")]
+    [InlineData("rust", ".rs")]
+    [InlineData("go", ".go")]
+    [InlineData("python", ".py")]
+    [InlineData("java", ".java")]
+    [InlineData("c", ".c")]
+    [InlineData("cpp", ".cc", ".cpp", ".cxx", ".c++", ".hh", ".hpp", ".hxx", ".h++")]
+    [InlineData("asm", ".s", ".asm", ".nasm")]
+    [InlineData("php", ".PHP")]
+    [InlineData("elm", ".elm", ".h", "")]
+    public void The_language_of_a_file_follows_its_extension(string language, params string[] extensions)
+    {
+        StrykerReport report = Create(("repo/one.proj", [.. extensions.Select(e => "a" + e)]));
+
+        Assert.Multiple(
+            () => Assert.All(report.Files.Values, f => f.Language.ShouldBe(language)),
+            () => report.Files.Count.ShouldBe(extensions.Length));
+    }
 }

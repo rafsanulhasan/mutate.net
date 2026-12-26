@@ -7,7 +7,7 @@
     </a>
 }
 @code {
-    [Parameter, EditorRequired] public IReadOnlyList<LiveRunView> Runs { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<LiveRunView> Runs { get; set; } = null!;
     [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
 
     /// <summary>The runs with one of them replaced, unless the news is older, or put in front.</summary>

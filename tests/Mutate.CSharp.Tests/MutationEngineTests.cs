@@ -148,6 +148,15 @@ public sealed class MutationEngineTests
     }
 
     [Fact]
+    public void A_mutant_that_is_off_does_not_stop_the_next_one_of_its_mutator()
+    {
+        CSharpMutationResult result = TestCompiler.Mutate("public static class C { public static int M(bool a) => a ? 1 : 2; }",
+            new MutationFilter { ExcludeMutators = ["conditional.to-true"] });
+
+        MutantList.Of(result, "conditional.").ShouldBe(["conditional.to-false: a => false", "conditional.negate: a => !(a)"]);
+    }
+
+    [Fact]
     public void The_symbols_and_the_assembly_are_both_written()
     {
         CSharpMutationResult result = MutationEngine.Mutate(
@@ -523,5 +532,100 @@ public sealed class MutationEngineTests
             new CSharpMutationOptions { Filter = Only("arith.plus-to-minus") });
 
         Assert.Equal(once, Assert.Single(result.Mutants).RunsOncePerProcess);
+    }
+
+    /// <summary>A static field's reads are recorded in B.cs and Main.cs; a member of Main.cs that reads it has a mutant that does not compile.</summary>
+    private static CSharpMutationResult MutateReads(int firstMutantId = 5)
+    {
+        CSharpCompilation compilation = TestCompiler.Compile(
+        [
+            ("""
+            public static partial class C
+            {
+                private static readonly int s_kept = 3 + 4 * 5;
+                private static readonly int s_read = 1 + 2 * 3;
+                private static readonly int s_next = 5 + 6 * 7;
+            }
+            """, "A.cs"),
+            ("public static partial class C { public static int Read() => s_read; public static int Kept() => s_kept; public static int Next() => s_next; }", "B.cs"),
+            ("""
+            public static partial class C
+            {
+                public static bool Broken(int a) { if (s_read > 9) { return true; } return a is < 1 or > 9; }
+                public static int Warned() { int unused; return s_kept; }
+            }
+            """, "Main.cs"),
+            ("public static class Untouched { public static int Add(int a, int b) => a + b; }", "Untouched.cs"),
+        ]);
+        return MutationEngine.Mutate(compilation, new CSharpMutationOptions { FirstMutantId = firstMutantId }, cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    private static Mutant[] OfLine(CSharpMutationResult result, int line) => [.. result.Mutants.Where(m => m.FilePath == "A.cs" && m.Location.StartLine == line)];
+
+    [Fact]
+    public void The_reads_in_a_member_with_an_error_are_no_longer_recorded()
+    {
+        CSharpMutationResult result = MutateReads();
+        SyntaxTree untouched = result.Compilation.SyntaxTrees.Single(t => t.FilePath == "Untouched.cs");
+        Assert.All(OfLine(result, 4), m => m.CoveredByReads.ShouldBeTrue());
+        using var pe = new MemoryStream();
+
+        MutationEngine.Emit(result, pe, null, TestContext.Current.CancellationToken).Success.ShouldBeTrue();
+
+        string placed = string.Join('\n', result.Compilation.SyntaxTrees.Where(t => t.FilePath is "A.cs" or "B.cs" or "Main.cs"));
+        (int First, int Last) Range(int line) => (OfLine(result, line).Min(m => m.Id), OfLine(result, line).Max(m => m.Id));
+        string Recorded(string field, int line) => $"Read({field},{Range(line).First},{Range(line).Last})";
+        Assert.Multiple(
+            () => OfLine(result, 4).Length.ShouldBeGreaterThan(1),
+            () => OfLine(result, 4).ShouldAllBe(m => !m.CoveredByReads),
+            () => OfLine(result, 3).ShouldAllBe(m => m.CoveredByReads),
+            () => OfLine(result, 5).ShouldAllBe(m => m.CoveredByReads),
+            () => placed.ShouldNotContain(Recorded("s_read", 4)),
+            () => placed.ShouldContain(Recorded("s_kept", 3)),
+            () => placed.ShouldContain(Recorded("s_next", 5)),
+            () => OfLine(result, 4).ShouldAllBe(m => placed.Contains($"MutantControl.Is({m.Id})")),
+            () => OfLine(result, 3).ShouldAllBe(m => placed.Contains($"MutantControl.IsUnrecorded({m.Id})")),
+            () => result.Mutants.Where(m => m.Status == MutantStatus.CompileError).Select(m => m.MutatorId).ShouldBe(["pattern.or-to-and"]),
+            () => result.RollbackRounds.ShouldBe(1),
+            () => result.Compilation.SyntaxTrees.Single(t => t.FilePath == "Untouched.cs").ShouldBeSameAs(untouched));
+    }
+
+    [Fact]
+    public void The_runtime_is_parsed_as_the_first_file_is()
+    {
+        CSharpCompilation compilation = TestCompiler.Compile("class Empty;").RemoveAllSyntaxTrees().AddSyntaxTrees(
+            CSharpSyntaxTree.ParseText("public static class A { public static int Add(int a, int b) => a + b; }", new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: ["FIRST"]), "A.cs", cancellationToken: TestContext.Current.CancellationToken),
+            CSharpSyntaxTree.ParseText("public class B;", new CSharpParseOptions(LanguageVersion.Preview, preprocessorSymbols: ["LAST"]), "B.cs", cancellationToken: TestContext.Current.CancellationToken));
+
+        CSharpMutationResult result = MutationEngine.Mutate(compilation, new CSharpMutationOptions(), cancellationToken: TestContext.Current.CancellationToken);
+
+        result.Compilation.SyntaxTrees[^1].Options.PreprocessorSymbolNames.ShouldBe(["FIRST"]);
+    }
+
+    private static readonly SyntaxTree s_branches = CSharpSyntaxTree.ParseText("class C { int M(int a) { return N(a + 1); } int F = 1; }");
+
+    /// <summary>The tree of <see cref="s_branches"/> with <c>a + 1</c> placed as the branch of mutant 7, at a site that holds 7 and 8, and an error there.</summary>
+    private static (Diagnostic Error, SyntaxNode Root) Failing(string id, string at)
+    {
+        SyntaxNode root = s_branches.GetRoot();
+        SyntaxNode sum = root.DescendantNodes().Single(n => n.ToString() == "a + 1" && n is Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax);
+        root = root.ReplaceNode(sum, sum.WithAdditionalAnnotations(
+            new SyntaxAnnotation(Placement.MutantPlacer.BranchAnnotationKind, "7"), new SyntaxAnnotation(Placement.MutantPlacer.SiteAnnotationKind, "7,8")));
+        SyntaxTree tree = s_branches.WithRootAndOptions(root, s_branches.Options);
+        return (Diagnostic.Create(new DiagnosticDescriptor(id, "", "", "", DiagnosticSeverity.Error, true), Location.Create(tree, new(tree.ToString().IndexOf(at, StringComparison.Ordinal), at.Length))), tree.GetRoot());
+    }
+
+    [Theory]
+    [InlineData("CS0029", "a + 1", new[] { 7 }, new int[0])] // in the branch of a mutant
+    [InlineData("CS0165", "a + 1", new[] { 8 }, new[] { 8 })] // the flow: those that fail on their own
+    [InlineData("CS0165", "a + 1", new[] { 7, 8 }, new int[0])] // none does, so any of the member's may be it
+    [InlineData("CS0029", "return", new[] { 7 }, new[] { 7 })] // in the member's own code
+    [InlineData("CS0029", "F = 1", new int[0], new int[0])] // in a member without mutants
+    [InlineData("CS0029", "class", new int[0], new[] { 7 })] // outside any member
+    public void An_error_is_blamed_on_the_mutants_that_can_have_caused_it(string id, string at, int[] blamed, int[] failing)
+    {
+        (Diagnostic error, SyntaxNode root) = Failing(id, at);
+
+        MutationEngine.Attribute(error, root, ids => [.. ids.Intersect(failing)]).ShouldBe(blamed);
     }
 }

@@ -8,12 +8,19 @@
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3.mtp-v2" />
+    <Using Include="Shouldly" />
     <Using Include="Xunit" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\ShouldSucceed.cs" Link="ShouldSucceed.cs" />
+    <Compile Include="..\CallersContext.cs" Link="CallersContext.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
     <Compile Include="..\HandEdits.cs" Link="HandEdits.cs" />
     <ProjectReference Include="..\..\src\Mutate.JavaScript\Mutate.JavaScript.csproj" />
+    <ProjectReference Include="..\..\src\Mutate.Testing\Mutate.Testing.csproj" />
   </ItemGroup>
 </Project>

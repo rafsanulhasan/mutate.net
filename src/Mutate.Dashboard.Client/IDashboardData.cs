@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 namespace MutateNet.Dashboard;
 
@@ -60,7 +61,7 @@ internal sealed class HttpDashboardData(HttpClient http) : IDashboardData
     public async Task<LiveRunDetails?> LiveRunAsync(string id)
     {
         using HttpResponseMessage response = await http.GetAsync(new Uri("api/live/" + Uri.EscapeDataString(id), UriKind.Relative)).ConfigureAwait(false);
-        return response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync(PagesJsonContext.Default.LiveRunDetails).ConfigureAwait(false) : null;
+        return response.IsSuccessStatusCode ? Read(response, PagesJsonContext.Default.LiveRunDetails) : null;
     }
 
     public Task<ActionResult> AddAsync(string key, NewProject project) =>
@@ -85,13 +86,16 @@ internal sealed class HttpDashboardData(HttpClient http) : IDashboardData
             using var request = new HttpRequestMessage(method, new Uri(address, UriKind.Relative)) { Content = content };
             request.Headers.TryAddWithoutValidation("X-Api-Key", key);
             using HttpResponseMessage response = await http.SendAsync(request).ConfigureAwait(false);
-            return (await response.Content.ReadFromJsonAsync(PagesJsonContext.Default.ActionResult).ConfigureAwait(false))!;
+            return Read(response, PagesJsonContext.Default.ActionResult)!;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException)
         {
             return new ActionResult(0, null, "The dashboard did not answer: " + ex.Message);
         }
     }
+
+    // The client has read all of the answer by then.
+    private static T? Read<T>(HttpResponseMessage response, JsonTypeInfo<T> type) => JsonSerializer.Deserialize(response.Content.ReadAsStream(), type);
 
     private static string Address(string page, params (string Name, string? Value)[] query) =>
         $"{Root}/{page}?" + string.Join('&', query.Where(q => q.Value is not null).Select(q => $"{q.Name}={Uri.EscapeDataString(q.Value!)}"));

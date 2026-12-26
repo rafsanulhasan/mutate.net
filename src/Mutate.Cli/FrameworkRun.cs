@@ -41,7 +41,7 @@ internal static class FrameworkRun
             return ([.. testProjects.Select(t => new TestBuild(t))], null);
         }
 
-        TestProjectFrameworks[] frameworks = await Task.WhenAll(testProjects.Select(t => host.TestFrameworks(t, properties, cancellationToken))).ConfigureAwait(false);
+        TestProjectFrameworks[] frameworks = await Task.WhenAll(testProjects.Select(t => host.TestFrameworks(t, properties, cancellationToken)));
         bool all = asked.Contains(All, StringComparer.OrdinalIgnoreCase);
         foreach (string name in asked.Where(a => !string.Equals(a, All, StringComparison.OrdinalIgnoreCase)))
         {
@@ -111,15 +111,8 @@ internal static class FrameworkRun
     internal static string AssemblyName(string projectPath)
     {
         string name = Path.GetFileNameWithoutExtension(projectPath);
-        try
-        {
-            string? written = XDocument.Load(projectPath).Descendants().LastOrDefault(e => e.Name.LocalName == "AssemblyName")?.Value.Trim();
-            return string.IsNullOrEmpty(written) ? name : written.Replace("$(MSBuildProjectName)", name, StringComparison.OrdinalIgnoreCase);
-        }
-        catch (Exception ex) when (ex is System.Xml.XmlException or IOException or UnauthorizedAccessException)
-        {
-            return name;
-        }
+        string? written = ReadableFile.Xml(projectPath)?.Descendants().LastOrDefault(e => e.Name.LocalName == "AssemblyName")?.Value.Trim();
+        return string.IsNullOrEmpty(written) ? name : written.Replace("$(MSBuildProjectName)", name, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Notes the framework on each mutant and says which of several was mutated.</summary>

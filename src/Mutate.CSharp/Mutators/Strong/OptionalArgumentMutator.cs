@@ -24,14 +24,9 @@ internal sealed class OptionalArgumentMutator : IMutator
 
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
-        ArgumentListSyntax? list = node switch
-        {
-            InvocationExpressionSyntax invocation => invocation.ArgumentList,
-            ObjectCreationExpressionSyntax creation => creation.ArgumentList,
-            _ => null,
-        };
+        ArgumentListSyntax? list = node is InvocationExpressionSyntax call ? call.ArgumentList : ((ObjectCreationExpressionSyntax)node).ArgumentList;
 
-        if (list is not { Arguments.Count: > 0 } || model.GetSymbolInfo(node, cancellationToken).Symbol is not IMethodSymbol method)
+        if (list is null || model.GetSymbolInfo(node, cancellationToken).Symbol is not IMethodSymbol method)
         {
             return;
         }

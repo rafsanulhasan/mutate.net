@@ -32,7 +32,7 @@ public sealed class LanguageModuleTests : IDisposable
     }
 
     private Task<MutationBuildResult> BuildAsync(string mutators = "arith.*", MutationFilter? filter = null, int firstId = 1) =>
-        new FSharpLanguageModule { DotnetCommand = _project.Dotnet.FilePath }.BuildAsync(
+        new CallersContext().CheckAsync(() => new FSharpLanguageModule { DotnetCommand = _project.Dotnet.FilePath }.BuildAsync(
             new MutationBuildRequest(
                 _project.FilePath,
                 Output,
@@ -40,7 +40,7 @@ public sealed class LanguageModuleTests : IDisposable
             {
                 FirstMutantId = firstId,
             },
-            TestContext.Current.CancellationToken);
+            TestContext.Current.CancellationToken));
 
     private static FakeAnswer Errors(params string[] lines) => new() { Times = 1, Output = string.Join('\n', lines), ExitCode = 1 };
 
@@ -105,6 +105,76 @@ public sealed class LanguageModuleTests : IDisposable
             .BuildAsync(new MutationBuildRequest(_project.FilePath, Output, MutationFilter.All), TestContext.Current.CancellationToken);
 
         Assert.Equal("-p:Configuration=Release", Assert.Single(_project.Dotnet.Calls).Arguments[^1]);
+    }
+
+    /// <summary>The first call of MSBuild asks for the frameworks, the second for the compiler's command line.</summary>
+    private void Frameworks(string list)
+    {
+        Project(("A.fs", Add));
+        _project.Write("Calc.fsproj", "<Project><PropertyGroup><TargetFrameworks>any</TargetFrameworks></PropertyGroup></Project>");
+        _project.Dotnet.Answer(
+            new FakeAnswer { WhenArgument = "-getProperty:AssemblyName", Output = $$$"""{"Properties": {"TargetFrameworks": "{{{list}}}", "TargetFramework": "net11.0", "AssemblyName": "Calc"}}""" },
+            new FakeAnswer { Output = _project.Json([.. FSharpCode.Options, "A.fs"]) });
+    }
+
+    private Task<MutationBuildResult> BuildForAsync(FrameworkSelection frameworks, Dictionary<string, string>? properties = null) =>
+        new CallersContext().CheckAsync(() => new FSharpLanguageModule { DotnetCommand = _project.Dotnet.FilePath, MSBuildProperties = properties }.BuildAsync(
+            new MutationBuildRequest(_project.FilePath, Output, MutationFilter.All) { Frameworks = frameworks }, TestContext.Current.CancellationToken));
+
+    [Theory]
+    [InlineData(null, "net10.0", "net8.0")]
+    [InlineData("net8.0", "net8.0", "net10.0")]
+    public async Task One_of_several_frameworks_is_mutated(string? preferred, string framework, string other)
+    {
+        Frameworks("net8.0;net10.0");
+
+        MutationBuildResult result = await BuildForAsync(FrameworkSelection.Default with { Preferred = preferred }, new() { ["Configuration"] = "Release" });
+
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.TargetFramework.ShouldBe(framework),
+            () => result.OtherTargetFrameworks.ShouldBe([other]),
+            () => _project.Dotnet.Calls.Count.ShouldBe(2),
+            () => _project.Dotnet.Calls[0].Arguments[^1].ShouldBe("-p:Configuration=Release"),
+            () => _project.Dotnet.Calls[1].Arguments[^2..].ShouldBe(["-p:Configuration=Release", "-p:TargetFramework=" + framework]));
+    }
+
+    [Fact]
+    public async Task A_list_of_one_framework_leaves_the_choice_to_MSBuild()
+    {
+        Frameworks("net10.0");
+
+        MutationBuildResult result = await BuildForAsync(FrameworkSelection.Default);
+
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.TargetFramework.ShouldBeNull(),
+            () => result.OtherTargetFrameworks.ShouldBeEmpty(),
+            () => _project.Dotnet.Calls[^1].Arguments.ShouldNotContain(a => a.StartsWith("-p:TargetFramework=", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task A_framework_given_as_a_property_is_not_chosen_again()
+    {
+        Frameworks("net8.0;net10.0");
+
+        MutationBuildResult result = await BuildForAsync(FrameworkSelection.Default, new() { ["Configuration"] = "Release", ["targetframework"] = "net8.0" });
+
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.TargetFramework.ShouldBeNull(),
+            () => _project.Dotnet.Calls.ShouldHaveSingleItem().Arguments[^1].ShouldBe("-p:targetframework=net8.0"));
+    }
+
+    [Fact]
+    public async Task A_cancelled_build_stops()
+    {
+        Project(("A.fs", Add));
+        using var stop = new CancellationTokenSource();
+        await stop.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => new FSharpLanguageModule { DotnetCommand = _project.Dotnet.FilePath }.BuildAsync(
+            new MutationBuildRequest(_project.FilePath, Output, MutationFilter.All), stop.Token));
     }
 
     [Fact]
@@ -365,6 +435,23 @@ public sealed class LanguageModuleTests : IDisposable
         Mutant mutant = Assert.Single(FSharpLanguageModule.CreateMutants("M.fs", source, FSharpCode.Find(source), 1));
 
         Assert.Equal(new SourceLocation(3, 5, 4, 8, 25, 9), mutant.Location);
+    }
+
+    [Fact]
+    public void A_mutant_that_leaves_tasks_running_or_keeps_a_value_from_being_filled_needs_a_host_of_its_own()
+    {
+        const string source = """
+            module M
+            open System.Threading.Tasks
+            let mutable table : string = null
+            let all (a: Task) (b: Task) = Task.WhenAll(a, b)
+            let fill (a: int) = if isNull table || a > 3 then table <- "x"
+            let plain (a: int) = a > 4
+            """;
+
+        List<Mutant> mutants = FSharpLanguageModule.CreateMutants("M.fs", source, FSharpCode.Find(source, id => id is "async.whenall-to-whenany" or "rel.gt-to-ge", typed: true), 1);
+
+        mutants.Select(m => (m.OriginalText, m.NeedsFreshHost)).ShouldBe([("Task.WhenAll(a, b)", true), ("a > 3", true), ("a > 4", false)]);
     }
 
     [Fact]

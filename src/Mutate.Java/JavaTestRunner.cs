@@ -37,7 +37,7 @@ public sealed class JavaTestRunner : ITestRunner
     private readonly string _testList;
     private readonly ConcurrentBag<TestWorker> _idle = [];
     private readonly Dictionary<string, int> _numbers = new(StringComparer.Ordinal);
-    private string[] _tests = [];
+    private string[] _tests = Array.Empty<string>();
 
     /// <summary>Creates a runner.</summary>
     public JavaTestRunner(JavaTestRunnerOptions options)
@@ -82,6 +82,7 @@ public sealed class JavaTestRunner : ITestRunner
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         Directory.CreateDirectory(_options.WorkDirectory);
         File.Delete(Path.Combine(_options.WorkDirectory, "classpath.args"));
         string result = Path.Combine(_options.WorkDirectory, "coverage.txt");
@@ -93,7 +94,7 @@ public sealed class JavaTestRunner : ITestRunner
             setup.Directory,
             null,
             _options.StartTimeout,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         if (!File.Exists(result))
         {
             throw new TreeRunFailedException(run.TimedOut
@@ -101,7 +102,7 @@ public sealed class JavaTestRunner : ITestRunner
                 : $"The JUnit Platform could not run the tests (exit code {run.ExitCode}): {TreeBuild.Tail(run.Output + run.Error)}");
         }
 
-        ILookup<string, string[]> lines = (await File.ReadAllLinesAsync(result, cancellationToken).ConfigureAwait(false))
+        ILookup<string, string[]> lines = (await File.ReadAllLinesAsync(result, cancellationToken))
             .Select(l => l.Split('\t'))
             .ToLookup(l => l[0], l => l[1..], StringComparer.Ordinal);
         if (lines["broken"].Any())
@@ -125,7 +126,7 @@ public sealed class JavaTestRunner : ITestRunner
                 bool.Parse(test[3]),
                 TimeSpan.FromSeconds(double.Parse(test[5], CultureInfo.InvariantCulture)),
                 [.. hits.Keys],
-                source is null ? null : ResultCache.HashText(await File.ReadAllTextAsync(source, cancellationToken).ConfigureAwait(false)),
+                source is null ? null : ResultCache.HashText(await File.ReadAllTextAsync(source, cancellationToken)),
                 source,
                 [.. hits.Values])
             {
@@ -144,11 +145,11 @@ public sealed class JavaTestRunner : ITestRunner
             _numbers[_tests[i]] = i;
         }
 
-        await File.WriteAllLinesAsync(_testList, _tests, cancellationToken).ConfigureAwait(false);
-        Dictionary<int, int> statics = Hits(lines["static"].First()[0]);
+        await File.WriteAllLinesAsync(_testList, _tests, cancellationToken);
+        Dictionary<int, int> statics = Hits(string.Concat(lines["static"].Select(l => l[0])));
         return new CoverageResult(tests, [.. statics.Keys], [.. statics.Values])
         {
-            ProcessStateMutantIds = [.. lines["state"].First()[0].Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(i => int.Parse(i, CultureInfo.InvariantCulture))],
+            ProcessStateMutantIds = [.. string.Concat(lines["state"].Select(l => l[0])).Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(i => int.Parse(i, CultureInfo.InvariantCulture))],
         };
     }
 
@@ -181,12 +182,13 @@ public sealed class JavaTestRunner : ITestRunner
     public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
         if (testIds.Count == 0)
         {
             return new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero);
         }
 
-        TestWorker worker = !freshHost && _idle.TryTake(out TestWorker? idle) ? idle : await StartWorkerAsync(cancellationToken).ConfigureAwait(false);
+        TestWorker worker = !freshHost && _idle.TryTake(out TestWorker? idle) ? idle : await StartWorkerAsync(cancellationToken);
         string request = string.Create(CultureInfo.InvariantCulture, $"{mutantId} {hitLimit} {string.Join(',', testIds.Select(t => _numbers[t]))}");
         long start = Stopwatch.GetTimestamp();
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -195,7 +197,7 @@ public sealed class JavaTestRunner : ITestRunner
         bool timedOut = false;
         try
         {
-            answer = await worker.SendAsync(request, limit.Token).ConfigureAwait(false) ? await worker.ReadAsync(limit.Token).ConfigureAwait(false) : null;
+            answer = await worker.SendAsync(request, limit.Token) ? await worker.ReadAsync(limit.Token) : null;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -205,7 +207,7 @@ public sealed class JavaTestRunner : ITestRunner
         {
             if (answer is null || freshHost)
             {
-                await worker.StopAsync().ConfigureAwait(false);
+                await worker.StopAsync();
             }
             else
             {
@@ -237,7 +239,7 @@ public sealed class JavaTestRunner : ITestRunner
         string? ready = null;
         try
         {
-            ready = await worker.ReadAsync(limit.Token).ConfigureAwait(false);
+            ready = await worker.ReadAsync(limit.Token);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -246,7 +248,7 @@ public sealed class JavaTestRunner : ITestRunner
 
         if (ready is null)
         {
-            await worker.StopAsync().ConfigureAwait(false);
+            await worker.StopAsync();
             throw new TreeRunFailedException($"A JVM for the tests did not start: {TreeBuild.Tail(worker.Log)}");
         }
 

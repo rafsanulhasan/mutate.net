@@ -75,16 +75,16 @@ internal static class DashboardReporter
         }
 
         project = Blank(project) ?? ProjectFromEnvironment(environment);
-        if (project is null && await git(["config", "--get", "remote.origin.url"], cancellationToken).ConfigureAwait(false) is { Length: > 0 } remote)
+        if (project is null && await git(["config", "--get", "remote.origin.url"], cancellationToken) is { Length: > 0 } remote)
         {
             project = NormalizeRemote(remote);
         }
 
         version = Blank(version) ?? VersionFromEnvironment(environment);
-        if (version is null && await git(["rev-parse", "--abbrev-ref", "HEAD"], cancellationToken).ConfigureAwait(false) is { Length: > 0 } branch)
+        if (version is null && await git(["rev-parse", "--abbrev-ref", "HEAD"], cancellationToken) is { Length: > 0 } branch)
         {
             // A detached HEAD (a tag or commit checkout) has no branch name: use the commit.
-            version = branch == "HEAD" ? await git(["rev-parse", "HEAD"], cancellationToken).ConfigureAwait(false) : branch;
+            version = branch == "HEAD" ? await git(["rev-parse", "HEAD"], cancellationToken) : branch;
         }
 
         if (project is null)
@@ -188,8 +188,8 @@ internal static class DashboardReporter
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json") { CharSet = "utf-8" };
         using var request = new HttpRequestMessage(HttpMethod.Put, target.ReportUri) { Content = content };
         request.Headers.Add("X-Api-Key", apiKey);
-        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
-        string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
             string reason = ErrorMessage(body) ?? body[..Math.Min(body.Length, 300)];
@@ -204,7 +204,7 @@ internal static class DashboardReporter
     {
         try
         {
-            return Blank(await GitChanges.GitAsync(directory, arguments, cancellationToken).ConfigureAwait(false));
+            return Blank(await GitChanges.GitAsync(directory, arguments, cancellationToken));
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {

@@ -17,6 +17,8 @@ public sealed record AssemblyInstrumentation(string Root, string OutputDirectory
 public static partial class AssemblyInstrumenter
 {
     private static readonly string[] s_extensions = [".s", ".sx", ".asm", ".nasm"];
+    private static readonly Dictionary<string, string> s_descriptions = AssemblyMutators.All.ToDictionary(m => m.Id, m => m.Description);
+    private const string Everything = "*";
     private static readonly string[] s_included = [".inc", ".mac"];
     private static readonly HashSet<string> s_skippedFolders = [".git", ".mutate", ".gradle", ".idea", ".vs", ".vscode", "node_modules"];
 
@@ -25,7 +27,7 @@ public static partial class AssemblyInstrumenter
     [
         .. ((string[])
         [
-            "**/test/**", "**/tests/**", "**/testing/**", "**/*_test.*", "**/*_tests.*", "**/*_unittest.*", "**/test_*.*", "**/*Test.*", "**/*Tests.*", "**/third_party/**", "**/thirdparty/**",
+            "**/test/**", "**/tests/**", "**/testing/**", "**/test_*.*", "**/*Test.*", "**/*Tests.*", "**/third_party/**", "**/thirdparty/**",
             "**/3rdparty/**", "**/external/**", "**/extern/**", "**/vendor/**", "**/_deps/**", "**/build/**", "**/cmake-build-*/**", "**/CMakeFiles/**", "**/examples/**", "**/benchmark/**", "**/benchmarks/**",
         ]).Select(p => new Glob(p)),
     ];
@@ -61,7 +63,7 @@ public static partial class AssemblyInstrumenter
             string text;
             try
             {
-                text = new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(File.ReadAllBytes(Path.Combine(what.Root, file)));
+                text = new UTF8Encoding(default, throwOnInvalidBytes: true).GetString(File.ReadAllBytes(Path.Combine(what.Root, file)));
             }
             catch (DecoderFallbackException)
             {
@@ -127,7 +129,7 @@ public static partial class AssemblyInstrumenter
         }
 
         var assembled = new HashSet<int>();
-        foreach (string file in Directory.EnumerateFiles(build, "*", SearchOption.AllDirectories).Where(f => Path.GetExtension(f) is ".o" or ".obj"))
+        foreach (string file in Directory.EnumerateFiles(build, Everything, SearchOption.AllDirectories).Where(f => Path.GetExtension(f) is ".o" or ".obj"))
         {
             foreach (Match mark in MarkPattern().Matches(Encoding.Latin1.GetString(File.ReadAllBytes(file))))
             {
@@ -190,18 +192,11 @@ public static partial class AssemblyInstrumenter
 
         // A mutant keeps its key while its function stays the same, and what the file defines outside of functions.
         string shared = ResultCache.HashText(string.Join('\n', code.Where(s => s.Mnemonic.Length == 0 || !s.Open).Select(s => s.Text)));
-        var functions = new List<(int First, string Name)> { (0, "") };
-        for (int i = 0; i < code.Count; i++)
-        {
-            if (code[i].Labels.FirstOrDefault(l => AssemblyPlacer.IsFunction(l, target)) is { } name)
-            {
-                functions.Add((i, name));
-            }
-        }
+        int[] functions = [0, .. Enumerable.Range(0, code.Count).Where(i => code[i].Labels.Any(l => AssemblyPlacer.IsFunction(l, target)))];
 
         string[] bodies =
         [
-            .. functions.Select((f, i) => string.Join('\n', code.Skip(f.First).Take((i + 1 < functions.Count ? functions[i + 1].First : code.Count) - f.First)
+            .. functions.Zip([.. functions.Skip(1), code.Count], (from, to) => string.Join('\n', code.Take(from..to)
                 .Select(s => string.Join(':', [.. s.Labels, s.Text])))),
         ];
         var result = new Mutant[mutations.Length];
@@ -209,16 +204,16 @@ public static partial class AssemblyInstrumenter
         {
             (int at, Change change) = mutations[i];
             Statement s = code[at];
-            int function = functions.FindLastIndex(f => f.First <= at);
+            int function = Array.FindLastIndex(functions, f => f <= at);
             (int line, int column) = Position(s.Start);
             (int endLine, int endColumn) = Position(s.End);
             result[i] = new Mutant
             {
                 Id = firstId + i,
-                Key = MutantKeyBuilder.Create().Append(file).Append(functions[function].Name).Append(bodies[function]).Append(shared)
-                    .Append(change.MutatorId).Append(change.Text).Append(at - functions[function].First).Build(),
+                Key = MutantKeyBuilder.Create().Append(file).Append(bodies[function]).Append(shared)
+                    .Append(change.MutatorId).Append(change.Text).Append(at - functions[function]).Build(),
                 MutatorId = change.MutatorId,
-                Description = AssemblyMutators.All.First(m => m.Id == change.MutatorId).Description,
+                Description = s_descriptions[change.MutatorId],
                 FilePath = file,
                 Location = new SourceLocation(line, column, endLine, endColumn, s.Start, s.End - s.Start),
                 OriginalText = s.Text,

@@ -27,7 +27,7 @@ public sealed class ListeningTests : IAsyncLifetime
         var warnings = new List<string>();
         var reporter = new LiveReporter(
             new LiveRunStart("1", "app", "main", "core", "1", DateTimeOffset.UtcNow),
-            new SignalRLiveConnection(_dashboard.Address, TestDashboard.GlobalKey, Enum.Parse<LiveTransport>(transport)), warnings.Add, TimeSpan.FromMilliseconds(10));
+            new SignalRLiveConnection(_dashboard.Address, TestDashboard.GlobalKey, Enum.Parse<LiveTransport>(transport)), warnings.Add, LiveTimes.Default with { Interval = TimeSpan.FromMilliseconds(10) });
 
         reporter.Phase("testing");
         reporter.Mutants(mutants);
@@ -51,7 +51,7 @@ public sealed class ListeningTests : IAsyncLifetime
     public async Task A_refused_run_says_why_once(string key, string reason)
     {
         var warnings = new List<string>();
-        await using var reporter = new LiveReporter(new LiveRunStart("1", "app", "main", null, "1", DateTimeOffset.UtcNow), new SignalRLiveConnection(_dashboard.Address, key, LiveTransport.Auto), warnings.Add, TimeSpan.Zero);
+        await using var reporter = new LiveReporter(new LiveRunStart("1", "app", "main", null, "1", DateTimeOffset.UtcNow), new SignalRLiveConnection(_dashboard.Address, key, LiveTransport.Auto), warnings.Add, LiveTimes.Default with { Interval = TimeSpan.Zero });
         reporter.Phase("testing");
         await reporter.EndAsync(0);
 

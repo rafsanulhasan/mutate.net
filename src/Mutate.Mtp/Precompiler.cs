@@ -49,14 +49,12 @@ public sealed class Precompiler
 
     /// <summary>Creates a precompiler with its cache in the current user's local data folder.</summary>
     public Precompiler()
-        : this(
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), "mutate.net", "precompiled"),
-            "dotnet",
-            Environment.GetEnvironmentVariable("NUGET_PACKAGES") is { Length: > 0 } packages
-                ? packages
-                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify), ".nuget", "packages"),
-            DefaultCacheLimit,
-            TimeProvider.System)
+        : this(Defaults(Environment.GetEnvironmentVariable, f => Environment.GetFolderPath(f, Environment.SpecialFolderOption.DoNotVerify)))
+    {
+    }
+
+    private Precompiler((string Cache, string Dotnet, string Packages) places)
+        : this(places.Cache, places.Dotnet, places.Packages, DefaultCacheLimit, TimeProvider.System)
     {
     }
 
@@ -67,8 +65,15 @@ public sealed class Precompiler
         _packages = packages;
         _cacheLimit = cacheLimit;
         _time = time;
-        _runtimes = new Lazy<IReadOnlyList<Runtime>>(() => Runtimes(Run(_dotnet, ["--list-runtimes"], RestoreTimeout) is (0, var output) ? output : ""));
+        _runtimes = new Lazy<IReadOnlyList<Runtime>>(() => Runtimes(Run(_dotnet, ["--list-runtimes"], RestoreTimeout).Output));
     }
+
+    /// <summary>The cache, the dotnet to ask and the folder of NuGet's packages when nobody says otherwise.</summary>
+    internal static (string Cache, string Dotnet, string Packages) Defaults(Func<string, string?> variable, Func<Environment.SpecialFolder, string> folder) =>
+    (
+        Path.Combine(folder(Environment.SpecialFolder.LocalApplicationData), "mutate.net", "precompiled"),
+        "dotnet",
+        variable("NUGET_PACKAGES") is { Length: > 0 } packages ? packages : Path.Combine(folder(Environment.SpecialFolder.UserProfile), ".nuget", "packages"));
 
     /// <summary>
     /// Compiles the assemblies next to <paramref name="testApplication"/>, a test application in a sandbox. Returns how many
@@ -116,7 +121,7 @@ public sealed class Precompiler
             int count = 0;
             // The compiler has threads of its own, but loads its references on one.
             Parallel.ForEach(
-                Directory.EnumerateFiles(directory, "*.dll").Where(wanted).ToList(),
+                Directory.EnumerateFiles(directory).Where(f => Path.GetExtension(f) == ".dll" && wanted(f)).ToList(),
                 new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
                 file =>
                 {
@@ -129,7 +134,12 @@ public sealed class Precompiler
             Prune();
             return count;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException || ex is AggregateException all && all.InnerExceptions.All(e => e is IOException or UnauthorizedAccessException))
+        catch (AggregateException all)
+        {
+            all.Handle(e => e is IOException or UnauthorizedAccessException);
+            return 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return 0;
         }
@@ -157,7 +167,16 @@ public sealed class Precompiler
                 return false;
             }
 
-            File.Move(temporary, cached, overwrite: true);
+            try
+            {
+                File.Move(temporary, cached);
+            }
+            catch (IOException) when (File.Exists(cached))
+            {
+                // Another run was faster, and Windows does not replace a file that it still reads.
+                File.Delete(temporary);
+            }
+
             return true;
         })).Value;
         return there ? cached : null;
@@ -247,15 +266,15 @@ public sealed class Precompiler
     /// <summary>Deletes the assemblies that were used longest ago, until the rest fit in the limit, and what a stopped run left half done.</summary>
     private void Prune()
     {
-        // The pattern also matches names that end in .dll.
         DateTime old = _time.GetUtcNow().UtcDateTime - TimeSpan.FromHours(1);
-        foreach (FileInfo unfinished in new DirectoryInfo(_cache).EnumerateFiles("*.dll.*").Where(f => f.Extension != ".dll" && f.LastWriteTimeUtc < old).ToList())
+        FileInfo[] files = new DirectoryInfo(_cache).GetFiles();
+        foreach (FileInfo unfinished in files.Where(f => Path.GetFileNameWithoutExtension(f.Name).EndsWith(".dll", StringComparison.Ordinal) && f.LastWriteTimeUtc < old))
         {
             unfinished.Delete();
         }
 
         long total = 0;
-        foreach (FileInfo file in new DirectoryInfo(_cache).EnumerateFiles("*.dll").OrderByDescending(f => f.LastWriteTimeUtc).ToList())
+        foreach (FileInfo file in files.Where(f => f.Extension == ".dll").OrderByDescending(f => f.LastWriteTimeUtc))
         {
             total += file.Length;
             if (total > _cacheLimit)
@@ -280,9 +299,9 @@ public sealed class Precompiler
             JsonElement options = document.RootElement.GetProperty("runtimeOptions");
             JsonElement[] frameworks = options.TryGetProperty("framework", out JsonElement one)
                 ? [one]
-                : options.TryGetProperty("frameworks", out JsonElement several) ? [.. several.EnumerateArray()] : [];
+                : [.. options.GetProperty("frameworks").EnumerateArray()];
             // Another framework alone (ASP.NET Core) has the version of the .NET it is part of.
-            return frameworks.OrderByDescending(f => f.GetProperty("name").GetString() == CoreFramework).Select(f => f.GetProperty("version").GetString()).FirstOrDefault();
+            return frameworks.MaxBy(f => f.GetProperty("name").GetString() == CoreFramework).GetProperty("version").GetString();
         }
         catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
         {
@@ -314,7 +333,7 @@ public sealed class Precompiler
     private static int? Major(string version) =>
         int.TryParse(version.AsSpan(0, Math.Max(0, version.IndexOf('.', StringComparison.Ordinal))), NumberStyles.None, CultureInfo.InvariantCulture, out int major) ? major : null;
 
-    private static (int ExitCode, string Output) Run(string program, string[] args, TimeSpan timeout)
+    internal static (int ExitCode, string Output) Run(string program, string[] args, TimeSpan timeout)
     {
         var info = new ProcessStartInfo(program, args) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
         TestProjects.SetEnvironment(info.Environment);

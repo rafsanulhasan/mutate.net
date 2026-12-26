@@ -1,5 +1,8 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Http.Connections;
@@ -41,6 +44,17 @@ public sealed class ReadAccessTests
         SendAsync(dashboard, HttpMethod.Post, "/sign-in", content: new FormUrlEncodedContent([new("key", key), new("return", returnTo)]), site: site);
 
     private static string Cookie(HttpResponseMessage response) => Assert.Single(response.Headers.GetValues("Set-Cookie"));
+
+    [Theory]
+    [InlineData(ReadAccess.ReadPolicy)]
+    [InlineData(ReadAccess.HubPolicy)]
+    public async Task What_is_neither_a_request_nor_a_call_of_a_hub_may_not_read(string policy)
+    {
+        await using TestDashboard dashboard = await StartAsync();
+        IAuthorizationService authorization = dashboard.App.Services.GetRequiredService<IAuthorizationService>();
+
+        (await authorization.AuthorizeAsync(new ClaimsPrincipal(), "something else", policy)).Succeeded.ShouldBeFalse();
+    }
 
     [Theory]
     [InlineData("/")]
@@ -268,7 +282,7 @@ public sealed class ReadAccessTests
         Assert.DoesNotContain("Sign out", (await dashboard.GetAsync("/")).Text, StringComparison.Ordinal);
     }
 
-    private static HubConnection Hub(TestDashboard dashboard, string? key) =>
+    private static HubConnection Hub(TestDashboard dashboard, string? key, string? cookie = null) =>
         new HubConnectionBuilder().WithUrl("http://localhost/" + LiveRun.HubPath, options =>
         {
             options.Transports = HttpTransportType.LongPolling;
@@ -276,6 +290,11 @@ public sealed class ReadAccessTests
             if (key is not null)
             {
                 options.Headers[DashboardApp.ApiKeyHeader] = key;
+            }
+
+            if (cookie is not null)
+            {
+                options.Headers["Cookie"] = cookie;
             }
         }).Build();
 
@@ -298,6 +317,27 @@ public sealed class ReadAccessTests
         await reader.InvokeAsync(LiveFeed.Watch, "1", Token);
         Assert.Contains("upload key", (await Assert.ThrowsAsync<HubException>(() =>
             reader.InvokeAsync(LiveRun.Start, new LiveRunStart("2", "app", "main", null, "1.0.0", DateTimeOffset.UtcNow), Token))).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_page_stops_watching_when_its_sign_in_expires()
+    {
+        await using TestDashboard dashboard = await TestDashboard.StartAsync(
+            true,
+            builder => builder.Services.PostConfigureAll<CookieAuthenticationOptions>(o => (o.ExpireTimeSpan, o.SlidingExpiration) = (TimeSpan.FromSeconds(3), false)),
+            ("Dashboard:ReadKeys", ReadKey));
+        string cookie = Cookie(await SignInAsync(dashboard, ReadKey)).Split(';')[0];
+        await using HubConnection page = Hub(dashboard, null, cookie);
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        page.Closed += _ =>
+        {
+            closed.SetResult();
+            return Task.CompletedTask;
+        };
+        await page.StartAsync(Token);
+        await page.InvokeAsync(LiveFeed.Watch, null, Token);
+
+        await Should.NotThrowAsync(() => closed.Task.WaitAsync(TimeSpan.FromSeconds(15), Token));
     }
 
     private sealed class Answers(HttpResponseMessage answer) : HttpMessageHandler
@@ -340,6 +380,24 @@ public sealed class ReadAccessTests
         Assert.Equal("app", (await news.Task.WaitAsync(TimeSpan.FromSeconds(20), Token)).View.Run.Project);
     }
 
+    [Fact]
+    public async Task A_page_that_is_open_while_the_dashboard_restarts_gets_the_news_again()
+    {
+        await using var dashboard = new ListeningDashboard();
+        await dashboard.StartAsync();
+        var feed = new HubLiveFeed(new Browser(dashboard.Address + "/", "live"));
+        var back = new TaskCompletionSource();
+        var news = new TaskCompletionSource<LiveRunNews>();
+        await using IAsyncDisposable watch = await feed.WatchAsync(null, n => { news.TrySetResult(n); return Task.CompletedTask; }, () => { back.TrySetResult(); return Task.CompletedTask; });
+
+        await dashboard.RestartAsync();
+
+        // The page tries again after 0, 2, 4, 6, 8 and 10 seconds, and a busy machine needs seconds for each try.
+        await back.Task.WaitAsync(TimeSpan.FromMinutes(2), Token);
+        dashboard.Services.GetRequiredService<LiveRuns>().Start(new LiveRunStart("1", "app", "main", null, "1.0.0", DateTimeOffset.UtcNow), "a");
+        (await news.Task.WaitAsync(TimeSpan.FromMinutes(1), Token)).View.Run.Project.ShouldBe("app");
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, "ApiKey", true)]
     [InlineData(HttpStatusCode.Unauthorized, "Basic", false)]
@@ -347,7 +405,8 @@ public sealed class ReadAccessTests
     [InlineData(HttpStatusCode.OK, null, false)]
     public async Task A_page_in_the_browser_goes_to_the_sign_in_page_when_asked_to(HttpStatusCode status, string? challenge, bool leaves)
     {
-        var answer = new HttpResponseMessage(status);
+        var content = new StringContent("");
+        var answer = new HttpResponseMessage(status) { Content = content };
         if (challenge is not null)
         {
             answer.Headers.WwwAuthenticate.Add(new(challenge));
@@ -361,15 +420,16 @@ public sealed class ReadAccessTests
 
         if (leaves)
         {
-            Assert.Equal(("sign-in?return=%2Fbase%2Fprojects%2Fa%252Fb%3Fversion%3Dmain", true), await browser.Went.Task);
-            Assert.False(response.IsCompleted);
+            (await browser.Went.Task).ShouldBe(("sign-in?return=%2Fbase%2Fprojects%2Fa%252Fb%3Fversion%3Dmain", true));
+            response.IsCompleted.ShouldBeFalse();
+            await Should.ThrowAsync<ObjectDisposedException>(() => content.ReadAsStringAsync(Token)); // the answer is let go of
             await leaving.CancelAsync();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => response);
+            await Should.ThrowAsync<OperationCanceledException>(() => response);
         }
         else
         {
-            Assert.Same(answer, await response);
-            Assert.False(browser.Went.Task.IsCompleted);
+            (await response).ShouldBeSameAs(answer);
+            browser.Went.Task.IsCompleted.ShouldBeFalse();
         }
     }
 }

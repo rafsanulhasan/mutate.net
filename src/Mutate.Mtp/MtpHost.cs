@@ -187,19 +187,20 @@ public sealed class MtpHost : TestHost
     {
         ArgumentException.ThrowIfNullOrEmpty(testApplication);
         ArgumentNullException.ThrowIfNull(page);
+        await OffContext.Leave();
         MtpHost? host = null;
         try
         {
-            MtpServerClient client = await MtpServerClient.LaunchAsync(testApplication, ServerOptions(page.Path, settings), cancellationToken).ConfigureAwait(false);
+            MtpServerClient client = await MtpServerClient.LaunchAsync(testApplication, ServerOptions(page.Path, settings), cancellationToken);
             host = new MtpHost(client, page, testApplication);
-            await client.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            await client.InitializeAsync(cancellationToken);
             return host;
         }
         catch (Exception ex)
         {
             if (host is not null)
             {
-                await host.DisposeAsync().ConfigureAwait(false);
+                await host.DisposeAsync();
             }
 
             page.Dispose();
@@ -250,8 +251,9 @@ public sealed class MtpHost : TestHost
     /// <inheritdoc />
     public override async Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken)
     {
+        await OffContext.Leave();
         var tests = new ConcurrentDictionary<string, DiscoveredTest>(StringComparer.Ordinal);
-        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await Gate.WaitAsync(cancellationToken);
         void Collect(object? sender, MtpTestNodeUpdateEventArgs e)
         {
             foreach (MtpTestNodeUpdate change in e.Changes)
@@ -263,11 +265,11 @@ public sealed class MtpHost : TestHost
             }
         }
 
-        SelectClasses("");
+        SelectClasses([]);
         _client.TestNodesUpdated += Collect;
         try
         {
-            await Wrap(() => _client.DiscoverTestsAsync(cancellationToken)).ConfigureAwait(false);
+            await Wrap(() => _client.DiscoverTestsAsync(cancellationToken));
         }
         finally
         {
@@ -281,7 +283,7 @@ public sealed class MtpHost : TestHost
     /// <inheritdoc />
     private protected override Task SendRunAsync(HostRun run, IReadOnlyCollection<string> testIds, bool stopAtFirstFailure, CancellationToken cancellationToken)
     {
-        SelectClasses(Classes?.ClassesOf(testIds) ?? "");
+        SelectClasses(testIds);
         // The client's own RunTestsAsync keeps the run id to itself, and the id is what tells this run's results
         // from an earlier run's.
         var request = new RunRequestArgs(run.Id, [.. testIds.Select(id => new TestNode { Uid = id, DisplayName = id })], GraphFilter: null);
@@ -292,9 +294,9 @@ public sealed class MtpHost : TestHost
     }
 
     /// <summary>Says in which classes xUnit looks for the tests of the next request; every class when empty. The host is idle, so nobody reads it now.</summary>
-    private void SelectClasses(string classes)
+    private void SelectClasses(IReadOnlyCollection<string> testIds)
     {
-        if (Classes is not null && _selectedClasses != classes)
+        if (Classes?.ClassesOf(testIds) is { } classes && _selectedClasses != classes)
         {
             File.WriteAllText(XunitClassSelection.FileFor(Page.Path), classes);
             _selectedClasses = classes;
@@ -309,9 +311,9 @@ public sealed class MtpHost : TestHost
     {
         try
         {
-            await Connection(_client).SendNotificationAsync(JsonRpcMethods.CancelRequest, new CancelRequestArgs(_requestId), cancellationToken).ConfigureAwait(false);
+            await Connection(_client).SendNotificationAsync(JsonRpcMethods.CancelRequest, new CancelRequestArgs(_requestId), cancellationToken);
             _quickAck.Arm();
-            await run.WaitAsync(StopGrace, cancellationToken).ConfigureAwait(false);
+            await run.WaitAsync(StopGrace, cancellationToken);
         }
         catch (HostFailedException ex) when (ex.InnerException is MtpServerErrorException)
         {
@@ -321,7 +323,6 @@ public sealed class MtpHost : TestHost
         {
             // Still busy, or gone. The failure seen before stands; the host does not.
             IsReusable = false;
-            Observe(run);
         }
     }
 
@@ -334,26 +335,12 @@ public sealed class MtpHost : TestHost
     private static extern ref int LastRequestId(MtpJsonRpcConnection connection);
 
     /// <inheritdoc />
-    public override async Task KillAsync()
-    {
-        KillProcess(_client.ProcessId);
-        await DisposeAsync().ConfigureAwait(false);
-    }
+    public override Task KillAsync() => DisposeAsync().AsTask();
 
     /// <inheritdoc />
     public override async ValueTask DisposeAsync()
     {
-        try
-        {
-            using var exit = new CancellationTokenSource(TimeSpan.FromSeconds(2));
-            await _client.ExitAsync(exit.Token).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is not OutOfMemoryException)
-        {
-            // The process may already be gone; the shutdown kills it if not.
-        }
-
-        await _client.ShutdownAsync().ConfigureAwait(false);
+        await _client.ShutdownAsync().ConfigureAwait(false); // kills the process and all it started
         // Gate is not disposed: a run that killed the host still releases it on the way out.
         Page.Dispose();
     }

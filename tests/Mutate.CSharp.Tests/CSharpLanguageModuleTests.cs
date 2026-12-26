@@ -5,6 +5,7 @@ using Microsoft.CodeAnalysis.Text;
 using MutateNet.Core;
 using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Loading;
+using MutateNet.Testing;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -59,7 +60,7 @@ public sealed class CSharpLanguageModuleTests : IDisposable
             metadataReferences: compilation.References));
         await InputsCache.WriteAsync(
             Project,
-            await InputsCache.CaptureAsync(solution.GetProject(id)!, InputsCache.Fingerprint(Project, properties), InputsCache.SourceSetHash(Project), token),
+            await InputsCache.CaptureAsync(solution.GetProject(id)!, InputsCache.Fingerprint(Project, properties), InputsCache.SourceSetHash(Project), [], null, token),
             token);
         if (sourceNow is not null)
         {
@@ -76,25 +77,26 @@ public sealed class CSharpLanguageModuleTests : IDisposable
         await CreateProjectAsync("public static class A { public static int Add(int a, int b) => a + b; public static int Same(int a) => a * 1; }", properties: properties);
         var module = new CSharpLanguageModule { MSBuildProperties = properties };
 
-        MutationBuildResult result = await module.BuildAsync(
-            new MutationBuildRequest(Project, Output, MutationFilter.All) { FirstMutantId = 7 }, TestContext.Current.CancellationToken);
+        MutationBuildResult result = await new CallersContext().CheckAsync(() => module.BuildAsync(
+            new MutationBuildRequest(Project, Output, MutationFilter.All) { FirstMutantId = 7 }, TestContext.Current.CancellationToken));
 
-        Assert.Empty(result.Errors);
-        Assert.Empty(result.Warnings);
-        Assert.True(result.LoadedFromCache);
-        Assert.Equal(("App", Project, "csharp", Path.Combine(Output, "App.Built.dll")), (result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath));
-        Assert.Equal(["7 A.cs arith.plus-to-minus"], result.Mutants.Select(m => $"{m.Id} {m.FilePath} {m.MutatorId}"));
-        Assert.Equal("a * 1", Assert.Single(result.EquivalentMutants).OriginalText);
-        Assert.Null(result.Variants);
-        Assert.Empty(result.SourceTexts);
-        Assert.Equal(["load (cache)", "bind-refs", "generate", "static-reads", "place", "emit"], result.Timings.Phases.Select(p => p.Key));
-        Assert.True(result.Timings.Samples[0].Use!.Value.AllocatedBytes > 0);
-        Assert.True(new FileInfo(Path.Combine(Output, "App.Built.pdb")).Length > 0);
+        Assert.Multiple(
+            () => result.Errors.ShouldBeEmpty(),
+            () => result.Warnings.ShouldBeEmpty(),
+            () => result.LoadedFromCache.ShouldBeTrue(),
+            () => (result.ProjectName, result.ProjectPath, result.Language, result.ArtifactPath).ShouldBe(("App", Project, "csharp", Path.Combine(Output, "App.Built.dll"))),
+            () => result.Mutants.Select(m => $"{m.Id} {m.FilePath} {m.MutatorId}").ShouldBe(["7 A.cs arith.plus-to-minus"]),
+            () => result.EquivalentMutants.ShouldHaveSingleItem().OriginalText.ShouldBe("a * 1"),
+            () => result.Variants.ShouldBeNull(),
+            () => result.SourceTexts.ShouldBeEmpty(),
+            () => result.Timings.Phases.Select(p => p.Key).ShouldBe(["load (cache)", "bind-refs", "generate", "static-reads", "place", "emit"]),
+            () => (result.Timings.Samples[0].Use!.Value.AllocatedBytes > 0).ShouldBeTrue(),
+            () => (new FileInfo(Path.Combine(Output, "App.Built.pdb")).Length > 0).ShouldBeTrue());
         Assembly mutated = Assembly.Load(await File.ReadAllBytesAsync(result.ArtifactPath!, TestContext.Current.CancellationToken));
-        Assert.Equal(["hello", "secret"], mutated.GetManifestResourceNames());
+        mutated.GetManifestResourceNames().ShouldBe(["hello", "secret"]);
         using var bytes = new MemoryStream();
         await mutated.GetManifestResourceStream("hello")!.CopyToAsync(bytes, TestContext.Current.CancellationToken);
-        Assert.Equal([1, 2, 3], bytes.ToArray());
+        bytes.ToArray().ShouldBe([1, 2, 3]);
     }
 
     [Fact]

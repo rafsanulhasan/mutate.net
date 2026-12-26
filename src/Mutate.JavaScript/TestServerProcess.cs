@@ -47,7 +47,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         var server = new TestServerProcess(process, root);
         try
         {
-            JsonElement ready = await server.ReadAnswerAsync(0, timeout, cancellationToken).ConfigureAwait(false);
+            JsonElement ready = await server.ReadAnswerAsync(0, timeout, cancellationToken);
             if (ready.TryGetProperty("error", out JsonElement error))
             {
                 throw new TestServerFailedException($"The test runner did not start: {error.GetString()}");
@@ -59,7 +59,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         }
         catch
         {
-            await server.DisposeAsync().ConfigureAwait(false);
+            await server.DisposeAsync();
             throw;
         }
     }
@@ -79,14 +79,14 @@ internal sealed class TestServerProcess : IAsyncDisposable
 
         try
         {
-            await _process.StandardInput.WriteLineAsync(Encoding.UTF8.GetString(buffer.ToArray()).AsMemory(), cancellationToken).ConfigureAwait(false);
+            await _process.StandardInput.WriteLineAsync(Encoding.UTF8.GetString(buffer.ToArray()).AsMemory(), cancellationToken);
         }
         catch (IOException)
         {
             // The process has ended: reading its answer says how.
         }
 
-        JsonElement answer = await ReadAnswerAsync(id, timeout, cancellationToken).ConfigureAwait(false);
+        JsonElement answer = await ReadAnswerAsync(id, timeout, cancellationToken);
         return answer.TryGetProperty("error", out JsonElement error)
             ? throw new TestServerFailedException($"mutate-js: {error.GetString()}")
             : answer;
@@ -98,7 +98,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         limit.CancelAfter(timeout);
         try
         {
-            while (await _process.StandardOutput.ReadLineAsync(limit.Token).ConfigureAwait(false) is { } line)
+            while (await _process.StandardOutput.ReadLineAsync(limit.Token) is { } line)
             {
                 if (line.StartsWith(Mark, StringComparison.Ordinal)
                     && JsonSerializer.Deserialize<JsonElement>(line[Mark.Length..]) is var answer
@@ -108,7 +108,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
                 }
             }
 
-            await _process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
+            await _process.WaitForExitAsync(limit.Token);
             throw new TestServerFailedException($"The test runner exited with code {_process.ExitCode} before answering. {_stderr}".Trim());
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -119,17 +119,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
     }
 
     /// <summary>Kills the process and everything it started.</summary>
-    public void Kill()
-    {
-        try
-        {
-            _process.Kill(entireProcessTree: true);
-        }
-        catch (InvalidOperationException)
-        {
-            // Already gone.
-        }
-    }
+    public void Kill() => ProcessRunner.Stop(_process);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
@@ -140,10 +130,11 @@ internal sealed class TestServerProcess : IAsyncDisposable
             return;
         }
 
+        await OffContext.Leave();
         using Process process = _process;
         try
         {
-            await process.StandardInput.WriteLineAsync("{\"id\":-1,\"cmd\":\"exit\"}").ConfigureAwait(false);
+            await process.StandardInput.WriteLineAsync("{\"id\":-1,\"cmd\":\"exit\"}");
         }
         catch (IOException)
         {
@@ -153,7 +144,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         using var wait = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         try
         {
-            await process.WaitForExitAsync(wait.Token).ConfigureAwait(false);
+            await process.WaitForExitAsync(wait.Token);
         }
         catch (OperationCanceledException)
         {

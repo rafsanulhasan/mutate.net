@@ -15,7 +15,7 @@ public sealed class ServiceManagerTests : IDisposable
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     private WindowsServiceManager Windows(bool eventSource = false) => new(
-        _runner,
+        _runner.Mock,
         new EventSources(source => { _events.Add($"Exists {source}"); return eventSource; }, (source, log) => _events.Add($"Create {source} in {log}"), source => _events.Add($"Delete {source}")),
         _root) { Sleep = _waits.Add };
 
@@ -26,9 +26,9 @@ public sealed class ServiceManagerTests : IDisposable
     [Fact]
     public void Systemd_installs_for_a_user_of_its_own()
     {
-        var manager = new SystemdServiceManager(_runner, _root);
+        var manager = new SystemdServiceManager(_runner.Mock, _root);
         string settings = Path.Combine(_root, "etc", "mutate-dashboard"), data = Path.Combine(_root, "var/lib", "mutate-dashboard");
-        Assert.Equal(new ServicePaths(settings, data), manager.Paths);
+        manager.Paths.ShouldBe(new ServicePaths(settings, data));
         _runner.Answers["id -u mutate-dashboard"] = (1, "no such user");
 
         manager.Install("/opt/a\\b\"$HOME/mutate-dashboard");
@@ -43,78 +43,94 @@ public sealed class ServiceManagerTests : IDisposable
             "systemctl daemon-reload",
             "systemctl enable --quiet mutate-dashboard.service",
         ];
-        Assert.Equal(["id -u mutate-dashboard", $"useradd --system --user-group --no-create-home --home-dir {data} --shell /usr/sbin/nologin mutate-dashboard", .. setup], _runner.Calls);
-        Assert.Contains("\nExecStart=\"/opt/a\\\\b\\\"$$HOME/mutate-dashboard\" --settings ", File.ReadAllText(Path.Combine(_root, "etc/systemd/system/mutate-dashboard.service")), StringComparison.Ordinal);
+        Assert.Multiple(
+            () => _runner.Calls.ShouldBe(["id -u mutate-dashboard", $"useradd --system --user-group --no-create-home --home-dir {data} --shell /usr/sbin/nologin mutate-dashboard", .. setup]),
+            () => File.ReadAllText(Path.Combine(_root, "etc/systemd/system/mutate-dashboard.service")).ShouldContain("\nExecStart=\"/opt/a\\\\b\\\"$$HOME/mutate-dashboard\" --settings ", Case.Sensitive));
 
         // The user is there on the next installation.
         _runner.Answers.Clear();
         _runner.Calls.Clear();
         manager.Install(Program);
-        Assert.Equal(["id -u mutate-dashboard", .. setup], _runner.Calls);
+        _runner.Calls.ShouldBe(["id -u mutate-dashboard", .. setup]);
     }
 
     [Fact]
     public void Systemd_starts_stops_and_removes_the_unit()
     {
-        var manager = new SystemdServiceManager(_runner, _root);
+        var manager = new SystemdServiceManager(_runner.Mock, _root);
         manager.Install(Program);
         _runner.Calls.Clear();
 
         _runner.Answers["systemctl is-active --quiet mutate-dashboard.service"] = (3, "");
-        Assert.Equal(ServiceState.Stopped, manager.GetState());
+        manager.GetState().ShouldBe(ServiceState.Stopped);
         manager.Start();
         manager.Stop();
         manager.Uninstall();
 
-        Assert.Equal(
-            [
-                "systemctl is-active --quiet mutate-dashboard.service",
-                "systemctl reset-failed mutate-dashboard.service",
-                "systemctl restart mutate-dashboard.service",
-                "systemctl stop mutate-dashboard.service",
-                "systemctl disable --now --quiet mutate-dashboard.service",
-                "systemctl daemon-reload",
-            ], _runner.Calls);
-        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
+        Assert.Multiple(
+            () => _runner.Calls.ShouldBe([
+                    "systemctl is-active --quiet mutate-dashboard.service",
+                    "systemctl reset-failed mutate-dashboard.service",
+                    "systemctl restart mutate-dashboard.service",
+                    "systemctl stop mutate-dashboard.service",
+                    "systemctl disable --now --quiet mutate-dashboard.service",
+                    "systemctl daemon-reload",
+                ]),
+            () => manager.GetState().ShouldBe(ServiceState.NotInstalled));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(4, false)]
+    [InlineData(7, true)]
+    public void A_Windows_service_that_does_not_run_is_stopped(int state, bool stopped)
+    {
+        _runner.Query = () => (0, $"        TYPE               : 10  X\r\n        STATE              : {state}  X\r\n");
+        IServiceManager manager = new WindowsServiceManager(_runner.Mock, EventSources.System, _root);
+
+        Assert.Multiple(
+            () => Should.NotThrow(manager.GetState).ShouldBe(stopped ? ServiceState.Stopped : ServiceState.Running),
+            () => manager.Note!.ShouldBeNull());
     }
 
     [Fact]
     public void Systemd_runs_a_users_dashboard_without_root()
     {
         var folders = new UserFolders(_root, Path.Combine(_root, "config"), Path.Combine(_root, "100% data"));
-        var manager = new SystemdServiceManager(_runner, home: folders);
+        var manager = new SystemdServiceManager(_runner.Mock, home: folders);
         string settings = Path.Combine(folders.Settings, "mutate-dashboard"), data = Path.Combine(folders.Data, "mutate-dashboard");
-        Assert.Equal(new ServicePaths(settings, data), manager.Paths);
-        Assert.Contains("loginctl enable-linger", manager.Note, StringComparison.Ordinal);
-        Assert.Null(new SystemdServiceManager(_runner, _root).Note);
+        Assert.Multiple(
+            () => manager.Paths.ShouldBe(new ServicePaths(settings, data)),
+            () => manager.Note!.ShouldContain("loginctl enable-linger", Case.Sensitive),
+            () => new SystemdServiceManager(_runner.Mock, _root).Note.ShouldBeNull());
 
         manager.Install(Program);
 
         string unit = File.ReadAllText(Path.Combine(folders.Settings, "systemd/user/mutate-dashboard.service"));
-        Assert.Contains($"\nExecStart=\"{Program}\" --settings ", unit, StringComparison.Ordinal);
-        Assert.Contains($"\nWorkingDirectory={data.Replace("%", "%%", StringComparison.Ordinal)}\n", unit.ReplaceLineEndings("\n"), StringComparison.Ordinal);
-        Assert.Contains("\nWantedBy=default.target", unit, StringComparison.Ordinal);
-        // A user's systemd can neither switch users nor, everywhere, build a sandbox.
-        Assert.DoesNotContain("\nUser=", unit, StringComparison.Ordinal);
-        Assert.DoesNotContain("Protect", unit, StringComparison.Ordinal);
-
-        Assert.Equal(ServiceState.Running, manager.GetState());
+        Assert.Multiple(
+            () => unit.ShouldContain($"\nExecStart=\"{Program}\" --settings ", Case.Sensitive),
+            () => unit.ReplaceLineEndings("\n").ShouldContain($"\nWorkingDirectory={data.Replace("%", "%%", StringComparison.Ordinal)}\n", Case.Sensitive),
+            () => unit.ShouldContain("\nWantedBy=default.target", Case.Sensitive),
+            // A user's systemd can neither switch users nor, everywhere, build a sandbox.
+            () => unit.ShouldNotContain("\nUser=", Case.Sensitive),
+            () => unit.ShouldNotContain("Protect", Case.Sensitive),
+            () => manager.GetState().ShouldBe(ServiceState.Running));
         manager.Start();
         manager.Stop();
         manager.Uninstall();
-        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
-        Assert.Equal(
-            [
-                $"chmod 700 {settings} {data}",
-                "systemctl --user daemon-reload",
-                "systemctl --user enable --quiet mutate-dashboard.service",
-                "systemctl --user is-active --quiet mutate-dashboard.service",
-                "systemctl --user reset-failed mutate-dashboard.service",
-                "systemctl --user restart mutate-dashboard.service",
-                "systemctl --user stop mutate-dashboard.service",
-                "systemctl --user disable --now --quiet mutate-dashboard.service",
-                "systemctl --user daemon-reload",
-            ], _runner.Calls);
+        Assert.Multiple(
+            () => manager.GetState().ShouldBe(ServiceState.NotInstalled),
+            () => _runner.Calls.ShouldBe([
+                    $"chmod 700 {settings} {data}",
+                    "systemctl --user daemon-reload",
+                    "systemctl --user enable --quiet mutate-dashboard.service",
+                    "systemctl --user is-active --quiet mutate-dashboard.service",
+                    "systemctl --user reset-failed mutate-dashboard.service",
+                    "systemctl --user restart mutate-dashboard.service",
+                    "systemctl --user stop mutate-dashboard.service",
+                    "systemctl --user disable --now --quiet mutate-dashboard.service",
+                    "systemctl --user daemon-reload",
+                ]));
     }
 
     [Fact]
@@ -122,104 +138,107 @@ public sealed class ServiceManagerTests : IDisposable
     {
         _runner.Answers["id -u"] = (0, "501");
         _runner.Answers["launchctl print gui/501/net.mutate.dashboard"] = (113, "");
-        var manager = new LaunchdServiceManager(_runner, _root, forUser: true);
+        var manager = new LaunchdServiceManager(_runner.Mock, _root, forUser: true);
         string settings = Path.Combine(_root, "Library/Application Support", "mutate-dashboard"), logs = Path.Combine(_root, "Library/Logs", "mutate-dashboard");
         string plist = Path.Combine(_root, "Library/LaunchAgents", "net.mutate.dashboard.plist");
-        Assert.Equal(new ServicePaths(settings, Path.Combine(settings, "data")), manager.Paths);
-        Assert.Equal("It starts when you sign in, and stops when you sign out.", manager.Note);
-        Assert.Null(new LaunchdServiceManager(_runner, _root).Note);
+        Assert.Multiple(
+            () => manager.Paths.ShouldBe(new ServicePaths(settings, Path.Combine(settings, "data"))),
+            () => manager.Note!.ShouldBe("It starts when you sign in, and stops when you sign out."),
+            () => new LaunchdServiceManager(_runner.Mock, _root).Note.ShouldBeNull());
 
         manager.Install(Program);
         manager.Start();
 
-        Assert.Equal(
-            [
-                $"chmod 700 {settings} {logs}",
-                $"chmod 644 {plist}",
-                "launchctl enable gui/501/net.mutate.dashboard",
-                "launchctl print gui/501/net.mutate.dashboard",
-                $"launchctl bootstrap gui/501 {plist}",
-            ], _runner.Calls.Where(c => c != "id -u"));
-        Assert.DoesNotContain("UserName", File.ReadAllText(plist), StringComparison.Ordinal);
-        Assert.Contains("<key>RunAtLoad</key>", File.ReadAllText(plist), StringComparison.Ordinal);
+        Assert.Multiple(
+            () => _runner.Calls.Where(c => c != "id -u").ShouldBe([
+                    $"chmod 700 {settings} {logs}",
+                    $"chmod 644 {plist}",
+                    "launchctl enable gui/501/net.mutate.dashboard",
+                    "launchctl print gui/501/net.mutate.dashboard",
+                    $"launchctl bootstrap gui/501 {plist}",
+                ]),
+            () => File.ReadAllText(plist).ShouldNotContain("UserName", Case.Sensitive),
+            () => File.ReadAllText(plist).ShouldContain("<key>RunAtLoad</key>", Case.Sensitive));
     }
 
     [Fact]
     public void Launchd_installs_a_daemon_that_only_root_can_change()
     {
-        var manager = new LaunchdServiceManager(_runner, _root);
+        var manager = new LaunchdServiceManager(_runner.Mock, _root);
         string settings = Path.Combine(_root, "Library/Application Support", "mutate-dashboard"), logs = Path.Combine(_root, "Library/Logs", "mutate-dashboard");
         string plist = Path.Combine(_root, "Library/LaunchDaemons", "net.mutate.dashboard.plist");
-        Assert.Equal(new ServicePaths(settings, Path.Combine(settings, "data")), manager.Paths);
+        manager.Paths.ShouldBe(new ServicePaths(settings, Path.Combine(settings, "data")));
 
         manager.Install("/opt/R&D/mutate-dashboard");
 
-        Assert.Equal(
-            [
-                $"chown root:_www {settings} {manager.Paths.SettingsFile}",
-                $"chmod 750 {settings}",
-                $"chmod 640 {manager.Paths.SettingsFile}",
-                $"chown -R _www:_www {manager.Paths.DataDirectory} {logs}",
-                $"chown root:wheel {plist}",
-                $"chmod 644 {plist}",
-                "launchctl enable system/net.mutate.dashboard",
-            ], _runner.Calls);
-        Assert.True(Directory.Exists(logs));
-        Assert.Equal($"""
-            <?xml version="1.0" encoding="UTF-8"?>
-            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-            <plist version="1.0">
-              <dict>
-                <key>Label</key>
-                <string>net.mutate.dashboard</string>
-                <key>ProgramArguments</key>
-                <array>
-                  <string>/opt/R&amp;D/mutate-dashboard</string>
-                  <string>--settings</string>
-                  <string>{manager.Paths.SettingsFile}</string>
-                </array>
-                <key>UserName</key>
-                <string>_www</string>
-                <key>WorkingDirectory</key>
-                <string>{manager.Paths.DataDirectory}</string>
-                <key>RunAtLoad</key>
-                <true />
-                <key>KeepAlive</key>
-                <true />
-                <key>StandardOutPath</key>
-                <string>{Path.Combine(logs, "dashboard.log")}</string>
-                <key>StandardErrorPath</key>
-                <string>{Path.Combine(logs, "dashboard.log")}</string>
-              </dict>
-            </plist>
+        Assert.Multiple(
+            () => _runner.Calls.ShouldBe([
+                    $"chown root:_www {settings} {manager.Paths.SettingsFile}",
+                    $"chmod 750 {settings}",
+                    $"chmod 640 {manager.Paths.SettingsFile}",
+                    $"chown -R _www:_www {manager.Paths.DataDirectory} {logs}",
+                    $"chown root:wheel {plist}",
+                    $"chmod 644 {plist}",
+                    "launchctl enable system/net.mutate.dashboard",
+                ]),
+            () => Directory.Exists(logs).ShouldBeTrue(),
+            () => Assert.Equal($"""
+                <?xml version="1.0" encoding="UTF-8"?>
+                <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+                <plist version="1.0">
+                  <dict>
+                    <key>Label</key>
+                    <string>net.mutate.dashboard</string>
+                    <key>ProgramArguments</key>
+                    <array>
+                      <string>/opt/R&amp;D/mutate-dashboard</string>
+                      <string>--settings</string>
+                      <string>{manager.Paths.SettingsFile}</string>
+                    </array>
+                    <key>UserName</key>
+                    <string>_www</string>
+                    <key>WorkingDirectory</key>
+                    <string>{manager.Paths.DataDirectory}</string>
+                    <key>RunAtLoad</key>
+                    <true />
+                    <key>KeepAlive</key>
+                    <true />
+                    <key>StandardOutPath</key>
+                    <string>{Path.Combine(logs, "dashboard.log")}</string>
+                    <key>StandardErrorPath</key>
+                    <string>{Path.Combine(logs, "dashboard.log")}</string>
+                  </dict>
+                </plist>
 
-            """, File.ReadAllText(plist), ignoreLineEndingDifferences: true);
+                """, File.ReadAllText(plist), ignoreLineEndingDifferences: true));
     }
 
     [Fact]
     public void Launchd_loads_and_unloads_the_daemon()
     {
         const string print = "launchctl print system/net.mutate.dashboard";
-        var manager = new LaunchdServiceManager(_runner, _root);
-        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
-        Assert.Empty(_runner.Calls);
+        var manager = new LaunchdServiceManager(_runner.Mock, _root);
+        Assert.Multiple(
+            () => manager.GetState().ShouldBe(ServiceState.NotInstalled),
+            () => _runner.Calls.ShouldBeEmpty());
         manager.Install(Program);
         foreach ((int exitCode, string output, ServiceState state) in new[] { (0, "state = running", ServiceState.Running), (0, "state = waiting", ServiceState.Stopped), (113, "state = running", ServiceState.Stopped) })
         {
             _runner.Answers[print] = (exitCode, output);
-            Assert.Equal(state, manager.GetState());
+            manager.GetState().ShouldBe(state);
         }
 
         // Not loaded: there is nothing to unload.
         _runner.Calls.Clear();
         manager.Stop();
-        Assert.Equal([print], _runner.Calls);
+        _runner.Calls.ShouldBe([print]);
 
         _runner.Answers.Clear();
         _runner.Calls.Clear();
         manager.Uninstall();
-        Assert.Equal([print, "launchctl bootout system/net.mutate.dashboard"], _runner.Calls);
-        Assert.Equal(ServiceState.NotInstalled, manager.GetState());
+        Assert.Multiple(
+            () => _runner.Calls.ShouldBe([print, "launchctl bootout system/net.mutate.dashboard"]),
+            () => manager.GetState().ShouldBe(ServiceState.NotInstalled));
     }
 
     [Theory]
@@ -261,8 +280,7 @@ public sealed class ServiceManagerTests : IDisposable
 
     [Fact]
     public void Windows_keeps_its_files_in_ProgramData() =>
-        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "mutate-dashboard"),
-            new WindowsServiceManager(_runner, EventSources.System).Paths.SettingsDirectory);
+        new WindowsServiceManager(_runner.Mock, EventSources.System).Paths.SettingsDirectory.ShouldBe(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "mutate-dashboard"));
 
     private void States(params int[] states)
     {

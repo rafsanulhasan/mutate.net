@@ -58,9 +58,9 @@ public sealed class CompiledLanguageModule(CompiledEngine engine, IReadOnlyList<
                 Modules = built ?? Modules;
             }
 
-            if (mutants.Count == 0 && warnings.Length > 0)
+            if (mutants.Count == 0)
             {
-                (errors, warnings) = (warnings, []); // they say why there is nothing to test
+                (errors, warnings) = (warnings, []); // if there are any, they say why there is nothing to test
             }
         }
         catch (InvalidOperationException ex)

@@ -445,4 +445,36 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
 
         await Assert.ThrowsAsync<ArgumentNullException>("testIds", () => runner.RunMutantAsync(1, null!, s_long, TestContext.Current.CancellationToken));
     }
+
+    [Fact]
+    public async Task Runs_do_not_come_back_to_the_callers_context()
+    {
+        var context = new CallersContext();
+        Serve(Run(Survived, delay: 200));
+        var runner = new JavaScriptTestRunner(Options());
+
+        await context.CheckAsync(() => CoverAsync(runner));
+        // The second waits for the only process.
+        await context.CheckAsync(() => Task.WhenAll(RunAsync(runner), RunAsync(runner)));
+        await context.CheckAsync(async () => await runner.DisposeAsync().ConfigureAwait(false));
+
+        // The first run of this one starts its process.
+        await using var fresh = new JavaScriptTestRunner(Options());
+        await context.CheckAsync(() => RunAsync(fresh));
+    }
+
+    [Fact]
+    public async Task Disposing_waits_for_every_process()
+    {
+        FakeAnswer slow = Server(Run(Survived, delay: 500), new FakeReply { WhenInput = "\"cmd\":\"exit\"", DelayMilliseconds = 1000, ExitCode = 0 });
+        slow.Times = 1;
+        _node.Answer(slow, Server(Run(Survived, delay: 500), Exit));
+        var runner = new JavaScriptTestRunner(Options(concurrency: 2));
+        await Task.WhenAll(RunAsync(runner), RunAsync(runner));
+        _node.Starts.Count.ShouldBe(2);
+
+        await runner.DisposeAsync();
+
+        _node.Calls.Count.ShouldBe(2); // both have ended by themselves
+    }
 }

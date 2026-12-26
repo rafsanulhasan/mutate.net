@@ -50,6 +50,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
     public async Task<MutationBuildResult> BuildAsync(MutationBuildRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
+        await OffContext.Leave();
         string project = Path.GetFullPath(request.ProjectPath);
         string projectDirectory = Path.GetDirectoryName(project)!;
         var timings = new PhaseTimings();
@@ -59,7 +60,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
 
         CompilerCommand command;
         string? framework = null;
-        IReadOnlyList<string> frameworks = [];
+        IReadOnlyList<string> frameworks = Array.Empty<string>();
         using (timings.Measure("load"))
         {
             try
@@ -67,7 +68,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                 IReadOnlyDictionary<string, string> properties = MSBuildProperties ?? new Dictionary<string, string>();
                 if (!properties.Keys.Any(TargetFrameworks.IsProperty) && TargetFrameworks.MayBeSeveral(project))
                 {
-                    (frameworks, string assembly) = await TargetFrameworks.ReadAsync(DotnetCommand, project, properties, cancellationToken).ConfigureAwait(false);
+                    (frameworks, string assembly) = await TargetFrameworks.ReadAsync(DotnetCommand, project, properties, cancellationToken);
                     if (frameworks.Count > 1)
                     {
                         framework = request.Frameworks.Pick(assembly, frameworks)!;
@@ -75,7 +76,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                     }
                 }
 
-                command = await CompilerCommand.ReadAsync(project, properties, DotnetCommand, cancellationToken).ConfigureAwait(false);
+                command = await CompilerCommand.ReadAsync(project, properties, DotnetCommand, cancellationToken);
             }
             catch (InvalidOperationException ex)
             {
@@ -112,7 +113,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                     continue;
                 }
 
-                string text = await File.ReadAllTextAsync(source, cancellationToken).ConfigureAwait(false);
+                string text = await File.ReadAllTextAsync(source, cancellationToken);
                 FSharpParseFileResults parsed = Parse(checker, source, text, parsing.Item1, cancellationToken);
                 if (parsed.ParseHadErrors)
                 {
@@ -124,7 +125,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                 }
             }
 
-            (FSharpSymbols symbols, string? warning) = await checking.ConfigureAwait(false);
+            (FSharpSymbols symbols, string? warning) = await checking;
             if (warning is not null)
             {
                 warnings.Add(warning);
@@ -135,7 +136,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             {
                 found[i] = Placeable(found[i], placed => !Parse(checker, parsedFiles[i].Source, FSharpSchemata.Place(parsedFiles[i].Text, placed).Text, parsing.Item1, token).ParseHadErrors);
                 return ValueTask.CompletedTask;
-            }).ConfigureAwait(false);
+            });
 
             int nextId = request.FirstMutantId;
             for (int i = 0; i < parsedFiles.Count; i++)
@@ -159,7 +160,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         Directory.CreateDirectory(binaries);
         int mutantCount = mutants.Count == 0 ? 0 : mutants.Max(m => m.Id);
         string controlFile = Path.Combine(sources, ControlFileName);
-        await File.WriteAllTextAsync(controlFile, ControlSource(mutantCount), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(controlFile, ControlSource(mutantCount), cancellationToken);
         string artifact = Path.Combine(binaries, command.TargetFileName);
         var skipped = new Dictionary<int, string>();
         for (int build = 1; ; build++)
@@ -169,7 +170,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             {
                 (string text, List<PlacedMutant> placed) = FSharpSchemata.Place(file.Text, [.. file.Mutants.Where(m => !skipped.ContainsKey(m.Mutant.Id)).Select(m => (m.Candidate, m.Mutant.Id))]);
                 Directory.CreateDirectory(Path.GetDirectoryName(file.MutatedPath)!);
-                await File.WriteAllTextAsync(file.MutatedPath, text, cancellationToken).ConfigureAwait(false);
+                await File.WriteAllTextAsync(file.MutatedPath, text, cancellationToken);
                 placedByPath[file.MutatedPath] = (file, placed);
             }
 
@@ -181,7 +182,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                     controlFile,
                     files.ToDictionary(f => f.OriginalPath, f => f.MutatedPath, PathComparer),
                     Path.Combine(work, "fsc.rsp"),
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken);
             }
 
             if (result.ExitCode == 0 && File.Exists(artifact))

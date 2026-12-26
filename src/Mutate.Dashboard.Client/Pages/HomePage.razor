@@ -18,7 +18,7 @@
                 @foreach (ProjectSummary p in data.Projects)
                 {
                     <tr @key="p.Project">
-                        <td><a href="@Links.Project(p.Project)">@p.Project</a> <Activity Of="data.Added.FirstOrDefault(a => a.Project == p.Project)" /></td>
+                        <td><a href="@Links.Project(p.Project)">@p.Project</a> <Activity Of="data.Added.SingleOrDefault(a => a.Project == p.Project)" /></td>
                         <td><a href="@Links.Report(p.Project, p.LatestVersion, p.LatestModule)">@p.LatestVersion</a>@if (p.LatestModule.Length > 0) { <span class="muted"> (@p.LatestModule)</span> }</td>
                         <ScoreCell Score="p.LatestScore" Dashboard="data.Dashboard" />
                         <td class="num">@p.Versions</td><td class="num">@p.Uploads</td><td>@Links.Time(p.LastUpload)</td>

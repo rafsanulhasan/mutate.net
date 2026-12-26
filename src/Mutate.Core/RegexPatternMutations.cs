@@ -8,7 +8,7 @@ namespace MutateNet.Core;
 /// Unicode categories, capture groups and lookarounds, the same set as Stryker.NET's regex mutators. Each one is a text
 /// edit of the pattern, so everything it does not touch stays as written; a result that does not parse is dropped.
 /// </summary>
-internal static class RegexPatternMutations
+internal static partial class RegexPatternMutations
 {
     public static readonly MutatorDescriptor AnchorRemoval = new("regex.anchor-removal", "regex", "remove an anchor (^, $, \\b, ...)");
     public static readonly MutatorDescriptor QuantifierRemoval = new("regex.quantifier-removal", "regex", "remove a quantifier (a+ → a)");
@@ -31,6 +31,10 @@ internal static class RegexPatternMutations
         ClassRange, ShorthandNegation, ShorthandToAny, ShorthandNullification, UnicodeNegation, GroupToNonCapturing,
         LookaroundNegation,
     ];
+
+    /// <summary>The bounds of a quantifier: {2}, {2,} or {2,3}.</summary>
+    [GeneratedRegex(@"^\{(\d+)(,(\d*))?\}")]
+    private static partial Regex Bounds();
 
     /// <summary>One mutated pattern.</summary>
     public readonly record struct Mutation(string Pattern, MutatorDescriptor Descriptor, string Description);
@@ -94,14 +98,14 @@ internal static class RegexPatternMutations
                 ParseSequence(topLevel: true);
                 return _edits;
             }
-            catch (NotSupportedException)
+            catch (Exception ex) when (ex is NotSupportedException or IndexOutOfRangeException)
             {
                 return [];
             }
         }
 
-        /// <summary>The character to parse next; NUL at the end of the pattern.</summary>
-        private char Current => CharAt(_position);
+        /// <summary>The character to parse next; NUL at the end of the pattern. Past the end the pattern is not understood, and reading fails.</summary>
+        private char Current => _position == pattern.Length ? '\0' : pattern[_position];
 
         private char CharAt(int index) => index < pattern.Length ? pattern[index] : '\0';
 
@@ -127,7 +131,7 @@ internal static class RegexPatternMutations
         /// <summary>Parses alternatives until the end of the pattern or the ')' that closes the current group.</summary>
         private void ParseSequence(bool topLevel)
         {
-            while (_position < pattern.Length)
+            while (_position != pattern.Length)
             {
                 char c = Current;
                 if (c == ')')
@@ -225,12 +229,7 @@ internal static class RegexPatternMutations
             }
 
             ParseSequence(topLevel: false);
-            if (_position >= pattern.Length)
-            {
-                throw new NotSupportedException();
-            }
-
-            _position++; // )
+            _position++; // ), which every pattern has that .NET takes
             return true;
         }
 
@@ -302,11 +301,6 @@ internal static class RegexPatternMutations
             bool first = true;
             while (Current != ']' || first)
             {
-                if (_position >= pattern.Length)
-                {
-                    throw new NotSupportedException();
-                }
-
                 if (At("-[") && !first)
                 {
                     // Subtraction: [a-z-[aeiou]]. It is no member of the outer class, and is mutated on its own.
@@ -411,7 +405,7 @@ internal static class RegexPatternMutations
                     _position++;
                     break;
                 case '{':
-                    Match match = Regex.Match(pattern[_position..], @"^\{(\d+)(,(\d*))?\}");
+                    Match match = Bounds().Match(pattern[_position..]);
                     if (!match.Success)
                     {
                         return; // a literal '{'

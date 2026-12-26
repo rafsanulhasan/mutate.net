@@ -52,12 +52,12 @@ internal static class GitHubReporter
         string summary = Summary(report, thresholds);
         if (environment("GITHUB_STEP_SUMMARY") is { Length: > 0 } stepSummary)
         {
-            await File.AppendAllTextAsync(stepSummary, summary, cancellationToken).ConfigureAwait(false);
+            await File.AppendAllTextAsync(stepSummary, summary, cancellationToken);
             return stepSummary;
         }
 
         string path = Path.Combine(outputDirectory, FileName);
-        await File.WriteAllTextAsync(path, summary, cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(path, summary, cancellationToken);
         return path;
     }
 

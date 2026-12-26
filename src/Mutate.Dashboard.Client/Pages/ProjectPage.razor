@@ -36,7 +36,7 @@
     }
 }
 @code {
-    private string _project = "";
+    private string _project = null!;
 
     /// <summary>The project, decoded; the page reads the address itself.</summary>
     [Parameter] public string? Path { get; set; }

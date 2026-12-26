@@ -22,10 +22,13 @@ public sealed record PhpEngine(TreeEngine Core, string PhpPath)
     /// The environment PHP runs in: <paramref name="runtime"/>'s ini file on top of PHP's own loads the switch before every
     /// script, also in processes that the tests start. Xdebug would only slow the run down.
     /// </summary>
-    internal static Dictionary<string, string?> ProcessEnvironment(string runtime) => new(StringComparer.Ordinal)
+    internal static Dictionary<string, string?> ProcessEnvironment(string runtime) => ProcessEnvironment(runtime, Environment.GetEnvironmentVariable);
+
+    /// <summary><see cref="ProcessEnvironment(string)"/> on top of the given environment.</summary>
+    internal static Dictionary<string, string?> ProcessEnvironment(string runtime, Func<string, string?> variable) => new(StringComparer.Ordinal)
     {
         // An empty folder stands for PHP's own.
-        ["PHP_INI_SCAN_DIR"] = Environment.GetEnvironmentVariable("PHP_INI_SCAN_DIR") + Path.PathSeparator + Path.Combine(runtime, "ini"),
+        ["PHP_INI_SCAN_DIR"] = variable("PHP_INI_SCAN_DIR") + Path.PathSeparator + Path.Combine(runtime, "ini"),
         ["XDEBUG_MODE"] = "off",
         ["MUTATE_ACTIVE"] = null,
         ["MUTATE_HIT_LIMIT"] = null,

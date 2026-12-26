@@ -8,7 +8,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Emit;
 using Microsoft.CodeAnalysis.Text;
+using Mono.Cecil;
 using MutateNet.Core;
+using MutateNet.Testing;
 
 namespace MutateNet.Mtp.Tests;
 
@@ -273,6 +275,37 @@ public sealed class CoverageInstrumenterTests : IDisposable
         "4/4", "3/3");
 
     [Fact]
+    public void What_async_code_compares_itself_counts() => Check(
+        """
+        using System;
+        using System.Threading.Tasks;
+        public class Shop
+        {
+            static int s_kind = 7;
+            public static async Task<int> Run()
+            {
+                await Task.Yield();
+                if (s_kind == 7)
+                {
+                    s_kind = 8;
+                }
+                int a = s_kind, b = a + 1, c = b + 1, d = c + 1;
+                GC.KeepAlive((a, b, c, d));
+                if (a == 5) //~
+                    a++; //-
+                if (b == 5) //~
+                    b++; //-
+                if (c == 5) //~
+                    c++; //-
+                if (d == 5) //~
+                    d++; //-
+                return a + b + c + d;
+            }
+        }
+        """,
+        "6/10", "2/2");
+
+    [Fact]
     public void Several_awaiting_catch_blocks_and_yield_in_a_try_add_no_branches() => Check(
         """
         using System;
@@ -396,10 +429,11 @@ public sealed class CoverageInstrumenterTests : IDisposable
             ("obj/Made.cs", string.Format(CultureInfo.InvariantCulture, Code, "Made")),
             ("objects/Kept.cs", string.Format(CultureInfo.InvariantCulture, Code, "Kept")),
             ("contentFiles/Mine.cs", string.Format(CultureInfo.InvariantCulture, Code, "Mine")),
+            ("lib/contentFiles/Own.cs", string.Format(CultureInfo.InvariantCulture, Code, "Own")),
             ("../packages/x/contentFiles/cs/Theirs.cs", string.Format(CultureInfo.InvariantCulture, Code, "Theirs")),
             ("../Shared/Linked.cs", string.Format(CultureInfo.InvariantCulture, Code, "Linked")));
 
-        Assert.Equal(["../Shared/Linked.cs", "Shop.cs", "contentFiles/Mine.cs", "objects/Kept.cs"], coverage.Files!.Select(f => f.Path));
+        Assert.Equal(["../Shared/Linked.cs", "Shop.cs", "contentFiles/Mine.cs", "lib/contentFiles/Own.cs", "objects/Kept.cs"], coverage.Files!.Select(f => f.Path));
     }
 
     [Theory]
@@ -451,6 +485,192 @@ public sealed class CoverageInstrumenterTests : IDisposable
         Assert.StartsWith("Shop.dll could not be prepared: ", instrumenter.Instrument(assembly, ProjectPath, Probed), StringComparison.Ordinal);
         Assert.Equal(0, instrumenter.Count);
         Assert.Empty(instrumenter.Read([0]));
+
+        // What another assembly placed stays.
+        File.Delete(Probed);
+        instrumenter.Instrument(assembly, ProjectPath, Probed).ShouldBeNull();
+        instrumenter.Instrument(assembly, ProjectPath, Probed).ShouldBeNull();
+        File.WriteAllText(Path.Combine(_root, "file"), "");
+        instrumenter.Instrument(assembly, ProjectPath, Path.Combine(_root, "file")).ShouldNotBeNull().ShouldStartWith("Shop.dll could not be prepared: ", Case.Sensitive);
+        instrumenter.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public void The_copy_of_an_assembly_has_its_symbols_beside_it()
+    {
+        string assembly = Compile(false, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
+
+        new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed).ShouldBeNull();
+
+        using ModuleDefinition module = ModuleDefinition.ReadModule(Path.Combine(Probed, "Shop.dll"), new ReaderParameters { ReadSymbols = true });
+        module.GetType("Shop").Methods.Single(m => m.Name == "Run").DebugInformation.HasSequencePoints.ShouldBeTrue();
+    }
+
+    /// <summary>The class that finds the page, instruction by instruction: which of its ways runs depends on the process it is in.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_page_is_a_control_file_or_memory_of_its_own(bool standard)
+    {
+        string assembly = Compile(true, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
+        if (standard)
+        {
+            using ModuleDefinition original = ModuleDefinition.ReadModule(assembly, new ReaderParameters { InMemory = true, ReadSymbols = true });
+            original.AssemblyReferences.Add(new AssemblyNameReference("netstandard", new Version(2, 1, 0, 0)));
+            original.Write(assembly, new WriterParameters { WriteSymbols = true });
+        }
+
+        new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed).ShouldBeNull();
+
+        using ModuleDefinition module = ModuleDefinition.ReadModule(Path.Combine(Probed, "Shop.dll"));
+        TypeDefinition probes = module.GetType("MutateNet.Runtime.CodeCoverageProbes");
+        Mono.Cecil.MethodDefinition attach = probes.Methods.Single(m => m.Name == "Attach");
+        Assert.Multiple(
+            () => module.AssemblyReferences.Where(r => r.Name == "netstandard").Select(r => r.FullName).ShouldBe(
+                [standard ? "netstandard, Version=2.1.0.0, Culture=neutral, PublicKeyToken=null" : "netstandard, Version=2.0.0.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51"]),
+            () => probes.Attributes.ShouldBe(Mono.Cecil.TypeAttributes.Abstract | Mono.Cecil.TypeAttributes.Sealed | Mono.Cecil.TypeAttributes.BeforeFieldInit),
+            () => attach.Body.InitLocals.ShouldBeTrue(),
+            () => string.Join('\n', attach.Body.Instructions.Select(i => $"{i.OpCode.Name} {(i.Operand is Mono.Cecil.Cil.Instruction to ? attach.Body.Instructions.IndexOf(to) : i.Operand is MethodReference called ? called.DeclaringType.Name + "." + called.Name : i.Operand)}".TrimEnd()))
+                .ShouldBe(
+                    """
+                    ldstr MUTATE_CONTROL_FILE
+                    call Environment.GetEnvironmentVariable
+                    dup
+                    brtrue 8
+                    pop
+                    ldc.i4 40
+                    call Marshal.AllocHGlobal
+                    ret
+                    ldc.i4 3
+                    ldc.i4 3
+                    ldc.i4 7
+                    newobj FileStream..ctor
+                    ldnull
+                    ldc.i4.0
+                    conv.i8
+                    ldc.i4.0
+                    ldc.i4.0
+                    ldc.i4.0
+                    call MemoryMappedFile.CreateFromFile
+                    ldc.i4.0
+                    conv.i8
+                    ldc.i4.0
+                    conv.i8
+                    ldc.i4.0
+                    callvirt MemoryMappedFile.CreateViewAccessor
+                    callvirt MemoryMappedViewAccessor.get_SafeMemoryMappedViewHandle
+                    ldloca V_0
+                    callvirt SafeBuffer.AcquirePointer
+                    ldloc V_0
+                    ret
+                    """.ReplaceLineEndings("\n")));
+    }
+
+    [Fact]
+    public void A_line_is_covered_by_its_shortest_statement_and_not_by_where_its_branches_lead() => Check(
+        """
+        public class Shop
+        {
+            public static int Run() => First(1) + Skipped(9);
+            static int First(int n)
+            {
+                if (n > 0) return 1; return Two(1, //~
+                    2); //-
+            }
+            static int Two(int a, int b) => a + b; //-
+            static int Skipped(int n)
+            {
+                if (n > 5) goto end; //~
+                if (n > 3) n = 4; //-
+                end:
+                return n;
+            }
+        }
+        """,
+        branches: "3/6",
+        methods: "3/4");
+
+    /// <summary>In a debug build. In a release one the switch itself is a hidden point.</summary>
+    [Fact]
+    public void A_switch_without_a_match_goes_on_after_it()
+    {
+        ReportCoverage coverage = Measure(
+            release: false,
+            ("Shop.cs", """
+            public class Shop
+            {
+                public static int Run()
+                {
+                    int n = System.Environment.ProcessId < 0 ? 2 : 1;
+                    switch (n)
+                    {
+                        case 1:
+                            n = 5;
+                            break;
+                        case 2:
+                            n = 6;
+                            break;
+                        case 3:
+                            return 7;
+                    }
+                    return n;
+                }
+            }
+            """));
+
+        // Of the four ways of the switch the first case ran, and the way past all of them leads to code that ran.
+        Assert.Single(coverage.Files!).Branches.ShouldBe(new CoverageFigure(3, 6));
+    }
+
+    /// <summary>Methods whose compiler-made parts have the name of one that is left out, or of none.</summary>
+    [Fact]
+    public void What_is_left_out_is_told_from_what_only_looks_like_it()
+    {
+        const string Exclude = "[System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]";
+        ReportCoverage coverage = Measure(
+            release: false,
+            ("Shop.cs", $$"""
+            using System;
+            using System.Threading.Tasks;
+            public interface IOpen { Task Open(); }
+            public class Shop : IOpen
+            {
+                public static int Run() => 1;
+                async Task IOpen.Open() => await Task.Yield();
+                {{Exclude}} event Action Hidden { add { } remove { } }
+                event Action Shown { add { } remove { } }
+                public class Shelf
+                {
+                    {{Exclude}} public Func<int, int> Load() => i => i + 1;
+                }
+                {{Exclude}} static int Mix(int n) => n;
+                static int Mix(string n)
+                {
+                    Func<int> f = () =>
+                        3;
+                    return f();
+                }
+            }
+            """));
+
+        // A lambda of an overload is only left out when every overload is.
+        Assert.Single(coverage.Files!).UncoveredLines.ShouldBe(["7", "9", "16-20"]);
+    }
+
+    [Fact]
+    public void An_assembly_with_native_code_is_not_measured()
+    {
+        string assembly = Compile(false, DebugInformationFormat.PortablePdb, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
+        byte[] bytes = File.ReadAllBytes(assembly);
+        using (var reader = new System.Reflection.PortableExecutable.PEReader(new MemoryStream(bytes)))
+        {
+            // The flags are the fifth number of the header; the lowest bit says that there is only IL.
+            bytes[reader.PEHeaders.CorHeaderStartOffset + 16] &= 0xFE;
+        }
+
+        File.WriteAllBytes(assembly, bytes);
+
+        new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed).ShouldBe("Shop.dll is not a pure .NET assembly.");
     }
 
     [Fact]
@@ -489,17 +709,17 @@ public sealed class CoverageInstrumenterTests : IDisposable
         };
 
         async Task<ReportCoverage> MeasureAsync(DotnetCoverageRequest request) =>
-            (await DotnetCodeCoverage.MeasureAsync(request, TestContext.Current.CancellationToken))[ProjectPath.ToUpperInvariant()].ToReport();
+            (await DotnetCodeCoverage.MeasureAsync(request, TestContext.Current.CancellationToken).ConfigureAwait(false))[ProjectPath.ToUpperInvariant()].ToReport();
 
-        ReportCoverage ran = await MeasureAsync(Request("DisplayName=shops"));
+        ReportCoverage ran = await new CallersContext().CheckAsync(() => MeasureAsync(Request("DisplayName=shops")));
         Assert.Equal("lines 66.7% (2/3) · branches 50.0% (1/2) · methods 66.7% (2/3)", ran.Text());
         Assert.Null(ran.Note);
         Assert.False(Directory.Exists(Path.Combine(_root, "work")));
 
         Assert.Equal("lines 0.0% (0/3) · branches 0.0% (0/2) · methods 0.0% (0/3)", (await MeasureAsync(Request("DisplayName=nothing"))).Text());
         Assert.Equal("Other.dll is not in the output of FakeTestApp.", (await MeasureAsync(Request("DisplayName=shops", "Other.dll"))).Note);
-        Assert.StartsWith("The coverage run of FakeTestApp failed: ", (await MeasureAsync(Request("DisplayName=crashes", keep: true))).Note, StringComparison.Ordinal);
-        Assert.True(Directory.Exists(Path.Combine(_root, "work")));
+        (await MeasureAsync(Request("DisplayName=crashes", keep: true))).Note.ShouldNotBeNull().ShouldMatch(@"\AThe coverage run of FakeTestApp failed: \S.*\S\z");
+        Directory.GetDirectories(Path.Combine(_root, "work")).Select(Path.GetFileName).Order(StringComparer.Ordinal).ShouldBe(["coverage", "run"]);
 
         File.WriteAllText(Path.Combine(_root, "app", "dotnet.native.wasm"), "");
         Assert.Equal("Coverage is not measured for tests that run in WebAssembly.", (await MeasureAsync(Request("DisplayName=shops"))).Note);
@@ -519,5 +739,32 @@ public sealed class CoverageInstrumenterTests : IDisposable
         {
             File.Copy(Path.Combine(AppContext.BaseDirectory, file), Path.Combine(to, file));
         }
+    }
+
+    [Fact]
+    public void A_jump_that_is_never_taken_is_not_covered_by_where_it_leads()
+    {
+        const string Source = """
+        public class Shop
+        {
+            public static int Run()
+            {
+                int sum = 0;
+                for (int i = 0; i < 5; i++)
+                {
+                    if (i > 9)
+                        continue;
+                    sum++;
+                }
+                return sum;
+            }
+        }
+        """;
+
+        // Only a debug build jumps to the jump that "continue" is.
+        Assert.Single(Measure(release: false, ("Shop.cs", Source)).Files!).ShouldSatisfyAllConditions(
+            file => file.UncoveredLines.ShouldBe(["9"]),
+            file => file.PartlyCoveredLines.ShouldBe(["8"]),
+            file => Text(file.Branches).ShouldBe("3/4"));
     }
 }

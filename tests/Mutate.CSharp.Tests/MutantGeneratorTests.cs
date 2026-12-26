@@ -1,4 +1,9 @@
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using MutateNet.Core;
+using MutateNet.CSharp.Mutators;
+using NSubstitute;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -50,4 +55,65 @@ public sealed class MutantGeneratorTests
         logic.and-to-or: (a || d.TryGetValue(9, out var w)) && b => (a || d.TryGetValue(9, out var w)) || b
         logic.and-to-or: F(w, a) && b => F(w, a) || b
         """);
+
+    /// <summary>What the generator keeps of <paramref name="proposals"/>, which one mutator makes of the first expression body of <c>M</c>.</summary>
+    private static (List<GeneratedMutation> Kept, List<FilteredMutation> Equivalent, IMutator Mutator) Generate(string body, (string Id, string Replacement, bool Declares)[] proposals, params string[] disabled)
+    {
+        CSharpCompilation compilation = TestCompiler.Compile("public static class C { public static bool M(int a, bool b) => " + body + "; }");
+        SyntaxTree tree = compilation.SyntaxTrees[0];
+        var mutator = Substitute.For<IMutator>();
+        mutator.Descriptors.Returns([.. proposals.Select(p => new MutatorDescriptor(p.Id, "test", ""))]);
+        mutator.Kinds.Returns([SyntaxKind.ArrowExpressionClause]);
+        mutator.WhenForAnyArgs(m => m.Mutate(null!, null!, null!, TestContext.Current.CancellationToken)).Do(call =>
+        {
+            ExpressionSyntax original = call.Arg<SyntaxNode>().ShouldBeOfType<ArrowExpressionClauseSyntax>().Expression;
+            call.Arg<List<MutationCandidate>>().AddRange(proposals.Select(p => new MutationCandidate(original, SyntaxFactory.ParseExpression(p.Replacement), p.Id, "")
+            {
+                AlsoRemoved = p.Declares ? [SyntaxFactory.ParseStatement("int declared = 1;")] : null,
+            }));
+        });
+        List<FilteredMutation> equivalent = [];
+        List<GeneratedMutation> kept = MutantGenerator.Generate(
+            tree, compilation.GetSemanticModel(tree), new MutatorCatalog([mutator]), id => !disabled.Contains(id), equivalent, _ => true, null, TestContext.Current.CancellationToken);
+        return (kept, equivalent, mutator);
+    }
+
+    [Theory]
+    [InlineData("a > 1", "test.off", "b", false)] // turned off
+    [InlineData("a > 1", "test.declares", "b", true)] // takes a declaration away that others may read
+    [InlineData("int.TryParse(\"1\", out int n)", "test.no-place", "b", false)] // cannot be placed where a variable is declared
+    public void A_mutation_that_is_not_kept_does_not_stop_the_next_one(string body, string first, string replacement, bool declares)
+    {
+        List<GeneratedMutation> kept = Generate(body, [(first, replacement, declares), ("conditional.to-false", "false", false)], "test.off").Kept;
+
+        kept.Select(m => m.MutatorId).ShouldBe(["conditional.to-false"]);
+    }
+
+    [Fact]
+    public void An_equivalent_mutation_does_not_stop_the_next_one()
+    {
+        (List<GeneratedMutation> kept, List<FilteredMutation> equivalent, _) = Generate("1 > 0", [("test.same", "2 > 0", false), ("test.other", "a > 2", false)]);
+
+        Assert.Multiple(
+            () => equivalent.Select(m => m.Mutation.MutatorId).ShouldBe(["test.same"]),
+            () => kept.Select(m => m.MutatorId).ShouldBe(["test.other"]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_mutator_with_nothing_turned_on_is_not_asked(bool on)
+    {
+        IMutator mutator = Generate("a > 1", [("test.one", "b", false)], on ? [] : ["test.one"]).Mutator;
+
+        mutator.ReceivedWithAnyArgs(on ? 1 : 0).Mutate(null!, null!, null!, TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public void A_comment_in_code_that_is_not_compiled_turns_nothing_off()
+    {
+        SyntaxTree tree = CSharpSyntaxTree.ParseText("// mutate-disable-next-line\nclass A;\n#if NEVER\n// mutate-disable-next-line\n#endif\n", cancellationToken: TestContext.Current.CancellationToken);
+
+        MutantGenerator.ReadSuppressions(tree.GetRoot(TestContext.Current.CancellationToken), tree).Keys.ShouldBe([1]);
+    }
 }

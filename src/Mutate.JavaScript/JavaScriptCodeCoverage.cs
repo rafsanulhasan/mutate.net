@@ -15,6 +15,7 @@ public static class JavaScriptCodeCoverage
     public static async Task<CodeCoverage> MeasureAsync(JavaScriptTestRunnerOptions options, string work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(options);
+        await OffContext.Leave();
         Directory.CreateDirectory(work);
         string file = Path.Combine(work, "coverage.json");
         NodeEngine engine = options.Engine;
@@ -24,9 +25,9 @@ public static class JavaScriptCodeCoverage
             options.ProjectDirectory,
             new Dictionary<string, string?> { ["NO_COLOR"] = "1", ["FORCE_COLOR"] = "0" },
             null,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken);
         return File.Exists(file)
-            ? CodeCoverage.Parse(await File.ReadAllTextAsync(file, cancellationToken).ConfigureAwait(false))
+            ? CodeCoverage.Parse(await File.ReadAllTextAsync(file, cancellationToken))
             : throw new InvalidOperationException($"the test runner gave no coverage (exit code {run.ExitCode}): {run.Error.Trim()}");
     }
 }
