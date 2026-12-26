@@ -1,7 +1,7 @@
 # Playwright tests (C#)
 
-A [Playwright for .NET](https://playwright.dev/dotnet/) test drives your app in a real browser. mutate.net (after
-preview7, not on NuGet yet) does two things for such tests, with nothing to configure:
+A [Playwright for .NET](https://playwright.dev/dotnet/) test drives your app in a real browser. mutate.net (new in preview8)
+does two things for such tests, with nothing to configure:
 
 ```text
 Playwright tests found: added the playwright.* mutators for page, server (--exclude-mutator playwright.* turns them off).

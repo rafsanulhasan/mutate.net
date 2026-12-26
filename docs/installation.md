@@ -17,7 +17,7 @@ the machine and in how much of it you can leave out.
 | [Archive](#archives) | Anything else, CI images | No | No | `mutate` | All |
 
 > **Status:** the .NET tool is on NuGet. The installers and scripts are files of the
-> [GitHub release](https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview7). The packages for winget, apt, Homebrew and
+> [GitHub release](https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview8). The packages for winget, apt, Homebrew and
 > npm are built and tested but not published yet, so those commands do not work until they are. To build everything
 > yourself, see [Building the packages](#building-the-packages).
 
@@ -79,8 +79,7 @@ The Windows installers, the install scripts, the macOS package, apt and Homebrew
 | | TypeScript checker (`--ts-checker`) | `tool-ts-checker` |
 
 - Everything is on unless you leave it out.
-- The parts `java`, `cpp`, `php`, `wasm`, `native` and `llvm` are new in preview8, which is not released yet. The installers of 1.0.0-preview7 do not
-  know these names and stop with an error.
+- The parts `java`, `cpp`, `php`, `wasm`, `native` and `llvm` are new in preview8. Older installers do not know these names and stop with an error.
 - Python, Go, Rust, Java, C and C++, and PHP are a single part each, with their test tools.
 - Java, C, C++ and PHP share one engine, which is part of the core, so leaving one of them out saves no space.
 - [WebAssembly](wasm.md), [machine code](native.md) and [LLVM IR](llvm.md) are one part each too.
@@ -153,8 +152,8 @@ see [commands.md](../build/installers/commands.md#windows-msi).
 ## Linux and macOS without root
 
 ```shell
-curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh | sh
-curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh | sh -s -- --components csharp,js
+curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh
+curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh -s -- --components csharp,js
 ```
 
 The script installs for the current user and never asks for `sudo`: the program goes in `~/.local/lib/mutate-net`, the
@@ -189,8 +188,8 @@ blocks them until you choose **Open Anyway** under System Settings > Privacy & S
 ## PowerShell
 
 ```powershell
-irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.ps1 | iex
-& ([scriptblock]::Create((irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.ps1))) -Components csharp,js -WithDashboard
+irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.ps1 | iex
+& ([scriptblock]::Create((irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.ps1))) -Components csharp,js -WithDashboard
 ```
 
 One script for Windows (Windows PowerShell 5.1 or PowerShell 7), Linux and macOS. On Windows it downloads, checks and silently runs the .exe installer;
@@ -226,7 +225,7 @@ They need glibc 2.27 or later.
 Without the repository, `mutate-net-standalone_<version>_amd64.deb` (or `_arm64.deb`) has every part and the dashboard in one file:
 
 ```shell
-sudo apt install ./mutate-net-standalone_1.0.0-preview7_amd64.deb
+sudo apt install ./mutate-net-standalone_1.0.0-preview8_amd64.deb
 sudo dpkg-reconfigure mutate-net-standalone        # changes your answer about the dashboard
 ```
 
@@ -276,8 +275,8 @@ To install it alone:
 | | |
 | --- | --- |
 | Windows | `winget install RafsanulHasan.MutateNet.Dashboard`, or `mutate-dashboard-<version>-win-x64-setup.exe`, which asks whom to install for. The `.msi` installs it for you only |
-| Linux, macOS | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh -s -- --dashboard`. Installs in `~/.local/lib/mutate-dashboard`, runs in the background as you, and prints the upload key once |
-| Debian, Ubuntu | `sudo apt install mutate-dashboard`. Registers a systemd service and prints the upload key once. Without the repository: `sudo apt install ./mutate-dashboard_1.0.0-preview7_amd64.deb` |
+| Linux, macOS | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh \| sh -s -- --dashboard`. Installs in `~/.local/lib/mutate-dashboard`, runs in the background as you, and prints the upload key once |
+| Debian, Ubuntu | `sudo apt install mutate-dashboard`. Registers a systemd service and prints the upload key once. Without the repository: `sudo apt install ./mutate-dashboard_1.0.0-preview8_amd64.deb` |
 | Any system | `install-dashboard.ps1`, with PowerShell |
 | macOS | `mutate-dashboard-<version>-osx-arm64.pkg` or `-osx-x64.pkg`, with the limitation [above](#macos-package) |
 | macOS, Homebrew | `brew install rafsanulhasan/mutate/mutate-dashboard`, then `brew services start mutate-dashboard`. It runs as you and refuses uploads until you give it a key (see [Configuration](dashboard.md#configuration)). For one with a key of its own, run `mutate-dashboard service install --user` instead, or with `sudo` and without `--user` a daemon for the whole machine |

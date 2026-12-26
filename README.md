@@ -2,16 +2,16 @@
 
 **A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.**
 
-It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins (which ran out of memory on the large Go one), and
+It finished the C#, Rust and Go [samples](docs/benchmarks.md) several times faster than Stryker.NET, cargo-mutants and Gremlins (which needs a memory limit for the large Go one), and
 [four of six C# and F# runs](docs/benchmarks.md#next-to-mutato) faster than Mutato, a new tool, with more processor time and memory. On mutate.net's own code
 [Mutato was faster](docs/comparison.md#three-tools-on-mutatenets-own-code), with about half as many mutants. It places every mutant in the code at once, runs only the tests that cover
 each mutant, keeps test hosts warm and reuses results across runs. C# is built on Roslyn, F# on FSharp.Compiler.Service; JavaScript and
 TypeScript (with every test runner StrykerJS supports) on oxc, in Rust, with Babel as the fallback; Rust on syn and cargo; Go on go/types;
-Python on tree-sitter and pytest. New and **experimental** are [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md),
+[Python](docs/python.md) on tree-sitter and pytest. New and **experimental** are [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md),
 which share one engine on tree-sitter, and hand-written [assembly](docs/assembly.md). All of them sit behind the same language-neutral core and the same command.
 
-> **Status: 1.0.0-preview7 is the newest release.** This page describes the code of the main branch. [The milestones](docs/milestones/README.md#preview-8) list what is not
-> released yet and comes with preview8, such as Java, C, C++, PHP, assembly, `.runsettings`, Razor Pages and several projects in one run.
+> **Status: 1.0.0-preview8 is the newest release.** [Its release notes](docs/release-notes/1.0.0-preview8.md) list what is new, such as Java, C, C++, PHP,
+> assembly, `.runsettings`, Razor Pages and several projects in one run. [The milestones](docs/milestones/README.md) show what comes next.
 >
 > mutate.net loads a C# project, compiles every
 > mutant into one assembly, records which tests reach each mutant, and runs only those tests against it in warm
@@ -38,22 +38,22 @@ carries the native engines for Windows x64, Linux x64/arm64 and macOS x64/arm64 
 
 ```powershell
 dotnet tool install --global dotnet-mutate --prerelease
-dotnet mutate run --project src/MyLib/MyLib.csproj
+dotnet mutate run --project src/Bank.Domain/Bank.Domain.csproj
 ```
 
 Or per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`.
 
 The standalone installers need no .NET to run mutate.net and let you pick the languages, test runners, test frameworks,
 reporters and other tools you want, and the [dashboard](docs/dashboard.md), which also has installers of its own. They are files of the
-[GitHub release](https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview7):
+[GitHub release](https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview8):
 
 | | mutate.net | Only the dashboard |
 | --- | --- | --- |
 | Windows | `mutate-net-<version>-win-x64-setup.exe`, or the `.msi` | `mutate-dashboard-<version>-win-x64-setup.exe` (for you, or as a Windows service), or the `.msi` |
 | Debian, Ubuntu | `mutate-net-standalone_<version>_amd64.deb` or `_arm64.deb` | `mutate-dashboard_<version>_amd64.deb` or `_arm64.deb` |
 | macOS 15+ | `mutate-net-<version>-osx-arm64.pkg` or `-osx-x64.pkg` | `mutate-dashboard-<version>-osx-arm64.pkg` or `-osx-x64.pkg` |
-| Linux, macOS, without root | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh \| sh` | The same with `\| sh -s -- --dashboard` |
-| Any system, PowerShell | `irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.ps1 \| iex` | `irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install-dashboard.ps1 \| iex` |
+| Linux, macOS, without root | `curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh \| sh` | The same with `\| sh -s -- --dashboard` |
+| Any system, PowerShell | `irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.ps1 \| iex` | `irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install-dashboard.ps1 \| iex` |
 
 - [Installation guide](build/installers/installation_guide.md): which file you need, and how to install, upgrade and remove it on each system.
 - [Installer commands](build/installers/commands.md): every argument, for silent installs, chosen parts, the dashboard, offline machines and more.
@@ -221,11 +221,11 @@ preview7 also Mocha, Jasmine, Karma (including Angular's `ng test`), Cucumber, T
 for anything else, a test command. `package.json` decides which one; these options override it:
 
 ```powershell
-dotnet mutate --project web/package.json --test-runner cucumber                 # when the project has several
-dotnet mutate --project web/package.json --test-runner-config test/.mocharc.json # the runner's own config file
-dotnet mutate --project web/package.json --test-node-args "--import tsx"        # Node.js options for the test processes
-dotnet mutate --project web/package.json --test-runner tap --test-files "test/*.test.js"
-dotnet mutate --project web/package.json --test-command "npm run test:unit"     # any command: every mutant runs it whole
+dotnet mutate --project web/payments/package.json --test-runner cucumber                 # when the project has several
+dotnet mutate --project web/payments/package.json --test-runner-config test/.mocharc.json # the runner's own config file
+dotnet mutate --project web/payments/package.json --test-node-args "--import tsx"        # Node.js options for the test processes
+dotnet mutate --project web/payments/package.json --test-runner tap --test-files "test/*.test.js"
+dotnet mutate --project web/payments/package.json --test-command "npm run test:unit"     # any command: every mutant runs it whole
 ```
 
 All but Tap and the test command keep their processes warm between mutants and have per-test coverage. Versions,
@@ -235,8 +235,8 @@ mutate.json names and limits: [docs/javascript-test-runners.md](docs/javascript-
 
 TUnit projects need no option either. Tests marked `[Explicit]` are left out, as in a normal TUnit run. A test runs
 together with the tests it depends on (`[DependsOn]`), and a mutant that fails one of those is killed. TUnit's own
-HTML, JSON, JUnit and GitHub reports are switched off while mutants run. On a small project (14 tests) a run takes
-7.1 s, and 10.7 s with Stryker.NET 5.2.0; see [docs/benchmarks.md](docs/benchmarks.md#100-preview7-every-feature-together).
+HTML, JSON, JUnit and GitHub reports are switched off while mutants run. The Bank's `Bank.Domain`
+takes 37.0 s with its TUnit tests and 35.0 s with the same tests in xUnit v3; see [docs/benchmarks.md](docs/benchmarks.md#one-project-every-kind-of-net-test).
 
 ```powershell
 cd samples/Bank/csharp
@@ -296,10 +296,10 @@ tests it selects, in the coverage pass and so for every mutant: mutants that onl
 host discovers, so it means the same for every test framework, on Microsoft.Testing.Platform and on VSTest:
 
 ```powershell
-dotnet mutate --test-filter "FullyQualifiedName~MyApp.Tests.Orders"
+dotnet mutate --test-filter "FullyQualifiedName~Bank.Application.Tests.Savings"
 dotnet mutate --test-filter "Category=Fast&FullyQualifiedName!~Integration"
-dotnet mutate --test-filter "(ClassName=MyApp.Tests.CartTests|Name~Totals)&Owner!=billing"
-dotnet mutate --test-filter "MyApp.Tests.Orders.*,MyApp.Tests.Billing.*"
+dotnet mutate --test-filter "(ClassName=Bank.Application.Tests.Savings.SavingsCalculatorTests|Name~Interest)&FullyQualifiedName!~Validator"
+dotnet mutate --test-filter "Bank.Application.Tests.Savings.*,Bank.Application.Tests.Payments.*"
 ```
 
 Operators are `=`, `!=`, `~` (contains) and `!~`; conditions combine with `&` (binds first), `|`, parentheses and
@@ -371,11 +371,11 @@ See [docs/suggested-tests.md](docs/suggested-tests.md).
 ### Architecture tests (C#)
 
 Tests that use NetArchTest or ArchUnitNET get mutants of their own: `arch.*` mutants break one design rule each (the
-domain uses the infrastructure, a handler is no longer sealed, a repository becomes public), so a rule that is missing,
+application uses the infrastructure, a service is no longer sealed, a mutator becomes public), so a rule that is missing,
 or that matches no type any more, shows up as a survivor. The tests are found on their own; `--architecture-tests <expr>`
 (`"architectureTests"`, same syntax as `--test-filter`) adds rules written with plain reflection, and
 `--exclude-mutator arch.*` turns the mutants off. They run against the original assembly, never the one with mutate.net's
-switch in it, at about 0.3 s per mutant. See [docs/architecture-tests.md](docs/architecture-tests.md).
+switch in it, at about 0.26 s per mutant. See [docs/architecture-tests.md](docs/architecture-tests.md).
 
 ```powershell
 cd samples/Bank/csharp
@@ -400,10 +400,10 @@ does: they become `Ignored` ("static mutant (--ignore-static)") and leave the sc
 `--project` and `--test-project` can be repeated and take globs (`"projects"` and `"testProjects"` in `mutate.json`):
 
 ```powershell
-dotnet mutate --project src/Orders --project src/Billing                      # their test projects are found
-dotnet mutate --project tests/Shop.Tests                                      # every project this test project references
-dotnet mutate --project src/Orders -t tests/Orders.UnitTests -t tests/Orders.IntegrationTests
-dotnet mutate --project "src/**/*.csproj" --project "!src/Legacy/**" --project web/package.json
+dotnet mutate --project src/Bank.Domain --project src/Bank.Application        # their test projects are found
+dotnet mutate --project tests/Bank.Architecture.Tests                         # every project this test project references
+dotnet mutate --project src/Bank.Application -t tests/Bank.Application.UnitTests -t tests/Bank.Application.IntegrationTests
+dotnet mutate --project "src/**/*.csproj" --project "!src/Bank.Api/**" --project web/payments/package.json
 ```
 
 Each test project runs once, for all the projects it references, and one report and one score cover everything, in any mix of
@@ -414,8 +414,8 @@ languages. See [docs/several-projects.md](docs/several-projects.md).
 To mutate a whole solution (as Stryker.NET's `--solution`), pass it instead of a project:
 
 ```powershell
-dotnet mutate run --solution app.slnx          # or --project app.sln, or "solution" in mutate.json
-dotnet mutate run --solution app.slnx --project-filter "src/**" --project-filter "!**/*.Benchmarks.csproj"
+dotnet mutate run --solution Bank.slnx         # or --project Bank.slnx, or "solution" in mutate.json
+dotnet mutate run --solution Bank.slnx --project-filter "src/**" --project-filter "!**/Bank.Api.csproj"
 ```
 
 Run from a folder that holds one `.sln` or `.slnx` and no single project, `dotnet mutate` picks the solution by
@@ -426,8 +426,7 @@ project that covers several projects loads all their mutated assemblies in one s
 runs its coverage pass once, and every test project shares one pool of warm hosts within `--concurrency`. One report
 (json, html, markdown, stryker, toon, pdf) lists every project. A project that fails (it does not compile, or its tests fail
 before mutation) is recorded in the report's `errors` and makes the run exit with 1, while the other projects still
-run; `--break-at` applies to the overall score. On `tests/fixtures/Solution` (two libraries, a test project each and one
-covering both) the solution run takes about 9 s against about 14 s for the two projects run one after another.
+run; `--break-at` applies to the overall score.
 
 Score thresholds work as in Stryker: `--threshold-high` (default 80) and `--threshold-low` (default 60) set where a
 mutation score is good (✅ at or above high), a warning (⚠ between) or bad (❌ below low), and `--break-at <score>`
@@ -457,8 +456,8 @@ them go under `"languages"` in the same file, or in a file of their own such as 
 {
   "thresholds": { "break": 50 },
   "languages": {
-    "csharp": { "project": "src/Shop/Shop.csproj", "mutatorProfile": "strong" },
-    "javascript": { "project": "web/package.json", "testRunner": "vitest" }
+    "csharp": { "project": "src/Bank.Application/Bank.Application.csproj", "mutatorProfile": "strong" },
+    "javascript": { "project": "web/payments/package.json", "testRunner": "vitest" }
   }
 }
 ```
@@ -468,9 +467,9 @@ which file wins and which files are read. Most settings at once:
 
 ```json
 {
-  "project": "src/MyLib/MyLib.csproj",
+  "project": "src/Bank.Application/Bank.Application.csproj",
   "output": ".mutate",
-  "mutate": ["**/*.cs", "!**/Migrations/**"],
+  "mutate": ["**/*.cs", "!Statements/**"],
   "excludeMutators": ["string.*"],
   "keepEquivalent": false,
   "disableEquivalentFilters": ["equivalent.order-then-count"],
@@ -478,7 +477,7 @@ which file wins and which files are read. Most settings at once:
   "mutationLevel": null,
   "includeMutators": ["return.*"],
   "msBuildProperties": { "Configuration": "Debug" },
-  "testProjects": ["tests/MyLib.Tests/MyLib.Tests.csproj", "tests/Integration/**/*.csproj"],
+  "testProjects": ["tests/Bank.Application.UnitTests", "tests/**/*.IntegrationTests.csproj"],
   "concurrency": 4,
   "timeoutFactor": 1.5,
   "timeoutMs": 5000,
@@ -515,9 +514,9 @@ which file wins and which files are read. Most settings at once:
 ```
 
 `"wasm": ["target/wasm32-wasip1/**/*.wasm"]` mutates compiled modules instead of the project's sources, and
-`"native": ["target/debug/build/shop/**/shop-*"]` compiled programs. `"llvm": "cargo test --no-run"` mutates the LLVM IR of that build.
+`"native": ["target/debug/build/calculator/**/unit-*"]` compiled programs. `"llvm": "cargo test --no-run"` mutates the LLVM IR of that build.
 
-For a solution run, `"solution": "app.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
+For a solution run, `"solution": "Bank.slnx"` takes the place of `"project"`, and `"projectFilter"` (globs over the
 project's path relative to the solution, or its name; `!` excludes) picks the projects to mutate.
 
 ### Output for agents and CI
@@ -531,7 +530,7 @@ files, the exit code (and its name) and up to 20 survivors with file, line, muta
 
 ```powershell
 dotnet mutate --format json --reporter json,github --fail-on-survivors   # stdout: {"exitCode":5,"result":"survivors","score":61.54,...}
-dotnet mutate report survivors --file "src/Orders/**" --format json
+dotnet mutate report survivors --file "Savings/**" --format json
 dotnet mutate report mutant 42
 ```
 
@@ -594,7 +593,7 @@ project's folder as `dotnet stryker` is: it then mutates the project that test p
 takes a Stryker config, recognized by its `"stryker-config"` object, so focused configs keep working as they are:
 
 ```powershell
-dotnet mutate -c stryker-config.orders.json
+dotnet mutate -c stryker-config.payments.json
 ```
 
 To convert them for good, `migrate` writes a `mutate.json` per Stryker file and prints a note for each setting that
@@ -603,8 +602,8 @@ mutate.net has [its own](#dashboard)):
 
 ```powershell
 dotnet mutate migrate                                    # stryker-config.json -> mutate.json, same folder
-dotnet mutate migrate --source stryker-config.orders.json --target ../mutate/orders.json
-dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # mutate.orders.json, mutate.cart.json, ...
+dotnet mutate migrate --source stryker-config.payments.json --target ../mutate/payments.json
+dotnet mutate migrate --source "stryker-config.*.json" --target ../mutate   # mutate.payments.json, mutate.lending.json, ...
 ```
 
 A Stryker config's paths (`project`, `test-projects`, `solution`) are read the way Stryker.NET reads them: from
@@ -739,7 +738,7 @@ The C# set covers what Stryker.NET mutates, and more:
 | Blocks | empty a method, accessor or local function body (`return default` when it returns a value), and the body of an `if`, `else`, loop or `try` |
 | Async | `x.ConfigureAwait(false)` → resume on the caller's context, `x.ConfigureAwait(true)` → resume off it, both made testable (below); [how to kill them](docs/configure-await.md) |
 | Parallel tasks | `Task.WhenAll` ↔ `Task.WhenAny`; `Parallel.ForEach` and `Parallel.ForEachAsync` over the first item only, with their exceptions lost (`ForEachAsync`), or one item at a time (strong profile); [how to kill them](docs/parallel-tasks.md) |
-| Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `OrderHandler` → `Order`, a type in another namespace ([more](docs/architecture-tests.md)) |
+| Architecture | for architecture tests only: a layer uses the one above it, `sealed class` → `class`, `internal` → `public`, `AccountService` → `Account`, a type in another namespace ([more](docs/architecture-tests.md)) |
 | Blazor | remove `@onclick="Save"`, a component parameter or `@expression`; `@bind` → one-way; `Changed.InvokeAsync(x)` → `Task.CompletedTask`; `ShouldRender` → `true`, `false` ([all of them](docs/blazor.md#the-mutators)) |
 | Razor Pages, MVC views | remove `@expression`, `<partial>` or `asp-route-id="@Model.Id"`; `<form asp-page="Edit">` → `<form>`; `RedirectToPage("Index")` → `Page()`; `NotFound()` → `Page()` ([all of them](docs/razor-pages.md#the-mutators)) |
 | Stores | for Fluxor: a reducer returns the old state or drops one member, an action is not dispatched, an effect does nothing, `MayDispatchAction` → `true`, `false` ([all of them](docs/stores.md#c-fluxor)) |
@@ -823,7 +822,7 @@ check the signature.
 
 **[How to kill ConfigureAwait mutants](docs/configure-await.md)** has xUnit tests that do it, and the evidence that they work.
 
-They use `CountingContext` from the small package `MutateNet.Testing` (in this repository, not on NuGet yet).
+They use `CountingContext` from the small package [`MutateNet.Testing`](https://www.nuget.org/packages/MutateNet.Testing).
 
 `ConfigureAwait(false)` → `true` is a mutant Stryker.NET makes that ordinary tests don't notice: resuming on the
 caller's context only matters when a SynchronizationContext is present, and only when the task is still running
@@ -1035,7 +1034,7 @@ and are listed apart.
 | Calculator, F# | 36.7 s<br>106 s CPU<br>2.48 GB peak<br>482 mutants: 464 killed, 18 survived, 0 not covered<br>apart: 5 timeouts, 14 hit limits, 7 runtime errors |  |  |
 | Calculator, TypeScript | 66.0 s<br>234 s CPU<br>4.64 GB peak<br>654 mutants: 625 killed, 29 survived, 0 not covered<br>apart: 14 timeouts, 53 hit limits | StrykerJS 10.2.0: 53.8 s<br>191 s CPU<br>1.69 GB peak<br>615 mutants: 584 killed, 31 survived, 0 not covered<br>apart: 39 timeouts | **0.8×** |
 | Calculator, Rust | 6.6 s<br>14 s CPU<br>0.33 GB peak<br>379 mutants: 367 killed, 11 survived, 1 not covered<br>apart: 2 timeouts, 15 hit limits, 5 compile errors | cargo-mutants 27.1.0: 2 min 37 s<br>554 s CPU<br>10.58 GB peak<br>370 mutants: 358 killed, 12 survived, 0 not covered<br>apart: 16 timeouts, 4 compile errors | **23.9×** |
-| Calculator, Go | 1.1 s<br>2 s CPU<br>0.09 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 29.2 s<br>102 s CPU<br>5.66 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered<br>apart: 9 without a verdict (7 timeouts, 2 errors, from a repeat run) | **26.2×** |
+| Calculator, Go | 0.7 s<br>1 s CPU<br>0.18 GB peak<br>223 mutants: 214 killed, 9 survived, 0 not covered<br>apart: 9 hit limits | Gremlins 0.9.2: 24.1 s<br>87 s CPU<br>6.28 GB peak<br>218 mutants: 209 killed, 9 survived, 0 not covered<br>apart: 9 timeouts | **32.9×** |
 | Calculator, Python | 9.9 s<br>24 s CPU<br>0.26 GB peak<br>793 mutants: 753 killed, 30 survived, 10 not covered<br>apart: 1 timeout, 12 hit limits | mutmut 3.10.0: 53.8 s<br>184 s CPU<br>1.91 GB peak<br>746 mutants: 708 killed, 38 survived, 0 not covered<br>apart: 9 timeouts | **5.4×** |
 | Calculator, Java | 11.3 s<br>32 s CPU<br>0.53 GB peak<br>302 mutants: 293 killed, 9 survived, 0 not covered<br>apart: 3 timeouts, 8 hit limits, 1 compile error | PIT 1.24.0: 20.5 s<br>68 s CPU<br>3.78 GB peak<br>264 mutants: 256 killed, 8 survived, 0 not covered<br>apart: 4 timeouts | **1.8×** |
 | Calculator, C | 2.1 s<br>4 s CPU<br>0.16 GB peak<br>445 mutants: 409 killed, 31 survived, 5 not covered<br>apart: 12 hit limits, 2 compile errors | Mull 0.40.0: 1.1 s<br>2 s CPU<br>0.58 GB peak<br>210 mutants: 192 killed, 18 survived<br>apart: 4 timeouts | **0.5×** |
@@ -1044,7 +1043,7 @@ and are listed apart.
 | Bank, C# `Bank.Application` | 2 min 32 s<br>325 s CPU<br>3.54 GB peak<br>3,457 mutants: 2,984 killed, 416 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 17 min 38 s<br>492 s CPU<br>2.26 GB peak<br>2,550 mutants: 1,928 killed, 571 survived, 51 not covered<br>apart: 42 compile errors | **7.0×** |
 | Bank, F# `Bank.Application` | 2 min 37 s<br>383 s CPU<br>3.34 GB peak<br>2,939 mutants: 2,406 killed, 483 survived, 50 not covered |  |  |
 | Bank, Rust | 77.1 s<br>75 s CPU<br>0.60 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 18 min 48 s<br>3,520 s CPU<br>1.57 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **14.6×** |
-| Bank, Go | 65.1 s<br>67 s CPU<br>0.42 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2: did not finish |  |
+| Bank, Go | 58.0 s<br>43 s CPU<br>0.63 GB peak<br>1,678 mutants: 1,342 killed, 298 survived, 38 not covered<br>apart: 14 hit limits, 1 compile error | Gremlins 0.9.2 with `--test-memory-limit 1G`: 3 min 56 s<br>845 s CPU<br>1.63 GB peak<br>1,639 mutants: 1,101 killed, 351 survived, 187 not covered<br>apart: 9 timeouts, 5 runtime errors | **4.1×** |
 | Bank, Python | 4 min 39 s<br>651 s CPU<br>0.86 GB peak<br>9,176 mutants: 7,786 killed, 1,197 survived, 193 not covered | mutmut 3.10.0: 5 min 39 s<br>604 s CPU<br>0.62 GB peak<br>8,247 mutants: 7,045 killed, 1,118 survived, 84 not covered | **1.2×** |
 | Bank, Java | 77.3 s<br>75 s CPU<br>1.15 GB peak<br>2,338 mutants: 1,937 killed, 289 survived, 112 not covered<br>apart: 12 hit limits, 3 compile errors | PIT 1.24.0: 2 min 42 s<br>491 s CPU<br>1.29 GB peak<br>1,975 mutants: 1,671 killed, 216 survived, 88 not covered | **2.1×** |
 | Bank, C | 54.4 s<br>46 s CPU<br>0.64 GB peak<br>3,432 mutants: 2,678 killed, 561 survived, 193 not covered<br>apart: 42 hit limits | Mull 0.40.0: 13 min 39 s<br>142 s CPU<br>0.65 GB peak<br>1,731 mutants: 1,386 killed, 345 survived<br>apart: 8 timeouts | **15.1×** |
@@ -1054,7 +1053,7 @@ and are listed apart.
 | Bank, Angular module | 43.8 s<br>144 s CPU<br>6.18 GB peak<br>266 mutants: 262 killed, 2 survived, 2 not covered<br>apart: 2 hit limits |  |  |
 
 The Bank's integration tests wait for a simulated database. mutate.net adds processes when that leaves cores idle, in every
-language. Java, C, C++ and PHP are new and experimental, and were measured in another container of the same size. Mull is faster than mutate.net
+language. Java, C, C++ and PHP are new and experimental, and were measured in another container of the same size, and so was Go, with the code that becomes preview8. Mull is faster than mutate.net
 on the C and C++ Calculator, with fewer than half as many mutants. It leaves out mutants that no test reaches, so its score is about tested code only. StrykerJS is still faster on Vitest, and [Mutato](https://mutato.dev/), a new C# and F# tool, is faster on
 `Bank.Application` with unit tests alone and on a first run of `Bank.Domain`, and slower on the other four runs. It makes 35 to 41% fewer mutants ([numbers](docs/benchmarks.md#next-to-mutato)).
 
@@ -1129,15 +1128,12 @@ rows only with each other. Timeouts and compile errors are not mutants, so they 
 | --- | ---: | ---: | ---: |
 | Bank.Application, 368 tests | 183.4 s wall<br>3,219 mutants tested, 2,427 killed<br>16 timeouts, 0 compile errors | 974.4 s wall<br>2,411 mutants tested, 1,526 killed<br>0 timeouts, 42 compile errors | 5.3× |
 | Calculator sample | 5.4 s wall<br>28 mutants tested, 22 killed<br>2 timeouts, 2 compile errors | 10.9 s wall<br>18 mutants tested, 13 killed<br>0 timeouts, 1 compile error | 2.0× |
-| VSTest sample, xUnit v2 | 5.6 s wall<br>22 mutants tested, 21 killed<br>2 timeouts, 0 compile errors | 14.5 s wall<br>18 mutants tested, 17 killed<br>0 timeouts, 0 compile errors | 2.6× |
-| TUnit sample | 7.1 s wall<br>39 mutants tested, 35 killed<br>2 timeouts, 0 compile errors | 10.7 s wall<br>31 mutants tested, 26 killed<br>0 timeouts, 0 compile errors | 1.5× |
-| Blazor sample with bUnit | 6.4 s wall<br>138 mutants tested, 88 killed<br>0 timeouts, 0 compile errors | 12.3 s wall<br>30 mutants tested, 19 killed<br>0 timeouts, 0 compile errors | 1.9× |
-| Architecture tests sample | 9.9 s wall<br>28 mutants tested, 18 killed<br>0 timeouts, 0 compile errors | 10.8 s wall<br>10 mutants tested, 8 killed<br>0 timeouts, 1 compile error | 1.1× |
 | CsCheck sample | 15.5 s wall<br>107 mutants tested, 90 killed<br>1 timeout, 0 compile errors | 14.0 s wall<br>39 mutants tested, 33 killed<br>0 timeouts, 1 compile error | 0.9× |
 | FsCheck sample | 5.6 s wall<br>45 mutants tested, 39 killed<br>0 timeouts, 0 compile errors | 10.0 s wall<br>19 mutants tested, 17 killed<br>0 timeouts, 1 compile error | 1.8× |
 
-Of the Blazor sample's mutants 100 are in `.razor` files, where Stryker.NET makes none. An `arch.*` mutant of an
-[architecture test](docs/architecture-tests.md) costs about 0.3 s, because each needs a test process of its own. CPU, memory
+The Bank with every test framework, with bUnit and with architecture tests is in
+[docs/benchmarks.md](docs/benchmarks.md#one-project-every-kind-of-net-test). An `arch.*` mutant of an
+[architecture test](docs/architecture-tests.md) costs about 0.26 s, because each needs a test process of its own. CPU, memory
 and preview6 next to it are in [docs/benchmarks.md](docs/benchmarks.md#100-preview7-every-feature-together).
 
 Stryker.NET ran with `--test-runner mtp`. The standalone `mutate.exe`, the cached and incremental runs, and per-phase CPU and allocations
@@ -1298,13 +1294,17 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   mutators level with C#; mutators for Blazor components, architecture tests, and FsCheck and CsCheck tests; kill
   confirmation; suggested tests for survivors; TOON and PDF reports; standalone installers for Windows, Linux and macOS;
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
-- **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Redux, Fluxor and other stores](docs/stores.md) (done); mutators for [Rx.NET, RxJS, ReactiveUI and other reactive libraries](docs/reactive.md) (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
-  projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run [the likely killers first](docs/performance.md#the-tests-that-matter-first) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
-  (done). See
-  [the milestone](docs/milestones/README.md#preview-8).
-- **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, a list of
-  real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.
+- **1.0.0-preview8**: [Java](docs/java.md), [C and C++](docs/c-and-cpp.md), [PHP](docs/php.md) and hand-written [assembly](docs/assembly.md) (experimental);
+  opt-in mutants in compiled programs: [WebAssembly](docs/wasm.md), [Java bytecode](docs/java.md#mutating-the-compiled-classes), [LLVM IR](docs/llvm.md) and
+  [machine code](docs/native.md) (experimental, not tested on a Mac); mutators for [Playwright.NET](docs/playwright.md), [Razor Pages and MVC views](docs/razor-pages.md),
+  [Redux, Fluxor and other stores](docs/stores.md), and [Rx.NET, RxJS, ReactiveUI and other reactive libraries](docs/reactive.md);
+  [several projects in one run](docs/several-projects.md); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md); [settings files](docs/configuration.md)
+  for each language and [`.runsettings`](docs/runsettings.md); [code coverage](docs/code-coverage.md) in the reports; a dashboard that adds projects from a folder or any git
+  repository, shows runs live and can ask for a sign-in; and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run
+  [the likely killers first](docs/performance.md#the-tests-that-matter-first). See [the release notes](docs/release-notes/1.0.0-preview8.md).
+- **1.0.0-preview9** (planned): stability and performance. A check for stability gaps and the fixes for them, no stale verdicts, `--audit`,
+  hand-edit tests, a list of real .NET projects that work, faster runs on Vitest and of small C# projects on Windows, all benchmarks again, and the two gaps
+  found in the C# mutants: texts inside patterns and LINQ on `ImmutableArray`. Then the score, options and settings are frozen.
   See [the milestone](docs/milestones/README.md#preview-9).
 - **1.0.0-preview10** (planned): a public beta for feedback, with SARIF and GitLab reports and an MCP server. Then a release candidate and
   1.0.0. See [the milestone](docs/milestones/README.md#preview-10).
@@ -1314,7 +1314,8 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
 
 What changed in each preview is in the [CHANGELOG](CHANGELOG.md) and in [docs/release-notes](docs/release-notes).
 
-- **1.0.0-preview7** (released 2026-12-24): the features listed above. See
+- **1.0.0-preview8**: the features listed above. See [the release notes](docs/release-notes/1.0.0-preview8.md).
+- **1.0.0-preview7** (released 2026-12-24): VSTest and TUnit, every StrykerJS test runner, Blazor and installers. See
   [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview6** (released 2026-12-22): F#, agent and CI output, budgets, static mutants, equivalent-mutant
   filters, mutator profiles and Stryker.NET mutation levels, a TypeScript checker, much faster runs on large

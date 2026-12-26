@@ -19,7 +19,7 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 5](../release-plan.md#100-preview5) | Dashboard, IL mutation, incremental file, hit limit, solution-wide runs | done, released 2026-12-21 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
-| [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | in progress |
+| [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released with [these notes](../release-notes/1.0.0-preview8.md) |
 | [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options and settings are frozen | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
@@ -41,7 +41,7 @@ Status: done. Released on 2026-12-24 as `1.0.0-preview7`. See [the release notes
 
 ## Preview 8
 
-Status: in progress. Nothing below is released yet. The new languages and everything below source level are experimental.
+Status: done. Released as `1.0.0-preview8`. See [the release notes](../release-notes/1.0.0-preview8.md). The new languages and everything below source level are experimental.
 
 | Item | What it adds | Status |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
 | [How to kill `ConfigureAwait` mutants](../configure-await.md) | xUnit tests that fail when the call is changed, by hand or by mutate.net. The mutants stay in the score, and only a test that checks the caller's context kills them. | done |
 | [Mutants of parallel tasks](../parallel-tasks.md) (C#, F#) | `Task.WhenAll` ↔ `Task.WhenAny`, and `Parallel.ForEach` and `Parallel.ForEachAsync` with the first item only, one at a time or with lost exceptions. | done |
-| [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small NuGet package for test projects, with the `CountingContext` those tests need. | done, but not published yet |
+| [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small NuGet package for test projects, with the `CountingContext` those tests need. | done, on [NuGet](https://www.nuget.org/packages/MutateNet.Testing) |
 | [Settings files](../configuration.md) | Settings for each language, in one `mutate.json` or a file for each, in JSON or in TOON for AI agents. | done |
 | [`.runsettings`](../runsettings.md) | C# and F# test projects that depend on the file run as they do in `dotnet test`. Moved here from Preview 9. | done |
 | A place for feedback | Issue forms and [GitHub Discussions](https://github.com/rafsanulhasan/mutate.net/discussions), with a [call for testers](../../README.md#help-test-it) on macOS, on ARM64 and with real projects. | done |

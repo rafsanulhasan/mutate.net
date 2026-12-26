@@ -1,20 +1,20 @@
 # Installer commands
 
-Every way to run the installers of mutate.net 1.0.0-preview7 from a command line, for scripts and for machines you manage.
+Every way to run the installers of mutate.net 1.0.0-preview8 from a command line, for scripts and for machines you manage.
 Which file is for whom is in [installation_guide.md](installation_guide.md).
 
 The examples use these names; run them in the folder that has the files:
 
 | Here | File |
 | --- | --- |
-| `setup.exe` | `mutate-net-1.0.0-preview7-win-x64-setup.exe` |
-| `mutate.msi` | `mutate-net-1.0.0-preview7-win-x64.msi` |
-| `dashboard-setup.exe` | `mutate-dashboard-1.0.0-preview7-win-x64-setup.exe` |
-| `dashboard.msi` | `mutate-dashboard-1.0.0-preview7-win-x64.msi` |
-| `mutate.deb` | `mutate-net-standalone_1.0.0-preview7_amd64.deb` (or `_arm64`) |
-| `dashboard.deb` | `mutate-dashboard_1.0.0-preview7_amd64.deb` (or `_arm64`) |
-| `mutate.pkg` | `mutate-net-1.0.0-preview7-osx-arm64.pkg` (or `-osx-x64`) |
-| `dashboard.pkg` | `mutate-dashboard-1.0.0-preview7-osx-arm64.pkg` (or `-osx-x64`) |
+| `setup.exe` | `mutate-net-1.0.0-preview8-win-x64-setup.exe` |
+| `mutate.msi` | `mutate-net-1.0.0-preview8-win-x64.msi` |
+| `dashboard-setup.exe` | `mutate-dashboard-1.0.0-preview8-win-x64-setup.exe` |
+| `dashboard.msi` | `mutate-dashboard-1.0.0-preview8-win-x64.msi` |
+| `mutate.deb` | `mutate-net-standalone_1.0.0-preview8_amd64.deb` (or `_arm64`) |
+| `dashboard.deb` | `mutate-dashboard_1.0.0-preview8_amd64.deb` (or `_arm64`) |
+| `mutate.pkg` | `mutate-net-1.0.0-preview8-osx-arm64.pkg` (or `-osx-x64`) |
+| `dashboard.pkg` | `mutate-dashboard-1.0.0-preview8-osx-arm64.pkg` (or `-osx-x64`) |
 
 ## At a glance
 
@@ -45,7 +45,7 @@ the same names with `_` instead of `-`, in `ADDLOCAL` and `REMOVE`.
 | Other tools | `tool-suggest-tests`, `tool-ts-checker` |
 | Everything | `all` |
 
-`java`, `cpp`, `php`, `wasm`, `native` and `llvm` come with preview8. The files of 1.0.0-preview7 do not know these names and stop with an error.
+`java`, `cpp`, `php`, `wasm`, `native` and `llvm` are new in preview8. Older files do not know these names and stop with an error.
 
 The rules for a list, everywhere but in the .msi:
 
@@ -176,7 +176,7 @@ sudo apt remove mutate-dashboard                                       # or purg
 
 ```shell
 sh install.sh [options]
-curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7/install.sh | sh -s -- [options]
+curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh -s -- [options]
 ```
 
 | Option | Meaning |
@@ -232,7 +232,7 @@ install-dashboard.ps1 [-NoPath] [-From <folder or URL>] [-Uninstall]
 | `-Uninstall` | Remove it. The dashboard's reports and settings stay |
 
 ```powershell
-$release = 'https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview7'
+$release = 'https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8'
 irm $release/install.ps1 | iex                                                                          # without parameters
 & ([scriptblock]::Create((irm $release/install.ps1))) -Components csharp,js -WithDashboard              # with parameters
 
@@ -266,7 +266,7 @@ shasum -a 256 --check --ignore-missing SHA256SUMS               # macOS
 ```
 
 ```powershell
-(Get-FileHash .\mutate-net-1.0.0-preview7-win-x64-setup.exe).Hash   # Windows: compare with the line in SHA256SUMS
+(Get-FileHash .\mutate-net-1.0.0-preview8-win-x64-setup.exe).Hash   # Windows: compare with the line in SHA256SUMS
 ```
 
 ## The dashboard's service

@@ -15,10 +15,9 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 - **Keep it private:** with a read key set, it asks for [a sign-in](#ask-for-a-sign-in) before it shows anything.
 - **Watch live:** `--dashboard-live` shows a run [while it goes on](#watch-a-run-live).
 
-> **The released dashboard, 1.0.0-preview7, does not have everything on this page.** Its installers and its image have uploads, the pages, badges and the
-> background service. [Added projects](#add-projects), [live runs](#watch-a-run-live), the [sign-in](#ask-for-a-sign-in) with its `ReadKeys`, and `AdminKeys` come
-> with preview8. preview7 ignores those settings, so anyone who can open it can read it, also with a read key set. Until then, build the image or the
-> program from this repository to use them.
+> **Update a dashboard of 1.0.0-preview7 or older before you rely on a key.** [Added projects](#add-projects), [live runs](#watch-a-run-live), the
+> [sign-in](#ask-for-a-sign-in) with its `ReadKeys`, and `AdminKeys` are new in preview8. preview7 ignores those settings, so anyone who can open it can
+> read it, also with a read key set.
 
 > **Until you set a read key, anyone who can open the dashboard can read everything on it:** every report with its source code, folder paths,
 > run arguments, the output of runs and live runs. [Set one](#ask-for-a-sign-in) before others can reach its address. The other keys protect uploads
@@ -128,7 +127,7 @@ The machine's service and yours can both be installed, but only one can use port
 
 The image is on Docker Hub as [`rafsanulhasan/mutate-dashboard`](https://hub.docker.com/r/rafsanulhasan/mutate-dashboard),
 for linux/amd64 and linux/arm64. The tag `preview` follows the newest preview; name a version, such as
-`1.0.0-preview7`, to stay on it.
+`1.0.0-preview8`, to stay on it.
 
 ```bash
 docker run -d --name mutate-dashboard --restart unless-stopped -p 8080:8080 \

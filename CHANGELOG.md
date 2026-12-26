@@ -6,6 +6,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+## [1.0.0-preview8] - date not set
+
 ### Added
 
 - **Line, branch and method coverage** next to the mutation score, in every language whose tools can tell it: in the console summary, the HTML report (per file, with the
@@ -39,6 +41,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/dashboard.md](docs/dashboard.md#ask-for-a-sign-in).
 - Documentation: benchmarks of Java, C, C++ and PHP next to PIT, Mull and Infection. mutate.net is about twice as fast as PIT and Infection on both
   samples. Mull is faster on the small C and C++ sample and slower on the large one. See [benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
+- Documentation: [a page for Python](docs/python.md), and examples from the Bank and Calculator samples and mutate.net itself on every page. The Go benchmarks were
+  measured again. Gremlins finishes the Bank sample when it gets a memory limit; mutate.net is 4.1 times as fast there. See
+  [benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
 - Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finished first on five of six
   runs against preview7 and finishes first on two of six now, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
@@ -57,7 +62,6 @@ its own notes in [docs/release-notes](docs/release-notes).
   combine, select, share or time values differently, operators left out, and errors and subscriptions nobody looks after. Seven
   `reactiveui.*` mutators for ReactiveUI view models and bindings in C#. They turn on by themselves. See
   [docs/reactive.md](docs/reactive.md).
-- Fixed: C# projects with interceptors from a source generator, such as ReactiveUI 28, no longer fail to build when mutated (CS9234).
 - `--playwright-timeout-ms` (`"playwrightTimeoutMs"`, default 5000): how long Playwright waits by default in the sandbox, instead of
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
@@ -89,9 +93,10 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Documentation: [how to kill `ConfigureAwait` mutants](docs/configure-await.md), with xUnit tests that fail when the call is changed by hand
   too. The Bank sample has such a test.
 - `MutateNet.Testing`, a package for test projects with `CountingContext`: a `SynchronizationContext` that shows whether an await goes back to its
-  caller. No dependencies, for any test framework. Not published yet.
+  caller. No dependencies, for any test framework.
 - C# and F#: five mutators for parallel tasks. `Task.WhenAll` ↔ `Task.WhenAny`, and for `Parallel.ForEach` and `Parallel.ForEachAsync`: only the first
   item, one item at a time (strong profile), and for `ForEachAsync` its exceptions lost. See [docs/parallel-tasks.md](docs/parallel-tasks.md).
+- Samples: architecture tests for the Calculator in C#.
 - Samples: `Calculator.Web`, `Calculator.PlaywrightTests` and `Bank.PlaywrightTests`; `Bank.BackOffice`, the Bank's back office with Razor Pages.
 
 ### Changed
@@ -118,6 +123,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C# projects with interceptors from a source generator, such as ReactiveUI 28, no longer fail to build when mutated (CS9234).
 - The JavaScript engine says that it needs Node.js 22.12 or later. It said 20 before, but it uses functions that Node.js 20 does not have.
 - Go modules with `replace example.com/m => ../m`, and Rust crates with a `path` dependency outside their workspace, did not build in a run,
   because the copy of the project could not find the folder next to it.
@@ -405,7 +411,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - First public preview: C#, JavaScript/TypeScript (Vitest, Jest), Rust, Go and Python; mutant schemata, per-test
   coverage, warm test hosts, incremental runs, JSON/HTML/Markdown reports.
 
-[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview7...HEAD
+[Unreleased]: https://github.com/rafsanulhasan/mutate.net/compare/v1.0.0-preview8...HEAD
+[1.0.0-preview8]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview8
 [1.0.0-preview7]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview7
 [1.0.0-preview6]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview6
 [1.0.0-preview5]: https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview5
