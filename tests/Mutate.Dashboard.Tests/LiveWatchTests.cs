@@ -72,7 +72,7 @@ public sealed class LiveWatchTests
     [Fact]
     public async Task Once_the_dashboard_is_back_it_tells_of_the_gap_once()
     {
-        _hub.StartAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromException(new HttpRequestException("away")), _ => _context.Later());
+        _hub.StartAsync(Arg.Any<CancellationToken>()).Returns(_ => Task.FromException(new HttpRequestException("away")), _ => Task.FromException(new HttpRequestException("away")), _ => _context.Later());
         await using LiveWatch watch = Watch();
 
         await _context.CheckAsync(async () =>
@@ -83,7 +83,7 @@ public sealed class LiveWatchTests
         await Task.Delay(2500, TestContext.Current.CancellationToken);
 
         _gaps.ShouldBe(1);
-        await _hub.Received(2).StartAsync(Arg.Any<CancellationToken>());
+        await _hub.Received(3).StartAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

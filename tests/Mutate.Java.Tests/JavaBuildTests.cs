@@ -282,9 +282,13 @@ public sealed class JavaBuildTests : IDisposable
 
         File.Delete(Path.Combine(Project, wrapper));
         (await BuildAsync()).Errors.ShouldBe(["Maven was not found. Put mvn on the PATH, or add the Maven wrapper (mvnw) to the project."]);
-        File.Delete(Path.Combine(Project, "pom.xml"));
         File.WriteAllText(Path.Combine(Project, "build.gradle.kts"), "");
+        (await BuildAsync(project: Project)).Errors.ShouldHaveSingleItem().ShouldStartWith("Maven was not found.", Case.Sensitive); // Maven first
+        File.Delete(Path.Combine(Project, "pom.xml"));
         (await BuildAsync(project: Project)).Errors.ShouldBe(["Gradle was not found. Put gradle on the PATH, or add the Gradle wrapper (gradlew) to the project."]);
+
+        File.Delete(Path.Combine(Project, "build.gradle.kts"));
+        (await Should.ThrowAsync<FileNotFoundException>(() => BuildAsync(project: Project))).FileName.ShouldBe(Path.Combine(Project, "pom.xml"));
     }
 
     [Theory]
@@ -312,7 +316,8 @@ public sealed class JavaBuildTests : IDisposable
         string bin = Path.Combine(_root, "bin");
         Directory.CreateDirectory(bin);
         string program = Path.Combine(bin, OperatingSystem.IsWindows() ? name + ".cmd" : name);
-        File.WriteAllText(program, (OperatingSystem.IsWindows() ? "" : "#!/bin/sh\n") + File.ReadAllText(Path.Combine(Project, wrapper)));
+        // Only the system knows what to start it with; sh would find nothing to do in it.
+        File.WriteAllText(program, OperatingSystem.IsWindows() ? File.ReadAllText(Path.Combine(Project, wrapper)) : $"#!{_tool.FilePath}\n");
         File.Delete(Path.Combine(Project, wrapper));
         if (!OperatingSystem.IsWindows())
         {

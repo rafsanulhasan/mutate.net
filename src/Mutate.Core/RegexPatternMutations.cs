@@ -107,8 +107,6 @@ internal static partial class RegexPatternMutations
         /// <summary>The character to parse next; NUL at the end of the pattern. Past the end the pattern is not understood, and reading fails.</summary>
         private char Current => _position == pattern.Length ? '\0' : pattern[_position];
 
-        private char CharAt(int index) => index < pattern.Length ? pattern[index] : '\0';
-
         private bool At(string text) => string.CompareOrdinal(pattern, _position, text, 0, text.Length) == 0;
 
         /// <summary>Moves past the next <paramref name="close"/>.</summary>
@@ -200,7 +198,7 @@ internal static partial class RegexPatternMutations
                 }
                 else if (At("<=") || At("<!"))
                 {
-                    char marker = CharAt(_position + 1);
+                    char marker = pattern[_position + 1];
                     Add(_position + 1, 1, marker == '=' ? "!" : "=", LookaroundNegation, $"lookbehind \"(?<{marker}\" negated at {start}");
                 }
                 else if (Current is not ('<' or '\'' or ':' or '>'))
@@ -316,7 +314,7 @@ internal static partial class RegexPatternMutations
                     first = false;
                     int itemStart = _position;
                     bool single = ParseClassCharacter(out char low);
-                    if (single && Current == '-' && CharAt(_position + 1) is not ']' and not '[')
+                    if (single && Current == '-' && pattern[_position + 1] is not ']' and not '[')
                     {
                         int highStart = _position + 1;
                         _position++;

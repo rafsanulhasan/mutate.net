@@ -90,9 +90,13 @@ internal sealed class GitClient(IReadOnlyList<GitCredential> credentials, string
 
     private async Task<ProcessResult> RunAsync(string folder, TimeSpan limit, CancellationToken cancellationToken, params string[] arguments)
     {
+        Dictionary<string, string?> variables = Variables();
+        // A copy whose .git is damaged is not one for git, which then looks in the folders above it: the checkout and the clean
+        // would throw away the changes of a repository that the dashboard's data happens to be in.
+        variables["GIT_CEILING_DIRECTORIES"] = Path.GetDirectoryName(Path.GetFullPath(folder));
         try
         {
-            return await ProcessRunner.RunAsync(command, arguments, folder, Variables(), limit, cancellationToken);
+            return await ProcessRunner.RunAsync(command, arguments, folder, variables, limit, cancellationToken);
         }
         catch (InvalidOperationException)
         {

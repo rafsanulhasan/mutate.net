@@ -169,6 +169,46 @@ public sealed class ConfigFilesTests : IDisposable
     }
 
     [Theory]
+    [InlineData("cs", "csharp")]
+    [InlineData("fs", "fsharp")]
+    [InlineData("js", "javascript")]
+    [InlineData("ts", "javascript")]
+    [InlineData("py", "python")]
+    [InlineData("golang", "go")]
+    [InlineData("rs", "rust")]
+    [InlineData("c", "cpp")]
+    [InlineData("c++", "cpp")]
+    [InlineData("cxx", "cpp")]
+    [InlineData("assembly", "cpp")]
+    [InlineData("asm", "cpp")]
+    public async Task A_file_with_another_name_of_a_language_is_noted(string other, string name)
+    {
+        _box.Write($"mutate.{other}.json", "{}");
+
+        (await ReadAsync()).Notes.ShouldBe([$"mutate.{other}.json is not read; the file for that language is mutate.{name}.json."]);
+    }
+
+    [Fact]
+    public async Task A_top_level_null_is_the_default()
+    {
+        _box.Write("mutate.json", """{ "native": null, "reporters": null }""");
+
+        MutateConfig config = (await ReadAsync()).ConfigFor(null);
+
+        Assert.Multiple(
+            () => config.Native.ShouldBe(new MutateConfig().Native),
+            () => config.Reporters.ShouldBe(new MutateConfig().Reporters));
+    }
+
+    [Fact]
+    public async Task A_file_that_is_not_utf8_is_an_error()
+    {
+        await File.WriteAllBytesAsync(_box.PathOf("mutate.json"), [.. "{ \"project\": \""u8, 0xFF, .. "\" }"u8], TestContext.Current.CancellationToken);
+
+        (await ErrorAsync()).ShouldStartWith("mutate.json: ", Case.Sensitive);
+    }
+
+    [Theory]
     [InlineData("mutate.json", """{ "languages": { "typescript": {} } }""", "mutate.json: \"languages\" has no language \"typescript\". Use \"javascript\".")]
     [InlineData("mutate.json", """{ "languages": { "cobol": {} } }""", "mutate.json: \"languages\" has no language \"cobol\". Use csharp, fsharp, javascript, python, go, rust, java, cpp, php.")]
     [InlineData("mutate.json", """{ "languages": { "go": 1 } }""", "mutate.json, languages.go: expected an object with settings.")]

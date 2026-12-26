@@ -45,7 +45,7 @@ public sealed class JavaProjectTests : IDisposable
     [Fact]
     public void A_pom_says_its_name_modules_and_folders()
     {
-        string folder = Pom("app", "<modules><module>a</module></modules><build><sourceDirectory>${project.basedir}/java</sourceDirectory></build><profiles><profile><modules><module> b </module></modules></profile></profiles>");
+        string folder = Pom("app", "<modules><module>a</module><other>no</other></modules><build><sourceDirectory>${project.basedir}/java</sourceDirectory><plugins><plugin><module>no</module></plugin></plugins></build><profiles><profile><modules><module> b </module></modules></profile></profiles>");
 
         MavenPom pom = MavenPom.Read(Path.Combine(folder, "pom.xml"));
 

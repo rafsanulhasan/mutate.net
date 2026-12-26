@@ -119,6 +119,9 @@ public sealed class CallersContextTests
         {
             await caller.CheckAsync(() => ResultCache.Empty().SaveAsync(file, [], Token));
             (await caller.CheckAsync(() => ResultCache.LoadAsync(file, Token))).FileHashes.ShouldBeEmpty();
+            // Long enough that reading it is not over at once.
+            await File.WriteAllTextAsync(file, new string(' ', 50_000_000), Token);
+            (await caller.CheckAsync(() => ResultCache.LoadAsync(file, Token))).FileHashes.ShouldBeEmpty();
             (await caller.CheckAsync(() => ResultCache.LoadAsync(file + ".gone", Token))).FileHashes.ShouldBeEmpty();
         }
         finally

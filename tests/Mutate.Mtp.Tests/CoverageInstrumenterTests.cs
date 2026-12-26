@@ -441,6 +441,7 @@ public sealed class CoverageInstrumenterTests : IDisposable
     [InlineData("/_1/Mapped.cs", "Mapped.cs")]
     [InlineData("/_/Shop/Gone.cs", null)]
     [InlineData("/elsewhere/Shop/Mapped.cs", null)]
+    [InlineData("C:/elsewhere/Shop/Mapped.cs", null)]
     [InlineData("/_nothing", null)]
     [InlineData("Mapped.cs", null)]
     public void Mapped_paths_are_found_in_the_repository(string document, string? expected)
@@ -459,6 +460,43 @@ public sealed class CoverageInstrumenterTests : IDisposable
             Assert.Equal(expected, Run(instrumenter).Files!.Single().Path);
         }
     }
+
+    /// <summary>The probes change the content, so a strong name would no longer be true.</summary>
+    [Fact]
+    public void The_copy_does_not_say_that_it_is_signed()
+    {
+        string assembly = Compile(false, DebugInformationFormat.Embedded, ("Shop.cs", "public class Shop { public static int Run() => 1; }"));
+        string signed = Path.Combine(Output, "signed.dll");
+        using (var module = Mono.Cecil.ModuleDefinition.ReadModule(assembly, new Mono.Cecil.ReaderParameters { ReadSymbols = true }))
+        {
+            module.Attributes |= Mono.Cecil.ModuleAttributes.StrongNameSigned;
+            module.Write(signed, new Mono.Cecil.WriterParameters { WriteSymbols = true });
+        }
+
+        File.Move(signed, assembly, overwrite: true);
+
+        new CoverageInstrumenter().Instrument(assembly, ProjectPath, Probed).ShouldBeNull();
+
+        Assert.Multiple(() => IsSigned(assembly).ShouldBeTrue(), () => IsSigned(Path.Combine(Probed, "Shop.dll")).ShouldBeFalse());
+
+        static bool IsSigned(string file)
+        {
+            using var module = Mono.Cecil.ModuleDefinition.ReadModule(file);
+            return module.Attributes.HasFlag(Mono.Cecil.ModuleAttributes.StrongNameSigned);
+        }
+    }
+
+    [Fact]
+    public void A_line_with_a_property_and_its_first_value_belongs_to_the_property() => Check(
+        """
+        public class Shop
+        {
+            static int One { get; } = 1;
+            static int Two { get; } = 2;
+            public static int Run() => One + Two;
+        }
+        """,
+        "0/0", "3/3");
 
     [Fact]
     public void Symbols_inside_the_assembly_do_too()

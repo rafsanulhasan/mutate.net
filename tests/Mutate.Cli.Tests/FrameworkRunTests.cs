@@ -104,6 +104,14 @@ public sealed class FrameworkRunTests : IDisposable
             () => selection.TestApplications.ShouldBe(["a.dll"]));
     }
 
+    [Fact]
+    public void The_first_of_two_framework_properties_counts()
+    {
+        var properties = new Dictionary<string, string> { ["TargetFramework"] = "net11.0", ["TargetFrameworks"] = "net10.0" };
+
+        FrameworkRun.Selection([], properties, []).Preferred.ShouldBe("net11.0");
+    }
+
     [Theory]
     [InlineData("net8.0", "--framework net8.0: no test project targets it (Shop.Tests targets net9.0, net10.0, net11.0, net11.0-android).")]
     [InlineData("net11.0-android", "--framework net11.0-android: its tests do not run as a program on this machine (docs/platforms.md).")]

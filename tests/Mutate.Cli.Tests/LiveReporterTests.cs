@@ -135,6 +135,27 @@ public sealed class LiveReporterTests : IDisposable
         await _dashboard.Connection.Received(1).DisposeAsync();
     }
 
+    /// <summary>The results wait until the end of the run, so that the first of several updates knows the exit code already.</summary>
+    [Fact]
+    public async Task The_end_comes_after_the_last_of_the_results()
+    {
+        LiveReporter reporter = Reporter(interval: s_never);
+        await _dashboard.GetAsync(m => m is LiveRunUpdate);
+        reporter.Phase(new string('x', 300));
+        foreach (int id in Enumerable.Range(1, 250))
+        {
+            reporter.Report(new SchedulerProgress(id, 250, Mutant(id, MutantStatus.Killed)));
+        }
+
+        await Should.NotThrowAsync(() => reporter.EndAsync(0));
+
+        LiveRunUpdate[] updates = [.. _dashboard.Sent.OfType<LiveRunUpdate>()];
+        Assert.Multiple(
+            () => updates.Sum(u => u.Results.Count).ShouldBe(250),
+            () => updates[^1].Phase.ShouldBe(new string('x', 300)),
+            () => _dashboard.Sent.Last().ShouldBe(new LiveRunEnd("1", 0)));
+    }
+
     [Fact]
     public async Task The_next_projects_add_to_what_was_and_move_their_ids_up()
     {

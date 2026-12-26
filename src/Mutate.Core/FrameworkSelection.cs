@@ -24,7 +24,6 @@ public sealed record FrameworkSelection
     /// </summary>
     public string? Pick(string assemblyName, IReadOnlyList<string> frameworks)
     {
-        ArgumentNullException.ThrowIfNull(frameworks);
         foreach (string application in TestApplications)
         {
             string copy = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(application))!, assemblyName + ".dll");

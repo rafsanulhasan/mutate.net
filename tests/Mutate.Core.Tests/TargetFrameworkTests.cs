@@ -59,6 +59,7 @@ public sealed class TargetFrameworkTests : IDisposable
     [InlineData("net11.0-android", "net11.0-android37.0", true)] // the SDK fills the version in
     [InlineData("net11.0-android36.0", "net11.0-android37.0", false)]
     [InlineData("net11.0-windows10.0.19041", "net11.0-windows10.0.19041.0", true)]
+    [InlineData("net11.0-windows10.0.19041", "net11.0-windows10.0.17763", false)]
     [InlineData("net11.0-ios", "net11.0-android", false)]
     [InlineData("netstandard2.0", "netcoreapp2.0", false)]
     public void A_name_matches_what_is_built_for_it(string name, string built, bool expected)
