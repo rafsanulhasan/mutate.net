@@ -224,7 +224,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         long elapsed = timings["coverage request"]!.Total.Ticks;
         Assert.All(coverage.Tests, t => Assert.Equal(elapsed / 3, t.Duration.Ticks));
-        Assert.Equal(elapsed - (elapsed / 3 * 3), coverage.RunOverhead.Ticks);
+        // Nothing left over is not the same as not measured.
+        Assert.Equal(elapsed % 3 == 0 ? s_noCost.Ticks : elapsed % 3, coverage.RunOverhead.Ticks);
     }
 
     [Fact]
@@ -378,17 +379,20 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(seconds), MtpTestRunner.BatchTimeout(TimeSpan.FromMinutes(2), tests));
     }
 
+    /// <summary>What a request costs that shows no cost of its own.</summary>
+    private static readonly TimeSpan s_noCost = TimeSpan.FromMilliseconds(1);
+
     [Fact]
-    public async Task The_overhead_of_a_request_is_the_middle_one_and_never_negative()
+    public async Task The_overhead_of_a_request_is_the_middle_one_and_at_least_a_millisecond_when_none_shows()
     {
         FakeTest Long(string id) => new(id) { Duration = TimeSpan.FromHours(1) };
         FakeTest Short(string id) => new(id) { Duration = TimeSpan.FromTicks(1) };
 
-        Assert.Equal(TimeSpan.Zero, await OverheadAsync(Long("a"), Long("b"), Short("c")));
-        Assert.True(await OverheadAsync(Long("a"), Short("b"), Short("c")) > TimeSpan.Zero);
+        Assert.Equal(s_noCost, await OverheadAsync(Long("a"), Long("b"), Short("c")));
+        Assert.NotEqual(s_noCost, await OverheadAsync(Long("a"), Short("b"), Short("c")));
         // Of an even number the higher of the two in the middle.
-        Assert.True(await OverheadAsync(Long("a"), Long("b"), Short("c"), Short("d")) > TimeSpan.Zero);
-        Assert.Equal(TimeSpan.Zero, await OverheadAsync(Long("a")));
+        Assert.NotEqual(s_noCost, await OverheadAsync(Long("a"), Long("b"), Short("c"), Short("d")));
+        Assert.Equal(s_noCost, await OverheadAsync(Long("a")));
 
         async Task<TimeSpan> OverheadAsync(params FakeTest[] tests)
         {
@@ -735,6 +739,105 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task Stages_share_one_fresh_host_and_end_with_the_first_failure()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a"), FakeTest.Kills("b", 2), new FakeTest("c"));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        TestStage[] stages = [new(["a"], s_long), new(["b"], s_long * 2), new(["c"], s_long * 3)];
+
+        StagedRunResult killed = await runner.RunMutantInStagesAsync(2, stages, hitLimit: 9, Token);
+        StagedRunResult survived = await runner.RunMutantInStagesAsync(1, stages, hitLimit: 9, Token);
+
+        Assert.Multiple(
+            () => (killed.Result.Status, killed.Result.KillingTestId, killed.StagesRun, killed.Limit).ShouldBe((MutantStatus.Killed, "b", 2, s_long * 2)),
+            () => (survived.Result.Status, survived.StagesRun, survived.Limit).ShouldBe((MutantStatus.Survived, 3, s_long * 3)),
+            () => killed.Result.Duration.ShouldBeGreaterThan(TimeSpan.Zero),
+            () => platforms.Hosts.Count.ShouldBe(2),
+            // Active from the start of the process to the last stage.
+            () => platforms.Hosts[0].Runs.ShouldBe([(2, "a", true), (2, "b", true)]),
+            () => platforms.Hosts[1].Runs.ShouldBe([(1, "a", true), (1, "b", true), (1, "c", true)]),
+            () => platforms.Hosts.ShouldAllBe(h => h.Disposed && h.MutantAtStart != 0));
+        (await Should.ThrowAsync<ArgumentNullException>(() => runner.RunMutantInStagesAsync(1, null!, 0, Token))).ParamName.ShouldBe("stages");
+    }
+
+    [Theory]
+    [InlineData("limit", MutantStatus.HitLimit)]
+    [InlineData("crash", MutantStatus.RuntimeError)]
+    [InlineData("hang", MutantStatus.Timeout)]
+    [InlineData("nothing", MutantStatus.RuntimeError)]
+    public async Task A_stage_that_ends_badly_is_the_last(string how, MutantStatus expected)
+    {
+        var platforms = new FakePlatforms(new FakeTest("a"), new FakeTest("b", Runs: h =>
+        {
+            if (how == "limit")
+            {
+                h.ReachHitLimit();
+            }
+
+            return how == "nothing" ? null : TestOutcome.Passed;
+        }), new FakeTest("c"))
+        {
+            Configure = h => h.BeforeRun = host => host.Runs[^1].Tests != "b" ? Task.CompletedTask
+                : how == "crash" ? throw new HostFailedException("gone")
+                : how == "hang" ? Task.Delay(Timeout.Infinite, Token)
+                : Task.CompletedTask,
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        TimeSpan limit = how == "hang" ? TimeSpan.FromMilliseconds(200) : s_long;
+
+        StagedRunResult result = await runner.RunMutantInStagesAsync(1, [new(["a"], s_long), new(["b"], limit), new(["c"], s_long)], hitLimit: 9, Token);
+
+        (result.Result.Status, result.StagesRun, result.Limit).ShouldBe((expected, 2, limit));
+        platforms.Hosts.ShouldHaveSingleItem().Runs.Select(r => r.Tests).ShouldBe(["a", "b"]);
+    }
+
+    [Theory]
+    [InlineData(0.6, true, true)]
+    [InlineData(0.5, true, false)]
+    [InlineData(0.6, false, false)]
+    public async Task Hosts_that_keep_the_cores_busy_start_again_with_fewer_threads(double busy, bool xunit, bool limited)
+    {
+        StandIns.Compile(_output.Application, "public class Tests { }");
+        if (xunit)
+        {
+            StandIns.Compile(Path.Combine(_output.Output, "xunit.v3.core.dll"), """
+                namespace Xunit.v3 { public class XunitTestFrameworkDiscoverer { System.Reflection.Assembly _a; protected virtual System.Type[] GetExportedTypes() => _a.GetExportedTypes(); } }
+                """);
+        }
+
+        // As many hosts as cores, each busy for its share of the time.
+        int hosts = Math.Max(2, Environment.ProcessorCount);
+        var used = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();
+        FakeTest[] tests = [.. Enumerable.Range(0, 2 * hosts).Select(i => new FakeTest($"t{i:D3}"))];
+        var platforms = new FakePlatforms(tests)
+        {
+            Cpu = id => used.TryAdd(id, true) ? TimeSpan.Zero : TimeSpan.FromSeconds(busy * Environment.ProcessorCount / hosts),
+        };
+        await using var runner = new MtpTestRunner(Options(concurrency: hosts), platforms, new OneSecond());
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+        await runner.RunMutantAsync(1, ["t000"], s_long, Token);
+
+        string settings = Path.Combine(_output.Work, "sandbox", "xunit.runner.json");
+        Assert.Multiple(
+            () => coverage.HostCpuUtilization!.Value.ShouldBe(busy, 0.001),
+            () => File.Exists(settings).ShouldBe(limited),
+            () => platforms.Hosts.Count(h => h.Disposed).ShouldBe(limited ? hosts : 0),
+            () => platforms.Hosts.Count.ShouldBe(limited ? hosts + 1 : hosts));
+        (await runner.FindDoubtfulVerdictsAsync(Token)).ShouldBeEmpty();
+    }
+
+    /// <summary>A clock on which everything takes a second.</summary>
+    private sealed class OneSecond : TimeProvider
+    {
+        private int _reads;
+
+        public override long TimestampFrequency => 1;
+
+        public override long GetTimestamp() => Interlocked.Increment(ref _reads) == 1 ? 1 : 2;
+    }
+
+    [Fact]
     public async Task A_fresh_host_that_does_not_start_is_an_error()
     {
         var platforms = new FakePlatforms(new FakeTest("a")) { MtpFails = start => start == 2 };
@@ -760,6 +863,24 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.True(platforms.Hosts[0].Killed);
         Assert.Equal([1], await runner.FindDoubtfulVerdictsAsync(Token));
         Assert.Equal(1, runner.DoubtfulVerdicts);
+    }
+
+    [Fact]
+    public async Task A_mutant_that_hangs_in_its_slower_tests_is_not_in_doubt()
+    {
+        var platforms = new FakePlatforms(new FakeTest("fast"), new FakeTest("slow"))
+        {
+            Configure = h => h.BeforeRun = host => host.ActiveMutant == 2 && host.Runs[^1].Tests == "slow" ? Task.Delay(Timeout.Infinite, Token) : Task.CompletedTask,
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(1, ["fast"], s_long, Token);
+        await runner.RunMutantAsync(2, ["fast"], s_long, Token);
+
+        MutantRunResult hung = await runner.RunMutantAsync(2, ["slow"], TimeSpan.FromMilliseconds(200), Token);
+
+        hung.Status.ShouldBe(MutantStatus.Timeout);
+        // The survivor of the host that is gone is, though.
+        (await runner.FindDoubtfulVerdictsAsync(Token)).ShouldBe([1]);
     }
 
     [Fact]

@@ -319,7 +319,9 @@ over hosts), with hints on the biggest costs. The JSON report's `phases` always 
 
 A mutant's covering tests run fastest first, in up to `--test-stages` (`"testStages"`, default 3) run requests: a
 first request of the fast tests, then slower ones only when nothing failed. A mutant a unit test kills no longer
-waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant.
+waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant. Tests that already killed mutants in
+the same file go first, and static mutants, which run every test, start with the tests that reach the rest of their file
+([how](docs/performance.md#the-tests-that-matter-first)).
 
 C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
 the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to three times the cores (at most
@@ -1283,7 +1285,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Redux, Fluxor and other stores](docs/stores.md) (done); mutators for [Rx.NET, RxJS, ReactiveUI and other reactive libraries](docs/reactive.md) (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
+  and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run [the likely killers first](docs/performance.md#the-tests-that-matter-first) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, a list of

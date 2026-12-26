@@ -60,6 +60,7 @@ Status: in progress. Nothing below is released yet. The new languages and everyt
 | [LLVM IR mutation](../llvm.md) | Opt-in mutants for clang and Rust builds, which also reach C++ templates and headers. | done |
 | [Machine code mutation](../native.md) | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. | done: Linux and macOS on x64 and Arm64, Windows on x64; not tested on a Mac |
 | .NET runs faster than Mutato | Cheaper test requests, tests compiled ahead of time and more test processes ([what changed](../performance.md#what-mutato-shows)). Faster than Mutato on [four of six runs](../benchmarks.md#next-to-mutato), where preview7 was on one. | done; Mutato still leads on fast unit tests |
+| [The tests that matter first](../performance.md#the-tests-that-matter-first) (C#, F#) | Runs start with the tests that are likely to kill a mutant, also for mutants that need a fresh process. | done |
 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | Reports and live runs hold source code. With a read key set, every page, the API and live runs need a key or a sign-in. | done |
 | [Several projects and test projects in one run](../several-projects.md) | Repeatable `--project` and `--test-project` with globs, `"projects"` in the settings, F# in solution runs, and projects of different languages in one report. | done |
 | [Code coverage in the reports](../code-coverage.md) (all languages) | Line, branch and method coverage next to the mutation score, counted as each language's usual tool does. | done |

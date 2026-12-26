@@ -96,6 +96,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Changed
 
+- C# and F# runs put the tests that are likely to kill a mutant first, so projects with slow tests finish sooner. Static mutants run in stages
+  inside their fresh process, starting with the tests that reach the rest of their file. Tests that killed other mutants of the file go
+  first, and a verdict that is checked again starts with the test that killed before. See
+  [docs/performance.md](docs/performance.md#the-tests-that-matter-first).
+- When the coverage pass keeps at least 60% of the cores busy, xUnit v3 test processes run fewer tests side by side while mutants are tested. A
+  `maxParallelThreads` of your own (`xunit.runner.json` or `CollectionBehavior`) is kept.
 - C# and F# runs are faster ([what changed](docs/performance.md#what-mutato-shows)): test requests no longer lose 38 ms on Linux, xUnit v3 hosts look only at the
   classes they need, and mutants in static fields run only the tests that read the field.
 - C# and F# tests are compiled to machine code ahead of time, in the sandbox only. The first run fetches the compiler from NuGet (26 MB) and keeps up to 512 MB of

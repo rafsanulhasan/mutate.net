@@ -80,29 +80,62 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         }
 
         var total = TimeSpan.Zero;
-        IEnumerable<IGrouping<int, string>> groups = testIds.GroupBy(Index).OrderBy(g => g.Key).ToList();
-        if (canReach is not null && groups.Where(g => canReach(mutantId, g.Key)).ToList() is { Count: > 0 } reachable)
-        {
-            groups = reachable;
-        }
-
-        foreach (IGrouping<int, string> group in groups)
+        foreach (IGrouping<int, string> group in ByRunner(mutantId, testIds))
         {
             MutantRunResult result = await runners[group.Key]
-                .RunMutantAsync(mutantId, [.. group.Select(id => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..])], Durations.Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken);
+                .RunMutantAsync(mutantId, [.. group.Select(WithoutIndex)], Durations.Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken);
             total += result.Duration;
             if (result.Status != MutantStatus.Survived)
             {
-                return result with
-                {
-                    KillingTestId = result.KillingTestId is null ? null : $"{group.Key}{Separator}{result.KillingTestId}",
-                    Duration = total,
-                };
+                return From(group.Key, result, total);
             }
         }
 
         return new MutantRunResult(MutantStatus.Survived, null, total);
     }
+
+    /// <inheritdoc />
+    /// <remarks>Each project has a process of its own, so a mutant goes through the stages of one project after the other.</remarks>
+    public async Task<StagedRunResult> RunMutantInStagesAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        await OffContext.Leave();
+        if (runners.Count == 1)
+        {
+            return await runners[0].RunMutantInStagesAsync(mutantId, stages, hitLimit, cancellationToken);
+        }
+
+        var total = TimeSpan.Zero;
+        TimeSpan limit = TimeSpan.Zero;
+        foreach (int runner in ByRunner(mutantId, stages.SelectMany(s => s.TestIds)).Select(g => g.Key))
+        {
+            (int Stage, TestStage Tests)[] own = [.. stages
+                .Select((s, i) => (i, s with { TestIds = [.. s.TestIds.Where(id => Index(id) == runner).Select(WithoutIndex)] }))
+                .Where(s => s.Item2.TestIds.Count > 0)];
+            StagedRunResult run = await runners[runner].RunMutantInStagesAsync(mutantId, [.. own.Select(s => s.Tests)], hitLimit, cancellationToken);
+            total += run.Result.Duration;
+            limit = run.Limit;
+            if (run.Result.Status != MutantStatus.Survived)
+            {
+                return new StagedRunResult(From(runner, run.Result, total), own[run.StagesRun - 1].Stage + 1, limit);
+            }
+        }
+
+        return new StagedRunResult(new MutantRunResult(MutantStatus.Survived, null, total), stages.Count, limit);
+    }
+
+    /// <summary>The tests of each runner, without the runners that cannot reach the mutant (unless none can).</summary>
+    private List<IGrouping<int, string>> ByRunner(int mutantId, IEnumerable<string> testIds)
+    {
+        List<IGrouping<int, string>> groups = [.. testIds.GroupBy(Index).OrderBy(g => g.Key)];
+        return canReach is not null && groups.Where(g => canReach(mutantId, g.Key)).ToList() is { Count: > 0 } reachable ? reachable : groups;
+    }
+
+    private static MutantRunResult From(int runner, MutantRunResult result, TimeSpan total) => result with
+    {
+        KillingTestId = result.KillingTestId is null ? null : $"{runner}{Separator}{result.KillingTestId}",
+        Duration = total,
+    };
 
     /// <inheritdoc />
     public async Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken)
@@ -124,6 +157,8 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
             await runner.DisposeAsync().ConfigureAwait(false);
         }
     }
+
+    private static string WithoutIndex(string id) => id[(id.IndexOf(Separator, StringComparison.Ordinal) + 1)..];
 
     private static int Index(string id) =>
         int.Parse(id.AsSpan(0, id.IndexOf(Separator, StringComparison.Ordinal)), System.Globalization.CultureInfo.InvariantCulture);
