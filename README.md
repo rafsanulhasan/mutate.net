@@ -1285,11 +1285,11 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   the dashboard as a service and container. See [the release notes](docs/release-notes/1.0.0-preview7.md).
 - **1.0.0-preview8** (in progress): [Java](docs/java.md), [C and C++](docs/c-and-cpp.md) and [PHP](docs/php.md) (done, experimental); hand-written [assembly](docs/assembly.md) (done, experimental); [Playwright.NET mutators](docs/playwright.md) for C# (done); mutators for [Redux, Fluxor and other stores](docs/stores.md) (done); mutators for [Rx.NET, RxJS, ReactiveUI and other reactive libraries](docs/reactive.md) (done); mutators for [Razor Pages and MVC views](docs/razor-pages.md) (done); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md) (done); a dashboard on Blazor that adds
   projects from a folder or any git repository and shows runs live; [mutation at WASM level](docs/wasm.md) (done); a comparison with Mutato (done)
-  and [faster .NET runs](docs/performance.md#what-mutato-shows) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
+  and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run [the likely killers first](docs/performance.md#the-tests-that-matter-first) (done); opt-in mutants in [Java bytecode](docs/java.md#mutating-the-compiled-classes) (done), [LLVM IR](docs/llvm.md) (done) and [machine code](docs/native.md) (done, experimental, not tested on a Mac); a sign-in to read the dashboard
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, a list of
-  real .NET projects that work, faster Vitest runs, [the likely killers first](docs/performance.md#the-tests-that-matter-first) in C# and F# (done). Then the score, options and settings are frozen.
+  real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.
   See [the milestone](docs/milestones/README.md#preview-9).
 - **1.0.0-preview10** (planned): a public beta for feedback, with SARIF and GitLab reports and an MCP server. Then a release candidate and
   1.0.0. See [the milestone](docs/milestones/README.md#preview-10).

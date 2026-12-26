@@ -193,7 +193,7 @@ unit tests keep the cores busy.
   the one before. The next request is sent only when the one before killed nothing, so a mutant a unit test kills
   no longer waits for the end-to-end tests. A survivor pays at most two extra requests (about 40 ms each on Bank).
   Each stage gets its own time limit from its tests' baseline. Mutants in static initializers, which need a fresh
-  host, ran in one request up to preview8; see [the tests that matter first](#the-tests-that-matter-first).
+  host, ran in one request up to preview7; see [the tests that matter first](#the-tests-that-matter-first).
   `--test-stages 1` restores one request per mutant.
 - **More hosts for C# and F#.** The default is one host per logical core (at most 16). The coverage pass measures how busy
   the hosts kept the machine (their processes' CPU time over the pass's wall time); when they left cores idle, the
@@ -314,7 +314,7 @@ timing-dependent mutants per run, the same spread as between two "before" runs.
 - For C# and F#, automatic concurrency decides once, from the coverage pass; a suite whose coverage pass is CPU bound but whose
   mutants wait on I/O (or the other way round) gets a poor guess. Changing the host count during the mutant phase,
   from the hosts' measured utilization, would follow the run, as the other languages do since preview7.
-- Mutants in static initializers need a fresh host. Since preview9 their tests run
+- Mutants in static initializers need a fresh host. Since preview8 their tests run
   [in stages too](#the-tests-that-matter-first).
 - A test's baseline time does not include its class or collection fixture, so a stage of "fast" tests can still pay
   for a slow fixture the first time it is used in a host.
@@ -405,7 +405,7 @@ Microsoft.Testing.Platform.
 ## The tests that matter first
 
 In the full run of `Mutate.CSharp` (8,077 mutants, 1,131 tests), the 1,798 mutants that need a fresh process took 84% of the test time. Each ran every test in
-one request, although all of them were killed, 805 by a single test. Starting their processes took only 0.1 to 0.2 s each. For preview9, C# and F# runs
+one request, although all of them were killed, 805 by a single test. Starting their processes took only 0.1 to 0.2 s each. For preview8, C# and F# runs
 changed in four ways:
 
 - **Stages inside the fresh process.** Such a mutant now runs in [stages](#what-changed-1) too, all in the same process with the mutant active throughout. The
@@ -417,7 +417,7 @@ changed in four ways:
   the cores busy, each host gets its share of them. mutate.net writes that into the copy of `xunit.runner.json` in its sandbox. A
   `maxParallelThreads` of your own, there or in `CollectionBehavior`, stays as it is.
 
-It also showed that stages had been off on some suites: tests too fast to report a time left no fixed cost to measure, and "none" was read as "not measured".
+It also showed that stages had been off on some suites since the coverage pass got faster: tests too fast to report a time left no fixed cost to measure, and "none" was read as "not measured".
 
 The order never decides that a mutant survives, since that still takes every test. It can decide between `Killed` and `HitLimit` or `Timeout`, when one test fails
 and another never ends: whichever comes first ends the run, as before.
