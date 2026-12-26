@@ -20,7 +20,7 @@ its own notes in [docs/release-notes](docs/release-notes).
   settings name. See [docs/several-projects.md](docs/several-projects.md).
 - `--solution` mutates F# projects too. Together with `--project`, it mutates only those projects of the solution; `--project` had no effect there before.
 - **Java, C, C++ and PHP**, all experimental: point `--project` at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`. Java runs on
-  Maven or Gradle with JUnit 4, 5, 6 or TestNG; C and C++ on CMake with CTest and GoogleTest; PHP on PHPUnit 9 or later. 57, 51 and 65 mutators,
+  Maven or Gradle with JUnit 4, 5, 6 or TestNG; C and C++ on CMake with CTest and GoogleTest; PHP on PHPUnit 9 or later. 57, 51 and 65 mutators (Java and PHP have 42 and 36 more for streams, see below),
   per-test coverage, the hit limit, the result cache and all reports work as in the other languages. See [docs/java.md](docs/java.md),
   [docs/c-and-cpp.md](docs/c-and-cpp.md) and [docs/php.md](docs/php.md). The standalone installers have them as the parts `java`, `cpp` and `php`.
 - `--test-filter` works for Java, C, C++ and PHP too. JUnit tags, CTest labels and PHPUnit groups are the `Category`.
@@ -62,7 +62,7 @@ its own notes in [docs/release-notes](docs/release-notes).
   its own 30 s, and at least 45 s for each mutant with such tests. Mutants that took a button away ended as timeouts before.
 - `--wasm <file>` (`"wasm"`) mutates compiled WebAssembly modules from Rust, C and C++ instead of their sources, and runs the tests in
   them in a built-in runtime. The mutants (26 `wasm.*` mutators) are shown at their place in the source. The standalone installers have it
-  as the part `wasm`. See [docs/wasm.md](docs/wasm.md).
+  as the part `wasm`. Experimental. See [docs/wasm.md](docs/wasm.md).
 - `--native <file>` (`"native"`) mutates compiled test programs in machine code, on Linux and macOS (x64, Arm64; not tested on a Mac) and Windows (x64): Rust, Go, C++ with GoogleTest, or any
   program that exits with 0 when it passes. The instructions change in memory (on macOS in a copy), so nothing is compiled (26 `native.*` mutators). In
   the standalone installers it is the part `native`. Experimental. See [docs/native.md](docs/native.md).
@@ -118,6 +118,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- The JavaScript engine says that it needs Node.js 22.12 or later. It said 20 before, but it uses functions that Node.js 20 does not have.
 - Go modules with `replace example.com/m => ../m`, and Rust crates with a `path` dependency outside their workspace, did not build in a run,
   because the copy of the project could not find the folder next to it.
 - C# projects with several target frameworks: the first in the list was mutated, whatever the tests used, so a new MAUI app did not

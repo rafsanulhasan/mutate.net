@@ -1,5 +1,8 @@
 # Mutating WebAssembly
 
+> Experimental. Check surprising results, and please
+> [report them](https://github.com/rafsanulhasan/mutate.net/issues).
+
 `--wasm` mutates a compiled WebAssembly module instead of its source code. mutate.net changes the instructions, runs the tests
 that are in the module in a runtime of its own, and shows each mutant at its line in the source:
 
@@ -80,7 +83,7 @@ Measured on 4 cores (Linux) with the [samples](../samples/README.md), without th
 | Rust Calculator, debug build | 174 | 2.5 s |
 | Rust Bank, debug build | 698 | 29 s |
 
-The sample's module builds in 1.7 s for the Calculator. The Rust Bank takes 82 s when mutated in its source, but that is not the same set
+The sample's module builds in 1.7 s for the Calculator. The Rust Bank takes [77 s](benchmarks.md#the-two-samples-in-every-language) when mutated in its source, but that is not the same set
 of mutants, so the two times do not compare one to one.
 
 ## Blazor WebAssembly

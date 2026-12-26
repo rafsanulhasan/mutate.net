@@ -45,6 +45,8 @@ the same names with `_` instead of `-`, in `ADDLOCAL` and `REMOVE`.
 | Other tools | `tool-suggest-tests`, `tool-ts-checker` |
 | Everything | `all` |
 
+`java`, `cpp`, `php`, `wasm`, `native` and `llvm` come with preview8. The files of 1.0.0-preview7 do not know these names and stop with an error.
+
 The rules for a list, everywhere but in the .msi:
 
 - A group that you name nothing of is installed whole: `js` is JavaScript with every runner, framework, reporter and tool, and no

@@ -12,7 +12,7 @@ language but assembly; each language's own section lists what it has on top. A c
 | Go | 78 | 22 | [Go](#go) |
 | Python | 123 | 22 | [Python](#python) |
 | Java | 127 | 22 | [Java](#java), and [bytecode mutators](#java-bytecode-mutators) with `--bytecode` |
-| C and C++ | 51 | 22 | [C and C++](#c-and-c-1) |
+| C and C++ | 51 | 22 | [C and C++](#c-and-c) |
 | PHP | 101 | 22 | [PHP](#php) |
 | Assembly | 26 | - | [Assembly](#assembly) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
@@ -941,7 +941,7 @@ experimental ([java.md](java.md)).
 |  | `assign.xor-to-and` | ^= → &= |
 | `bit` | `bit.ushr-to-shl` | \>\>\> → \<\< |
 | `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
-| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own → swap |
+| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own to swap |
 | `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue in a loop |
 | `method` | `method.add-to-subtract`, `method.subtract-to-add` | a.add(b) ↔ a.subtract(b) (BigDecimal, BigInteger) |
 |  | `method.divide-to-multiply`, `method.multiply-to-divide` | a.divide(b) ↔ a.multiply(b) (BigDecimal, BigInteger) |
@@ -1023,7 +1023,8 @@ code, Kotlin, Scala and Groovy) is mutated in the compiled classes. With `--byte
 
 ## C and C++
 
-`--language c` and `--language cpp` list the same ids. In C, `return.to-empty` never applies. Support for C and C++ is
+`--language c` and `--language cpp` list the same ids. In C, `return.to-empty` never applies, `method.*` swaps `fmin()` and
+`fmax()`, and `return.to-null` returns a null pointer. Support for C and C++ is
 experimental ([c-and-cpp.md](c-and-cpp.md)).
 
 <!-- mutators:cpp -->
@@ -1037,7 +1038,7 @@ experimental ([c-and-cpp.md](c-and-cpp.md)).
 |  | `assign.to-plain` | x += y → x = y (any compound assignment) |
 |  | `assign.xor-to-and` | ^= → &= |
 | `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
-| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own → swap |
+| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own to swap |
 | `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue in a loop |
 | `method` | `method.max-to-min`, `method.min-to-max` | std::max() ↔ std::min() |
 | `rel` | `rel.gt-to-le` | \> → \<= |
@@ -1072,10 +1073,10 @@ Support for PHP is experimental ([php.md](php.md)).
 | `call` | `call.unwrap` | trim(x) → x, for functions that change their argument and return it |
 | `cast` | `cast.removal` | (int) x → x (any cast) |
 | `coalesce` | `coalesce.to-default` | a ?? b → b |
-|  | `coalesce.to-value` | a ?? b to a |
+|  | `coalesce.to-value` | a ?? b → a |
 | `concat` | `concat.remove-left` | a . b → b |
-|  | `concat.remove-right` | a . b to a |
-| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own → swap |
+|  | `concat.remove-right` | a . b → a |
+| `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own to swap |
 | `identity` | `identity.identical-to-not-identical`, `identity.not-identical-to-identical` | === ↔ !== |
 | `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue in a loop |
 |  | `loop.foreach-to-empty` | foreach over x → foreach over \[\] |

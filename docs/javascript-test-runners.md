@@ -58,6 +58,8 @@ and type form groups and resources, as [the sample](../samples/Bank/csharp/web/l
 
 ## Limits
 
+- **Jest:** one Jest project per run: with `projects` in the config, only the root project is used. Native ES modules
+  (`--experimental-vm-modules`) are not supported.
 - **Karma:** only the first browser of the config is used. With a framework other than Jasmine or Mocha, every mutant
   that is reached runs all tests.
 - **Tap:** a test file is one test, so a mutant runs whole files, and static mutants are not marked as such.

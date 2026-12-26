@@ -235,7 +235,7 @@ public sealed partial class MutatorDocumentTests
     private static partial Regex Swap();
 
     // The JavaScript, Rust, Go and Python engines write "x to y", C# and F# "x → y".
-    [GeneratedRegex(@" → | to (?!(?:an|the|that|ignore|its)\b|a\b(?!\.| =| if))")]
+    [GeneratedRegex(@" → | to (?!(?:an|the|that|ignore|its|swap)\b|a\b(?!\.| =| if|$))")]
     private static partial Regex Arrow();
 
     [GeneratedRegex(@"[\\`*_\[\]<>|{}$~]")]

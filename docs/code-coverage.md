@@ -51,7 +51,7 @@ Left out, as in Coverlet:
 - **Files.** The files that mutate.net can mutate, so tests are not among them. `--mutate` narrows them. C# and F# report every file of the project.
 - **Lines** are lines on which a statement begins (JavaScript, TypeScript, Python, Go) or that have machine code or bytecode (Java, C, C++, Rust, PHP).
 - **Branches** are the ways a condition can go. In JavaScript and TypeScript each operand of `&&`, `||` and `??` is a branch and so is a default value, as
-  in Istanbul. In Python a branch is a jump from one line to another, as in coverage.py. In PHP it is a stretch of code without a jump in it, as in
+  in Istanbul. In Python a branch is one of the two ways of an `if`, `elif`, `while`, `for` or `case`, as in coverage.py. In PHP it is a stretch of code without a jump in it, as in
   Xdebug and PHPUnit.
 - **Methods** are functions and methods of which some line ran. PHPUnit counts a method only when all its lines ran, so its own figure can be lower.
 - **C++:** GCC sees two ways on after each call that can throw an exception. mutate.net leaves them out. Templates count once, whatever number of types

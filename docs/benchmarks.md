@@ -16,7 +16,7 @@ The README has the summary; this page has every number.
 | OS | Windows 11 Pro, build 26300; Ubuntu 24.04 under WSL 2 (8 logical processors) for the Linux runs |
 | Tools | .NET SDK 11.0.101, Node.js 24.11.1, rustc 1.100.1, Stryker.NET 5.2.0, StrykerJS 10.2.0, cargo-mutants 27.1.0, mutmut 3.10.0, Go 1.27.5, Gremlins 0.9.2 |
 
-Nothing else heavy ran during the measurements. Absolute times will differ on other machines; the ratios between
+Nothing else heavy ran during the measurements, except where a section says so. Absolute times will differ on other machines; the ratios between
 tools are the useful part.
 
 ## How it was measured
@@ -83,7 +83,9 @@ killed, 99.3%**, and **the 12 runs took 3 h 24 min**, one project after the othe
   machine, and its counts are those of that run. After a full run some files were run again when a test or a file changed;
   the counts are the final ones, and the times are those of the full runs.
 - **What was left out:** the slowest end-to-end tests of five projects, which start whole builds. With them a run takes hours to days.
-- **No other tool was run on the whole solution,** so there is no speed ratio here. The rows named Mutate.Core further down time one project of the
+- **No other tool is in this table.** On 2026-12-26 Stryker.NET and Mutato were run on newer code of mutate.net, next to mutate.net itself. On the 16 projects that all
+  three could test, Mutato took 180 minutes, mutate.net 457 and Stryker.NET 981. Those tables are in
+  [comparison.md](comparison.md#three-tools-on-mutatenets-own-code). The rows named Mutate.Core further down time one project of the
   solution, the core library, next to Stryker.NET.
 
 In the next run, with the code that becomes preview8, 40,509 of 40,726 mutants were killed (99.5%). Each of the 217 that are left is in
@@ -125,17 +127,17 @@ report an endless loop as a timeout.
 | Rust | **mutate.net** | 3 | 379 | 367 | 11 | 1 | 96.8% | 2 | 15 | 5 | 0 | **6.6 s** | 14 s | 0.33 GB | **23.9×** |
 | Rust | cargo-mutants 27.1.0 | 1 | 370 | 358 | 12 | 0 | 96.8% | 16 | n/a | 4 | n/a | 2 min 37 s | 554 s | 10.58 GB |  |
 | Go | **mutate.net** | 3 | 223 | 214 | 9 | 0 | 96.0% | 0 | 9 | 0 | 0 | **1.1 s** | 2 s | 0.09 GB | **26.2×** |
-| Go | Gremlins 0.9.2 | 3 | 218 | 209 | 9 | 0 | 95.9% | 0 | n/a | 0 | n/a | 29.2 s | 102 s | 5.66 GB |  |
+| Go | Gremlins 0.9.2 | 3 | 218 | 209 | 9 | 0 | 95.9% | not recorded | n/a | 0 | n/a | 29.2 s | 102 s | 5.66 GB |  |
 | Python | **mutate.net** | 3 | 793 | 753 | 30 | 10 | 95.0% | 1 | 12 | 0 | 0 | **9.9 s** | 24 s | 0.26 GB | **5.4×** |
 | Python | mutmut 3.10.0 | 1 | 746 | 708 | 38 | 0 | 94.9% | 9 | n/a | n/a | n/a | 53.8 s | 184 s | 1.91 GB |  |
 | Java | **mutate.net** | 3 | 302 | 293 | 9 | 0 | 97.0% | 3 | 8 | 1 | 0 | **11.3 s** | 32 s | 0.53 GB | **1.8×** |
 | Java | PIT 1.24.0 | 1 | 264 | 256 | 8 | 0 | 97.0% | 4 | n/a | 0 | 0 | 20.5 s | 68 s | 3.78 GB |  |
 | C | **mutate.net** | 3 | 445 | 409 | 31 | 5 | 91.9% | 0 | 12 | 2 | 0 | **2.1 s** | 4 s | 0.16 GB | **0.5×** |
-| C | Mull 0.40.0 | 1 | 210 | 192 | 18 | 0 | 91.4% | 4 | n/a | n/a | n/a | 1.1 s | 2 s | 0.58 GB |  |
+| C | Mull 0.40.0 | 1 | 210 | 192 | 18 | n/a | 91.4% | 4 | n/a | n/a | n/a | 1.1 s | 2 s | 0.58 GB |  |
 | C++ | **mutate.net** | 3 | 374 | 348 | 26 | 0 | 93.0% | 2 | 9 | 2 | 0 | **20.4 s** | 51 s | 1.35 GB | **0.7×** |
-| C++ | Mull 0.40.0 | 1 | 157 | 138 | 19 | 0 | 87.9% | 8 | n/a | n/a | n/a | 14.6 s | 47 s | 1.53 GB |  |
+| C++ | Mull 0.40.0 | 1 | 157 | 138 | 19 | n/a | 87.9% | 8 | n/a | n/a | n/a | 14.6 s | 47 s | 1.53 GB |  |
 | PHP | **mutate.net** | 3 | 388 | 372 | 16 | 0 | 95.9% | 1 | 11 | 0 | 0 | **9.4 s** | 18 s | 0.31 GB | **1.9×** |
-| PHP | Infection 0.35.16 | 1 | 503 | 478 | 25 | 0 | 95.0% | 6 | n/a | 0 | n/a | 18.0 s | 67 s | 0.24 GB |  |
+| PHP | Infection 0.35.16 | 1 | 503 | 478 | 25 | n/a | 95.0% | 6 | n/a | 0 | n/a | 18.0 s | 67 s | 0.24 GB |  |
 
 ### Bank, with unit and integration tests
 
@@ -161,11 +163,11 @@ Bank are three runs.
 | Java | **mutate.net** | 1 | 2,338 | 1,937 | 289 | 112 | 82.8% | 0 | 12 | 3 | 0 | **77.3 s** | 75 s | 1.15 GB | **2.1×** |
 | Java | PIT 1.24.0 | 1 | 1,975 | 1,671 | 216 | 88 | 84.6% | 0 | n/a | 0 | 0 | 2 min 42 s | 491 s | 1.29 GB |  |
 | C | **mutate.net** | 1 | 3,432 | 2,678 | 561 | 193 | 78.0% | 0 | 42 | 0 | 0 | **54.4 s** | 46 s | 0.64 GB | **15.1×** |
-| C | Mull 0.40.0 | 1 | 1,731 | 1,386 | 345 | 0 | 80.1% | 8 | n/a | n/a | n/a | 13 min 39 s | 142 s | 0.65 GB |  |
+| C | Mull 0.40.0 | 1 | 1,731 | 1,386 | 345 | n/a | 80.1% | 8 | n/a | n/a | n/a | 13 min 39 s | 142 s | 0.65 GB |  |
 | C++ | **mutate.net** | 1 | 2,491 | 1,988 | 380 | 123 | 79.8% | 0 | 20 | 28 | 0 | **4 min 6 s** | 499 s | 1.52 GB | **2.0×** |
-| C++ | Mull 0.40.0 | 1 | 673 | 551 | 122 | 0 | 81.9% | 16 | n/a | n/a | n/a | 8 min 21 s | 657 s | 1.49 GB |  |
+| C++ | Mull 0.40.0 | 1 | 673 | 551 | 122 | n/a | 81.9% | 16 | n/a | n/a | n/a | 8 min 21 s | 657 s | 1.49 GB |  |
 | PHP | **mutate.net** | 1 | 3,292 | 2,575 | 598 | 119 | 78.2% | 0 | 19 | 0 | 0 | **1 min 54 s** | 350 s | 0.67 GB | **2.1×** |
-| PHP | Infection 0.35.16 | 1 | 3,833 | 3,102 | 731 | 0 | 80.9% | 3 | n/a | 0 | n/a | 4 min 3 s | 422 s | 0.50 GB |  |
+| PHP | Infection 0.35.16 | 1 | 3,833 | 3,102 | 731 | n/a | 80.9% | 3 | n/a | 0 | n/a | 4 min 3 s | 422 s | 0.50 GB |  |
 | React module, Vitest | **mutate.net** | 1 | 448 | 386 | 57 | 5 | 86.2% | 0 | 0 | 0 | 0 | **4 min 18 s** | 776 s | 1.43 GB | **0.8×** |
 | React module, Vitest | StrykerJS 10.2.0 | 1 | 368 | 326 | 38 | 4 | 88.6% | 0 | n/a | n/a | 2 | 3 min 16 s | 580 s | 1.25 GB |  |
 | Angular module, Karma | **mutate.net** | 1 | 266 | 262 | 2 | 2 | 98.5% | 0 | 2 | 0 | 0 | **43.8 s** | 144 s | 6.18 GB |  |
@@ -173,17 +175,31 @@ Bank are three runs.
 - **Slower than the other tool on Vitest:** mutate.net has 0.8× StrykerJS's speed on the React module and on the TypeScript Calculator.
   The Calculator has 67 mutants that never end, against StrykerJS's 39, and 14 of them wait out the 5 s time limit.
 - **Gremlins did not finish the Bank:** on 2026-12-23 the machine ran out of memory (15 GB) after 90 s and the run was killed. It was
-  not tried again, so that row is from then. On the Calculator one of its three runs also ran out of memory: 75.6 s, the others
+  not tried again, so that row is from then. Nor was it tried with fewer `--workers` or with `--test-memory-limit`, which caps the
+  memory of each mutant's tests. The script that ran the benchmark did not record the mutants that Gremlins reports as run timed out or
+  errored. In a repeat on the Calculator on 2026-12-26 with one worker there were 7 and 2, with the same 209 killed and 9 survived. On the Calculator one of its three runs also ran out of memory: 75.6 s, the others
   28.2 and 29.2 s.
-- **cargo-mutants has no coverage pass,** so mutants that no test reaches count as survived there.
+- **On the Bank in Python mutate.net is ahead because it runs more processes at once.** mutmut runs one per core, 4 here; mutate.net may start up to 8, because the
+  tests wait. Held to 4, it took 460 s on 2026-12-23, against 256 s on its own and 347 s with mutmut. It also used a little more CPU time (651 s against 604 s)
+  and memory, for 11% more mutants.
+- **cargo-mutants has no coverage pass,** so mutants that no test reaches count as survived there. It ran with `-j 4`; its default is one
+  job. It gives each endless loop at least 20 s, where mutate.net's hit limit stops most of them at once. For its 16 timeouts on the
+  Calculator that is 320 s spread over 4 jobs, about half of its 2 min 37 s.
 - **Mull is faster on the C and C++ Calculator,** with fewer than half as many mutants. It mutates LLVM's intermediate code and builds
   once. Most of mutate.net's time on the C++ Calculator, 13 of 20 s, goes to compiling.
 - **On the Bank in C mutate.net is 15.1× as fast.** Mull runs a whole test program for each mutant, and there the integration tests wait
   for a simulated database. mutate.net runs only the tests that reach the mutant.
 - **The Bank in C++ takes mutate.net 4 min 6 s against 8 min 21 s with Mull.** Half of mutate.net's time is compiling, twice, because 28 mutants did not
   compile the first time.
+- **The C and C++ runs are from before runs measured [code coverage](#code-coverage-in-the-reports),** which compiles the project once more. In C++ that adds to
+  a first run (7 s on the Calculator, on another container), and was not measured on the Bank.
+- **Mull leaves out mutants on lines that no test reaches,** and its report does not say how many. So its score is about tested code only, and
+  cannot be compared with the scores here. Without uncovered mutants mutate.net has 82.7% on the Bank in C and 84.0% in C++, next to Mull's 80.1% and 81.9%,
+  with other mutants.
 - PIT and Mull make fewer mutants, each with its default mutators; Infection makes more than mutate.net on both samples. The PHP errors that Infection
   reports are counted as kills here.
+- **Infection makes no mutants in code that no test covers,** unless it gets `--with-uncovered`, which it did not here. So its "No coverage" is n/a,
+  and its score is one of covered code only. On the Bank mutate.net's score without its 119 uncovered mutants is 81.2%, next to Infection's 80.9%.
 - The C# Calculator was tested by Stryker.NET at its default mutation level, which makes fewer mutants.
 
 **Processes are added when tests wait.** Outside .NET, mutate.net starts with half as many processes as there are cores, 2 here. It then
@@ -232,7 +248,8 @@ Both tools compile the test assemblies to machine code and keep them for the nex
 | `Bank.Domain`, unit and integration | **mutate.net** | 683 | 512 | 141 | 30 | 75.0% | 2 | 53.6 s (53.0 to 56.4) | 48.3 s | 180 s | 5.08 GB | **0.89×** | **0.98×** |
 | `Bank.Domain`, unit and integration | Mutato 0.9.10 | 441 | 297 | 112 | 32 | 67.3% | 0 | 48.0 s (47.3 to 56.3) | 47.4 s | 107 s | 1.00 GB |  |  |
 
-- **mutate.net is faster on four of the six:** both C# Calculators, the F# Calculator and `Bank.Application` with all tests.
+- **mutate.net is faster on four of the six:** both C# Calculators, the F# Calculator and `Bank.Application` with all tests. On mutate.net's own code Mutato was faster
+  on every project ([numbers](comparison.md#three-tools-on-mutatenets-own-code)).
 - **Mutato is faster on `Bank.Application` with unit tests,** and on a first run of `Bank.Domain`. On a repeat run of `Bank.Domain` the two are level.
 - **mutate.net pays with processor and memory.** It uses 1.3 to 3.6 times the CPU time and 1.8 to 5 times the memory, because it starts up to 12 test processes
   on 4 cores where Mutato has 3. `--concurrency 4` keeps it lower.
@@ -246,6 +263,8 @@ Both tools compile the test assemblies to machine code and keep them for the nex
   in C#. The table has the run with the median time.
 - **Preview7 on another container, for scale:** 27.6, 27.6, 31.4, 28.8, 138.5 and 123.1 s on 2026-12-24, in the order of the table, when Mutato took 20.1, 19.5,
   33.1, 15.4, 112.4 and 56.2 s.
+- **The score of `Bank.Application` is lower than in the tables of 2026-12-24** (80.8%, there 86.3%) with the same 3,457 mutants, because only a test that checks the
+  caller's context now kills a `ConfigureAwait(false)` mutant ([why](configure-await.md#what-a-kill-tells-you)).
 - **How it was counted:** Mutato counts a mutant that hangs as killed. Here it is a timeout, as for every other tool. mutate.net ran with
   `--no-cache --no-result-cache`; Mutato without its history, and its build output was deleted before every run.
 
@@ -312,7 +331,7 @@ The ports have the same modules, rules and tests, so the difference is what each
 
   | Kind | C# | F# | Rust | Go | Python | Java | C | C++ | PHP |
   | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-  | Comparisons (`rel`, `eq`) | 733 | 687 | 874 | 926 | 739 | 771 | 1,245 | 921 | 864 |
+  | Comparisons (`rel`, `eq`, and `identity` in PHP) | 733 | 687 | 874 | 926 | 739 | 771 | 1,245 | 921 | 864 |
   | Arithmetic (`arith`) | 208 | 302 | 366 | 212 | 194 | 85 | 396 | 237 | 233 |
   | Logic (`logic`) | 147 | 105 | 114 | 137 | 108 | 131 | 145 | 138 | 123 |
 
@@ -427,7 +446,7 @@ The same TypeScript calculator with 7 tests for every runner.
   preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.
 - **preview6 cannot run** the VSTest project, the TUnit sample (its `[Explicit]` tests end the run) or the six new JavaScript runners.
 - **The command runner is slower than StrykerJS** because this build ran half the cores' worth of commands at once (2
-  here) and StrykerJS one fewer than the cores (3). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
+  here) and StrykerJS one per core (4). `--concurrency 3` made them level. The released preview7 starts with 2 as well,
   but adds more when cores sit idle.
 - **Tap is level:** both tools start a Node.js process per test file for every mutant.
 - StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.
@@ -489,7 +508,7 @@ concurrency.
 - **Both tools killed 28 mutants on every runner.** mutate.net also stopped 2 endless loops and StrykerJS 1, which are not in the
   mutants tested. mutate.net makes 46 mutants and StrykerJS 45; mutants that no
   test reaches are not in the table's counts. The command runner has no coverage, so it tests all of them.
-- **Command:** mutate.net ran 2 commands at once here and StrykerJS 3. With `--concurrency 3` mutate.net took 14.9 s
+- **Command:** mutate.net ran 2 commands at once here and StrykerJS 4. With `--concurrency 3` mutate.net took 14.9 s
   (median of 3 runs).
 - **Cucumber** is version 12, because StrykerJS 10.2.0 failed in its first test run with Cucumber 13.3.0.
 - **Jasmine 7** is outside the range StrykerJS's Jasmine runner declares (below 7), but it ran.
@@ -539,6 +558,9 @@ rustc 1.100.1 and cargo-mutants 27.1.0.
 - Results: on the sample mutate.net killed 43 of 59 (4 survived, 12 not covered), cargo-mutants caught 43 of 58
   (15 missed). On strsim mutate.net killed 226 of 369 (44 survived, 92 not covered, 4 timeouts, 3 compile
   errors), cargo-mutants caught 276 of 363 (80 missed, 3 unviable, 4 timeouts).
+- **The two tools do not run the same tests on strsim.** cargo-mutants runs the doc tests too, mutate.net does not. Without them
+  cargo-mutants catches 224 instead of 276, and its run is about half as long (checked on Linux on 2026-12-26). So the strsim times
+  above, on both systems, are not for the same work.
 - Other benchmarks were running on the machine during the first two measured cargo-mutants runs on strsim
   (395 s and 495 s); the other three took 256 to 271 s, so the median is affected little.
 
@@ -576,7 +598,7 @@ cores times the 3.6 GHz base clock. Background programs on the machine add to th
   instrumented tests took 2.38x as long as plain ones; the Windows `monitoring` run on more-itertools went from
   1,447 s to 1,111 s and `switch` from 2,040 s to 1,614 s.
 - **Coverage modes.** `switch` runs the instrumented copy and records each switch a test evaluates: exact, but
-  the coverage step took 87 s, and the per-test times it measures include the switches. `monitoring` runs a plain
+  the coverage step took 85 s, and the per-test times it measures include the switches. `monitoring` runs a plain
   copy under `sys.monitoring` (Python 3.12+; older Pythons fall back to `switch`) with one LINE event per line and
   test, and counts a mutant reached when any line of its statement ran (Python reports a multi-line literal on its
   first line only). Then the test hosts time every passing test once on the instrumented copy, and each mutant's
@@ -641,7 +663,7 @@ The phases of the last run of each on the larger project:
 
 The type check costs 2 to 3 s, and about half of that comes back: changes that cannot compile are no longer tried, so
 the second compile is gone. The larger project was written by a script that has since been removed, with the project it repeated. No
-other F# tool was timed.
+other F# tool was timed on these two; for Mutato on the F# Calculator see [next to Mutato](#next-to-mutato).
 
 ## Linux (WSL 2)
 
@@ -695,11 +717,12 @@ one run) and `bench/summarize_results.py` prints the medians.
   with `--concurrency 8` it takes 17.6 min. The coverage step alone took 228 s with 4 hosts and 89 s with 8.
 - **Process start-up** is much cheaper on Linux, so the tools that start a process per mutant gain most:
   cargo-mutants on strsim 271 s on Windows, 69 s here; Gremlins on go-udiff 812 s against 90 s; StrykerJS is faster
-  than mutate.net here on both TypeScript samples. mutate.net, which keeps a few test hosts warm, changes less.
+  than mutate.net here on both TypeScript samples. mutate.net starts a process per mutant in Rust and Go too, and gains as much there on
+  the small samples: 5.0 times on rust-calculator and 8 times on go-calculator, against 5.8 and 6 times for cargo-mutants and Gremlins.
 - **Rust and Go samples** take under half a second: the copies are reused between runs, so the build is cached.
 - **mutmut** ran as `mutmut run` with its defaults, the `mutants/` folder removed before each run, and with
-  `[tool.mutmut] source_paths = ["more_itertools"]` added to more-itertools' `pyproject.toml`. mutmut 3 needs
-  `fork`, so it cannot run natively on Windows.
+  `[tool.mutmut] source_paths = ["more_itertools"]` added to more-itertools' `pyproject.toml`. On Linux it
+  forks a process for every mutant; on Windows, where it runs since 3.9.0, it starts a new Python process for each instead.
 - **mutmut hangs** on the mutant `more_itertools.more.xǁ_concurrent_teeǁ__next____mutmut_6` (in 2 of 3 earlier runs
   the mutant process kept one core busy for over 20 minutes; its timeout did not stop it). The run in the table had
   a watchdog that killed any mutant process older than 2 minutes.

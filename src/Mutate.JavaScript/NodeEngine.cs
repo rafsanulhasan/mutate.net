@@ -204,7 +204,7 @@ public sealed record NodeEngine(string NodePath, string ScriptPath)
         }
         catch (System.ComponentModel.Win32Exception ex)
         {
-            throw new InvalidOperationException($"Could not start Node.js ({info.FileName}): {ex.Message}. Install Node.js 20 or later, or set MUTATE_NODE.", ex);
+            throw new InvalidOperationException($"Could not start Node.js ({info.FileName}): {ex.Message}. Install Node.js 22.12 or later, or set MUTATE_NODE.", ex);
         }
     }
 }

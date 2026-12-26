@@ -22,7 +22,7 @@ npx mutate-net --help
 
 Settings can live in a `mutate.json` (`npx mutate-net init` writes one).
 
-Needs Node.js 20 or later, on Windows, macOS 15+ (not tested on a Mac yet) or Linux with glibc, x64 or
+Needs Node.js 22.12 or later, on Windows, macOS 15+ (not tested on a Mac yet) or Linux with glibc, x64 or
 arm64. No .NET is needed. The program comes in a package of its own per platform (`@mutate-net/linux-x64`, ...),
 which npm picks; do not install with `--omit=optional`.
 

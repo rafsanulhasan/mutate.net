@@ -49,9 +49,9 @@ mutate.net's own tests make the same changes by hand and compare the verdicts.
 | --- | --- |
 | Arithmetic | `add` ↔ `sub`, `inc` ↔ `dec`, `imul` → `add`, `mulsd` ↔ `divsd`, `minsd` ↔ `maxsd`, `neg` removed |
 | Bits | `and` ↔ `or`, `xor` → `and`, `shl` ↔ `shr`, `sar` → `shr`, `rol` ↔ `ror`, `not` removed |
-| Conditions | `jl` → `jge` and `jle`, also for `setl`, `cmovl`, and `b.lt`, `csel`, `cbz` on Arm64 |
+| Conditions | `jl` → `jge` and `jle`, also for `setl`, and `b.lt`, `cset` on Arm64; only the opposite for `cmovl`, and `csel`, `cbz` on Arm64 |
 | Numbers | a loaded number + 1; `movsx` ↔ `movzx` |
-| Effects | a store or a call removed |
+| Effects | a store (except to the stack) or a call removed |
 
 A mutant that puts zeros where the sign belongs, or moves the boundary of a comparison that never meets it, often changes nothing the function
 promises. Expect more such equivalent mutants than in C.
@@ -76,7 +76,7 @@ Measured once on 4 cores, with unit and integration tests. Not counted are hit l
 
 - Only CMake with CTest.
 - Not mutated, with a warning: files for Microsoft's assembler (MASM), GNU assembler files on Windows, and other processors, such as 32-bit x86.
-- Not mutated, without a warning: code inside macros, `.rept` and `%rep`; 16-bit and 32-bit parts; instructions that use their own
+- Not mutated, without a warning: NASM files when the build is for Arm64; code inside macros, `.rept` and `%rep`; 16-bit and 32-bit parts; instructions that use their own
   address (`.` or `$`); the numbers of system calls; stack pointer arithmetic.
 - Not supported: assembly inside other languages (`asm` in C, `global_asm!` in Rust) and Go's own assembler.
 - Code that measures its own size or timing sees the added jumps.

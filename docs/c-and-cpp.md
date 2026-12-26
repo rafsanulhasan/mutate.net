@@ -1,7 +1,7 @@
 # C and C++
 
-**Experimental.** C and C++ support is new in preview 8. It was tried on the [samples](../samples/README.md) and small projects, with GCC on
-Linux only. Check surprising results, and please [report them](https://github.com/rafsanulhasan/mutate.net/issues).
+**Experimental.** C and C++ support is new in preview 8. It was tried on the [samples](../samples/README.md) and small projects, mostly with GCC,
+on Linux only. Check surprising results, and please [report them](https://github.com/rafsanulhasan/mutate.net/issues).
 
 ```sh
 dotnet mutate --project CMakeLists.txt     # or the folder
@@ -12,7 +12,7 @@ dotnet mutate --project CMakeLists.txt     # or the folder
 | | |
 | --- | --- |
 | CMake | 3.15 or later: `MUTATE_CMAKE`, else `cmake` on the PATH. The `ctest` beside it lists the tests |
-| Compiler | The one CMake finds for the project |
+| Compiler | The one CMake finds for the project. C++14 or later needs GCC 9 or Clang 9 or later |
 | Tests | Any test program that CTest knows (`enable_testing()` and `add_test`, or `gtest_discover_tests`) |
 
 `--property Name=Value` sets a CMake variable, like `-DName=Value`. It can be repeated:
@@ -24,7 +24,7 @@ dotnet mutate --project . --property CMAKE_CXX_COMPILER=clang++ --property BUILD
 ## How it works
 
 1. The folder with the `CMakeLists.txt` is copied, and the engine writes every mutant into the copy, behind a switch.
-2. The project's own compiler builds the copy once. A mutant that does not compile is left out and shown as a compile error. The build folder
+2. The project's own compiler builds the copy once, as a `Debug` build (change it with `--property CMAKE_BUILD_TYPE=...`), with Ninja when it is on the PATH. A mutant that does not compile is left out and shown as a compile error. The build folder
    stays in the output folder, so the next run builds only what changed.
 3. Every test runs once to record which mutants it reaches.
 4. Each mutant runs in new processes, with only the tests that reach it, until one fails. So no mutant can harm the run of another one, and
@@ -46,7 +46,7 @@ dotnet mutate --project . --test-filter "Category!=integration"
 
 ## Mutators
 
-51, listed in [mutators.md](mutators.md#c-and-c-1) and by `dotnet mutate list-mutators --language cpp` (or `c`).
+51, listed in [mutators.md](mutators.md#c-and-c) and by `dotnet mutate list-mutators --language cpp` (or `c`).
 
 ## Speed
 
@@ -59,13 +59,22 @@ On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs, next
 | Bank, C | 54.4 s | 13 min 39 s |
 | Bank, C++ | 4 min 6 s | 8 min 21 s |
 
+Measured on 2026-12-24, before runs measured code coverage. That compiles the project a second time: on another container it added 7 s to a first run
+of the C++ Calculator (18.3 s without it) and 0.1 s in C. `--no-code-coverage` leaves it out. Only mutate.net's Calculator times are medians of 3 runs; the
+others are single runs.
+
 ## Known limits
 
-- Only CMake with CTest. Make, Meson, Bazel and Visual Studio projects are not supported.
+- Only CMake with CTest. Make, Meson, Bazel and Visual Studio projects are not supported here. For those, [`--llvm`](llvm.md) (with clang)
+  and [`--native`](native.md) mutate what their own build makes.
 - Files outside the folder of the `CMakeLists.txt` (`../shared`) are not copied, so a project that needs them does not build.
-- Code in macros is not mutated. A `constexpr` function that the compiler evaluates gets no active mutant there, so such mutants can survive
+- Not mutated: tests, examples and benchmarks, by the names of their folders and files, code of others (`third_party`, `external`, `extern`, `vendor`, `_deps`),
+  and files that end in `.inl`, `.ipp` or `.tpp`. `--mutate` does not bring them back.
+- The initial values of global variables are not mutated, nor `static` ones inside functions in C.
+- The body of a macro is not mutated. A `constexpr` function that the compiler evaluates gets no active mutant there, so such mutants can survive
   although a `static_assert` would notice the change.
-- CTest fixtures (`FIXTURES_SETUP`) and `DEPENDS` are ignored: every test has to work on its own.
+- CTest fixtures (`FIXTURES_SETUP`), `DEPENDS`, `RUN_SERIAL`, `RESOURCE_LOCK`, `TIMEOUT` and `SKIP_REGULAR_EXPRESSION` are ignored: every test has to
+  work on its own, and next to others.
 - The errors of MSVC are read, but that was never tried. Not tried on Windows or macOS.
 - The [code coverage](code-coverage.md) in the report needs GCC or Clang, and a second build of the project the first time.
 - Assembly files in the project are mutated too: see [assembly.md](assembly.md).

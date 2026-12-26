@@ -34,10 +34,12 @@ errors are not mutants, so they have columns of their own ([how mutants are coun
 | **All** | 40,726 | 40,509 | 167 | 50 | 99.47% | 420 | 373 | 311 | 17 |  |
 
 - Measured on 2026-12-26 with the code of pull request 126 (commit `1dda211`), before preview8.
-- Cloud: Linux with 4 processors, 4 mutants at once. PC: Windows 11 with 8 processors, 8 at once. The slowest projects ran on the PC.
+- Cloud: Linux with 4 processors, 4 mutants at once. PC: Windows 11, held to 8 of its 16 logical processors, 8 at once. The slowest projects ran on the PC.
 - The run before it, on 2026-12-25 with the code before those tests, killed 33,393 of 40,373 (82.7%). Preview7 had 24,109 of
   24,279 (99.3%), with fewer languages, fewer mutators and an easier `ConfigureAwait(false)` mutant
   ([why it is harder now](configure-await.md#what-a-kill-tells-you)).
+- Stryker.NET and Mutato were run on the same commit with the same tests: see
+  [comparison.md](comparison.md#three-tools-on-mutatenets-own-code).
 - `Mutate.App` has no code of its own: it is `Mutate.Tool`'s `Program.cs` in another package. `Mutate.Tool` is only that start
   code, and tests start it as a process of its own, where no mutant is switched on.
 - Tests that take over 5 seconds were left out of the runs, because each starts whole builds and a run would take days. They pass in

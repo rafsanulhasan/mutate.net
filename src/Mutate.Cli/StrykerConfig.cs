@@ -196,7 +196,7 @@ public static class StrykerConfig
         }
         else if (solutionMode)
         {
-            notes.Add($"solution: Stryker mutates every project of {Path.GetFileName(solution)} from here; set \"project\" in mutate.json to mutate one of them, or \"solution\" to mutate every C# project.");
+            notes.Add($"solution: Stryker mutates every project of {Path.GetFileName(solution)} from here; set \"project\" in mutate.json to mutate one of them, or \"solution\" to mutate every C# and F# project.");
         }
 
         // Globs: the same syntax and the same base (the project's folder). Stryker's {from..to} line spans are not supported.

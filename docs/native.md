@@ -13,8 +13,8 @@ CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false cargo test --no-run
 dotnet mutate --native "target/debug/build/shop/**/shop-*"
 ```
 
-Use it when you want to test what the compiler made, when a project's build is too special for mutate.net to run, or for C and C++. For Rust
-and Go, mutating the source finds more kinds of mutants: see [what it cannot do](#what-it-cannot-do).
+Use it when you want to test what the compiler made, or when a project's build is too special for mutate.net to run. Mutating the source of
+Rust, Go, [C and C++](c-and-cpp.md) finds more kinds of mutants: see [what it cannot do](#what-it-cannot-do).
 
 ## What a program needs
 
@@ -25,7 +25,7 @@ and Go, mutating the source finds more kinds of mutants: see [what it cannot do]
 | Tests | Counted as | How to build |
 | --- | --- | --- |
 | Rust | one test for each `#[test]` | `cargo test --no-run`. Set `CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false`: otherwise a mutated sum can panic where a release build would go on |
-| Go | one test for each `Test...` function | `go test -c -o shop.test ./shop` |
+| Go | one test for each `Test...`, `Example...` and `Fuzz...` function (a fuzz test runs its seed inputs) | `go test -c -o shop.test ./shop` |
 | C++ with GoogleTest | one test for each case | with `-g` |
 | Any other program | one test, which passes when it exits with 0 | with `-g` |
 
@@ -82,7 +82,8 @@ changed programs were checked there, and Linux programs ran as copies with the s
 ## Build without optimization
 
 An optimizer merges comparisons, unrolls loops and removes code, so fewer mutants are left, and one of them can stand for more, or for
-something else, than the operator it is shown at. Unoptimized builds (`-O0`, cargo's test profile) are the ones to use. Release builds work,
+something else, than the operator it is shown at. Unoptimized builds (`-O0`, cargo's test profile) are the ones to use. Go always optimizes, and a
+small function that it builds into its callers can have no mutants: `go test -c -gcflags='all=-N -l'` switches that off. Release builds work,
 but read their survivors with care: each has the instruction before and after in its description.
 
 ## The mutants
@@ -114,15 +115,16 @@ longer. `--loop-detection` changes nothing here.
 
 ## Speed
 
-Measured on 4 cores (Linux) with the [samples](../samples/README.md), without the time to build the tests:
+Measured on 4 cores (Linux) with the [samples](../samples/README.md), without the time to build the tests. Medians of 3 runs
+on 2026-12-26 ([raw](../bench/results/2026-12-26-native.jsonl)):
 
 | Sample | Mutants tested | Time |
 | --- | ---: | ---: |
-| Rust Calculator, debug build | 155 | 6.0 s |
-| Rust Bank, debug build | 597 | 21 s |
+| Rust Calculator, debug build | 147 | 6.7 s |
+| Rust Bank, debug build | 558 | 16.5 s |
 
-Most of the Calculator's time is two endless loops that wait for the time limit. The [WebAssembly run](wasm.md#speed) of the same Calculator
-has 155 mutants in common with this one. 152 of them get the same verdict; the other three are endless loops, which the hit limit
+Most of the Calculator's time is three endless loops that wait for the time limit. The [WebAssembly run](wasm.md#speed) of the same Calculator
+has 145 mutants in common with this one. 142 of them get the same verdict; the other three are endless loops, which the hit limit
 stops there.
 
 ## Security settings

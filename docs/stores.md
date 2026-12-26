@@ -65,7 +65,7 @@ The mutators of C# but `store.dispatch.skip`, and one for Elmish:
 | --- | --- |
 | `store.effect.drop-command` | `model, Cmd.ofMsg Load` → `model, Cmd.none`, for any command |
 
-In Elmish the reducer is the `update` function, `Msg -> Model -> Model * Cmd<Msg>`: `store.reducer.ignore-action` and
+In Elmish the reducer is the `update` function, `Msg -> Model -> Model * Cmd<Msg>` or, for `Program.mkSimple`, `Msg -> Model -> Model`: `store.reducer.ignore-action` and
 `store.reducer.drop-update` change the model it returns, and leave its command.
 
 ## JavaScript and TypeScript
@@ -104,7 +104,7 @@ expect(selectHistory({ ...store.getState() })).toBe(list);
 ```
 
 Redux Toolkit runs `extraReducers: (builder) => ...` one time, when the reducer is first used, whichever test does that. The mutants in it are
-[static](static-mutants.md): every test runs against them, each in a new process.
+[static](static-mutants.md): every test runs against each of them, and the store's code is loaded again for that run.
 
 ## Rust (Yew and Yewdux)
 

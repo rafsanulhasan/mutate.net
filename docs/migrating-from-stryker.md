@@ -53,7 +53,7 @@ dotnet mutate -f build/stryker/stryker-config.json
 | `-f`, `--config-file` | From the current folder. |
 | `test-projects` | Each a `.csproj`, or a folder with exactly one, from the current folder. Without it, the one project in the current folder is the test project. |
 | `project` | A name, not a path: the project whose path contains it (`MyLib.csproj`, `MyLib`, `src/MyLib/MyLib.csproj`), among the projects the test projects reference. mutate.net also looks in the solution's projects and under the current folder, and the exact file name wins when several match. Without it, and with `test-projects` set, the project in the current folder is mutated. |
-| `solution` | From the current folder. Without it, the one `.sln`/`.slnx` in the current folder. mutate.net uses it only to find `project`. When there is no project to find and the current folder has one solution, a run mutates every C# project of it. |
+| `solution` | From the current folder. Without it, the one `.sln`/`.slnx` in the current folder. mutate.net uses it only to find `project`. When there is no project to find and the current folder has one solution, a run mutates every C# and F# project of it. |
 | `mutate` | Not a path from anywhere: each glob is matched against the file's path relative to the project (or its full path). A rooted glob is made relative to the project. |
 
 A `mutate.json` keeps its own rule: its paths are relative to the `mutate.json` file itself, wherever you run from.
