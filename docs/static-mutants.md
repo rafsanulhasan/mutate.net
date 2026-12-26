@@ -65,6 +65,9 @@ Without `--ignore-static`, a static mutant that something reaches runs every tes
 - **Go, Rust, C and C++**: every run is a fresh process of the test program anyway; in Go the mutant runs every test of the
   module.
 
+In C# and F# runs, the tests that reach other mutants of the same file run first, since one of them most often notices the change. They run in
+[stages](performance.md#the-tests-that-matter-first), all in the same process, and the run stops after the first stage with a failure.
+
 A static mutant that nothing reaches is `NoCoverage`, as any other.
 
 ## `--ignore-static`

@@ -288,16 +288,45 @@ public sealed class MtpTestRunner : ITestRunner
             _options.Timings?.Note("coverage request", string.Create(System.Globalization.CultureInfo.InvariantCulture, $"hosts used {u * 100:F0}% of the machine's {Environment.ProcessorCount} cores"));
         }
 
+        if (_classes is not null && utilization >= XunitThreads.BusyThreshold)
+        {
+            await LimitThreadsAsync();
+        }
+
         TestCoverage[] covered = [.. results.SelectMany(r => r.Tests)];
         _baselines = covered.ToDictionary(t => t.TestId, t => t.Duration, StringComparer.Ordinal);
         _loopLimits = LoopLimits(covered, _options.MutantCount);
         return new CoverageResult(covered, staticHits, staticCounts)
         {
             Discovered = discoveredCount,
-            RunOverhead = overheads[overheads.Length / 2],
+            RunOverhead = overheads[overheads.Length / 2] is { Ticks: > 0 } overhead ? overhead : s_minOverhead,
             ProcessStateMutantIds = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()],
             HostCpuUtilization = utilization,
         };
+    }
+
+    /// <summary>
+    /// Gives each host fewer threads for the mutants. xUnit reads its settings when a process starts, so the warm hosts, all idle now, make
+    /// place for new ones, which start when the first mutants need them.
+    /// </summary>
+    private async Task LimitThreadsAsync()
+    {
+        int threads = XunitThreads.For(Environment.ProcessorCount, _options.Concurrency);
+        if (threads >= Environment.ProcessorCount || !XunitThreads.Limit(_sandboxApplication!, threads))
+        {
+            return;
+        }
+
+        var idle = new List<TestHost>();
+        while (_idle.Reader.TryRead(out TestHost? host))
+        {
+            if (host is not null)
+            {
+                idle.Add(host);
+            }
+        }
+
+        await Task.WhenAll(idle.Select(host => ReturnAsync(host, keep: false))).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -370,6 +399,12 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>The limit of one test, and some room for each further test of the batch.</summary>
     internal static TimeSpan BatchTimeout(TimeSpan one, int tests) => one + (TimeSpan.FromSeconds(10) * (tests - 1));
+
+    /// <summary>
+    /// Stands in for a fixed cost too small to measure: tests that report no time of their own get their request's, and leave nothing over.
+    /// Zero would mean that it was not measured, and a mutant's slow tests would then run together with the fast ones.
+    /// </summary>
+    private static readonly TimeSpan s_minOverhead = TimeSpan.FromMilliseconds(1);
 
     private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
@@ -466,8 +501,17 @@ public sealed class MtpTestRunner : ITestRunner
         ArgumentNullException.ThrowIfNull(testIds);
         await OffContext.Leave();
         freshHost |= _doubtful.GetValueOrDefault(mutantId);
-        return await TryRunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken)
-            ?? (await TryRunMutantAsync(mutantId, testIds, timeout, freshHost: true, hitLimit, cancellationToken))!;
+        TestStage[] all = [new TestStage(testIds, timeout)];
+        return (await TryRunMutantAsync(mutantId, all, freshHost, hitLimit, cancellationToken)
+            ?? (await TryRunMutantAsync(mutantId, all, freshHost: true, hitLimit, cancellationToken))!).Result;
+    }
+
+    /// <inheritdoc />
+    public async Task<StagedRunResult> RunMutantInStagesAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        await OffContext.Leave();
+        return (await TryRunMutantAsync(mutantId, stages, freshHost: true, hitLimit, cancellationToken))!;
     }
 
     /// <summary>
@@ -525,9 +569,12 @@ public sealed class MtpTestRunner : ITestRunner
         return [.. _doubtful.Keys.Order()];
     }
 
-    /// <summary>One try at a mutant; null when it was killed in a warm host that fails the same test without it.</summary>
-    private async Task<MutantRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    /// <summary>One try at a mutant, all stages in the same host; null when it was killed in a warm host that fails the same test without it.</summary>
+    private async Task<StagedRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
+        int ran = 0;
+        TimeSpan elapsed = TimeSpan.Zero;
+        TimeSpan timeout = stages[0].Timeout;
         // A fresh host still takes a pool slot, so at most Concurrency test processes run at once. Without an idle host in it the slot
         // stays empty: a warm host that only waits is not worth its start.
         TestHost? pooled = await RentAsync(startWhenNoneIdle: !freshHost, cancellationToken);
@@ -545,7 +592,8 @@ public sealed class MtpTestRunner : ITestRunner
                 catch (HostFailedException)
                 {
                     // Static code runs when a test first touches its type, not at start-up, so this is not the mutant.
-                    return new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
+                    ran = 1;
+                    return Verdict(MutantStatus.RuntimeError);
                 }
             }
             else
@@ -553,13 +601,21 @@ public sealed class MtpTestRunner : ITestRunner
                 host.Page.Activate(mutantId, hitLimit);
             }
 
-            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds) : null, cancellationToken);
+            HostRunResult run;
+            do
+            {
+                (IReadOnlyList<string> testIds, timeout) = stages[ran++];
+                run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds) : null, cancellationToken);
+                elapsed += run.Elapsed;
+                host.Page.StopWatching();
+            }
+            while (ran < stages.Count && run.StopReason == HitLimitCause.None && run.Tests.Count > 0 && run.Tests.All(t => t.Outcome != TestOutcome.Failed));
+
             keep = freshHost || host.IsReusable;
             host.Page.ActiveMutant = 0;
-            host.Page.StopWatching();
             if (run.StopReason != HitLimitCause.None)
             {
-                return new MutantRunResult(MutantStatus.HitLimit, null, run.Elapsed, StopReason(run.StopReason, hitLimit));
+                return Verdict(MutantStatus.HitLimit, reason: StopReason(run.StopReason, hitLimit));
             }
 
             // Tests run in parallel, so which of several failures came first is chance: name the first by name.
@@ -584,7 +640,7 @@ public sealed class MtpTestRunner : ITestRunner
                     }
                 }
 
-                return new MutantRunResult(MutantStatus.Killed, failure.Id, run.Elapsed);
+                return Verdict(MutantStatus.Killed, failure.Id);
             }
 
             if (!freshHost && run.Tests.Count > 0)
@@ -592,22 +648,23 @@ public sealed class MtpTestRunner : ITestRunner
                 host.Unchecked.Add((mutantId, null));
             }
 
-            return run.Tests.Count == 0
-                ? new MutantRunResult(MutantStatus.RuntimeError, null, run.Elapsed)
-                : new MutantRunResult(MutantStatus.Survived, null, run.Elapsed);
+            return Verdict(run.Tests.Count == 0 ? MutantStatus.RuntimeError : MutantStatus.Survived);
         }
         catch (HostTimeoutException)
         {
             keep = freshHost;
-            return new MutantRunResult(MutantStatus.Timeout, null, timeout);
+            elapsed += timeout;
+            // Its faster tests passed in this host before; that is no verdict to doubt when the host goes.
+            host.Unchecked.RemoveAll(u => u.MutantId == mutantId);
+            return Verdict(MutantStatus.Timeout);
         }
         catch (HostFailedException)
         {
             keep = freshHost;
             // The exception the hit limit threw can take the host down (on a thread of the code's own, say).
             return host.Page.HitLimitReached
-                ? new MutantRunResult(MutantStatus.HitLimit, null, TimeSpan.Zero, StopReason(host.Page.StopReason, hitLimit))
-                : new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero);
+                ? Verdict(MutantStatus.HitLimit, reason: StopReason(host.Page.StopReason, hitLimit))
+                : Verdict(MutantStatus.RuntimeError);
         }
         finally
         {
@@ -628,6 +685,9 @@ public sealed class MtpTestRunner : ITestRunner
                 ReturnSlot();
             }
         }
+
+        StagedRunResult Verdict(MutantStatus status, string? killer = null, string? reason = null) =>
+            new(new MutantRunResult(status, killer, elapsed, reason), ran, timeout);
     }
 
     private static string StopReason(HitLimitCause cause, int hitLimit) => cause switch

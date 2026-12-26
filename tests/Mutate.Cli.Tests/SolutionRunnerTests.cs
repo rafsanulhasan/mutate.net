@@ -68,6 +68,17 @@ public sealed class SolutionRunnerTests
         runner.Failure.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task Stages_go_to_the_test_project()
+    {
+        await using SolutionRun.IsolatedRunner runner = Runner();
+        TestStage[] stages = [new TestStage(["t"], TimeSpan.FromSeconds(1))];
+        var expected = new StagedRunResult(new MutantRunResult(MutantStatus.Killed, "t", TimeSpan.Zero), 1, TimeSpan.FromSeconds(1));
+        _tests.RunMutantInStagesAsync(3, stages, 5, Token).Returns(expected);
+
+        (await ShouldSucceed.NotThrowAsync(() => runner.RunMutantInStagesAsync(3, stages, 5, Token))).ShouldBeSameAs(expected);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData(5)]

@@ -319,7 +319,9 @@ over hosts), with hints on the biggest costs. The JSON report's `phases` always 
 
 A mutant's covering tests run fastest first, in up to `--test-stages` (`"testStages"`, default 3) run requests: a
 first request of the fast tests, then slower ones only when nothing failed. A mutant a unit test kills no longer
-waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant.
+waits for the integration tests that also cover it. `--test-stages 1` sends one request per mutant. Tests that already killed mutants in
+the same file go first, and static mutants, which run every test, start with the tests that reach the rest of their file
+([how](docs/performance.md#the-tests-that-matter-first)).
 
 C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
 the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to three times the cores (at most
@@ -1287,7 +1289,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   (done). See
   [the milestone](docs/milestones/README.md#preview-8).
 - **1.0.0-preview9** (planned): no new features, only trust and speed: no stale verdicts, `--audit`, hand-edit tests, a list of
-  real .NET projects that work, faster Vitest runs. Then the score, options and settings are frozen.
+  real .NET projects that work, faster Vitest runs, [the likely killers first](docs/performance.md#the-tests-that-matter-first) in C# and F# (done). Then the score, options and settings are frozen.
   See [the milestone](docs/milestones/README.md#preview-9).
 - **1.0.0-preview10** (planned): a public beta for feedback, with SARIF and GitLab reports and an MCP server. Then a release candidate and
   1.0.0. See [the milestone](docs/milestones/README.md#preview-10).

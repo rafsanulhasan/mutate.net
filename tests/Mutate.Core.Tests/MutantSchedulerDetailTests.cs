@@ -593,9 +593,9 @@ public sealed class MutantSchedulerDetailTests
     [Fact]
     public async Task Only_the_last_verdict_of_a_mutant_is_confirmed()
     {
-        // First killed by a and by b; run again, 1 survives and b kills 2.
+        // First both are killed by a; run again, a goes first on its own, then b: 1 survives and b kills 2.
         Mutant[] mutants = [M(1), M(2)];
-        var answers = new Queue<MutantRunResult>([Killed("a"), Killed("a"), s_survived, Killed("b"), s_survived]);
+        var answers = new Queue<MutantRunResult>([Killed("a"), Killed("a"), s_survived, s_survived, s_survived, Killed("b"), s_survived]);
         var runner = new Runner(new CoverageResult([T("a", 1, 1, 2), T("b", 1, 1, 2)], [])) { Run = _ => Task.FromResult(answers.Dequeue()), Doubtful = () => [1, 2] };
 
         SchedulerResult result = await Run(mutants, runner, new SchedulerOptions { Concurrency = 1, ConfirmKills = 1 });

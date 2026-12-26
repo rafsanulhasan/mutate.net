@@ -113,8 +113,9 @@ public sealed class SchedulerOptions
     /// <summary>
     /// The most run requests a mutant's covering tests are split into, fastest tests first, each next one only when the
     /// one before killed nothing (<c>--test-stages</c>; see <see cref="TestStages"/>). 1 runs them all in one request.
-    /// Only runners that measure their overhead per request (<see cref="CoverageResult.RunOverhead"/>) are split, and
-    /// never a mutant that needs a fresh process.
+    /// Only runners that measure their overhead per request (<see cref="CoverageResult.RunOverhead"/>) are split. A
+    /// mutant that needs a fresh process keeps the same one for all its stages; the tests that reach other mutants of its file
+    /// come first there, with this many stages of their own.
     /// </summary>
     public int MaxTestStages { get; init; } = TestStages.DefaultMaxStages;
 
@@ -304,6 +305,7 @@ public static class MutantScheduler
         start = options.Clock.GetTimestamp();
         before = ResourceUse.Now();
         int done = 0;
+        var order = new TestOrder(coverage.RunOverhead);
         var killers = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
         int concurrency = AutoConcurrency(options.Concurrency, options.MaxConcurrency, coverage.HostCpuUtilization);
         progress?.Report(new SchedulerProgress(0, jobs.Count, null) { Concurrency = concurrency, HostCpuUtilization = coverage.HostCpuUtilization });
@@ -406,10 +408,12 @@ public static class MutantScheduler
                 return;
             }
 
-            (MutantRunResult result, TimeSpan limit) = await RunJobAsync(job, runner, coverage.RunOverhead, options, token);
+            Job arranged = order.Arrange(job, rerun ? killers.GetValueOrDefault(job.Mutant.Id) : null);
+            (MutantRunResult result, TimeSpan limit) = await RunJobAsync(arranged, runner, coverage.RunOverhead, options, token);
             if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
             {
                 killers[job.Mutant.Id] = killerId;
+                order.Killed(job.Mutant.FilePath, killerId, result.Duration);
             }
             else
             {
@@ -469,19 +473,34 @@ public static class MutantScheduler
         TimeSpan limit = TimeSpan.Zero;
         int start = 0;
         int ran = 0;
-        foreach (int end in job.Stages)
+        TestStage[] stages = [.. job.Stages.Select((end, i) =>
         {
-            IReadOnlyList<string> ids = [.. job.TestIds.Skip(start).Take(end - start)];
-            limit = options.TimeLimit(Baseline(job, start, end) + overhead, job.HitLimit > 0);
+            int from = i == 0 ? 0 : job.Stages[i - 1];
+            return new TestStage([.. job.TestIds.Skip(from).Take(end - from)], options.TimeLimit(Baseline(job, from, end) + overhead, job.HitLimit > 0));
+        })];
+        if (job.FreshHost && stages.Length > 1)
+        {
             long requestStart = options.Clock.GetTimestamp();
-            result = await runner.RunMutantAsync(job.Mutant.Id, ids, limit, job.FreshHost, job.HitLimit, cancellationToken);
+            (result, ran, limit) = await runner.RunMutantInStagesAsync(job.Mutant.Id, stages, job.HitLimit, cancellationToken);
             options.Timings?.Add("mutant run", options.Clock.GetElapsedTime(requestStart));
-            total += result.Duration;
-            ran++;
-            start = end;
-            if (result.Status != MutantStatus.Survived)
+            total = result.Duration;
+            start = job.Stages[ran - 1];
+        }
+        else
+        {
+            foreach (TestStage stage in stages)
             {
-                break;
+                limit = stage.Timeout;
+                long requestStart = options.Clock.GetTimestamp();
+                result = await runner.RunMutantAsync(job.Mutant.Id, stage.TestIds, limit, job.FreshHost, job.HitLimit, cancellationToken);
+                options.Timings?.Add("mutant run", options.Clock.GetElapsedTime(requestStart));
+                total += result.Duration;
+                start = job.Stages[ran];
+                ran++;
+                if (result.Status != MutantStatus.Survived)
+                {
+                    break;
+                }
             }
         }
 
@@ -665,6 +684,8 @@ public static class MutantScheduler
         var staticIds = new HashSet<int>(coverage.StaticMutantIds);
         var processStateIds = new HashSet<int>(coverage.ProcessStateMutantIds);
         Dictionary<int, long>? hitCounts = HitCounts(coverage);
+        Func<string, IReadOnlySet<string>> testsNear = TestOrder.TestsNear(
+            mutants, byMutant, coverage.Tests.Count, m => m.RunsOncePerProcess || staticIds.Contains(m.Id) || processStateIds.Contains(m.Id));
         var jobs = new List<Job>();
         foreach (Mutant mutant in mutants)
         {
@@ -732,14 +753,26 @@ public static class MutantScheduler
             int hitLimit = hitCounts is null ? 0 : HitLimit(hitCounts.GetValueOrDefault(mutant.Id), options);
             // Code reached at load time (static, or also by tests) only runs again with the mutant active in a new process.
             bool freshHost = oncePerProcess || atLoad || mutant.NeedsFreshHost || tests.Any(t => !t.Repeatable);
-            // A fresh process per request would cost a host start per stage: those run in one request.
-            IReadOnlyList<int> stages = freshHost
-                ? [ordered.Length]
-                : TestStages.Split([.. ordered.Select(t => t.Duration)], coverage.RunOverhead, options.MaxTestStages);
+            IReadOnlyList<int> stages = Split(ordered);
+            if (freshHost && stages.Count > 1)
+            {
+                // Which test ran the mutant's code first is chance, so its own coverage names no likely killer. The rest of its file does.
+                IReadOnlySet<string> near = testsNear(mutant.FilePath);
+                TestCoverage[] close = [.. ordered.Where(t => near.Contains(t.TestId))];
+                if (close.Length > 0 && close.Length < ordered.Length)
+                {
+                    TestCoverage[] far = [.. ordered.Where(t => !near.Contains(t.TestId))];
+                    ordered = [.. close, .. far];
+                    stages = [.. Split(close), .. Split(far).Select(end => end + close.Length)];
+                }
+            }
+
             jobs.Add(new Job(mutant, [.. ordered.Select(t => t.TestId)], Sum(ordered), ordered, stages, hitLimit, freshHost));
         }
 
         return (LongestFirst(jobs), reused, outOfScope, staticIgnored);
+
+        IReadOnlyList<int> Split(TestCoverage[] tests) => TestStages.Split([.. tests.Select(t => t.Duration)], coverage.RunOverhead, options.MaxTestStages);
     }
 
     /// <summary>The hit limit for a mutant the coverage pass reached <paramref name="hits"/> times; 0 when the limit is off.</summary>
@@ -791,7 +824,7 @@ public static class MutantScheduler
     /// <param name="Mutant">The mutant.</param>
     /// <param name="TestIds">The ids of <paramref name="Covering"/>.</param>
     /// <param name="BaselineTime">How long the covering tests take without a mutant.</param>
-    /// <param name="Covering">The tests to run, fastest first.</param>
+    /// <param name="Covering">The tests to run, fastest first within each group of likely killers (see <see cref="TestOrder"/>).</param>
     /// <param name="Stages">Where each run request ends in <paramref name="TestIds"/> (see <see cref="TestStages.Split"/>).</param>
     /// <param name="HitLimit">The hit limit; 0 for none.</param>
     /// <param name="FreshHost">Whether the mutant needs a new process.</param>

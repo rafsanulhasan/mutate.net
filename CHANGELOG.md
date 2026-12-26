@@ -6,6 +6,19 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+### Changed (preview9)
+
+- C# and F# runs put the tests that are likely to kill a mutant first, so projects with slow tests finish sooner. Static mutants run in stages
+  inside their fresh process, starting with the tests that reach the rest of their file. Tests that killed other mutants of the file go
+  first, and a verdict that is checked again starts with the test that killed before. See
+  [docs/performance.md](docs/performance.md#the-tests-that-matter-first).
+- When the coverage pass keeps at least 60% of the cores busy, xUnit v3 test processes run fewer tests side by side while mutants are tested. A
+  `maxParallelThreads` of your own (`xunit.runner.json` or `CollectionBehavior`) is kept.
+
+### Fixed (preview9)
+
+- Test stages were off, without a word, on xUnit suites whose tests are too fast to report a time: every mutant ran all its tests in one request.
+
 ### Added
 
 - **Line, branch and method coverage** next to the mutation score, in every language whose tools can tell it: in the console summary, the HTML report (per file, with the

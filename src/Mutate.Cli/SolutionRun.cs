@@ -970,6 +970,9 @@ internal static class SolutionRun
         public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
             inner.RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
 
+        public Task<StagedRunResult> RunMutantInStagesAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, CancellationToken cancellationToken) =>
+            inner.RunMutantInStagesAsync(mutantId, stages, hitLimit, cancellationToken);
+
         // A runner whose coverage pass failed ran no mutant, so it has no verdict to doubt.
         public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) =>
             Failure is null ? inner.FindDoubtfulVerdictsAsync(cancellationToken) : Task.FromResult<IReadOnlyCollection<int>>([]);

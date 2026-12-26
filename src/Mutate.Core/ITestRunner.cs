@@ -25,6 +25,19 @@ public interface ITestRunner : IAsyncDisposable
     Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
         RunMutantAsync(mutantId, testIds, timeout, freshHost, cancellationToken);
 
+    /// <summary>
+    /// Runs one mutant in one fresh process, stage by stage: the tests of the next stage only when every test so far
+    /// passed. The mutant stays active, and its hits count on, from the start of the process to its end, so the verdict is that of a
+    /// single request with all the tests. Runners that cannot keep a process for several requests run them all in one.
+    /// </summary>
+    async Task<StagedRunResult> RunMutantInStagesAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(stages);
+        TimeSpan timeout = stages.Aggregate(TimeSpan.Zero, (sum, s) => sum + s.Timeout);
+        MutantRunResult result = await RunMutantAsync(mutantId, [.. stages.SelectMany(s => s.TestIds)], timeout, freshHost: true, hitLimit, cancellationToken).ConfigureAwait(false);
+        return new StagedRunResult(result, stages.Count, timeout);
+    }
+
     /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
     Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
         RunMutantAsync(mutantId, testIds, timeout, freshHost: false, cancellationToken);
@@ -122,6 +135,17 @@ public sealed record TestCoverage(
     /// </summary>
     public bool Repeatable { get; init; } = true;
 }
+
+/// <summary>Tests of a mutant that run together, before those of the next stage.</summary>
+/// <param name="TestIds">The tests.</param>
+/// <param name="Timeout">How long they may take together.</param>
+public sealed record TestStage(IReadOnlyList<string> TestIds, TimeSpan Timeout);
+
+/// <summary>The outcome of <see cref="ITestRunner.RunMutantInStagesAsync"/>.</summary>
+/// <param name="Result">The verdict, with the time of every stage that ran.</param>
+/// <param name="StagesRun">How many stages ran, the one that decided included.</param>
+/// <param name="Limit">The time limit of the last one that ran.</param>
+public sealed record StagedRunResult(MutantRunResult Result, int StagesRun, TimeSpan Limit);
 
 /// <summary>The outcome of running tests against one mutant.</summary>
 /// <param name="Status">The verdict.</param>
