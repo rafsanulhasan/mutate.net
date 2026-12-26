@@ -224,7 +224,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         long elapsed = timings["coverage request"]!.Total.Ticks;
         Assert.All(coverage.Tests, t => Assert.Equal(elapsed / 3, t.Duration.Ticks));
-        Assert.Equal(elapsed - (elapsed / 3 * 3), coverage.RunOverhead.Ticks);
+        // Nothing left over is not the same as not measured.
+        Assert.Equal(elapsed % 3 == 0 ? s_noCost.Ticks : elapsed % 3, coverage.RunOverhead.Ticks);
     }
 
     [Fact]
@@ -378,17 +379,20 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Equal(TimeSpan.FromSeconds(seconds), MtpTestRunner.BatchTimeout(TimeSpan.FromMinutes(2), tests));
     }
 
+    /// <summary>What a request costs that shows no cost of its own.</summary>
+    private static readonly TimeSpan s_noCost = TimeSpan.FromMilliseconds(1);
+
     [Fact]
-    public async Task The_overhead_of_a_request_is_the_middle_one_and_never_negative()
+    public async Task The_overhead_of_a_request_is_the_middle_one_and_at_least_a_millisecond_when_none_shows()
     {
         FakeTest Long(string id) => new(id) { Duration = TimeSpan.FromHours(1) };
         FakeTest Short(string id) => new(id) { Duration = TimeSpan.FromTicks(1) };
 
-        Assert.Equal(TimeSpan.Zero, await OverheadAsync(Long("a"), Long("b"), Short("c")));
-        Assert.True(await OverheadAsync(Long("a"), Short("b"), Short("c")) > TimeSpan.Zero);
+        Assert.Equal(s_noCost, await OverheadAsync(Long("a"), Long("b"), Short("c")));
+        Assert.NotEqual(s_noCost, await OverheadAsync(Long("a"), Short("b"), Short("c")));
         // Of an even number the higher of the two in the middle.
-        Assert.True(await OverheadAsync(Long("a"), Long("b"), Short("c"), Short("d")) > TimeSpan.Zero);
-        Assert.Equal(TimeSpan.Zero, await OverheadAsync(Long("a")));
+        Assert.NotEqual(s_noCost, await OverheadAsync(Long("a"), Long("b"), Short("c"), Short("d")));
+        Assert.Equal(s_noCost, await OverheadAsync(Long("a")));
 
         async Task<TimeSpan> OverheadAsync(params FakeTest[] tests)
         {

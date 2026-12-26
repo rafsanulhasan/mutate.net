@@ -299,7 +299,7 @@ public sealed class MtpTestRunner : ITestRunner
         return new CoverageResult(covered, staticHits, staticCounts)
         {
             Discovered = discoveredCount,
-            RunOverhead = overheads[overheads.Length / 2],
+            RunOverhead = overheads[overheads.Length / 2] is { Ticks: > 0 } overhead ? overhead : s_minOverhead,
             ProcessStateMutantIds = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()],
             HostCpuUtilization = utilization,
         };
@@ -399,6 +399,12 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>The limit of one test, and some room for each further test of the batch.</summary>
     internal static TimeSpan BatchTimeout(TimeSpan one, int tests) => one + (TimeSpan.FromSeconds(10) * (tests - 1));
+
+    /// <summary>
+    /// Stands in for a fixed cost too small to measure: tests that report no time of their own get their request's, and leave nothing over.
+    /// Zero would mean that it was not measured, and a mutant's slow tests would then run together with the fast ones.
+    /// </summary>
+    private static readonly TimeSpan s_minOverhead = TimeSpan.FromMilliseconds(1);
 
     private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
