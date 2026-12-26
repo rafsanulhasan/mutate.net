@@ -21,8 +21,8 @@ mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and
 - **Java, C, C++ and PHP are new after preview7, and experimental.** mutate.net is 1.8× and 2.1× as fast as PIT on the Calculator and the
   Bank, and 1.9× and 2.1× as fast as Infection. Mull is faster on the Calculator in C and C++ (mutate.net has 0.5× and 0.7× its speed, with over
   twice as many mutants). On the Bank mutate.net has 15.1× Mull's speed in C and 2.0× in C++.
-- **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects, with the
-  reason for each of the 170 that are left ([self-mutation.md](self-mutation.md)).
+- **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects with
+  preview7, and 99.5% (40,509 of 40,726 in 20 projects) with the code that becomes preview8 ([self-mutation.md](self-mutation.md)).
 - **Stryker.NET and Mutato are the real competitors for C#.** mutate.net preview7 is 5.3× as fast as
   Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s), 2.6× on a small VSTest project (5.6 s against 14.5 s) and
   2.0× on the small calculator in `tests/fixtures` (5.4 s against 10.9 s), with more mutants tested each time.
@@ -165,7 +165,7 @@ The whole solution, all 12 projects, mutated with mutate.net and tested by its o
 
 Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors. These are single runs, and no other tool was
 run on the whole solution, so they say how well mutate.net is tested and how long it takes, not how it compares. How the times were taken is in
-[benchmarks.md](benchmarks.md#mutatenet-on-its-own-code), and each of the 170 mutants that are left in [self-mutation.md](self-mutation.md).
+[benchmarks.md](benchmarks.md#mutatenet-on-its-own-code), and the newest run, with each mutant that is left, in [self-mutation.md](self-mutation.md).
 
 ### preview7
 

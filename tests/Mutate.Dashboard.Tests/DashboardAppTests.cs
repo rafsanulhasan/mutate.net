@@ -57,6 +57,7 @@ public sealed class DashboardAppTests
         var keys = new KeyFolder(Path.Combine(folder, "more"));
         keys.StoreElement(new XElement("old"), "one");
         keys.StoreElement(new XElement("new"), "one"); // takes its place
+        File.WriteAllText(Path.Combine(folder, "more", "half.tmp"), "<ke");
         keys.GetAllElements().ShouldHaveSingleItem().Name.LocalName.ShouldBe("new");
         if (!OperatingSystem.IsWindows())
         {

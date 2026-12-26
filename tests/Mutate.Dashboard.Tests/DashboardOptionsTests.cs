@@ -82,6 +82,15 @@ public sealed class DashboardOptionsTests
     public void Git_credentials_that_cannot_be_used_are_an_error(string? url, string token, string message) =>
         Should.Throw<InvalidOperationException>(() => Read(("Projects:GitCredentials:0:Url", url), ("Projects:GitCredentials:0:Token", token))).Message.ShouldBe(message);
 
+    [Theory]
+    [InlineData(null, 15.0)]
+    [InlineData("30", 30.0)]
+    [InlineData("0.01", 0.1)]
+    [InlineData("0", null)]
+    [InlineData("-1", null)]
+    public void Added_projects_are_checked_every_so_many_minutes(string? minutes, double? expected) =>
+        (Read(("Projects:CheckMinutes", minutes)).CheckInterval?.TotalMinutes).ShouldBe(expected);
+
     [Fact]
     public void A_configuration_is_needed() => Assert.Equal("configuration", Assert.Throws<ArgumentNullException>(() => DashboardOptions.From(null!)).ParamName);
 }

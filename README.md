@@ -1067,7 +1067,8 @@ killed, 99.3%**.
 | **All** | **24,279** | **24,109** | **170** | **99.30%** |
 
 Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors.
-Each of the 170 mutants that are left, with the reason why no test can kill it, is in [docs/self-mutation.md](docs/self-mutation.md).
+In the next run, with the code that becomes preview8, 40,509 of 40,726 mutants were killed (99.5%). Each of the 217 that are left is in
+[docs/self-mutation.md](docs/self-mutation.md), with the reason.
 
 ### Earlier runs
 

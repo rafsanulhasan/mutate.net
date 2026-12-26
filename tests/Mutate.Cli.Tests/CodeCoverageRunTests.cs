@@ -186,9 +186,10 @@ public sealed class CodeCoverageRunTests : IDisposable
         _cli.Module.Build = request => Result(request, "csharp", Mutant(request.FirstMutantId));
         _cli.Coverage = (request, _) => Task.FromResult<IReadOnlyDictionary<string, CodeCoverage>>(Covered(request, request.Projects.Count == 2 ? 1 : 4));
 
-        (_, string output, string error) = await _cli.RunAsync("--solution", "Shop.slnx", "--concurrency", "1", "--reporter", "json");
+        (_, string output, string error) = await _cli.RunAsync("--solution", "Shop.slnx", "--concurrency", "1", "--reporter", "json", "--keep-work");
 
         Assert.Equal("", error);
+        _cli.CoverageRequests.ShouldAllBe(r => r.Tests.KeepWorkingDirectory);
         Assert.Equal(["Bills.dll", "Bills.dll Shop.dll"], _cli.CoverageRequests.Select(r => string.Join(' ', r.Projects.Select(p => p.AssemblyName).Order())).Order());
         // Shop: line 1; Bills: lines 1 and 4.
         Assert.Contains("\nCode coverage: lines 37.5% (3/8) · branches none · methods 50.0% (2/4)\n", output, StringComparison.Ordinal);

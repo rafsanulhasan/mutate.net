@@ -1,62 +1,75 @@
 # mutate.net tested by itself
 
-The whole mutate.net solution, all 12 projects with code, was mutated with mutate.net, and its xUnit v3 tests on Microsoft.Testing.Platform were extended until
-they killed every mutant that a test can kill. This page has the result of each project, how to repeat it, and the mutants that are
-left, each with the reason. A mutant that is left is counted as survived, also when it is equivalent.
+The whole mutate.net solution, all 20 projects with code, was mutated with mutate.net and tested with its own xUnit v3 tests on
+Microsoft.Testing.Platform. This page has the result of each project, how to repeat it, and the mutants that are left, each with
+the reason. A mutant that is left is counted as survived, also when it is equivalent.
 
 ## Results
 
 Mutants is killed + survived + not covered, and the score is killed ÷ mutants. Timeouts, hit limits, compile errors and runtime
 errors are not mutants, so they have columns of their own ([how mutants are counted](benchmarks.md#how-mutants-are-counted)).
 
-| Project | Mutants | Killed | Survived | No coverage | Score | Timeouts | Hit limits | Compile errors | Runtime errors |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Mutate.Core` | 4,589 | 4,575 | 14 | 0 | 99.69% | 12 | 77 | 17 | 7 |
-| `Mutate.Mtp` | 2,151 | 2,114 | 37 | 0 | 98.28% | 118 | 21 | 13 | 0 |
-| `Mutate.CSharp` | 5,731 | 5,651 | 80 | 0 | 98.60% | 2 | 36 | 59 | 0 |
-| `Mutate.FSharp` | 3,033 | 3,030 | 3 | 0 | 99.90% | 4 | 16 | 26 | 2 |
-| `Mutate.JavaScript` | 509 | 509 | 0 | 0 | 100.00% | 32 | 0 | 0 | 0 |
-| `Mutate.Rust` | 539 | 539 | 0 | 0 | 100.00% | 4 | 1 | 5 | 0 |
-| `Mutate.Go` | 454 | 454 | 0 | 0 | 100.00% | 8 | 1 | 7 | 0 |
-| `Mutate.Python` | 725 | 725 | 0 | 0 | 100.00% | 16 | 1 | 4 | 0 |
-| `Mutate.Cli` | 4,745 | 4,739 | 6 | 0 | 99.87% | 17 | 12 | 44 | 0 |
-| `Mutate.Tool` | 12 | 12 | 0 | 0 | 100.00% | 1 | 0 | 0 | 0 |
-| `Mutate.Dashboard` | 1,364 | 1,363 | 1 | 0 | 99.93% | 9 | 13 | 7 | 0 |
-| `Mutate.Runtime` | 427 | 398 | 29 | 0 | 93.21% | 26 | 2 | 8 | 4 |
-| **All** | **24,279** | **24,109** | **170** | **0** | **99.30%** | 249 | 180 | 190 | 13 |
+| Project | Mutants | Killed | Survived | No coverage | Score | Timeouts | Hit limits | Compile errors | Runtime errors | Ran on |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| `Mutate.Core` | 6,336 | 6,324 | 12 | 0 | 99.81% | 10 | 105 | 34 | 0 | cloud |
+| `Mutate.Mtp` | 3,617 | 3,558 | 50 | 9 | 98.37% | 144 | 27 | 22 | 3 | PC |
+| `Mutate.CSharp` | 7,971 | 7,955 | 16 | 0 | 99.80% | 8 | 98 | 87 | 0 | cloud |
+| `Mutate.FSharp` | 4,048 | 4,042 | 6 | 0 | 99.85% | 3 | 21 | 37 | 0 | PC |
+| `Mutate.JavaScript` | 515 | 513 | 2 | 0 | 99.61% | 27 | 0 | 0 | 0 | cloud |
+| `Mutate.Rust` | 637 | 637 | 0 | 0 | 100.00% | 4 | 1 | 6 | 0 | cloud |
+| `Mutate.Go` | 480 | 480 | 0 | 0 | 100.00% | 8 | 1 | 7 | 0 | cloud |
+| `Mutate.Python` | 744 | 744 | 0 | 0 | 100.00% | 19 | 1 | 4 | 0 | cloud |
+| `Mutate.Java` | 994 | 980 | 7 | 7 | 98.59% | 7 | 10 | 6 | 0 | cloud |
+| `Mutate.Compiled` | 317 | 312 | 5 | 0 | 98.42% | 40 | 3 | 0 | 0 | cloud |
+| `Mutate.Cpp` | 950 | 947 | 3 | 0 | 99.68% | 4 | 2 | 7 | 0 | cloud |
+| `Mutate.Php` | 426 | 426 | 0 | 0 | 100.00% | 14 | 0 | 1 | 0 | cloud |
+| `Mutate.Assembly` | 2,202 | 2,201 | 1 | 0 | 99.95% | 0 | 37 | 9 | 0 | cloud |
+| `Mutate.Tree` | 397 | 396 | 1 | 0 | 99.75% | 13 | 4 | 1 | 0 | cloud |
+| `Mutate.Testing` | 10 | 9 | 1 | 0 | 90.00% | 5 | 0 | 0 | 6 | cloud |
+| `Mutate.Cli` | 6,997 | 6,967 | 30 | 0 | 99.57% | 38 | 31 | 60 | 0 | PC |
+| `Mutate.Tool` | 13 | 8 | 2 | 3 | 61.54% | 0 | 0 | 0 | 0 | PC |
+| `Mutate.Dashboard` | 2,563 | 2,514 | 21 | 28 | 98.09% | 23 | 17 | 16 | 0 | PC |
+| `Mutate.Dashboard.Client` | 1,018 | 1,014 | 1 | 3 | 99.61% | 15 | 8 | 6 | 0 | PC |
+| `Mutate.Runtime` | 491 | 482 | 9 | 0 | 98.17% | 38 | 7 | 8 | 8 | PC |
+| **All** | 40,726 | 40,509 | 167 | 50 | 99.47% | 420 | 373 | 311 | 17 |  |
 
-- These runs were made with preview7. Since then, only a test that checks the caller's context kills a `ConfigureAwait(false)` mutant
-  ([why](configure-await.md#what-a-kill-tells-you)), so most of those mutants, about 480 calls in `src`, would now survive. Not measured again yet.
-- How long each project's run took is in [benchmarks.md](benchmarks.md#mutatenet-on-its-own-code).
-- `Mutate.App` has no code of its own: it is `Mutate.Tool`'s `Program.cs` in another package.
-- The slowest end-to-end tests were left out of the runs of `Mutate.Mtp`, `Mutate.Cli`, `Mutate.CSharp`, `Mutate.FSharp` and
-  `Mutate.Runtime`, because each starts whole builds and a run would take hours to days. They pass in the normal test runs, and can
-  only add kills.
-- Measured on 2026-12-24 on Linux, with the code of pull request 75. Where a test was added or a source file changed after a
-  project's full run, only the files concerned were run again, and their mutants replace the earlier ones: three files of
-  `Mutate.Mtp`, the loading code of `Mutate.CSharp` and one file each of `Mutate.JavaScript` and `Mutate.Cli`. Identical mutants
-  of one expression were joined as one there, so the real count can be a few higher. `Mutate.FSharp` was run again as a whole later
-  that day, which counts 11 more killed mutants than an earlier version of this page.
-- `Mutate.Tool` has only its start code, so only the tests that start the tool ran against it.
+- Measured on 2026-12-26 with the code of pull request 126 (commit `1dda211`), before preview8.
+- Cloud: Linux with 4 processors, 4 mutants at once. PC: Windows 11 with 8 processors, 8 at once. The slowest projects ran on the PC.
+- The run before it, on 2026-12-25 with the code before those tests, killed 33,393 of 40,373 (82.7%). Preview7 had 24,109 of
+  24,279 (99.3%), with fewer languages, fewer mutators and an easier `ConfigureAwait(false)` mutant
+  ([why it is harder now](configure-await.md#what-a-kill-tells-you)).
+- `Mutate.App` has no code of its own: it is `Mutate.Tool`'s `Program.cs` in another package. `Mutate.Tool` is only that start
+  code, and tests start it as a process of its own, where no mutant is switched on.
+- Tests that take over 5 seconds were left out of the runs, because each starts whole builds and a run would take days. They pass in
+  the normal test runs, and can only add kills. For `Mutate.Dashboard.Client` and `Mutate.Tool` they were in.
+- A run without a system's tools skips the tests that need them. The PC has no CMake, Clang, NASM, Java or PHP, so those projects
+  ran in the cloud.
 
 ## The tests
 
 | Test project | Tests |
 | --- | ---: |
-| `Mutate.Core.Tests` | 988 |
-| `Mutate.Cli.Tests` | 977 |
-| `Mutate.CSharp.Tests` | 690 |
-| `Mutate.Mtp.Tests` | 481 |
-| `Mutate.FSharp.Tests` | 223 |
-| `Mutate.Dashboard.Tests` | 201 |
-| `Mutate.JavaScript.Tests` | 158 |
-| `Mutate.Python.Tests` | 133 |
-| `Mutate.Rust.Tests` | 85 |
-| `Mutate.Go.Tests` | 72 |
-| **All** | **4,008** |
+| `Mutate.Core.Tests` | 1,713 |
+| `Mutate.Cli.Tests` | 1,523 |
+| `Mutate.CSharp.Tests` | 1,182 |
+| `Mutate.Mtp.Tests` | 789 |
+| `Mutate.Dashboard.Tests` | 613 |
+| `Mutate.FSharp.Tests` | 367 |
+| `Mutate.Assembly.Tests` | 241 |
+| `Mutate.Cpp.Tests` | 165 |
+| `Mutate.JavaScript.Tests` | 164 |
+| `Mutate.Python.Tests` | 142 |
+| `Mutate.Rust.Tests` | 111 |
+| `Mutate.Java.Tests` | 102 |
+| `Mutate.Go.Tests` | 84 |
+| `Mutate.Tree.Tests` | 68 |
+| `Mutate.Compiled.Tests` | 68 |
+| `Mutate.Php.Tests` | 54 |
+| `Mutate.Testing.Tests` | 10 |
+| **All** | **7,396** |
 
-These are the tests of the runs above. The installs without an administrator were added after them, with 13 more tests in
-`Mutate.Dashboard.Tests` (214 now). Their code is in `Mutate.Dashboard`, and it is not in the results above.
+These are the tests of today, with a few that were added after the runs for mutants that were left. `Mutate.Dashboard.BrowserTests`
+needs a browser and is not in the table.
 
 - **Integration tests** start the real thing on the small projects in `tests/fixtures`: whole runs of the tool in several languages,
   MSBuild and fsc, a dashboard on a real port, and test applications on Microsoft.Testing.Platform and VSTest.
@@ -69,12 +82,11 @@ These are the tests of the runs above. The installs without an administrator wer
 
 | System | What ran | Result |
 | --- | --- | --- |
-| Linux x64 (Ubuntu, .NET 11) | Every test project, and all the mutation runs above | All pass, 3 skipped |
-| Windows 11 x64 (.NET 11, and .NET 10 for `Mutate.Core.Tests`) | Every test project | All pass, 10 skipped (5 more on .NET 10) |
+| Linux x64 (Ubuntu, .NET 11) | Every test project, and the mutation runs marked "cloud" | All pass, 3 skipped |
+| Windows 11 x64 (.NET 11) | Every test project, and the mutation runs marked "PC" | All pass, 59 skipped for tools that are not there and for other systems |
 | macOS | Nothing: there was no Mac to run them on | Not known |
 
-The Windows run came before the last few tests were added (three in `Mutate.Mtp.Tests` and `Mutate.JavaScript.Tests`, and more
-checks in tests that were there), so those ran on Linux only.
+The tests that were added after the runs ran on Linux only.
 
 | Tests for one system | Ran on Linux | Ran on Windows |
 | --- | --- | --- |
@@ -87,7 +99,6 @@ checks in tests that were there), so those ran on Linux only.
 | Ctrl+C stops a run (`ToolProcessTests`) | yes | skipped, it would reach the tests too |
 | Folders the user may not open (`StrykerImportTests`) | yes, in a run of its own as an ordinary user; skipped for root | skipped |
 | Hard links by the system's own call, file names with or without case, programs that end in `.exe`: one test for all, which expects what the system does | the Linux side | the Windows side |
-
 
 What differs between systems is passed in through `src/Mutate.Core/Platform.cs` where possible, so both answers are tested on every
 system. The tests that need the real system are skipped on the others.
@@ -116,180 +127,149 @@ dotnet mutate run --project src/Mutate.Core/Mutate.Core.csproj --test-project te
   --property TargetFramework=net11.0 --output .mutate/Core --reporter json
 ```
 
-Keep `--output` inside the repository: tests that look for `mutate.net.slnx` in the folders above them fail otherwise.
-`Mutate.Runtime` targets one framework, so leave out `--property` for it; its tests are in `Mutate.CSharp.Tests`, and those of
-`Mutate.Tool` in `Mutate.Cli.Tests`.
+Use a clone of its own, not the one you work in, and keep `--output` inside it: tests that look for `mutate.net.slnx` in the folders
+above them fail otherwise. Leave out `--property` for a project with one framework. The tests of `Mutate.Runtime` are in
+`Mutate.CSharp.Tests`, those of `Mutate.Tool` in `Mutate.Cli.Tests`, and those of `Mutate.Dashboard.Client` in
+`Mutate.Dashboard.Tests`.
 
 ## The mutants that are left
 
-Most change nothing that a caller could see, or only the time something takes. The ones that do change something are marked "not
-equivalent", with what a test would need to see them.
+Most change nothing that a caller could see, only the time something takes, or something on another system than the one the project
+ran on. "Speed" means that the result is the same. The line numbers are those of commit `1dda211`.
 
 ### Mutate.Core
 
-Equivalent on every platform:
+| File:line | Mutator | Original => replacement | Reason |
+|---|---|---|---|
+| DiskSpace.cs:16, MachineLoad.cs:17 | property.algebra.swap-arguments (2) | `IsWindows()` and `IsMacOS()` swapped | Both are false on Linux, where this ran. Tests with given values check the code behind them. |
+| FrameworkSelection.cs:27 | statement.remove-void-call | `ThrowIfNull(frameworks)` => nothing | The method it calls next checks the same argument. The line is gone since the run. |
+| LlvmCoverage.cs:101 | property.stateful.other-end | `branches.Add(way)` => `Insert(0, way)` | The ways of a branch have no order in a report. |
+| NativeBinaries.cs:25 | conditional.to-true | `!OperatingSystem.IsWindows()` => `true` | Linux. |
+| PdfReport.cs:178 | rel.gt-to-ge | `x + width - 14 > Right` => `>=` | Differs only for an entry that ends exactly at the margin, which no sum of glyph widths gives. |
+| RegexPatternMutations.cs:110 | conditional.to-true, rel.lt-to-le | `index < pattern.Length` | Past the end the pattern is not understood either way. The check is gone since the run. |
+| ReportFormats.cs:161 | string.to-empty | `"–"` => `""` | A test looks for it since the run. |
+| ResultCache.cs:54 | statement.remove-expression | `await OffContext.Leave()` => nothing | A small file is read before the first `await` has to wait. The test reads a large one since the run. |
+| TargetFramework.cs:151 | math.max-to-min | `Math.Max(version.Build, 0)` => `Min` | A test compares two Windows builds since the run. |
+| ToonDecoder.cs:34 | bool.false-to-true | `bool blank = false` => `true` | Only read after a first line, which sets it. |
 
-- `PdfDocument.cs:240`, `Code`, string.indexof-to-lastindexof: `High.IndexOf(c)` => `High.LastIndexOf(c)`. Every character
-  of `High` occurs once, except U+0000, which the condition before it excludes.
-- `PdfReport.cs:174`, `Layout.Legend`, rel.gt-to-ge: `x + width - 14 > Right` => `>= Right`. It differs only when an entry
-  ends exactly at 547.28 points. An entry ends at 34 + 26 n + 9 W / 1000 points (W: a sum of whole glyph widths, n: entries
-  in the row, 1 to 4), and no whole W gives 547.28.
-- `ProcessRunner.cs:80`, after a kill, statement.remove-expression: `await process.WaitForExitAsync(CancellationToken.None)`
-  removed. The process tree is killed already; only the moment of the return differs, by a race.
-- `RegexPatternMutations.cs:130`, rel.lt-to-le: `_position < pattern.Length` => `<=`, and `:305`, rel.ge-to-gt: `_position >=
-  pattern.Length` => `>`. One more step on the NUL sentinel, which matches no case and changes no result.
-- `RegexPatternMutations.cs:414`, `^\{(\d+)(,(\d*))?\}`, regex.quantifier-to-lazy (3): the closing brace fixes where every
-  group ends, so lazy and greedy give the same groups.
-- `TestFilter.cs:54`, `:273`, `:285`, property.algebra.swap-arguments (3): `new Or(a, b)` / `new And(a, b)` with the sides
-  swapped. Both are commutative and their operands have no side effects.
-
-Equivalent only on Linux, where these numbers come from (there was no mutation run on another system):
-
-- `DiskSpace.cs:16`, property.algebra.swap-arguments: `OperatingSystem.IsWindows()` and `IsMacOS()` swapped; both false here.
-- `MachineLoad.cs:17`, property.algebra.swap-arguments: the same swap in `BusyTime(IsWindows(), IsMacOS())`. The platform
-  tests of `MachineLoadTests` see it on Windows and macOS.
-- `NativeBinaries.cs:25`, conditional.to-true: `!OperatingSystem.IsWindows()` => `true`.
-
-### Mutate.Mtp
+### Mutate.Compiled, Assembly, Cpp, Tree and Testing
 
 | File:line | Mutator | Original => replacement | Reason |
 |---|---|---|---|
-| ControlPage.cs:63 | statement.remove-void-call | Interlocked.MemoryBarrier() => nothing | Ordering between processes on x64; the hardware keeps the order of stores. |
-| MtpHost.cs:252 | statement.remove-expression | TestNodesUpdated -= Collect => nothing | The handler goes on filling a dictionary nobody reads: memory only. |
-| MtpHost.cs:290, TestHost.cs:105, VsTestHost.cs:153, 295 | statement.remove-void-call | Observe(task) => nothing | Only keeps the finalizer from raising UnobservedTaskException, a process-wide event at a time the GC picks. |
-| MtpHost.cs:305 | statement.remove-void-call | KillProcess(pid) => nothing | DisposeAsync right after it makes the client kill the same process tree. |
-| MtpHost.cs:313, 315 (3) | block.remove, remove-expression, configure-await-capture | ExitAsync and its 2 s limit => nothing / throws after it | The client kills the process right after the exit notice, and what the notice throws is swallowed. |
-| MtpHost.cs:343 | statement.remove-void-call | _quickAck.Arm() on every update => nothing | Speed only, and not measurable here: the kernel stays in quick-ack mode after the one for the request (tried with 40 results in a row and with results 60 ms apart). |
-| MtpTestRunner.cs:266 | rel.lt-to-le | overhead < 0 ? 0 => <= 0 ? 0 | 0 either way. |
-| MtpTestRunner.cs:607 | property.parallel.check-then-act | _doubtful.TryAdd(id, false) | Two hosts losing the same mutant at once both write false. |
-| PropertyTestInputs.cs:142 | firstordefault-to-lastordefault | parameter named "threads" | Parameter names are unique. |
-| PropertyTestInputs.cs:249-251 (3) | bit.shr-to-ushr | z >> n => z >>> n | z is a ulong. |
-| PropertyTestInputs.cs:258 | firstordefault-to-lastordefault | reference to System.Private.CoreLib | At most one reference has the name. |
-| TUnitExplicit.cs:70 | firstordefault-to-lastordefault | overload with the test's signature | Signatures are unique in a type. |
-| TestHost.cs:101 | statement.remove-expression | await timer.CancelAsync() => nothing | The delay's timer lives until the limit; the source is disposed right after. |
-| TestProjects.cs:22 | null.coalesce-left | GetDirectoryName(dir) ?? dir => GetDirectoryName(dir) | Differs only for a project in the root of a drive, where a test may not write. |
-| TestSandbox.cs:123, 138, 144 | string.to-empty | search pattern "*" => "" | .NET takes "" for "*". |
-| TestSandbox.cs:126 (2) | conditional.to-true, bit.and-to-or | read-only check => always | Clearing the flag of a file that lacks it changes nothing. |
-| TestSandbox.cs:178 | property.algebra.swap-arguments | CreateHardLinkW(link, existing) => swapped | Windows only; the test A_link_is_asked_from_the_system_there_is covers it there, but there was no mutation run on Windows. |
-| VsTestHost.cs:118 | string.to-empty | "DOTNET_HOST_PATH" => "" | Differs only when the variable names another dotnet than the one on PATH; StartInfo is tested with each value. |
-| VsTestHost.cs:151 | property.algebra.swap-arguments | WhenAny(accept, exited) => swapped | Matters only when both end before the call. |
-| VsTestHost.cs:160 (2) | remove-expression, true-to-false | NoDelay = true => not | Speed only: each message is sent in one write, and the host answers before the next. |
-| VsTestHost.cs:309, 311 (3) | conditional.to-false, interlocked-to-plain, remove-return | second dispose returns at once | A second pass fails at the closed socket and kills a process that is gone. The guard is there for a process id used again. |
-| VsTestHost.cs:326 | statement.remove-expression | await _reading => nothing | The reader ends by itself once the socket is closed. |
-| VsTestHost.cs:658 | assign.or-to-xor | length \|= part => ^= | The bits of the parts do not overlap. |
-| VsTestHost.cs:670 | pattern.gt-to-ge | > MaxMessageBytes => >= | Differs only for a message of exactly 1 GiB. |
+| Compiled: CompiledKind.cs:9 (2), Cpp: CppLanguageModule.cs:155 (2) | conditional.to-false | `IsWindows()`, `IsMacOS()` => `false` | Linux. |
+| Compiled: CompiledTestRunner.cs:216 | bool.true-to-false | `CreateNoWindow = true` | Windows only: whether a console window opens. |
+| Compiled: CompiledTestRunner.cs:277 | statement.remove-expression | `await _writing.WaitAsync(...)` => nothing | Two requests written at the same instant could mix. No test can arrange that. Not equivalent. |
+| Compiled: CompiledTestRunner.cs:310, Tree: TestWorker.cs:95 | statement.remove-expression | `await` of the reader after the process was stopped => nothing | The reader ends by itself a moment later. |
+| Assembly: AssemblySyntax.cs:206 | rel.lt-to-le | `i < text.Length` => `<=` | The loop has ended at the character before. |
+| Cpp: CppTestRunner.cs:283 | rel.le-to-lt | `left <= TimeSpan.Zero` => `<` | Differs only when the time left is exactly zero. |
+| Testing: CountingContext.cs:56 | bool.true-to-false | `return true` => `return false` | The value only fills a type parameter; nobody reads it. |
+
+### Mutate.Java and Mutate.JavaScript
+
+| File:line | Mutator | Original => replacement | Reason |
+|---|---|---|---|
+| Java: JavaEngine.cs:24 | string.isnullor-to-null-check | `IsNullOrEmpty(home)` => `home is null` | An empty JAVA_HOME then asks for `bin/java` in the current folder, which is not there. |
+| Java: JavaLanguageModule.cs:49 (3), JavaProject.cs:310, 340 | null.coalesce-left, linq.\*, logic.and-to-or | which project file of a folder; a wrapper started with sh; the modules of a pom | Tests check each of them since the run. |
+| Java: JavaProject.cs:294 (8) | several | `mvnw.cmd`, `gradlew.bat` | The names on Windows. |
+| JavaScript: JavaScriptLanguageModule.cs:133 | string.to-empty | `"static"` => `""` | A test checks it since the run. |
+| JavaScript: TestServerProcess.cs:111 | statement.remove-expression | `await WaitForExitAsync` => nothing | The output has ended, so the process is ending; the exit code is read a moment later. |
+
+### Mutate.Mtp
+
+These are from the run on Windows.
+
+| File:line | Mutator | Original => replacement | Reason |
+|---|---|---|---|
+| Precompiler.cs:38, 163, 264, 369 (12) | several | the names of the compiler per system, and which system it is | Linux and macOS. The test that starts a compiler without an extension needs a symbolic link, which this Windows user may not make; it kills four of them on Linux. |
+| QuickAck.cs:30, 33, 35 | several | a socket option of Linux | Linux only. |
+| TestSandbox.cs:181 (2) | several | `LinkUnix(existing, link)` | Linux and macOS; killed on Linux. |
+| RunSettings.cs:168, SolutionFile.cs:32, TestProjects.cs:184 | property.algebra.swap-arguments | `Replace('\\', DirectorySeparatorChar)` | On Windows both are the same character; killed on Linux. |
+| CoverageInstrumenter.cs:73, 87, 436 | several | the order of a type's methods, the flag of a strong name, a source file by its full path | Tests check each of them since the run. |
+| CoverageInstrumenter.cs:49, 306, 318 | several | a folder to look for references in; `All` => `Any`; `FirstOrDefault` => `LastOrDefault` | The first is only for assemblies of which the enum types must be known. For the second, overloads of one name of which only some are left out. At most one reference has the name. |
+| ControlPage.cs:64 | statement.remove-void-call | `Interlocked.MemoryBarrier()` => nothing | Order between processes on x64, where the hardware keeps the order of writes. |
+| MtpHost.cs:276 | statement.remove-expression | `TestNodesUpdated -= Collect` => nothing | The handler goes on filling a dictionary nobody reads: memory only. |
+| MtpHost.cs:292, 315, 364 | statement.remove-void-call | `_quickAck.Arm()` => nothing | Speed, on Linux only. |
+| MtpHost.cs:352, VsTestHost.cs:293 | async.configure-await-capture | `ConfigureAwait(false)` | The caller has left its context before. |
+| MtpTestRunner.cs:404 | conditional.to-true | `i == 0` => `true` | The same counts are then kept with every test; only the first is read. |
+| MtpTestRunner.cs:683, 753, Precompiler.cs:110, 152 | property.parallel.* | a lock, `TryAdd`, `GetOrAdd` | Two threads would have to be there at the same instant. The lock is right, so not equivalent; the others give the same value twice. |
+| Precompiler.cs:125, 139, 161, 177, 338, 352 (2) | several | how many compilers at once, names of temporary files, cleaning up, waiting for the rest after a failure | Speed, and files in the temporary folder. |
+| PropertyTestInputs.cs:213-215 (3) | bit.shr-to-ushr | `z >> n` => `z >>> n` | z is a ulong. |
+| TestHost.cs:123 | statement.remove-expression | `await timer.CancelAsync()` => nothing | The delay's timer lives until the limit; the source is disposed right after. |
+| TestProjects.cs:33 | statement.remove-void-call | `found.Sort(...)` => nothing | Windows lists the files of a folder in order. |
+| TestSandbox.cs:128 | conditional.to-true | "is read-only" => `true` | Clearing the flag of a file that lacks it changes nothing. |
+| VsTestHost.cs:154, 155 | property.algebra.swap-arguments | `WhenAny(accept, exited)` => swapped | Matters only when both end before the call. |
+| VsTestHost.cs:163 (2) | statement.remove-expression, bool.true-to-false | `NoDelay = true` | Speed. |
+| VsTestHost.cs:313 | property.parallel.interlocked-to-plain | disposing twice at the same instant | No test can arrange that. Not equivalent. |
+| VsTestHost.cs:330 | statement.remove-expression | `await _reading` => nothing | The reader ends by itself once the socket is closed. |
+| VsTestHost.cs:679 | pattern.gt-to-ge | `> MaxMessageBytes` => `>=` | Differs only for a message of exactly 1 GiB. |
+
+### Mutate.Cli
+
+From the run on Windows.
+
+| File:line | Mutator | Original => replacement | Reason |
+|---|---|---|---|
+| CliApp.cs:1396 | logic.remove-not | `!dotnet` => `dotnet` | Not equivalent: seen only where a language names the project file in another way than the command line and code coverage is measured. |
+| CodeCoverageRun.cs:77 | statement.remove-expression | `await _measuring.WaitAsync(s_patience, ...)` => nothing | Then a measurement that is almost done is shown as a step. |
+| ConfigFiles.cs:365 | bool.false-to-true | `encoderShouldEmitUTF8Identifier: false` | This encoding only reads. |
+| FrameworkRun.cs:79 | conditional.to-true | `Any(IsProperty)` => `true` | Copies the properties without need; the copy has the same content. |
+| StepReporter.cs:77 | statement.remove-expression | `await heartbeat` => nothing | It was just cancelled, so it ends at once. |
+| StrykerConfig.cs:515 | property.algebra.swap-arguments | `Replace('\\', DirectorySeparatorChar)` | Same character on Windows; killed on Linux. |
+| TestSuggestions.cs:325 | regex.quantifier-to-lazy | `\s+` => `\s+?` | A capital letter must follow, so both take all the white space. |
+
+### Mutate.FSharp
+
+From the run on Windows.
+
+| File:line | Mutator | Original => replacement | Reason |
+|---|---|---|---|
+| CompilerCommand.cs:133 | async.configure-await-capture | `ProcessRunner.RunAsync(...).ConfigureAwait(false)` | The caller has left its context before. |
+| FSharpLanguageModule.cs:232 | bool.false-to-true | ParseFile(..., cache: false) => true | The compiler service's parse cache: it is keyed by the text, so the tree is the same. Memory only. |
+| FSharpMutantFinder.Lazy.cs:189, 262, FSharpMutantFinder.Store.cs:249 | initializer.empty-collection-expression-to-default | `[]` => a list with one default item | The callers leave out what has no name. |
+| FSharpMutantFinder.Lazy.cs:318 | conditional.to-false | `IsTuple(type)` => `false` | Speed: which properties of a tuple are read is then looked up in the cache for syntax nodes. |
+
+### Mutate.Dashboard
+
+From the run on Windows.
+
+| File:line | Mutator | Original => replacement | Reason |
+|---|---|---|---|
+| DashboardApp.cs:41 | string.to-empty | `"wwwroot"` => `""` | Not equivalent: a dashboard that is published finds no style sheet then. The tests run a build, where ASP.NET Core finds the files in the projects. |
+| DashboardApp.cs:52 | statement.remove-expression | `AddSystemd()` => nothing | Linux; a test there starts the program as systemd does. |
+| DashboardApp.cs:104, 134, 255 | statement.remove-* | `TryAddSingleton(TimeProvider.System)`, `UseAuthentication()`, `UseAntiforgery()` | ASP.NET Core adds the first by itself with authentication, and WebApplication adds the second. UseAntiforgery: the pages have no forms that are posted. |
+| KeyFolder.cs:17, 23 (3), Service/ServiceCommand.cs:185, 187 (2), 299 (3) | several | rights of a folder and a file, a symbolic link | Linux and macOS; killed on Linux. |
+| KeyFolder.cs:27 (2) | string.to-empty | `"N"`, `".tmp"` | Names of a file that is moved away in the next line. |
+| Service/WindowsServiceManager.cs:110 (2) | conditional.to-true, rel.gt-to-ge | `id > 0` | A service that has stopped has process id 0. |
+| Service/WindowsSignInManager.cs:91-149 (25) | several | the sign-in entry in the registry, and ending the running dashboards | They change the registry of the user who runs the tests and end that user's dashboards, so no test calls them. |
+
+### Mutate.Dashboard.Client, Mutate.Tool and Mutate.Runtime
+
+From the runs on Windows.
+
+| File:line | Mutator | Original => replacement | Reason |
+|---|---|---|---|
+| Dashboard.Client: Program.cs:5, 6 (3) | several | the start of the program in the browser | The browser tests run it as WebAssembly, where no mutant is switched on. |
+| Tool: Program.cs:4, 7, 9 (2), 10 | several | the console's encoding, Ctrl+C | Tests start the tool as a process of its own for them, where no mutant is switched on. |
+| Runtime: MutantControl.cs:365 | bool.false-to-true | `leaveOpen: false` => `true` | The page stays open until the process ends. Only a page that is refused stays open longer. |
+| Runtime: MutantControl.cs:372 | statement.remove-void-call | `view.Dispose()` => nothing | The same: a page that is refused. |
+| Runtime: MutantControl.cs:487 | eq.eq-to-ne | `ConfigureAwait(context == null)` => `!=` | Killed as a hand edit by `ConfigureAwaitReleaseTests`. The run does not see it: that test compiles the source of the helper into a sample. |
+| Runtime: MutantControl.cs:596, 607, 633, 644 | async.whenall-to-whenany, whenany-to-whenall | the case of fewer than two tasks | With one task, or none, both are the same. |
+| Runtime: PropertyMutants.cs:51, 57 | statement.remove-expression, rel.lt-to-le | `Thread.Yield()`, `GetTimestamp() < end` => `<=` | How long threads are held up, by less than a microsecond. |
 
 ### Mutate.CSharp
 
 | File:line | Mutator | Original => replacement | Reason |
 |---|---|---|---|
-| Architecture/ArchitectureEngine.cs:170 | linq.first-to-firstordefault | `type.Fields.First(f => !f.IsStatic)` => FirstOrDefault | IsImmutable already asked for such a field. |
-| Architecture/ArchitectureEngine.cs:172 | linq.first-to-last, first-to-firstordefault | `t.Fields.First(f => f.Name == field)` => Last, FirstOrDefault | The field was read from the same type; its name is unique there. |
-| Architecture/ArchitectureEngine.cs:333 | string.to-empty | `assembly + "\|"` => `assembly + ""` | Part of a key's text: every key of this mutator gets the same change, and the assembly name still separates them. The keys of other mutators start differently. |
-| Architecture/ArchitectureEngine.cs:365, 376, 398 | conditional.to-true (2), statement.remove-expression | the `_declarations` and `_suppressions` caches | Speed: the same value is computed again. |
-| Architecture/ArchitectureEngine.cs:441 | string.indexof-to-lastindexof | `field.IndexOf('>')` => LastIndexOf | A compiler-generated field name (`<Total>k__BackingField`, `<total>P`) has one `>`. |
-| Architecture/ArchitectureEngine.cs:456 | linq.first-to-firstordefault | `type.Methods.First(m => m.HasBody)` | The callers only pass types that have a method with a body. |
-| Architecture/ArchitectureTests.cs:33 | rel.ge-to-gt | `arguments >= 0` => `> 0` | A `(` at 0 leaves an empty name, which no test has. |
-| Architecture/AssemblyModel.cs:18, 21, 24, 27 | initializer.empty-collection-expression-to-default (4) | `= []` | The only way to get a model sets all four properties. |
-| Il/IlMutationEngine.cs:95, 96, 372 | linq.single-to-singleordefault (3) | looking up the runtime switch's members | The runtime switch always has exactly one of each. |
-| Il/IlMutationEngine.cs:176, 189 | conditional.to-true, statement.remove-expression | the `documents` cache | Speed. |
-| Loading/InputsCache.cs:264 | conditional.to-false | `GeneratorTypes.Count == 0` => `false` | Speed: running no generator returns the same code. |
-| MutantGenerator.cs:72, 74 | conditional.to-false, statement.remove-continue | skip a mutator that has no enabled id | Speed: each candidate's id is checked again below. |
-| MutantGenerator.cs:100 | statement.continue-to-break | a candidate without a place in the .razor file | All candidates of one call are parts of one node or have markup spans: none of them maps then. |
-| MutantGenerator.cs:105 | conditional.to-false | `candidate.Original == node` => `false` | Speed: the same placeability is computed without the cached value. |
-| MutantGenerator.cs:110 | statement.break-to-continue | node cannot be mutated: `break` => `continue` | Speed: the next candidates of such a mutator are for the same node, and refused the same way (no present mutator proposes the node and then a part of it). |
-| MutantGenerator.cs:125 | statement.continue-to-break | no in-place shape: `continue` => `break` | No present mutator proposes a candidate with an in-place shape after one without. |
-| MutantGenerator.cs:312, 314 | conditional.to-false, statement.remove-continue | "is a // comment" | Speed: the pattern starts with `^//\s*mutate`, which only such a comment matches. |
-| MutantGenerator.cs:352 | rel.gt-to-ge | `suppressions.Count > 0` => `>=` | Speed: a lookup in an empty dictionary. |
-| MutantKeys.cs:22 | conditional.to-true | the `members` cache | Speed. |
+| Loading/InputsCache.cs:232 | async.configure-await-capture | `GetSourceGeneratedDocumentsAsync(...).ConfigureAwait(false)` | The method left the caller's context before. |
+| MutantGenerator.cs:104 | conditional.to-false | `candidate.Original == node` => `false` | Speed: the same is computed without the cached value. |
+| MutantKeys.cs:23 | conditional.to-true | the `members` cache | Speed. |
+| MutantKeys.cs:41 | arith.plus-to-minus | `same + 1` => `same - 1` | Counts down instead of up: the keys still differ from each other. |
 | MutationEngine.cs:61 | initializer.empty-collection-expression-to-default | `EquivalentMutants = []` | The only place that creates a result sets it. |
-| MutationEngine.cs:151-153 | block.remove, statement.remove-expression (2) | warm-up of the references | Moves the time to another phase of --timings. |
-| MutationEngine.cs:164, 220 | initializer.object-to-empty (2) | `new ParallelOptions { CancellationToken }` | Speed of a cancellation: the work of every file checks the same token. |
-| MutationEngine.cs:230 | linq.firstordefault-to-lastordefault | options of the first tree | Roslyn requires the same language version and features in all trees; only that is used. |
-| MutationEngine.cs:344 | conditional.to-true | "a dropped mutant is in this file" => `true` | Speed: placing the same mutants again gives the same tree. |
-| MutationEngine.cs:449 | bool.true-to-false | `getInnermostNodeForTie: true` | With the outer node of a tie the branch is missed, and the member is compiled mutant by mutant instead, which blames the same mutant (speed). |
-| MutationEngine.cs:454 | linq.firstordefault-to-lastordefault | nearest branch => outermost | Branches do not nest: a replacement holds no other mutant. |
-| MutationEngine.cs:459 | linq.firstordefault-to-lastordefault | nearest member => outermost | Members do not nest once types and namespaces are left out. |
-| MutationEngine.cs:469 | conditional.to-true, rel.gt-to-ge | `failing.Length > 0 ? failing : all` | A safety net for an error that only emit reports and the member's own diagnostics do not. No such error from a mutant is known; without the net the engine would stop there. Not proven equivalent. |
-| MutationEngine.cs:498 | initializer.empty-collection-expression-to-default | no excluded id => id 0 | Ids start at 1. |
-| MutationEngine.cs:500 | linq.first-to-last (2), first-to-firstordefault (2) | first site, its member | All placed sites are in one member, and there is at least one. |
-| MutationEngine.cs:557 | linq.first-to-firstordefault | `node.Ancestors().First(...)` | Every mutated node is in a member (top-level statements are GlobalStatements, which are members). |
-| Mutators/Blazor/ComponentMutator.cs:72 | linq.firstordefault-to-first | `node.Ancestors().FirstOrDefault(...)` | A return or arrow body is always in a member. |
-| Mutators/StatementMutator.cs:206 | linq.first-to-firstordefault | the loop or switch around a `break` | A `break` that compiles is in one. |
-| Mutators/Strong/OptionalArgumentMutator.cs:33 | pattern.gt-to-ge | `Arguments.Count: > 0` => `>= 0` | Speed: the loop over no arguments does nothing. |
-| Mutators/Strong/ReturnValueMutator.cs:100 | bool.false-to-true | `_ => false` in ReturnsValue | Left are the bodies of constructors and destructors: a statement expression cannot be replaced by a value, and the placement guards refuse it. |
-| Mutators/Strong/ReturnValueMutator.cs:161 | bool.true-to-false | anonymous types are unnamable | The type check refuses the replacement too. |
-| Placement/MutantPlacer.cs:66 | conditional.to-false | `sites.Count == 0` | Speed: a visit that finds no site returns the same root. |
-| Razor/RazorDocument.cs:204 | bool.false-to-true | `(-1, false)` | IsComponent is only read together with a tag that exists. |
-| Razor/RazorDocument.cs:297 | rel.lt-to-le | `tag.Start < end` => `<=` | An opening and a closing tag cannot start at the same place (`<x`, `</`). |
-| Razor/RazorDocument.cs:381 | rel.lt-to-le | `i < position` => `<=` | The character at the position is part of the attribute's name, never a quote or `<`. |
-
-Mutants of the property.* mutators (on in this project because its tests use CsCheck):
-
-| File:line | Mutator | Original => replacement | Reason |
-|---|---|---|---|
-| Architecture/ArchitectureEngine.cs:225, 242, 248 | property.algebra.swap-arguments (3) | `Nested(a, b)` => `Nested(b, a)` | Nested is symmetric. |
-| Architecture/ArchitectureEngine.cs:333 | property.algebra.swap-operands | `assembly + "\|"` => `"\|" + assembly` | Part of a key's text: the assembly name still separates the keys of this mutator, and those of others start differently. |
-| Architecture/ArchitectureEngine.cs:328 | property.metamorphic.swap-statements | statements that add the reference and use it | Independent. |
-| Architecture/ArchitectureEngine.cs:473, Loading/InputsCache.cs:303, TestFingerprints.cs:35, 38 | property.parallel.check-then-act (4) | GetOrAdd of a cache => check, then add | The value is a pure function of the key: made twice, it is the same (speed). |
-| Architecture/ArchitectureTests.cs:63 | property.algebra.swap-arguments | `Replace('+', '.')` => `Replace('.', '+')` | Both sides of every comparison are normalized this way: all separators become one character either way. |
-| Architecture/ArchitectureTests.cs:167 | property.metamorphic.swap-statements | two UnionWith | A union does not depend on the order. |
-| Il/IlMutationEngine.cs:362 | property.metamorphic.swap-statements | setting OpCode, Operand | Independent. |
-| Loading/InputsCache.cs:149 | property.metamorphic.swap-statements | two locals read | Independent. |
-| Loading/ProjectLoader.cs:82 | property.parallel.remove-lock | `lock (warnings)` around the workspace's failure event | Needs MSBuild to report two failures at the same instant: no test can arrange that. Not equivalent, the lock is right. |
-| MutationEngine.cs:204, 334, 404 | property.metamorphic.swap-statements (3) | two property sets | Independent. |
-| Mutators/Property/AlgebraMutator.cs:58, 106, Mutators/Property/MetamorphicMutator.cs:28 | property.algebra.swap-arguments (3) | `AreEquivalent(a, b)` => `(b, a)` | Symmetric. |
-| Placement/MutantPlacer.cs:152 | property.algebra.swap-arguments | kind and data of the site annotation of an in-place mutant | The annotation is only read to blame a mutant for a broken flow, and in-place shapes never break it (the guards see to that). |
-| Placement/MutantPlacer.cs:175 | property.algebra.swap-arguments | kind and data of a statement's branch annotation | Without it the member is compiled mutant by mutant, which blames the same one (speed). |
-
-### Mutate.FSharp
-
-| File:line | Mutator | Original => replacement | Reason |
-|---|---|---|---|
-| FSharpLanguageModule.cs:216 | bool.false-to-true | ParseFile(..., cache: false) => true | The compiler service's parse cache: it is keyed by the text, so the tree is the same. Memory only. |
-| FSharpMutantFinder.cs:71 | initializer.empty-collection-expression-to-default | _multiLineStrings = [] => a list with one default item | The item (0, 0) stands for a string on line 0. The check needs its last line to be after a candidate's first, and lines count from 1. |
-| FSharpMutantFinder.cs:295 | string.empty-to-filled | _builders.GetValueOrDefault(computation, "") => "mutate.net" | Any text that is not a known builder means "unknown builder". It is only compared with the known names. |
-
-### Mutate.Cli
-
-| File:line | Mutator | Original => replacement | Reason |
-|---|---|---|---|
-| CliApp.cs:1093 | bool.true-to-false | `IgnoreInaccessible = true` => `false` | Not equivalent. It is seen only by a user whom folder permissions stop, and these runs were made as root. `A_folder_that_may_not_be_opened_is_passed_over` kills it when the tests run as an ordinary user on Linux, which was checked by hand. |
-| StrykerConfig.cs:536 | bool.true-to-false | `IgnoreInaccessible = true` => `false` | The same, killed by the same test. |
-| SolutionRun.cs:528 | string.to-empty | "csharp" => "" | Only changes SchedulerOptions.AddWhenIdle: whether hosts are added at the start or after the coverage pass, which depends on how busy the machine is. The code is gone since preview8. |
-| StepReporter.cs:72 | statement.remove-expression | await heartbeat => nothing | A race only: the heartbeat is cancelled already, and its lines and the "finished" line share one lock. |
-| TestSuggestions.cs:342 | string.empty-to-filled | "" => "mutate.net" | The text is only searched for declarations (class Name); neither has one. |
-| TestSuggestions.cs:347 | regex.quantifier-to-lazy | \s+ => \s+? | A capital letter must follow, so both take all the white space. |
-
-### Mutate.Dashboard
-
-- `DashboardApp.cs:41`, statement.remove-expression: `builder.Services.AddWindowsService(o => o.ServiceName = ServiceCommand.ServiceName);` => `{ }`.
-  Survives everywhere but in a process that Windows' service control manager started: `AddWindowsService` checks that itself and does nothing otherwise. It is not equivalent in production, only out of reach of a test run. (Its Linux counterpart, `AddSystemd`, is covered by a test that starts the program as systemd does.)
-
-### Mutate.Runtime
-
-| File:line | Mutator | Original => replacement | Reason |
-|---|---|---|---|
-| MutantControl.cs:148 | statement.remove-return | `return;` => nothing (StartCoverage with a page) | It then also clears `s_hits` and sets `s_capture`, which are never read while a page is attached, and a page is never detached. |
-| MutantControl.cs:205 | logic.and-to-or | `i < hits.Length && next < count` => `\|\|` | `next` reaches `count` exactly at the last hit, before `hits.Length`; the loop then runs to the end over zeroes. Differs only when another thread records or clears hits meanwhile. |
-| MutantControl.cs:205 | rel.lt-to-le | `i < hits.Length` => `<=` | `next < count` ends the loop first (same exception as above). |
-| MutantControl.cs:205 | rel.lt-to-le | `next < count` => `<=` | It goes on over zeroes until `i < hits.Length` ends it. |
-| MutantControl.cs:247 | property.metamorphic.swap-statements | `page[5] = limit;` and the write of `page[6]` swapped | Independent writes; the runner reads both after the run. |
-| MutantControl.cs:262 | conditional.to-false | `!File.Exists(path)` => `false` | Opening the file throws then, and the catch below returns null too. The check spares every program that runs without a page an exception. |
-| MutantControl.cs:263 | block.remove | `{ return null; }` => nothing | As above. The last run counts it as killed, by a timing test that failed by chance. |
-| MutantControl.cs:274 | arith.plus-to-minus | `pointer + view.PointerOffset` => `-` | The view starts at offset 0, so PointerOffset is 0. |
-| MutantControl.cs:275 | conditional.to-true, rel.ge-to-gt | `capacity >= ControlHeaderSize` => `true`, `>` | A file of 32 bytes or fewer is refused by the next condition either way (a mapped view is at least one memory page, so the read is safe). |
-| MutantControl.cs:276 | rel.lt-to-le | `capacity < ControlHeaderSize` => `<=` | A page of exactly 32 bytes has no counters: the last condition refuses it too. |
-| MutantControl.cs:278 | property.metamorphic.swap-statements | ReleasePointer and Dispose of the view swapped | The handle counts references: the view is unmapped at the second of the two, whichever it is. |
-| MutantControl.cs:350, 356 | async.configure-await-capture | `task.ConfigureAwait(false)` => ResumeOnCapturedContext (2) | That mutant waits for the task and then fails with the very exception the next line throws. (That code is gone: the mutant is stricter now.) |
-| MutantControl.cs:387, 393 | async.configure-await-release | `task.ConfigureAwait(true)` => ResumeOffCapturedContext (2) | Reached only when nothing is captured, where that helper returns `task.ConfigureAwait(true)` itself. |
-| MutantControl.cs:434 | bool.true-to-false | `release.TrySetResult(true)` => `false` | The task is handed out as a plain Task: nobody sees its value. |
-| PropertyMutants.cs:51 | rel.lt-to-le | `Increment(ref s_inside) < 2` => `<=` | The second thread enters the wait loop, whose own condition ends it at once. |
-| PropertyMutants.cs:55 | rel.lt-to-le | `Volatile.Read(ref s_inside) < 2` => `<=` | The first thread may wait to the end of its window instead of less; the second one has read its value either way. The original sees the second thread for some nanoseconds only, so it often waits as long. |
-| PropertyMutants.cs:55, 187, 264 | rel.lt-to-le | `Stopwatch.GetTimestamp() < end` (and `- now < extra`) => `<=` | One tick of the clock. The last run counts the one in line 264 as killed, by a timing test that failed by chance. |
-| PropertyMutants.cs:57, 189 | statement.remove-void-call | `Spin(ref spin);` => nothing (2) | The loop then polls without pausing: same end, same result. |
-| PropertyMutants.cs:66 | block.remove | body of Spin => nothing | As above. |
-| PropertyMutants.cs:67 | conditional.to-true, conditional.negate, rel.ge-to-lt | `spin.Count >= 18` => `true`, `!(...)`, `<` | Resets the spinner on (nearly) every round, so it pauses a little less. |
-| PropertyMutants.cs:67 | rel.ge-to-gt | `>= 18` => `> 18` | SpinWait sleeps from 20 on: both reset before that. |
-| PropertyMutants.cs:72 | statement.remove-void-call | `spin.SpinOnce();` => nothing | Polls without pausing. |
-| PropertyMutants.cs:259 | rel.gt-to-ge | `Add(...) > Frequency * 5` => `>=` | One tick out of five seconds. |
+| MutationEngine.cs:155 | statement.remove-expression | warm-up of the references | Moves the time to another phase of --timings. |
+| MutationEngine.cs:687, Mutators/Blazor/ComponentMutator.cs:72, Mutators/Store/FluxorTypes.cs:53 | linq.first-to-firstordefault, firstordefault-to-first (3) | the function or member around a node | There always is one. |
+| Mutators/Reactive/ReactiveUIMutator.cs:43 | string.to-empty | `StartsWith("Create")` => `""` | Speed: a filter by name before the types are asked. |
+| Mutators/Reactive/RxMutator.cs:40 | logic.or-to-and | the filter by name | Speed, as above. |
+| Mutators/Reactive/RxMutator.cs:82 | conditional.to-true | `name == "RefCount"` => `true` | A test has another operator after Publish() since the run. |
+| Mutators/Reactive/RxMutator.cs:90 | conditional.to-true | `name == "SelectMany"` => `true` | The type check drops what is made of the other operators. |
+| Razor/RazorDocument.Views.cs:449 | arith.minus-to-plus | `statements.Count - 1` => `+ 1` | A safety net: the generator always writes the statement that is looked for. |
+| TestFingerprints.cs:35, 38 | property.parallel.check-then-act (2) | GetOrAdd of a cache => check, then add | Made twice, the value is the same (speed). |

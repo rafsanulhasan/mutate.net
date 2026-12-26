@@ -198,6 +198,35 @@ public sealed class AddedProjectTests : IDisposable
         Assert.Contains("no git program", (await Assert.ThrowsAsync<ProjectException>(() => new GitClient([], "no-such-git").UpdateAsync(address, "", copy, Token))).Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Git looks for a repository in the folders above when the copy's own is damaged.</summary>
+    [Fact]
+    public async Task A_damaged_copy_is_made_anew_and_the_repository_around_it_stays_as_it_is()
+    {
+        string origin = Path.Combine(_folder, "origin"), around = Path.Combine(_folder, "around"), copy = Path.Combine(around, "data", "copy");
+        foreach (string repository in (string[])[origin, around])
+        {
+            Directory.CreateDirectory(repository);
+            await File.WriteAllTextAsync(Path.Combine(repository, "file.txt"), "committed", Token);
+            Git(repository, "init", "-q");
+            Git(repository, "add", "-A");
+            Git(repository, "commit", "-q", "-m", "one");
+        }
+
+        await File.WriteAllTextAsync(Path.Combine(around, "file.txt"), "changed", Token);
+        await File.WriteAllTextAsync(Path.Combine(around, "new.txt"), "new", Token);
+        Directory.CreateDirectory(Path.Combine(copy, ".git"));
+        string head = Git(around, "rev-parse", "HEAD");
+
+        Checkout made = await new GitClient([], protocols: "file").UpdateAsync(new Uri(origin).AbsoluteUri, "", copy, Token);
+
+        Assert.Multiple(
+            () => made.Commit.ShouldBe(Git(origin, "rev-parse", "HEAD")),
+            () => File.ReadAllText(Path.Combine(copy, "file.txt")).ShouldBe("committed"),
+            () => File.ReadAllText(Path.Combine(around, "file.txt")).ShouldBe("changed"),
+            () => File.ReadAllText(Path.Combine(around, "new.txt")).ShouldBe("new"),
+            () => Git(around, "rev-parse", "HEAD").ShouldBe(head));
+    }
+
     [Fact]
     public void Tokens_go_to_git_in_variables_for_their_own_address_only()
     {

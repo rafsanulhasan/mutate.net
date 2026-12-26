@@ -20,7 +20,7 @@ public sealed class JavaScriptLanguageModuleTests
               "description": "string.to-empty", "filePath": "src/calc.ts",
               "location": { "startLine": 7, "startColumn": 15, "endLine": 7, "endColumn": 33, "spanStart": 140, "spanLength": 18 },
               "originalText": "'Division by zero'", "replacementText": "\"\"", "status": "Ignored",
-              "statusReason": "Disabled by a mutate-disable-next-line comment."
+              "statusReason": "Disabled by a mutate-disable-next-line comment.", "static": true
             }
           ]
         }
@@ -45,6 +45,7 @@ public sealed class JavaScriptLanguageModuleTests
 
         Assert.Equal(MutantStatus.Ignored, mutants[1].Status);
         Assert.Equal("Disabled by a mutate-disable-next-line comment.", mutants[1].StatusReason);
+        Assert.True(mutants[1].RunsOncePerProcess);
     }
 
     [Fact]

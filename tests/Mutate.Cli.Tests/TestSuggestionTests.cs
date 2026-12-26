@@ -71,6 +71,10 @@ public sealed class TestSuggestionTests : IDisposable
     private Task<(int Exit, string Output, string Error)> RunAsync(params string[] args) => _box.RunAsync(["report", "suggest-tests", .. args]);
 
     [Fact]
+    public void The_whole_name_of_what_a_file_declares() =>
+        TestSuggestions.DeclaredNames("public class   Order2 { }\ntrait Shop_A;\nenum No;").ShouldBe(["Order2", "Shop_A"]);
+
+    [Fact]
     public async Task Writes_what_the_model_answered_for_each_mutant()
     {
         _box.Write(".git/HEAD");

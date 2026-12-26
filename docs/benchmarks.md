@@ -80,13 +80,14 @@ killed, 99.3%**, and **the 12 runs took 3 h 24 min**, one project after the othe
   with loading, building and the coverage pass. Per mutant run is that time divided by the mutants that ran, timeouts and hit limits included.
 - **How exact the times are:** they come from the runs that made the verdicts, not from a benchmark: one run each, without a warm-up, and CPU
   time and memory were not measured. The F# run was repeated on its own to time it, with some other work on the
-  machine, and its counts are those of that run. After a full run some files were run again when a test or a file changed
-  ([which ones](self-mutation.md#results)); the counts are the final ones, and the times are those of the full runs.
+  machine, and its counts are those of that run. After a full run some files were run again when a test or a file changed;
+  the counts are the final ones, and the times are those of the full runs.
 - **What was left out:** the slowest end-to-end tests of five projects, which start whole builds. With them a run takes hours to days.
 - **No other tool was run on the whole solution,** so there is no speed ratio here. The rows named Mutate.Core further down time one project of the
   solution, the core library, next to Stryker.NET.
 
-Each of the 170 mutants that are left, with the reason why no test can kill it, is in [self-mutation.md](self-mutation.md).
+In the next run, with the code that becomes preview8, 40,509 of 40,726 mutants were killed (99.5%). Each of the 217 that are left is in
+[self-mutation.md](self-mutation.md), with the reason.
 
 ## The two samples in every language
 

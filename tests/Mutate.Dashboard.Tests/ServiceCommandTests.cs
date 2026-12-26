@@ -61,6 +61,16 @@ public sealed class ServiceCommandTests : IDisposable
     }
 
     [Fact]
+    public void The_folder_of_the_file_with_the_key_is_made()
+    {
+        string file = Path.Combine(_root, "not", "there", "key.txt");
+
+        Run(new FakeManager(_root), "install", "--key-file", file).ExitCode.ShouldBe(0);
+
+        File.ReadAllLines(file).Length.ShouldBe(2);
+    }
+
+    [Fact]
     public void The_key_goes_to_a_file_that_only_the_user_can_read()
     {
         var manager = new FakeManager(_root);

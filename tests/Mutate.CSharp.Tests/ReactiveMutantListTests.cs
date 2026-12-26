@@ -90,6 +90,7 @@ public sealed class ReactiveMutantListTests
             public IObservable<int> Effects(Action<int> log) => a.Do(log).Finally(() => log(0));
             public IObservable<int> Shared() => a.Publish().RefCount().Replay(1).RefCount();
             public IConnectableObservable<int> Replayed() => a.Replay(1);
+            public IObservable<int> Connectable() => a.Publish().Append(2);
             public IObservable<int> Threads() => a.ObserveOn(ui).SubscribeOn(ui);
             public IObservable<int> Static() => Observable.Catch(a, a);
         }
@@ -118,6 +119,7 @@ public sealed class ReactiveMutantListTests
         rx.replay-to-publish: a.Publish().RefCount().Replay(1) => a.Publish().RefCount().Publish()
         rx.remove-share: a.Publish().RefCount() => a.AsObservable()
         rx.replay-to-publish: a.Replay(1) => a.Publish()
+        rx.remove-append: a.Publish().Append(2) => a.Publish().AsObservable()
         rx.remove-scheduler: a.ObserveOn(ui).SubscribeOn(ui) => a.ObserveOn(ui).AsObservable()
         rx.remove-scheduler: a.ObserveOn(ui) => a.AsObservable()
         """,
