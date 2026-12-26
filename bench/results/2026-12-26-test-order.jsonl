@@ -71,3 +71,41 @@
 {"date": "2026-12-26", "project": "Mutate.Rust", "version": "this change", "mutant_phase_seconds": 100.1, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
 {"date": "2026-12-26", "project": "Mutate.Rust", "version": "this change", "mutant_phase_seconds": 98.6, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
 {"date": "2026-12-26", "project": "Mutate.Rust", "version": "this change", "mutant_phase_seconds": 101.4, "verdicts": {"HitLimit": 1, "Killed": 637, "Timeout": 4}}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "4347967", "mutant_phase_seconds": 124.5}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "4347967", "mutant_phase_seconds": 165.0}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "4347967", "mutant_phase_seconds": 154.2}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "737f361", "mutant_phase_seconds": 24.7}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "737f361", "mutant_phase_seconds": 25.8}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Mutate.CSharp, StatefulMutator.cs", "version": "737f361", "mutant_phase_seconds": 22.2}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application F#, all", "version": "4347967", "mutant_phase_seconds": 104.5}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application F#, all", "version": "4347967", "mutant_phase_seconds": 93.3}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application F#, all", "version": "4347967", "mutant_phase_seconds": 94.9}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application F#, all", "version": "737f361", "mutant_phase_seconds": 96.0}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application F#, all", "version": "737f361", "mutant_phase_seconds": 96.8}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application F#, all", "version": "737f361", "mutant_phase_seconds": 92.3}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application C#, all", "version": "4347967", "mutant_phase_seconds": 105.5}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application C#, all", "version": "4347967", "mutant_phase_seconds": 96.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application C#, all", "version": "4347967", "mutant_phase_seconds": 96.3}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application C#, all", "version": "737f361", "mutant_phase_seconds": 95.9}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application C#, all", "version": "737f361", "mutant_phase_seconds": 98.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Bank.Application C#, all", "version": "737f361", "mutant_phase_seconds": 97.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 3.0}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 3.8}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 3.5}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 5.5}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.2}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.1}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "4347967", "mutant_phase_seconds": 4.4}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 4.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 4.5}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 3.7}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 5.1}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 5.1}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 5.6}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 6.1}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 5.0}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 4.4}
+{"date": "2026-12-26", "machine": "Windows, 8 of 16 logical CPUs", "project": "Calculator C#, unit and integration", "version": "737f361", "mutant_phase_seconds": 5.5}

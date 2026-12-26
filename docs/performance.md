@@ -442,7 +442,20 @@ The mutant phase, median of three runs (five for the F# Calculator), 4 vCPUs, be
 - **Times still vary** for a mutant that only a test far from its file notices: one of the three runs of `StatefulMutator.cs` took 34.7 s.
 - **Verdicts:** no mutant that every run before the change killed survived every run after it, or the other way round. Those that differ between runs differ between
   runs of the old version too, or changed between `Killed` and `HitLimit` or `Timeout` as described above.
-- Not measured yet: Windows, and next to Mutato. Every run is in [2026-12-26-test-order.jsonl](../bench/results/2026-12-26-test-order.jsonl).
+- Not measured yet: next to Mutato. Every run is in [2026-12-26-test-order.jsonl](../bench/results/2026-12-26-test-order.jsonl).
+
+On Windows (8 of the 16 logical CPUs of a desktop PC), median of three runs, ten for the Calculator:
+
+| Project | Before | After |
+| --- | ---: | ---: |
+| `Mutate.CSharp`, only `StatefulMutator.cs` (47 mutants) | 154.2 s | 24.7 s |
+| `Bank.Application`, F#, all tests | 94.9 s | 96.0 s |
+| `Bank.Application`, C#, all tests | 96.6 s | 97.6 s |
+| Calculator, C#, unit and integration tests | 4.3 s | 5.1 s |
+
+The mutants that need a fresh process gain as much as on Linux. The Bank gains nothing: a request has a measurable fixed cost there, so its tests already ran in
+stages before, and over 80% of the time goes to survivors, which run every test. The Calculator was slower in 8 of 10 pairs of runs, by
+about 0.8 s; the cause is not known. The verdicts were the same but for the mutants that also change between runs of one version.
 
 ## mutate.net on its own code
 
