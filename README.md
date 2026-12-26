@@ -633,7 +633,8 @@ Suppress mutants on the next line with a reviewable comment:
 int total = a + b;
 ```
 
-In Python, put `# pragma: no mutate` on the line itself, as for mutmut.
+This works in C#, JavaScript and TypeScript. In Python, put `# pragma: no mutate` on the line itself, as for mutmut, and in Rust
+`#[mutants::skip]` on the item. The other languages read no such comment: use `--exclude-mutator` or `--mutate` there.
 
 ## How it works
 

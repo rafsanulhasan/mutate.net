@@ -7,7 +7,7 @@ pub struct OperatorSwap {
 }
 
 /// Binary operators. Arithmetic and comparison swaps cover what cargo-mutants generates, plus the
-/// boundary swaps (`<` to `<=` and so on) that Stryker makes.
+/// boundary swaps `<=` to `<` and `>=` to `>` that Stryker makes.
 pub const BINARY: &[OperatorSwap] = &[
     OperatorSwap { from: "+", to: &[("-", "arith.plus-to-minus"), ("*", "arith.plus-to-mul")] },
     OperatorSwap { from: "-", to: &[("+", "arith.minus-to-plus"), ("/", "arith.minus-to-div")] },
