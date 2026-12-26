@@ -72,6 +72,9 @@ Silence a mutant you have decided to accept with a reviewable comment:
 int total = a + b;
 ```
 
+This works in C#, JavaScript and TypeScript. In Python, put `# pragma: no mutate` on the line itself, as for mutmut, and in Rust
+`#[mutants::skip]` on the item. The other languages read no such comment: use `--exclude-mutator` or `--mutate` there.
+
 `dotnet mutate --help` lists every option; `dotnet mutate list-mutators` lists the mutators.
 
 **Requirements:** the .NET 10 or 11 SDK. C# and F# test projects run on Microsoft.Testing.Platform

@@ -71,6 +71,7 @@ others are single runs.
 - Not mutated: tests, examples and benchmarks, by the names of their folders and files, code of others (`third_party`, `external`, `extern`, `vendor`, `_deps`),
   and files that end in `.inl`, `.ipp` or `.tpp`. `--mutate` does not bring them back.
 - The initial values of global variables are not mutated, nor `static` ones inside functions in C.
+- `mutate-disable-next-line` comments are not read in C and C++ files. Use `--exclude-mutator` or `--mutate`.
 - The body of a macro is not mutated. A `constexpr` function that the compiler evaluates gets no active mutant there, so such mutants can survive
   although a `static_assert` would notice the change.
 - CTest fixtures (`FIXTURES_SETUP`), `DEPENDS`, `RUN_SERIAL`, `RESOURCE_LOCK`, `TIMEOUT` and `SKIP_REGULAR_EXPRESSION` are ignored: every test has to
