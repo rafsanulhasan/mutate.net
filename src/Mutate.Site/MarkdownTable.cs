@@ -18,17 +18,21 @@ internal sealed class MarkdownTable
         _rows = rows[1..];
     }
 
-    public IEnumerable<Row> Rows => _rows.Select(cells => new Row(this, cells));
-
-    /// <summary>The first table of <paramref name="file"/> that has all of <paramref name="columns"/>.</summary>
-    public static MarkdownTable Find(string root, string file, params string[] columns) =>
-        Markdig.Markdown.Parse(File.ReadAllText(Path.Combine(root, file)), MarkdownFile.Pipeline).Descendants<Table>()
+    /// <summary>The rows of all tables of <paramref name="file"/> that have all of <paramref name="columns"/>.</summary>
+    public static Row[] Rows(string root, string file, params string[] columns)
+    {
+        Row[] rows = [.. Markdig.Markdown.Parse(File.ReadAllText(Path.Combine(root, file)), MarkdownFile.Pipeline).Descendants<Table>()
             .Select(t => new MarkdownTable(file, t))
-            .FirstOrDefault(t => columns.All(c => t._columns.Contains(c)))
-        ?? throw new SiteException($"{file} has no table with the columns {string.Join(", ", columns)}");
+            .Where(t => columns.All(t._columns.Contains))
+            .SelectMany(t => t._rows.Select(cells => new Row(t, cells)))];
+        return rows.Length > 0 ? rows : throw new SiteException($"{file} has no table with the columns {string.Join(", ", columns)}");
+    }
 
     internal readonly struct Row(MarkdownTable table, string[] cells)
     {
+        /// <summary>False for the default value, which a search that finds nothing returns.</summary>
+        public bool Exists => cells is not null;
+
         public string this[string column] => cells[Array.IndexOf(table._columns, column)];
 
         /// <summary>A time such as <c>17 min 38 s</c>, <c>4 min 39 s (3 runs)</c> or <c>0.7 s</c>, in seconds.</summary>

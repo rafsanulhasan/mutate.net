@@ -49,6 +49,21 @@ public sealed partial class SiteBrowserTests(SiteFixture site)
         await Expect(code).Not.ToContainTextAsync("Math.Cosh(");
     }
 
+    [Theory]
+    [InlineData(360)]
+    [InlineData(1000)]
+    [InlineData(1200)]
+    public async Task The_bars_of_the_run_times_have_room(int width)
+    {
+        IPage page = await site.OpenAsync("");
+        await page.SetViewportSizeAsync(width, 800);
+
+        // The longest bar of a group is as wide as its track.
+        float[] tracks = await page.EvaluateAsync<float[]>("[...document.querySelectorAll('.bar i')].map(i => i.getBoundingClientRect().width)");
+
+        Assert.Multiple(() => tracks.Length.ShouldBe(13), () => tracks.Min().ShouldBeGreaterThan(45));
+    }
+
     [Fact]
     public async Task Search_finds_a_heading_and_goes_there()
     {

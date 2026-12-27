@@ -255,6 +255,7 @@ def scenarios(runs):
             ("calculator", "fsharp", "Calculator", "Calculator", {"all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]}),
             ("bank-application", "csharp", "Bank", "src/Bank.Application",
              {"unit": ["tests/Bank.Application.UnitTests"], "all": ["tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]}),
+            ("bank-application", "fsharp", "Bank", "src/Bank.Application", {"all": ["tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]}),
             ("bank-domain", "csharp", "Bank", "src/Bank.Domain",
              {"all": ["tests/Bank.Domain.XunitV3.Tests", "tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]})):
         extension = "csproj" if language == "csharp" else "fsproj"

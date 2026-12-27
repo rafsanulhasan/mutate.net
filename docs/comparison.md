@@ -185,7 +185,7 @@ and project. The 16 projects that all three could test:
 | Mutants the tests ran against | 32,828 | 21,690 | 17,134 |
 | Killed | 32,038 of 32,207 | 19,077 of 21,377 | 16,709 of 16,818 |
 | Score | 99.5% | 89.2% | 99.4% |
-| Time, one project after the other | 457 min | 981 min | 180 min |
+| Time, one project after the other | 7 h 37 min | 16 h 21 min | 3 h |
 | Mutants run per minute | 72 | 22 | 95 |
 | CPU time, the 13 projects in the cloud | 1,217 min | 2,708 min | 497 min |
 | Highest peak memory, the 13 projects in the cloud | 10.7 GB | 28.4 GB | 9.1 GB |
