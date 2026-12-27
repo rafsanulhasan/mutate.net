@@ -21,6 +21,7 @@
     <Project Path="src/Mutate.App/Mutate.App.csproj" />
     <Project Path="src/Mutate.Dashboard/Mutate.Dashboard.csproj" />
     <Project Path="src/Mutate.Dashboard.Client/Mutate.Dashboard.Client.csproj" />
+    <Project Path="src/Mutate.Site/Mutate.Site.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/FakeProgram/FakeProgram.csproj" />
@@ -44,6 +45,8 @@
     <Project Path="tests/Mutate.FSharp.Tests/Mutate.FSharp.Tests.csproj" />
     <Project Path="tests/Mutate.Dashboard.Tests/Mutate.Dashboard.Tests.csproj" />
     <Project Path="tests/Mutate.Dashboard.BrowserTests/Mutate.Dashboard.BrowserTests.csproj" />
+    <Project Path="tests/Mutate.Site.Tests/Mutate.Site.Tests.csproj" />
+    <Project Path="tests/Mutate.Site.BrowserTests/Mutate.Site.BrowserTests.csproj" />
   </Folder>
   <Folder Name="/solution/">
     <File Path="Directory.Build.props" />

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Builds the website (GitHub Pages) from the repository's Markdown files and the templates in site/. Not part of the tool. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>MutateNet.Site</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Markdig" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Mutate.Site.Tests" />
+    <InternalsVisibleTo Include="Mutate.Site.BrowserTests" />
+  </ItemGroup>
+</Project>

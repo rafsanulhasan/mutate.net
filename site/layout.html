@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" data-root="{{root}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{address}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{address}}">
+<meta property="og:image" content="{{site}}assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{root}}assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="{{root}}assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}assets/site.css">
+<script src="{{root}}assets/theme.js"></script>
+<script type="module" src="{{root}}assets/site.js"></script>
+</head>
+<body class="{{area}}">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="{{root}}index.html"><img src="{{root}}assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="{{root}}features.html">Features</a>
+<a class="docs" href="{{root}}docs/quick-start.html">Docs</a>
+<a href="{{root}}docs/installation-guide.html">Install</a>
+<a href="{{root}}docs/comparison.html">Compare</a>
+<a href="{{repository}}">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+{{body}}
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="{{repository}}/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="{{root}}docs/changelog.html">Changelog</a>
+<a href="{{root}}docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="{{repository}}/discussions">Discussions</a>
+<a href="{{repository}}/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>
