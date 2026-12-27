@@ -96,7 +96,6 @@ internal static class ProjectsRun
             run.Live?.NextPart(highestId);
             int code = await RunPartAsync(
                 request with { CommandLine = ownLine, Config = config, Selection = part.Selection, Error = errors, Run = record },
-                run.Live,
                 cancellationToken);
             codes.Add(code);
             foreach (string reason in record.Completion.Reasons)
@@ -141,9 +140,9 @@ internal static class ProjectsRun
         return whole != CliApp.Success ? whole : codes.FirstOrDefault(c => c != CliApp.Success);
     }
 
-    private static async Task<int> RunPartAsync(CliApp.RunRequest request, LiveReporter? live, CancellationToken cancellationToken)
+    private static async Task<int> RunPartAsync(CliApp.RunRequest request, CancellationToken cancellationToken)
     {
-        var steps = new StepReporter(request.Output, request.CommandLine.Has("--verbose"), request.Host.Time) { Live = live };
+        var steps = new StepReporter(request.Output, request.CommandLine.Has("--verbose"), request.Host.Time);
         try
         {
             return await CliApp.RunSelectionAsync(request, steps, cancellationToken);
