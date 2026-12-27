@@ -293,8 +293,9 @@ tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered;
 mutate.net starts more test processes by itself when the cores sit idle, for example because tests wait for a database.
 `--concurrency` fixes the number.
 
-mutate.net is tested with itself: on its whole solution, 20 projects, its own tests kill 40,509 of 40,726 mutants (99.5%). The
-[other 217](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/self-mutation.md) are listed, each with the reason why it is left.
+mutate.net is tested with itself: on its whole solution, 20 projects, its own tests kill 40,509 of 40,726 mutants (99.5%). Of the
+other 217, 90 are killed since and 4 are no longer in the code. The [last 123](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/self-mutation.md)
+are listed, each with the reason why it is left.
 
 Results differ by machine and project. All numbers, the method and the Linux runs are in the
 [benchmarks](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/benchmarks.md).

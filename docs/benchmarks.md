@@ -88,7 +88,8 @@ killed, 99.3%**, and **the 12 runs took 3 h 24 min**, one project after the othe
   [comparison.md](comparison.md#three-tools-on-mutatenets-own-code). The rows named Mutate.Core further down time one project of the
   solution, the core library, next to Stryker.NET.
 
-In the next run, with the code that becomes preview8, 40,509 of 40,726 mutants were killed (99.5%). Each of the 217 that are left is in
+In the next run, with the code that becomes preview8, 40,509 of 40,726 mutants were killed (99.5%). Of the 217 that were left,
+90 are killed since 2026-12-27 and 4 are no longer in the code. Each of the other 123 is in
 [self-mutation.md](self-mutation.md), with the reason.
 
 ## The two samples in every language
