@@ -8,7 +8,7 @@ namespace MutateNet.Site;
 /// <summary>What the landing page says about mutate.net, read from the README and the docs: version, tagline, languages and speed.</summary>
 internal static partial class Facts
 {
-    private const string Readme = "README.md";
+    private const string Readme = "README.md", Tool = "Tool", Killed = "Killed", Mutants = "Mutants", Ours = "mutate.net", Mutato = "Mutato", Stryker = "Stryker.NET";
 
     public static Dictionary<string, string> Read(string root)
     {
@@ -18,9 +18,9 @@ internal static partial class Facts
             ["version"] = Find(Version(), readme, "the newest release (\"Status: … is the newest release\")"),
             ["tagline"] = WebUtility.HtmlEncode(Find(Tagline(), readme, "the tagline, in bold under the title")),
             ["languages"] = Languages(root),
-            ["speed-calculator"] = Speed(root, "Calculator, "),
-            ["speed-bank"] = Speed(root, "Bank, "),
-            ["speed-mutato"] = SpeedNextToMutato(root),
+            ["speed-calculator"] = Speed(root, "Calculator", "C#"),
+            ["speed-bank"] = Speed(root, "Bank.Application", "C#, Bank.Application"),
+            ["speed-itself"] = SpeedOnItself(root),
         };
     }
 
@@ -30,7 +30,7 @@ internal static partial class Facts
     private static string Languages(string root)
     {
         StringBuilder html = new();
-        foreach (MarkdownTable.Row row in MarkdownTable.Find(root, Readme, "Language", "Mutators", "Of them").Rows)
+        foreach (MarkdownTable.Row row in MarkdownTable.Rows(root, Readme, "Language", "Mutators", "Of them"))
         {
             bool experimental = row["Of them"].StartsWith("experimental", StringComparison.Ordinal);
             html.Append(CultureInfo.InvariantCulture, $"<li{(experimental ? " class=\"experimental\"" : "")}><b>{WebUtility.HtmlEncode(row["Language"])}</b><span>{row["Mutators"]} mutators</span></li>\n");
@@ -39,49 +39,46 @@ internal static partial class Facts
         return html.ToString();
     }
 
-    private static string Speed(string root, string sample)
+    /// <summary>The three .NET tools on a sample in C# and in F#, with its unit and integration tests. <paramref name="inCSharp"/> is what the table with Stryker.NET calls the C# one.</summary>
+    private static string Speed(string root, string sample, string inCSharp)
     {
-        StringBuilder html = new();
-        foreach (MarkdownTable.Row row in MarkdownTable.Find(root, "docs/comparison.md", "Sample", "Other tool", "mutate.net", "Other tool's time").Rows
-            .Where(r => r["Sample"].StartsWith(sample, StringComparison.Ordinal)))
-        {
-            // "Gremlins 0.9.2, --test-memory-limit 1G" is Gremlins here; the docs have the rest.
-            string tool = row["Other tool"].Split(' ')[0];
-            AddBars(html, row["Sample"][sample.Length..], (row["mutate.net"], row.Seconds("mutate.net")), tool, (row["Other tool's time"], row.Seconds("Other tool's time")));
-        }
-
-        return html.ToString();
+        const string file = "docs/benchmarks.md", project = "Project and tests", language = "Language", first = "First run (3 runs)", wall = "Wall time";
+        MarkdownTable.Row[] nextToMutato = MarkdownTable.Rows(root, file, project, Tool, Killed, Mutants, first);
+        MarkdownTable.Row[] nextToStryker = MarkdownTable.Rows(root, file, language, Tool, Killed, Mutants, wall);
+        Run CSharp(string tool) => Read(nextToMutato, project, $"{sample}, C#, unit and integration", tool, first);
+        Run FSharp(string tool) => Read(nextToMutato, project, $"{sample}, F#, unit and integration", tool, first);
+        return Bars("C#", CSharp(Ours), CSharp(Mutato), Read(nextToStryker, language, inCSharp, Stryker, wall)) + Bars("F#", FSharp(Ours), FSharp(Mutato), null);
     }
 
-    private static string SpeedNextToMutato(string root)
+    private static Run Read(MarkdownTable.Row[] rows, string column, string name, string tool, string time)
     {
-        const string time = "First run (3 runs)";
-        StringBuilder html = new();
-        foreach (IGrouping<string, MarkdownTable.Row> project in MarkdownTable.Find(root, "docs/benchmarks.md", "Project and tests", "Tool", time).Rows.GroupBy(r => r["Project and tests"]))
-        {
-            MarkdownTable.Row[] runs = [.. project];
-            if (runs is not [var ours, var theirs])
-            {
-                throw new SiteException($"docs/benchmarks.md: {project.Key} needs a row for mutate.net and one for Mutato");
-            }
-
-            AddBars(html, project.Key, (ours[time], ours.Seconds(time)), "Mutato", (theirs[time], theirs.Seconds(time)));
-        }
-
-        return html.ToString();
+        MarkdownTable.Row row = rows.FirstOrDefault(r => r[column] == name && r[Tool].StartsWith(tool, StringComparison.Ordinal));
+        return row.Exists ? new Run(row[time], row.Seconds(time), row[Killed], row[Mutants]) : throw new SiteException($"docs/benchmarks.md has no row for {tool} on {name}");
     }
 
-    /// <summary>Two bars, the longer one over the whole width. Rows where the other tool wins are shown like all others.</summary>
-    private static void AddBars(StringBuilder html, string project, (string Text, double Seconds) ours, string tool, (string Text, double Seconds) theirs)
+    private static string SpeedOnItself(string root)
     {
-        double longest = Math.Max(ours.Seconds, theirs.Seconds);
-        html.Append(CultureInfo.InvariantCulture, $"<li><b>{WebUtility.HtmlEncode(project)}</b>");
-        foreach ((string name, (string text, double seconds), string kind) in new[] { ("mutate.net", ours, "ours"), (tool, theirs, "theirs") })
-        {
-            html.Append(CultureInfo.InvariantCulture, $"<div class=\"bar {kind}\"><span>{WebUtility.HtmlEncode(name)}</span><i><u style=\"width:{seconds / longest * 100:0.#}%\"></u></i><em>{Duration.Trim(text)}</em></div>");
-        }
+        MarkdownTable.Row[] rows = MarkdownTable.Rows(root, "docs/comparison.md", "", Ours, Stryker, Mutato);
+        MarkdownTable.Row Named(string name) => rows.FirstOrDefault(r => r[""].StartsWith(name, StringComparison.Ordinal)) is { Exists: true } row
+            ? row
+            : throw new SiteException($"docs/comparison.md has no row \"{name}\" for mutate.net's own code");
+        MarkdownTable.Row time = Named("Time"), killed = Named(Killed);
+        Run Of(string tool) => killed[tool].Split(" of ") is [var some, var all]
+            ? new Run(time[tool], time.Seconds(tool), some, all)
+            : throw new SiteException($"docs/comparison.md: \"{killed[tool]}\" is not \"killed of mutants\"");
+        return Bars("C#", Of(Ours), Of(Mutato), Of(Stryker));
+    }
 
-        html.Append("</li>\n");
+    /// <summary>A bar for each tool, the longest one over the whole width. Rows where another tool wins are shown like all others.</summary>
+    private static string Bars(string language, Run ours, Run mutato, Run? stryker)
+    {
+        double longest = new[] { ours, mutato, stryker ?? ours }.Max(r => r.Seconds);
+        string Bar(string tool, string kind, Run run) => string.Create(
+            CultureInfo.InvariantCulture,
+            $"<div class=\"bar {kind}\"><span>{tool}</span><i><u style=\"width:{run.Seconds / longest * 100:0.#}%\"></u></i><em>{Duration.Trim(run.Time)}</em><em>{run.Killed}/{run.Mutants}</em></div>");
+        return $"<li><b>{language}</b>{Bar(Ours, "ours", ours)}{Bar(Mutato, "theirs", mutato)}"
+            + (stryker is null ? $"<div class=\"bar none\"><span>{Stryker}</span><em>does not mutate F#</em></div>" : Bar(Stryker, "theirs", stryker))
+            + "</li>\n";
     }
 
     [GeneratedRegex(@"Status: (\S+) is the newest release")]
@@ -89,4 +86,7 @@ internal static partial class Facts
 
     [GeneratedRegex(@"^\*\*(.+)\*\*\r?$", RegexOptions.Multiline)]
     private static partial Regex Tagline();
+
+    /// <summary>What a tool did in one run, in the words of the docs.</summary>
+    private sealed record Run(string Time, double Seconds, string Killed, string Mutants);
 }

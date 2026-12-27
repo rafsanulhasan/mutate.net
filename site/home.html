@@ -26,16 +26,17 @@
 
 <section class="band tint" id="speed">
 <h2>How long a run takes</h2>
-<p>The same two applications, a small Calculator and a large Bank, written in each language and mutated by mutate.net and by the tool that language already has. Shorter is better, and the rows where mutate.net is slower are here too.</p>
+<p>mutate.net, Mutato and Stryker.NET on the same C# and F# code, with the same tests. Each row shows the time of a run and the mutants killed out of all it found. Shorter is better, and the rows where mutate.net is slower are here too.</p>
 <div class="speeds">
 <div><h3>Calculator</h3><ul class="speed">
 {{speed-calculator}}</ul></div>
-<div><h3>Bank</h3><ul class="speed">
+<div><h3>Bank.Application</h3><ul class="speed">
 {{speed-bank}}</ul></div>
-<div><h3>C# and F#, next to Mutato</h3><ul class="speed">
-{{speed-mutato}}</ul></div>
+<div><h3>mutate.net itself</h3><ul class="speed">
+{{speed-itself}}</ul>
+<p class="hint">16 projects, all in C#, one after the other. Measured before mutate.net’s newest speed change.</p></div>
 </div>
-<p>The tools do not make the same mutants, mutate.net often uses more processor time and memory, and on its own code <a href="docs/comparison.html#three-tools-on-mutatenets-own-code">Mutato was faster</a>. The counts, scores, machines and versions are in <a href="docs/benchmarks.html">the benchmarks</a>.</p>
+<p>Each tool makes its own mutants, so their numbers differ, and mutate.net often uses more processor time and memory. The machines, versions and scores are in <a href="docs/benchmarks.html">the benchmarks</a>, and the other languages, next to the tools they already have, in <a href="docs/comparison.html">the comparison</a>.</p>
 </section>
 
 <section class="band" id="how">

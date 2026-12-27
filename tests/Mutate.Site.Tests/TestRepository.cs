@@ -29,26 +29,47 @@ internal sealed class TestRepository : IDisposable
     public const string Comparison = """
         # Next to other tools
 
-        | Sample | Other tool | mutate.net | Other tool's time |
-        | --- | --- | ---: | ---: |
-        | Calculator, C# | Stryker.NET 5.2.0 | 30.0 s | 2 min |
-        | Calculator, C | Mull 0.40.0 | 2.0 s | 1.0 s |
-        | Bank, Go | Gremlins 0.9.2, `--limit 1G` | 1 min 30 s | 6 min |
+        | | mutate.net | Stryker.NET | Mutato |
+        | --- | ---: | ---: | ---: |
+        | Score | 99% | 90% | 80% |
+        | Killed | 1,000 of 1,001 | 700 of 800 | 500 of 501 |
+        | Time, one after the other | 2 h | 4 h 10 min | 1 h |
+        | Time per mutant | 1 s | 2 s | 3 s |
 
-        An older one:
-
-        | Sample | Other tool | mutate.net | Other tool's time |
-        | --- | --- | ---: | ---: |
-        | Calculator, C# | Stryker.NET 4 | 99.0 s | 99 min |
+        | Project | mutate.net | Stryker.NET | Mutato |
+        | --- | ---: | ---: | ---: |
+        | Time | 1 min | 2 min | 3 min |
         """;
 
     public const string Benchmarks = """
         # Benchmarks
 
-        | Project and tests | Tool | First run (3 runs) |
-        | --- | --- | ---: |
-        | Calculator, F# | **mutate.net** | 10.0 s (9.0 to 11.0) |
-        | Calculator, F# | Mutato 0.9.10 | 40.0 s (39.0 to 41.0) |
+        | Language | Tool | Mutants | Killed | Wall time |
+        | --- | --- | ---: | ---: | ---: |
+        | C# | **mutate.net** | 9 | 8 | **7 s** |
+        | C# | Stryker.NET 5.2.0 | 30 | 20 | 1 min 20 s |
+
+        | Language | Tool | Mutants | Killed | Wall time |
+        | --- | --- | ---: | ---: | ---: |
+        | C#, `Bank.Application` | Stryker.NET 5.2.0 | 300 | 200 | 4 min |
+
+        An older one:
+
+        | Language | Tool | Mutants | Killed | Wall time |
+        | --- | --- | ---: | ---: | ---: |
+        | C# | Stryker.NET 4 | 1 | 1 | 99 min |
+
+        | Project and tests | Tool | Mutants | Killed | First run (3 runs) |
+        | --- | --- | ---: | ---: | ---: |
+        | Calculator, C#, unit | **mutate.net** | 5 | 4 | 3 s |
+        | Calculator, C#, unit and integration | **mutate.net** | 50 | 49 | 10.0 s (9.0 to 11.0) |
+        | Calculator, C#, unit and integration | Mutato 0.9.10 | 35 | 34 | 20.0 s (19.0 to 21.0) |
+        | Calculator, F#, unit and integration | **mutate.net** | 45 | 44 | 10.0 s (9.0 to 11.0) |
+        | Calculator, F#, unit and integration | Mutato 0.9.10 | 25 | 24 | 40.0 s (39.0 to 41.0) |
+        | `Bank.Application`, C#, unit and integration | **mutate.net** | 3,000 | 2,500 | 60.0 s |
+        | `Bank.Application`, C#, unit and integration | Mutato 0.9.10 | 2,000 | 1,500 | 90.0 s |
+        | `Bank.Application`, F#, unit and integration | **mutate.net** | 2,900 | 2,400 | 80.0 s |
+        | `Bank.Application`, F#, unit and integration | Mutato 0.9.10 | 1,900 | 1,400 | 60.0 s |
         """;
 
     public const string Settings = """
@@ -89,7 +110,7 @@ internal sealed class TestRepository : IDisposable
         Write("site/site.json", Settings);
         Write("site/demo.json", Demo);
         Write("site/layout.html", "<title>{{title}}</title>|{{description}}|{{area}}|{{root}}|{{address}}|{{site}}|{{repository}}\n{{body}}");
-        Write("site/home.html", "<p>{{version}} {{tagline}} {{repository}}</p>\n<ul>{{languages}}</ul>\n<ul>{{speed-calculator}}</ul>\n<ul>{{speed-bank}}</ul>\n<ul>{{speed-mutato}}</ul>\n{{demo}}<img src=\"assets/a/icon.svg\"><a href=\"docs/settings.html#one-file\">s</a>");
+        Write("site/home.html", "<p>{{version}} {{tagline}} {{repository}}</p>\n<ul>{{languages}}</ul>\n<ul>{{speed-calculator}}</ul>\n<ul>{{speed-bank}}</ul>\n<ul>{{speed-itself}}</ul>\n{{demo}}<img src=\"assets/a/icon.svg\"><a href=\"docs/settings.html#one-file\">s</a>");
         Write("site/features.html", "<p>features of {{version}}</p>");
         Write("site/404.html", "<p>missing, go to {{site}}</p>");
         Write("site/assets/a/icon.svg", "<svg/>");

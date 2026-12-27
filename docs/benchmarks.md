@@ -242,12 +242,12 @@ Both tools compile the test assemblies to machine code and keep them for the nex
 | Calculator, C#, unit and integration | Mutato 0.9.10 | 344 | 333 | 11 | 0 | 96.8% | 4 | 23.6 s (22.9 to 23.9) | 19.4 s | 49 s | 1.35 GB |  |  |
 | Calculator, F#, unit and integration | **mutate.net** | 486 | 468 | 18 | 0 | 96.3% | 22 | 16.2 s (15.5 to 18.0) | 13.5 s | 48 s | 2.49 GB | **2.25×** | **2.45×** |
 | Calculator, F#, unit and integration | Mutato 0.9.10 | 293 | 277 | 16 | 0 | 94.5% | 9 | 36.6 s (36.5 to 40.4) | 32.9 s | 70 s | 0.95 GB |  |  |
-| `Bank.Application`, unit | **mutate.net** | 3,453 | 1,147 | 341 | 1,965 | 33.2% | 20 | 22.1 s (20.5 to 22.4) | 18.1 s | 67 s | 2.27 GB | **0.74×** | **0.83×** |
-| `Bank.Application`, unit | Mutato 0.9.10 | 2,042 | 776 | 258 | 1,008 | 38.0% | 0 | 16.4 s (16.1 to 17.1) | 15.1 s | 42 s | 1.16 GB |  |  |
-| `Bank.Application`, unit and integration | **mutate.net** | 3,457 | 2,793 | 607 | 57 | 80.8% | 16 | 87.9 s (86.7 to 88.0) | 84.3 s | 243 s | 5.98 GB | **1.06×** | **1.10×** |
-| `Bank.Application`, unit and integration | Mutato 0.9.10 | 2,042 | 1,706 | 302 | 34 | 83.5% | 0 | 93.0 s (89.8 to 119.1) | 92.5 s | 108 s | 1.88 GB |  |  |
-| `Bank.Domain`, unit and integration | **mutate.net** | 683 | 512 | 141 | 30 | 75.0% | 2 | 48.5 s (47.7 to 49.9) | 48.2 s | 165 s | 5.67 GB | **1.07×** | **1.04×** |
-| `Bank.Domain`, unit and integration | Mutato 0.9.10 | 441 | 297 | 112 | 32 | 67.3% | 0 | 52.1 s (50.8 to 57.1) | 50.1 s | 139 s | 1.85 GB |  |  |
+| `Bank.Application`, C#, unit | **mutate.net** | 3,453 | 1,147 | 341 | 1,965 | 33.2% | 20 | 22.1 s (20.5 to 22.4) | 18.1 s | 67 s | 2.27 GB | **0.74×** | **0.83×** |
+| `Bank.Application`, C#, unit | Mutato 0.9.10 | 2,042 | 776 | 258 | 1,008 | 38.0% | 0 | 16.4 s (16.1 to 17.1) | 15.1 s | 42 s | 1.16 GB |  |  |
+| `Bank.Application`, C#, unit and integration | **mutate.net** | 3,457 | 2,793 | 607 | 57 | 80.8% | 16 | 87.9 s (86.7 to 88.0) | 84.3 s | 243 s | 5.98 GB | **1.06×** | **1.10×** |
+| `Bank.Application`, C#, unit and integration | Mutato 0.9.10 | 2,042 | 1,706 | 302 | 34 | 83.5% | 0 | 93.0 s (89.8 to 119.1) | 92.5 s | 108 s | 1.88 GB |  |  |
+| `Bank.Domain`, C#, unit and integration | **mutate.net** | 683 | 512 | 141 | 30 | 75.0% | 2 | 48.5 s (47.7 to 49.9) | 48.2 s | 165 s | 5.67 GB | **1.07×** | **1.04×** |
+| `Bank.Domain`, C#, unit and integration | Mutato 0.9.10 | 441 | 297 | 112 | 32 | 67.3% | 0 | 52.1 s (50.8 to 57.1) | 50.1 s | 139 s | 1.85 GB |  |  |
 
 - **mutate.net is faster on five of the six first runs:** both C# Calculators, the F# Calculator, `Bank.Application` with all tests and `Bank.Domain`. The two on the Bank
   are close (1.06× and 1.07×). On mutate.net's own code Mutato was faster on every project, measured before mutate.net's newest speed change
@@ -266,6 +266,17 @@ Both tools compile the test assemblies to machine code and keep them for the nex
   caller's context now kills a `ConfigureAwait(false)` mutant ([why](configure-await.md#what-a-kill-tells-you)).
 - **How it was counted:** Mutato counts a mutant that hangs as killed. Here it is a timeout, as for every other tool. mutate.net ran with
   `--no-cache --no-result-cache`; Mutato without its history, and its build output was deleted before every run.
+
+`Bank.Application` in F# was timed later that day on another container of the same size, so compare these two rows only with each other. mutate.net's time in the table
+above, 80.1 s, is from the first container:
+
+| Project and tests | Tool | Mutants | Killed | Survived | No coverage | Score | Timeouts and hit limits | First run (3 runs) | CPU time, first run | Peak memory, first run | mutate.net's speed, first run |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Bank.Application`, F#, unit and integration | **mutate.net** | 2,939 | 2,406 | 483 | 50 | 81.9% | 0 | 64.1 s (64.0 to 64.1) | 183 s | 7.26 GB | **1.06×** |
+| `Bank.Application`, F#, unit and integration | Mutato 0.9.10 | 1,868 | 1,475 | 367 | 26 | 79.0% | 0 | 67.7 s (67.0 to 73.2) | 44 s | 1.44 GB |  |
+
+The two are close: in a run of each before these, without a warm-up, Mutato was faster (69.8 s against 76.9 s). Stryker.NET 5.2.0 does not mutate F#: it stops with
+"Language not supported: Fsharp". The rows are in [2026-12-27-fsharp-bank-mutato.jsonl](../bench/results/2026-12-27-fsharp-bank-mutato.jsonl).
 
 The first runs are in [2026-12-27-samples.jsonl](../bench/results/2026-12-27-samples.jsonl), the repeat runs in
 [2026-12-27-mutato-repeat.jsonl](../bench/results/2026-12-27-mutato-repeat.jsonl), those of 2026-12-25 in

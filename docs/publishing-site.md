@@ -2,7 +2,7 @@
 
 `src/Mutate.Site` builds the website from the Markdown files of this repository, so the docs are written once. The numbers
 on the landing page come from the docs too: the version, the tagline and the languages from the README, the times
-from [comparison.md](comparison.md) and [benchmarks.md](benchmarks.md).
+and mutants of mutate.net, Mutato and Stryker.NET from [benchmarks.md](benchmarks.md) and [comparison.md](comparison.md).
 
 ```shell
 dotnet run --project src/Mutate.Site        # writes artifacts/site
