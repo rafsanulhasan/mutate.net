@@ -751,6 +751,24 @@ public sealed class ProjectsRunTests : IDisposable
     }
 
     [Fact]
+    public async Task An_assembly_has_the_name_it_was_built_with()
+    {
+        // The project file does not say it: the name can come from a Directory.Build.props.
+        Tests("Shop.Tests", [1], [1]);
+        _cli.Write("tests/Shop.Tests/Shop.Tests.csproj", """<Project><ItemGroup><ProjectReference Include="../../src/Shop/Shop.csproj" /></ItemGroup></Project>""");
+        _cli.Write("tests/Shop.Tests/bin/Store.dll");
+        _cli.Module.Build = request => new MutationBuildResult
+        {
+            ProjectName = "Shop", ProjectPath = request.ProjectPath, Language = "csharp", Mutants = [Mutant(request.FirstMutantId)], Timings = Timings(),
+            ArtifactPath = Path.Combine(request.OutputDirectory, request.ProjectPath.EndsWith("Shop.csproj", StringComparison.Ordinal) ? "Store.dll" : "Bills.dll"),
+        };
+
+        await RunAsync("--project", "src/Shop", "--project", "src/Bills", "-t", "tests/*");
+
+        _cli.RunnerOptions.ShouldHaveSingleItem().MutatedAssemblyPaths.Select(Path.GetFileName).ShouldBe(["Store.dll"]);
+    }
+
+    [Fact]
     public async Task An_assembly_of_the_same_name_that_was_not_mutated_is_left_alone()
     {
         // Both make Store.dll, and only the new one can be mutated.

@@ -107,7 +107,7 @@ public sealed class FrameworkRunTests : IDisposable
     [Fact]
     public void The_first_of_two_framework_properties_counts()
     {
-        var properties = new Dictionary<string, string> { ["TargetFramework"] = "net11.0", ["TargetFrameworks"] = "net10.0" };
+        var properties = new Dictionary<string, string> { ["TargetFrameworks"] = "net8.0", ["TargetFramework"] = "net11.0", ["TARGETFRAMEWORK"] = "net10.0" };
 
         FrameworkRun.Selection([], properties, []).Preferred.ShouldBe("net11.0");
     }
