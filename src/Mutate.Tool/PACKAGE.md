@@ -267,34 +267,35 @@ cargo-mutants ran with 8 jobs instead of one:
 | Go, go-udiff | 88.2 s (87.3 s on Linux) | Gremlins 0.9.2: 812.2 s (90.1 s on Linux; one run each) |
 
 The [two samples](https://github.com/rafsanulhasan/mutate.net/tree/main/samples), a Calculator and a Bank with unit and integration
-tests, on a 4 vCPU Linux container (mutants are killed + survived + not covered; Mull does not report those not covered):
+tests, with preview8 on a 4 vCPU Linux container (mutants are killed + survived + not covered; Mull does not report those not covered):
 
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Calculator, C# | Stryker.NET 5.2.0 | 33.6 s | 4 min 44 s | **8.4×** | 559 | 357 | 98.0% | 97.5% |
-| Calculator, TypeScript | StrykerJS 10.2.0 | 66.0 s | 53.8 s | **0.8×** | 654 | 615 | 95.6% | 95.0% |
-| Calculator, Rust | cargo-mutants 27.1.0 | 6.6 s | 2 min 37 s | **23.9×** | 379 | 370 | 96.8% | 96.8% |
-| Calculator, Go | Gremlins 0.9.2 | 0.7 s | 24.1 s | **32.9×** | 223 | 218 | 96.0% | 95.9% |
-| Calculator, Python | mutmut 3.10.0 | 9.9 s | 53.8 s | **5.4×** | 793 | 746 | 95.0% | 94.9% |
-| Calculator, Java | PIT 1.24.0 | 11.3 s | 20.5 s | **1.8×** | 302 | 264 | 97.0% | 97.0% |
-| Calculator, C | Mull 0.40.0 | 2.1 s | 1.1 s | **0.5×** | 445 | 210 | 91.9% | 91.4% |
-| Calculator, C++ | Mull 0.40.0 | 20.4 s | 14.6 s | **0.7×** | 374 | 157 | 93.0% | 87.9% |
-| Calculator, PHP | Infection 0.35.16 | 9.4 s | 18.0 s | **1.9×** | 388 | 503 | 95.9% | 95.0% |
-| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 2 min 32 s | 17 min 38 s | **7.0×** | 3,457 | 2,550 | 86.3% | 75.6% |
-| Bank, Rust | cargo-mutants 27.1.0 | 77.1 s | 18 min 48 s | **14.6×** | 2,204 | 2,017 | 79.8% | 80.7% |
-| Bank, Go | Gremlins 0.9.2, with a memory limit | 58.0 s | 3 min 56 s | **4.1×** | 1,678 | 1,639 | 80.0% | 67.2% |
-| Bank, Python | mutmut 3.10.0 | 4 min 39 s | 5 min 39 s | **1.2×** | 9,176 | 8,247 | 84.9% | 85.4% |
-| Bank, Java | PIT 1.24.0 | 77.3 s | 2 min 42 s | **2.1×** | 2,338 | 1,975 | 82.8% | 84.6% |
-| Bank, C | Mull 0.40.0 | 54.4 s | 13 min 39 s | **15.1×** | 3,432 | 1,731 | 78.0% | 80.1% |
-| Bank, C++ | Mull 0.40.0 | 4 min 6 s | 8 min 21 s | **2.0×** | 2,491 | 673 | 79.8% | 81.9% |
-| Bank, PHP | Infection 0.35.16 | 1 min 54 s | 4 min 3 s | **2.1×** | 3,292 | 3,833 | 78.2% | 80.9% |
-| Bank, React module | StrykerJS 10.2.0 | 4 min 18 s | 3 min 16 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
+| Calculator, C# | Stryker.NET 5.2.0 | 16.1 s | 4 min 23 s | **16.3×** | 559 | 357 | 98.0% | 97.5% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 56.2 s | 39.2 s | **0.7×** | 654 | 616 | 95.6% | 95.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 6.4 s | 2 min 27 s | **23.2×** | 379 | 371 | 96.8% | 96.8% |
+| Calculator, Go | Gremlins 0.9.2 | 1.1 s | 26.5 s | **25.0×** | 223 | 218 | 96.0% | 95.9% |
+| Calculator, Python | mutmut 3.10.0 | 10.1 s | 65.1 s | **6.5×** | 794 | 744 | 95.0% | 94.9% |
+| Calculator, Java | PIT 1.24.0 | 11.6 s | 21.9 s | **1.9×** | 303 | 263 | 97.0% | 97.0% |
+| Calculator, C | Mull 0.40.0 | 2.2 s | 1.4 s | **0.6×** | 444 | 210 | 91.9% | 91.4% |
+| Calculator, C++ | Mull 0.40.0 | 30.4 s | 16.7 s | **0.5×** | 372 | 157 | 93.0% | 87.9% |
+| Calculator, PHP | Infection 0.35.16 | 9.5 s | 17.4 s | **1.8×** | 388 | 504 | 95.9% | 95.0% |
+| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 87.9 s | 17 min 5 s | **11.7×** | 3,457 | 2,550 | 80.8% | 75.8% |
+| Bank, Rust | cargo-mutants 27.1.0 | 74.7 s | 16 min 27 s | **13.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
+| Bank, Go | Gremlins 0.9.2, with a memory limit | 63.3 s | 4 min 53 s | **4.6×** | 1,678 | 1,639 | 80.0% | 67.2% |
+| Bank, Python | mutmut 3.10.0 | 4 min 14 s | 5 min 46 s | **1.4×** | 9,176 | 8,247 | 84.9% | 85.4% |
+| Bank, Java | PIT 1.24.0 | 80.6 s | 2 min 38 s | **2.0×** | 2,338 | 1,975 | 82.8% | 84.6% |
+| Bank, C | Mull 0.40.0 | 54.7 s | 13 min 39 s | **15.0×** | 3,433 | 1,731 | 78.0% | 80.0% |
+| Bank, C++ | Mull 0.40.0 | 4 min 53 s | 8 min 38 s | **1.8×** | 2,491 | 673 | 79.8% | 81.9% |
+| Bank, PHP | Infection 0.35.16 | 2 min 3 s | 4 min 36 s | **2.2×** | 3,292 | 3,833 | 78.2% | 80.9% |
+| Bank, React module | StrykerJS 10.2.0 | 3 min 27 s | 2 min 42 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
 
 mutate.net starts more test processes by itself when the cores sit idle, for example because tests wait for a database.
 `--concurrency` fixes the number.
 
-mutate.net is tested with itself: on its whole solution, 20 projects, its own tests kill 40,509 of 40,726 mutants (99.5%). The
-[other 217](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/self-mutation.md) are listed, each with the reason why it is left.
+mutate.net is tested with itself: on its whole solution, 20 projects, its own tests kill 40,509 of 40,726 mutants (99.5%). Of the
+other 217, 90 are killed since and 4 are no longer in the code. The [last 123](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/self-mutation.md)
+are listed, each with the reason why it is left.
 
 Results differ by machine and project. All numbers, the method and the Linux runs are in the
 [benchmarks](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/benchmarks.md).

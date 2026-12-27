@@ -24,7 +24,7 @@ and download its artifact. Keep the one output folder for all channels.
 Attach the files at the top of `artifacts/installers` to the release `v<version>`:
 
 ```shell
-find artifacts/installers -maxdepth 1 -type f -print0 | xargs -0 gh release upload v1.0.0-preview7
+find artifacts/installers -maxdepth 1 -type f -print0 | xargs -0 gh release upload v1.0.0-preview8
 ```
 
 With the repository variable `RELEASE_INSTALLERS` set to `true`, the Installers workflow builds and attaches them when a

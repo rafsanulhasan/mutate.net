@@ -362,11 +362,11 @@ where time is still lost:
   added when memory is over 70% full or when `--concurrency` is given. The run prints it: "23% of the cores were busy: running 4 at
   once from here on". The Bank takes 69 s instead of 261 s in Rust, 57 s instead of 209 s in Go, 256 s instead of 928 s in Python
   and 215 s instead of 387 s for the React module (2026-12-23).
-- **Vitest is still behind StrykerJS:** 258 s against 196 s on the React module, 66 s against 54 s on the Calculator (2026-12-24).
-- **C++ waits for the compiler.** The Calculator takes 20.4 s, of which 13 s is compiling; Mull needs
-  14.6 s in all. The Bank compiles twice, 53 s and 67 s of its 4 min 6 s, because the mutants that do not compile are only known after the first
+- **Vitest is still behind StrykerJS:** 207 s against 162 s on the React module, 56 s against 39 s on the Calculator (2026-12-27).
+- **C++ waits for the compiler.** The Calculator takes 30.4 s, of which 17 s is compiling, with the build for code coverage next to it; Mull needs
+  16.7 s in all. The Bank compiles twice, 72 s and 95 s of its 4 min 53 s, because the mutants that do not compile are only known after the first
   build. C compiles in about a second.
-- **Choosing tests pays when they are slow.** The Bank in C takes 54.4 s; Mull, which runs the whole test program for each mutant, takes 13 min 39 s. On the
+- **Choosing tests pays when they are slow.** The Bank in C takes 54.7 s; Mull, which runs the whole test program for each mutant, takes 13 min 39 s. On the
   Calculator, whose tests take milliseconds, Mull is faster.
 - **The fixes from [self-mutation](self-mutation.md) cost no time:** the code before and after them took the same time on one
   machine, 25 to 28 s and 27 to 28 s on the C# Calculator with its unit tests, 6.5 s on the Rust and 10 s on the Python Calculator.
@@ -375,7 +375,7 @@ where time is still lost:
 
 ## What Mutato shows
 
-[Mutato](https://mutato.dev/) 0.9.10 was faster than preview7 on five of six C# and F# runs. The code for preview8 is faster than Mutato on four of
+[Mutato](https://mutato.dev/) 0.9.10 was faster than preview7 on five of six C# and F# runs. preview8 is faster than Mutato on five of
 them ([numbers](benchmarks.md#next-to-mutato)). On mutate.net's own code Mutato was still faster on every project, before the change of
 [the next section](#the-tests-that-matter-first) ([numbers](comparison.md#three-tools-on-mutatenets-own-code)). `Bank.Application` with unit tests, one run each, shows
 where the time went and what changed:
@@ -446,7 +446,7 @@ The mutant phase, median of three runs (five for the F# Calculator), 4 vCPUs, be
 - **Times still vary** for a mutant that only a test far from its file notices: one of the three runs of `StatefulMutator.cs` took 34.7 s.
 - **Verdicts:** no mutant that every run before the change killed survived every run after it, or the other way round. Those that differ between runs differ between
   runs of the old version too, or changed between `Killed` and `HitLimit` or `Timeout` as described above.
-- Not measured yet: next to Mutato. Every run but the stopped one is in [2026-12-26-test-order.jsonl](../bench/results/2026-12-26-test-order.jsonl).
+- Next to Mutato, preview8 was measured with this change on 2026-12-27 ([numbers](benchmarks.md#next-to-mutato)). Every run but the stopped one is in [2026-12-26-test-order.jsonl](../bench/results/2026-12-26-test-order.jsonl).
 
 On Windows (8 of the 16 logical CPUs of a desktop PC), median of three runs, ten for the Calculator:
 

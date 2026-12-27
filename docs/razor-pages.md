@@ -65,7 +65,7 @@ In C#, use the usual comment. In markup, use a Razor comment on the line above:
 ## The Bank's back office
 
 `samples/Bank/csharp/src/Bank.BackOffice` is a small Razor Pages module of the Bank: a customer list with a search, a page per customer and a form
-to register one, at `/backoffice/customers`. Its 7 tests ask the pages over HTTP. One run with the default profile (preview8 in progress,
+to register one, at `/backoffice/customers`. Its 7 tests ask the pages over HTTP. One run with the default profile (the code of preview8,
 .NET SDK 11.0.101, tests on .NET 10) gave 132 mutants: 89 killed, 40 survived, 3 not covered, and no timeouts or compile errors. 53 of
 them are `razorpages.*`: 32 killed, 20 survived, 1 not covered.
 

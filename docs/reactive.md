@@ -1,8 +1,7 @@
 # Rx.NET, RxJS, ReactiveUI and other reactive libraries
 
-A stream (an *observable*) sends values over time, and *operators* combine, select, delay and repair them. The `rx.*` mutators (after
-preview7, not on NuGet yet) change what an operator does to the stream: the older inner stream goes on, an error is no longer
-caught, values are not held back until a pause. The `reactiveui.*` mutators break view models of ReactiveUI: a property that changes
+A stream (an *observable*) sends values over time, and *operators* combine, select, delay and repair them. The `rx.*` mutators (new in
+preview8) change what an operator does to the stream: the older inner stream goes on, an error is no longer caught, values are not held back until a pause. The `reactiveui.*` mutators break view models of ReactiveUI: a property that changes
 without telling anyone, a command that can run when it should not.
 
 | Language | Libraries | Mutators |

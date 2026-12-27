@@ -25,7 +25,7 @@ package `MutateNet.Testing`, which has no dependencies and works with any test f
 dotnet add package MutateNet.Testing --prerelease
 ```
 
-The package is not on NuGet yet. Until it is, copy the class into your tests:
+If you would rather not add a package, copy the class into your tests:
 [CountingContext.cs](../src/Mutate.Testing/CountingContext.cs) is one file. The Bank sample has a shorter version in its test.
 
 | Member | What it does |

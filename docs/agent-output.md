@@ -16,7 +16,7 @@ found or the run is cancelled, with the fields it could fill). Only a command li
 an unknown option, and a full disk end the run without it. The default, `text`, prints as before.
 
 ```json
-{"tool":"mutate.net","version":"1.0.0-preview7","exitCode":5,"result":"survivors","complete":true,
+{"tool":"mutate.net","version":"1.0.0-preview8","exitCode":5,"result":"survivors","complete":true,
  "incompleteReasons":[],"kind":"project","target":"/repo/samples/Calculator/csharp/Calculator/Calculator.csproj",
  "score":59.46,"coveredScore":78.57,
  "thresholds":{"high":80,"low":60,"break":0,"level":"danger","passed":true},

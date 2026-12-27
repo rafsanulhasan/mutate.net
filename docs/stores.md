@@ -1,7 +1,7 @@
 # Redux, Fluxor and other stores
 
 A store keeps an application's state in one place. Actions go in, *reducers* make the next state from the last one, and *effects* do
-the work around it, such as calling a server. The `store.*` mutators (after preview7, not on NuGet yet) break those rules in ways
+the work around it, such as calling a server. The `store.*` mutators (new in preview8) break those rules in ways
 the ordinary mutators do not: an action that does nothing, a member that keeps its old value, a state that is changed instead
 of copied, a selector that forgets what it worked out.
 

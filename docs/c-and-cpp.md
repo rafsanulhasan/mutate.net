@@ -54,12 +54,12 @@ On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs, next
 
 | Sample | mutate.net | Mull |
 | --- | ---: | ---: |
-| Calculator, C | 2.1 s | 1.1 s |
-| Calculator, C++ | 20.4 s | 14.6 s |
-| Bank, C | 54.4 s | 13 min 39 s |
-| Bank, C++ | 4 min 6 s | 8 min 21 s |
+| Calculator, C | 2.2 s | 1.4 s |
+| Calculator, C++ | 30.4 s | 16.7 s |
+| Bank, C | 54.7 s | 13 min 39 s |
+| Bank, C++ | 4 min 53 s | 8 min 38 s |
 
-Measured on 2026-12-24, before runs measured code coverage. That compiles the project a second time: on another container it added 7 s to a first run
+Measured on 2026-12-27 with preview8, code coverage included. That compiles the project a second time: on another container it added 7 s to a first run
 of the C++ Calculator (18.3 s without it) and 0.1 s in C. `--no-code-coverage` leaves it out. Only mutate.net's Calculator times are medians of 3 runs; the
 others are single runs.
 
