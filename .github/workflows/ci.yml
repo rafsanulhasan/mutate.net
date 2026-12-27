@@ -40,6 +40,11 @@ jobs:
           npm ci --prefix tests/fixtures/js-calculator
           npm ci --prefix tests/fixtures/jest-calculator
 
+      - name: Test the website's scripts
+        run: |
+          npm ci --prefix site
+          npm test --prefix site
+
       - name: Restore
         run: dotnet restore mutate.net.slnx
 

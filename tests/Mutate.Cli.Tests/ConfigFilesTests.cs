@@ -86,6 +86,35 @@ public sealed class ConfigFilesTests : IDisposable
         Assert.Equal("csharp", files.SharedTargetLanguage());
     }
 
+    [Theory]
+    [InlineData("wasm")]
+    [InlineData("native")]
+    [InlineData("llvm")]
+    public async Task Compiled_files_are_a_target_of_the_language_that_names_them(string key)
+    {
+        _box.Write("web/package.json");
+        _box.Write("mutate.json", $$"""{ "{{key}}": {{Value("shared")}}, "languages": { "javascript": { "project": "web" } } }""");
+        ConfigFiles shared = await ReadAsync();
+        _box.Write("mutate.json", $$"""{ "languages": { "cpp": { "{{key}}": {{Value("own")}} } } }""");
+        ConfigFiles own = await ReadAsync();
+
+        Assert.Multiple(
+            () => shared.NamesCompiledFiles.ShouldBeTrue(),
+            () => Files(shared.ConfigFor("cpp")).ShouldBe("shared"),
+            // It says itself what to mutate.
+            () => Files(shared.ConfigFor("js")).ShouldBeNull(),
+            () => own.NamesCompiledFiles.ShouldBeTrue(),
+            () => own.LanguagesWithTargets.ShouldBe(["cpp"]));
+
+        string Value(string name) => key == "llvm" ? $"\"{name}\"" : $"[\"{name}\"]";
+        string? Files(MutateConfig config) => key switch
+        {
+            "wasm" => config.Wasm.SingleOrDefault(),
+            "native" => config.Native.SingleOrDefault(),
+            _ => config.Llvm,
+        };
+    }
+
     [Fact]
     public async Task Toon_files_say_the_same_as_json_files()
     {
