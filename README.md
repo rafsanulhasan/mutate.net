@@ -1005,6 +1005,7 @@ Experimental. 26 mutators for x64 (GNU assembler and NASM) and Arm64 (GNU assemb
 | `src/Mutate.Dashboard` | The self-hosted dashboard: report uploads, history, badges and pages (ASP.NET Core, SQLite); not part of the tool package |
 | `src/Mutate.Dashboard.Client` | The dashboard's pages: Blazor components that run on the server or, once downloaded, in the browser |
 | `tests/Mutate.Dashboard.BrowserTests` | The dashboard in Chromium, with Playwright. The first run downloads the browser (about 150 MB), unless `MUTATE_BROWSER` names one |
+| `src/Mutate.Site`, `site/` | The website, built from the Markdown files of this repository ([docs/publishing-site.md](docs/publishing-site.md)) |
 | `tests/` | xUnit v3 tests on Microsoft.Testing.Platform, and `tests/fixtures`: small projects, one per test framework or runner, that the end-to-end tests mutate |
 | `samples/` | Two applications to try and to benchmark: `Bank` (large) and `Calculator` (small), each in C#, F#, Rust, Go, Python, Java, C, C++ and PHP, and in TypeScript ([samples/README.md](samples/README.md)) |
 | `build/` | `pack.sh` (the .NET tool and the engines for every platform), `dashboard.sh` (the dashboard on its own) and [`installers/`](build/installers), everything that creates the installers: Windows .exe and .msi, .deb, macOS .pkg, install scripts, and the Homebrew, npm and winget packages |

@@ -1,0 +1,75 @@
+<main id="main">
+<section class="band page-head">
+<h1>What mutate.net does</h1>
+<p class="lead">The newest release is <a href="docs/release-notes/{{version}}.html">{{version}}</a>. Each feature links to its page in the documentation, which says what is experimental or not tried yet.</p>
+</section>
+
+<section class="band feature">
+<h2>Languages</h2>
+<dl>
+<dt><a href="docs/mutators-overview.html">C# and F#</a></dt><dd>C# is mutated with Roslyn and <a href="docs/fsharp.html">F#</a> with its own compiler, on .NET 10 and .NET 11.</dd>
+<dt><a href="docs/javascript-test-runners.html">JavaScript and TypeScript</a></dt><dd>The engine is written in Rust. A <a href="docs/typescript-checker.html">TypeScript checker</a> can drop mutants that don’t compile.</dd>
+<dt><a href="docs/mutators.html">Rust, Go</a> and <a href="docs/python.html">Python</a></dt><dd>The same command and reports, on cargo, <code>go test</code> and pytest.</dd>
+<dt><a href="docs/java.html">Java</a>, <a href="docs/c-and-cpp.html">C, C++</a>, <a href="docs/php.html">PHP</a> and <a href="docs/assembly.html">assembly</a></dt><dd>Experimental.</dd>
+<dt>Compiled code</dt><dd>Experimental: <a href="docs/wasm.html">WebAssembly</a>, <a href="docs/llvm.html">LLVM IR</a>, <a href="docs/native.html">machine code</a> and <a href="docs/java.html#mutating-the-compiled-classes">Java bytecode</a>. For C#, also <a href="docs/mutators-overview.html#il-mutation-generated-code">code that source generators write</a>.</dd>
+</dl>
+</section>
+
+<section class="band tint feature">
+<h2>Test runners</h2>
+<dl>
+<dt>.NET</dt><dd>xUnit, NUnit, MSTest and <a href="docs/quick-start.html#tunit-projects">TUnit</a>, on Microsoft.Testing.Platform or <a href="docs/quick-start.html#vstest-projects">VSTest</a>. It finds out by itself which one a project uses.</dd>
+<dt><a href="docs/javascript-test-runners.html">JavaScript</a></dt><dd>Vitest, Jest, Mocha, Jasmine, Karma, Cucumber, Tap, or any test command.</dd>
+<dt>Other languages</dt><dd>pytest, cargo test, go test, JUnit and TestNG, CTest and PHPUnit.</dd>
+</dl>
+</section>
+
+<section class="band feature">
+<h2>Mutants made for your framework</h2>
+<dl>
+<dt><a href="docs/blazor.html">Blazor and bUnit</a></dt><dd>Drops an event handler or a parameter, or makes a binding one-way.</dd>
+<dt><a href="docs/razor-pages.html">Razor Pages and MVC views</a></dt><dd>Changes the markup of <code>.cshtml</code> files and the answers of page handlers.</dd>
+<dt><a href="docs/playwright.html">Playwright for .NET</a></dt><dd>Hides elements, disables buttons and breaks links, to see if a browser test notices.</dd>
+<dt><a href="docs/property-testing.html">FsCheck and CsCheck</a></dt><dd>Gives property tests the same inputs in every run, so a verdict doesn’t change by chance.</dd>
+<dt><a href="docs/architecture-tests.html">Architecture tests</a></dt><dd>Breaks one design rule at a time, for NetArchTest and ArchUnitNET.</dd>
+<dt><a href="docs/stores.html">Redux, Fluxor and other stores</a></dt><dd>Changes reducers, effects, middleware and selectors.</dd>
+<dt><a href="docs/reactive.html">Rx.NET, RxJS and ReactiveUI</a></dt><dd>Changes how streams are combined, timed and ended.</dd>
+<dt><a href="docs/parallel-tasks.html">Parallel tasks</a> and <a href="docs/configure-await.html">ConfigureAwait</a></dt><dd>Makes mutants a test can kill reliably, and shows how.</dd>
+<dt><a href="docs/platforms.html">MAUI and browser WebAssembly</a></dt><dd>Mutates the target framework your tests load.</dd>
+</dl>
+</section>
+
+<section class="band tint feature">
+<h2>Speed</h2>
+<dl>
+<dt><a href="docs/how-it-works.html">One build, warm test processes</a></dt><dd>All mutants are in the code at once, and only the tests that cover a mutant run.</dd>
+<dt><a href="docs/incremental.html">Incremental runs</a></dt><dd>Keeps verdicts in a file you can commit or cache in CI. <code>--since</code> tests only what changed since a commit.</dd>
+<dt><a href="docs/budgets.html">Budgets</a></dt><dd>Stops after a time or a number of mutants, and says how many it left out.</dd>
+<dt><a href="docs/loop-detection.html">Endless loops end early</a></dt><dd>A mutant that loops forever is stopped by a count, and doesn’t wait for a timeout.</dd>
+</dl>
+</section>
+
+<section class="band feature">
+<h2>Results you can act on</h2>
+<dl>
+<dt><a href="docs/reports.html">Reports</a></dt><dd>HTML, PDF, Markdown, JSON, TOON, GitHub annotations and Stryker’s format. <a href="assets/sample-report.html">See a real one</a>.</dd>
+<dt><a href="docs/code-coverage.html">Code coverage beside the score</a></dt><dd>Line, branch and method coverage of the same tests, for each file.</dd>
+<dt><a href="docs/suggested-tests.html">Suggested tests</a></dt><dd>Asks Claude to draft a test that kills a survivor. It is a command of its own, because it sends code.</dd>
+<dt><a href="docs/kill-confirmation.html">Kill confirmation</a></dt><dd>Checks that a kill came from the mutant and not from a flaky test.</dd>
+<dt><a href="docs/agent-output.html">Output for CI and AI agents</a></dt><dd>JSON on the command line, clear exit codes, and commands to list survivors.</dd>
+<dt><a href="docs/dashboard.html">Dashboard</a></dt><dd>Host it yourself. It keeps every report, charts the score, serves badges and shows runs live.</dd>
+</dl>
+</section>
+
+<section class="band tint feature">
+<h2>Setup</h2>
+<dl>
+<dt><a href="docs/migrating-from-stryker.html">Coming from Stryker.NET</a></dt><dd>Reads your Stryker settings as they are, or converts them.</dd>
+<dt><a href="docs/configuration.html">Settings files</a></dt><dd>One <code>mutate.json</code> for all languages or a file for each, in JSON or TOON.</dd>
+<dt><a href="docs/several-projects.html">Several projects in one run</a></dt><dd>Whole solutions, or projects of different languages, with one score.</dd>
+<dt><a href="docs/quick-start.html#choosing-tests">A choice of tests</a></dt><dd>A filter by name, class or trait decides which tests judge the mutants.</dd>
+<dt><a href="docs/runsettings.html"><code>.runsettings</code></a></dt><dd>Projects that need the file run as they do in <code>dotnet test</code>.</dd>
+<dt><a href="docs/mutator-profiles.html">Mutator profiles</a></dt><dd>A stronger set of mutators, Stryker’s levels, or a list of your own.</dd>
+</dl>
+</section>
+</main>

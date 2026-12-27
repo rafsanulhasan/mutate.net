@@ -1,0 +1,14 @@
+{
+  "name": "mutate-net-site",
+  "description": "Tests of the website's scripts. The site itself needs no packages: src/Mutate.Site builds it.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "jsdom": "^30.0.0",
+    "vitest": "5.1.2"
+  }
+}

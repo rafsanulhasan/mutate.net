@@ -1,0 +1,78 @@
+{
+  "source": "samples/Calculator/csharp/Calculator/Functions.cs",
+  "start": 14,
+  "mutants": [
+    {
+      "line": 15,
+      "original": "Math.Sin",
+      "replacement": "Math.Sinh",
+      "id": "math.sin-to-sinh",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"sin(1)\", expected: 0.8414709848078965)",
+      "all": "Calculator.IntegrationTests.WorksheetTests.A_right_triangle"
+    },
+    {
+      "line": 15,
+      "original": "Math.Sin",
+      "replacement": "Math.Cos",
+      "id": "math.sin-to-cos",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"sin(0)\", expected: 0)",
+      "all": "Calculator.IntegrationTests.WorksheetTests.A_right_triangle"
+    },
+    {
+      "line": 15,
+      "original": "Math.Sin",
+      "replacement": "Math.Tan",
+      "id": "math.sin-to-tan",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"sin(1)\", expected: 0.8414709848078965)",
+      "all": "Calculator.IntegrationTests.WorksheetTests.A_right_triangle"
+    },
+    {
+      "line": 17,
+      "original": "Math.Cos",
+      "replacement": "Math.Cosh",
+      "id": "math.cos-to-cosh",
+      "unit": null,
+      "all": "Calculator.IntegrationTests.WorksheetTests.A_right_triangle"
+    },
+    {
+      "line": 17,
+      "original": "Math.Cos",
+      "replacement": "Math.Sin",
+      "id": "math.cos-to-sin",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"cos(0)\", expected: 1)",
+      "all": "Calculator.IntegrationTests.WorksheetTests.A_right_triangle"
+    },
+    {
+      "line": 17,
+      "original": "Math.Cos",
+      "replacement": "Math.Tan",
+      "id": "math.cos-to-tan",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"cos(0)\", expected: 1)",
+      "all": "Calculator.IntegrationTests.WorksheetTests.A_right_triangle"
+    },
+    {
+      "line": 19,
+      "original": "Math.Tan",
+      "replacement": "Math.Tanh",
+      "id": "math.tan-to-tanh",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"tan(1)\", expected: 1.5574077246549023)",
+      "all": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"tan(1)\", expected: 1.5574077246549023)"
+    },
+    {
+      "line": 19,
+      "original": "Math.Tan",
+      "replacement": "Math.Cos",
+      "id": "math.tan-to-cos",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"tan(0)\", expected: 0)",
+      "all": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"tan(0)\", expected: 0)"
+    },
+    {
+      "line": 19,
+      "original": "Math.Tan",
+      "replacement": "Math.Sin",
+      "id": "math.tan-to-sin",
+      "unit": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"tan(1)\", expected: 1.5574077246549023)",
+      "all": "Calculator.UnitTests.ExpressionTests.Calls_functions(expression: \"tan(1)\", expected: 1.5574077246549023)"
+    }
+  ]
+}

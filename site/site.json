@@ -1,0 +1,97 @@
+{
+  // The website: src/Mutate.Site builds it from these files. A file in docs/ that is not named here is added to the group "More".
+  "url": "https://rafsanulhasan.github.io/mutate.net/",
+  "repository": "https://github.com/rafsanulhasan/mutate.net",
+  "branch": "main",
+  "groups": [
+    {
+      "title": "Get started",
+      "pages": [
+        { "source": "build/installers/installation_guide.md", "path": "docs/installation-guide.html" },
+        { "source": "README.md", "section": "Quick start", "path": "docs/quick-start.html" },
+        { "source": "README.md", "section": "How it works", "path": "docs/how-it-works.html" },
+        { "source": "docs/migrating-from-stryker.md" },
+        { "source": "docs/installation.md", "title": "Every way to install" },
+        { "source": "build/installers/commands.md", "path": "docs/installer-commands.html" },
+        { "source": "samples/README.md", "path": "docs/samples.html", "title": "The samples" }
+      ]
+    },
+    {
+      "title": "Languages and platforms",
+      "pages": [
+        { "source": "README.md", "section": "Mutators", "path": "docs/mutators-overview.html", "title": "Mutators, an overview" },
+        { "source": "docs/mutators.md", "title": "Every mutator" },
+        { "source": "docs/fsharp.md" },
+        { "source": "docs/javascript-test-runners.md", "title": "JavaScript test runners" },
+        { "source": "docs/typescript-checker.md" },
+        { "source": "docs/python.md" },
+        { "source": "docs/java.md" },
+        { "source": "docs/c-and-cpp.md" },
+        { "source": "docs/php.md" },
+        { "source": "docs/assembly.md" },
+        { "source": "docs/wasm.md", "title": "WebAssembly" },
+        { "source": "docs/llvm.md", "title": "LLVM IR" },
+        { "source": "docs/native.md", "title": "Machine code" },
+        { "source": "docs/platforms.md", "title": "MAUI and target frameworks" }
+      ]
+    },
+    {
+      "title": "Frameworks and kinds of tests",
+      "pages": [
+        { "source": "docs/blazor.md", "title": "Blazor and bUnit" },
+        { "source": "docs/razor-pages.md" },
+        { "source": "docs/playwright.md" },
+        { "source": "docs/property-testing.md", "title": "FsCheck and CsCheck" },
+        { "source": "docs/architecture-tests.md", "title": "Architecture tests" },
+        { "source": "docs/stores.md", "title": "Redux, Fluxor and stores" },
+        { "source": "docs/reactive.md", "title": "Rx and ReactiveUI" },
+        { "source": "docs/parallel-tasks.md", "title": "Parallel tasks" },
+        { "source": "docs/configure-await.md", "title": "ConfigureAwait" }
+      ]
+    },
+    {
+      "title": "Running it",
+      "pages": [
+        { "source": "docs/configuration.md" },
+        { "source": "docs/several-projects.md", "title": "Several projects in one run" },
+        { "source": "docs/incremental.md" },
+        { "source": "docs/budgets.md" },
+        { "source": "docs/mutator-profiles.md", "title": "Mutator profiles" },
+        { "source": "docs/runsettings.md", "title": ".runsettings files" },
+        { "source": "docs/static-mutants.md" },
+        { "source": "docs/equivalent-mutants.md", "title": "Equivalent mutants" },
+        { "source": "docs/loop-detection.md", "title": "Hit limit and timeout" },
+        { "source": "docs/kill-confirmation.md" }
+      ]
+    },
+    {
+      "title": "Results",
+      "pages": [
+        { "source": "docs/reports.md" },
+        { "source": "docs/code-coverage.md", "title": "Code coverage" },
+        { "source": "docs/suggested-tests.md", "title": "Suggested tests" },
+        { "source": "docs/agent-output.md", "title": "Agents and CI" },
+        { "source": "docs/dashboard.md", "title": "The dashboard" }
+      ]
+    },
+    {
+      "title": "Evidence",
+      "pages": [
+        { "source": "docs/comparison.md", "title": "Next to other tools" },
+        { "source": "docs/benchmarks.md" },
+        { "source": "docs/performance.md" },
+        { "source": "docs/self-mutation.md", "title": "mutate.net on itself" }
+      ]
+    },
+    {
+      "title": "Releases",
+      "pages": [
+        { "source": "docs/milestones/README.md", "title": "Roadmap" },
+        { "source": "CHANGELOG.md", "path": "docs/changelog.html" },
+        { "source": "docs/release-notes/*.md" }
+      ]
+    }
+  ],
+  // For the people who release mutate.net, not for those who use it.
+  "exclude": [ "docs/publishing-installers.md", "docs/publishing-site.md", "docs/release-plan.md" ]
+}

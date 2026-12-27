@@ -1,0 +1,62 @@
+name: Website
+
+# Builds the website from the Markdown files of the repository and puts it on the branch gh-pages: docs/publishing-site.md.
+# A manual run builds it and keeps it as an artifact. Publishing is off until the repository variable PUBLISH_SITE is "true":
+# then a v* tag publishes the site of that version, and so does a manual run with "publish" on.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish it (off builds it only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # to push gh-pages
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  site:
+    name: Build and publish
+    if: github.event_name == 'workflow_dispatch' || vars.PUBLISH_SITE == 'true'
+    runs-on: ubuntu-latest
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Test
+        run: |
+          npm ci --prefix site
+          npm test --prefix site
+          dotnet test --project tests/Mutate.Site.Tests -c Release
+          dotnet test --project tests/Mutate.Site.BrowserTests -c Release
+
+      - name: Build, and publish when it is on
+        env:
+          PUBLISH: ${{ vars.PUBLISH_SITE == 'true' && (github.event_name == 'push' || inputs.publish) }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if [[ "$PUBLISH" == true ]]; then build/publish-site.sh --push; else build/publish-site.sh; fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: artifacts/site
+          include-hidden-files: true
